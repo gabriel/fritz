@@ -33,7 +33,7 @@ an 8-bit chat KV cache for this variant on Macs with 24–32 GB of unified memor
 Actual fit depends on context size, available memory, and other running apps.
 
 In **Local Models**, select a chat model and open **Set Up Model** to change
-**Quantize Chat KV Cache**. Fritz saves this preference for the selected model
+**8-bit Chat KV Cache**. Fritz saves this preference for the selected model
 and applies it the next time that model starts in chat. The **KV Cache** column
 shows the selected mode and any hardware recommendation. When both cache modes
 have run in Automatic, the column's help shows the last measured fit for each.
@@ -105,6 +105,10 @@ startup controls. **Start** loads and retains the model's weights in the shared
 API. **Stop** releases those weights while leaving the API available. The
 **Status** column in **Local Models** shows **Running** while the API has loaded
 the model.
+
+Local Models displays the last successful chat model inventory while checking
+for changes. If an inventory check times out after ten seconds, make sure the
+model storage folder is accessible and click **Retry** in Local Models.
 
 Use **Start** to load a model for the Local API. The app's API returns HTTP 503
 for inference requests to an unloaded model.

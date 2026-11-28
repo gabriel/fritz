@@ -10,6 +10,7 @@ import Security
     public typealias Session = ModelsRuntimeSession
 
     public private(set) var installedIDs: Set<String> = []
+    private(set) var hasCheckedInventory = false
     public private(set) var importedModels: [NativeModelDescriptor] = []
     public private(set) var sessions: [String: Session] = [:]
     public private(set) var service = Session()
@@ -55,13 +56,17 @@ import Security
         isLoading = true
         defer { isLoading = false }
         do {
-            let inventory: LocalModelInventory = try await agent.request("localModels.list")
+            let inventory = try await LocalModelInventory.load("localModels.list", from: agent)
             try Task.checkCancellation()
             installedIDs = inventory.installedIDs
             importedModels = inventory.importedModels ?? []
+            hasCheckedInventory = true
             error = nil
         } catch is CancellationError {
-        } catch { self.error = error.localizedDescription }
+        } catch {
+            guard !Task.isCancelled else { return }
+            self.error = error.localizedDescription
+        }
     }
 
     public func start(_ modelID: String) {
@@ -365,9 +370,22 @@ private struct ServiceEvent: Decodable {
     public var error: String?
 }
 
-struct LocalModelInventory: Decodable {
-    struct Model: Decodable { let id: String; let installed: Bool }
+struct LocalModelInventory: Decodable, Sendable {
+    struct Model: Decodable, Sendable { let id: String; let installed: Bool }
     let models: [Model]
     let importedModels: [NativeModelDescriptor]?
     var installedIDs: Set<String> { Set(models.filter(\.installed).map(\.id)) }
+
+    static func load(_ method: String, from agent: AgentClient) async throws -> Self {
+        try await withThrowingTaskGroup(of: Self.self) { group in
+            group.addTask { try await agent.request(method) }
+            group.addTask {
+                try await Task.sleep(for: .seconds(10))
+                throw AgentFailure(message: "Checking local model files timed out. Check that the model storage folder is accessible, then try again.")
+            }
+            defer { group.cancelAll() }
+            guard let inventory = try await group.next() else { throw CancellationError() }
+            return inventory
+        }
+    }
 }
