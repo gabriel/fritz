@@ -183,19 +183,13 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
         )
     }
 
-    private var kvCacheRecommendation: String? {
-        guard quantizedKVCache != nil,
-              nativeModel.selectedModel.recommendsQuantizedKVCache(on: .current) else { return nil }
-        return "On this Mac, an 8-bit chat KV cache can help this model fit in memory."
-    }
-
     public var body: some View {
         Group {
             if initialModel != nil && managesLocalModels {
                 LocalModelSetupSheet(model: nativeModel.selectedModel, state: nativeModel.state,
                     memoryGB: LocalModelHardware.current.memoryGB, storage: store.modelStorage,
                     installedDirectory: nativeModel.downloadDirectory,
-                    quantizedKVCache: quantizedKVCache, kvCacheRecommendation: kvCacheRecommendation,
+                    quantizedKVCache: quantizedKVCache,
                     primaryActionTitle: primaryActionTitle, canSubmit: canSubmit && !store.modelStorage.isBusy,
                     isSaving: isSaving, isDownloading: nativeModel.isDownloading,
                     close: { useAfterInstall = nil; dismiss() },
@@ -287,15 +281,15 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
                     }
                     .disabled(nativeModel.state.isBusy) }
                     if let quantizedKVCache {
-                        Toggle("Quantize Chat KV Cache", isOn: quantizedKVCache)
+                        Toggle("8-bit Chat KV Cache", isOn: quantizedKVCache)
                             .disabled(isSaving || nativeModel.state.isBusy)
                             .help("Uses an 8-bit cache the next time this model starts in chat.")
                     }
-                    if nativeModel.state == .installed, let directory = nativeModel.downloadDirectory {
-                        LabeledContent("Stored in") {
-                            ModelStoragePathControl(directory: directory, choose: nil)
-                                .frame(maxWidth: 220, alignment: .trailing)
-                                .frame(height: 24)
+                    if nativeModel.state == .installed {
+                        if let url = nativeModel.installedURL {
+                            installedFileRow(url)
+                        } else if let directory = nativeModel.downloadDirectory {
+                            LabeledContent("Stored in", value: (directory.path as NSString).abbreviatingWithTildeInPath)
                         }
                     }
                     if initialModel == nil && nativeModel.state != .installed {
@@ -303,7 +297,6 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
                             .disabled(nativeModel.state.isBusy)
                     }
                 } footer: {
-                    if let kvCacheRecommendation { Text(kvCacheRecommendation) }
                     if initialModel != nil {
                         Text(nativeModel.selectedModel.downloadSummary)
                             .foregroundStyle(LocalModelHardware.current.memoryGB < nativeModel.selectedModel.memoryGB ? .orange : .secondary)
@@ -320,49 +313,15 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
                     if let duplicateConnection {
                         duplicateWarning(duplicateConnection)
                     }
-                    if initialModel == nil, nativeModel.state == .installed, let url = nativeModel.installedURL {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Installed at")
-                            HStack(spacing: 6) {
-                                Text(url.path).textSelection(.enabled)
-                                    .lineLimit(1).truncationMode(.middle)
-                                Button("Copy Path", systemImage: "doc.on.doc") {
-                                    NSPasteboard.general.clearContents()
-                                    NSPasteboard.general.setString(url.path, forType: .string)
-                                }
-                                .labelStyle(.iconOnly)
-                                .buttonStyle(.automatic)
-                                .help("Copy Path")
-                                .fixedSize()
-                            }
-                        }
-                        .padding(.top, 6)
+                    if nativeModel.isDownloading {
+                        Button("Stop Download") { nativeModel.stopDownload() }.padding(.top, 6)
+                    } else if !nativeModel.state.isBusy && nativeModel.state != .installed {
+                        Button("Download") { nativeModel.install() }.padding(.top, 6)
                     }
-                    if initialModel == nil { HStack(spacing: 8) {
-                        if initialModel == nil && !nativeModel.state.isBusy && nativeModel.state != .installed {
-                            Button("Download") { nativeModel.install() }
-                        } else if nativeModel.isDownloading {
-                            Button("Stop Download") { nativeModel.stopDownload() }
-                        }
-                        if managesLocalAPI {
-                            if localSession.status == .running || localSession.status == .starting || localSession.status == .stopping {
-                                Button("Stop") { localModels.stop(nativeModel.selectedModelID) }
-                                    .disabled(localSession.status == .stopping)
-                            } else {
-                                Button("Start") { localModels.start(nativeModel.selectedModelID) }
-                                    .disabled(nativeModel.state != .installed || localModels.isLoading
-                                              || !localModels.installedIDs.contains(nativeModel.selectedModelID))
-                            }
-                        }
-                        if nativeModel.state == .installed, let url = nativeModel.installedURL {
-                            Button("Open in Finder", systemImage: "folder") {
-                                NSWorkspace.shared.activateFileViewerSelecting([url])
-                            }
-                        }
-                    }
-                    .padding(.top, 6) }
-                    if managesLocalAPI && initialModel == nil { localRuntimeControls.padding(.top, 12) }
                     if let error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
+                }
+                if managesLocalAPI && (nativeModel.state == .installed || localSession.status != .stopped) {
+                    localRuntimeSection
                 }
             } else {
                 remoteSections
@@ -382,17 +341,55 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
         preset.provider == .fritz
     }
 
-    private var localRuntimeControls: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                if localSession.status == .starting { ProgressView().controlSize(.small) }
-                Text(localSession.status.title)
-                    .foregroundStyle(localSession.status == .running ? .green : .secondary)
-                if let processID = localSession.processID {
-                    Text("· PID \(String(processID))").monospacedDigit()
+    private func installedFileRow(_ url: URL) -> some View {
+        LabeledContent("Installed at") {
+            HStack(spacing: 8) {
+                Text((url.path as NSString).abbreviatingWithTildeInPath)
+                    .lineLimit(1).truncationMode(.middle).help(url.path).textSelection(.enabled)
+                Button("Copy Path", systemImage: "doc.on.doc") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(url.path, forType: .string)
+                }
+                .help("Copy Path")
+                Button("Show in Finder", systemImage: "folder") {
+                    NSWorkspace.shared.activateFileViewerSelecting([url])
+                }
+                .help("Show in Finder")
+            }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.borderless)
+        }
+    }
+
+    private var localRuntimeSection: some View {
+        let status = localSession.status
+        return Section {
+            LabeledContent("Status") {
+                HStack(spacing: 8) {
+                    if status == .starting {
+                        ProgressView().controlSize(.small).accessibilityHidden(true)
+                    }
+                    Text(status.title)
+                        .foregroundStyle(status == .running ? .green : .secondary)
+                    if status == .running || status == .starting || status == .stopping {
+                        Button("Stop") { localModels.stop(nativeModel.selectedModelID) }
+                            .disabled(status == .stopping)
+                    } else {
+                        Button("Start") { localModels.start(nativeModel.selectedModelID) }
+                            .disabled(nativeModel.state != .installed || localModels.isLoading
+                                      || !localModels.installedIDs.contains(nativeModel.selectedModelID))
+                    }
                 }
             }
-            if let address = localModels.service.address { Text(address).textSelection(.enabled) }
+            if let address = localModels.service.address {
+                LabeledContent("Address") { Text(address).lineLimit(1).textSelection(.enabled) }
+            }
+            if let processID = localSession.processID {
+                LabeledContent("Process ID") { Text(String(processID)).monospacedDigit() }
+            }
+        } header: {
+            Text("Local API")
+        } footer: {
             if let error = localSession.error ?? localModels.service.error ?? localModels.error {
                 Text(error).foregroundStyle(.red).textSelection(.enabled)
             }

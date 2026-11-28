@@ -13,9 +13,9 @@ default. For local chat, Automatic leaves at least 4 GiB or a quarter of Metalâ€
 recommended working set, whichever is larger, when sizing the context window
 up to the model's limit. Inkling 2 Mini starts at up to 16,384 tokens in Automatic
 mode. Fritz continues local chat through warning-level memory pressure and
-stops on critical pressure or rapid swap growth. In **Local Models**, open **Set Up Model**
-and enable **Quantize Chat KV Cache** for that model to use an 8-bit attention
-cache on its next chat startup. The catalog's **KV Cache** column shows the
+stops on critical pressure or rapid swap growth. In **Local Models**, open
+**Set Up Model** and enable **8-bit Chat KV Cache** for that model to use an 8-bit
+attention cache on its next chat startup. The catalog's **KV Cache** column shows the
 selected mode and highlights models where 8-bit can help on this Mac.
 Automatic compaction summarizes older
 turns as the conversation fills the context window and keeps recent turns available
@@ -159,7 +159,7 @@ unrelated files and models in other folders stay in place. Stop affected local
 models and finish downloads before moving storage. A cancelled or interrupted copy
 keeps the previous setting and originals; retrying reuses verified completed copies.
 If original-file cleanup fails after publication, Fritz reports that copies remain.
-The installed-model form shows its actual **Stored in** folder.
+The installed-model editor shows the actual file under **Installed at**, with actions to copy its path or show it in Finder.
 
 For fewer refusals, [Dolphin's publisher](https://huggingface.co/dphn/Dolphin3.0-Llama3.1-8B)
 describes its models as steerable, with alignment controlled by your system
