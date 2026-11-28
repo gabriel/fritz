@@ -17,3 +17,11 @@
 ## Follow-up delegated prompt
 
 > Monitor the context status bar update on PR #189 in GPT-6 Luna. Verify the replacement head, diagnose and fix failures attributable to the update in a separate checkout, and report any runner blocker. Coordinate before running local builds. Leave merging to the parent.
+
+## Follow-up request
+
+> show 8k instead of 8,192 ... same with other number
+
+## Follow-up delegated prompt
+
+> Monitor the compact context counts update on PR #189 in GPT-6 Luna. Verify the replacement head, diagnose and fix failures attributable to the update in a separate checkout, and report any runner blocker. Coordinate before local builds. Leave merging to the parent.

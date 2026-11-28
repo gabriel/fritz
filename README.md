@@ -37,7 +37,7 @@ memory and local model status at the bottom of the main window. The bar is
 visible by default. It shows **Free** system memory, estimated **Model** memory
 for local model weights and KV caches, and **Total** physical memory in GiB.
 Model reads zero when no local model is active. **Context** shows tokens used
-out of the selected chat's context window when usage is available. An ≈ marks
+out of the selected chat's context window. Hover for the full counts. An ≈ marks
 an estimate.
 Click a model in the status bar to open **Model Status**. The dialog shows live
 startup progress, KV cache usage, and Local API process details. Use **Stop** to

@@ -534,15 +534,16 @@ private struct FritzStatusBar: View {
                     .scrollIndicators(.never)
                 }
                 if let contextUsage {
-                    let used = contextUsage.used.formatted()
-                    let total = contextUsage.total.formatted()
+                    let used = ModelContext.compactTokenCount(contextUsage.used)
+                    let total = ModelContext.compactTokenCount(UInt64(contextUsage.total))
                     let estimate = contextUsage.estimated ? "≈" : ""
+                    let details = "\(contextUsage.estimated ? "About " : "")\(contextUsage.used.formatted()) of \(contextUsage.total.formatted()) tokens"
                     Text("Context \(estimate)\(used) / \(total)")
                         .monospacedDigit()
                         .fixedSize()
-                        .help("Tokens used in this chat out of the context window for the last model call")
+                        .help(details)
                         .accessibilityLabel("Chat context")
-                        .accessibilityValue("\(contextUsage.estimated ? "About " : "")\(used) of \(total) tokens")
+                        .accessibilityValue(details)
                 }
                 Label("Free \(free) · Model \(model) · Total \(total) GiB", systemImage: "memorychip")
                     .monospacedDigit()
