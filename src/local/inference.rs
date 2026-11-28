@@ -72,6 +72,27 @@ impl Engine {
         Ok(engine)
     }
 
+    /// Prepare the allocation retained by an explicitly started chat harness.
+    #[doc(hidden)]
+    pub async fn prepare_chat(
+        model_id: &str,
+        context: crate::harness::ContextSettings,
+        progress: impl FnMut(f32),
+    ) -> Result<(Self, usize, usize)> {
+        context.validate()?;
+        let store = super::models::ModelStore::configured()?;
+        let engine = Self::for_chat(
+            &store,
+            model_id,
+            context.context_tokens,
+            context.quantize_local_kv_cache,
+        )
+        .await?;
+        let model = engine.model_with_progress(progress).await?;
+        let allocation = (model.context_size, model.kv_cache_bytes);
+        Ok((engine, allocation.0, allocation.1))
+    }
+
     /// Resolve present model files without loading them or accessing the network.
     pub async fn installed_in(store: &super::models::ModelStore, model_id: &str) -> Result<Self> {
         Ok(Self {

@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 use std::{
     collections::HashMap,
     io::{self, Write},
+    sync::Arc,
 };
 use tokio::io::{AsyncWriteExt, BufReader};
 use uuid::Uuid;
@@ -144,7 +145,11 @@ struct Request {
     params: Value,
 }
 
-async fn dispatch(request: &Request, emit: impl Fn(Value) + Sync) -> Result<Value> {
+async fn dispatch(
+    request: &Request,
+    sessions: &harness_client::LocalSessions,
+    emit: impl Fn(Value) + Sync,
+) -> Result<Value> {
     let params = &request.params;
     let _storage_read = if matches!(
         request.method.as_str(),
@@ -167,18 +172,24 @@ async fn dispatch(request: &Request, emit: impl Fn(Value) + Sync) -> Result<Valu
         "health" => Ok(
             json!({"name":"fritz","version":env!("CARGO_PKG_VERSION"),"protocolVersion":2,"harness":"fritz-harness"}),
         ),
+        "chat.startLocal" => {
+            sessions
+                .start(&request.id, serde_json::from_value(params.clone())?, emit)
+                .await?;
+            Ok(json!({}))
+        }
         "chat" => {
             let context = params
                 .get("context")
                 .cloned()
                 .map(serde_json::from_value)
                 .transpose()?;
-            harness_client::chat_with_context(
-                serde_json::from_value(params.clone())?,
-                context,
-                emit,
-            )
-            .await?;
+            let chat = serde_json::from_value(params.clone())?;
+            if let Some(id) = params["localSessionId"].as_str() {
+                sessions.send(id, chat, context, emit).await?;
+            } else {
+                harness_client::chat_with_context(chat, context, emit).await?;
+            }
             Ok(json!({}))
         }
         "decisions.evaluate" => {
@@ -244,6 +255,7 @@ async fn agent() -> Result<()> {
         Ok::<_, anyhow::Error>(())
     });
     let mut input = BufReader::new(tokio::io::stdin());
+    let sessions = Arc::new(harness_client::LocalSessions::default());
     let mut jobs: HashMap<String, tokio::task::JoinHandle<()>> = HashMap::new();
     while let Some(line) = harness_client::read_line(&mut input, 3_000_000).await? {
         jobs.retain(|_, job| !job.is_finished());
@@ -279,13 +291,14 @@ async fn agent() -> Result<()> {
         let tx = sender.clone();
         // Registry mutations finish in request order; network operations can be cancelled.
         if request.method.starts_with("providers.") {
-            let result = dispatch(&request, |_| {}).await;
+            let result = dispatch(&request, &sessions, |_| {}).await;
             let _ = tx.send(envelope(&request.id, result));
         } else {
+            let sessions = sessions.clone();
             jobs.insert(
                 request.id.clone(),
                 tokio::spawn(async move {
-                    let result = dispatch(&request, |mut event| {
+                    let result = dispatch(&request, &sessions, |mut event| {
                         event["id"] = json!(request.id);
                         let _ = tx.send(event);
                     })
@@ -391,7 +404,7 @@ async fn run() -> Result<()> {
             };
             let request: decision::DecisionRequest = serde_json::from_str(&bytes)?;
             let result = dispatch(&Request { id: "cli-decision".into(), method: "decisions.evaluate".into(),
-                params: json!({"connectionId":config::find(Some(&connection))?.id,"request":request}) }, |_| {}).await?;
+                params: json!({"connectionId":config::find(Some(&connection))?.id,"request":request}) }, &harness_client::LocalSessions::default(), |_| {}).await?;
             println!("{}", serde_json::to_string_pretty(&result)?);
         }
         None => {

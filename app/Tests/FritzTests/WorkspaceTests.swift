@@ -501,7 +501,11 @@ import FritzUpdates
         settings.harness.quantizeLocalKVCache = true
         let providers = ProviderStore(agent: AgentClient(), database: database)
         let localModels = LocalModelRuntimeStore(agent: AgentClient(), database: database)
-        XCTAssertEqual(localModels.policy(for: "model-a"), .firstUse)
+        XCTAssertEqual(localModels.policy(for: "model-a"), .manual)
+        try database.set(["legacy-model": "firstUse"], for: "localModelStartPolicies")
+        let migratedLocalModels = LocalModelRuntimeStore(agent: AgentClient(), database: database)
+        XCTAssertNil(migratedLocalModels.policyError)
+        XCTAssertEqual(migratedLocalModels.policy(for: "legacy-model"), .manual)
         try localModels.setPolicy(.appStart, for: "model-a")
         providers.record(ChatModelOption(id: "chosen", displayName: "Chosen", provider: .openAI, modelID: "gpt-5"))
         let restoredDatabase = AppDatabase(directory: root)
@@ -516,7 +520,7 @@ import FritzUpdates
         let separate = AppSettings(database: AppDatabase(directory: try directory()))
         XCTAssertEqual(separate.appearance, "system")
         XCTAssertEqual(separate.updateChannel, "release")
-        XCTAssertEqual(LocalModelRuntimeStore(agent: AgentClient(), database: AppDatabase(directory: try directory())).policy(for: "model-a"), .firstUse)
+        XCTAssertEqual(LocalModelRuntimeStore(agent: AgentClient(), database: AppDatabase(directory: try directory())).policy(for: "model-a"), .manual)
     }
 
     func testDevUpdateChannelMigratesToStaging() throws {

@@ -5,6 +5,7 @@ pub use compaction::Compaction;
 pub use context::ContextSettings;
 pub(crate) use native::Call;
 
+use crate::local::inference::Engine;
 use crate::{
     config::{Connection, ProviderKind},
     provider::{self, ChatRequest},
@@ -14,7 +15,10 @@ use anyhow::{Context, Result, bail};
 use fritz_harness::{Host, Limits, Model, ToolDefinition, ToolResult, Turn};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::{sync::Mutex, time::Duration};
+use std::{
+    sync::{Arc, Mutex},
+    time::Duration,
+};
 
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -50,6 +54,15 @@ pub async fn run(input: Input, emit: impl Fn(Value) + Sync) -> Result<()> {
 
 #[doc(hidden)]
 pub async fn run_with_context(wire: ContextInput, emit: impl Fn(Value) + Sync) -> Result<()> {
+    run_prepared(wire, None, emit).await
+}
+
+#[doc(hidden)]
+pub async fn run_prepared(
+    wire: ContextInput,
+    engine: Option<Arc<Engine>>,
+    emit: impl Fn(Value) + Sync,
+) -> Result<()> {
     let ContextInput { input, context } = wire;
     let workspace = input
         .request
@@ -76,7 +89,7 @@ pub async fn run_with_context(wire: ContextInput, emit: impl Fn(Value) + Sync) -
         emit: &emit,
         include_history_details: matches!(input.request.history_version, Some(1 | 2)),
     };
-    run_with_policy(input, context, &system, &host, &emit).await
+    run_with_policy(input, context, engine, &system, &host, &emit).await
 }
 
 /// Use explicit instructions and tools without installing Fritz's folder tools
@@ -87,12 +100,13 @@ pub async fn run_with_host(
     host: &impl Host,
     emit: &(impl Fn(Value) + Sync),
 ) -> Result<()> {
-    run_with_policy(input, None, system, host, emit).await
+    run_with_policy(input, None, None, system, host, emit).await
 }
 
 async fn run_with_policy(
     input: Input,
     context: Option<ContextSettings>,
+    engine: Option<Arc<Engine>>,
     system: &str,
     host: &impl Host,
     emit: &(impl Fn(Value) + Sync),
@@ -128,7 +142,8 @@ async fn run_with_policy(
     } else {
         None
     };
-    // Include model loading in the same deadline as completion and tool IO.
+    // Include one-shot model loading in the same deadline as completion and tool IO.
+    let prepares_model = engine.is_none();
     let work = async {
         let mut session = Session::new_with_context(
             input,
@@ -138,11 +153,14 @@ async fn run_with_policy(
                 ..Options::default()
             },
             context,
+            engine,
         )
         .await?;
         let budget = if let Some(context) = context {
             let local_window = if let Some(local) = &session.local {
-                emit(json!({"type":"activity","message":"Sizing local context…"}));
+                if prepares_model {
+                    emit(json!({"type":"activity","message":"Sizing local context…"}));
+                }
                 let (size, kv_cache_bytes) = local
                     .context_allocation(|fraction| {
                         emit(json!({"type":"model_loading","progress":fraction}));
@@ -229,7 +247,7 @@ pub struct Session {
 }
 impl Session {
     pub async fn new(input: Input, system: &str, options: Options) -> Result<Self> {
-        Self::new_with_context(input, system, options, None).await
+        Self::new_with_context(input, system, options, None, None).await
     }
 
     async fn new_with_context(
@@ -237,6 +255,7 @@ impl Session {
         system: &str,
         options: Options,
         context: Option<ContextSettings>,
+        engine: Option<Arc<Engine>>,
     ) -> Result<Self> {
         input.connection.validate()?;
         if input.connection.provider.category() != crate::config::ModelCategory::Llm {
@@ -245,7 +264,18 @@ impl Session {
         if input.connection.id.to_string() != input.request.connection_id.to_lowercase() {
             bail!("The selected connection does not match the harness request.");
         }
-        let local = if input.connection.provider == ProviderKind::Fritz {
+        let local = if let Some(engine) = engine {
+            anyhow::ensure!(
+                input.connection.provider == ProviderKind::Fritz
+                    && engine.model_id() == input.request.model,
+                "Start the selected local model before sending."
+            );
+            Some(crate::local::Session::with_engine(
+                &input.request,
+                system,
+                engine,
+            )?)
+        } else if input.connection.provider == ProviderKind::Fritz {
             let store = match options.models {
                 Some(store) => store,
                 None => crate::local::models::ModelStore::configured()?,

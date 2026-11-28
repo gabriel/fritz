@@ -59,7 +59,7 @@ import Security
         catch { policyError = "Could not restore model startup settings: \(error.localizedDescription)" }
     }
 
-    public func policy(for modelID: String) -> StartPolicy { policies[modelID] ?? .firstUse }
+    public func policy(for modelID: String) -> StartPolicy { policies[modelID] ?? .manual }
 
     public func setPolicy(_ policy: StartPolicy, for modelID: String) throws {
         if let policyError { throw AgentFailure(message: policyError) }
@@ -99,10 +99,9 @@ import Security
         guard !isShuttingDown else { return }
         guard installedIDs.contains(modelID) else {
             sessions[modelID] = Session(status: .failed, error: "Model is not installed.")
-            command("deny", modelID)
             return
         }
-        if sessions[modelID]?.status == .stopping { command("deny", modelID); return }
+        if sessions[modelID]?.status == .stopping { return }
         guard sessions[modelID]?.status != .running, sessions[modelID]?.status != .starting,
               warningModelID != modelID, !pendingStarts.contains(modelID) else { return }
         pendingStarts.append(modelID)
@@ -125,8 +124,7 @@ import Security
             alert.addButton(withTitle: "Cancel")
             guard let window = NSApp.keyWindow ?? NSApp.mainWindow else {
                 sessions[modelID] = Session(status: .failed, error: warning)
-                command("deny", modelID)
-                startNext()
+                    startNext()
                 return
             }
             warningAlert = alert
@@ -136,7 +134,6 @@ import Security
                 warningAlert = nil
                 warningModelID = nil
                 if response == .alertFirstButtonReturn, !isShuttingDown { load(modelID) }
-                else { command("deny", modelID) }
                 startNext()
             }
         } else {
@@ -366,11 +363,6 @@ import Security
                 sessions[id] = Session(status: state, processID: state == .stopped ? nil : service.processID,
                                        error: event.error, loadProgress: event.progress,
                                        kvCacheBytes: event.kvCacheBytes)
-            case "loadRequested":
-                guard let id = event.modelId else { continue }
-                // The service verifies catalog membership and file presence before admission.
-                installedIDs.insert(id)
-                start(id)
             default: break
             }
         }

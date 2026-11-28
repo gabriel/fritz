@@ -493,7 +493,7 @@ final class SharedControlSnapshots: XCTestCase {
     var isLoading: Bool { false }
     var error: String? { nil }
     var policyError: String? { nil }
-    func policy(for modelID: String) -> ModelsStartPolicy { .firstUse }
+    func policy(for modelID: String) -> ModelsStartPolicy { .manual }
     func setPolicy(_ policy: ModelsStartPolicy, for modelID: String) throws {}
     func refresh() async {}
     func start(_ modelID: String) {}

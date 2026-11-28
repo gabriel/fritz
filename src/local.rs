@@ -149,7 +149,7 @@ enum Record {
 }
 
 pub(crate) struct Session {
-    engine: inference::Engine,
+    engine: std::sync::Arc<inference::Engine>,
     messages: Vec<Value>,
     pending: Vec<NativeCall>,
     pending_text: String,
@@ -178,6 +178,14 @@ impl Session {
             }
             None => inference::Engine::installed_in(store, &request.model).await?,
         };
+        Self::with_engine(request, system, std::sync::Arc::new(engine))
+    }
+
+    pub(crate) fn with_engine(
+        request: &ChatRequest,
+        system: &str,
+        engine: std::sync::Arc<inference::Engine>,
+    ) -> Result<Self> {
         let mut messages = literal_message(Vec::new(), "system", system);
         for message in &request.messages {
             let role = match message.role.as_str() {
@@ -470,11 +478,40 @@ pub async fn generate_in(
     output_limit: usize,
     output: tokio::sync::mpsc::UnboundedSender<String>,
 ) -> Result<(u64, u64, bool)> {
+    generate_for_api(
+        store,
+        model_id,
+        messages,
+        json_format,
+        context_size,
+        output_limit,
+        output,
+        false,
+    )
+    .await
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn generate_for_api(
+    store: &models::ModelStore,
+    model_id: &str,
+    messages: Vec<(String, String)>,
+    json_format: bool,
+    context_size: usize,
+    output_limit: usize,
+    output: tokio::sync::mpsc::UnboundedSender<String>,
+    require_started: bool,
+) -> Result<(u64, u64, bool)> {
     let mut active = API_ENGINES.lock().await;
     let engines = active.get_or_insert_with(HashMap::new);
-    if engines
-        .get(model_id)
-        .is_none_or(|engine| engine.context_size() != context_size)
+    anyhow::ensure!(
+        !require_started || engines.contains_key(model_id),
+        "Start this model in Fritz before sending requests."
+    );
+    if !require_started
+        && engines
+            .get(model_id)
+            .is_none_or(|engine| engine.context_size() != context_size)
     {
         if let Some(previous) = engines.remove(model_id) {
             previous.unload().await;
@@ -484,12 +521,13 @@ pub async fn generate_in(
         engine.model().await?;
         engines.insert(model_id.to_owned(), engine);
     }
-    generate_with_engine(
+    generate_with_context_limit(
         &engines[model_id],
         messages,
         json_format,
         output_limit,
         output,
+        Some(context_size),
     )
     .await
 }
@@ -501,6 +539,17 @@ pub async fn generate_with_engine(
     json_format: bool,
     output_limit: usize,
     output: tokio::sync::mpsc::UnboundedSender<String>,
+) -> Result<(u64, u64, bool)> {
+    generate_with_context_limit(engine, messages, json_format, output_limit, output, None).await
+}
+
+async fn generate_with_context_limit(
+    engine: &inference::Engine,
+    messages: Vec<(String, String)>,
+    json_format: bool,
+    output_limit: usize,
+    output: tokio::sync::mpsc::UnboundedSender<String>,
+    context_limit: Option<usize>,
 ) -> Result<(u64, u64, bool)> {
     let mut request = Vec::new();
     for (role, content) in messages {
@@ -519,6 +568,7 @@ pub async fn generate_with_engine(
         _ = output.closed() => bail!("Generation cancelled"),
         result = model.chat(json!({
         "messages":request,"json_format":json_format,"limit":output_limit,
+        "context_limit":context_limit.unwrap_or(model.context_size),
         "disable_thinking":models::manifest(engine.model_id())?.disable_thinking
     }), &emit) => result?,
     };

@@ -39,9 +39,11 @@ the following surfaces, include these behaviors:
   In the composer, check that an installed, stopped local model has a play
   button to the left of the picker. Use the cancel icon to cancel startup or
   stop a running model, and verify it is disabled while stopping. Confirm that
-  the send button keeps its inference stop action. Check that manual and
-  first-use startup show progress in the status bar and clear it when ready,
-  cancelled, or failed.
+  the send button keeps its inference stop action. Type a draft before Start
+  and during loading. Show that Send becomes available after the chat harness
+  reports ready, and that it is disabled again on stop, startup error or model
+  change. Verify a follow-up uses the ready model and the stop button releases
+  an already-loaded API copy while Send stays disabled.
 - **Browser:** Run the same flow in the staged default and
   `BROWSER_ENGINE=chromium` apps. Open Browser with Command-2, visit an HTTP or
   HTTPS test page, follow a link, and exercise back, forward, reload, and stop.
@@ -150,10 +152,10 @@ the following surfaces, include these behaviors:
   chat. With two conversations, open setup from Local Models and choose Use
   Model. Verify the original conversation’s picker and saved selection update
   while the other conversation keeps its selection. Check blank/populated lists
-  and model process controls (First use
-  by default, App start persistence, weight load/unload, installed path and Finder
-  reveal, PID, address, multi-model memory warnings including API first-use
-  admission, errors, and quit cleanup), automatic Local API startup with no models,
+  and model process controls (Manually by default, App start persistence,
+  weight load/unload, installed path and Finder reveal, PID, address, multi-model
+  memory warnings, HTTP 503 while unloaded, errors, and quit cleanup), automatic
+  Local API startup with no models,
   Service status, and
   reopening a previously selected page (including General when a saved page no
   longer exists). Omit settings pages that have no controls or status to show.

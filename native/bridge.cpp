@@ -305,7 +305,8 @@ extern "C" char * fl_chat(Model * model, const char * input, Cancel cancel, void
         const auto prompt_tokens = tokens.size();
         const int limit = request.at("limit").get<int>();
         require(limit>0 && limit<=32768, "Invalid local output limit");
-        require(prompt_tokens>0 && prompt_tokens+size_t(limit)<=size_t(model->capacity),
+        const auto capacity = std::min(size_t(model->capacity), request.value("context_limit", size_t(model->capacity)));
+        require(prompt_tokens>0 && prompt_tokens+size_t(limit)<=capacity,
                 "The local conversation and requested output exceed the model context. Compact the conversation or reduce output size.");
         common_params_sampling sampling;
         sampling.temp = 0;
