@@ -210,7 +210,7 @@ struct FritzApp: App {
                 chat.select(model)
                 state.providers.record(model)
             }
-            .frame(minWidth: 640, minHeight: 400)
+            .frame(minWidth: 760, minHeight: 400)
         }
         .defaultSize(width: 900, height: 620)
         .defaultLaunchBehavior(.suppressed)

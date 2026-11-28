@@ -117,7 +117,8 @@ the access key in the iPhone provider.
    decision models. Local Models also filters by download status, benchmark score,
    whether the model fits this Mac, and **Abliterated**. Choose **Clear** at the
    top of the filter menu to reset active filters. The **Size** column
-   shows the approximate model file size, such as `16G` for 16 gigabytes.
+   shows the approximate model file size, such as `16G` for 16 gigabytes. The
+   **RAM** column shows the system memory recommended to run the model.
    **New Remote Model…** also supports custom endpoints and model
    IDs. Catalog presence alone does not establish account access or readiness.
 

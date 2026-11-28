@@ -262,7 +262,7 @@ public struct ModelsCatalogView: View {
                 case .family(let name, _):
                     Label(name, systemImage: "folder").lineLimit(1)
                 }
-            }.width(min: 230, ideal: 350)
+            }.width(min: 215, ideal: 310)
             TableColumn("Type") { row in
                 if let model = row.modelRow?.model {
                     Text(model.category == .llm ? "LLM" : "Decision")
@@ -291,6 +291,22 @@ public struct ModelsCatalogView: View {
                 }
             }
             .width(66)
+            TableColumn("RAM") { row in
+                if let model = row.modelRow {
+                    if let memory = model.descriptor?.memoryGB, memory > 0 {
+                        let amount = "\(memory.formatted()) GB"
+                        Text(amount)
+                            .monospacedDigit()
+                            .help("\(amount) RAM recommended to run this model")
+                    } else {
+                        Text("—")
+                            .foregroundStyle(.secondary)
+                            .help("RAM recommendation unavailable")
+                            .accessibilityLabel("RAM recommendation unavailable")
+                    }
+                }
+            }
+            .width(76)
         } rows: {
             ForEach(localTableRows(rows)) { row in
                 if case .family(let name, let models) = row {
