@@ -472,7 +472,8 @@ struct LocalModelStatus: Identifiable {
 private struct FritzStatusBar: View {
     let models: [LocalModelStatus]
     let selectModel: (LocalModelStatus) -> Void
-    @State private var usedMemory: UInt64?
+    @State private var freeMemory: UInt64?
+    private let totalMemory = ProcessInfo.processInfo.physicalMemory
 
     private func summary(for model: LocalModelStatus) -> String {
         let status = "\(model.name) · \(model.title)"
@@ -482,6 +483,8 @@ private struct FritzStatusBar: View {
     }
 
     var body: some View {
+        let free = freeMemory.map(gibibytes) ?? "—"
+        let total = gibibytes(totalMemory)
         VStack(spacing: 0) {
             Divider()
             HStack(spacing: 16) {
@@ -504,19 +507,19 @@ private struct FritzStatusBar: View {
                         }
                     }
                     .scrollIndicators(.never)
-                    .frame(height: 16)
                 }
-                if !models.isEmpty, let usedMemory {
-                    Label("Memory \(gibibytes(usedMemory)) of \(gibibytes(ProcessInfo.processInfo.physicalMemory)) GiB",
-                          systemImage: "memorychip")
-                        .monospacedDigit()
-                        .fixedSize()
-                        .help("System memory used")
-                }
+                Label("\(free) / \(total) GiB", systemImage: "memorychip")
+                    .monospacedDigit()
+                    .fixedSize()
+                    .help("Free / total system memory")
+                    .accessibilityLabel("System memory")
+                    .accessibilityValue(freeMemory == nil
+                        ? "Free memory unavailable, \(total) GiB total"
+                        : "\(free) GiB free of \(total) GiB total")
             }
             .font(.caption)
             .foregroundStyle(.secondary)
-            .frame(minHeight: 14)
+            .frame(height: 16)
             .padding(.horizontal, 12)
             .padding(.vertical, 5)
         }
@@ -524,13 +527,9 @@ private struct FritzStatusBar: View {
         .background(.bar)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Status Bar")
-        .task(id: models.isEmpty) {
-            guard !models.isEmpty else {
-                usedMemory = nil
-                return
-            }
+        .task {
             while !Task.isCancelled {
-                usedMemory = ModelsLocalRuntime.usedMemoryBytes
+                freeMemory = ModelsLocalRuntime.usedMemoryBytes.map { totalMemory - $0 }
                 try? await Task.sleep(for: .seconds(2))
             }
         }

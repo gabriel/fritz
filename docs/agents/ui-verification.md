@@ -24,8 +24,9 @@ the following surfaces, include these behaviors:
   model starts, runs, and stops. Verify memory updates, idle and remote-only chats,
   the View menu toggle, and preference restoration after relaunch. Running chats
   should remain visible in the bar when switching threads.
-  With fresh settings, verify that the bar is visible and empty while idle.
-  Starting and stopping a model should leave the footer and composer in place.
+  With fresh settings, verify that the bar is visible and shows free / total
+  system memory at the trailing edge while idle. The bar should keep the same
+  height when model status appears or disappears, leaving the composer in place.
   Check that showing the bar leaves the composer and sidebar above it at the
   minimum window size and with the browser inspector open.
   Start a local model without sending a message. Verify the bar shows it as

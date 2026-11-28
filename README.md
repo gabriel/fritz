@@ -31,8 +31,9 @@ After an Automatic chat starts, Fritz shows the last context that fit on this
 Mac with the selected KV cache setting.
 
 Use **View → Show Status Bar** or **Hide Status Bar** to control the display of
-system memory usage and local model status at the bottom of the main window.
-The bar is visible by default and stays empty when no local model is active.
+free and total system memory and local model status at the bottom of the main
+window. The bar is visible by default and shows memory even when no local model
+is active.
 Click a model in the status bar to open **Model Status**. The dialog shows live
 startup progress, KV cache usage, and Local API process details. Use **Stop** to
 cancel startup or stop the model and its active chats. Keep the dialog open to
