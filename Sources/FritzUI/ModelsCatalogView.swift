@@ -275,15 +275,6 @@ public struct ModelsCatalogView: View {
                 }
             }
             .width(min: 120, ideal: 140)
-            TableColumn("Context") { row in
-                if let model = row.modelRow {
-                    let context = localContext(for: model)
-                    Text(context.title)
-                        .lineLimit(1)
-                        .help(context.details)
-                        .accessibilityLabel(context.details)
-                }
-            }.width(96)
             TableColumn("Size") { row in
                 if let size = row.modelRow?.descriptor?.size {
                     Text(compactSize(size))
@@ -307,6 +298,15 @@ public struct ModelsCatalogView: View {
                 }
             }
             .width(76)
+            TableColumn("Context") { row in
+                if let model = row.modelRow {
+                    let context = localContext(for: model)
+                    Text(context.title)
+                        .lineLimit(1)
+                        .help(context.details)
+                        .accessibilityLabel(context.details)
+                }
+            }.width(96)
         } rows: {
             ForEach(localTableRows(rows)) { row in
                 if case .family(let name, let models) = row {
