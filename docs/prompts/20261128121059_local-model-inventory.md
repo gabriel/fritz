@@ -21,3 +21,11 @@ The attached screenshot shows the installed-model editor, including its memory a
 ## Follow-up request
 
 > should we add more quantize options to that setting? (no backwards compat needed)
+
+## Follow-up request
+
+> merge #190 since local checks passed and the Mac mini runner is offline
+
+## Follow-up delegated prompt
+
+> Check the final head of PR #190 after the merge-request log update. Confirm the diff from the locally tested head is documentation only, wait for the catalog and website check, and report the exact Mac mini check state. The user confirmed the runner is offline and authorized merging with local checks. Leave merging to the parent.
