@@ -125,7 +125,9 @@ the following surfaces, include these behaviors:
   and filtered results, and places recent selections first by default. Check
   expanding and collapsing a family, searching by family and model name, filtering
   and sorting by score, and opening setup from a child row. Search opens matching
-  families by default. Folder rows have no model actions. Check that model rows
+  families by default. Check the toolbar’s Expand All and Collapse All actions
+  with mixed disclosure states, filtered results, and a selected model row.
+  Folder rows have no model actions. Check that model rows
   show rounded file sizes such as `16G` and family rows have an empty Size cell.
   In both model windows, activate a filter and verify Clear appears first in the
   filter menu. Choose it and check that the filters and toolbar indicator reset

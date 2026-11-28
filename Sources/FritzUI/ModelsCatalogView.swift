@@ -153,16 +153,32 @@ public struct ModelsCatalogView: View {
         query.isEmpty ? expandedLocalFamilies.contains(family) : !collapsedSearchFamilies.contains(family)
     }
 
-    private func setFamilyExpanded(_ family: String, models: [LocalModelRow], expanded: Bool) {
+    private func setFamiliesExpanded(_ families: Set<String>, models: [LocalModelRow], expanded: Bool) {
         if query.isEmpty {
-            if expanded { expandedLocalFamilies.insert(family) }
-            else { expandedLocalFamilies.remove(family) }
+            if expanded { expandedLocalFamilies.formUnion(families) }
+            else { expandedLocalFamilies.subtract(families) }
         } else {
-            if expanded { collapsedSearchFamilies.remove(family) }
-            else { collapsedSearchFamilies.insert(family) }
+            if expanded { collapsedSearchFamilies.subtract(families) }
+            else { collapsedSearchFamilies.formUnion(families) }
         }
         if !expanded, models.contains(where: { $0.id == selection }) { selection = nil }
     }
+
+    private var familyDisclosureMenu: some View {
+        let rows = localRows
+        let families = Set(rows.map(\.family))
+        return Menu {
+            Button("Expand All") { setFamiliesExpanded(families, models: rows, expanded: true) }
+                .disabled(!families.contains { !isFamilyExpanded($0) })
+            Button("Collapse All") { setFamiliesExpanded(families, models: rows, expanded: false) }
+                .disabled(!families.contains(where: isFamilyExpanded))
+        } label: {
+            Label("Model Family Disclosure", systemImage: "chevron.up.chevron.down")
+        }
+        .help("Expand or Collapse Model Families")
+        .disabled(families.isEmpty)
+    }
+
     private var connections: [ProviderConnection] {
         store.connections.filter {
             AIProviderCategory.local.contains(AIProviderPreset.matching(provider: $0.provider, baseURL: $0.baseURL)) == (location == .local)
@@ -280,7 +296,7 @@ public struct ModelsCatalogView: View {
                 if case .family(let name, let models) = row {
                     DisclosureTableRow(row, isExpanded: Binding(
                         get: { isFamilyExpanded(name) },
-                        set: { setFamilyExpanded(name, models: models, expanded: $0) }
+                        set: { setFamiliesExpanded([name], models: models, expanded: $0) }
                     )) {
                         ForEach(models) { TableRow(LocalModelTableRow.model($0)) }
                     }
@@ -370,6 +386,7 @@ public struct ModelsCatalogView: View {
                     Button("New Remote Model…", systemImage: "plus") { showsCustomSetup = true }
                         .help("New Remote Model…")
                 } else {
+                    familyDisclosureMenu
                     Button {
                         showsHuggingFaceImport = true
                     } label: {
