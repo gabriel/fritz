@@ -7,7 +7,6 @@ import Security
 
 /// Owns one loopback API and its resident models. Chat harnesses remain thread-owned.
 @MainActor @Observable public final class ModelsLocalRuntime: ModelsRuntimeStore {
-    public typealias StartPolicy = ModelsStartPolicy
     public typealias Session = ModelsRuntimeSession
 
     public private(set) var installedIDs: Set<String> = []
@@ -17,10 +16,6 @@ import Security
     public private(set) var remoteService = Session()
     public private(set) var isLoading = false
     public var error: String?
-    public private(set) var policyError: String?
-    private var policies: [String: StartPolicy] = [:]
-    @ObservationIgnored private let database: any ModelsPreferences
-    @ObservationIgnored private var didApplyStartup = false
     @ObservationIgnored private var isShuttingDown = false
     @ObservationIgnored private var warningAlert: NSAlert?
     @ObservationIgnored private var warningModelID: String?
@@ -37,7 +32,7 @@ import Security
     @ObservationIgnored private var pendingData = Data()
     @ObservationIgnored private var generation: UUID?
 
-    public convenience init(agent: AgentClient, preferences: any ModelsPreferences) {
+    public convenience init(agent: AgentClient) {
         var environment = ProcessInfo.processInfo.environment
         if environment["FRITZ_DATA_DIR"] == nil,
            let directory = Bundle.main.object(forInfoDictionaryKey: "FritzDataDirectory") as? String {
@@ -46,42 +41,14 @@ import Security
         if environment["FRITZ_MODELS_DIR"] == nil, let directory = Bundle.main.object(forInfoDictionaryKey: "FritzModelsDirectory") as? String {
             environment["FRITZ_MODELS_DIR"] = NSString(string: directory).expandingTildeInPath
         }
-        self.init(agent: agent, preferences: preferences,
+        self.init(agent: agent,
             executableURL: Bundle.main.resourceURL?.appendingPathComponent("fritz"), environment: environment)
     }
-    public init(agent: AgentClient, preferences: any ModelsPreferences, executableURL: URL?, environment: [String: String], arguments: [String] = ["local-models", "serve", "--port", "0", "--managed"]) {
+    public init(agent: AgentClient, executableURL: URL?, environment: [String: String], arguments: [String] = ["local-models", "serve", "--port", "0", "--managed"]) {
         self.agent = agent
         self.executableURL = executableURL
         self.environment = environment
         self.arguments = arguments
-        self.database = preferences
-        do {
-            let stored: [String: String] = try preferences.setting("localModelStartPolicies") ?? [:]
-            policies = stored.compactMapValues { $0 == StartPolicy.appStart.rawValue ? .appStart : nil }
-        } catch { policyError = "Could not restore model startup settings: \(error.localizedDescription)" }
-    }
-
-    public func policy(for modelID: String) -> StartPolicy { policies[modelID] ?? .manual }
-
-    public func setPolicy(_ policy: StartPolicy, for modelID: String) throws {
-        if let policyError { throw AgentFailure(message: policyError) }
-        var next = policies
-        next[modelID] = policy == .appStart ? .appStart : nil
-        try database.set(next, for: "localModelStartPolicies")
-        policies = next
-    }
-
-    public func startAtAppLaunch(_ connections: [ProviderConnection]) async {
-        startService()
-        guard !didApplyStartup, !isShuttingDown, policyError == nil else { return }
-        await refresh()
-        guard !Task.isCancelled, !isShuttingDown, !didApplyStartup, error == nil else { return }
-        didApplyStartup = true
-        let configured = connections.filter { $0.provider == .fritz }.map(\.modelID)
-        let modelIDs = configured + installedIDs.subtracting(configured).sorted()
-        for modelID in modelIDs where policy(for: modelID) == .appStart {
-            start(modelID)
-        }
     }
 
     public func refresh() async {

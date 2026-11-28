@@ -35,8 +35,7 @@ system memory usage and local model status at the bottom of the main window.
 The bar is visible by default and stays empty when no local model is active.
 Click a model in the status bar to open **Model Status**. The dialog shows live
 startup progress, KV cache usage, and Local API process details. Use **Stop** to
-cancel startup or stop the model and its active chats. **Start Local API at
-App Launch** opts the model into preloading for the Local API. **Open in Finder**
+cancel startup or stop the model and its active chats. **Open in Finder**
 reveals the installed file.
 
 Use the play button beside the model picker to load the selected model for this

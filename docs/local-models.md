@@ -98,9 +98,8 @@ API. **Stop** releases those weights while leaving the API available. The
 **Status** column in **Local Models** shows **Running** while the API has loaded
 the model.
 
-Models start manually by default. Enable **Start Local API at App Launch** for
-a model to preload it when Fritz opens. The app's API returns HTTP 503 for
-inference requests to an unloaded model.
+Use **Start** to load a model for the Local API. The app's API returns HTTP 503
+for inference requests to an unloaded model.
 
 Starting another model compares the combined catalog RAM recommendations against total
 RAM and the new model's recommendation against available RAM (free, inactive, and

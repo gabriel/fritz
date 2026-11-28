@@ -28,3 +28,11 @@ The attached screenshot shows the preflight macOS memory-pressure error, Inkling
 ## Follow-up delegated prompt
 
 > Monitor the First use cleanup on the replacement PR head. Confirm the required checks on that head, address any change-related failures after coordinating, and report the exact runner blocker if macOS CI remains queued.
+
+## Follow-up request
+
+> Remove the start at app start option too... all local models nned to be manually started.. remove all supporting code and tests
+
+## Follow-up delegated prompt
+
+> Monitor the manual-only startup update on PR #185 in GPT-6 Luna. Verify the exact replacement head, fix change-related CI failures in a separate checkout, and report any runner blocker. Leave merging to the parent.

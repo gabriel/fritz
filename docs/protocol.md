@@ -188,10 +188,9 @@ text messages and returns OpenAI-compatible server-sent events. The service
 shares the local API's model admission, 8,192-token context limit and
 2,048-token reply limit. Remote requests have no project or tool access.
 
-New Models and Edit Models expose Download, Start/Stop, and Start Local API at
-App Launch for Fritz chat models. The workspace database records opted-in
-models to preload. Other models start manually. API starts check catalog memory
-recommendations and current available RAM, warning before another model loads
+New Models and Edit Models expose Download and Start/Stop for Fritz chat
+models. API starts check catalog memory recommendations and current available
+RAM, warning before another model loads
 when the estimate is tight. Closing the owner pipe or quitting the app stops
 the listener and unloads its models. Deleting or changing a connection unloads
 its old API model.

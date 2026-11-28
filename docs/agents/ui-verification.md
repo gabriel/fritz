@@ -32,9 +32,9 @@ the following surfaces, include these behaviors:
   Loaded with its allocated KV cache size. Check that the chat harness reports
   its cache size once ready and that the allocation clears when the model stops.
   Click each model's status to open its Model Status sheet. Check live startup
-  progress as a whole percentage, cache and Local API details, the installed file action, and the
-  Start Local API at App Launch setting across a relaunch. Stop a model from the sheet and start it
-  again while the sheet stays open. Verify Stop cancels chats using that model,
+  progress as a whole percentage, cache and Local API details, and the installed
+  file action. Stop a model from the sheet and start it again while the sheet stays
+  open. Verify Stop cancels chats using that model,
   including in another thread. Check Escape and Command-Q with the sheet open.
   In the composer, check that an installed, stopped local model has a play
   button to the left of the picker. Use the cancel icon to cancel startup or
@@ -152,10 +152,9 @@ the following surfaces, include these behaviors:
   chat. With two conversations, open setup from Local Models and choose Use
   Model. Verify the original conversation’s picker and saved selection update
   while the other conversation keeps its selection. Check blank/populated lists
-  and model process controls (manual startup by default, app-launch opt-in persistence,
-  weight load/unload, installed path and Finder reveal, PID, address, multi-model
-  memory warnings, HTTP 503 while unloaded, errors, and quit cleanup), automatic
-  Local API startup with no models,
+  and model process controls (manual startup, weight load/unload, installed path
+  and Finder reveal, PID, address, multi-model memory warnings, HTTP 503 while
+  unloaded, errors, and quit cleanup), an empty Local API listener at app launch,
   Service status, and
   reopening a previously selected page (including General when a saved page no
   longer exists). Omit settings pages that have no controls or status to show.

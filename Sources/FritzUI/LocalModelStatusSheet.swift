@@ -10,7 +10,6 @@ public struct LocalModelStatusSheet: View {
     let canStopChats: () -> Bool
     let stopChats: () -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var policyError: String?
 
     public init(store: ModelsStore, runtime: ModelsLocalRuntime, modelID: String, name: String,
                 activeStatus: @escaping () -> (title: String, kvCacheBytes: UInt64?)?,
@@ -27,15 +26,6 @@ public struct LocalModelStatusSheet: View {
     private var session: ModelsRuntimeSession { runtime.sessions[modelID] ?? .init() }
     private var transfer: ModelTransfer? { store.modelDownloads[modelID] }
     private var canStopLocalAPI: Bool { session.status == .running || session.status == .starting }
-
-    private var startsLocalAPIAtLaunch: Binding<Bool> {
-        Binding(get: { runtime.policy(for: modelID) == .appStart }, set: { enabled in
-            do {
-                try runtime.setPolicy(enabled ? .appStart : .manual, for: modelID)
-                policyError = nil
-            } catch { policyError = error.localizedDescription }
-        })
-    }
 
     public var body: some View {
         let status = activeStatus()
@@ -79,11 +69,7 @@ public struct LocalModelStatusSheet: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-                Toggle("Start Local API at App Launch", isOn: startsLocalAPIAtLaunch)
-                .fixedSize()
-                .disabled(runtime.policyError != nil)
-
-                if let error = policyError ?? runtime.policyError ?? session.error ?? runtime.error {
+                if let error = session.error ?? runtime.error {
                     Text(error).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
                 }

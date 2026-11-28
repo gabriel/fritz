@@ -561,11 +561,12 @@ button rather than a separate location row.
 
 Create one `ModelsStore` and one `ModelsLocalRuntime` per app with the same
 `AgentClient`. `ModelsPreferences` supplies the app's existing nonsecret settings
-persistence for recent selections and startup policies. Provider records and
-credential updates go through the bundled Fritz agent and its Rust registry.
-Start the agent, call `startService()` and `startAtAppLaunch(_:)`, and call
-`stopAll()` and `agent.stop()` at shutdown. The runtime uses the bundled `fritz`
-executable and the app's `FritzDataDirectory`, `FritzModelsDirectory`, and
+persistence for recent selections. Provider records and credential updates go
+through the bundled Fritz agent and its Rust registry. Start the agent, call
+`startService()` and `refresh()`, and call `stopAll()` and `agent.stop()` at
+shutdown. Call `start(_:)` when the user starts a model for the Local API. The
+runtime uses the bundled `fritz` executable and the app's `FritzDataDirectory`,
+`FritzModelsDirectory`, and
 `FritzKeychainService` bundle configuration; keep each Debug checkout isolated.
 
 The lower-level `ModelsConfigurationView`, `ModelsProviderStore`, and
