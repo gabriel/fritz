@@ -536,6 +536,7 @@ extension SharedControlSnapshots {
     var body: some View {
         LocalModelSetupSheet(model: model, state: progress.state, memoryGB: 8, storage: storage,
                              installedDirectory: URL(fileURLWithPath: "/Models"),
+                             quantizedKVCache: nil, kvCacheRecommendation: nil,
                              primaryActionTitle: actionTitle, canSubmit: !progress.state.isBusy,
                              isSaving: false, isDownloading: progress.state.isBusy,
                              close: {}, stopDownload: {}, submit: {}) { EmptyView() }

@@ -26,6 +26,8 @@ pub struct LocalStart {
     pub model: String,
     #[serde(default)]
     pub context: harness::ContextSettings,
+    #[serde(default, rename = "quantizeKVCache")]
+    pub quantize_kv_cache: bool,
 }
 
 struct Turn {

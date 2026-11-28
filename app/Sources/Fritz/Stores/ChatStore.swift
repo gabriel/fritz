@@ -183,11 +183,13 @@ private struct CompactionReceipt: Decodable {
               agent.isRunning, localModelTask == nil, !isResponding else { return }
         let id = UUID()
         let harness = appSettings?.harness ?? HarnessSettings()
+        let quantizeKVCache = appSettings?.quantizedKVCacheModelIDs.contains(model.modelID) == true
         error = nil
         localSessionID = id
         localModelStatus = LocalModelStatus(id: model.modelID, name: model.displayName, phase: .starting)
         let events = agent.stream(method: "chat.startLocal", params: [
-            "connectionId": connectionID.uuidString, "model": model.modelID, "context": harness.requestParameters,
+            "connectionId": connectionID.uuidString, "model": model.modelID,
+            "context": harness.requestParameters, "quantizeKVCache": quantizeKVCache,
         ], id: id.uuidString)
         localModelTask = Task {
             defer {
@@ -205,7 +207,7 @@ private struct CompactionReceipt: Decodable {
                         localModelStatus?.phase = .loaded
                         localModelStatus?.kvCacheBytes = event.kvCacheBytes
                         if harness.contextTokens == 0, tokens > 0 {
-                            onAutomaticContextFit?(model.modelID, harness.quantizeLocalKVCache == true, tokens)
+                            onAutomaticContextFit?(model.modelID, quantizeKVCache, tokens)
                         }
                     }
                 }

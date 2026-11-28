@@ -15,7 +15,9 @@ public struct ModelsCatalogView: View {
     @Bindable private var store: ModelsStore
     @Bindable private var runtime: ModelsLocalRuntime
     let location: ModelsLocation
-    let automaticContextFits: [String: UInt32]
+    let automaticContextFits: [Bool: [String: UInt32]]
+    let quantizedKVCacheModelIDs: Binding<Set<String>>?
+    let modelSettingsError: String?
     let onUseModel: ((ChatModelOption) -> Void)?
     @State private var query = ""
     @State private var category: AIModelCategory?
@@ -40,9 +42,13 @@ public struct ModelsCatalogView: View {
     @State private var removing: ProviderConnection?
 
     public init(store: ModelsStore, runtime: ModelsLocalRuntime, location: ModelsLocation,
-                automaticContextFits: [String: UInt32] = [:], onUseModel: ((ChatModelOption) -> Void)? = nil) {
+                automaticContextFits: [Bool: [String: UInt32]] = [:],
+                quantizedKVCacheModelIDs: Binding<Set<String>>? = nil, modelSettingsError: String? = nil,
+                onUseModel: ((ChatModelOption) -> Void)? = nil) {
         self.store = store; self.runtime = runtime; self.location = location
         self.automaticContextFits = automaticContextFits
+        self.quantizedKVCacheModelIDs = quantizedKVCacheModelIDs
+        self.modelSettingsError = modelSettingsError
         self.onUseModel = onUseModel
     }
 
@@ -307,6 +313,15 @@ public struct ModelsCatalogView: View {
                         .accessibilityLabel(context.details)
                 }
             }.width(96)
+            TableColumn("KV Cache") { row in
+                if let model = row.modelRow, model.model.provider == .fritz {
+                    let quantized = isKVCacheQuantized(model.model.modelID)
+                    let advised = model.descriptor?.recommendsQuantizedKVCache(on: hardware) == true
+                    Text(quantized ? "8-bit" : advised ? "8-bit advised" : "Standard")
+                        .foregroundStyle(!quantized && advised ? .orange : .secondary)
+                        .help(kvCacheDetails(for: model, advised: advised))
+                }
+            }.width(100)
         } rows: {
             ForEach(localTableRows(rows)) { row in
                 if case .family(let name, let models) = row {
@@ -342,6 +357,22 @@ public struct ModelsCatalogView: View {
         }
     }
 
+    private func isKVCacheQuantized(_ modelID: String) -> Bool {
+        quantizedKVCacheModelIDs?.wrappedValue.contains(modelID) == true
+    }
+
+    private func kvCacheDetails(for row: LocalModelRow, advised: Bool) -> String {
+        let id = row.model.modelID
+        var details = advised
+            ? "On this Mac, an 8-bit chat KV cache can help this model fit in memory."
+            : "An 8-bit chat KV cache uses less memory."
+        if let standard = automaticContextFits[false]?[id],
+           let quantized = automaticContextFits[true]?[id] {
+            details += " Automatic last fit \(standard.formatted()) tokens with Standard and \(quantized.formatted()) with 8-bit."
+        }
+        return details
+    }
+
     private func localContext(for row: LocalModelRow) -> (title: String, details: String) {
         let context = row.descriptor?.context ?? row.model.context
         guard let maximum = context?.windowTokens ?? context?.inputTokens else {
@@ -350,7 +381,8 @@ public struct ModelsCatalogView: View {
         guard row.model.category == .llm else {
             return (compactContext(maximum), context?.summary ?? "Context limit unknown")
         }
-        let fit = automaticContextFits[row.model.modelID]
+        let modelID = row.model.modelID
+        let fit = automaticContextFits[isKVCacheQuantized(modelID)]?[modelID]
         let target = context?.automaticWindowTokens ?? maximum
         let available = fit ?? target
         let maximumTitle = compactContext(maximum)
@@ -388,7 +420,7 @@ public struct ModelsCatalogView: View {
     public var body: some View {
         VStack(spacing: 0) {
             if location == .local { localModelTable } else { remoteProviderTable }
-            if let error = store.error ?? (location == .local ? runtime.error ?? decisionInventoryError : nil) {
+            if let error = store.error ?? (location == .local ? modelSettingsError ?? runtime.error ?? decisionInventoryError : nil) {
                 Text(error).foregroundStyle(.red).textSelection(.enabled).padding()
             }
         }
@@ -436,7 +468,8 @@ public struct ModelsCatalogView: View {
             let connection = store.setupConnection(for: model)
             let initialModel = model.connectionID != nil && connection?.modelID == model.modelID ? nil : model
             ModelsProviderEditor(store: store, localModels: runtime, existing: connection,
-                                 initialModel: initialModel, providerOptions: [model.displayProvider]) { saved in
+                                 initialModel: initialModel, providerOptions: [model.displayProvider],
+                                 quantizedKVCacheModelIDs: quantizedKVCacheModelIDs) { saved in
                 guard initialModel != nil, saved.category == .llm else { return }
                 let selected = ChatModelOption(connection: saved,
                     model: DiscoveredAIModel(id: saved.modelID, displayName: model.displayName))

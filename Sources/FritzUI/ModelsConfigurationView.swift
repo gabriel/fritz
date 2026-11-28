@@ -121,6 +121,7 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
     let onSaved: ((ProviderConnection) -> Void)?
     let remoteOnly: Bool
     let providerOptions: [AIProviderPreset]?
+    let quantizedKVCacheModelIDs: Binding<Set<String>>?
     @Environment(\.dismiss) private var dismiss
     @State private var id: UUID
     @State private var name: String
@@ -133,6 +134,7 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
     @State private var isDiscovering = false
     @State private var isSaving = false
     @State private var useAfterInstall: String?
+    @State private var kvCacheDraft: [String: Bool] = [:]
     @State private var error: String?
     @State private var discoveryError: String?
     @State private var discoveryFinished = false
@@ -145,9 +147,11 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
     @State private var saveTask: Task<Void, Never>?
 
     public init(store: Store, localModels: Runtime, existing: ProviderConnection?, initialPreset: AIProviderPreset? = nil, initialModel: ChatModelOption? = nil,
-                remoteOnly: Bool = false, providerOptions: [AIProviderPreset]? = nil, onSaved: ((ProviderConnection) -> Void)? = nil) {
+                remoteOnly: Bool = false, providerOptions: [AIProviderPreset]? = nil,
+                quantizedKVCacheModelIDs: Binding<Set<String>>? = nil, onSaved: ((ProviderConnection) -> Void)? = nil) {
         self.store = store; self.localModels = localModels; self.existing = existing
         self.initialModel = initialModel; self.remoteOnly = remoteOnly; self.onSaved = onSaved; self.providerOptions = providerOptions
+        self.quantizedKVCacheModelIDs = quantizedKVCacheModelIDs
         let addedPresets = Set(store.connections.map {
             AIProviderPreset.matching(provider: $0.provider, baseURL: $0.baseURL)
         })
@@ -170,12 +174,28 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
         _modelID = State(initialValue: initialModel?.modelID ?? existing?.modelID ?? initialPreset.provider.decisionModelID)
     }
 
+    private var quantizedKVCache: Binding<Bool>? {
+        guard preset.provider == .fritz, let modelIDs = quantizedKVCacheModelIDs else { return nil }
+        let id = nativeModel.selectedModelID
+        return Binding(
+            get: { kvCacheDraft[id] ?? modelIDs.wrappedValue.contains(id) },
+            set: { kvCacheDraft[id] = $0 }
+        )
+    }
+
+    private var kvCacheRecommendation: String? {
+        guard quantizedKVCache != nil,
+              nativeModel.selectedModel.recommendsQuantizedKVCache(on: .current) else { return nil }
+        return "On this Mac, an 8-bit chat KV cache can help this model fit in memory."
+    }
+
     public var body: some View {
         Group {
             if initialModel != nil && managesLocalModels {
                 LocalModelSetupSheet(model: nativeModel.selectedModel, state: nativeModel.state,
                     memoryGB: LocalModelHardware.current.memoryGB, storage: store.modelStorage,
                     installedDirectory: nativeModel.downloadDirectory,
+                    quantizedKVCache: quantizedKVCache, kvCacheRecommendation: kvCacheRecommendation,
                     primaryActionTitle: primaryActionTitle, canSubmit: canSubmit && !store.modelStorage.isBusy,
                     isSaving: isSaving, isDownloading: nativeModel.isDownloading,
                     close: { useAfterInstall = nil; dismiss() },
@@ -266,6 +286,11 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
                         }
                     }
                     .disabled(nativeModel.state.isBusy) }
+                    if let quantizedKVCache {
+                        Toggle("Quantize Chat KV Cache", isOn: quantizedKVCache)
+                            .disabled(isSaving || nativeModel.state.isBusy)
+                            .help("Uses an 8-bit cache the next time this model starts in chat.")
+                    }
                     if nativeModel.state == .installed, let directory = nativeModel.downloadDirectory {
                         LabeledContent("Stored in") {
                             ModelStoragePathControl(directory: directory, choose: nil)
@@ -278,6 +303,7 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
                             .disabled(nativeModel.state.isBusy)
                     }
                 } footer: {
+                    if let kvCacheRecommendation { Text(kvCacheRecommendation) }
                     if initialModel != nil {
                         Text(nativeModel.selectedModel.downloadSummary)
                             .foregroundStyle(LocalModelHardware.current.memoryGB < nativeModel.selectedModel.memoryGB ? .orange : .secondary)
@@ -572,17 +598,22 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
     }
     private func save() {
         guard canSave else { return }
+        let saved = connection
+        let quantize = saved.provider == .fritz ? kvCacheDraft[saved.modelID] : nil
         isSaving = true; error = nil
         saveTask = Task {
             defer { isSaving = false; saveTask = nil }
             do {
-                let saved = connection
                 try await store.save(saved, key: apiKey)
                 if let existing, existing.provider == .fritz,
                    saved.provider != .fritz || saved.modelID != existing.modelID {
                     localModels.stop(existing.modelID)
                 }
                 try Task.checkCancellation()
+                if let quantize, let modelIDs = quantizedKVCacheModelIDs {
+                    if quantize { modelIDs.wrappedValue.insert(saved.modelID) }
+                    else { modelIDs.wrappedValue.remove(saved.modelID) }
+                }
                 apiKey = ""; onSaved?(saved); dismiss()
             } catch is CancellationError {
             } catch { self.error = error.localizedDescription }

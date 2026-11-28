@@ -28,7 +28,15 @@ Inkling 2 Mini is available for local text chat under the Inkling family. The
 IQ4_NL download is 17.63 GB. Fritz recommends 24 GB of RAM. The weights are
 licensed under Apache 2.0. When Metal has less than 20 GiB of working-set space
 available, Fritz keeps the model's first six layers' expert weights in CPU
-memory to make room for its attention and compute buffers.
+memory to make room for its attention and compute buffers. The catalog advises
+an 8-bit chat KV cache for this variant on Macs with 24–32 GB of unified memory.
+Actual fit depends on context size, available memory, and other running apps.
+
+In **Local Models**, select a chat model and open **Set Up Model** to change
+**Quantize Chat KV Cache**. Fritz saves this preference for the selected model
+and applies it the next time that model starts in chat. The **KV Cache** column
+shows the selected mode and any hardware recommendation. When both cache modes
+have run in Automatic, the column's help shows the last measured fit for each.
 
 ## Compare models
 

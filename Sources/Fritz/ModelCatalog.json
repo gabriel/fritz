@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "catalog_version": 6,
+  "catalog_version": 7,
   "generated_at": "2026-08-25T22:17:10Z",
   "minimum_rel_version": "0.1.11",
   "verification_contract": "A verified model completed REL's bounded text generation and synthetic tool-call round trip through the named provider adapter.",
@@ -22395,6 +22395,7 @@
         "repository": "ggml-org/Inkling-2-Mini-GGUF",
         "revision": "e8a2cecf0e78914f07cc27b9be711a9b2c7561d9",
         "file": "Inkling-2-Mini-IQ4_NL.gguf",
+        "quantized_kv_cache_recommended_through_gb": 32,
         "size": 17627940768,
         "sha256": "cbdf3fa9dc50a4124977980f37da4f1fa764b0cfe800d275cd43d26ce2a81af4",
         "architecture": "inkling2_loop",

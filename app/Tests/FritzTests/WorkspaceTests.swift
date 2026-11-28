@@ -278,13 +278,23 @@ import FritzUpdates
         let root = try directory()
         let script = #"""
         import json, sys
-        windows = iter([8192, 32768, 16384])
+        starts = iter([
+            ("inkling-2-mini-iq4_nl", None, False, 8192),
+            ("inkling-2-mini-iq4_nl", 32768, False, 32768),
+            ("inkling-2-mini-iq4_nl", None, True, 16384),
+            ("inkling-2-mini-ud-iq3_xxs", None, False, 12288),
+        ])
         sessions = set()
         for line in sys.stdin:
             request = json.loads(line)
             if request["method"] == "chat.startLocal":
+                model, budget, quantized, window = next(starts)
+                params = request["params"]
+                assert params["model"] == model
+                assert params["context"].get("contextTokens") == budget
+                assert params["quantizeKVCache"] == quantized
                 sessions.add(request["id"])
-                print(json.dumps({"id": request["id"], "type": "activity", "contextTokens": next(windows)}), flush=True)
+                print(json.dumps({"id": request["id"], "type": "activity", "contextTokens": window}), flush=True)
             elif request["method"] == "cancel":
                 request_id = request["params"]["requestId"]
                 if request_id in sessions:
@@ -307,11 +317,15 @@ import FritzUpdates
         _ = try await workspace.createProject(name: "Test", directory: root)
         let chat = try XCTUnwrap(workspace.selectedChat)
         let modelID = "inkling-2-mini-iq4_nl"
-        chat.select(ChatModelOption(connection: ProviderConnection(name: "Fixture", provider: .fritz, modelID: modelID)))
+        let otherModelID = "inkling-2-mini-ud-iq3_xxs"
+        let models = [modelID, otherModelID].map {
+            ChatModelOption(connection: ProviderConnection(name: "Fixture", provider: .fritz, modelID: $0))
+        }
 
-        for (budget, quantized) in [(0, false), (32768, false), (0, true)] {
+        for (index, budget, quantized) in [(0, 0, false), (0, 32768, false), (0, 0, true), (1, 0, true)] {
+            chat.select(models[index])
             workspace.appSettings.harness.contextTokens = budget
-            workspace.appSettings.harness.quantizeLocalKVCache = quantized
+            workspace.appSettings.quantizedKVCacheModelIDs = quantized ? [modelID] : []
             chat.draft = "Check local context"
             XCTAssertFalse(chat.canSend, "Send stays disabled until the local model is started")
             chat.startLocalModel()
@@ -339,6 +353,7 @@ import FritzUpdates
 
         XCTAssertEqual(workspace.automaticContextFits[false]?[modelID], 8192)
         XCTAssertEqual(workspace.automaticContextFits[true]?[modelID], 16384)
+        XCTAssertEqual(workspace.automaticContextFits[false]?[otherModelID], 12288)
     }
 
     func testUserStopRemainsDistinctFromProviderInterruptionAfterReload() async throws {
@@ -522,9 +537,9 @@ import FritzUpdates
         settings.harness.reserveTokens = 4_096
         settings.harness.keepRecentTokens = 8_192
         let previous = AppSettings(database: AppDatabase(directory: root))
-        XCTAssertNil(previous.harness.requestParameters["quantizeLocalKVCache"])
+        XCTAssertTrue(previous.quantizedKVCacheModelIDs.isEmpty)
         XCTAssertEqual(previous.harness.contextTokens, 32_768)
-        settings.harness.quantizeLocalKVCache = true
+        settings.quantizedKVCacheModelIDs = ["inkling-2-mini-iq4_nl"]
         let providers = ProviderStore(agent: AgentClient(), database: database)
         providers.record(ChatModelOption(id: "chosen", displayName: "Chosen", provider: .openAI, modelID: "gpt-5"))
         let restoredDatabase = AppDatabase(directory: root)
@@ -533,11 +548,12 @@ import FritzUpdates
         XCTAssertEqual(restored.updateChannel, "beta")
         XCTAssertEqual(restored.selectedTab, "harness")
         XCTAssertEqual(restored.harness, settings.harness)
-        XCTAssertEqual(restored.harness.requestParameters["quantizeLocalKVCache"] as? Bool, true)
+        XCTAssertEqual(restored.quantizedKVCacheModelIDs, ["inkling-2-mini-iq4_nl"])
         XCTAssertEqual(ProviderStore(agent: AgentClient(), database: restoredDatabase).recentIDs, ["chosen"])
         let separate = AppSettings(database: AppDatabase(directory: try directory()))
         XCTAssertEqual(separate.appearance, "system")
         XCTAssertEqual(separate.updateChannel, "release")
+        XCTAssertTrue(separate.quantizedKVCacheModelIDs.isEmpty)
     }
 
     func testDevUpdateChannelMigratesToStaging() throws {

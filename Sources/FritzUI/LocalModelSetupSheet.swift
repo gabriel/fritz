@@ -8,6 +8,8 @@ struct LocalModelSetupSheet<Feedback: View>: View {
     let memoryGB: Int
     let storage: ModelStorage
     let installedDirectory: URL?
+    let quantizedKVCache: Binding<Bool>?
+    let kvCacheRecommendation: String?
     let primaryActionTitle: String
     let canSubmit: Bool
     let isSaving: Bool
@@ -55,6 +57,14 @@ struct LocalModelSetupSheet<Feedback: View>: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .contain)
+                if let quantizedKVCache {
+                    Toggle("Quantize Chat KV Cache", isOn: quantizedKVCache)
+                        .disabled(state.isBusy || isSaving)
+                        .help("Uses an 8-bit cache the next time this model starts in chat.")
+                }
+                if let kvCacheRecommendation {
+                    Text(kvCacheRecommendation).foregroundStyle(.secondary)
+                }
                 installationFeedback
                 feedback
                 if isSaving {

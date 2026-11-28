@@ -8,11 +8,9 @@ struct HarnessSettings: Codable, Equatable, Sendable {
     var contextTokens = 0
     var reserveTokens = 0
     var keepRecentTokens = 0
-    var quantizeLocalKVCache: Bool?
 
     var requestParameters: [String: Any] {
         var parameters: [String: Any] = ["automaticCompaction": automaticCompaction]
-        if quantizeLocalKVCache == true { parameters["quantizeLocalKVCache"] = true }
         if contextTokens > 0 { parameters["contextTokens"] = contextTokens }
         if reserveTokens > 0 { parameters["reserveTokens"] = reserveTokens }
         if keepRecentTokens > 0 { parameters["keepRecentTokens"] = keepRecentTokens }
@@ -26,6 +24,9 @@ struct HarnessSettings: Codable, Equatable, Sendable {
     var selectedTab = FritzSettingsTab.general.rawValue { didSet { save(selectedTab, key: "settingsTab") } }
     var showsStatusBar = true { didSet { save(showsStatusBar, key: "showsStatusBar") } }
     var harness = HarnessSettings() { didSet { save(harness, key: "harness") } }
+    var quantizedKVCacheModelIDs: Set<String> = [] {
+        didSet { save(quantizedKVCacheModelIDs, key: "quantizedKVCacheModelIDs") }
+    }
     private(set) var error: String?
     private var canSave = true
     private let database: AppDatabase
@@ -43,6 +44,7 @@ struct HarnessSettings: Codable, Equatable, Sendable {
             selectedTab = try database.setting("settingsTab") ?? FritzSettingsTab.general.rawValue
             showsStatusBar = try database.setting("showsStatusBar") ?? true
             harness = try database.setting("harness") ?? HarnessSettings()
+            quantizedKVCacheModelIDs = try database.setting("quantizedKVCacheModelIDs") ?? []
         } catch {
             canSave = false
             self.error = "Could not restore settings: \(error.localizedDescription)"

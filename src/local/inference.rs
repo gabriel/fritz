@@ -77,17 +77,13 @@ impl Engine {
     pub async fn prepare_chat(
         model_id: &str,
         context: crate::harness::ContextSettings,
+        quantize_kv_cache: bool,
         progress: impl FnMut(f32),
     ) -> Result<(Self, usize, usize)> {
         context.validate()?;
         let store = super::models::ModelStore::configured()?;
-        let engine = Self::for_chat(
-            &store,
-            model_id,
-            context.context_tokens,
-            context.quantize_local_kv_cache,
-        )
-        .await?;
+        let engine =
+            Self::for_chat(&store, model_id, context.context_tokens, quantize_kv_cache).await?;
         let model = engine.model_with_progress(progress).await?;
         let allocation = (model.context_size, model.kv_cache_bytes);
         Ok((engine, allocation.0, allocation.1))

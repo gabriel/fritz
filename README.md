@@ -14,8 +14,11 @@ recommended working set, whichever is larger, when sizing the context window
 up to the model's limit. Inkling 2 Mini starts at up to 16,384 tokens in Automatic
 mode. During startup, Fritz tolerates brief memory warnings
 and stops on critical pressure or rapid swap growth. During generation, the
-first memory warning stops the chat. **Quantize Local KV Cache** can fit a larger
-window by using an 8-bit attention cache. Automatic compaction summarizes older
+first memory warning stops the chat. In **Local Models**, open **Set Up Model**
+and enable **Quantize Chat KV Cache** for that model to use an 8-bit attention
+cache on its next chat startup. The catalog's **KV Cache** column shows the
+selected mode and highlights models where 8-bit can help on this Mac.
+Automatic compaction summarizes older
 turns as the conversation fills the context window and keeps recent turns available
 to the model. You can
 set a context budget, reserve space for the reply, and choose how much recent
@@ -28,7 +31,7 @@ Fritz downloads it to Model Storage, verifies the publisher's checksum, and
 adds it to Local Models and the chat picker. Closing the sheet leaves the
 download running. Reopen it to check progress or stop the download.
 After an Automatic chat starts, Fritz shows the last context that fit on this
-Mac with the selected KV cache setting.
+Mac with that model's selected KV cache setting.
 
 Use **View → Show Status Bar** or **Hide Status Bar** to control the display of
 memory and local model status at the bottom of the main window. The bar is

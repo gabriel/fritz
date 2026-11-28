@@ -19,7 +19,7 @@ The app launches the bundled `fritz --agent`. Each stdin line is a JSON request 
 | `localModels.install` | `modelId`, optional absolute `directory` | Download progress, then `modelId` and `installed: true`; saves the selected folder after success |
 | `localModels.huggingFaceLookup` | `repository` model URL or `owner/model` | Public repository, pinned commit, and checksummed single-file GGUF choices |
 | `localModels.huggingFaceImport` | `repository`, `revision`, `file` from lookup | Download progress, then `modelId` and `installed: true`; registers GGUF context metadata after verification |
-| `chat.startLocal` | `connectionId`, `model`, optional `context` | Loading progress and an allocation activity event. The request ID identifies the live session until cancellation or error. |
+| `chat.startLocal` | `connectionId`, `model`, optional `context` and `quantizeKVCache` | Loading progress and an allocation activity event. The request ID identifies the live session until cancellation or error. |
 | `chat` | `connectionId`, `model`, `messages`, optional `effort`, `speed`, `context`, `localSessionId` | Stream, then empty result |
 | `decisionModels.list` | Optional `modelId`; optional absolute `directory` requires `modelId` | Pinned local decision catalog, download `directory`, file-presence installation status, and `path` (installed ONNX graph path or null) |
 | `decisionModels.install` | `modelId`, optional absolute `directory` | Explicit verified download, progress events, and installed result; saves the selected folder after success |
@@ -70,9 +70,9 @@ batches to fit a larger window. Every Automatic fit leaves at least 4 GiB or one
 quarter of Metal’s recommended working set available, whichever is larger.
 For a fixed budget Fritz caps the request at the model’s limit and reports
 an allocation error if the window cannot fit. A local `activity` event reports
-the selected window in `contextTokens`. Set `quantizeLocalKVCache` to true
-to use an 8-bit key and value cache for native local chat. The memory estimate
-and the allocated context use the same cache format. The app agent and CLI
+the selected window in `contextTokens`. Set `quantizeKVCache` on
+`chat.startLocal` to use an 8-bit key and value cache for that model session.
+The memory estimate and the allocated context use the same cache format. The app agent and CLI
 supervisor check macOS memory pressure before starting a Fritz local chat, then
 sample pressure and swap every 500 ms, including while a started chat is idle.
 They stop the harness on critical pressure or 128 MiB of swap growth and report a

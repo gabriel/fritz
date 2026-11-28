@@ -200,17 +200,19 @@ struct FritzApp: App {
         }
 
         Window("Local Models", id: "local-models") {
-            let quantized = state.settings.harness.quantizeLocalKVCache == true
+            @Bindable var settings = state.settings
             let chat = state.workspace.selectedChat
             ModelsCatalogView(store: state.providers, runtime: state.localModels, location: .local,
-                              automaticContextFits: state.workspace.automaticContextFits[quantized] ?? [:]) { [weak chat] model in
+                              automaticContextFits: state.workspace.automaticContextFits,
+                              quantizedKVCacheModelIDs: $settings.quantizedKVCacheModelIDs,
+                              modelSettingsError: settings.error) { [weak chat] model in
                 guard let chat, chat.isReady, !chat.isResponding, state.workspace.selectedChat === chat,
                       state.workspace.selectedThread?.isArchived == false,
                       let project = state.workspace.selectedProject, state.workspace.isAvailable(project) else { return }
                 chat.select(model)
                 state.providers.record(model)
             }
-            .frame(minWidth: 760, minHeight: 400)
+            .frame(minWidth: 860, minHeight: 400)
         }
         .defaultSize(width: 900, height: 620)
         .defaultLaunchBehavior(.suppressed)
