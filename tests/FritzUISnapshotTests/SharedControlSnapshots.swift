@@ -152,7 +152,8 @@ final class SharedControlSnapshots: XCTestCase {
         for providerID in ["openai", "ollama", "fritz", "jev", "ollaya"] {
             let provider = try XCTUnwrap(AIProviderKind(rawValue: providerID))
             let connection = store.connection(provider)
-            try snapshot(ModelsProviderEditor(store: store, localModels: RuntimeFixture(), existing: connection),
+            try snapshot(ModelsProviderEditor(store: store, localModels: RuntimeFixture(), existing: connection,
+                                              quantizedKVCacheModelIDs: provider == .fritz ? .constant([]) : nil),
                          name: "models-editor-\(provider.rawValue)", size: .init(width: 600, height: 560), settleDuration: 0.45)
         }
         try snapshot(ModelsProviderEditor(store: store, localModels: RuntimeFixture(), existing: nil),
@@ -536,7 +537,7 @@ extension SharedControlSnapshots {
     var body: some View {
         LocalModelSetupSheet(model: model, state: progress.state, memoryGB: 8, storage: storage,
                              installedDirectory: URL(fileURLWithPath: "/Models"),
-                             quantizedKVCache: nil, kvCacheRecommendation: nil,
+                             quantizedKVCache: nil,
                              primaryActionTitle: actionTitle, canSubmit: !progress.state.isBusy,
                              isSaving: false, isDownloading: progress.state.isBusy,
                              close: {}, stopDownload: {}, submit: {}) { EmptyView() }

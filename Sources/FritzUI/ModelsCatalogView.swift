@@ -28,7 +28,7 @@ public struct ModelsCatalogView: View {
     @State private var expandedLocalFamilies: Set<String> = []
     @State private var collapsedSearchFamilies: Set<String> = []
     private let hardware = LocalModelHardware.current
-    @State private var checkedInventory = false
+    @State private var inventoryRevision = 0
     @State private var installedDecisionIDs: Set<String>?
     @State private var decisionInventoryError: String?
     @State private var selection: String?
@@ -70,7 +70,7 @@ public struct ModelsCatalogView: View {
 
     private func isDownloaded(_ model: ChatModelOption) -> Bool? {
         if model.category == .decision { return installedDecisionIDs?.contains(model.modelID) }
-        guard checkedInventory else { return nil }
+        guard runtime.hasCheckedInventory else { return nil }
         return runtime.installedIDs.contains(model.modelID)
     }
 
@@ -419,9 +419,19 @@ public struct ModelsCatalogView: View {
 
     public var body: some View {
         VStack(spacing: 0) {
-            if location == .local { localModelTable } else { remoteProviderTable }
-            if let error = store.error ?? (location == .local ? modelSettingsError ?? runtime.error ?? decisionInventoryError : nil) {
+            if location == .local {
+                localModelTable.task(id: inventoryRevision) { await refreshInventory() }
+            } else {
+                remoteProviderTable
+            }
+            if let error = store.error ?? (location == .local ? modelSettingsError : nil) {
                 Text(error).foregroundStyle(.red).textSelection(.enabled).padding()
+            }
+            if location == .local, let error = runtime.error ?? decisionInventoryError {
+                HStack {
+                    Text(error).foregroundStyle(.red).textSelection(.enabled)
+                    Button("Retry") { inventoryRevision += 1 }
+                }.padding()
             }
         }
         .navigationTitle(location.title)
@@ -463,7 +473,7 @@ public struct ModelsCatalogView: View {
                 }
             }
         }
-        .sheet(item: $setup, onDismiss: { Task { await refreshInventory() } }) { setup in
+        .sheet(item: $setup, onDismiss: { inventoryRevision += 1 }) { setup in
             let model = setup.model
             let connection = store.setupConnection(for: model)
             let initialModel = model.connectionID != nil && connection?.modelID == model.modelID ? nil : model
@@ -477,7 +487,7 @@ public struct ModelsCatalogView: View {
             }
         }
         .onChange(of: store.modelDownloads.completedDownloads) {
-            if location == .local { Task { await refreshInventory() } }
+            if location == .local { inventoryRevision += 1 }
         }
         .sheet(item: $providerSetup) { row in
             ModelsProviderEditor(store: store, localModels: runtime, existing: row.connection,
@@ -509,11 +519,7 @@ public struct ModelsCatalogView: View {
             }
             Button("Cancel", role: .cancel) { removing = nil }
         } message: { Text("All models using this connection will need setup again.") }
-        .task {
-            if location == .local { await refreshInventory() }
-            guard !Task.isCancelled else { return }
-            await store.refresh()
-        }
+        .task { await store.refresh() }
     }
 
     private var filterMenu: some View {
@@ -559,14 +565,18 @@ public struct ModelsCatalogView: View {
     }
 
     private func refreshInventory() async {
+        async let decisions: Void = refreshDecisionInventory()
         await runtime.refresh()
-        guard !Task.isCancelled else { return }
-        checkedInventory = runtime.error == nil
+        await decisions
+    }
+
+    private func refreshDecisionInventory() async {
         do {
-            let inventory: LocalModelInventory = try await store.agent.request("decisionModels.list")
+            let inventory = try await LocalModelInventory.load("decisionModels.list", from: store.agent)
             guard !Task.isCancelled else { return }
             installedDecisionIDs = inventory.installedIDs
             decisionInventoryError = nil
+        } catch is CancellationError {
         } catch {
             guard !Task.isCancelled else { return }
             installedDecisionIDs = nil
