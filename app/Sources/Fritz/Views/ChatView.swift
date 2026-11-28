@@ -40,22 +40,27 @@ struct ChatView: View {
 
     private var localModelControlStatus: ModelsRuntimeSession.Status? {
         guard let model = selectedLocalModel else { return nil }
-        let resident = selectedLocalSession?.status ?? .stopped
-        let chatPhases = localChatStatuses.lazy.filter { $0.id == model.modelID }.map(\.phase)
-        if resident == .stopping || chatPhases.contains(.stopping) { return .stopping }
-        if resident == .starting || chatPhases.contains(.starting) { return .starting }
-        if resident == .running || chatPhases.contains(.running) { return .running }
-        return localModels.installedIDs.contains(model.modelID) ? resident : nil
+        switch store.localModelStatus?.phase {
+        case .starting: return .starting
+        case .loaded, .running: return .running
+        case .stopping: return .stopping
+        case nil:
+            if let status = localAPIControlStatus { return status }
+            return localModels.installedIDs.contains(model.modelID) ? .stopped : nil
+        }
+    }
+
+    private var localAPIControlStatus: ModelsRuntimeSession.Status? {
+        guard store.localModelStatus == nil, let status = selectedLocalSession?.status else { return nil }
+        switch status {
+        case .running, .starting, .stopping: return status
+        case .stopped, .failed: return nil
+        }
     }
 
     private var canToggleLocalModel: Bool {
-        guard !isPreparingModel, let status = localModelControlStatus else { return false }
-        switch status {
-        case .stopped, .failed: return !store.isResponding
-        case .starting: return selectedLocalSession?.status == .starting || store.localModelStatus?.phase == .starting
-        case .running: return selectedLocalSession?.status == .running || store.localModelStatus?.phase == .running
-        case .stopping: return false
-        }
+        !isPreparingModel && store.agent.isRunning && localModelControlStatus != .stopping
+            && (!store.isResponding || localModelControlStatus == .running)
     }
 
     var body: some View {
@@ -127,10 +132,10 @@ struct ChatView: View {
         ChatComposer(
             draft: $store.draft,
             placeholder: store.messages.isEmpty ? "Ask Fritz anything" : "Ask for follow-up changes",
-            canSend: store.canSend && !isPreparingModel && selectedLocalSession?.status != .starting,
+            canSend: store.canSend && !isPreparingModel,
             isPreparingModel: isPreparingModel,
-            localModelStartError: selectedLocalSession?.error,
             localModelStatus: localModelControlStatus,
+            controlsLocalAPI: localAPIControlStatus != nil,
             canToggleLocalModel: canToggleLocalModel,
             toggleLocalModel: toggleLocalModel,
             isResponding: store.isResponding,
@@ -147,7 +152,7 @@ struct ChatView: View {
             configureModels: { openModels(.remote) },
             configureLocalModels: { openModels(.local) },
             send: {
-                guard !isPreparingModel, selectedLocalSession?.status != .starting else { return }
+                guard !isPreparingModel, store.canSend else { return }
                 if let model = store.selectedModel { providers.record(model) }
                 store.send()
             },
@@ -312,13 +317,15 @@ struct ChatView: View {
               let status = localModelControlStatus else { return }
         switch status {
         case .starting, .running:
-            if selectedLocalSession?.status == status {
-                localModels.stop(model.modelID)
-            } else {
-                store.stopByUser()
-            }
+            if localAPIControlStatus != nil { localModels.stop(model.modelID) }
+            else if store.isResponding { store.stopByUser() }
+            else { store.stopLocalModel() }
         case .stopped, .failed:
-            localModels.start(model.modelID)
+            if localChatStatuses.contains(where: { $0.id == model.modelID }) {
+                store.error = "Stop \(model.displayName) in the other chat before starting it here."
+            } else {
+                store.startLocalModel()
+            }
         case .stopping:
             break
         }

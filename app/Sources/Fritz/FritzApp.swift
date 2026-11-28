@@ -22,7 +22,7 @@ import SwiftUI
         workspace = WorkspaceStore(agent: agent)
         providers = ProviderStore(agent: agent, database: workspace.database, modelCatalog: workspace.modelCatalog)
         settings = workspace.appSettings
-        localModels = LocalModelRuntimeStore(agent: agent, database: workspace.database)
+        localModels = LocalModelRuntimeStore(agent: agent)
     }
     func newThread() {
         guard workspace.canSave, !workspace.isEditing else { return }
@@ -153,7 +153,7 @@ struct FritzApp: App {
                     state.agent.start()
                     state.localModels.startService()
                     await state.providers.refresh()
-                    await state.localModels.startAtAppLaunch(state.providers.connections)
+                    await state.localModels.refresh()
                 }
         }
         .defaultSize(width: 1080, height: 760)

@@ -66,7 +66,8 @@ import Observation
     }
     func stopLocalModelChats(_ modelID: String) {
         for (_, chat) in chats.values where chat.localModelStatus?.id == modelID {
-            chat.stopByUser()
+            if chat.isResponding { chat.stopByUser() }
+            else { chat.stopLocalModel() }
         }
     }
 
@@ -328,7 +329,11 @@ import Observation
     private func pruneChats() {
         // Retain only the selected view and in-flight requests. SQLite is the
         // inactive cache, so visits to thousands of threads cannot accumulate.
-        chats = chats.filter { id, pair in id == selectedChat?.threadID || pair.1.isResponding }
+        chats = chats.filter { id, pair in
+            let keep = id == selectedChat?.threadID || pair.1.isResponding
+            if !keep { pair.1.stopLocalModel() }
+            return keep
+        }
     }
 
     private func refreshThread(_ id: UUID) async throws {

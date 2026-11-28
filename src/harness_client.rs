@@ -1,6 +1,8 @@
 //! The app service owns credentials; each chat owns one isolated harness process.
 //! Closing its private stdin cancels the run and tears down command process groups.
+mod local_session;
 mod memory;
+pub use local_session::{LocalSessions, LocalStart};
 
 use crate::{
     config, harness,
@@ -96,6 +98,14 @@ pub async fn chat_with_context(
     context: Option<harness::ContextSettings>,
     emit: impl Fn(Value),
 ) -> Result<()> {
+    let input = chat_input(request, context)?;
+    chat_process(&harness_executable()?, input, emit).await
+}
+
+fn chat_input(
+    request: ChatRequest,
+    context: Option<harness::ContextSettings>,
+) -> Result<harness::ContextInput> {
     let connection = config::find(Some(&request.connection_id))?;
     if connection.provider.category() != config::ModelCategory::Llm {
         bail!("Choose an LLM provider for chat.");
@@ -110,11 +120,14 @@ pub async fn chat_with_context(
         connection,
         api_key,
     };
-    let executable = std::env::current_exe()?
+    Ok(harness::ContextInput { input, context })
+}
+
+fn harness_executable() -> Result<std::path::PathBuf> {
+    Ok(std::env::current_exe()?
         .parent()
         .context("Missing executable directory")?
-        .join("fritz-harness");
-    chat_process(&executable, harness::ContextInput { input, context }, emit).await
+        .join("fritz-harness"))
 }
 
 /// Runs a host-selected harness with explicit input over private pipes.

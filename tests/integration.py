@@ -172,7 +172,7 @@ def context_management(send, receive, connection_id):
 
 
 def managed_local_api():
-    """Test real listener ownership and private-pipe model admission, without weights."""
+    """Test listener ownership and explicit model startup without requiring weights."""
     with tempfile.TemporaryDirectory(prefix="fritz-api-test-") as directory:
         models = Path(directory) / "Models"
         env = dict(os.environ, HOME=directory, FRITZ_DATA_DIR=str(Path(directory) / "Data"))
@@ -204,14 +204,6 @@ def managed_local_api():
             except urllib.error.HTTPError as error:
                 return error.code, json.load(error)
 
-        replies = queue.Queue()
-
-        def infer():
-            try:
-                replies.put(request("/api/generate", {"model": model, "prompt": "Fixture", "stream": False}))
-            except Exception as error:
-                replies.put(error)
-
         try:
             started = receive()
             assert started["type"] == "service"
@@ -220,43 +212,25 @@ def managed_local_api():
             assert request("/api/tags") == (200, {"models": []})
             assert not models.exists(), "Starting a listener must not install a model"
             model = "qwen3-0.6b-q4_k_m"
-            assert request("/api/generate", {"model": model, "prompt": "Fixture"})[0] == 404
+            generation = {"model": model, "prompt": "Fixture", "stream": False}
+            assert request("/api/generate", generation)[0] == 404
             models.mkdir()
             (models / "qwen3-0.6b-q4_k_m.gguf").write_bytes(b"invalid GGUF lifecycle fixture")
             assert [item["model"] for item in request("/api/tags")[1]["models"]] == [model]
 
-            threading.Thread(target=infer, daemon=True).start()
-            assert receive() == {"type": "loadRequested", "modelId": model}
-            assert replies.empty(), "Inference must wait for app admission"
-            control("deny", model)
-            status, body = replies.get(timeout=15)
-            assert status == 503 and "cancelled" in body["error"]
-
-            threading.Thread(target=infer, daemon=True).start()
-            assert receive() == {"type": "loadRequested", "modelId": model}
+            status, body = request("/api/generate", generation)
+            assert status == 503 and "Start this model in Fritz" in body["error"]
             control("start", model)
-            assert receive()["status"] == "starting"
+            assert receive()["status"] == "starting", "API inference must not request a model load"
             failed = receive()
             assert failed["status"] == "failed" and "Could not load the installed GGUF" in failed["error"]
-            status, body = replies.get(timeout=15)
-            assert status == 503 and "Could not load" in body["error"]
-            # Start actually invokes the loader; file presence alone is not Running.
             control("stop", model)
             assert receive() == {"type": "model", "modelId": model, "status": "stopped"}
             assert request("/api/tags")[0] == 200, "Stopping weights must leave the listener running"
+            assert request("/api/generate", generation)[0] == 503
 
-            threading.Thread(target=infer, daemon=True).start()
-            assert receive()["type"] == "loadRequested"
-            control("stop", model)
-            assert receive()["status"] == "stopped"
-            assert isinstance(replies.get(timeout=15), Exception), "Stop must cancel the model's active request"
-            assert request("/api/tags")[0] == 200
-
-            threading.Thread(target=infer, daemon=True).start()
-            assert receive()["type"] == "loadRequested"
             process.stdin.close()
             assert process.wait(timeout=5) == 0, process.stderr.read()
-            assert isinstance(replies.get(timeout=15), Exception), "Owner exit must close pending API requests"
         finally:
             if process.poll() is None:
                 process.terminate()
@@ -273,7 +247,7 @@ def managed_local_api():
             if process.poll() is None:
                 process.kill()
                 process.wait(timeout=5)
-        print("PASS: empty local API, private model admission/cancellation, loader failure, stop, EOF and SIGTERM shutdown")
+        print("PASS: empty local API, stopped-model HTTP 503, explicit loader failure, stop, EOF and SIGTERM shutdown")
 
 
 def provider_migration(endpoint):

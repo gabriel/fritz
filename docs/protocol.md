@@ -19,11 +19,21 @@ The app launches the bundled `fritz --agent`. Each stdin line is a JSON request 
 | `localModels.install` | `modelId`, optional absolute `directory` | Download progress, then `modelId` and `installed: true`; saves the selected folder after success |
 | `localModels.huggingFaceLookup` | `repository` model URL or `owner/model` | Public repository, pinned commit, and checksummed single-file GGUF choices |
 | `localModels.huggingFaceImport` | `repository`, `revision`, `file` from lookup | Download progress, then `modelId` and `installed: true`; registers GGUF context metadata after verification |
-| `chat` | `connectionId`, `model`, `messages`, optional `effort`, `speed`, `context` | Stream, then empty result |
+| `chat.startLocal` | `connectionId`, `model`, optional `context` | Loading progress and an allocation activity event. The request ID identifies the live session until cancellation or error. |
+| `chat` | `connectionId`, `model`, `messages`, optional `effort`, `speed`, `context`, `localSessionId` | Stream, then empty result |
 | `decisionModels.list` | Optional `modelId`; optional absolute `directory` requires `modelId` | Pinned local decision catalog, download `directory`, file-presence installation status, and `path` (installed ONNX graph path or null) |
 | `decisionModels.install` | `modelId`, optional absolute `directory` | Explicit verified download, progress events, and installed result; saves the selected folder after success |
 | `decisions.evaluate` | `connectionId` and `request` (`state`, `model`, `questions`); or explicit `backend`, `apiKey`, and `request` for host integrations | One typed decision result from the separate harness |
 | `cancel` | `requestId` | Cancels request and returns empty result |
+
+The Mac app starts each local chat explicitly. After the `chat.startLocal` activity
+with `contextTokens` and `kvCacheBytes`, send turns with that request ID in
+`localSessionId`. The agent retains one child and its loaded context for sequential
+turns, with thread history and project permissions supplied separately per turn.
+Cancellation of the start request or an active turn closes the child input and
+unloads the model. Changing model or leaving an idle chat also releases the
+allocation. Standalone CLI and existing one-shot private clients use `chat` without
+a session ID.
 
 A connection contains `id` (UUID), `name`, `provider`, `baseUrl` (optional), and `modelId`. A chat message contains `role` (`user` or `assistant`) and `content`. The
 workspace app sets `historyVersion: 2` for up to 1,000,000 encoded message
@@ -64,8 +74,9 @@ the selected window in `contextTokens`. Set `quantizeLocalKVCache` to true
 to use an 8-bit key and value cache for native local chat. The memory estimate
 and the allocated context use the same cache format. The app agent and CLI
 supervisor check macOS memory pressure before starting a Fritz local chat, then
-sample pressure and swap every 500 ms. They stop the harness on critical
-pressure or 128 MiB of swap growth during the request and report a chat error.
+sample pressure and swap every 500 ms, including while a started chat is idle.
+They stop the harness on critical pressure or 128 MiB of swap growth and report a
+chat error.
 While a local chat with context settings loads, warning-level pressure has to
 persist for one second to stop the harness. After the context-ready event,
 the first observed warning stops it.
@@ -151,13 +162,12 @@ address and PID appear in Settings → Service and the model editor. Chat and
 agent requests keep their existing private pipes and do not use this listener.
 
 The app passes `--managed` and supervises the listener over private stdin/stdout
-pipes. Stdin accepts NDJSON `{ "action": "start" | "stop" | "deny", "modelId": ID }`.
+pipes. Stdin accepts NDJSON `{ "action": "start" | "stop", "modelId": ID }`.
 `start` loads and retains weights; `stop` cancels its active API request and
-unloads that model, leaving the API running; `deny` cancels a pending first-use admission. Stdout emits
-`{ "type": "service", "address": URL }`,
-`{ "type": "model", "modelId": ID, "status": "starting" | "running" | "stopped" | "failed", "error"?: MESSAGE }`,
-and `{ "type": "loadRequested", "modelId": ID }` when an API request needs
-unloaded weights. That request waits for app admission before loading. The
+unloads that model, leaving the API running. Stdout emits
+`{ "type": "service", "address": URL }` and
+`{ "type": "model", "modelId": ID, "status": "starting" | "running" | "stopped" | "failed", "error"?: MESSAGE }`.
+Inference requests for unloaded models receive HTTP 503. The
 service reports Running only after the native loader succeeds. Failed loads
 return a model error and leave the API available. Managed listeners can retain
 multiple models; inference remains serialized.
@@ -178,14 +188,12 @@ text messages and returns OpenAI-compatible server-sent events. The service
 shares the local API's model admission, 8,192-token context limit and
 2,048-token reply limit. Remote requests have no project or tool access.
 
-New Models and Edit Models expose Download, Start/Stop, and Start on for Fritz
-chat models. Startup policies live in the workspace database. First use is the
-default and loads on the first API request; App start preloads saved Fritz
-connections. Explicit starts and first-use admissions check catalog memory
-recommendations and current available RAM, warning before another model loads
+New Models and Edit Models expose Download and Start/Stop for Fritz chat
+models. API starts check catalog memory recommendations and current available
+RAM, warning before another model loads
 when the estimate is tight. Closing the owner pipe or quitting the app stops
 the listener and unloads its models. Deleting or changing a connection unloads
-its old API model. Chat and decision harness ownership remains unchanged.
+its old API model.
 
 ## Decision harness
 

@@ -8,8 +8,8 @@ struct ChatComposer: View {
     let placeholder: String
     let canSend: Bool
     let isPreparingModel: Bool
-    let localModelStartError: String?
     let localModelStatus: ModelsRuntimeSession.Status?
+    let controlsLocalAPI: Bool
     let canToggleLocalModel: Bool
     let toggleLocalModel: () -> Void
     let isResponding: Bool
@@ -39,13 +39,8 @@ struct ChatComposer: View {
             HStack(spacing: 6) {
                 if isPreparingModel { ProgressView().controlSize(.small).accessibilityLabel("Setting up model") }
                 if let localModelStatus, let selectedModel {
-                    if localModelStatus == .failed, let localModelStartError {
-                        Image(systemName: "exclamationmark.circle")
-                            .foregroundStyle(.orange)
-                            .accessibilityLabel(localModelStartError)
-                            .help(localModelStartError)
-                    }
-                    ChatLocalModelButton(status: localModelStatus, modelName: selectedModel.displayName,
+                    ChatLocalModelButton(status: localModelStatus,
+                                         modelName: controlsLocalAPI ? "Local API copy of \(selectedModel.displayName)" : selectedModel.displayName,
                                          action: toggleLocalModel)
                         .disabled(!canToggleLocalModel)
                 }

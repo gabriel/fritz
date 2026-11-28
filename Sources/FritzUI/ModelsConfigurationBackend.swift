@@ -28,12 +28,6 @@ public enum ModelsImportPolicy: String, CaseIterable {
     func cancelModelRequest(_ requestID: String)
 }
 
-public enum ModelsStartPolicy: String, Codable, CaseIterable, Identifiable {
-    case firstUse, appStart
-    public var id: String { rawValue }
-    public var title: String { self == .firstUse ? "First use" : "App start" }
-}
-
 public struct ModelsRuntimeSession {
     public enum Status {
         case stopped, starting, running, stopping, failed
@@ -69,9 +63,6 @@ public struct ModelsRuntimeSession {
     var service: ModelsRuntimeSession { get }
     var isLoading: Bool { get }
     var error: String? { get }
-    var policyError: String? { get }
-    func policy(for modelID: String) -> ModelsStartPolicy
-    func setPolicy(_ policy: ModelsStartPolicy, for modelID: String) throws
     func refresh() async
     func start(_ modelID: String)
     func stop(_ modelID: String)

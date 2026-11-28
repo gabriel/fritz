@@ -492,9 +492,6 @@ final class SharedControlSnapshots: XCTestCase {
     var service: ModelsRuntimeSession { .init(status: .running, address: "http://127.0.0.1:11435") }
     var isLoading: Bool { false }
     var error: String? { nil }
-    var policyError: String? { nil }
-    func policy(for modelID: String) -> ModelsStartPolicy { .firstUse }
-    func setPolicy(_ policy: ModelsStartPolicy, for modelID: String) throws {}
     func refresh() async {}
     func start(_ modelID: String) {}
     func stop(_ modelID: String) {}

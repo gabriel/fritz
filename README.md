@@ -36,13 +36,12 @@ window. The bar is visible by default and shows memory even when no local model
 is active.
 Click a model in the status bar to open **Model Status**. The dialog shows live
 startup progress, KV cache usage, and Local API process details. Use **Stop** to
-cancel startup or stop the model and its active chats. Keep the dialog open to
-start the model again. **Start on** controls automatic startup, and **Open in
-Finder** reveals the installed file.
+cancel startup or stop the model and its active chats. **Open in Finder**
+reveals the installed file.
 
-Use the play button beside the model picker to start a selected local model in the Local API, the same action
-as Start in Local Models. The cancel button can cancel startup or stop the model.
-Chat requests load their own model with the chat context budget.
+Use the play button beside the model picker to load the selected model for this
+chat with the configured context budget. Send becomes available when the model
+is ready. Stop releases its memory and keeps your draft.
 
 ## Install
 

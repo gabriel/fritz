@@ -79,29 +79,34 @@ if its GGUF chat template and checkpoint support structured tool calls. The same
 and turn limits apply as for remote providers. In a conversation without a folder, local
 models answer without actions.
 
+## Start a model in chat
+
+Select an installed Fritz model and click the play button next to the model
+picker. Send becomes available when the chat's model finishes loading. The
+chat reuses that allocation for follow-up messages. Stop to release the model
+or to pick up changes to the Context Budget or KV cache settings. If a Local
+API copy of the same model is loaded, the composer’s stop button releases it
+so you can start the chat copy.
+
 ## Run a local model API
 
 Fritz starts one loopback-only local API when the app opens, including when no models
-are installed. Its address and process ID are in **Settings → Service**. Open **Settings
-→ Models** and use **New Models** or **Edit Models** for a Fritz model. **Download**,
-**Start**/**Stop**, **Start on**, the installed path, and **Open in Finder** appear
-together with the model's load status and errors. Start loads and retains that model's
-weights in the shared API; Stop unloads those weights while leaving the API available.
-The **Status** column in **Local Models** shows **Running** in green while a model’s
-weights are loaded in the shared API.
-**First use** is the default: the model loads when an API request needs it. **App
-start** preloads saved Fritz connections when the app launches. Startup choices are
-saved per model in the workspace database; Cancel leaves the choice unchanged. Manual
-Start works before saving a new connection.
+are installed. Its address and process ID are in **Settings → Service**. Open
+a Fritz model in **Local Models** to access its installed path, download, and
+startup controls. **Start** loads and retains the model's weights in the shared
+API. **Stop** releases those weights while leaving the API available. The
+**Status** column in **Local Models** shows **Running** while the API has loaded
+the model.
+
+Use **Start** to load a model for the Local API. The app's API returns HTTP 503
+for inference requests to an unloaded model.
 
 Starting another model compares the combined catalog RAM recommendations against total
 RAM and the new model's recommendation against available RAM (free, inactive, and
-speculative pages, with 2 GB reserved). This check also applies to first-use API
-requests. A memory warning offers Start Anyway or Cancel when the estimated budget is
+speculative pages, with 2 GB reserved). A memory warning offers Start Anyway or Cancel when the estimated budget is
 tight or available RAM cannot be measured. Fritz unloads all API models and stops its
 listener when it quits. Changing or deleting a connection unloads its previous API
-model. Each chat keeps its separate harness, so API preloading does not warm chat
-harnesses. Decision models retain their request-owned decision harnesses.
+model. Chat and decision inference use their own harnesses.
 
 For command-line use, `fritz local-models serve` listens on `127.0.0.1:11435` until
 interrupted. Pass `--port` to choose another port or `--model MODEL_ID` to expose only
@@ -110,5 +115,5 @@ one installed model. The API supports `GET /api/tags`, `POST /api/chat`, and `PO
 the default incremental NDJSON stream. `format: "json"` and `options.num_ctx` /
 `num_predict` are supported up to 8,192 context tokens; temperature is fixed at zero.
 Raw prompts, tool calls, and images are unsupported by this optional API. The listener
-binds only to this Mac's loopback interface. CLI listeners start when requested and
-retain one model between requests.
+binds only to this Mac's loopback interface. Standalone CLI listeners load on request
+and retain one model between requests.

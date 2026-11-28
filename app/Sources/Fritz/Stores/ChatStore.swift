@@ -104,6 +104,8 @@ private struct CompactionReceipt: Decodable {
     @ObservationIgnored private var savedPreferences = ChatPreferences()
     @ObservationIgnored private var preferenceTask: Task<Void, Never>?
     @ObservationIgnored private var responseTask: Task<Void, Never>?
+    @ObservationIgnored private var localModelTask: Task<Void, Never>?
+    @ObservationIgnored private var localSessionID: UUID?
     @ObservationIgnored private var requestID: UUID?
     private enum StopReason { case user, automatic }
     @ObservationIgnored private var stopReason: StopReason?
@@ -148,6 +150,7 @@ private struct CompactionReceipt: Decodable {
     var canSend: Bool {
         isReady && !storageFailure && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && selectedModel?.connectionID != nil && agent.isRunning && !isResponding
+            && (selectedModel?.provider != .fritz || localModelStatus?.phase == .loaded)
     }
 
     func synchronizeModel(models: [ChatModelOption]) {
@@ -156,12 +159,14 @@ private struct CompactionReceipt: Decodable {
            let saved = models.first(where: { $0.connectionID == provider && $0.modelID == model }) {
             select(saved, restoring: true)
         } else {
+            stopLocalModel()
             selectedModel = nil
         }
     }
 
     func select(_ model: ChatModelOption, restoring: Bool = false) {
         guard !isResponding else { return }
+        if selectedModel?.id != model.id { stopLocalModel() }
         let initial = loadedPreferences.modelID == nil && !restoring
         selectedModel = model
         loadedPreferences.connectionID = model.connectionID
@@ -171,6 +176,48 @@ private struct CompactionReceipt: Decodable {
         }
         if initial || !model.capabilities.supportedSpeeds.contains(speed) { speed = model.defaultSpeed }
         schedulePreferences()
+    }
+
+    func startLocalModel() {
+        guard let model = selectedModel, model.provider == .fritz, let connectionID = model.connectionID,
+              agent.isRunning, localModelTask == nil, !isResponding else { return }
+        let id = UUID()
+        let harness = appSettings?.harness ?? HarnessSettings()
+        error = nil
+        localSessionID = id
+        localModelStatus = LocalModelStatus(id: model.modelID, name: model.displayName, phase: .starting)
+        let events = agent.stream(method: "chat.startLocal", params: [
+            "connectionId": connectionID.uuidString, "model": model.modelID, "context": harness.requestParameters,
+        ], id: id.uuidString)
+        localModelTask = Task {
+            defer {
+                localSessionID = nil
+                localModelStatus = nil
+                localModelTask = nil
+            }
+            do {
+                for try await data in events {
+                    guard localModelStatus?.phase != .stopping else { continue }
+                    let event = try JSONDecoder().decode(AgentEvent.self, from: data)
+                    if event.type == "model_loading" {
+                        localModelStatus?.loadProgress = event.progress
+                    } else if event.type == "activity", let tokens = event.contextTokens.flatMap(UInt32.init(exactly:)) {
+                        localModelStatus?.phase = .loaded
+                        localModelStatus?.kvCacheBytes = event.kvCacheBytes
+                        if harness.contextTokens == 0, tokens > 0 {
+                            onAutomaticContextFit?(model.modelID, harness.quantizeLocalKVCache == true, tokens)
+                        }
+                    }
+                }
+            } catch is CancellationError {
+            } catch { self.error = error.localizedDescription }
+        }
+    }
+
+    func stopLocalModel() {
+        guard let localSessionID, localModelStatus?.phase != .stopping else { return }
+        localModelStatus?.phase = .stopping
+        agent.cancel(localSessionID.uuidString)
     }
 
     func send() {
@@ -183,6 +230,7 @@ private struct CompactionReceipt: Decodable {
         pendingText = ""
         stopReason = nil
         let harness = appSettings?.harness ?? HarnessSettings()
+        let localSessionID = model.provider == .fritz ? localSessionID : nil
         let originalDraft = draft
         let prompt = originalDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         var committedPreferences = preferences
@@ -236,16 +284,13 @@ private struct CompactionReceipt: Decodable {
                     if let projectPath { params["projectPath"] = projectPath }
                     if model.capabilities.supportsReasoningEffort { params["effort"] = effort.rawValue }
                     if model.capabilities.supportsSpeed { params["speed"] = speed.rawValue }
-                    if model.provider == .fritz {
-                        localModelStatus = LocalModelStatus(id: model.modelID, name: model.displayName, phase: .starting)
+                    if let localSessionID {
+                        params["localSessionId"] = localSessionID.uuidString
+                        if self.localSessionID == localSessionID { localModelStatus?.phase = .running }
                     }
                     for try await data in agent.stream(method: "chat", params: params, id: turn.uuidString) {
                         if stopRequested { break }
                         let event = try JSONDecoder().decode(AgentEvent.self, from: data)
-                        if model.provider == .fritz, harness.contextTokens == 0, event.type == "activity",
-                           let tokens = event.contextTokens.flatMap(UInt32.init(exactly:)), tokens > 0 {
-                            onAutomaticContextFit?(model.modelID, harness.quantizeLocalKVCache == true, tokens)
-                        }
                         if event.type == "context_compacted", let contextKey, let summary = event.summary {
                             let receipt = try JSONDecoder().decode(CompactionReceipt.self, from: data)
                             if receipt.prefixMessages > 0, receipt.prefixMessages < prepared.context.count,
@@ -264,7 +309,7 @@ private struct CompactionReceipt: Decodable {
                 if !stopRequested || !persisted { self.error = error.localizedDescription }
                 if persisted && !stopRequested { agent.cancel(turn.uuidString) }
             }
-            localModelStatus = nil
+            if localModelStatus?.phase == .running { localModelStatus?.phase = .loaded }
             isStartingTurn = false
             flushTask?.cancel()
             if let flushTask { await flushTask.value }
@@ -302,18 +347,22 @@ private struct CompactionReceipt: Decodable {
     }
 
     func stopByUser() { stop(reason: .user) }
-    func stop() { stop(reason: .automatic) }
+    func stop() {
+        stop(reason: .automatic)
+        stopLocalModel()
+    }
 
     private func stop(reason: StopReason) {
         guard let requestID, stopReason == nil else { return }
         stopReason = reason
-        localModelStatus?.phase = .stopping
+        if selectedModel?.provider == .fritz { stopLocalModel() }
         agent.cancel(requestID.uuidString)
     }
 
     func finish() async {
         stop()
         await responseTask?.value
+        await localModelTask?.value
         _ = await savePreferences()
     }
 
@@ -420,14 +469,8 @@ private struct CompactionReceipt: Decodable {
                     flushTask = nil
                 }
             }
-        case "model_loading":
-            localModelStatus?.loadProgress = event.progress
         case "activity":
             activity = event.message
-            if event.contextTokens != nil {
-                localModelStatus?.phase = .running
-                localModelStatus?.kvCacheBytes = event.kvCacheBytes
-            }
         case "tool_start", "tool_end":
             guard let id = event.toolCallId, let name = event.name else { return }
             let current = activeTools.first { $0.id == id }

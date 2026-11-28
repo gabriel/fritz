@@ -33,16 +33,18 @@ the following surfaces, include these behaviors:
   Loaded with its allocated KV cache size. Check that the chat harness reports
   its cache size once ready and that the allocation clears when the model stops.
   Click each model's status to open its Model Status sheet. Check live startup
-  progress as a whole percentage, cache and Local API details, the installed file action, and the
-  Start on setting across a relaunch. Stop a model from the sheet and start it
-  again while the sheet stays open. Verify Stop cancels chats using that model,
+  progress as a whole percentage, cache and Local API details, and the installed
+  file action. Stop a model from the sheet and start it again while the sheet stays
+  open. Verify Stop cancels chats using that model,
   including in another thread. Check Escape and Command-Q with the sheet open.
   In the composer, check that an installed, stopped local model has a play
   button to the left of the picker. Use the cancel icon to cancel startup or
   stop a running model, and verify it is disabled while stopping. Confirm that
-  the send button keeps its inference stop action. Check that manual and
-  first-use startup show progress in the status bar and clear it when ready,
-  cancelled, or failed.
+  the send button keeps its inference stop action. Type a draft before Start
+  and during loading. Show that Send becomes available after the chat harness
+  reports ready, and that it is disabled again on stop, startup error or model
+  change. Verify a follow-up uses the ready model and the stop button releases
+  an already-loaded API copy while Send stays disabled.
 - **Browser:** Run the same flow in the staged default and
   `BROWSER_ENGINE=chromium` apps. Open Browser with Command-2, visit an HTTP or
   HTTPS test page, follow a link, and exercise back, forward, reload, and stop.
@@ -153,10 +155,9 @@ the following surfaces, include these behaviors:
   chat. With two conversations, open setup from Local Models and choose Use
   Model. Verify the original conversation’s picker and saved selection update
   while the other conversation keeps its selection. Check blank/populated lists
-  and model process controls (First use
-  by default, App start persistence, weight load/unload, installed path and Finder
-  reveal, PID, address, multi-model memory warnings including API first-use
-  admission, errors, and quit cleanup), automatic Local API startup with no models,
+  and model process controls (manual startup, weight load/unload, installed path
+  and Finder reveal, PID, address, multi-model memory warnings, HTTP 503 while
+  unloaded, errors, and quit cleanup), an empty Local API listener at app launch,
   Service status, and
   reopening a previously selected page (including General when a saved page no
   longer exists). Omit settings pages that have no controls or status to show.

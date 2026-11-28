@@ -27,7 +27,7 @@ pub(super) struct Budget {
 }
 
 impl ContextSettings {
-    pub(super) fn validate(self) -> anyhow::Result<()> {
+    pub(crate) fn validate(self) -> anyhow::Result<()> {
         for (value, min, max, key) in [
             (self.context_tokens, 4096, 2_000_000, "contextTokens"),
             (self.reserve_tokens, 256, 65_536, "reserveTokens"),

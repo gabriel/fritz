@@ -142,7 +142,6 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
     @State private var refreshID = 0
     @State private var activeDiscoveryID = UUID()
     @State private var nativeModel: ConfigurationNativeModel<Store>
-    @State private var startPolicy: ModelsStartPolicy
     @State private var saveTask: Task<Void, Never>?
 
     public init(store: Store, localModels: Runtime, existing: ProviderConnection?, initialPreset: AIProviderPreset? = nil, initialModel: ChatModelOption? = nil,
@@ -160,7 +159,6 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
         _id = State(initialValue: existing?.id ?? UUID())
         let initialNativeModel = ConfigurationNativeModel(store: store, modelID: initialModel?.modelID ?? existing?.modelID, category: category)
         _nativeModel = State(initialValue: initialNativeModel)
-        _startPolicy = State(initialValue: localModels.policy(for: initialNativeModel.selectedModelID))
         let baseName = initialModel?.displayName ?? initialPreset.name
         var initialName = baseName, suffix = 2
         while store.connections.contains(where: { $0.name.caseInsensitiveCompare(initialName) == .orderedSame }) {
@@ -184,7 +182,6 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
                     stopDownload: { useAfterInstall = nil; nativeModel.stopDownload() },
                     submit: submit) {
                         if let duplicateConnection { duplicateWarning(duplicateConnection) }
-                        if let policyError = localModels.policyError { Text(policyError).foregroundStyle(.red) }
                         if let error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
                     }
             } else {
@@ -221,9 +218,6 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
                 useAfterInstall = nil
                 save()
             }
-        }
-        .onChange(of: nativeModel.selectedModelID) { _, modelID in
-            startPolicy = localModels.policy(for: modelID)
         }
         .task(id: preset.provider) {
             if nativeModel.category != category {
@@ -282,14 +276,6 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
                     if initialModel == nil && nativeModel.state != .installed {
                         ModelStorageDestination(storage: store.modelStorage)
                             .disabled(nativeModel.state.isBusy)
-                    }
-                    if managesLocalAPI && initialModel == nil {
-                        Picker("Start on", selection: $startPolicy) {
-                            ForEach(ModelsStartPolicy.allCases) { policy in
-                                Text(policy.title).tag(policy)
-                            }
-                        }
-                        .pickerStyle(.menu)
                     }
                 } footer: {
                     if initialModel != nil {
@@ -350,9 +336,6 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
                     }
                     .padding(.top, 6) }
                     if managesLocalAPI && initialModel == nil { localRuntimeControls.padding(.top, 12) }
-                    if initialModel != nil, let policyError = localModels.policyError {
-                        Text(policyError).foregroundStyle(.red)
-                    }
                     if let error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
                 }
             } else {
@@ -384,7 +367,7 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
                 }
             }
             if let address = localModels.service.address { Text(address).textSelection(.enabled) }
-            if let error = localModels.policyError ?? localSession.error ?? localModels.service.error ?? localModels.error {
+            if let error = localSession.error ?? localModels.service.error ?? localModels.error {
                 Text(error).foregroundStyle(.red).textSelection(.enabled)
             }
         }
@@ -532,7 +515,6 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
     private var keyPrompt: String { keepsSavedKey ? "**********" : "Enter API key" }
     private var canSave: Bool {
         !isSaving && duplicateConnection == nil
-            && (!managesLocalAPI || localModels.policyError == nil)
             && (!managesLocalModels || nativeModel.category == category && nativeModel.state == .installed)
             && !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && (!preset.requiresAPIKey || !apiKey.isEmpty || keepsSavedKey)
@@ -599,9 +581,6 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
                 if let existing, existing.provider == .fritz,
                    saved.provider != .fritz || saved.modelID != existing.modelID {
                     localModels.stop(existing.modelID)
-                }
-                if saved.provider == .fritz {
-                    try localModels.setPolicy(startPolicy, for: saved.modelID)
                 }
                 try Task.checkCancellation()
                 apiKey = ""; onSaved?(saved); dismiss()

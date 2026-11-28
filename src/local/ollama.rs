@@ -16,7 +16,7 @@ use subtle::ConstantTimeEq;
 use tokio::{
     io::{AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader},
     net::{TcpListener, TcpStream},
-    sync::{Mutex, oneshot},
+    sync::Mutex,
 };
 
 const MAX_REQUEST: usize = 128 * 1024;
@@ -185,7 +185,6 @@ fn bounded_option(
 enum Control {
     Start { model_id: String },
     Stop { model_id: String },
-    Deny { model_id: String },
     EnableRemote { token: String },
     DisableRemote,
 }
@@ -224,11 +223,6 @@ async fn accept_remote(
         .map(|(stream, _)| (stream, remote.digest))
 }
 
-struct PendingLoad {
-    model_id: String,
-    sender: oneshot::Sender<Result<(), String>>,
-}
-
 struct ActiveRequest {
     model_id: String,
     abort: tokio::task::AbortHandle,
@@ -236,8 +230,6 @@ struct ActiveRequest {
 
 #[derive(Default)]
 struct Managed {
-    // Permit admits only one inference request at a time.
-    pending: Mutex<Option<PendingLoad>>,
     active: Mutex<Option<ActiveRequest>>,
 }
 
@@ -247,39 +239,6 @@ fn emit(value: Value) {
 }
 
 impl Managed {
-    async fn request_start(&self, model_id: &str) -> Result<(), String> {
-        if super::model_is_started(model_id).await {
-            return Ok(());
-        }
-        let (sender, receiver) = oneshot::channel();
-        {
-            let mut pending = self.pending.lock().await;
-            // A manual start may have finished between the first check and admission.
-            if super::model_is_started(model_id).await {
-                return Ok(());
-            }
-            *pending = Some(PendingLoad {
-                model_id: model_id.to_owned(),
-                sender,
-            });
-            emit(json!({"type":"loadRequested", "modelId":model_id}));
-        }
-        receiver
-            .await
-            .unwrap_or_else(|_| Err("Local model service stopped".into()))
-    }
-
-    async fn complete(&self, model_id: &str, result: Result<(), String>) {
-        let mut pending = self.pending.lock().await;
-        if pending
-            .as_ref()
-            .is_some_and(|pending| pending.model_id == model_id)
-            && let Some(pending) = pending.take()
-        {
-            let _ = pending.sender.send(result);
-        }
-    }
-
     async fn run(
         self: Arc<Self>,
         mut stream: impl AsyncWrite + Unpin + Send + 'static,
@@ -290,23 +249,17 @@ impl Managed {
     ) -> Result<()> {
         let remote = remote_read.is_some();
         let model_id = request.model.clone();
-        let owner = self.clone();
         // Register under the same lock Stop uses, so it cannot miss a new request.
         let mut active = self.active.lock().await;
         let mut work = AbortOnDrop(tokio::spawn(async move {
             let _permit = permit;
-            if let Err(message) = owner.request_start(&request.model).await {
-                error(
+            if !super::model_is_started(&request.model).await {
+                return error(
                     &mut stream,
                     503,
-                    if remote {
-                        "Could not start the model in Fritz"
-                    } else {
-                        &message
-                    },
+                    "Start this model in Fritz before sending requests.",
                 )
-                .await?;
-                return Ok(());
+                .await;
             }
             infer(&mut stream, request, true, store, remote).await
         }));
@@ -400,7 +353,6 @@ impl Managed {
                         operation.abort();
                     }
                     emit(json!({"type":"model", "modelId":id, "status":"starting"}));
-                    let owner = self.clone();
                     let model_id = id.clone();
                     let storage = storage.clone();
                     let operation = jobs.spawn(async move {
@@ -414,7 +366,6 @@ impl Managed {
                             Ok(bytes) => emit(json!({"type":"model", "modelId":model_id, "status":"running", "kvCacheBytes":bytes})),
                             Err(error) => emit(json!({"type":"model", "modelId":model_id, "status":"failed", "error":error})),
                         }
-                        owner.complete(&model_id, result.map(|_| ())).await;
                         model_id
                     });
                     operations.insert(id, operation);
@@ -432,8 +383,6 @@ impl Managed {
                         request.abort.abort();
                     }
                     drop(active);
-                    self.complete(&id, Err("Model start was cancelled".into()))
-                        .await;
                     let model_id = id.clone();
                     let operation = jobs.spawn(async move {
                         super::stop_model(&model_id).await;
@@ -441,10 +390,6 @@ impl Managed {
                         model_id
                     });
                     operations.insert(id, operation);
-                }
-                Control::Deny { model_id: id } => {
-                    self.complete(&id, Err("Model start was cancelled".into()))
-                        .await;
                 }
                 Control::EnableRemote { token } => {
                     drop(remote.take());
@@ -823,7 +768,7 @@ async fn infer(
     let context_size = request.context_size;
     let output_limit = request.output_limit;
     let mut work = AbortOnDrop(tokio::spawn(async move {
-        super::generate_in(
+        super::generate_for_api(
             &store,
             &model,
             messages,
@@ -831,6 +776,7 @@ async fn infer(
             context_size,
             output_limit,
             sender,
+            managed,
         )
         .await
     }));
@@ -898,11 +844,6 @@ async fn infer(
             }
         }
         Err(problem) => {
-            if managed && !super::model_is_started(&request.model).await {
-                emit(
-                    json!({"type":"model", "modelId":request.model, "status":"failed", "error":format!("{problem:#}")}),
-                );
-            }
             if request.stream {
                 let message = if remote {
                     "Local model could not finish generating".into()

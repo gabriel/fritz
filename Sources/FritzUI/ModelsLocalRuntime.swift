@@ -7,7 +7,6 @@ import Security
 
 /// Owns one loopback API and its resident models. Chat harnesses remain thread-owned.
 @MainActor @Observable public final class ModelsLocalRuntime: ModelsRuntimeStore {
-    public typealias StartPolicy = ModelsStartPolicy
     public typealias Session = ModelsRuntimeSession
 
     public private(set) var installedIDs: Set<String> = []
@@ -17,10 +16,6 @@ import Security
     public private(set) var remoteService = Session()
     public private(set) var isLoading = false
     public var error: String?
-    public private(set) var policyError: String?
-    private var policies: [String: StartPolicy] = [:]
-    @ObservationIgnored private let database: any ModelsPreferences
-    @ObservationIgnored private var didApplyStartup = false
     @ObservationIgnored private var isShuttingDown = false
     @ObservationIgnored private var warningAlert: NSAlert?
     @ObservationIgnored private var warningModelID: String?
@@ -37,7 +32,7 @@ import Security
     @ObservationIgnored private var pendingData = Data()
     @ObservationIgnored private var generation: UUID?
 
-    public convenience init(agent: AgentClient, preferences: any ModelsPreferences) {
+    public convenience init(agent: AgentClient) {
         var environment = ProcessInfo.processInfo.environment
         if environment["FRITZ_DATA_DIR"] == nil,
            let directory = Bundle.main.object(forInfoDictionaryKey: "FritzDataDirectory") as? String {
@@ -46,40 +41,14 @@ import Security
         if environment["FRITZ_MODELS_DIR"] == nil, let directory = Bundle.main.object(forInfoDictionaryKey: "FritzModelsDirectory") as? String {
             environment["FRITZ_MODELS_DIR"] = NSString(string: directory).expandingTildeInPath
         }
-        self.init(agent: agent, preferences: preferences,
+        self.init(agent: agent,
             executableURL: Bundle.main.resourceURL?.appendingPathComponent("fritz"), environment: environment)
     }
-    public init(agent: AgentClient, preferences: any ModelsPreferences, executableURL: URL?, environment: [String: String], arguments: [String] = ["local-models", "serve", "--port", "0", "--managed"]) {
+    public init(agent: AgentClient, executableURL: URL?, environment: [String: String], arguments: [String] = ["local-models", "serve", "--port", "0", "--managed"]) {
         self.agent = agent
         self.executableURL = executableURL
         self.environment = environment
         self.arguments = arguments
-        self.database = preferences
-        do { policies = try preferences.setting("localModelStartPolicies") ?? [:] }
-        catch { policyError = "Could not restore model startup settings: \(error.localizedDescription)" }
-    }
-
-    public func policy(for modelID: String) -> StartPolicy { policies[modelID] ?? .firstUse }
-
-    public func setPolicy(_ policy: StartPolicy, for modelID: String) throws {
-        if let policyError { throw AgentFailure(message: policyError) }
-        var next = policies
-        next[modelID] = policy
-        try database.set(next, for: "localModelStartPolicies")
-        policies = next
-    }
-
-    public func startAtAppLaunch(_ connections: [ProviderConnection]) async {
-        startService()
-        guard !didApplyStartup, !isShuttingDown, policyError == nil else { return }
-        await refresh()
-        guard !Task.isCancelled, !isShuttingDown, !didApplyStartup, error == nil else { return }
-        didApplyStartup = true
-        let configured = connections.filter { $0.provider == .fritz }.map(\.modelID)
-        let modelIDs = configured + installedIDs.subtracting(configured).sorted()
-        for modelID in modelIDs where policy(for: modelID) == .appStart {
-            start(modelID)
-        }
     }
 
     public func refresh() async {
@@ -99,10 +68,9 @@ import Security
         guard !isShuttingDown else { return }
         guard installedIDs.contains(modelID) else {
             sessions[modelID] = Session(status: .failed, error: "Model is not installed.")
-            command("deny", modelID)
             return
         }
-        if sessions[modelID]?.status == .stopping { command("deny", modelID); return }
+        if sessions[modelID]?.status == .stopping { return }
         guard sessions[modelID]?.status != .running, sessions[modelID]?.status != .starting,
               warningModelID != modelID, !pendingStarts.contains(modelID) else { return }
         pendingStarts.append(modelID)
@@ -125,8 +93,7 @@ import Security
             alert.addButton(withTitle: "Cancel")
             guard let window = NSApp.keyWindow ?? NSApp.mainWindow else {
                 sessions[modelID] = Session(status: .failed, error: warning)
-                command("deny", modelID)
-                startNext()
+                    startNext()
                 return
             }
             warningAlert = alert
@@ -136,7 +103,6 @@ import Security
                 warningAlert = nil
                 warningModelID = nil
                 if response == .alertFirstButtonReturn, !isShuttingDown { load(modelID) }
-                else { command("deny", modelID) }
                 startNext()
             }
         } else {
@@ -366,11 +332,6 @@ import Security
                 sessions[id] = Session(status: state, processID: state == .stopped ? nil : service.processID,
                                        error: event.error, loadProgress: event.progress,
                                        kvCacheBytes: event.kvCacheBytes)
-            case "loadRequested":
-                guard let id = event.modelId else { continue }
-                // The service verifies catalog membership and file presence before admission.
-                installedIDs.insert(id)
-                start(id)
             default: break
             }
         }
