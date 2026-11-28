@@ -24,9 +24,11 @@ the following surfaces, include these behaviors:
   model starts, runs, and stops. Verify memory updates, idle and remote-only chats,
   the View menu toggle, and preference restoration after relaunch. Running chats
   should remain visible in the bar when switching threads.
-  With fresh settings, verify that the bar is visible and shows free / total
-  system memory at the trailing edge while idle. The bar should keep the same
-  height when model status appears or disappears, leaving the composer in place.
+  With fresh settings, verify that the bar is visible and shows Free, Model,
+  and Total memory in GiB at the trailing edge. Model reads zero while idle,
+  shows a dash while allocation is unknown, and estimates weights plus KV
+  cache across local model instances once they are loaded. The bar should keep
+  the same height when model status appears or disappears, leaving the composer in place.
   Check that showing the bar leaves the composer and sidebar above it at the
   minimum window size and with the browser inspector open.
   Start a local model without sending a message. Verify the bar shows it as
@@ -132,6 +134,9 @@ the following surfaces, include these behaviors:
   with mixed disclosure states, filtered results, and a selected model row.
   Folder rows have no model actions. Check that model rows
   show rounded file sizes such as `16G` and family rows have an empty Size cell.
+  Verify that RAM shows the catalog recommendation in GB for model rows, a
+  dash for models without a recommendation, and an empty cell for families.
+  Check that the RAM column fits at the Local Models window's minimum width.
   In both model windows, activate a filter and verify Clear appears first in the
   filter menu. Choose it and check that the filters and toolbar indicator reset
   and Clear disappears.

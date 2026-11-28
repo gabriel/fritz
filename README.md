@@ -34,9 +34,10 @@ After an Automatic chat starts, Fritz shows the last context that fit on this
 Mac with that model's selected KV cache setting.
 
 Use **View → Show Status Bar** or **Hide Status Bar** to control the display of
-free and total system memory and local model status at the bottom of the main
-window. The bar is visible by default and shows memory even when no local model
-is active.
+memory and local model status at the bottom of the main window. The bar is
+visible by default. It shows **Free** system memory, estimated **Model** memory
+for local model weights and KV caches, and **Total** physical memory in GiB.
+Model reads zero when no local model is active.
 Click a model in the status bar to open **Model Status**. The dialog shows live
 startup progress, KV cache usage, and Local API process details. Use **Stop** to
 cancel startup or stop the model and its active chats. **Open in Finder**
@@ -119,7 +120,8 @@ the access key in the iPhone provider.
    decision models. Local Models also filters by download status, benchmark score,
    whether the model fits this Mac, and **Abliterated**. Choose **Clear** at the
    top of the filter menu to reset active filters. The **Size** column
-   shows the approximate model file size, such as `16G` for 16 gigabytes.
+   shows the approximate model file size, such as `16G` for 16 gigabytes. The
+   **RAM** column shows the system memory recommended to run the model.
    **New Remote Model…** also supports custom endpoints and model
    IDs. Catalog presence alone does not establish account access or readiness.
 

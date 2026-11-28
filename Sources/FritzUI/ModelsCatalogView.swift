@@ -268,7 +268,7 @@ public struct ModelsCatalogView: View {
                 case .family(let name, _):
                     Label(name, systemImage: "folder").lineLimit(1)
                 }
-            }.width(min: 230, ideal: 350)
+            }.width(min: 215, ideal: 310)
             TableColumn("Type") { row in
                 if let model = row.modelRow?.model {
                     Text(model.category == .llm ? "LLM" : "Decision")
@@ -281,6 +281,29 @@ public struct ModelsCatalogView: View {
                 }
             }
             .width(min: 120, ideal: 140)
+            TableColumn("Size") { row in
+                if let size = row.modelRow?.descriptor?.size {
+                    Text(compactSize(size))
+                        .monospacedDigit()
+                }
+            }
+            .width(66)
+            TableColumn("RAM") { row in
+                if let model = row.modelRow {
+                    if let memory = model.descriptor?.memoryGB, memory > 0 {
+                        let amount = "\(memory.formatted()) GB"
+                        Text(amount)
+                            .monospacedDigit()
+                            .help("\(amount) RAM recommended to run this model")
+                    } else {
+                        Text("—")
+                            .foregroundStyle(.secondary)
+                            .help("RAM recommendation unavailable")
+                            .accessibilityLabel("RAM recommendation unavailable")
+                    }
+                }
+            }
+            .width(76)
             TableColumn("Context") { row in
                 if let model = row.modelRow {
                     let context = localContext(for: model)
@@ -299,13 +322,6 @@ public struct ModelsCatalogView: View {
                         .help(kvCacheDetails(for: model, advised: advised))
                 }
             }.width(100)
-            TableColumn("Size") { row in
-                if let size = row.modelRow?.descriptor?.size {
-                    Text(compactSize(size))
-                        .monospacedDigit()
-                }
-            }
-            .width(66)
         } rows: {
             ForEach(localTableRows(rows)) { row in
                 if case .family(let name, let models) = row {
@@ -352,7 +368,7 @@ public struct ModelsCatalogView: View {
             : "An 8-bit chat KV cache uses less memory."
         if let standard = automaticContextFits[false]?[id],
            let quantized = automaticContextFits[true]?[id] {
-            details += " Last Automatic fits on this Mac: \(standard.formatted()) tokens with Standard and \(quantized.formatted()) with 8-bit."
+            details += " Automatic last fit \(standard.formatted()) tokens with Standard and \(quantized.formatted()) with 8-bit."
         }
         return details
     }
