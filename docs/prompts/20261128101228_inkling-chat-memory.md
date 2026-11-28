@@ -15,3 +15,7 @@ The attached screenshot shows the preflight macOS memory-pressure error, Inkling
 ## Follow-up request
 
 > remove start on first use... have the send button disabled in chat input if the model isn't started.
+
+## Follow-up delegated prompt
+
+> Local make test found WorkspaceTests.testAutomaticLocalContextFitTracksCacheModeAndIgnoresFixedBudgets still drives old implicit-start chat. Please fix the fixture in a separate worktree based on d55f711 (emit ready from chat.startLocal, assert Send is gated before Start and after stopping, then exercise chat using returned session ID); check snapshot differences as well, push, and monitor the replacement head. Do not edit the shared checkout.

@@ -279,11 +279,20 @@ import FritzUpdates
         let script = #"""
         import json, sys
         windows = iter([8192, 32768, 16384])
+        sessions = set()
         for line in sys.stdin:
             request = json.loads(line)
-            if request["method"] == "chat":
+            if request["method"] == "chat.startLocal":
+                sessions.add(request["id"])
+                print(json.dumps({"id": request["id"], "type": "activity", "contextTokens": next(windows)}), flush=True)
+            elif request["method"] == "cancel":
+                request_id = request["params"]["requestId"]
+                if request_id in sessions:
+                    sessions.remove(request_id)
+                    print(json.dumps({"id": request_id, "type": "cancelled"}), flush=True)
+            elif request["method"] == "chat":
+                assert request["params"]["localSessionId"] in sessions
                 for event in [
-                    {"type": "activity", "contextTokens": next(windows)},
                     {"type": "delta", "text": "Ready"},
                     {"type": "result", "result": {}},
                 ]:
@@ -303,12 +312,29 @@ import FritzUpdates
         for (budget, quantized) in [(0, false), (32768, false), (0, true)] {
             workspace.appSettings.harness.contextTokens = budget
             workspace.appSettings.harness.quantizeLocalKVCache = quantized
+            chat.draft = "Check local context"
+            XCTAssertFalse(chat.canSend, "Send stays disabled until the local model is started")
+            chat.startLocalModel()
+            let loadDeadline = ContinuousClock.now + .seconds(2)
+            while chat.localModelStatus?.phase != .loaded, ContinuousClock.now < loadDeadline {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            XCTAssertEqual(chat.localModelStatus?.phase, .loaded)
+            XCTAssertTrue(chat.canSend)
+
             let completed = expectation(description: "Fixture chat completed")
             chat.onIdle = { completed.fulfill() }
-            chat.draft = "Check local context"
             chat.send()
             await fulfillment(of: [completed], timeout: 2)
             XCTAssertNil(chat.error)
+            chat.draft = "Check local context"
+            chat.stopLocalModel()
+            let stopDeadline = ContinuousClock.now + .seconds(2)
+            while chat.localModelStatus != nil, ContinuousClock.now < stopDeadline {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            XCTAssertNil(chat.localModelStatus)
+            XCTAssertFalse(chat.canSend, "Send stays disabled after the local model stops")
         }
 
         XCTAssertEqual(workspace.automaticContextFits[false]?[modelID], 8192)
