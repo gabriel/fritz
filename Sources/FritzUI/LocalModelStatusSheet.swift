@@ -28,10 +28,10 @@ public struct LocalModelStatusSheet: View {
     private var transfer: ModelTransfer? { store.modelDownloads[modelID] }
     private var canStopLocalAPI: Bool { session.status == .running || session.status == .starting }
 
-    private var startPolicy: Binding<ModelsStartPolicy> {
-        Binding(get: { runtime.policy(for: modelID) }, set: { policy in
+    private var startsLocalAPIAtLaunch: Binding<Bool> {
+        Binding(get: { runtime.policy(for: modelID) == .appStart }, set: { enabled in
             do {
-                try runtime.setPolicy(policy, for: modelID)
+                try runtime.setPolicy(enabled ? .appStart : .manual, for: modelID)
                 policyError = nil
             } catch { policyError = error.localizedDescription }
         })
@@ -79,12 +79,7 @@ public struct LocalModelStatusSheet: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-                Picker("Start on", selection: startPolicy) {
-                    ForEach(ModelsStartPolicy.allCases) { policy in
-                        Text(policy.title).tag(policy)
-                    }
-                }
-                .pickerStyle(.menu)
+                Toggle("Start Local API at App Launch", isOn: startsLocalAPIAtLaunch)
                 .fixedSize()
                 .disabled(runtime.policyError != nil)
 

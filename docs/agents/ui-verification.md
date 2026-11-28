@@ -33,7 +33,7 @@ the following surfaces, include these behaviors:
   its cache size once ready and that the allocation clears when the model stops.
   Click each model's status to open its Model Status sheet. Check live startup
   progress as a whole percentage, cache and Local API details, the installed file action, and the
-  Start on setting across a relaunch. Stop a model from the sheet and start it
+  Start Local API at App Launch setting across a relaunch. Stop a model from the sheet and start it
   again while the sheet stays open. Verify Stop cancels chats using that model,
   including in another thread. Check Escape and Command-Q with the sheet open.
   In the composer, check that an installed, stopped local model has a play
@@ -152,7 +152,7 @@ the following surfaces, include these behaviors:
   chat. With two conversations, open setup from Local Models and choose Use
   Model. Verify the original conversation’s picker and saved selection update
   while the other conversation keeps its selection. Check blank/populated lists
-  and model process controls (Manually by default, App start persistence,
+  and model process controls (manual startup by default, app-launch opt-in persistence,
   weight load/unload, installed path and Finder reveal, PID, address, multi-model
   memory warnings, HTTP 503 while unloaded, errors, and quit cleanup), automatic
   Local API startup with no models,

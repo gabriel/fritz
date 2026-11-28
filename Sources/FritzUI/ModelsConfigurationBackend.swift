@@ -28,20 +28,8 @@ public enum ModelsImportPolicy: String, CaseIterable {
     func cancelModelRequest(_ requestID: String)
 }
 
-public enum ModelsStartPolicy: String, Codable, CaseIterable, Identifiable {
+public enum ModelsStartPolicy: String, Codable {
     case manual, appStart
-    public var id: String { rawValue }
-    public var title: String { self == .manual ? "Manually" : "App start" }
-
-    public init(from decoder: Decoder) throws {
-        let value = try decoder.singleValueContainer().decode(String.self)
-        if value == "firstUse" { self = .manual }
-        else if let policy = Self(rawValue: value) { self = policy }
-        else {
-            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath,
-                debugDescription: "Unknown local model startup policy."))
-        }
-    }
 }
 
 public struct ModelsRuntimeSession {

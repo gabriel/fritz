@@ -172,7 +172,7 @@ def context_management(send, receive, connection_id):
 
 
 def managed_local_api():
-    """Test real listener ownership and private-pipe model admission, without weights."""
+    """Test listener ownership and explicit model startup without requiring weights."""
     with tempfile.TemporaryDirectory(prefix="fritz-api-test-") as directory:
         models = Path(directory) / "Models"
         env = dict(os.environ, HOME=directory, FRITZ_DATA_DIR=str(Path(directory) / "Data"))
@@ -247,7 +247,7 @@ def managed_local_api():
             if process.poll() is None:
                 process.kill()
                 process.wait(timeout=5)
-        print("PASS: empty local API, private model admission/cancellation, loader failure, stop, EOF and SIGTERM shutdown")
+        print("PASS: empty local API, stopped-model HTTP 503, explicit loader failure, stop, EOF and SIGTERM shutdown")
 
 
 def provider_migration(endpoint):

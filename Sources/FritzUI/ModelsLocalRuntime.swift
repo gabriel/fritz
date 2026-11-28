@@ -55,8 +55,10 @@ import Security
         self.environment = environment
         self.arguments = arguments
         self.database = preferences
-        do { policies = try preferences.setting("localModelStartPolicies") ?? [:] }
-        catch { policyError = "Could not restore model startup settings: \(error.localizedDescription)" }
+        do {
+            let stored: [String: String] = try preferences.setting("localModelStartPolicies") ?? [:]
+            policies = stored.compactMapValues { $0 == StartPolicy.appStart.rawValue ? .appStart : nil }
+        } catch { policyError = "Could not restore model startup settings: \(error.localizedDescription)" }
     }
 
     public func policy(for modelID: String) -> StartPolicy { policies[modelID] ?? .manual }
@@ -64,7 +66,7 @@ import Security
     public func setPolicy(_ policy: StartPolicy, for modelID: String) throws {
         if let policyError { throw AgentFailure(message: policyError) }
         var next = policies
-        next[modelID] = policy
+        next[modelID] = policy == .appStart ? .appStart : nil
         try database.set(next, for: "localModelStartPolicies")
         policies = next
     }

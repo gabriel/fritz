@@ -91,17 +91,16 @@ so you can start the chat copy.
 ## Run a local model API
 
 Fritz starts one loopback-only local API when the app opens, including when no models
-are installed. Its address and process ID are in **Settings → Service**. Open **Settings
-→ Models** and use **New Models** or **Edit Models** for a Fritz model. **Download**,
-**Start**/**Stop**, **Start on**, the installed path, and **Open in Finder** appear
-together with the model's load status and errors. Start loads and retains that model's
-weights in the shared API; Stop unloads those weights while leaving the API available.
-The **Status** column in **Local Models** shows **Running** in green while a model’s
-weights are loaded in the shared API.
-**First use** is the default: the model loads when an API request needs it. **App
-start** preloads saved Fritz connections when the app launches. Startup choices are
-saved per model in the workspace database; Cancel leaves the choice unchanged. Manual
-Start works before saving a new connection.
+are installed. Its address and process ID are in **Settings → Service**. Open
+a Fritz model in **Local Models** to access its installed path, download, and
+startup controls. **Start** loads and retains the model's weights in the shared
+API. **Stop** releases those weights while leaving the API available. The
+**Status** column in **Local Models** shows **Running** while the API has loaded
+the model.
+
+Models start manually by default. Enable **Start Local API at App Launch** for
+a model to preload it when Fritz opens. The app's API returns HTTP 503 for
+inference requests to an unloaded model.
 
 Starting another model compares the combined catalog RAM recommendations against total
 RAM and the new model's recommendation against available RAM (free, inactive, and

@@ -19,3 +19,12 @@ The attached screenshot shows the preflight macOS memory-pressure error, Inkling
 ## Follow-up delegated prompt
 
 > Local make test found WorkspaceTests.testAutomaticLocalContextFitTracksCacheModeAndIgnoresFixedBudgets still drives old implicit-start chat. Please fix the fixture in a separate worktree based on d55f711 (emit ready from chat.startLocal, assert Send is gated before Start and after stopping, then exercise chat using returned session ID); check snapshot differences as well, push, and monitor the replacement head. Do not edit the shared checkout.
+
+
+## Follow-up request
+
+> bne sure that all the UI and settings around "start on first use" are removed ... dont want stray unused code around
+
+## Follow-up delegated prompt
+
+> Monitor the First use cleanup on the replacement PR head. Confirm the required checks on that head, address any change-related failures after coordinating, and report the exact runner blocker if macOS CI remains queued.
