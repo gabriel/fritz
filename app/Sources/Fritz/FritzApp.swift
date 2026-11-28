@@ -251,7 +251,8 @@ private struct FritzWorkspaceView: View {
             workspace
             if state.settings.showsStatusBar {
                 let instances = localModelInstances
-                FritzStatusBar(models: activeLocalModels(instances), modelMemory: modelMemoryBytes(instances)) {
+                FritzStatusBar(models: activeLocalModels(instances), modelMemory: modelMemoryBytes(instances),
+                               contextUsage: state.workspace.selectedChat?.contextUsage) {
                     selectedModelStatus = $0
                 }
             }
@@ -491,6 +492,7 @@ struct LocalModelStatus: Identifiable {
 private struct FritzStatusBar: View {
     let models: [LocalModelStatus]
     let modelMemory: UInt64?
+    let contextUsage: ChatContextUsage?
     let selectModel: (LocalModelStatus) -> Void
     @State private var freeMemory: UInt64?
     private let totalMemory = ProcessInfo.processInfo.physicalMemory
@@ -530,6 +532,17 @@ private struct FritzStatusBar: View {
                         }
                     }
                     .scrollIndicators(.never)
+                }
+                if let contextUsage {
+                    let used = contextUsage.used.formatted()
+                    let total = contextUsage.total.formatted()
+                    let estimate = contextUsage.estimated ? "≈" : ""
+                    Text("Context \(estimate)\(used) / \(total)")
+                        .monospacedDigit()
+                        .fixedSize()
+                        .help("Tokens used in this chat out of the context window for the last model call")
+                        .accessibilityLabel("Chat context")
+                        .accessibilityValue("\(contextUsage.estimated ? "About " : "")\(used) of \(total) tokens")
                 }
                 Label("Free \(free) · Model \(model) · Total \(total) GiB", systemImage: "memorychip")
                     .monospacedDigit()

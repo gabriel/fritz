@@ -12,9 +12,8 @@ In **Settings → Harness**, chat context uses the selected model's limits by
 default. For local chat, Automatic leaves at least 4 GiB or a quarter of Metal’s
 recommended working set, whichever is larger, when sizing the context window
 up to the model's limit. Inkling 2 Mini starts at up to 16,384 tokens in Automatic
-mode. During startup, Fritz tolerates brief memory warnings
-and stops on critical pressure or rapid swap growth. During generation, the
-first memory warning stops the chat. In **Local Models**, open **Set Up Model**
+mode. Fritz continues local chat through warning-level memory pressure and
+stops on critical pressure or rapid swap growth. In **Local Models**, open **Set Up Model**
 and enable **Quantize Chat KV Cache** for that model to use an 8-bit attention
 cache on its next chat startup. The catalog's **KV Cache** column shows the
 selected mode and highlights models where 8-bit can help on this Mac.
@@ -37,7 +36,9 @@ Use **View → Show Status Bar** or **Hide Status Bar** to control the display o
 memory and local model status at the bottom of the main window. The bar is
 visible by default. It shows **Free** system memory, estimated **Model** memory
 for local model weights and KV caches, and **Total** physical memory in GiB.
-Model reads zero when no local model is active.
+Model reads zero when no local model is active. **Context** shows tokens used
+out of the selected chat's context window when usage is available. An ≈ marks
+an estimate.
 Click a model in the status bar to open **Model Status**. The dialog shows live
 startup progress, KV cache usage, and Local API process details. Use **Stop** to
 cancel startup or stop the model and its active chats. **Open in Finder**

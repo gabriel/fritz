@@ -13,6 +13,7 @@ struct ChatMessage: Identifiable, Equatable, Sendable {
     var toolCount = 0
     var elapsedTime: TimeInterval?
     var usageSummary: ChatResponseUsageSummary?
+    var contextUsage: ChatContextUsage?
 }
 
 struct ChatToolActivity: Identifiable, Sendable {
@@ -32,6 +33,13 @@ struct ChatPreferences: Codable, Equatable, Sendable {
     var speed: ChatSpeed = .standard
 }
 
+struct ChatContextUsage: Codable, Equatable, Sendable {
+    let modelID: String
+    let used: UInt64
+    let total: Int
+    let estimated: Bool
+}
+
 struct TurnMetadata: Codable, Sendable {
     let complete: Bool
     let provider: AIProviderKind
@@ -39,6 +47,7 @@ struct TurnMetadata: Codable, Sendable {
     var elapsedTime: TimeInterval?
     var usageSummary: ChatResponseUsageSummary?
     var wasStoppedByUser: Bool?
+    var contextUsage: ChatContextUsage?
 }
 
 struct ContextToolExchange: Codable, Sendable {
@@ -91,6 +100,7 @@ private struct CompactionReceipt: Decodable {
     var responseTokens: Int?
     private(set) var activity: String?
     private(set) var localModelStatus: LocalModelStatus?
+    private var lastContextUsage: ChatContextUsage?
     private(set) var activeTools: [ChatToolActivity] = []
     let projectPath: String?
     let agent: AgentClient
@@ -141,11 +151,19 @@ private struct CompactionReceipt: Decodable {
             effort = preferences.effort
             speed = preferences.speed
             setLatest(page)
+            lastContextUsage = page.first { $0.role == "assistant" }?.contextUsage
             isReady = true
         } catch { self.error = "Could not restore the conversation: \(error.localizedDescription)" }
     }
 
     var activeEntryID: UUID? { isResponding ? requestID : nil }
+
+    var contextUsage: ChatContextUsage? {
+        guard let selectedModel, let lastContextUsage, lastContextUsage.modelID == selectedModel.id else { return nil }
+        if selectedModel.provider == .fritz,
+           localModelStatus?.phase != .loaded, localModelStatus?.phase != .running { return nil }
+        return lastContextUsage
+    }
 
     var canSend: Bool {
         isReady && !storageFailure && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -206,6 +224,9 @@ private struct CompactionReceipt: Decodable {
                     } else if event.type == "activity", let tokens = event.contextTokens.flatMap(UInt32.init(exactly:)) {
                         localModelStatus?.phase = .loaded
                         localModelStatus?.kvCacheBytes = event.kvCacheBytes
+                        if tokens > 0 {
+                            lastContextUsage = ChatContextUsage(modelID: model.id, used: 0, total: Int(tokens), estimated: false)
+                        }
                         if harness.contextTokens == 0, tokens > 0 {
                             onAutomaticContextFit?(model.modelID, quantizeKVCache, tokens)
                         }
@@ -246,6 +267,7 @@ private struct CompactionReceipt: Decodable {
             let started = Date()
             var complete = false
             var persisted = false
+            var turnContextUsage: ChatContextUsage?
             do {
                 if let preferenceTask { await preferenceTask.value }
                 let contextKey = harness.automaticCompaction
@@ -300,6 +322,12 @@ private struct CompactionReceipt: Decodable {
                                 try await repository.saveContextSummary(thread: threadID, key: contextKey,
                                                                         through: through - 1, summary: summary)
                             }
+                        } else if event.type == "context_usage", let used = event.usedContextTokens,
+                                  let total = event.contextTokens, total > 0 {
+                            let usage = ChatContextUsage(modelID: model.id, used: used, total: total,
+                                                         estimated: event.estimated ?? true)
+                            turnContextUsage = usage
+                            lastContextUsage = usage
                         } else {
                             try await handle(event, data: data, turn: turn, model: model)
                         }
@@ -323,7 +351,8 @@ private struct CompactionReceipt: Decodable {
                 let wasStoppedByUser = !complete && stopReason == .user
                 let terminal = TurnMetadata(complete: complete, provider: model.provider, modelID: model.modelID,
                                             elapsedTime: elapsed, usageSummary: usage,
-                                            wasStoppedByUser: wasStoppedByUser ? true : nil)
+                                            wasStoppedByUser: wasStoppedByUser ? true : nil,
+                                            contextUsage: complete ? turnContextUsage : nil)
                 do {
                     try await flush(turn: turn, terminal: terminal)
                 } catch {
@@ -377,6 +406,7 @@ private struct CompactionReceipt: Decodable {
             storageFailure = false
             error = nil
             responseTokens = nil
+            lastContextUsage = nil
         } catch { self.error = error.localizedDescription }
     }
 

@@ -89,6 +89,11 @@ tool-free request. When that request cannot complete, Fritz emits an activity
 event and uses bounded transcript excerpts. A recognized context rejection
 before any text is streamed can trigger one compaction retry.
 
+Clients sending `context` receive `context_usage` events with `usedContextTokens`,
+the effective window in `contextTokens`, and an `estimated` flag. Each model call
+reports an estimate before sending and updates it after completion. Reported usage
+includes prompt and reply tokens. Compaction calls do not count toward this figure.
+
 Clients sending `context` receive `context_compacted` events containing `summary`
 and `prefixMessages`, the count of initial wire messages covered by the
 summary. The app saves this derived context with the thread, model, connection,

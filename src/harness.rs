@@ -666,22 +666,39 @@ impl<E: Fn(Value) + Sync> NativeModel<'_, E> {
         (self.emit)(json!({"type":"usage","model_call":self.calls,"usage":usage}));
     }
 
+    fn publish_context_usage(&self, tools: &str, measured: Option<u64>) {
+        let Some(budget) = &self.budget else { return };
+        let used = measured.unwrap_or_else(|| {
+            rig_memory::request_tokens(
+                (Some(self.system), Some(tools)),
+                &self.session.conversation,
+                self.context_anchor(tools),
+            )
+        });
+        (self.emit)(json!({
+            "type": "context_usage", "usedContextTokens": used,
+            "contextTokens": budget.window, "estimated": measured.is_none()
+        }));
+    }
+
+    fn context_anchor(&self, tools: &str) -> Option<(u64, usize)> {
+        self.usage_anchor
+            .as_ref()
+            .filter(|(previous_tools, _, _)| previous_tools == tools)
+            .map(|(_, tokens, index)| (*tokens, *index))
+    }
+
     async fn compact(&mut self, tools: &str, overflow: bool) -> Result<bool> {
         let Some(budget) = &self.budget else {
             return Ok(false);
         };
         let history = &self.session.conversation;
-        let anchor = self
-            .usage_anchor
-            .as_ref()
-            .filter(|(previous_tools, _, _)| previous_tools == tools)
-            .map(|(_, tokens, index)| (*tokens, *index));
         let Some(cut) = budget.cut(
             history,
             (self.system, tools),
             overflow,
             self.summary.is_some(),
-            anchor,
+            self.context_anchor(tools),
         ) else {
             return Ok(false);
         };
@@ -775,6 +792,7 @@ impl<E: Fn(Value) + Sync> NativeModel<'_, E> {
         tools: &[ToolDefinition],
         definitions: &str,
     ) -> (Result<Turn>, bool) {
+        self.publish_context_usage(definitions, None);
         let usage = Mutex::new(serde_json::Map::new());
         let emitted_delta = std::sync::atomic::AtomicBool::new(false);
         let result = self
@@ -794,16 +812,15 @@ impl<E: Fn(Value) + Sync> NativeModel<'_, E> {
             .await;
         let usage = usage.into_inner().unwrap();
         if result.is_ok() {
-            self.usage_anchor =
-                context::used_tokens(&usage, self.session.input.connection.provider).map(
-                    |tokens| {
-                        (
-                            definitions.to_owned(),
-                            tokens,
-                            self.session.conversation.len() - 1,
-                        )
-                    },
-                );
+            let used = context::used_tokens(&usage, self.session.input.connection.provider);
+            self.usage_anchor = used.map(|tokens| {
+                (
+                    definitions.to_owned(),
+                    tokens,
+                    self.session.conversation.len() - 1,
+                )
+            });
+            self.publish_context_usage(definitions, used);
         }
         self.publish_usage(usage);
         (result, emitted_delta.into_inner())
