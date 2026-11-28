@@ -4,15 +4,7 @@ use crate::{config, harness, provider::ChatRequest};
 use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::{
-    collections::HashMap,
-    process::Stdio,
-    sync::{
-        Mutex,
-        atomic::{AtomicBool, Ordering},
-    },
-    time::Duration,
-};
+use std::{collections::HashMap, process::Stdio, sync::Mutex, time::Duration};
 use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
     sync::mpsc,
@@ -86,7 +78,6 @@ impl LocalSessions {
                 }
             }
         });
-        let starting = AtomicBool::new(true);
         let work = async {
             let mut bytes = serde_json::to_vec(&start)?;
             bytes.push(b'\n');
@@ -111,7 +102,6 @@ impl LocalSessions {
             let (sender, mut turns) = mpsc::channel(1);
             self.sessions.lock().unwrap().insert(id.to_owned(), sender);
             let _registration = Registration { sessions: self, id };
-            starting.store(false, Ordering::Relaxed);
             emit(ready);
 
             loop {
@@ -140,7 +130,7 @@ impl LocalSessions {
         };
         let result = tokio::select! {
             biased;
-            error = Sample::watch(Some(sample), &starting) => Err(error),
+            error = Sample::watch(Some(sample)) => Err(error),
             result = work => result,
         };
         drop(stdin);

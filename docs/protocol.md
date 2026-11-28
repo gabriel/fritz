@@ -73,13 +73,10 @@ an allocation error if the window cannot fit. A local `activity` event reports
 the selected window in `contextTokens`. Set `quantizeKVCache` on
 `chat.startLocal` to use an 8-bit key and value cache for that model session.
 The memory estimate and the allocated context use the same cache format. The app agent and CLI
-supervisor check macOS memory pressure before starting a Fritz local chat, then
-sample pressure and swap every 500 ms, including while a started chat is idle.
-They stop the harness on critical pressure or 128 MiB of swap growth and report a
-chat error.
-While a local chat with context settings loads, warning-level pressure has to
-persist for one second to stop the harness. After the context-ready event,
-the first observed warning stops it.
+supervisor allow local chat to start at normal or warning-level macOS memory
+pressure. They sample pressure and swap every 500 ms during loading, inference,
+and idle time. Warning-level pressure alone lets the chat continue. Critical
+pressure or 128 MiB of swap growth stops the harness and reports a chat error.
 The supervisor signals private stdin EOF first so the harness cancels active
 work. It terminates an unresponsive harness after three seconds. Remote
 budgeting uses the selected connection’s reported limits or catalog metadata.
