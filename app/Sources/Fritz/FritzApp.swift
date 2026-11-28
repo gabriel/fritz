@@ -248,7 +248,10 @@ private struct FritzWorkspaceView: View {
         VStack(spacing: 0) {
             workspace
             if state.settings.showsStatusBar {
-                FritzStatusBar(models: activeLocalModels) { selectedModelStatus = $0 }
+                let instances = localModelInstances
+                FritzStatusBar(models: activeLocalModels(instances), modelMemory: modelMemoryBytes(instances)) {
+                    selectedModelStatus = $0
+                }
             }
         }
         .fritzWindowBackground()
@@ -258,7 +261,7 @@ private struct FritzWorkspaceView: View {
             LocalModelStatusSheet(store: state.providers, runtime: state.localModels,
                                   modelID: model.id, name: model.name,
                                   activeStatus: {
-                activeLocalModels.first { $0.id == model.id }.map { ($0.title, $0.kvCacheBytes) }
+                activeLocalModels(localModelInstances).first { $0.id == model.id }.map { ($0.title, $0.kvCacheBytes) }
             }, canStopChats: {
                 state.workspace.localChatStatuses.contains { $0.id == model.id && $0.phase != .stopping }
             }, stopChats: {
@@ -398,13 +401,27 @@ private struct FritzWorkspaceView: View {
             .disabled(!state.workspace.canCreateThread)
     }
 
-    private var activeLocalModels: [LocalModelStatus] {
-        var models: [String: LocalModelStatus] = [:]
+    private var localModelInstances: [LocalModelStatus] {
         let resident = state.localModels.sessions.compactMap { id, session in
             LocalModelStatus(id: id, session: session,
                              name: state.providers.nativeModelCatalog.first { $0.id == id }?.name)
         }
-        for var model in resident + state.workspace.localChatStatuses {
+        return resident + state.workspace.localChatStatuses
+    }
+
+    private func modelMemoryBytes(_ instances: [LocalModelStatus]) -> UInt64? {
+        var total: UInt64 = 0
+        for instance in instances {
+            guard let weights = state.providers.nativeModelCatalog.first(where: { $0.id == instance.id })?.size,
+                  let cache = instance.kvCacheBytes else { return nil }
+            total += weights + cache
+        }
+        return total
+    }
+
+    private func activeLocalModels(_ instances: [LocalModelStatus]) -> [LocalModelStatus] {
+        var models: [String: LocalModelStatus] = [:]
+        for var model in instances {
             if let current = models[model.id] {
                 let cacheSizes = [current.kvCacheBytes, model.kvCacheBytes].compactMap { $0 }
                 if (current.phase.rawValue, current.loadProgress ?? -1) >=
@@ -471,6 +488,7 @@ struct LocalModelStatus: Identifiable {
 
 private struct FritzStatusBar: View {
     let models: [LocalModelStatus]
+    let modelMemory: UInt64?
     let selectModel: (LocalModelStatus) -> Void
     @State private var freeMemory: UInt64?
     private let totalMemory = ProcessInfo.processInfo.physicalMemory
@@ -484,7 +502,10 @@ private struct FritzStatusBar: View {
 
     var body: some View {
         let free = freeMemory.map(gibibytes) ?? "—"
+        let model = modelMemory.map(gibibytes) ?? "—"
         let total = gibibytes(totalMemory)
+        let spokenFree = freeMemory == nil ? "Free memory unavailable" : "\(free) GiB free"
+        let spokenModel = modelMemory == nil ? "Model memory unavailable" : "\(model) GiB estimated model memory"
         VStack(spacing: 0) {
             Divider()
             HStack(spacing: 16) {
@@ -508,14 +529,12 @@ private struct FritzStatusBar: View {
                     }
                     .scrollIndicators(.never)
                 }
-                Label("\(free) / \(total) GiB", systemImage: "memorychip")
+                Label("Free \(free) · Model \(model) · Total \(total) GiB", systemImage: "memorychip")
                     .monospacedDigit()
                     .fixedSize()
-                    .help("Free / total system memory")
+                    .help("Free system memory, estimated local model weights and KV cache, and total physical memory, in GiB")
                     .accessibilityLabel("System memory")
-                    .accessibilityValue(freeMemory == nil
-                        ? "Free memory unavailable, \(total) GiB total"
-                        : "\(free) GiB free of \(total) GiB total")
+                    .accessibilityValue("\(spokenFree), \(spokenModel), \(total) GiB total")
             }
             .font(.caption)
             .foregroundStyle(.secondary)
