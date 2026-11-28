@@ -21,3 +21,15 @@ The staged Fritz app completed a short Inkling 2 Mini IQ4_NL chat on the 32 GB M
 ## Follow-up delegated prompt
 
 > PR #188 conflicts with the newly merged #187. I will resolve the merge conflict after the current local test run exits. Continue monitoring and verify the new head after I push it.
+
+## Follow-up request
+
+> merge when done (mini CI is offline)
+
+## Follow-up delegated prompt
+
+> The user confirmed the Mac mini CI runner is offline and authorized merging when local checks finish. Capture the exact current check state for PR #188 and report it without waiting for the offline runner. I’ll push a prompt-log-only update before merging and will verify that final head.
+
+## Final verification prompt
+
+> Verify PR #188's latest head after the prompt-log-only update. Wait for the catalog and website check to finish, report the Mac mini check's exact state, and finish without waiting for the offline runner. Leave merging to the parent.
