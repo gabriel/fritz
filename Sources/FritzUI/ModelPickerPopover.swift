@@ -73,16 +73,12 @@ public struct ModelPickerPopover<Value>: View {
 
         Group {
           if let configureLocalModels {
-            Menu {
-              Button("Local Models…", action: configureLocalModels)
-              Button("Remote Models…", action: configureModels)
-            } label: { managementLabel }
-            .menuIndicator(.hidden)
+            managementMenu(configureLocalModels: configureLocalModels)
           } else {
-            Button(action: configureModels) { managementLabel }
+            Button(action: configureModels) { managementButtonLabel }
+              .buttonStyle(FritzButtonStyle(.inline))
           }
         }
-        .buttonStyle(FritzButtonStyle(.inline))
         .accessibilityLabel("Open Models")
         .help("Open Models")
       }
@@ -149,7 +145,25 @@ public struct ModelPickerPopover<Value>: View {
     }
   }
 
-  private var managementLabel: some View {
+  @ViewBuilder
+  private func managementMenu(configureLocalModels: @escaping () -> Void) -> some View {
+    let menu = Menu {
+      Button("Local Models…", action: configureLocalModels)
+      Button("Remote Models…", action: configureModels)
+    } label: {
+      Label("Open Models", systemImage: "cpu")
+    }
+    .labelStyle(.iconOnly)
+    .menuIndicator(.hidden)
+
+    if #available(macOS 26.0, *) {
+      menu.buttonStyle(.glass).buttonBorderShape(.circle)
+    } else {
+      menu.buttonStyle(.borderless)
+    }
+  }
+
+  private var managementButtonLabel: some View {
     Image(systemName: "cpu")
       .font(.callout).foregroundStyle(.white)
       .frame(width: 28, height: 28)
