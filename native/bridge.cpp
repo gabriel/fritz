@@ -209,7 +209,7 @@ extern "C" Model * fl_model_load(const char * path, int context, int minimum_con
                     control.check();
                     if (std::strcmp(error.what(), "failed to create llama_context from model") != 0) throw;
                     if (quantize_kv_cache && candidate == minimum) {
-                        throw std::runtime_error("llama.cpp could not initialize the 8-bit KV cache. Turn off Quantize Local KV Cache or choose a smaller Context Budget.");
+                        throw std::runtime_error("llama.cpp could not initialize the 8-bit KV cache. Turn off Quantize Chat KV Cache in Local Models or choose a smaller Context Budget.");
                     }
                     return false;
                 }

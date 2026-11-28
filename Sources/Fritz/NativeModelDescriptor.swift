@@ -46,6 +46,12 @@ public struct NativeModelDescriptor: Decodable, Identifiable, Equatable, Sendabl
     private let abliterated: Bool?
     private let engine: String?
     private let limit: CatalogLimit?
+    private let quantizedKVCacheRecommendedThroughGB: Int?
+
+    public func recommendsQuantizedKVCache(on hardware: LocalModelHardware) -> Bool {
+        guard let threshold = quantizedKVCacheRecommendedThroughGB else { return false }
+        return hardware.canRun(self) && hardware.memoryGB <= threshold
+    }
 
     private struct CatalogLimit: Decodable, Equatable, Sendable {
         let context: UInt32?
@@ -91,11 +97,13 @@ public struct NativeModelDescriptor: Decodable, Identifiable, Equatable, Sendabl
         benchmarkScore = nil
         engine = nil
         limit = nil
+        quantizedKVCacheRecommendedThroughGB = nil
     }
 
     private enum CodingKeys: String, CodingKey {
         case id, name, family, category, size, abliterated, engine, limit
         case benchmarkScore = "benchmark_score"
+        case quantizedKVCacheRecommendedThroughGB = "quantized_kv_cache_recommended_through_gb"
         case memoryGB = "memory_gb", licenseURL = "license_url"
     }
 

@@ -22395,6 +22395,7 @@
         "repository": "ggml-org/Inkling-2-Mini-GGUF",
         "revision": "e8a2cecf0e78914f07cc27b9be711a9b2c7561d9",
         "file": "Inkling-2-Mini-IQ4_NL.gguf",
+        "quantized_kv_cache_recommended_through_gb": 32,
         "size": 17627940768,
         "sha256": "cbdf3fa9dc50a4124977980f37da4f1fa764b0cfe800d275cd43d26ce2a81af4",
         "architecture": "inkling2_loop",
