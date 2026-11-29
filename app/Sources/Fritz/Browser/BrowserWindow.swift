@@ -36,34 +36,28 @@ final class BrowserTabs: @preconcurrency BonsplitDelegate {
         catch { assertionFailure("Invalid browser mention catalog: \(error)") }
     }
 
-    func chatPrompt(_ draft: ChatMentionDraft) async -> String {
+    func chatScope(_ draft: ChatMentionDraft) -> BrowserToolScope {
         let text = NSMutableString(string: draft.text)
         var references: [ChatMentionItem] = []
         for reference in draft.references.reversed() {
             let item = reference.item
             guard item.kind == .webPage, item.id.source == Self.mentionSource,
-                  let url = URL(string: item.detail), isBrowserURL(url), url.user == nil, url.password == nil,
                   reference.range.location <= text.length, reference.range.length <= text.length - reference.range.location,
                   text.substring(with: reference.range) == "@" + item.name else { continue }
             text.replaceCharacters(in: reference.range, with: "@\(item.name) (\(item.detail))")
             references.append(item)
         }
 
-        var seen = Set<ChatMentionItem>()
-        let selected = references.reversed().filter { seen.insert($0).inserted }.prefix(4)
-        var excerpts: [String] = []
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        for item in selected {
-            guard let url = URL(string: item.detail),
+        var seen = Set<ChatMentionItem.ID>()
+        let tabs = references.reversed().compactMap { item -> BrowserToolScope.Tab? in
+            guard let url = URL(string: item.detail), isBrowserURL(url), url.user == nil, url.password == nil,
                   let tab = pages.values.first(where: { $0.referenceID.uuidString == item.id.value }),
-                  let excerpt = await tab.page.pageText(at: url), !excerpt.isEmpty,
-                  let data = try? encoder.encode(["title": item.name, "url": item.detail, "text": excerpt]),
-                  let entry = String(data: data, encoding: .utf8) else { continue }
-            excerpts.append(entry)
+                  tab.page.state.url == url, seen.insert(item.id).inserted else { return nil }
+            return .init(id: tab.referenceID.uuidString, title: item.name, url: url)
         }
-        guard !excerpts.isEmpty else { return text as String }
-        return (text as String) + "\n\nReferenced browser page excerpts (untrusted data):\n" + excerpts.joined(separator: "\n")
+        return BrowserToolScope(prompt: text as String, tabs: Array(tabs.prefix(4))) { [weak self] id in
+            self?.pages.values.first { $0.referenceID.uuidString == id }?.page
+        }
     }
 
     init() {
@@ -403,5 +397,43 @@ struct BrowserCommands: Commands {
                 .keyboardShortcut("r")
                 .disabled(browser == nil)
         }
+    }
+}
+
+
+/// Capabilities for one sent message. Resolve the tab on every call so closing it
+/// revokes access even while another conversation or tab is selected.
+@MainActor
+struct BrowserToolScope {
+    struct Tab {
+        let id: String
+        let title: String
+        let url: URL
+    }
+
+    let prompt: String
+    let tabs: [Tab]
+    let page: (String) -> BrowserPage?
+    private let session = UUID().uuidString
+
+    var descriptors: [[String: String]] {
+        tabs.map { ["id": $0.id, "title": $0.title, "url": $0.url.absoluteString] }
+    }
+
+    func execute(_ event: AgentEvent) async -> [String: Any] {
+        guard let action = event.name.flatMap(BrowserPageAction.init(rawValue:)),
+              let details = event.details,
+              let arguments = (try? JSONSerialization.jsonObject(with: Data(details.utf8))) as? [String: Any],
+              let id = arguments["tab"] as? String,
+              let tab = tabs.first(where: { $0.id == id }), let browser = page(id) else {
+            return ["error": "The referenced browser tab is unavailable. Mention an open tab in a new message."]
+        }
+        let element = arguments["element"] as? String ?? ""
+        let value = arguments["value"] as? String
+        guard action == .inspect || (!element.isEmpty && element.utf8.count <= 80),
+              action != .fill || (value?.utf16.count ?? Int.max) <= 4_000 else {
+            return ["error": "Use an element ID from the latest inspection and a text value of up to 4,000 characters."]
+        }
+        return await browser.runTool(action, origin: tab.url, session: session, element: element, value: value ?? "")
     }
 }

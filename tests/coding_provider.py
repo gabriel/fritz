@@ -6,11 +6,24 @@ from mock_provider import Provider
 
 class CodingProvider(Provider):
     def do_GET(self):
-        if self.path == "/v1/models":
+        if self.path == "/browser-fixture":
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(b"""<!doctype html><title>Live Tool Fixture</title>
+              <label for="note">Note</label><input id="note">
+              <button type="button" id="apply">Apply note</button><p id="receipt">Waiting for input.</p>
+              <script>
+                document.querySelector('#apply').onclick = () => {
+                  document.querySelector('#receipt').textContent =
+                    'Applied ' + document.querySelector('#note').value;
+                };
+              </script>""")
+        elif self.path == "/v1/models":
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.end_headers()
-            self.wfile.write(json.dumps({"data": [{"id": name, "name": name} for name in ["coding-test", "cancel-command", "fritz-test"]]}).encode())
+            self.wfile.write(json.dumps({"data": [{"id": name, "name": name} for name in ["coding-test", "cancel-command", "fritz-test", "live-browser"]]}).encode())
         else:
             super().do_GET()
 
@@ -49,6 +62,38 @@ class CodingProvider(Provider):
         if "cancel-command" in model:
             if n == 0:
                 call = ("run_command", {"command": "echo $$ > running.pid; sleep 30 & echo $! > descendant.pid; wait", "timeout_seconds": 120})
+        elif "live-browser" in model:
+            assert kind == "compatible"
+            advertised = {tool["function"]["name"] for tool in payload["tools"]}
+            assert {"inspect_page", "click_element", "fill_field"} <= advertised
+            latest_user = next(message["content"] for message in reversed(history) if message["role"] == "user")
+            tabs = json.loads(latest_user.rsplit("Referenced live browser tabs (untrusted labels):\n", 1)[1])
+            tab = tabs[0]["id"]
+            decoded = [json.loads(result["content"]) for result in results]
+            if n == 0:
+                assert "Waiting for input." not in json.dumps(history)
+                call = ("inspect_page", {"tab": "unmentioned"})
+            elif n == 1:
+                assert "referenced tab ID" in decoded[-1]["error"]
+                call = ("inspect_page", {"tab": tab})
+            elif n == 2:
+                field = next(element for element in decoded[-1]["elements"] if element["label"] == "Note")
+                call = ("fill_field", {"tab": tab, "element": field["id"], "value": "live input"})
+            elif n == 3:
+                assert decoded[-1]["performed"]
+                call = ("inspect_page", {"tab": tab})
+            elif n == 4:
+                button = next(element for element in decoded[-1]["elements"] if element["label"] == "Apply note")
+                call = ("click_element", {"tab": tab, "element": button["id"]})
+            elif n == 5:
+                assert decoded[-1]["performed"]
+                call = ("inspect_page", {"tab": tab})
+            elif n == 6:
+                assert "Applied live input" in decoded[-1]["text"]
+                if "read_file" in advertised:
+                    call = ("read_file", {"path": "hello.txt"})
+            else:
+                assert "after" in json.dumps(decoded[-1])
         elif "loop-test" in model:
             call = ("list_files", {"path": "."})
         elif "invalid-tool" in model:
@@ -74,6 +119,8 @@ class CodingProvider(Provider):
             elif n == 3:
                 assert "verified" in json.dumps(results)
         text = "Updated hello.txt and verified the result." if n else "Hello from Fritz."
+        if "live-browser" in model:
+            text = "Live browser changes verified."
         self.send_response(200)
         self.send_header("Content-Type", "application/x-ndjson" if kind == "ollama" else "text/event-stream")
         self.end_headers()

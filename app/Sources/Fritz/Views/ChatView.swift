@@ -154,7 +154,7 @@ struct ChatView: View {
             send: {
                 guard !isPreparingModel, store.canSend else { return }
                 if let model = store.selectedModel { providers.record(model) }
-                store.send(resolveMentions: browserTabs.chatPrompt)
+                store.send(resolveMentions: browserTabs.chatScope)
             },
             stop: store.stopByUser
         )

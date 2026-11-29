@@ -1,8 +1,8 @@
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, ensure};
 use clap::{Parser, Subcommand};
 use fritz::local::inference::Engine;
 use fritz::{harness, harness_client, local};
-use serde_json::json;
+use serde_json::{Value, json};
 use std::io::Write;
 use std::sync::Arc;
 use tokio::io::{AsyncReadExt, BufReader};
@@ -49,10 +49,14 @@ async fn run() -> Result<()> {
     }
     let request: harness::ContextInput =
         serde_json::from_str(&line).context("Invalid harness request.")?;
-    let mut byte = [0u8; 1];
+    let relay = Arc::new(harness::ToolRelay::default());
+    let host_tools = !request.options.browser_tabs.is_empty();
     let terminal = tokio::select! {
-        result=harness::run_with_context(request,emit)=>harness_client::terminal(result),
-        _=input.read(&mut byte)=>json!({"type":"cancelled"}),
+        result=harness::run_live_chat(request,None,relay.clone(),emit)=>harness_client::terminal(result),
+        control=read_control(&mut input, host_tools, &relay)=>match control {
+            Ok(_) => json!({"type":"cancelled"}),
+            Err(error) => harness_client::terminal(Err(error)),
+        },
         _=interrupt.recv()=>json!({"type":"cancelled"}),
         _=sigint.recv()=>json!({"type":"cancelled"}),
     };
@@ -78,7 +82,7 @@ async fn run_local_session(
     );
     while let Some(line) = harness_client::read_line(input, 3_000_000).await? {
         if line == "\n" {
-            // A turn can finish before its cancellation byte arrives.
+            // A turn can finish before its cancellation line arrives.
             continue;
         }
         let mut request: harness::ContextInput = serde_json::from_str(&line)?;
@@ -91,17 +95,55 @@ async fn run_local_session(
         let mut context = request.options.context.unwrap_or_default();
         context.context_tokens = start.context.context_tokens;
         request.options.context = Some(context);
+        let relay = Arc::new(harness::ToolRelay::default());
+        let host_tools = !request.options.browser_tabs.is_empty();
         let terminal = tokio::select! {
-            result = harness::run_prepared(request, Some(engine.clone()), emit) => harness_client::terminal(result),
-            control = input.read(&mut byte) => {
-                if control? == 0 { return Ok(()); }
-                anyhow::ensure!(byte == *b"\n", "Invalid local turn cancellation byte.");
-                json!({"type":"cancelled"})
-            }
+            result = harness::run_live_chat(request, Some(engine.clone()), relay.clone(), emit) => harness_client::terminal(result),
+            control = read_control(input, host_tools, &relay) => match control {
+                Ok(LocalControl::Cancelled) => json!({"type":"cancelled"}),
+                Ok(LocalControl::Closed) => return Ok(()),
+                Err(error) => harness_client::terminal(Err(error)),
+            },
         };
         emit(terminal);
     }
     Ok(())
+}
+
+enum LocalControl {
+    Cancelled,
+    Closed,
+}
+
+async fn read_control(
+    input: &mut BufReader<harness_client::PrivateStdin>,
+    host_tools: bool,
+    relay: &harness::ToolRelay,
+) -> Result<LocalControl> {
+    if !host_tools {
+        let mut byte = [0u8; 1];
+        return if input.read(&mut byte).await? == 0 {
+            Ok(LocalControl::Closed)
+        } else {
+            Ok(LocalControl::Cancelled)
+        };
+    }
+    while let Some(line) = harness_client::read_line(input, 131_072).await? {
+        if line == "\n" {
+            return Ok(LocalControl::Cancelled);
+        }
+        ensure!(host_tools, "Unexpected local chat control message.");
+        let mut reply: Value = serde_json::from_str(&line)?;
+        let result = reply["result"].take();
+        let id = reply["toolCallId"]
+            .as_str()
+            .context("Missing host tool call ID.")?;
+        ensure!(
+            reply["type"] == "host_tool_result" && result.is_object() && relay.reply(id, result),
+            "Invalid or unsolicited host tool reply."
+        );
+    }
+    Ok(LocalControl::Closed)
 }
 
 pub async fn run_main() {

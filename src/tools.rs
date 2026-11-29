@@ -38,6 +38,19 @@ pub fn definitions() -> Vec<Value> {
     ].into_iter().map(|(name, description, properties, required)| json!({"name":name,"description":description,"parameters":{"type":"object","properties":properties,"required":required,"additionalProperties":false}})).collect()
 }
 
+pub fn catalog() -> Value {
+    let entries = |definitions: Vec<Value>| {
+        definitions
+            .into_iter()
+            .map(|definition| json!({"name": definition["name"], "description": definition["description"]}))
+            .collect::<Vec<_>>()
+    };
+    json!({
+        "project": entries(definitions()),
+        "browser": entries(crate::harness::browser_tool_definitions()),
+    })
+}
+
 pub struct Workspace {
     root: PathBuf,
 }

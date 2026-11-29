@@ -67,52 +67,91 @@ private:
 class ScriptResult : public CefDevToolsMessageObserver {
 public:
     explicit ScriptResult(void (^completion)(id _Nullable)) : completion_(completion) {}
-    CefRefPtr<CefRegistration> registration;
-    int messageID = 0;
+
+    void start(CefRefPtr<CefBrowser> browser, NSString *script, bool isolated, int seconds) {
+        registration_ = browser->GetHost()->AddDevToolsMessageObserver(this);
+        expression_ = script.UTF8String;
+        if (isolated) {
+            phase_ = Phase::FrameTree;
+            send(browser, "Page.getFrameTree", nullptr);
+        } else {
+            evaluate(browser, 0);
+        }
+        CefRefPtr<ScriptResult> observer(this);
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, seconds * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+            observer->finish(nil);
+        });
+    }
+
+    bool active() const { return completion_ != nil; }
+
     void finish(id _Nullable value) {
-        registration = nullptr;
+        registration_ = nullptr;
         auto completion = std::exchange(completion_, nil);
         if (completion) completion(value);
     }
-    void OnDevToolsMethodResult(CefRefPtr<CefBrowser>, int resultID, bool success,
+
+    void OnDevToolsMethodResult(CefRefPtr<CefBrowser> browser, int resultID, bool success,
                                const void *result, size_t size) override {
-        if (resultID != messageID) return;
-        id output = nil;
-        if (success) {
-            auto parsed = CefParseJSON(CefString(static_cast<const char *>(result), size), JSON_PARSER_RFC);
-            if (parsed && parsed->GetType() == VTYPE_DICTIONARY) {
-                auto dictionary = parsed->GetDictionary();
-                auto value = dictionary->GetDictionary("result");
-                if (value && value->GetType("value") == VTYPE_BOOL) {
-                    output = @(value->GetBool("value"));
-                } else if (value && value->GetType("value") == VTYPE_STRING) {
-                    output = string(value->GetString("value"));
-                }
-            }
+        if (resultID != messageID_ || !active()) return;
+        auto parsed = success ? CefParseJSON(CefString(static_cast<const char *>(result), size), JSON_PARSER_RFC) : nullptr;
+        if (!parsed || parsed->GetType() != VTYPE_DICTIONARY) { finish(nil); return; }
+        auto dictionary = parsed->GetDictionary();
+        switch (phase_) {
+        case Phase::FrameTree: {
+            auto tree = dictionary->GetDictionary("frameTree");
+            auto frame = tree ? tree->GetDictionary("frame") : nullptr;
+            if (!frame || frame->GetString("id").empty()) { finish(nil); return; }
+            auto parameters = CefDictionaryValue::Create();
+            parameters->SetString("frameId", frame->GetString("id"));
+            parameters->SetString("worldName", "Fritz Live Browser Tools");
+            phase_ = Phase::IsolatedWorld;
+            send(browser, "Page.createIsolatedWorld", parameters);
+            break;
         }
-        finish(output);
+        case Phase::IsolatedWorld: {
+            int context = dictionary->GetInt("executionContextId");
+            if (context <= 0) { finish(nil); return; }
+            evaluate(browser, context);
+            break;
+        }
+        case Phase::Evaluate: {
+            auto value = dictionary->GetDictionary("result");
+            id output = nil;
+            if (value && value->GetType("value") == VTYPE_BOOL) {
+                output = @(value->GetBool("value"));
+            } else if (value && value->GetType("value") == VTYPE_STRING) {
+                output = string(value->GetString("value"));
+            }
+            finish(output);
+            break;
+        }
+        }
     }
 private:
+    enum class Phase { FrameTree, IsolatedWorld, Evaluate };
+    Phase phase_ = Phase::Evaluate;
+    CefRefPtr<CefRegistration> registration_;
+    CefString expression_;
+    int messageID_ = 0;
     void (^completion_)(id _Nullable);
+
+    void send(CefRefPtr<CefBrowser> browser, const char *method, CefRefPtr<CefDictionaryValue> parameters) {
+        messageID_ = browser->GetHost()->ExecuteDevToolsMethod(0, method, parameters);
+        if (!messageID_) finish(nil);
+    }
+
+    void evaluate(CefRefPtr<CefBrowser> browser, int context) {
+        auto parameters = CefDictionaryValue::Create();
+        parameters->SetString("expression", expression_);
+        parameters->SetBool("returnByValue", true);
+        if (context) parameters->SetInt("contextId", context);
+        phase_ = Phase::Evaluate;
+        send(browser, "Runtime.evaluate", parameters);
+    }
+
     IMPLEMENT_REFCOUNTING(ScriptResult);
 };
-
-void evaluateScript(CefRefPtr<CefBrowser> browser, NSString *script, CefRefPtr<ScriptResult> &pending,
-                    int seconds, void (^completion)(id _Nullable)) {
-    if (!browser) { completion(nil); return; }
-    if (pending) pending->finish(nil);
-    CefRefPtr<ScriptResult> observer = new ScriptResult(completion);
-    pending = observer;
-    observer->registration = browser->GetHost()->AddDevToolsMessageObserver(observer);
-    auto parameters = CefDictionaryValue::Create();
-    parameters->SetString("expression", script.UTF8String);
-    parameters->SetBool("returnByValue", true);
-    observer->messageID = browser->GetHost()->ExecuteDevToolsMethod(0, "Runtime.evaluate", parameters);
-    if (!observer->messageID) observer->finish(nil);
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, seconds * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
-        observer->finish(nil);
-    });
-}
 
 class PageClient : public CefClient, public CefLifeSpanHandler, public CefDisplayHandler,
                    public CefLoadHandler, public CefRequestHandler, public CefDownloadHandler,
@@ -339,7 +378,8 @@ private:
     CefRefPtr<PageClient> _client;
     CefRefPtr<CefBrowser> _browser;
     CefRefPtr<ScriptResult> _fill;
-    CefRefPtr<ScriptResult> _pageText;
+    CefRefPtr<ScriptResult> _toolScript;
+    NSString *_toolToken;
 }
 
 + (void)setCookieWithURL:(NSURL *)url name:(NSString *)name value:(NSString *)value
@@ -370,15 +410,25 @@ private:
 }
 
 - (void)evaluateFillScript:(NSString *)script completion:(void (^)(BOOL))completion {
-    evaluateScript(_browser, script, _fill, 10, ^(id value) {
+    if (!_browser) { completion(NO); return; }
+    if (_fill) _fill->finish(nil);
+    _fill = new ScriptResult(^(id value) {
         completion([value isKindOfClass:NSNumber.class] && [value boolValue]);
     });
+    _fill->start(_browser, script, false, 10);
 }
 
-- (void)evaluatePageTextScript:(NSString *)script completion:(void (^)(NSString *_Nullable))completion {
-    evaluateScript(_browser, script, _pageText, 2, ^(id value) {
+- (void)evaluateToolScript:(NSString *)script token:(NSString *)token completion:(void (^)(NSString *_Nullable))completion {
+    if (!_browser || (_toolScript && _toolScript->active())) { completion(nil); return; }
+    _toolToken = [token copy];
+    _toolScript = new ScriptResult(^(id value) {
         completion([value isKindOfClass:NSString.class] ? value : nil);
     });
+    _toolScript->start(_browser, script, true, 3);
+}
+
+- (void)cancelToolScript:(NSString *)token {
+    if (_toolScript && [_toolToken isEqualToString:token]) _toolScript->finish(nil);
 }
 
 - (instancetype)init {
@@ -417,7 +467,8 @@ private:
 - (void)stop { if (_browser) _browser->StopLoad(); }
 - (void)close {
     if (_fill) { _fill->finish(nil); _fill = nullptr; }
-    if (_pageText) { _pageText->finish(nil); _pageText = nullptr; }
+    if (_toolScript) { _toolScript->finish(nil); _toolScript = nullptr; }
+    _toolToken = nil;
     self.onChange = nil;
     if (_browser) {
         _browser->GetHost()->CloseBrowser(true);
