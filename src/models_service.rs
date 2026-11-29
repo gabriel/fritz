@@ -256,13 +256,14 @@ impl ModelsService {
         let result: Result<Value> = match method {
             "localModels.ggufImport" => {
                 let path = params["path"].as_str().context("Choose a GGUF file.")?;
-                local::models::imports::gguf(std::path::Path::new(path), &emit).await
+                local::models::imports::gguf(&self.local_models, std::path::Path::new(path), &emit)
+                    .await
             }
             "localModels.ollamaInstall" => {
                 let id = params["listingId"]
                     .as_str()
                     .context("Choose an Ollama Library model.")?;
-                local::models::imports::ollama(id, &emit).await
+                local::models::imports::ollama(&self.local_models, id, &emit).await
             }
             "localModels.huggingFaceLookup" => {
                 local::models::hugging_face::lookup(

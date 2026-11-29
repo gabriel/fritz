@@ -7,7 +7,11 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::path::Path;
 
-pub(crate) async fn gguf(path: &Path, emit: &(impl Fn(Value) + Sync)) -> Result<Value> {
+pub(crate) async fn gguf(
+    store: &super::ModelStore,
+    path: &Path,
+    emit: &(impl Fn(Value) + Sync),
+) -> Result<Value> {
     ensure!(path.is_absolute(), "Choose a local GGUF file.");
     let path = path
         .canonicalize()
@@ -35,10 +39,7 @@ pub(crate) async fn gguf(path: &Path, emit: &(impl Fn(Value) + Sync)) -> Result<
     }
     let sha256 = hex::encode(hash.finalize());
     let id = format!("gguf-{sha256}");
-    let server = Server::start(false).await?;
-    let tag = server.register_gguf(&id, path).await?;
-    let info = server.show(&tag).await?;
-    let (architecture, limit) = model_metadata(&info)?;
+    let (architecture, limit) = registered_metadata(store, &id, path).await?;
     let pin = Manifest {
         id,
         name: path
@@ -62,7 +63,11 @@ pub(crate) async fn gguf(path: &Path, emit: &(impl Fn(Value) + Sync)) -> Result<
     Ok(json!({"modelId":pin.id,"installed":true}))
 }
 
-pub(crate) async fn ollama(listing_id: &str, emit: &(impl Fn(Value) + Sync)) -> Result<Value> {
+pub(crate) async fn ollama(
+    store: &super::ModelStore,
+    listing_id: &str,
+    emit: &(impl Fn(Value) + Sync),
+) -> Result<Value> {
     #[derive(Deserialize)]
     struct Catalog {
         ollama_local: Inventory,
@@ -104,7 +109,7 @@ pub(crate) async fn ollama(listing_id: &str, emit: &(impl Fn(Value) + Sync)) -> 
         .context("This model has no local Ollama variant.")?;
     let tag = format!("{listing_id}:{}", variant.tag);
     emit(json!({"type":"progress","status":"checking","downloaded":0,"total":0}));
-    let server = Server::start(false).await?;
+    let server = Server::start(store.ollama_directory(), false).await?;
     let installed = server.pull(&tag, emit).await?;
     let info = server.show(&tag).await?;
     let (architecture, limit) = model_metadata(&info)?;
@@ -124,8 +129,19 @@ pub(crate) async fn ollama(listing_id: &str, emit: &(impl Fn(Value) + Sync)) -> 
         size: installed.size,
         sha256: installed.digest,
     };
-    save(&pin, &crate::local::bundled_ollama::models_directory())?;
+    save(&pin, &store.ollama_directory().join("models"))?;
     Ok(json!({"modelId":pin.id,"installed":true}))
+}
+
+pub(super) async fn registered_metadata(
+    store: &super::ModelStore,
+    id: &str,
+    path: &Path,
+) -> Result<(String, ContextLimit)> {
+    let server = Server::start(store.ollama_directory(), false).await?;
+    let name = server.register_gguf(id, path).await?;
+    let info = server.show(&name).await?;
+    model_metadata(&info)
 }
 
 fn model_metadata(info: &Value) -> Result<(String, ContextLimit)> {

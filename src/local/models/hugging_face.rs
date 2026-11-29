@@ -268,22 +268,9 @@ pub(crate) async fn import(
     }
     download_to(directory, url.as_str(), &pin, emit).await?;
 
-    let metadata = crate::local::native::gguf_metadata(&path).await;
-    let (architecture, context) = match metadata {
-        Ok(metadata) => metadata,
-        Err(error) => {
-            if !existing {
-                std::fs::remove_file(&path)
-                    .context("Could not remove the unsupported GGUF from model storage.")?;
-            }
-            return Err(error);
-        }
-    };
+    let (architecture, limit) = super::imports::registered_metadata(store, &pin.id, &path).await?;
     pin.architecture = architecture;
-    pin.limit = ContextLimit {
-        context,
-        automatic_target: Some(context.min(8192)),
-    };
+    pin.limit = limit;
     save(&pin, directory)?;
     Ok(json!({"modelId":pin.id,"installed":true}))
 }

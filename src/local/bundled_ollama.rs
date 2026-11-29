@@ -35,9 +35,8 @@ impl Drop for Server {
 }
 
 impl Server {
-    pub(crate) async fn start(quantize_kv_cache: bool) -> Result<Self> {
+    pub(crate) async fn start(directory: &Path, quantize_kv_cache: bool) -> Result<Self> {
         let executable = executable()?;
-        let directory = crate::config::data_dir().join("ollama");
         tokio::fs::create_dir_all(directory.join("home")).await?;
         let mut child = Command::new(&executable)
             .arg("serve")
@@ -45,7 +44,7 @@ impl Server {
             .env("HOME", directory.join("home"))
             .env("PATH", "/usr/bin:/bin")
             .env("OLLAMA_HOST", "127.0.0.1:0")
-            .env("OLLAMA_MODELS", models_directory())
+            .env("OLLAMA_MODELS", directory.join("models"))
             .env("OLLAMA_NO_CLOUD", "1")
             .env("OLLAMA_NOPRUNE", "1")
             .env("OLLAMA_MAX_LOADED_MODELS", "1")
@@ -306,10 +305,6 @@ pub(crate) fn gguf_files(path: &Path) -> Result<Vec<PathBuf>> {
             Ok(file)
         })
         .collect()
-}
-
-pub(crate) fn models_directory() -> PathBuf {
-    crate::config::data_dir().join("ollama/models")
 }
 
 impl Server {

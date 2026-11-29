@@ -14,6 +14,7 @@ use tokio::sync::OnceCell;
 pub struct Engine {
     model_id: String,
     source: Source,
+    ollama_directory: PathBuf,
     context_size: usize,
     quantize_kv_cache: bool,
     model: OnceCell<Model>,
@@ -94,6 +95,7 @@ impl Engine {
         Ok(Self {
             model_id: model_id.to_owned(),
             source,
+            ollama_directory: store.ollama_directory().to_owned(),
             context_size: super::LEGACY_CHAT_CONTEXT_TOKENS
                 .min(super::models::manifest(model_id)?.limit.context)
                 as usize,
@@ -112,7 +114,7 @@ impl Engine {
     ) -> Result<&Model> {
         self.model
             .get_or_try_init(|| async {
-                let server = Server::start(self.quantize_kv_cache).await?;
+                let server = Server::start(&self.ollama_directory, self.quantize_kv_cache).await?;
                 let (name, storage) = match &self.source {
                     Source::Gguf(path) => {
                         let storage = crate::model_storage::use_file(path)?;

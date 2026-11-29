@@ -110,13 +110,16 @@ pub fn manifest(id: &str) -> Result<Cow<'static, Manifest>> {
 #[derive(Clone, Debug)]
 pub struct ModelStore {
     directory: PathBuf,
+    ollama_directory: PathBuf,
     model_directories: std::collections::BTreeMap<String, PathBuf>,
 }
 
 impl ModelStore {
     pub fn new(directory: impl Into<PathBuf>) -> Self {
+        let directory = directory.into();
         Self {
-            directory: directory.into(),
+            ollama_directory: directory.join(".fritz-ollama"),
+            directory,
             model_directories: Default::default(),
         }
     }
@@ -129,6 +132,15 @@ impl ModelStore {
         self
     }
 
+    pub fn with_ollama_directory(mut self, directory: impl Into<PathBuf>) -> Self {
+        self.ollama_directory = directory.into();
+        self
+    }
+
+    pub(crate) fn ollama_directory(&self) -> &Path {
+        &self.ollama_directory
+    }
+
     pub fn default_directory(&self) -> &std::path::Path {
         &self.directory
     }
@@ -136,6 +148,7 @@ impl ModelStore {
     pub fn configured() -> Result<Self> {
         Ok(Self {
             directory: crate::config::models_dir()?,
+            ollama_directory: crate::config::data_dir().join("ollama"),
             model_directories: crate::config::model_directories()?,
         })
     }
@@ -154,7 +167,7 @@ impl ModelStore {
         self.installed_path(model_id).await.map(|_| ())
     }
 
-    pub(super) async fn installed_path(&self, model_id: &str) -> Result<PathBuf> {
+    pub async fn installed_path(&self, model_id: &str) -> Result<PathBuf> {
         let pin = manifest(model_id)?;
         let path = self.directory_for(model_id).join(&pin.file);
         if path.is_file() {
