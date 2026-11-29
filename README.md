@@ -139,8 +139,8 @@ transcripts, drafts, selected models, and model settings across launches.
 
 Chat supports OpenAI, Anthropic, Google Gemini, OpenRouter, Ollama, and
 OpenAI-compatible services. Native local models run through llama.cpp with
-Metal acceleration, without an Ollama installation or API key. Each conversation
-uses ZeroClaw inside a separate bundled `fritz-harness` process.
+Metal acceleration, without an Ollama installation or API key. Each chat turn
+uses [FritzClaw](docs/fritzclaw.md) inside a bundled `fritz-harness` process.
 Decision models provide separately invoked typed judgments and are not chat models.
 
 The local download catalog includes Dolphin 3.0 (Llama 3.2 3B and Llama 3.1
@@ -187,7 +187,7 @@ move toward narrower, permission-based personal sources. **Settings → Tools** 
 ## Search past chats
 
 Turn on **Search Past Chats** in the composer for a message that needs
-something from an earlier conversation. ZeroClaw ranks keyword matches in
+something from an earlier conversation. FritzClaw ranks keyword matches in
 completed messages from other active chats in the same project.
 Only matching excerpts and source labels are shared with the selected model,
 including remote providers. Open a source link in the reply to revisit its
@@ -204,9 +204,8 @@ the folder’s `AGENTS.md` also apply when a folder is attached.
 ## Personal memory
 
 Use the table in **Settings → Memory** to add, edit, or delete facts and preferences Fritz
-can use across chats. Fritz stores these entries on your Mac using ZeroClaw
-Memory and includes the
-current entries in each app chat turn sent to the selected model, including
+can use across chats. FritzClaw stores these entries on your Mac. The app includes
+the current entries in each chat turn sent to the selected model, including
 remote providers. Edits and deletions apply to subsequent turns. Earlier
 messages may still contain information discussed before the edit or deletion.
 

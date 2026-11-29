@@ -141,7 +141,7 @@ def personal_memory(send, receive, connection_id):
     chat(True, [updated["text"]])
     assert request("memory.delete", dict(id=entry["id"]))["entries"] == []
     chat(True, [])
-    print("PASS: ZeroClaw memory creation, editing, deletion, and per-turn chat context")
+    print("PASS: FritzClaw memory creation, editing, deletion, and per-turn chat context")
 
 
 def context_discovery(send, receive, endpoint):

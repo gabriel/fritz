@@ -256,7 +256,7 @@ def main():
         with sqlite3.connect(transcript_path) as db:
             db.execute("DELETE FROM threads WHERE id = ?", (source,))
         assert lookup_recall("Cedar") == {"matches": []}
-        print("PASS: ZeroClaw recall is opt-in, project-scoped, and excludes deleted sources")
+        print("PASS: FritzClaw recall is opt-in, project-scoped, and excludes deleted sources")
         event_url = f"fritz://calendar-event/{uuid.uuid4()}"
         for enabled in (False, True, False):
             params = request(model="calendar-test", projectPath=None, messages=[

@@ -327,7 +327,7 @@ Fritz app, provider registry, Keychain defaults or native Metal inference:
 fritz-harness = { git = "https://github.com/rel-me/fritz", rev = "<commit-sha>" }
 ```
 
-Every `run` uses ZeroClaw with Fritz's host and provider adapters. The crate
+Every `run` uses [FritzClaw](fritzclaw.md) with Fritz's host and provider adapters. The crate
 has no app state, configured provider client, or native inference dependency. A host implements
 `Host` (current tool definitions and execution) and `Model` (initial canonical
 conversation, one provider-native turn with its text, and native result history),
@@ -341,14 +341,12 @@ host. Expected tool failures are `ToolResult { failed: true, .. }`; an `Err`
 stops execution. Dropping the run or reaching its deadline drops in-flight work.
 Hosts must make spawned work cancellation-safe; the library spawns no tasks.
 
-ZeroClaw controls the model and tool loop. Fritz passes a one-use reference to
-each authorized tool batch so the runtime can dispatch it. The host executes
-that batch sequentially and appends the native receipts through `Model::results`.
-Fritz keeps the rich provider history, including opaque reasoning and
-signatures, with the provider session. It seeds ZeroClaw with visible chat
-text and keeps the app transcript in the host's own store.
+The FritzClaw loop dispatches each validated batch sequentially and records
+the native receipts through `Model::results` before continuing. The provider
+session keeps native history including opaque reasoning and signatures. The
+host retains the app transcript in its own store.
 
-The crate still re-exports the existing message types as
+The crate re-exports the existing message types as
 `fritz_harness::message` and tool registry utilities as `fritz_harness::tools`.
 Hosts supply their own tool definitions, implementation, and authorization.
 
