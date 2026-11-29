@@ -3,6 +3,7 @@ import Fritz
 
 public struct ChatComposer<Models: View>: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.isEnabled) private var isEnabled
     @Binding var draft: String
     let placeholder: String
     let canSend: Bool
@@ -17,6 +18,7 @@ public struct ChatComposer<Models: View>: View {
     private var mentionRegistry: ChatMentionRegistry?
     @State private var mentionSelection = NSRange(location: 0, length: 0)
     @State private var selectedMentionID: ChatMentionItem.ID?
+    @State private var hoveredMentionID: ChatMentionItem.ID?
     @State private var dismissedQuery: NSRange?
     @State private var editorWindow = ComposerEditorWindow()
 
@@ -66,9 +68,6 @@ public struct ChatComposer<Models: View>: View {
 
     public var body: some View {
         VStack(spacing: 0) {
-            if activeMentionQuery != nil {
-                mentionPicker
-            }
             TextField(
                 placeholder,
                 text: $draft,
@@ -82,7 +81,13 @@ public struct ChatComposer<Models: View>: View {
             .lineLimit(1...20)
             .fixedSize(horizontal: false, vertical: true)
             .focused(isFocused)
-            .background(ComposerWindowAnchor(reference: editorWindow).frame(width: 0, height: 0))
+            .background {
+                ComposerWindowAnchor(reference: editorWindow, mentionDraft: mentionDraft?.wrappedValue,
+                                     isFocused: isFocused.wrappedValue)
+                    .padding(.horizontal, -MentionCapsuleBackground.horizontalOutset)
+                    .accessibilityHidden(true)
+                    .allowsHitTesting(false)
+            }
             .onSubmit(submitMessage)
             .onKeyPress(.return, phases: .down) { key in
                 if !key.modifiers.contains(.shift), chooseCurrentMention() { return .handled }
@@ -110,6 +115,12 @@ public struct ChatComposer<Models: View>: View {
                       editor === nativeEditor,
                       editor.string == draft else { return }
                 mentionSelection = editor.selectedRange()
+                editorWindow.anchor?.needsDisplay = true
+            }
+            .onReceive(NotificationCenter.default.publisher(for: NSView.boundsDidChangeNotification)) { note in
+                guard let clip = note.object as? NSClipView, let editor = nativeEditor,
+                      editor.superview === clip else { return }
+                editorWindow.anchor?.needsDisplay = true
             }
             .onChange(of: draft) {
                 dismissedQuery = nil
@@ -165,6 +176,14 @@ public struct ChatComposer<Models: View>: View {
             y: 2
         )
         .fixedSize(horizontal: false, vertical: true)
+        .overlay(alignment: .topLeading) {
+            if activeMentionQuery != nil {
+                mentionPicker
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(height: 0, alignment: .bottom)
+                    .offset(y: -8)
+            }
+        }
     }
 
     private var nativeEditor: NSTextView? {
@@ -175,7 +194,7 @@ public struct ChatComposer<Models: View>: View {
     }
 
     private var activeMentionQuery: (range: NSRange, text: String)? {
-        guard isFocused.wrappedValue, !isResponding,
+        guard isEnabled, isFocused.wrappedValue, !isResponding,
               let query = mentionDraft?.wrappedValue.query(at: mentionSelection),
               query.range != dismissedQuery else { return nil }
         return query
@@ -201,49 +220,77 @@ public struct ChatComposer<Models: View>: View {
 
     private var mentionPicker: some View {
         let items = mentionMatches
-        let activeID = items.first { $0.id == selectedMentionID }?.id ?? items.first?.id
-        return VStack(alignment: .leading, spacing: 0) {
+        let activeID = currentMention?.id
+        let inset: CGFloat = 5
+        let rowHeight: CGFloat = 44
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        return Group {
             if items.isEmpty {
                 Text("No references found")
+                    .font(.callout)
                     .foregroundStyle(.secondary)
                     .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 ScrollViewReader { proxy in
                     ScrollView {
-                        LazyVStack(spacing: 2) {
+                        LazyVStack(spacing: 0) {
                             ForEach(items) { item in
                                 Button { chooseMention(item) } label: {
-                                    HStack {
+                                    HStack(spacing: 10) {
                                         Image(systemName: mentionSymbol(item.kind))
-                                        VStack(alignment: .leading) {
-                                            Text(item.name)
+                                            .font(.body)
+                                            .foregroundStyle(.secondary)
+                                            .frame(width: 20)
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(item.name).font(.callout.weight(.medium))
                                             if !item.detail.isEmpty {
                                                 Text(item.detail).font(.caption).foregroundStyle(.secondary)
                                             }
                                         }
-                                        Spacer()
+                                        .layoutPriority(1)
+                                        Spacer(minLength: 4)
                                         Text(item.id.source).font(.caption).foregroundStyle(.secondary)
                                     }
-                                    .padding(8)
+                                    .lineLimit(1)
+                                    .padding(.horizontal, 10)
+                                    .frame(height: rowHeight)
+                                    .background {
+                                        RoundedRectangle(cornerRadius: max(0, cornerRadius - inset), style: .continuous)
+                                            .fill(Color.accentColor.opacity(activeID == item.id ? 0.16
+                                                                          : hoveredMentionID == item.id ? 0.08 : 0))
+                                    }
                                     .contentShape(Rectangle())
-                                    .background(activeID == item.id ? Color.accentColor.opacity(0.15) : .clear,
-                                                in: RoundedRectangle(cornerRadius: 6))
                                 }
                                 .buttonStyle(.plain)
+                                .onHover { hovering in
+                                    if hovering {
+                                        hoveredMentionID = item.id
+                                    } else if hoveredMentionID == item.id {
+                                        hoveredMentionID = nil
+                                    }
+                                }
                                 .accessibilityLabel("\(item.name), \(item.kind.rawValue), \(item.id.source), \(item.detail)")
+                                .accessibilityAddTraits(activeID == item.id ? .isSelected : [])
                                 .id(item.id)
                             }
                         }
-                        .padding(6)
+                        .padding(inset)
                     }
-                    .frame(height: min(CGFloat(items.count) * 58 + 12, 220))
-                    .onChange(of: selectedMentionID) {
-                        if let selectedMentionID { proxy.scrollTo(selectedMentionID) }
+                    .frame(height: min(CGFloat(items.count), 4.5) * rowHeight + 2 * inset)
+                    .onChange(of: activeID) {
+                        if let activeID { proxy.scrollTo(activeID) }
                     }
                 }
             }
-            Divider()
         }
+        .frame(idealWidth: 360, maxWidth: 360, alignment: .leading)
+        .background(background, in: shape)
+        .clipShape(shape)
+        .overlay { shape.strokeBorder(.primary.opacity(0.10)).allowsHitTesting(false) }
+        .shadow(color: .black.opacity(colorScheme == .dark ? 0.24 : 0.12), radius: 12, y: 4)
+        .onDisappear { hoveredMentionID = nil }
+        .accessibilityElement(children: .contain)
         .accessibilityLabel("References")
     }
 
@@ -301,14 +348,111 @@ public struct ChatComposer<Models: View>: View {
 
 private struct ComposerWindowAnchor: NSViewRepresentable {
     let reference: ComposerEditorWindow
+    let mentionDraft: ChatMentionDraft?
+    // A focus change replaces the field editor with the field's static label.
+    let isFocused: Bool
 
-    func makeNSView(context: Context) -> NSView {
-        let view = NSView(frame: .zero)
+    func makeNSView(context: Context) -> MentionCapsuleBackground {
+        let view = MentionCapsuleBackground()
         reference.anchor = view
         return view
     }
 
-    func updateNSView(_ nsView: NSView, context: Context) {
+    func updateNSView(_ nsView: MentionCapsuleBackground, context: Context) {
         reference.anchor = nsView
+        nsView.draft = mentionDraft
+        nsView.needsDisplay = true
+    }
+}
+
+/// Draw behind the native field so editing, selection, and plain-text copy remain AppKit's.
+private final class MentionCapsuleBackground: NSView {
+    static let horizontalOutset: CGFloat = 2
+    var draft: ChatMentionDraft?
+
+    override var isFlipped: Bool { true }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        needsDisplay = true
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        guard let draft, !draft.references.isEmpty, let content = window?.contentView,
+              let field = matchingField(in: content, text: draft.text) else { return }
+        NSColor.controlAccentColor.withAlphaComponent(0.20).setFill()
+
+        if let editor = field.currentEditor() as? NSTextView {
+            guard editor.string == draft.text else { return }
+            let origin = editor.textContainerOrigin
+            NSBezierPath(rect: convert(editor.visibleRect, from: editor).intersection(bounds)).addClip()
+            if let layout = editor.textLayoutManager, let content = layout.textContentManager {
+                for reference in draft.references {
+                    let range = reference.range
+                    guard Range(range, in: draft.text) != nil,
+                          let start = content.location(content.documentRange.location, offsetBy: range.location),
+                          let end = content.location(start, offsetBy: range.length),
+                          let textRange = NSTextRange(location: start, end: end) else { continue }
+                    layout.enumerateTextSegments(in: textRange, type: .standard, options: [.rangeNotRequired]) {
+                        _, rect, _, _ in
+                        self.fillCapsule(self.convert(rect.offsetBy(dx: origin.x, dy: origin.y), from: editor))
+                        return true
+                    }
+                }
+            } else if let layout = editor.layoutManager, let container = editor.textContainer {
+                drawCapsules(draft, layout: layout, container: container, source: editor, origin: origin)
+            }
+        } else {
+            // When unfocused, NSTextField removes its editor and draws the attributed value itself.
+            let fieldRect = field.cell?.drawingRect(forBounds: field.bounds) ?? field.bounds
+            let drawingRect = convert(fieldRect, from: field)
+            let storage = NSTextStorage(attributedString: field.attributedStringValue)
+            let layout = NSLayoutManager()
+            let container = NSTextContainer(size: NSSize(width: drawingRect.width, height: .greatestFiniteMagnitude))
+            container.lineFragmentPadding = max(0, Self.horizontalOutset - drawingRect.minX)
+            layout.addTextContainer(container)
+            storage.addLayoutManager(layout)
+            withExtendedLifetime(storage) {
+                drawCapsules(draft, layout: layout, container: container, source: self, origin: drawingRect.origin)
+            }
+        }
+    }
+
+    private func matchingField(in root: NSView, text: String) -> NSTextField? {
+        // The representable and the field are separate children of the hosting view.
+        // Use the anchor's position so another field with matching text cannot draw here.
+        let center = NSPoint(x: bounds.midX, y: bounds.midY)
+        for view in root.subviews where !view.isHidden {
+            if let field = view as? NSTextField {
+                guard field.bounds.contains(convert(center, to: field)) else { continue }
+                let value = (field.currentEditor() as? NSTextView)?.string ?? field.stringValue
+                if value == text { return field }
+            } else if let field = matchingField(in: view, text: text) {
+                return field
+            }
+        }
+        return nil
+    }
+
+    private func drawCapsules(_ draft: ChatMentionDraft, layout: NSLayoutManager, container: NSTextContainer,
+                              source: NSView, origin: NSPoint) {
+        layout.ensureLayout(for: container)
+        for reference in draft.references where Range(reference.range, in: draft.text) != nil {
+            let glyphs = layout.glyphRange(forCharacterRange: reference.range, actualCharacterRange: nil)
+            layout.enumerateEnclosingRects(forGlyphRange: glyphs,
+                                           withinSelectedGlyphRange: NSRange(location: NSNotFound, length: 0),
+                                           in: container) { rect, _ in
+                self.fillCapsule(self.convert(rect.offsetBy(dx: origin.x, dy: origin.y), from: source))
+            }
+        }
+    }
+
+    private func fillCapsule(_ rect: NSRect) {
+        let capsule = rect.insetBy(dx: -Self.horizontalOutset, dy: 0)
+        guard !capsule.isEmpty, capsule.intersects(bounds) else { return }
+        let radius = min(capsule.height, capsule.width) / 2
+        NSBezierPath(roundedRect: capsule, xRadius: radius, yRadius: radius).fill()
     }
 }
