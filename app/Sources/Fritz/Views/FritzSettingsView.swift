@@ -342,7 +342,7 @@ private struct FritzServiceSettingsView: View {
                 if let error = agent.startupError {
                     Text(error).foregroundStyle(.orange).textSelection(.enabled)
                 } else {
-                    Text("Fritz supervises its bundled agent. Each active chat uses a separate fritz-harness process.")
+                    Text("Fritz supervises its bundled agent. Remote turns use separate harness processes. Local turns can share a loaded model.")
                 }
             }
             Section {

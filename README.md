@@ -51,8 +51,10 @@ reveals the installed file.
 
 Send loads the selected local model before submitting your message. You can
 also use the play button beside the model picker to load it ahead of time.
-Stopping startup releases the model and keeps your draft. Fritz unloads the
-active local language model when you change the chat’s model selection.
+The loaded model stays available across chats and projects, even if you change
+a chat’s model selection. Starting a different local model replaces it.
+Stopping a response keeps the model loaded. Stopping the model itself during
+startup releases it and keeps your draft.
 
 ## Install
 

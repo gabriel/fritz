@@ -29,13 +29,15 @@ The app launches the bundled `fritz --agent`. Each stdin line is a JSON request 
 The Mac app starts local chat on Send or manual startup. After the `chat.startLocal` activity
 with `contextTokens` and `kvCacheBytes`, send turns with that request ID in
 `localSessionId`. The agent retains one child and its loaded context for sequential
-turns, with thread history and project permissions supplied separately per turn.
-Cancellation of the start request or an active turn closes the child input and
-unloads the model. The start request terminates after the child exits, so the
-app can wait for the allocation to be released before loading another local
-language model. Changing model or leaving an idle chat also releases the
-allocation. Standalone CLI and existing one-shot private clients use `chat` without
-a session ID.
+turns across chats and projects. Each turn supplies its own thread history,
+Fritz connection, and project permissions. Cancelling a turn sends a newline
+over the private pipe and drains the turn's terminal event before serving the
+next turn. A newline that arrives after completion is ignored. Cancelling the
+start request closes the child input and unloads the model. The start request
+terminates after the child exits, so the app can wait for the allocation to be
+released before starting another model. Switching chats, projects, or a chat's
+model selection leaves the runtime available. Standalone CLI and one-shot
+private clients use `chat` without a session ID.
 
 A connection contains `id` (UUID), `name`, `provider`, `baseUrl` (optional), and `modelId`. A chat message contains `role` (`user` or `assistant`) and `content`. The
 workspace app sets `historyVersion: 2` for up to 1,000,000 encoded message
@@ -234,8 +236,8 @@ the referenced origin and treats page text as untrusted tool output. Legacy
 `tools.list` returns `{project,browser}`, with each group containing
 `{name,description}` records derived from the harness tool definitions.
 
-Every conversation runs in a bundled sibling executable, `fritz-harness chat`. The
-service resolves the saved provider and key, then writes one configuration
+One-shot chat turns run in the bundled sibling executable `fritz-harness chat`.
+The service resolves the saved provider and key, then writes one configuration
 line to its private stdin:
 
 ```json
@@ -266,7 +268,9 @@ The app replies using `chat.toolResult` with `requestId`, `toolCallId`, and
 `result` (an object, at most 64 KiB, with an `error` string on failure). The
 service matches the active chat and call, then sends the harness
 `{"type":"host_tool_result","toolCallId":"…","result":{…}}` using the harness
-call ID. The same exchange works within a turn of a loaded local session.
+call ID. A loaded local model runs in `fritz-harness local-session` and
+accepts one turn at a time, with a fresh context and tool scope for each turn.
+A blank line cancels the active local turn and leaves the model loaded.
 
 `toolCallId` is unique within the UI transcript and distinct from provider call
 IDs. Failures become native tool results so the model can correct a call or

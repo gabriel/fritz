@@ -1,5 +1,5 @@
-//! The agent owns explicitly started, thread-scoped local chat processes.
-use super::{chat_input, harness_executable, memory::Sample, read_events, read_line};
+//! The agent supervises local model workers that serve independent chat turns.
+use super::{chat_input, harness_executable, memory::Sample, read_line};
 use crate::{config, harness, provider::ChatRequest};
 use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
@@ -11,7 +11,7 @@ use std::{
     time::Duration,
 };
 use tokio::{
-    io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
+    io::{AsyncBufRead, AsyncBufReadExt, AsyncWrite, AsyncWriteExt, BufReader},
     sync::mpsc,
 };
 
@@ -31,6 +31,108 @@ struct Turn {
     input: harness::ContextInput,
     host: Option<Arc<harness::ToolRelay>>,
     output: mpsc::UnboundedSender<Result<Value>>,
+}
+
+async fn read_turn_events(
+    stdout: &mut (impl AsyncBufRead + Unpin),
+    stdin: &mut (impl AsyncWrite + Unpin),
+    host: Option<&harness::ToolRelay>,
+    output: &mpsc::UnboundedSender<Result<Value>>,
+) -> Result<Option<Result<()>>> {
+    let mut terminal = None;
+    let mut cancelled = false;
+    let mut cancel_deadline = None;
+
+    loop {
+        let read = read_line(stdout, 1_000_000);
+        tokio::pin!(read);
+        let line = if cancelled {
+            tokio::time::timeout_at(
+                cancel_deadline.expect("cancellation has a deadline"),
+                &mut read,
+            )
+            .await
+            .context("The local chat harness did not acknowledge cancellation.")??
+        } else {
+            tokio::select! {
+                biased;
+                line = &mut read => line?,
+                _ = output.closed() => {
+                    stdin.write_all(b"\n").await?;
+                    cancelled = true;
+                    let deadline = tokio::time::Instant::now() + Duration::from_secs(3);
+                    cancel_deadline = Some(deadline);
+                    tokio::time::timeout_at(deadline, &mut read)
+                        .await
+                        .context("The local chat harness did not acknowledge cancellation.")??
+                }
+            }
+        };
+        let Some(line) = line else {
+            return Ok(terminal);
+        };
+        let event: Value = serde_json::from_str(&line).context("Invalid local harness event.")?;
+        match event["type"].as_str() {
+            Some("result") => {
+                terminal = Some(Ok(()));
+                break;
+            }
+            Some("error") => {
+                terminal = Some(Err(anyhow::anyhow!(
+                    event["message"]
+                        .as_str()
+                        .unwrap_or("The local chat harness failed.")
+                        .to_owned()
+                )));
+                break;
+            }
+            Some("cancelled") => {
+                terminal = Some(Err(anyhow::anyhow!("The local chat was cancelled.")));
+                break;
+            }
+            Some("host_tool_call") => {
+                if cancelled {
+                    continue;
+                }
+                let relay = host.context("No host tools are available.")?;
+                let id = event["toolCallId"]
+                    .as_str()
+                    .context("Missing local host tool call ID.")?
+                    .to_owned();
+                let result = tokio::select! {
+                    biased;
+                    _ = output.closed() => {
+                        stdin.write_all(b"\n").await?;
+                        cancelled = true;
+                        cancel_deadline = Some(tokio::time::Instant::now() + Duration::from_secs(3));
+                        continue;
+                    }
+                    result = relay.request(event, Duration::from_secs(10), |event| {
+                        let _ = output.send(Ok(event));
+                    }) => result.unwrap_or_else(|error| serde_json::json!({"error":error.to_string()})),
+                };
+                if output.is_closed() {
+                    stdin.write_all(b"\n").await?;
+                    cancelled = true;
+                    cancel_deadline = Some(tokio::time::Instant::now() + Duration::from_secs(3));
+                    continue;
+                }
+                let mut bytes = serde_json::to_vec(
+                    &serde_json::json!({"type":"host_tool_result","toolCallId":id,"result":result}),
+                )?;
+                bytes.push(b'\n');
+                stdin.write_all(&bytes).await?;
+            }
+            Some(
+                "delta" | "usage" | "activity" | "model_loading" | "tool_start" | "tool_end"
+                | "context_compacted" | "context_usage",
+            ) => {
+                let _ = output.send(Ok(event));
+            }
+            _ => bail!("Unexpected local harness event."),
+        }
+    }
+    Ok(terminal)
 }
 
 #[doc(hidden)]
@@ -121,24 +223,17 @@ impl LocalSessions {
                     turn = turns.recv() => turn.context("The local chat session closed.")?,
                     _ = stdout.fill_buf() => bail!("The local chat harness disconnected."),
                 };
-                let exchange = async {
-                    let mut bytes = serde_json::to_vec(&turn.input)?;
-                    bytes.push(b'\n');
-                    stdin.write_all(&bytes).await?;
-                    read_events(
-                        &mut stdout,
-                        turn.host.as_deref().map(|host| (host, &mut stdin)),
-                        |event| {
-                            let _ = turn.output.send(Ok(event));
-                        },
-                    )
-                    .await?
-                    .context("The local chat harness disconnected during inference.")
-                };
-                let result = tokio::select! {
-                    result = exchange => result?,
-                    _ = turn.output.closed() => return Ok(()),
-                };
+                if turn.output.is_closed() {
+                    continue;
+                }
+                let mut bytes = serde_json::to_vec(&turn.input)?;
+                bytes.push(b'\n');
+                stdin.write_all(&bytes).await?;
+                let terminal =
+                    read_turn_events(&mut stdout, &mut stdin, turn.host.as_deref(), &turn.output)
+                        .await?;
+                let result =
+                    terminal.context("The local chat harness disconnected during inference.")?;
                 let _ = turn
                     .output
                     .send(result.map(|()| serde_json::json!({"type":"result"})));
@@ -148,7 +243,7 @@ impl LocalSessions {
             biased;
             _ = &mut stop => Ok(true),
             error = Sample::watch(Some(sample)) => Err(error),
-            result = work => result.map(|()| false),
+            result = work => result,
         };
         drop(stdin);
         drop(lifetime);
@@ -165,6 +260,10 @@ impl LocalSessions {
         emit: impl Fn(Value),
     ) -> Result<()> {
         let input = chat_input(request, options)?;
+        ensure!(
+            input.input.connection.provider == config::ProviderKind::Fritz,
+            "Choose a Fritz local model."
+        );
         let sender = self
             .sessions
             .lock()
@@ -174,12 +273,13 @@ impl LocalSessions {
             .context("Start the selected local model before sending.")?;
         let (output, mut events) = mpsc::unbounded_channel();
         sender
-            .try_send(Turn {
+            .send(Turn {
                 input,
                 host,
                 output,
             })
-            .context("The local chat is busy or stopped.")?;
+            .await
+            .context("The local chat stopped before the turn could start.")?;
         while let Some(event) = events.recv().await {
             let event = event?;
             if event["type"] == "result" {

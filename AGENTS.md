@@ -8,7 +8,7 @@ Fritz is a native macOS personal assistant. Keep the current product focused on 
   `FritzApp` lives in `app/Sources/Fritz`. Rust owns provider networking, model discovery, saved credentials, and the `fritz` CLI in `src`.
   Reusable Rust SQLite infrastructure lives in `crates/fritz-state`.
 - The main sidebar contains projects and their threads; Models opens from the window toolbar. Preserve independent transcripts, drafts, model settings, and the selected thread across launches.
-- The app supervises its bundled `fritz --agent` through private pipes. Each chat runs in a separate bundled `fritz-harness` process. Do not add an HTTP daemon just for app communication.
+- The app supervises its bundled `fritz --agent` through private pipes. Remote turns use a dedicated bundled `fritz-harness` process. Local turns can share the app-wide resident model process, with fresh conversation and project context per turn. Do not add an HTTP daemon just for app communication.
 - Decision judgments use a separate `fritz-decision-harness` and typed `decision::DecisionModel` contract. Jev is a remote decision backend, not a chat provider. A local decision backend must implement the same contract and be evaluated before user-facing use. Pairing decisions with chat belongs to application policy, not the model response.
 - Models separates LLMs from Decision Models. Only LLM connections can be selected for chat or made the default chat provider; Jev belongs to Decision Models and uses a Keychain-backed connection.
 - Keep credentials out of registry files, command-line arguments, environment variables, logs, and agent responses. Use Fritz’s Keychain namespace.
@@ -16,7 +16,7 @@ Fritz is a native macOS personal assistant. Keep the current product focused on 
 - Fritz includes a basic browser for manual use. Use system WebKit by default and build Chromium support only in the opt-in edition from upstream CEF. Keep browser state separate from chat and keep browser profiles, proxy management, and automation out of the basic browser.
 - When the user asks to copy a REL feature, you may inspect its codebase on this computer for reference; implement the feature within Fritz's own architecture.
 - REL's CEF and browser internals remain private to REL. Do not copy or describe them in Fritz code, documentation, fixtures, or PRs. Adapt only general guidance relevant to Fritz.
-- Keep documentation honest about the current scope: Every conversation uses one harness. Folder-attached conversations still have file and local process actions for models with native tool support, including compatible Fritz local models. These actions run with user permissions, not in an OS sandbox. Preserve cancellation, activity records, native tool-result history, and execution limits during the transition. Do not position folder actions as the product's purpose or default path.
+- Keep documentation honest about the current scope: Each turn runs through one harness. The resident local model belongs to the app. Folder-attached conversations still have file and local process actions for models with native tool support, including compatible Fritz local models. These actions run with user permissions, not in an OS sandbox. Preserve cancellation, activity records, native tool-result history, and execution limits during the transition. Do not position folder actions as the product's purpose or default path.
 
 ## Build and runtime verification
 

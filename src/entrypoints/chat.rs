@@ -1,4 +1,4 @@
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, ensure};
 use clap::{Parser, Subcommand};
 use fritz::local::inference::Engine;
 use fritz::{harness, harness_client, local};
@@ -21,7 +21,7 @@ enum Command {
     /// Read one run configuration from stdin, then stream events. Keep stdin open;
     /// closing it cancels the run. For interactive use, prefer fritz chat --project.
     Chat,
-    /// Load an explicitly started local chat and accept sequential turns over stdin.
+    /// Keep one local model loaded and accept sequential, independent turns over stdin.
     LocalSession,
 }
 fn emit(event: serde_json::Value) {
@@ -54,7 +54,7 @@ async fn run() -> Result<()> {
     let terminal = tokio::select! {
         result=harness::run_live_chat(request,None,relay.clone(),emit)=>harness_client::terminal(result),
         control=read_control(&mut input, host_tools, &relay)=>match control {
-            Ok(()) => json!({"type":"cancelled"}),
+            Ok(_) => json!({"type":"cancelled"}),
             Err(error) => harness_client::terminal(Err(error)),
         },
         _=interrupt.recv()=>json!({"type":"cancelled"}),
@@ -81,51 +81,69 @@ async fn run_local_session(
         "contextTokens":tokens,"kvCacheBytes":kv_cache_bytes}),
     );
     while let Some(line) = harness_client::read_line(input, 3_000_000).await? {
+        if line == "\n" {
+            // A turn can finish before its cancellation line arrives.
+            continue;
+        }
         let mut request: harness::ContextInput = serde_json::from_str(&line)?;
-        anyhow::ensure!(
-            request
-                .input
-                .request
-                .connection_id
-                .eq_ignore_ascii_case(&start.connection_id)
-                && request.input.request.model == start.model,
-            "Start the selected local model before sending."
-        );
+        if request.input.request.model != start.model {
+            emit(harness_client::terminal(Err(anyhow::anyhow!(
+                "Start the selected local model before sending."
+            ))));
+            continue;
+        }
         let mut context = request.options.context.unwrap_or_default();
         context.context_tokens = start.context.context_tokens;
         request.options.context = Some(context);
         let relay = Arc::new(harness::ToolRelay::default());
         let host_tools = !request.options.browser_tabs.is_empty();
-        let outcome = tokio::select! {
-            result = harness::run_live_chat(request, Some(engine.clone()), relay.clone(), emit) => result,
-            control = read_control(input, host_tools, &relay) => return control,
+        let terminal = tokio::select! {
+            result = harness::run_live_chat(request, Some(engine.clone()), relay.clone(), emit) => harness_client::terminal(result),
+            control = read_control(input, host_tools, &relay) => match control {
+                Ok(LocalControl::Cancelled) => json!({"type":"cancelled"}),
+                Ok(LocalControl::Closed) => return Ok(()),
+                Err(error) => harness_client::terminal(Err(error)),
+            },
         };
-        emit(harness_client::terminal(outcome));
+        emit(terminal);
     }
     Ok(())
+}
+
+enum LocalControl {
+    Cancelled,
+    Closed,
 }
 
 async fn read_control(
     input: &mut BufReader<harness_client::PrivateStdin>,
     host_tools: bool,
     relay: &harness::ToolRelay,
-) -> Result<()> {
+) -> Result<LocalControl> {
     if !host_tools {
-        let _ = input.read(&mut [0]).await?;
-        return Ok(());
+        let mut byte = [0u8; 1];
+        return if input.read(&mut byte).await? == 0 {
+            Ok(LocalControl::Closed)
+        } else {
+            Ok(LocalControl::Cancelled)
+        };
     }
     while let Some(line) = harness_client::read_line(input, 131_072).await? {
+        if line == "\n" {
+            return Ok(LocalControl::Cancelled);
+        }
+        ensure!(host_tools, "Unexpected local chat control message.");
         let mut reply: Value = serde_json::from_str(&line)?;
         let result = reply["result"].take();
         let id = reply["toolCallId"]
             .as_str()
             .context("Missing host tool call ID.")?;
-        anyhow::ensure!(
+        ensure!(
             reply["type"] == "host_tool_result" && result.is_object() && relay.reply(id, result),
             "Invalid or unsolicited host tool reply."
         );
     }
-    Ok(())
+    Ok(LocalControl::Closed)
 }
 
 pub async fn run_main() {

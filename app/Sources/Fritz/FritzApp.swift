@@ -8,6 +8,7 @@ import SwiftUI
     let agent: AgentClient
     let providers: ProviderStore
     let workspace: WorkspaceStore
+    let localChat: LocalChatRuntime
     let localModels: LocalModelRuntimeStore
     let settings: AppSettings
     var settingsTab: FritzSettingsTab {
@@ -20,7 +21,8 @@ import SwiftUI
         let agent = AgentClient()
         self.agent = agent
         let modelSlot = LocalModelSlot()
-        workspace = WorkspaceStore(agent: agent, modelSlot: modelSlot)
+        localChat = LocalChatRuntime(agent: agent, slot: modelSlot)
+        workspace = WorkspaceStore(agent: agent, localChat: localChat)
         providers = ProviderStore(agent: agent, database: workspace.database, modelCatalog: workspace.modelCatalog)
         settings = workspace.appSettings
         localModels = LocalModelRuntimeStore(agent: agent, modelSlot: modelSlot)
@@ -204,7 +206,7 @@ struct FritzApp: App {
             @Bindable var settings = state.settings
             let chat = state.workspace.selectedChat
             ModelsCatalogView(store: state.providers, runtime: state.localModels, location: .local,
-                              automaticContextFits: state.workspace.automaticContextFits,
+                              automaticContextFits: state.localChat.automaticContextFits,
                               quantizedKVCacheModelIDs: $settings.quantizedKVCacheModelIDs,
                               modelSettingsError: settings.error) { [weak chat] model in
                 guard let chat, chat.isReady, !chat.isResponding, state.workspace.selectedChat === chat,
@@ -270,9 +272,9 @@ private struct FritzWorkspaceView: View {
                                   activeStatus: {
                 activeLocalModels(localModelInstances).first { $0.id == model.id }.map { ($0.title, $0.kvCacheBytes) }
             }, canStopChats: {
-                state.workspace.localChatStatuses.contains { $0.id == model.id && $0.phase != .stopping }
+                state.localChat.current.map { $0.status.id == model.id && $0.status.phase != .stopping } ?? false
             }, stopChats: {
-                state.workspace.stopLocalModelChats(model.id)
+                state.localChat.stop(model.id)
             })
         }
     }
@@ -413,7 +415,8 @@ private struct FritzWorkspaceView: View {
             LocalModelStatus(id: id, session: session,
                              name: state.providers.nativeModelCatalog.first { $0.id == id }?.name)
         }
-        return resident + state.workspace.localChatStatuses
+        if let chatModel = state.localChat.current?.status { return resident + [chatModel] }
+        return resident
     }
 
     private func modelMemoryBytes(_ instances: [LocalModelStatus]) -> UInt64? {
