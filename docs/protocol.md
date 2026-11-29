@@ -29,13 +29,15 @@ The app launches the bundled `fritz --agent`. Each stdin line is a JSON request 
 The Mac app starts local chat on Send or manual startup. After the `chat.startLocal` activity
 with `contextTokens` and `kvCacheBytes`, send turns with that request ID in
 `localSessionId`. The agent retains one child and its loaded context for sequential
-turns, with thread history and project permissions supplied separately per turn.
-Cancellation of the start request or an active turn closes the child input and
-unloads the model. The start request terminates after the child exits, so the
-app can wait for the allocation to be released before loading another local
-language model. Changing model or leaving an idle chat also releases the
-allocation. Standalone CLI and existing one-shot private clients use `chat` without
-a session ID.
+turns across chats and projects. Each turn supplies its own thread history,
+Fritz connection, and project permissions. Cancelling a turn sends a newline
+over the private pipe and drains the turn's terminal event before serving the
+next turn. A newline that arrives after completion is ignored. Cancelling the
+start request closes the child input and unloads the model. The start request
+terminates after the child exits, so the app can wait for the allocation to be
+released before starting another model. Switching chats, projects, or a chat's
+model selection leaves the runtime available. Standalone CLI and one-shot
+private clients use `chat` without a session ID.
 
 A connection contains `id` (UUID), `name`, `provider`, `baseUrl` (optional), and `modelId`. A chat message contains `role` (`user` or `assistant`) and `content`. The
 workspace app sets `historyVersion: 2` for up to 1,000,000 encoded message

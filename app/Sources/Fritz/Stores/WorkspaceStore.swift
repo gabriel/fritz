@@ -18,7 +18,6 @@ import Observation
     private(set) var hasMoreThreads = false
     private(set) var projectCursors: [Int64] = [0]
     private(set) var threadCursors: [Int64] = [0]
-    private(set) var automaticContextFits: [Bool: [String: UInt32]] = [:]
     var error: String?
 
     let database: AppDatabase
@@ -26,7 +25,7 @@ import Observation
     let repository: ProjectRepository
     let modelCatalog: RemoteModelCatalog
     @ObservationIgnored private let agent: AgentClient
-    private let modelSlot: LocalModelSlot
+    private let localChat: LocalChatRuntime
     private var chats: [UUID: (UUID, ChatStore)] = [:]
     @ObservationIgnored private var availabilityCheck = false
     @ObservationIgnored private var projectRevision = 0
@@ -36,9 +35,9 @@ import Observation
     private var projectPageEnd: Int64?
     private var threadPageEnd: Int64?
 
-    init(agent: AgentClient, dataDirectory: URL = FritzPaths.data, modelSlot: LocalModelSlot = LocalModelSlot()) {
+    init(agent: AgentClient, dataDirectory: URL = FritzPaths.data, localChat: LocalChatRuntime? = nil) {
         self.agent = agent
-        self.modelSlot = modelSlot
+        self.localChat = localChat ?? LocalChatRuntime(agent: agent)
         let database = AppDatabase(directory: dataDirectory)
         self.database = database
         appSettings = AppSettings(database: database)
@@ -64,16 +63,6 @@ import Observation
     }
 
     var selectedThreadID: UUID? { selectedThread?.id }
-    var localChatStatuses: [LocalModelStatus] {
-        chats.values.compactMap { $0.1.localModelStatus }
-    }
-    func stopLocalModelChats(_ modelID: String) {
-        for (_, chat) in chats.values where chat.localModelStatus?.id == modelID {
-            if chat.isResponding { chat.stopByUser() }
-            else { chat.stopLocalModel() }
-        }
-    }
-
     var canCreateThread: Bool {
         canSave && !isEditing && (selectedProject.map { isAvailable($0) } ?? projects.contains { isAvailable($0) })
     }
@@ -320,7 +309,7 @@ import Observation
                 let created = ChatStore(agent: agent, repository: repository, threadID: id,
                                         projectPath: selection.project.directory, instructions: selection.thread.instructions,
                                         modelCatalog: modelCatalog,
-                                        appSettings: appSettings, modelSlot: modelSlot)
+                                        appSettings: appSettings, localChat: localChat)
                 created.onFirstPrompt = { [weak self] in
                     Task {
                         do { try await self?.refreshThread(id) }
@@ -328,9 +317,6 @@ import Observation
                     }
                 }
                 created.onIdle = { [weak self] in self?.pruneChats() }
-                created.onAutomaticContextFit = { [weak self] modelID, quantized, tokens in
-                    self?.automaticContextFits[quantized, default: [:]][modelID] = tokens
-                }
                 chats[id] = (selection.project.id, created)
                 chat = created
             }
@@ -347,9 +333,7 @@ import Observation
         // Retain only the selected view and in-flight requests. SQLite is the
         // inactive cache, so visits to thousands of threads cannot accumulate.
         chats = chats.filter { id, pair in
-            let keep = id == selectedChat?.threadID || pair.1.isResponding
-            if !keep { pair.1.stopLocalModel() }
-            return keep
+            id == selectedChat?.threadID || pair.1.isResponding
         }
     }
 

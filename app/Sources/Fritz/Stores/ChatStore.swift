@@ -105,7 +105,6 @@ private struct CompactionReceipt: Decodable {
     var speed: ChatSpeed = .standard { didSet { schedulePreferences() } }
     var responseTokens: Int?
     private(set) var activity: String?
-    private(set) var localModelStatus: LocalModelStatus?
     private var lastContextUsage: ChatContextUsage?
     private(set) var activeTools: [ChatToolActivity] = []
     let projectPath: String?
@@ -116,14 +115,11 @@ private struct CompactionReceipt: Decodable {
 
     @ObservationIgnored var onFirstPrompt: (() -> Void)?
     @ObservationIgnored var onIdle: (() -> Void)?
-    @ObservationIgnored var onAutomaticContextFit: ((String, Bool, UInt32) -> Void)?
     @ObservationIgnored private var loadedPreferences = ChatPreferences()
     @ObservationIgnored private var savedPreferences = ChatPreferences()
     @ObservationIgnored private var preferenceTask: Task<Void, Never>?
     @ObservationIgnored private var responseTask: Task<Void, Never>?
-    @ObservationIgnored private var localModelTask: Task<Void, Never>?
-    @ObservationIgnored private var localSessionID: UUID?
-    @ObservationIgnored private var localModelReady: CheckedContinuation<Void, Never>?
+    @ObservationIgnored private var responseModel: LocalChatRuntime.Run?
     @ObservationIgnored private var requestID: UUID?
     private enum StopReason { case user, automatic }
     @ObservationIgnored private var stopReason: StopReason?
@@ -137,11 +133,11 @@ private struct CompactionReceipt: Decodable {
     private var storageFailure = false
     private let modelCatalog: RemoteModelCatalog
     private let appSettings: AppSettings?
-    private let modelSlot: LocalModelSlot
+    private let localChat: LocalChatRuntime
 
     init(agent: AgentClient, repository: ProjectRepository, threadID: UUID, projectPath: String? = nil,
          instructions: String? = nil, modelCatalog: RemoteModelCatalog? = nil, appSettings: AppSettings? = nil,
-         modelSlot: LocalModelSlot = LocalModelSlot()) {
+         localChat: LocalChatRuntime? = nil) {
         self.agent = agent
         self.repository = repository
         self.threadID = threadID
@@ -149,7 +145,7 @@ private struct CompactionReceipt: Decodable {
         self.instructions = instructions
         self.modelCatalog = modelCatalog ?? RemoteModelCatalog()
         self.appSettings = appSettings
-        self.modelSlot = modelSlot
+        self.localChat = localChat ?? LocalChatRuntime(agent: agent)
     }
 
     func restore() async {
@@ -170,11 +166,21 @@ private struct CompactionReceipt: Decodable {
 
     var activeEntryID: UUID? { isResponding ? requestID : nil }
 
+    private var residentModel: LocalChatRuntime.Run? {
+        guard let selectedModel, selectedModel.provider == .fritz,
+              let run = localChat.current, run.status.id == selectedModel.modelID else { return nil }
+        return run
+    }
+
+    var localModelStatus: LocalModelStatus? { residentModel?.status }
+
     var contextUsage: ChatContextUsage? {
-        guard let selectedModel, let lastContextUsage, lastContextUsage.modelID == selectedModel.id else { return nil }
-        if selectedModel.provider == .fritz,
-           localModelStatus?.phase != .loaded, localModelStatus?.phase != .running { return nil }
-        return lastContextUsage
+        guard let selectedModel else { return nil }
+        let usage = lastContextUsage?.modelID == selectedModel.id ? lastContextUsage : nil
+        guard selectedModel.provider == .fritz else { return usage }
+        guard let residentModel, residentModel.isLoaded, let tokens = residentModel.contextTokens, tokens > 0 else { return nil }
+        if let usage, usage.total == Int(tokens) { return usage }
+        return ChatContextUsage(modelID: selectedModel.id, used: 0, total: Int(tokens), estimated: false)
     }
 
     var canSend: Bool {
@@ -188,17 +194,12 @@ private struct CompactionReceipt: Decodable {
            let saved = models.first(where: { $0.connectionID == provider && $0.modelID == model }) {
             select(saved, restoring: true)
         } else {
-            stopLocalModel()
             selectedModel = nil
         }
     }
 
     func select(_ model: ChatModelOption, restoring: Bool = false) {
         guard !isResponding else { return }
-        if selectedModel?.id != model.id {
-            stopLocalModel()
-            if !restoring { modelSlot.stop() }
-        }
         let initial = loadedPreferences.modelID == nil && !restoring
         selectedModel = model
         loadedPreferences.connectionID = model.connectionID
@@ -212,88 +213,28 @@ private struct CompactionReceipt: Decodable {
 
     func startLocalModel() {
         guard let model = selectedModel, model.provider == .fritz, let connectionID = model.connectionID,
-              agent.isRunning, localModelTask == nil, !isResponding else { return }
+              agent.isRunning, !isResponding else { return }
         error = nil
-        let id = UUID()
-        modelSlot.request(id)
-        startLocalModel(id, model: model, connectionID: connectionID, harness: appSettings?.harness ?? HarnessSettings())
-    }
-
-    private func startLocalModel(_ id: UUID, model: ChatModelOption, connectionID: UUID, harness: HarnessSettings) {
-        let quantizeKVCache = appSettings?.quantizedKVCacheModelIDs.contains(model.modelID) == true
-        localModelStatus = LocalModelStatus(id: model.modelID, name: model.displayName, phase: .starting)
-        localModelTask = Task { [self] in
-            defer {
-                modelSlot.release(id)
-                localSessionID = nil
-                localModelStatus = nil
-                localModelTask = nil
-                localModelReady?.resume()
-                localModelReady = nil
-            }
+        let run = loadLocalModel(model, connectionID: connectionID, harness: appSettings?.harness ?? HarnessSettings())
+        Task { [weak self] in
             do {
-                try await modelSlot.acquire(id) { [weak self] in
-                    guard let self else { return nil }
-                    if localModelStatus?.phase != .stopping, selectedModel?.provider == .fritz {
-                        stop(reason: .automatic)
-                    }
-                    stopLocalModel()
-                    return localModelTask
-                }
-                localSessionID = id
-                let events = agent.stream(method: "chat.startLocal", params: [
-                    "connectionId": connectionID.uuidString, "model": model.modelID,
-                    "context": harness.requestParameters, "quantizeKVCache": quantizeKVCache,
-                ], id: id.uuidString)
-                for try await data in events {
-                    guard localModelStatus?.phase != .stopping else { continue }
-                    let event = try JSONDecoder().decode(AgentEvent.self, from: data)
-                    if event.type == "model_loading" {
-                        localModelStatus?.loadProgress = event.progress
-                    } else if event.type == "activity", let tokens = event.contextTokens.flatMap(UInt32.init(exactly:)) {
-                        localModelStatus?.phase = .loaded
-                        localModelStatus?.kvCacheBytes = event.kvCacheBytes
-                        if tokens > 0 {
-                            lastContextUsage = ChatContextUsage(modelID: model.id, used: 0, total: Int(tokens), estimated: false)
-                        }
-                        if harness.contextTokens == 0, tokens > 0 {
-                            onAutomaticContextFit?(model.modelID, quantizeKVCache, tokens)
-                        }
-                        localModelReady?.resume()
-                        localModelReady = nil
-                    }
-                }
+                try await run.waitUntilLoaded(UUID())
             } catch is CancellationError {
             } catch {
-                if localModelStatus?.phase != .stopping { self.error = error.localizedDescription }
+                if self?.selectedModel?.id == model.id { self?.error = error.localizedDescription }
             }
         }
+    }
+
+    private func loadLocalModel(_ model: ChatModelOption, connectionID: UUID, harness: HarnessSettings) -> LocalChatRuntime.Run {
+        localChat.start(model, connectionID: connectionID, harness: harness,
+                        quantized: appSettings?.quantizedKVCacheModelIDs.contains(model.modelID) == true)
     }
 
     func stopLocalModel() {
-        guard let localModelTask, localModelStatus?.phase != .stopping else { return }
-        localModelStatus?.phase = .stopping
-        if let localSessionID {
-            agent.cancel(localSessionID.uuidString, waitForCompletion: true)
-        } else {
-            localModelTask.cancel()
-        }
-        localModelReady?.resume()
-        localModelReady = nil
-    }
-
-    private func waitForLocalModel() async throws -> UUID {
-        if stopRequested { throw CancellationError() }
-        if localModelStatus?.phase == .starting {
-            activity = "Loading model…"
-            await withCheckedContinuation { localModelReady = $0 }
-        }
-        if stopRequested { throw CancellationError() }
-        guard localModelStatus?.phase == .loaded, let localSessionID else {
-            throw AgentFailure(message: error ?? "The local model stopped before the message could be sent.")
-        }
-        activity = "Starting…"
-        return localSessionID
+        guard let residentModel else { return }
+        if isResponding { stopByUser() }
+        localChat.stop(residentModel.status.id)
     }
 
     func send(resolveMentions: ((ChatMentionDraft) async -> String)? = nil) {
@@ -315,35 +256,19 @@ private struct CompactionReceipt: Decodable {
         isResponding = true
         isStartingTurn = true
         preferenceTask?.cancel()
-        var restart: (id: UUID, retirement: Task<Void, Never>)?
-        if model.provider == .fritz, localModelTask == nil || localModelStatus?.phase == .stopping {
-            let id = UUID()
-            modelSlot.request(id)
-            if let retirement = localModelTask {
-                restart = (id, retirement)
-                activity = "Loading model…"
-            } else {
-                startLocalModel(id, model: model, connectionID: connectionID, harness: harness)
-            }
-        }
+        let run = model.provider == .fritz ? loadLocalModel(model, connectionID: connectionID, harness: harness) : nil
+        responseModel = run
+        if run?.status.phase == .starting { activity = "Loading model…" }
         responseTask = Task {
             let started = Date()
             var complete = false
             var persisted = false
             var turnContextUsage: ChatContextUsage?
             do {
-                if let restart {
-                    await restart.retirement.value
-                    if stopRequested {
-                        modelSlot.release(restart.id)
-                        throw CancellationError()
-                    }
-                    startLocalModel(restart.id, model: model, connectionID: connectionID, harness: harness)
-                }
-                let localSessionID: UUID? = if model.provider == .fritz {
-                    try await waitForLocalModel()
-                } else {
-                    nil
+                if let run {
+                    if stopRequested { throw CancellationError() }
+                    try await run.waitUntilLoaded(turn)
+                    activity = "Starting…"
                 }
                 if let preferenceTask { await preferenceTask.value }
                 let text = if let resolveMentions, !originalDraft.references.isEmpty, !stopRequested {
@@ -351,11 +276,9 @@ private struct CompactionReceipt: Decodable {
                 } else {
                     originalDraft.text
                 }
-                if let localSessionID {
+                if let run {
                     if stopRequested { throw CancellationError() }
-                    guard self.localSessionID == localSessionID, localModelStatus?.phase == .loaded else {
-                        throw AgentFailure(message: error ?? "The local model stopped before the message could be sent.")
-                    }
+                    try run.requireLoaded()
                 }
                 let prompt = text.trimmingCharacters(in: .whitespacesAndNewlines)
                 let contextKey = harness.automaticCompaction
@@ -397,9 +320,9 @@ private struct CompactionReceipt: Decodable {
                     if let instructions { params["instructions"] = instructions }
                     if model.capabilities.supportsReasoningEffort { params["effort"] = effort.rawValue }
                     if model.capabilities.supportsSpeed { params["speed"] = speed.rawValue }
-                    if let localSessionID {
-                        params["localSessionId"] = localSessionID.uuidString
-                        if self.localSessionID == localSessionID { localModelStatus?.phase = .running }
+                    if let run {
+                        try run.beginTurn(turn)
+                        params["localSessionId"] = run.id.uuidString
                     }
                     for try await data in agent.stream(method: "chat", params: params, id: turn.uuidString) {
                         if stopRequested { break }
@@ -424,12 +347,13 @@ private struct CompactionReceipt: Decodable {
                     complete = !stopRequested && activeMessage?.content.isEmpty == false
                     if !stopRequested && !complete { error = "The provider returned an empty response. Try another model." }
                 }
-            } catch is CancellationError where stopRequested && model.provider == .fritz && !persisted {
+            } catch is CancellationError where model.provider == .fritz && !persisted {
             } catch {
                 if !stopRequested || !persisted { self.error = error.localizedDescription }
                 if persisted && !stopRequested { agent.cancel(turn.uuidString) }
             }
-            if localModelStatus?.phase == .running { localModelStatus?.phase = .loaded }
+            run?.endTurn(turn)
+            responseModel = nil
             isStartingTurn = false
             flushTask?.cancel()
             if let flushTask { await flushTask.value }
@@ -468,22 +392,18 @@ private struct CompactionReceipt: Decodable {
     }
 
     func stopByUser() { stop(reason: .user) }
-    func stop() {
-        stop(reason: .automatic)
-        stopLocalModel()
-    }
+    func stop() { stop(reason: .automatic) }
 
     private func stop(reason: StopReason) {
         guard let requestID, stopReason == nil else { return }
         stopReason = reason
-        if selectedModel?.provider == .fritz { stopLocalModel() }
+        responseModel?.cancelWait(requestID)
         agent.cancel(requestID.uuidString)
     }
 
     func finish() async {
         stop()
         await responseTask?.value
-        await localModelTask?.value
         _ = await savePreferences()
     }
 

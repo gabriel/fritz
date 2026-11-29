@@ -300,6 +300,70 @@ import FritzUpdates
         XCTAssertTrue(isDirectory.boolValue)
     }
 
+    func testLocalModelStaysLoadedAcrossProjectAndModelSelectionChanges() async throws {
+        let root = try directory()
+        let otherFolder = try directory()
+        let script = #"""
+        import json, sys
+        session = None
+        project_paths = iter(sys.argv[1:])
+        for line in sys.stdin:
+            request = json.loads(line)
+            params = request["params"]
+            if request["method"] == "chat.startLocal":
+                assert session is None, "Expected both projects to reuse the same model runtime"
+                session = request["id"]
+                events = [{"type": "activity", "contextTokens": 8192}]
+            elif request["method"] == "chat":
+                assert params["localSessionId"] == session
+                assert params["projectPath"] == next(project_paths)
+                assert [message["content"] for message in params["messages"]] == ["First message"]
+                events = [{"type": "delta", "text": "Ready"}, {"type": "result", "result": {}}]
+            else:
+                raise AssertionError(request)
+            for event in events:
+                print(json.dumps(dict(event, id=request["id"])), flush=True)
+        """#
+        let agent = AgentClient(executableURL: URL(fileURLWithPath: "/usr/bin/python3"),
+                                arguments: ["-u", "-c", script, root.resolvingSymlinksInPath().path,
+                                            otherFolder.resolvingSymlinksInPath().path],
+                                environment: ["PATH": "/usr/bin:/bin"])
+        agent.start()
+        defer { agent.stop() }
+        let workspace = WorkspaceStore(agent: agent, dataDirectory: root)
+        await workspace.restore()
+        _ = try await workspace.createProject(name: "First", directory: root)
+        let first = try XCTUnwrap(workspace.selectedChat)
+        let modelID = "inkling-2-mini-iq4_nl"
+        let firstModel = ChatModelOption(connection: ProviderConnection(name: "First", provider: .fritz, modelID: modelID))
+        let secondModel = ChatModelOption(connection: ProviderConnection(name: "Second", provider: .fritz, modelID: modelID))
+        let otherModel = ChatModelOption(connection: ProviderConnection(name: "Other", provider: .fritz, modelID: "inkling-2-mini-ud-iq3_xxs"))
+
+        first.select(firstModel)
+        first.draft = "First message"
+        let firstCompleted = expectation(description: "First chat completes")
+        first.onIdle = { firstCompleted.fulfill() }
+        first.send()
+        await fulfillment(of: [firstCompleted], timeout: 3)
+        XCTAssertNil(first.error)
+        XCTAssertEqual(first.messages.last?.content, "Ready")
+
+        _ = try await workspace.createProject(name: "Second", directory: otherFolder)
+        let second = try XCTUnwrap(workspace.selectedChat)
+        second.select(secondModel)
+        XCTAssertEqual(second.localModelStatus?.phase, .loaded)
+        second.select(otherModel)
+        second.select(secondModel)
+        XCTAssertEqual(second.localModelStatus?.phase, .loaded)
+        second.draft = "First message"
+        let secondCompleted = expectation(description: "Second chat completes with the resident model")
+        second.onIdle = { secondCompleted.fulfill() }
+        second.send()
+        await fulfillment(of: [secondCompleted], timeout: 3)
+        XCTAssertNil(second.error)
+        XCTAssertEqual(second.messages.last?.content, "Ready")
+    }
+
     func testAutomaticLocalContextFitTracksCacheModeAndIgnoresFixedBudgets() async throws {
         let root = try directory()
         let script = #"""
@@ -343,7 +407,8 @@ import FritzUpdates
                                 arguments: ["-u", "-c", script], environment: ["PATH": "/usr/bin:/bin"])
         agent.start()
         defer { agent.stop() }
-        let workspace = WorkspaceStore(agent: agent, dataDirectory: root)
+        let localChat = LocalChatRuntime(agent: agent)
+        let workspace = WorkspaceStore(agent: agent, dataDirectory: root, localChat: localChat)
         await workspace.restore()
         _ = try await workspace.createProject(name: "Test", directory: root)
         let chat = try XCTUnwrap(workspace.selectedChat)
@@ -371,9 +436,9 @@ import FritzUpdates
             if index == 0 && !quantized { chat.stopLocalModel() }
         }
 
-        XCTAssertEqual(workspace.automaticContextFits[false]?[modelID], 8192)
-        XCTAssertEqual(workspace.automaticContextFits[true]?[modelID], 16384)
-        XCTAssertEqual(workspace.automaticContextFits[false]?[otherModelID], 12288)
+        XCTAssertEqual(localChat.automaticContextFits[false]?[modelID], 8192)
+        XCTAssertEqual(localChat.automaticContextFits[true]?[modelID], 16384)
+        XCTAssertEqual(localChat.automaticContextFits[false]?[otherModelID], 12288)
 
         let previousMessages = chat.messages
         chat.select(models[0])

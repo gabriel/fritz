@@ -34,7 +34,7 @@ import Security
     }
 }
 
-/// Owns the loopback API. Chat harnesses remain thread-owned.
+/// Owns the loopback API and its explicitly started models.
 @MainActor @Observable public final class ModelsLocalRuntime: ModelsRuntimeStore {
     public typealias Session = ModelsRuntimeSession
 
