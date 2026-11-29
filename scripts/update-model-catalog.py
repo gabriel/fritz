@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Import public model metadata into Fritz's catalog without changing verified models."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import datetime
 from html import unescape
 import json
@@ -12,7 +13,10 @@ import urllib.request
 ROOT = Path(__file__).resolve().parent.parent
 CATALOG = Path("Sources/Fritz/ModelCatalog.json")
 PROVIDERS = {"openai": "openai", "anthropic": "anthropic", "gemini": "google", "openrouter": "openrouter"}
-OLLAMA_LOCAL = "https://ollama.com/search?c=local"
+OLLAMA_SITE = "https://ollama.com"
+OLLAMA_LOCAL = f"{OLLAMA_SITE}/search?c=local"
+OLLAMA_VARIANT_FIELDS = re.compile(r'<p\s+class="col-span-2 text-neutral-500">(.*?)</p>', re.S)
+OLLAMA_SIZE = re.compile(r"([0-9]+(?:\.[0-9]+)?)\s*([KMGT]B)")
 OLLAMA_FAMILIES = {
     "BGE": r"bge",
     "Bonsai": r"bonsai",
@@ -84,6 +88,32 @@ def ollama_name(model_id):
     return " ".join(OLLAMA_NAME_PARTS.get(part, part.capitalize()) for part in parts)
 
 
+def ollama_variant(listing):
+    model_id = listing["id"]
+    with urllib.request.urlopen(f"{OLLAMA_SITE}/library/{model_id}", timeout=30) as response:
+        html = response.read().decode()
+    rows = re.findall(
+        rf'<a href="/library/{re.escape(model_id)}:([^"]+)"\s+class="block group-hover:underline[^"]*">'
+        r'.*?</a>(.*?)</div>', html, re.S,
+    )
+    # Prefer the local :latest entry. Some model families only publish specific tags.
+    for tag, row in sorted(rows, key=lambda row: row[0] != "latest"):
+        fields = [" ".join(unescape(value).split()) for value in OLLAMA_VARIANT_FIELDS.findall(row)]
+        if len(fields) != 3:
+            raise ValueError(f"Ollama library displayed unexpected fields for {model_id}:{tag}")
+        size, context, inputs = fields
+        sizes = OLLAMA_SIZE.findall(size)
+        if not sizes:
+            continue
+        variant = {"tag": unescape(tag), "download_sizes": [f"{amount} {unit}" for amount, unit in sizes]}
+        if re.fullmatch(r"\d+(?:\.\d+)?[KM]?", context):
+            variant["context_window"] = context
+        if inputs:
+            variant["inputs"] = [value.strip() for value in inputs.split(",")]
+        return variant
+    raise ValueError(f"Ollama library did not show a downloadable variant of {model_id} in its model table")
+
+
 def ollama_local():
     models = {}
     for page in range(1, 101):
@@ -111,6 +141,9 @@ def ollama_local():
                 "capabilities": re.findall(r'bg-indigo-50[^>]*>([a-z]+)</span>', card),
             }
         if f'hx-get="/search?page={page + 1}"' not in html:
+            with ThreadPoolExecutor(max_workers=6) as pool:
+                for model, variant in zip(models.values(), pool.map(ollama_variant, models.values())):
+                    model["reference_variant"] = variant
             return {"source": OLLAMA_LOCAL, "models": list(models.values())}
     raise ValueError("Ollama local search exceeded 100 pages")
 
