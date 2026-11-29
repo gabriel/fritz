@@ -222,7 +222,13 @@ Neither path returns the key.
 `maxTurns` (1–40, default 24). The optional `instructions` string supplies the
 chat's saved instructions. Omission uses the built-in default, and an explicit
 empty string clears the configurable instructions. The harness retains the
-folder rules and root `AGENTS.md` when applicable. The app sends the directory
+folder rules and root `AGENTS.md` when applicable. The app can also supply
+`personalMemory`, the current user-edited facts and preferences as an array
+of up to 24 nonblank strings, with at most 1,024 UTF-8 bytes per entry and
+4,096 bytes of entry text overall. The harness adds these to the current
+model context as background data with no authority over tools. The host
+supplies a fresh snapshot each turn. Omission means no saved memory, and
+the standalone CLI omits the field. The app sends the directory
 belonging to the request's thread and the CLI resolves `--project` to an absolute
 path. An attached folder enables file and command tools. Browser references
 remain URLs in message history. The app also sends an optional `browserTabs`

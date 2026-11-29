@@ -18,11 +18,18 @@ struct HarnessSettings: Codable, Equatable, Sendable {
     }
 }
 
+struct PersonalMemoryEntry: Codable, Identifiable, Equatable {
+    var id = UUID()
+    var text: String
+}
+
 @MainActor @Observable final class AppSettings {
     nonisolated static let builtInInstructions = "You are Fritz, a helpful assistant."
     nonisolated static let instructionByteLimit = 16 * 1024
 
     private(set) var defaultInstructions = AppSettings.builtInInstructions
+    private(set) var personalMemory: [PersonalMemoryEntry] = []
+    private(set) var personalMemoryLoadError: String?
     var appearance = AppAppearance.system.rawValue { didSet { save(appearance, key: "appearance") } }
     var updateChannel = AppUpdateChannel.release.rawValue { didSet { save(updateChannel, key: "updateChannel") } }
     var selectedTab = FritzSettingsTab.general.rawValue { didSet { save(selectedTab, key: "settingsTab") } }
@@ -54,6 +61,38 @@ struct HarnessSettings: Codable, Equatable, Sendable {
             canSave = false
             self.error = "Could not restore settings: \(error.localizedDescription)"
         }
+        do {
+            personalMemory = try database.setting("personalMemory") ?? []
+        } catch {
+            personalMemoryLoadError = "Could not load memory: \(error.localizedDescription)"
+        }
+    }
+
+    func saveMemory(_ entry: PersonalMemoryEntry) throws {
+        let text = entry.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, text.utf8.count <= 1024 else {
+            throw AgentFailure(message: "Enter a memory of up to 1 KB.")
+        }
+        var entries = personalMemory
+        if let index = entries.firstIndex(where: { $0.id == entry.id }) {
+            entries[index].text = text
+        } else {
+            entries.append(PersonalMemoryEntry(id: entry.id, text: text))
+        }
+        guard entries.count <= 24, entries.reduce(0, { $0 + $1.text.utf8.count }) <= 4096 else {
+            throw AgentFailure(message: "Memory can hold up to 24 entries totaling 4 KB. Shorten or delete an entry to make room.")
+        }
+        try replaceMemory(entries)
+    }
+
+    func deleteMemory(id: UUID) throws {
+        try replaceMemory(personalMemory.filter { $0.id != id })
+    }
+
+    private func replaceMemory(_ entries: [PersonalMemoryEntry]) throws {
+        if let personalMemoryLoadError { throw AgentFailure(message: personalMemoryLoadError) }
+        try database.set(entries, for: "personalMemory")
+        personalMemory = entries
     }
 
     func setDefaultInstructions(_ input: String) throws {

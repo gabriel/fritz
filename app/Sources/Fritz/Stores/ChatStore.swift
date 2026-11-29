@@ -315,6 +315,9 @@ private struct CompactionReceipt: Decodable {
                     if let projectPath { params["projectPath"] = projectPath }
                     if let browserScope, !browserScope.tabs.isEmpty { params["browserTabs"] = browserScope.descriptors }
                     if let instructions { params["instructions"] = instructions }
+                    if let memory = appSettings?.personalMemory, !memory.isEmpty {
+                        params["personalMemory"] = memory.map(\.text)
+                    }
                     if model.capabilities.supportsReasoningEffort { params["effort"] = effort.rawValue }
                     if model.capabilities.supportsSpeed { params["speed"] = speed.rawValue }
                     if let run {

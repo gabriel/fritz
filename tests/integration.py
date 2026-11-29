@@ -90,6 +90,32 @@ class AuthenticatedProvider(Provider):
         return True
 
 
+def personal_memory(send, receive, connection_id):
+    params = dict(connectionId=connection_id, model="fritz-test", instructions="Reply briefly.",
+                  messages=[dict(role="user", content="When should I schedule an appointment?")])
+    for memory in (["I prefer morning appointments."], ["I prefer afternoon appointments."], []):
+        request_id = send("chat", {**params, "personalMemory": memory} if memory else params)
+        while True:
+            event = receive()
+            assert event["id"] == request_id, event
+            assert event["type"] != "error", event
+            if event["type"] == "result":
+                break
+        system, user = Provider.requests[-1]["messages"]
+        assert system["role"] == "system" and system["content"].startswith(params["instructions"])
+        assert user == params["messages"][0]
+        if memory:
+            assert json.loads(system["content"].splitlines()[-1]) == memory
+        else:
+            assert system["content"] == params["instructions"]
+
+    request_count = len(Provider.requests)
+    send("chat", {**params, "personalMemory": ["é" * 513]})
+    event = receive()
+    assert event["type"] == "error" and "Personal memory" in event["message"], event
+    assert len(Provider.requests) == request_count
+
+
 def context_discovery(send, receive, endpoint):
     fixtures = {
         "anthropic": {"inputTokens": 200000, "outputTokens": 64000},
@@ -404,6 +430,7 @@ def main():
         assert event["id"] == health and event["result"]["name"] == "fritz"
         context_discovery(send, receive, endpoint)
         context_management(send, receive, connection["id"])
+        personal_memory(send, receive, connection["id"])
         # Imported configurations may omit keys, but malformed batches write nothing.
         imported = dict(id=str(uuid.uuid4()), name="TypeSafe", provider="jev", modelId="jev-latest")
         invalid = dict(imported, id=str(uuid.uuid4()), baseUrl="https://example.com")

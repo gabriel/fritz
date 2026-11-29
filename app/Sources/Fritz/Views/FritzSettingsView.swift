@@ -6,6 +6,7 @@ import SwiftUI
 enum FritzSettingsTab: String, CaseIterable, Identifiable {
     case general
     case harness
+    case memory
     case tools
     case service
     case archivedChats
@@ -16,6 +17,7 @@ enum FritzSettingsTab: String, CaseIterable, Identifiable {
         switch self {
         case .general: "General"
         case .harness: "Harness"
+        case .memory: "Memory"
         case .tools: "Tools"
         case .service: "Service"
         case .archivedChats: "Archived Chats"
@@ -26,6 +28,7 @@ enum FritzSettingsTab: String, CaseIterable, Identifiable {
         switch self {
         case .general: "gearshape"
         case .harness: "slider.horizontal.3"
+        case .memory: "text.book.closed"
         case .tools: "wrench.and.screwdriver"
         case .service: "gearshape.2"
         case .archivedChats: "archivebox"
@@ -58,6 +61,8 @@ struct FritzSettingsView: View {
                         FritzGeneralSettingsView(updater: updater, settings: state.settings, modelStorage: state.providers.modelStorage)
                     case .harness:
                         FritzHarnessSettingsView(settings: state.settings)
+                    case .memory:
+                        FritzMemorySettingsView(settings: state.settings)
                     case .tools:
                         FritzToolsSettingsView(agent: state.agent)
                     case .service:
@@ -100,6 +105,68 @@ struct FritzSettingsView: View {
             get: { state.settingsTab },
             set: { if let tab = $0 { state.selectSettings(tab) } }
         )
+    }
+}
+
+private struct FritzMemorySettingsView: View {
+    let settings: AppSettings
+    @State private var editing: PersonalMemoryEntry?
+    @State private var deleting: PersonalMemoryEntry?
+    @State private var error: String?
+
+    var body: some View {
+        Form {
+            Section {
+                Button("Add Memory…") { editing = PersonalMemoryEntry(text: "") }
+                    .disabled(settings.personalMemoryLoadError != nil)
+                ForEach(settings.personalMemory) { entry in
+                    LabeledContent {
+                        HStack {
+                            Button("Edit…") { editing = entry }
+                                .accessibilityLabel("Edit memory")
+                            Button(role: .destructive) { deleting = entry } label: {
+                                Label("Delete Memory", systemImage: "trash").labelStyle(.iconOnly)
+                            }
+                            .buttonStyle(.borderless)
+                            .help("Delete Memory")
+                        }
+                    } label: {
+                        Text(entry.text).lineLimit(3)
+                    }
+                }
+            } header: {
+                settingsTitle("Memory")
+            } footer: {
+                Text("Fritz shares saved memories with the model selected for each chat, including remote providers.")
+            }
+        }
+        .fritzSettingsFormStyle(background: .clear)
+        .sheet(item: $editing) { entry in
+            ChatInstructionsSheet(title: entry.text.isEmpty ? "Add Memory" : "Edit Memory",
+                                  instructions: entry.text, resetValue: nil, footer: nil) { text in
+                try settings.saveMemory(PersonalMemoryEntry(id: entry.id, text: text))
+                error = nil
+            }
+        }
+        .alert("Delete Memory?", isPresented: Binding(
+            get: { deleting != nil },
+            set: { if !$0 { deleting = nil } }
+        ), presenting: deleting) { entry in
+            Button("Delete", role: .destructive) {
+                do {
+                    try settings.deleteMemory(id: entry.id)
+                    error = nil
+                } catch {
+                    self.error = error.localizedDescription
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        }
+        .safeAreaInset(edge: .bottom) {
+            if let error = settings.personalMemoryLoadError ?? error {
+                Text(error).foregroundStyle(.orange).textSelection(.enabled).padding()
+            }
+        }
     }
 }
 
@@ -507,8 +574,8 @@ private extension CommandLineInstaller.InstallResult {
 struct ChatInstructionsSheet: View {
     let title: String
     @State var instructions: String
-    let resetValue: String
-    let footer: String
+    let resetValue: String?
+    let footer: String?
     let save: (String) async throws -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -523,14 +590,16 @@ struct ChatInstructionsSheet: View {
                     .frame(height: 160)
                     .border(.quaternary)
                     .accessibilityLabel(title)
-                Text(footer).font(.callout).foregroundStyle(.secondary)
+                if let footer { Text(footer).font(.callout).foregroundStyle(.secondary) }
                 if let error { Text(error).foregroundStyle(.orange) }
             }
             .padding(.horizontal, 24)
             .disabled(saving)
         } actions: {
-            Button(resetValue.isEmpty ? "Clear" : "Restore Default") { instructions = resetValue }
-                .disabled(saving || instructions == resetValue)
+            if let resetValue {
+                Button(resetValue.isEmpty ? "Clear" : "Restore Default") { instructions = resetValue }
+                    .disabled(saving || instructions == resetValue)
+            }
             Spacer()
             Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).disabled(saving)
             Button("Save", action: commit).keyboardShortcut(.defaultAction).disabled(saving)
