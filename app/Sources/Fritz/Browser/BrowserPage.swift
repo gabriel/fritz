@@ -195,6 +195,7 @@ final class BrowserPage {
 @MainActor @Observable
 final class BrowserPage: NSObject, WKNavigationDelegate, WKUIDelegate {
     private let webView = WKWebView()
+    private let toolWorld = WKContentWorld.world(name: "Fritz Live Browser Tools")
     var view: NSView { webView }
     private(set) var state = BrowserPageState()
     @ObservationIgnored private var observations: [NSKeyValueObservation] = []
@@ -262,7 +263,7 @@ final class BrowserPage: NSObject, WKNavigationDelegate, WKUIDelegate {
                 current?.resume(returning: text)
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { finish(nil) }
-            webView.evaluateJavaScript(script, in: nil, in: .world(name: "Fritz Live Browser Tools"), completionHandler: { result in
+            webView.evaluateJavaScript(script, in: nil, in: toolWorld, completionHandler: { result in
                 finish((try? result.get()) as? String)
             })
         }
