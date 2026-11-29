@@ -74,9 +74,9 @@ public:
         auto completion = std::exchange(completion_, nil);
         if (completion) completion(value);
     }
-    void OnDevToolsMethodResult(CefRefPtr<CefBrowser>, int id, bool success,
+    void OnDevToolsMethodResult(CefRefPtr<CefBrowser>, int resultID, bool success,
                                const void *result, size_t size) override {
-        if (id != messageID) return;
+        if (resultID != messageID) return;
         id output = nil;
         if (success) {
             auto parsed = CefParseJSON(CefString(static_cast<const char *>(result), size), JSON_PARSER_RFC);

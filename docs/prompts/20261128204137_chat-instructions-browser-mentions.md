@@ -10,3 +10,5 @@
 ## Delegated prompt
 
 > Monitor the ready PR through all CI checks. Diagnose and fix failures on its branch, push focused fixes, and verify checks on the final head. Report check results and links.
+
+> Continue monitoring PR #193 on its latest head after the Chromium build fix.
