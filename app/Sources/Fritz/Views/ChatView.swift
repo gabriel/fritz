@@ -213,6 +213,8 @@ struct ChatView: View {
             .padding(.trailing, contentTrailingInset)
             .padding(.top, 28)
         }
+        // AppKit draws the scrollbar thumb 3 points inside its trailing edge.
+        .contentMargins(.trailing, -3, for: .scrollIndicators)
         .defaultScrollAnchor(.bottom, for: .initialOffset)
         .scrollClipDisabled(extendsTranscriptBehindToolbar)
         .defaultScrollAnchor(scrollState.followsLatest ? .bottom : nil, for: .sizeChanges)
