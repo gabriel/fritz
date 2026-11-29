@@ -41,10 +41,18 @@ have run in Automatic, the column's help shows the last measured fit for each.
 ## Compare models
 
 **Local Models** includes the families from [Ollama Local](https://ollama.com/search?c=local).
-Search by family name or use the **Ollama Capability** filter. The capability
-column describes Ollama's model family. For example, Ollama lists Vision for
+Ollama Library listings appear in model-family folders alongside any Fritz
+variants. Search by name, family, description, or ID, or use the **Ollama
+Capability** filter. The Description and Capabilities columns show information
+from Ollama. For example, Ollama lists Vision for
 Inkling 2 Mini, and Fritz uses its GGUF weights for local text chat.
-Double-click an **Ollama Library** listing to open its source page.
+Ollama Library rows show a local tag's download size and supported context.
+Fritz uses `:latest` when it has a local download and otherwise uses the first
+downloadable tag listed by Ollama. The RAM column estimates the model weights
+from that tag's download size. Additional memory depends on Ollama's runtime and
+context settings. Ollama manages its own KV cache.
+Double-click an **Ollama Library** listing to see the model details and the
+**Open on Ollama** action.
 Use **Set Up Model** on a Fritz variant to download it to Model Storage.
 
 Run `python3 scripts/update-model-catalog.py --ollama` to refresh the listings.

@@ -35,8 +35,54 @@ public struct LocalModelHardware: Sendable {
 }
 
 public struct OllamaModelListing: Decodable, Identifiable, Sendable {
+    public struct Variant: Decodable, Sendable {
+        public let tag: String
+        public let downloadSizes: [String]
+        public let contextWindow: String?
+        public let inputs: [String]?
+
+        private enum CodingKeys: String, CodingKey {
+            case tag, inputs
+            case downloadSizes = "download_sizes"
+            case contextWindow = "context_window"
+        }
+    }
+
+    public enum Kind: String, Sendable {
+        case llm = "LLM"
+        case decision = "Decision"
+        case embedding = "Embedding"
+        case speech = "Speech"
+        case ocr = "OCR"
+
+        public var category: AIModelCategory? {
+            switch self {
+            case .llm: .llm
+            case .decision: .decision
+            case .embedding, .speech, .ocr: nil
+            }
+        }
+    }
+
     public let id: String
+    public let name: String
+    public let family: String
+    public let description: String?
     public let capabilities: [String]
+    public let referenceVariant: Variant?
+
+    private enum CodingKeys: String, CodingKey {
+        case id, name, family, description, capabilities
+        case referenceVariant = "reference_variant"
+    }
+
+    public var kind: Kind {
+        if capabilities.contains("decision") { return .decision }
+        if capabilities.contains("embedding") { return .embedding }
+        if id == "phonon" { return .speech }
+        if id == "glm-ocr" || id == "deepseek-ocr" { return .ocr }
+        return .llm
+    }
 
     public var url: URL {
         URL(string: "https://ollama.com/library")!.appending(path: id)

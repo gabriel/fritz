@@ -12,7 +12,6 @@ public enum ModelsLocation: String, CaseIterable, Identifiable {
 
 /// One catalog list per location. Catalog membership never implies readiness.
 public struct ModelsCatalogView: View {
-    @Environment(\.openURL) private var openURL
     @Bindable private var store: ModelsStore
     @Bindable private var runtime: ModelsLocalRuntime
     let location: ModelsLocation
@@ -35,6 +34,7 @@ public struct ModelsCatalogView: View {
     @State private var decisionInventoryError: String?
     @State private var selection: String?
     @State private var setup: LocalModelSetup?
+    @State private var ollamaDetails: OllamaModelListing?
     @State private var providerSetup: RemoteProviderRow?
     @State private var showsCustomSetup = false
     @State private var showsImport = false
@@ -95,7 +95,7 @@ public struct ModelsCatalogView: View {
 
     private enum LocalModelTableRow: Identifiable {
         case model(LocalModelRow)
-        case family(String, [LocalModelRow])
+        case family(String, [LocalModelTableRow])
         case ollama(OllamaModelListing)
 
         var id: String {
@@ -109,6 +109,14 @@ public struct ModelsCatalogView: View {
         var modelRow: LocalModelRow? {
             if case .model(let row) = self { return row }
             return nil
+        }
+
+        var family: String {
+            switch self {
+            case .model(let row): row.family
+            case .family(let name, _): name
+            case .ollama(let listing): listing.family
+            }
         }
 
         var ollamaListing: OllamaModelListing? {
@@ -149,11 +157,16 @@ public struct ModelsCatalogView: View {
     }
 
     private var ollamaRows: [LocalModelTableRow] {
-        guard category == nil, downloadFilter == .all, scoreFilter == .all,
+        guard downloadFilter == .all, scoreFilter == .all,
               !runnableOnly, !abliteratedOnly else { return [] }
         return NativeModelDescriptor.ollamaCatalog.compactMap { listing in
-            guard matchesOllamaCapability(listing),
+            guard category == nil || listing.kind.category == category,
+                  matchesOllamaCapability(listing),
                   query.isEmpty || listing.id.localizedStandardContains(query)
+                    || listing.name.localizedStandardContains(query)
+                    || listing.family.localizedStandardContains(query)
+                    || listing.kind.rawValue.localizedStandardContains(query)
+                    || listing.description?.localizedStandardContains(query) == true
                     || listing.capabilitySummary.localizedStandardContains(query) else { return nil }
             return .ollama(listing)
         }
@@ -164,7 +177,7 @@ public struct ModelsCatalogView: View {
         return listing?.capabilities.contains(ollamaCapability) == true
     }
 
-    private func localTableRows(_ rows: [LocalModelRow]) -> [LocalModelTableRow] {
+    private func localTableRows(_ rows: [LocalModelTableRow]) -> [LocalModelTableRow] {
         let families = Dictionary(grouping: rows, by: \.family)
         var shownFamilies = Set<String>()
         // Keep the order of each family's first model and the order within it.
@@ -176,17 +189,14 @@ public struct ModelsCatalogView: View {
 
     private var selected: ChatModelOption? {
         guard let selection else { return nil }
-        for case .family(let name, let models) in localTableRows(localRows) where isFamilyExpanded(name) {
-            if let model = models.first(where: { $0.id == selection }) { return model.model }
-        }
-        return nil
+        return localRows.first { $0.id == selection && isFamilyExpanded($0.family) }?.model
     }
 
     private func isFamilyExpanded(_ family: String) -> Bool {
         query.isEmpty ? expandedLocalFamilies.contains(family) : !collapsedSearchFamilies.contains(family)
     }
 
-    private func setFamiliesExpanded(_ families: Set<String>, models: [LocalModelRow], expanded: Bool) {
+    private func setFamiliesExpanded(_ families: Set<String>, models: [LocalModelTableRow], expanded: Bool) {
         if query.isEmpty {
             if expanded { expandedLocalFamilies.formUnion(families) }
             else { expandedLocalFamilies.subtract(families) }
@@ -198,7 +208,7 @@ public struct ModelsCatalogView: View {
     }
 
     private var familyDisclosureMenu: some View {
-        let rows = localRows
+        let rows = localRows.map(LocalModelTableRow.model) + ollamaRows
         let families = Set(rows.map(\.family))
         return Menu {
             Button("Expand All") { setFamiliesExpanded(families, models: rows, expanded: true) }
@@ -288,6 +298,7 @@ public struct ModelsCatalogView: View {
     private var localModelTable: some View {
         let rows = localRows
         let listings = ollamaRows
+        let families = localTableRows(rows.map(LocalModelTableRow.model) + listings)
         return Table(of: LocalModelTableRow.self, selection: $selection) {
             TableColumn("Name") { row in
                 switch row {
@@ -296,21 +307,33 @@ public struct ModelsCatalogView: View {
                 case .family(let name, _):
                     Label(name, systemImage: "folder").lineLimit(1)
                 case .ollama(let listing):
-                    Text(listing.id).lineLimit(1)
+                    Text(listing.name).lineLimit(1).help(listing.id)
                 }
-            }.width(min: 215, ideal: 310)
+            }.width(min: 170, ideal: 180)
             TableColumn("Type") { row in
                 if let model = row.modelRow?.model {
                     Text(model.category == .llm ? "LLM" : "Decision")
+                } else if case .ollama(let listing) = row {
+                    Text(listing.kind == .embedding ? "Embed" : listing.kind.rawValue)
+                        .help(listing.kind.rawValue)
                 }
-            }.width(75)
+            }.width(55)
+            TableColumn("Description") { row in
+                if case .ollama(let listing) = row {
+                    Text(listing.description ?? "—").lineLimit(1)
+                        .help(listing.description ?? "Ollama did not publish a description.")
+                }
+            }.width(min: 125, ideal: 145)
             TableColumn("Capabilities") { row in
                 if let listing = row.ollamaListing, !listing.capabilities.isEmpty {
                     Text(listing.capabilitySummary)
                         .lineLimit(1)
                         .help("Capabilities listed by Ollama: \(listing.capabilitySummary)")
+                } else if case .ollama = row {
+                    Text("—").foregroundStyle(.secondary)
+                        .help("Ollama did not list capabilities for this model.")
                 }
-            }.width(min: 100, ideal: 165)
+            }.width(min: 95, ideal: 102)
             TableColumn("Status") { row in
                 if let model = row.modelRow {
                     Text(model.status)
@@ -319,16 +342,22 @@ public struct ModelsCatalogView: View {
                     Text("Ollama Library").foregroundStyle(.secondary)
                 }
             }
-            .width(min: 120, ideal: 140)
+            .width(min: 100, ideal: 106)
             TableColumn("Size") { row in
                 if let size = row.modelRow?.descriptor?.size {
                     Text(compactSize(size))
                         .monospacedDigit()
+                } else if case .ollama(let listing) = row {
+                    Text(listing.libraryDownloadSize).lineLimit(1).monospacedDigit()
+                        .help(listing.libraryDownloadDetails)
                 }
             }
             .width(66)
             TableColumn("RAM") { row in
-                if let model = row.modelRow {
+                if case .ollama(let listing) = row {
+                    Text(listing.libraryMemoryEstimate).lineLimit(1).monospacedDigit()
+                        .help(listing.libraryMemoryDetails)
+                } else if let model = row.modelRow {
                     if let memory = model.descriptor?.memoryGB, memory > 0 {
                         let amount = "\(memory.formatted()) GB"
                         Text(amount)
@@ -350,6 +379,9 @@ public struct ModelsCatalogView: View {
                         .lineLimit(1)
                         .help(context.details)
                         .accessibilityLabel(context.details)
+                } else if case .ollama(let listing) = row {
+                    Text(listing.libraryContextWindow).lineLimit(1)
+                        .help(listing.libraryContextDetails)
                 }
             }.width(96)
             TableColumn("KV Cache") { row in
@@ -359,16 +391,19 @@ public struct ModelsCatalogView: View {
                     Text(quantized ? "8-bit" : advised ? "8-bit advised" : "Standard")
                         .foregroundStyle(!quantized && advised ? .orange : .secondary)
                         .help(kvCacheDetails(for: model, advised: advised))
+                } else if case .ollama(let listing) = row {
+                    Text(listing.kind == .embedding ? "N/A" : "Ollama")
+                        .help(listing.libraryCacheDetails)
                 }
             }.width(100)
         } rows: {
-            ForEach(localTableRows(rows) + listings) { row in
+            ForEach(families) { row in
                 if case .family(let name, let models) = row {
                     DisclosureTableRow(row, isExpanded: Binding(
                         get: { isFamilyExpanded(name) },
                         set: { setFamiliesExpanded([name], models: models, expanded: $0) }
                     )) {
-                        ForEach(models) { TableRow(LocalModelTableRow.model($0)) }
+                        ForEach(models) { TableRow($0) }
                     }
                 } else {
                     TableRow(row)
@@ -379,12 +414,12 @@ public struct ModelsCatalogView: View {
         .onChange(of: query) { collapsedSearchFamilies.removeAll() }
         .contextMenu(forSelectionType: String.self) { ids in
             if let listing = listings.first(where: { ids.contains($0.id) })?.ollamaListing {
-                Link("View on Ollama", destination: listing.url)
+                Button("Model Details…") { ollamaDetails = listing }
             }
             if let id = ids.first, let row = rows.first(where: { $0.id == id }) {
                 Button("Set Up Model…") { presentSetup(for: row.model) }
                 if let listing = row.descriptor?.ollamaListing {
-                    Link("View on Ollama", destination: listing.url)
+                    Button("Ollama Details…") { ollamaDetails = listing }
                 }
                 if let transfer = store.modelDownloads[row.model.modelID], transfer.isDownloading {
                     Button("Stop Download") { transfer.stopDownload() }
@@ -400,7 +435,7 @@ public struct ModelsCatalogView: View {
         } primaryAction: { ids in
             if let id = ids.first, let row = rows.first(where: { $0.id == id }) { presentSetup(for: row.model) }
             if let listing = listings.first(where: { ids.contains($0.id) })?.ollamaListing {
-                openURL(listing.url)
+                ollamaDetails = listing
             }
         }
     }
@@ -527,6 +562,9 @@ public struct ModelsCatalogView: View {
         .onChange(of: store.modelDownloads.completedDownloads) {
             if location == .local { inventoryRevision += 1 }
         }
+        .sheet(item: $ollamaDetails) { listing in
+            OllamaListingDetails(listing: listing) { ollamaDetails = nil }
+        }
         .sheet(item: $providerSetup) { row in
             ModelsProviderEditor(store: store, localModels: runtime, existing: row.connection,
                                  initialPreset: row.preset, remoteOnly: true)
@@ -641,5 +679,90 @@ public struct ModelsCatalogView: View {
     private func exportConnections(keys: Bool) {
         do { export = ProviderTextExport(text: try store.exportProviders(connections, includeKeys: keys), includesKeys: keys) }
         catch { store.error = error.localizedDescription }
+    }
+}
+
+private struct OllamaListingDetails: View {
+    let listing: OllamaModelListing
+    let close: () -> Void
+
+    var body: some View {
+        FritzDialog(listing.name, separatesActions: true) {
+            VStack(alignment: .leading, spacing: 14) {
+                if let description = listing.description {
+                    Text(description).fixedSize(horizontal: false, vertical: true)
+                }
+                Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 8) {
+                    detail("Model ID", listing.id)
+                    detail("Family", listing.family)
+                    detail("Type", listing.kind.rawValue)
+                    detail("Source", "Ollama Library")
+                    detail("Variant", listing.referenceVariant?.tag ?? "Unlisted")
+                    detail("Capabilities", listing.capabilities.isEmpty ? "Unlisted" : listing.capabilitySummary)
+                    if let inputs = listing.referenceVariant?.inputs, !inputs.isEmpty {
+                        detail("Inputs", inputs.joined(separator: ", "))
+                    }
+                    detail("Download size", listing.libraryDownloadSize)
+                    detail("RAM", listing.libraryMemoryDetails)
+                    detail("Context", listing.libraryContextDetails)
+                    detail("KV cache", listing.libraryCacheDetails)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .textSelection(.enabled)
+            .padding(.horizontal, 24)
+        } actions: {
+            Link("Open on Ollama", destination: listing.url)
+                .buttonStyle(FritzButtonStyle())
+            Button("Close", action: close)
+                .keyboardShortcut(.cancelAction)
+        }
+        .padding(.top, 12)
+        .frame(width: 500)
+        .fritzFittedSheet()
+    }
+
+    private func detail(_ label: String, _ value: String) -> some View {
+        GridRow(alignment: .top) {
+            Text(label).foregroundStyle(.secondary)
+            Text(value).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+private extension OllamaModelListing {
+    var libraryDownloadSize: String {
+        guard let sizes = referenceVariant?.downloadSizes, let first = sizes.first else { return "—" }
+        guard sizes.count > 1, let last = sizes.last else { return first }
+        let lower = first.split(separator: " ", maxSplits: 1)
+        if lower.count == 2, last.hasSuffix(" \(lower[1])") { return "\(lower[0])–\(last)" }
+        return "\(first)–\(last)"
+    }
+
+    var libraryDownloadDetails: String {
+        guard let variant = referenceVariant else { return "Ollama did not publish a download size." }
+        return "\(libraryDownloadSize) for \(id):\(variant.tag) on Ollama."
+    }
+
+    var libraryMemoryEstimate: String {
+        referenceVariant?.downloadSizes.last.map { "≈\($0)" } ?? "—"
+    }
+
+    var libraryMemoryDetails: String {
+        guard let size = referenceVariant?.downloadSizes.last else { return "Unlisted" }
+        return "About \(size) for model weights, estimated from the download size. Runtime overhead varies."
+    }
+
+    var libraryContextWindow: String { referenceVariant?.contextWindow ?? "—" }
+
+    var libraryContextDetails: String {
+        guard let variant = referenceVariant, let context = variant.contextWindow else {
+            return "Ollama did not publish a context limit."
+        }
+        return "\(context) tokens supported by the \(variant.tag) tag. The allocated context depends on Ollama settings."
+    }
+
+    var libraryCacheDetails: String {
+        kind == .embedding ? "Not applicable to embeddings." : "Managed by the Ollama runtime."
     }
 }
