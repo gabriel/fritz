@@ -215,6 +215,8 @@ struct ChatView: View {
         }
         // AppKit draws the scrollbar thumb 3 points inside its trailing edge.
         .contentMargins(.trailing, -3, for: .scrollIndicators)
+        // Keep the thumb above the rounded lower corner of the chat pane.
+        .contentMargins(.bottom, FritzWindowStyle.cornerRadius, for: .scrollIndicators)
         .defaultScrollAnchor(.bottom, for: .initialOffset)
         .scrollClipDisabled(extendsTranscriptBehindToolbar)
         .defaultScrollAnchor(scrollState.followsLatest ? .bottom : nil, for: .sizeChanges)
