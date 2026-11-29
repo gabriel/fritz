@@ -27,10 +27,12 @@ The app launches the bundled `fritz --agent`. Each stdin line is a JSON request 
 | `cancel` | `requestId` | Cancels request and returns empty result |
 
 The Mac app starts local chat on Send or manual startup. After the `chat.startLocal` activity
-with `contextTokens` and `kvCacheBytes`, send turns with that request ID in
+with `contextTokens`, send turns with that request ID in
 `localSessionId`. The agent retains one child and its loaded context for sequential
 turns across chats and projects. Each turn supplies its own thread history,
-Fritz connection, and project permissions. Cancelling a turn sends a newline
+Fritz connection, and project permissions. The resident chat harness can reuse
+one matching rendered token prefix from its previous generation. Local usage
+reports `cached_input_tokens` as a subset of `input_tokens`. Cancelling a turn sends a newline
 over the private pipe and drains the turn's terminal event before serving the
 next turn. A newline that arrives after completion is ignored. Cancelling the
 start request closes the child input and unloads the model. The start request
@@ -108,10 +110,8 @@ workspace database.
 
 Local chat startup emits `model_loading` events with `progress` from zero to one
 as llama.cpp loads the model weights. The existing activity event with
-`contextTokens` signals that the chat context is ready and includes
-`kvCacheBytes`, the allocated attention cache size in bytes. The managed Local
-API includes `progress` on `model` events with `status: "starting"` and reports
-`kvCacheBytes` when the model is running.
+`contextTokens` signals that the chat context is ready. The managed Local
+API includes `progress` on `model` events with `status: "starting"`.
 
 OpenAI chat `effort` and `speed` are validated against the bundled
 `Sources/Fritz/ModelCatalog.json` catalog. Efforts are model-specific subsets of

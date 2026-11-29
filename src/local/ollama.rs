@@ -359,7 +359,7 @@ impl Managed {
                             }).await
                         }.await.map_err(|error| format!("{error:#}"));
                         match &result {
-                            Ok(bytes) => emit(json!({"type":"model", "modelId":model_id, "status":"running", "kvCacheBytes":bytes})),
+                            Ok(()) => emit(json!({"type":"model", "modelId":model_id, "status":"running"})),
                             Err(error) => emit(json!({"type":"model", "modelId":model_id, "status":"failed", "error":error})),
                         }
                     });

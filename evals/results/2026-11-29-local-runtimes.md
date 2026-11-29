@@ -39,7 +39,7 @@ In a separate single-run Qwen3 check, Kinetic completed at 14.81 output tok/s wi
 
 Three independent conversations used synthetic logs about an observatory, a bakery, and an orchard. Each fresh prompt contained a log of 22 entries and asked for its primary code. The follow-up supplied the same log and first answer in the conversation history, then asked for its secondary code. The exact prompt recipe appears below. The engines stayed loaded between requests. The latency clock started at request submission and excluded model loading.
 
-Fritz used the staged native llama.cpp resident harness from commit [`e7b9ffa`](https://github.com/rel-me/fritz/commit/e7b9ffa05677a2574b274b50a914dee64bee63d2). Its native chat path clears the inference context between turns. Kinetic 0.1.1 ran on Metal and logged RAD-1, Warm Start, and Torque enabled. Kinetic streamed Inkling’s reasoning and control markers in its content field. The client extracted the final answer for timing and sent only that answer in the assistant history, matching the history Fritz received. The initial Kinetic attempt, which had included that markup in the assistant history, was excluded from the medians. [Kinetic release](https://github.com/Veloresearch/kinetic/releases/tag/v0.1.1) · [Kinetic server API](https://veloresearch.github.io/kinetic/server.html)
+Fritz used the staged native llama.cpp resident harness from commit [`e7b9ffa`](https://github.com/rel-me/fritz/commit/e7b9ffa05677a2574b274b50a914dee64bee63d2). That build cleared the inference context between turns. Kinetic 0.1.1 ran on Metal and logged RAD-1, Warm Start, and Torque enabled. Kinetic streamed Inkling’s reasoning and control markers in its content field. The client extracted the final answer for timing and sent only that answer in the assistant history, matching the history Fritz received. The initial Kinetic attempt, which had included that markup in the assistant history, was excluded from the medians. [Kinetic release](https://github.com/Veloresearch/kinetic/releases/tag/v0.1.1) · [Kinetic server API](https://veloresearch.github.io/kinetic/server.html)
 
 TurboSpark 0.11.0 imported the exact GGUF into its own 16.4 GiB layout using only tokenizer and template files from the pinned upstream checkpoint. The conversion took 76.8 s. Its Metal server selected streamed expert residency with 48 cache slots on this Mac. The run explicitly enabled server prefix reuse and selected high reasoning effort, equivalent to the upstream template’s default of 0.9. The server reported no compatible speculative drafter for the install. [TurboSpark release](https://github.com/whit3rabbit/turbospark/releases/tag/v0.11.0) · [TurboSpark CLI reference](https://github.com/whit3rabbit/turbospark/blob/v0.11.0/docs/CLI.md) · [Tokenizer revision](https://huggingface.co/thinkingmachines/Inkling-2-Mini/tree/ed40e7da625f594fc9c4990f5f66be24873c22d7)
 
@@ -57,6 +57,21 @@ Latency and generated tokens are medians. First answer is the first text from th
 Kinetic’s first streamed content, including reasoning, arrived at a median of 65.0 s on fresh turns and 14.8 s on follow-ups. The shorter wait with 768 prompt tokens reused and similar generated token counts on fresh turns suggests that prompt processing was the main source of the fresh-turn gap. This run did not profile individual kernels.
 
 TurboSpark spent a median of 94.5 s processing the fresh prompt and 98.1 s processing the follow-up. Its median decode rate was 8.4 tok/s on both turns. It reported zero cached tokens on every request even with prefix reuse enabled. The server peaked at 6.05 GiB process footprint and 5.97 GiB RSS while serving this workload. The measurements apply to the streamed residency selected on this Mac.
+
+### Fritz llama.cpp with follow-up cache reuse
+
+A later run repeated the three conversations with the same Inkling GGUF, M2 Pro, 4,096-token context, and standard cache format. It compared new and baseline staged Fritz builds. Times are medians over three turns of each type and exclude model loading.
+
+| Build | Turn | First answer | Complete | Cached prompt tokens | Correct |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Clear between turns | Fresh | 14.53 s | 14.69 s | 0 | 3/3 |
+| Clear between turns | Follow-up | 12.42 s | 12.58 s | 0 | 3/3 |
+| Reuse matching prefix | Fresh | 15.04 s | 15.21 s | 0 | 3/3 |
+| Reuse matching prefix | Follow-up | 5.82 s | 5.99 s | 896–940 | 3/3 |
+
+Follow-ups took 52% less time with reuse. The model returned the correct codes on all turns in both builds. A repeat baseline run lost its resident session before finishing, so the table uses the complete baseline run.
+
+A separate 8-bit KV-cache smoke test returned the correct answers and reused 896 prompt tokens on the follow-up. It finished that follow-up in 5.17 s. The 8-bit test used one conversation.
 
 ### Reproducing the chat prompts
 

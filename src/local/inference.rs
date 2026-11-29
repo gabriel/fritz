@@ -79,14 +79,13 @@ impl Engine {
         context: crate::harness::ContextSettings,
         quantize_kv_cache: bool,
         progress: impl FnMut(f32),
-    ) -> Result<(Self, usize, usize)> {
+    ) -> Result<(Self, usize)> {
         context.validate()?;
         let store = super::models::ModelStore::configured()?;
         let engine =
             Self::for_chat(&store, model_id, context.context_tokens, quantize_kv_cache).await?;
-        let model = engine.model_with_progress(progress).await?;
-        let allocation = (model.context_size, model.kv_cache_bytes);
-        Ok((engine, allocation.0, allocation.1))
+        let context_size = engine.model_with_progress(progress).await?.context_size;
+        Ok((engine, context_size))
     }
 
     /// Resolve present model files without loading them or accessing the network.

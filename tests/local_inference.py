@@ -14,6 +14,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-dir", type=Path, required=True)
     parser.add_argument("--executable", type=Path, default=Path("dist/Fritz.app/Contents/Resources/fritz"))
+    parser.add_argument("--resident-cache", action="store_true",
+                        help="Check follow-up prefix reuse with an instruction-following model.")
     args = parser.parse_args()
     env = dict(os.environ, FRITZ_DATA_DIR=str(args.data_dir.resolve()))
     registry = json.loads(subprocess.check_output([str(args.executable.resolve()), "providers"], env=env, text=True))
@@ -49,7 +51,52 @@ def main():
                     assert event["text"]
                     return
 
+        def check_resident_cache():
+            context = {"contextTokens": 4096, "reserveTokens": 256, "automaticCompaction": False}
+            session = send("chat.startLocal", dict(params, context=context))
+            while True:
+                event = events.get(timeout=180)
+                assert event["id"] == session and event["type"] != "error", event
+                if event.get("contextTokens"):
+                    break
+
+            def turn(history, expected):
+                request_id = send("chat", dict(params, localSessionId=session, context=context,
+                                               messages=history, historyVersion=2))
+                text = ""
+                usage = None
+                while True:
+                    event = events.get(timeout=180)
+                    assert event["id"] == request_id and event["type"] not in ("error", "cancelled"), event
+                    if event["type"] == "delta":
+                        text += event["text"]
+                    if event["type"] == "usage":
+                        usage = event["usage"]
+                    if event["type"] == "result":
+                        break
+                assert text.strip().rstrip(".").upper() == expected, text
+                assert usage is not None
+                return {"role": "assistant", "content": text}, usage
+
+            facts = ("The primary code is COPPER. The secondary code is ORBIT.\n"
+                     + "A field worker marked all equipment ready before noon.\n" * 18)
+            question = "What is the primary code? Reply with only the code."
+            history = [{"role": "user", "content": facts + question}]
+            answer, fresh = turn(history, "COPPER")
+            assert fresh.get("cached_input_tokens", 0) == 0, fresh
+            _, follow = turn(history + [answer, {"role": "user", "content":
+                "What is the secondary code in the same log? Reply with only the code."}], "ORBIT")
+            assert 0 < follow.get("cached_input_tokens", 0) < follow["input_tokens"], follow
+            _, edited = turn([{"role": "user", "content": facts.replace("COPPER", "MAPLE") + question}], "MAPLE")
+            assert edited["cached_input_tokens"] == 0, edited
+            agent.stdin.close()
+            assert agent.wait(timeout=30) == 0
+            print("PASS: resident prefix reuse on follow-up and invalidation after an edit")
+
         try:
+            if args.resident_cache:
+                check_resident_cache()
+                return
             request_id = chat("Reply with exactly: Fritz is ready.")
             first_delta(request_id)
             while True:
