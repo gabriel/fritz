@@ -189,12 +189,18 @@ private struct FritzGeneralSettingsView: View {
                 }
                 Section {
                     DisclosureGroup("Licenses") {
-                        DisclosureGroup("Local Model Licenses") {
-                            ForEach(NativeModelDescriptor.catalog + NativeModelDescriptor.decisionCatalog) { model in
-                                licenseLink(model.name, destination: model.licenseURL)
+                        VStack(alignment: .leading, spacing: 4) {
+                            DisclosureGroup("Local Model Licenses") {
+                                VStack(alignment: .leading, spacing: 0) {
+                                    ForEach(NativeModelDescriptor.catalog + NativeModelDescriptor.decisionCatalog) { model in
+                                        licenseLink(model.name, destination: model.licenseURL)
+                                    }
+                                }
+                                .padding(.leading, 12)
                             }
+                            licenseLink("Ollama Model Library", destination: URL(string: "https://ollama.com/library")!)
                         }
-                        licenseLink("Ollama Model Library", destination: URL(string: "https://ollama.com/library")!)
+                        .padding(.leading, 12)
                     }
                 }
             }
@@ -230,6 +236,7 @@ private struct FritzGeneralSettingsView: View {
                     .foregroundStyle(Color.accentColor)
                     .accessibilityHidden(true)
             }
+            .padding(.vertical, 4)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
