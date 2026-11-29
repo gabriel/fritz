@@ -25,7 +25,7 @@ models then become available in the chat model picker. Removing a provider leave
 downloaded weights available for reuse.
 
 Inkling 2 Mini is available for local text chat under the Inkling family. The
-IQ4_NL download is 17.63 GB. Fritz recommends 24 GB of RAM. The weights are
+IQ4_NL download uses Ollama's 17.63 GB GGUF weights. Fritz recommends 24 GB of RAM. The weights are
 licensed under Apache 2.0. When Metal has less than 20 GiB of working-set space
 available, Fritz keeps the model's first six layers' expert weights in CPU
 memory to make room for its attention and compute buffers. The catalog advises
@@ -39,6 +39,15 @@ shows the selected mode and any hardware recommendation. When both cache modes
 have run in Automatic, the column's help shows the last measured fit for each.
 
 ## Compare models
+
+**Local Models** includes the families from [Ollama Local](https://ollama.com/search?c=local).
+Search by family name or use the **Ollama Capability** filter. The capability
+column describes Ollama's model family. For example, Ollama lists Vision for
+Inkling 2 Mini, and Fritz uses its GGUF weights for local text chat.
+Double-click an **Ollama Library** listing to open its source page.
+Use **Set Up Model** on a Fritz variant to download it to Model Storage.
+
+Run `python3 scripts/update-model-catalog.py --ollama` to refresh the listings.
 
 Click the **Score** column in Local Models or Download Local Model to sort by the
 [Artificial Analysis Intelligence Index v5.0.1](https://artificialanalysis.ai/methodology/intelligence-benchmarking).
@@ -62,7 +71,8 @@ the hardware. Memory in use and disk space can still affect loading or installat
 
 ## Storage and runtime
 
-Downloads are pinned to repository revisions, file sizes, and SHA-256 hashes. Models run
+Downloads are pinned to repository revisions or Ollama manifests, file sizes,
+and SHA-256 hashes. Models run
 inside the per-chat Rust harness using llama.cpp and Metal, without Ollama or a
 local HTTP service. No API key is needed. Listing models or sending a chat never starts
 a download. By default, weights live under `~/Models/` in both regular and Debug apps.

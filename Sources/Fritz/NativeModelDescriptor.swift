@@ -34,6 +34,19 @@ public struct LocalModelHardware: Sendable {
     }
 }
 
+public struct OllamaModelListing: Decodable, Identifiable, Sendable {
+    public let id: String
+    public let capabilities: [String]
+
+    public var url: URL {
+        URL(string: "https://ollama.com/library")!.appending(path: id)
+    }
+
+    public var capabilitySummary: String {
+        capabilities.map { $0.capitalized }.joined(separator: ", ")
+    }
+}
+
 public struct NativeModelDescriptor: Decodable, Identifiable, Equatable, Sendable {
     public let id: String
     public let name: String
@@ -47,6 +60,13 @@ public struct NativeModelDescriptor: Decodable, Identifiable, Equatable, Sendabl
     private let engine: String?
     private let limit: CatalogLimit?
     private let quantizedKVCacheRecommendedThroughGB: Int?
+    private let repository: String?
+    private let ollamaTag: String?
+
+    public var ollamaListing: OllamaModelListing? {
+        guard ollamaTag != nil, let id = repository?.split(separator: "/").last else { return nil }
+        return Self.ollamaListingsByID[String(id)]
+    }
 
     public func recommendsQuantizedKVCache(on hardware: LocalModelHardware) -> Bool {
         guard let threshold = quantizedKVCacheRecommendedThroughGB else { return false }
@@ -98,10 +118,13 @@ public struct NativeModelDescriptor: Decodable, Identifiable, Equatable, Sendabl
         engine = nil
         limit = nil
         quantizedKVCacheRecommendedThroughGB = nil
+        repository = nil
+        ollamaTag = nil
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, family, category, size, abliterated, engine, limit
+        case id, name, family, category, size, abliterated, engine, limit, repository
+        case ollamaTag = "ollama_tag"
         case benchmarkScore = "benchmark_score"
         case quantizedKVCacheRecommendedThroughGB = "quantized_kv_cache_recommended_through_gb"
         case memoryGB = "memory_gb", licenseURL = "license_url"
@@ -115,8 +138,10 @@ public struct NativeModelDescriptor: Decodable, Identifiable, Equatable, Sendabl
 
     private struct Catalog: Decodable {
         struct Inventory: Decodable { let models: [NativeModelDescriptor] }
+        struct OllamaInventory: Decodable { let models: [OllamaModelListing] }
         let local_chat: Inventory
         let local_decision: Inventory
+        let ollama_local: OllamaInventory
     }
 
     private static let inventories: Catalog = {
@@ -129,5 +154,8 @@ public struct NativeModelDescriptor: Decodable, Identifiable, Equatable, Sendabl
 
     public static let catalog = inventories.local_chat.models
     public static let decisionCatalog = inventories.local_decision.models
+    public static let ollamaCatalog = inventories.ollama_local.models
+    public static let ollamaCapabilities = Set(ollamaCatalog.flatMap(\.capabilities)).sorted()
+    private static let ollamaListingsByID = Dictionary(uniqueKeysWithValues: ollamaCatalog.map { ($0.id, $0) })
 }
 
