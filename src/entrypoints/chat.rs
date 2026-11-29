@@ -1,3 +1,6 @@
+#[path = "zeroclaw_probe.rs"]
+mod zeroclaw_probe;
+
 use anyhow::{Context, Result, ensure};
 use clap::{Parser, Subcommand};
 use fritz::local::inference::Engine;
@@ -21,6 +24,8 @@ enum Command {
     /// Read one run configuration from stdin, then stream events. Keep stdin open;
     /// closing it cancels the run. For interactive use, prefer fritz chat --project.
     Chat,
+    /// Exercise the embedded ZeroClaw runtime with a loopback test provider.
+    ZeroClawProbe,
     /// Keep one local model loaded and accept sequential, independent turns over stdin.
     LocalSession,
 }
@@ -51,8 +56,15 @@ async fn run() -> Result<()> {
         serde_json::from_str(&line).context("Invalid harness request.")?;
     let relay = Arc::new(harness::ToolRelay::default());
     let host_tools = request.options.uses_host_tools();
+    let work = async {
+        if matches!(cli.command, Command::ZeroClawProbe) {
+            zeroclaw_probe::run(request, emit).await
+        } else {
+            harness::run_live_chat(request, None, relay.clone(), emit).await
+        }
+    };
     let terminal = tokio::select! {
-        result=harness::run_live_chat(request,None,relay.clone(),emit)=>harness_client::terminal(result),
+        result=work=>harness_client::terminal(result),
         control=read_control(&mut input, host_tools, &relay)=>match control {
             Ok(_) => json!({"type":"cancelled"}),
             Err(error) => harness_client::terminal(Err(error)),

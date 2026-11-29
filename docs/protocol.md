@@ -351,6 +351,16 @@ in `matches`. Scope comes from the initiating app chat and is evaluated
 when the tool runs. The app saves the activity for inspection and omits raw
 search exchanges from later model requests.
 
+### ZeroClaw development probe
+
+`fritz-harness zero-claw-probe` accepts the private chat envelope and emits
+the same newline-delimited delta and terminal events. It accepts a keyless
+OpenAI-compatible loopback connection and one prompt. An attached folder
+offers Fritz's read-only `read_file` tool. An ordinary turn has an empty tool
+registry. Closing stdin cancels the turn, including while the provider streams.
+The probe exercises ZeroClaw's embedded loop. The app and CLI use the existing
+chat command.
+
 ## Embedded host storage
 
 `ModelsService::new` receives a `RegistryStore::with_storage` implementation,

@@ -139,6 +139,37 @@ def main():
             assert_gone(descendant)
             (project / "running.pid").unlink()
             (project / "descendant.pid").unlink()
+        (project / "hello.txt").write_text("ZeroClaw fixture contents\n")
+        for with_folder in (False, True):
+            model = "zeroclaw-probe-file" if with_folder else "zeroclaw-probe-plain"
+            probe = Process(["fritz-harness", "zero-claw-probe"], env)
+            probe.send(config(model=model, projectPath=str(project) if with_folder else None,
+                              messages=[{"role": "user", "content": "Read hello.txt." if with_folder else "Say hello."}]))
+            events = []
+            while True:
+                event = probe.receive()
+                events.append(event)
+                if event["type"] in ("result", "error"):
+                    break
+            probe.finish()
+            assert events[-1]["type"] == "result", events
+            text = "".join(event["text"] for event in events if event["type"] == "delta")
+            assert ("fixture contents verified" if with_folder else "streamed reply") in text, events
+            starts = [event for event in events if event["type"] == "tool_start"]
+            ends = [event for event in events if event["type"] == "tool_end"]
+            assert [event["name"] for event in starts] == (["read_file"] if with_folder else []), events
+            assert [event["toolCallId"] for event in starts] == [event["toolCallId"] for event in ends], events
+            assert all(event["success"] for event in ends), events
+
+        probe = Process(["fritz-harness", "zero-claw-probe"], env)
+        probe.send(config(model="zeroclaw-probe-slow", projectPath=None))
+        event = probe.receive()
+        assert event["type"] == "delta", event
+        probe.child.stdin.close()
+        assert probe.receive()["type"] == "cancelled"
+        probe.finish()
+        print("PASS: ZeroClaw streamed a turn, round-tripped the supplied read tool, and cancelled over stdin")
+
         # Service/CLI launches exercise the packaged sibling lookup and private credential handoff.
         data = root / "data"
         data.mkdir(exist_ok=True)
