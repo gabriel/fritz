@@ -202,12 +202,18 @@ private struct FritzGeneralSettingsView: View {
                 }
                 Section {
                     DisclosureGroup("Licenses") {
-                        DisclosureGroup("Local Model Licenses") {
-                            ForEach(NativeModelDescriptor.catalog + NativeModelDescriptor.decisionCatalog) { model in
-                                Link(model.name, destination: model.licenseURL)
+                        VStack(alignment: .leading, spacing: 4) {
+                            DisclosureGroup("Local Model Licenses") {
+                                VStack(alignment: .leading, spacing: 0) {
+                                    ForEach(NativeModelDescriptor.catalog + NativeModelDescriptor.decisionCatalog) { model in
+                                        licenseLink(model.name, destination: model.licenseURL)
+                                    }
+                                }
+                                .padding(.leading, 12)
                             }
+                            licenseLink("Ollama Model Library", destination: URL(string: "https://ollama.com/library")!)
                         }
-                        Link("Ollama Model Library", destination: URL(string: "https://ollama.com/library")!)
+                        .padding(.leading, 12)
                     }
                 }
             }
@@ -230,6 +236,23 @@ private struct FritzGeneralSettingsView: View {
                 }
             }
         }
+    }
+
+    private func licenseLink(_ title: String, destination: URL) -> some View {
+        Link(destination: destination) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text(title)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "arrow.up.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color.accentColor)
+                    .accessibilityHidden(true)
+            }
+            .padding(.vertical, 4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 
