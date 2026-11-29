@@ -95,7 +95,7 @@ async fn run_local_session(
             result = harness::run_prepared(request, Some(engine.clone()), emit) => harness_client::terminal(result),
             control = input.read(&mut byte) => {
                 if control? == 0 { return Ok(()); }
-                anyhow::ensure!(byte == [b'\n'], "Invalid local turn cancellation byte.");
+                anyhow::ensure!(byte == *b"\n", "Invalid local turn cancellation byte.");
                 json!({"type":"cancelled"})
             }
         };

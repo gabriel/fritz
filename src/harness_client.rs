@@ -1,5 +1,5 @@
-//! The app service owns credentials; each chat owns one isolated harness process.
-//! Closing its private stdin cancels the run and tears down command process groups.
+//! The agent owns credentials and supervises chat harnesses over private pipes.
+//! Closing a worker’s stdin cancels its work and tears down command process groups.
 mod local_session;
 mod memory;
 pub use local_session::{LocalSessions, LocalStart};
