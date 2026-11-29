@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "catalog_version": 9,
+  "catalog_version": 10,
   "generated_at": "2026-08-25T22:17:10Z",
   "minimum_rel_version": "0.1.11",
   "verification_contract": "A verified model completed REL's bounded text generation and synthetic tool-call round trip through the named provider adapter.",
@@ -23253,8 +23253,8 @@
       },
       {
         "id": "autotrust-jev",
-        "name": "Autotrust Jev",
-        "family": "Autotrust Jev",
+        "name": "AutoTrust Jev",
+        "family": "AutoTrust Jev",
         "description": "AutoTrust’s decision models return choices, yes/no probabilities, and ratings for the questions you supply",
         "capabilities": [
           "vision",
@@ -23312,7 +23312,7 @@
       },
       {
         "id": "lfm3",
-        "name": "Lfm3",
+        "name": "LFM3",
         "family": "LFM",
         "description": "LFM3-1.7B is a tri-hybrid model for local agents and specialized applications.",
         "capabilities": [
@@ -23385,7 +23385,7 @@
       },
       {
         "id": "lfm3-omni",
-        "name": "Lfm3 Omni",
+        "name": "LFM3 Omni",
         "family": "LFM",
         "description": "a single end-to-end model that understands text, images, video and audio, and answers in text and speech",
         "capabilities": [
@@ -23425,7 +23425,7 @@
       },
       {
         "id": "lfm3-vl",
-        "name": "Lfm3 VL",
+        "name": "LFM3 VL",
         "family": "LFM",
         "description": "LFM3-VL-2B is a vision-language model for on-device visual understanding.",
         "capabilities": [
@@ -23465,7 +23465,7 @@
       },
       {
         "id": "lfm3-audio",
-        "name": "Lfm3 Audio",
+        "name": "LFM3 Audio",
         "family": "LFM",
         "description": "LFM3-Audio-2B is a compact, fully featured audio model.",
         "capabilities": [
@@ -23684,7 +23684,7 @@
       },
       {
         "id": "lfm2",
-        "name": "Lfm2",
+        "name": "LFM2",
         "family": "LFM",
         "description": "LFM2 is a family of hybrid models designed for on-device deployment. LFM2-24B-A2B is the largest model in the family, scaling the architecture to 24 billion parameters while keeping inference efficient.",
         "capabilities": [
@@ -23703,7 +23703,7 @@
       },
       {
         "id": "lfm2.5-thinking",
-        "name": "Lfm2.5 Thinking",
+        "name": "LFM2.5 Thinking",
         "family": "LFM",
         "description": "LFM2.5 is a new family of hybrid models designed for on-device deployment.",
         "capabilities": [
@@ -23753,7 +23753,7 @@
       },
       {
         "id": "lfm2.5",
-        "name": "Lfm2.5",
+        "name": "LFM2.5",
         "family": "LFM",
         "description": "LFM2.5-8B-A1B, an edge model built for fast, reliable tool calling on consumer hardware.",
         "capabilities": [
@@ -24520,7 +24520,7 @@
       },
       {
         "id": "openhermes",
-        "name": "Openhermes",
+        "name": "OpenHermes",
         "family": "Hermes",
         "description": "OpenHermes 2.5 is a 7B model fine-tuned by Teknium on Mistral with fully open datasets.",
         "capabilities": []
@@ -24702,8 +24702,8 @@
       },
       {
         "id": "internlm2",
-        "name": "Internlm2",
-        "family": "Internlm2",
+        "name": "InternLM 2",
+        "family": "InternLM 2",
         "description": "InternLM2.5 is a 7B parameter model tailored for practical scenarios with outstanding reasoning capability.",
         "capabilities": []
       },
@@ -25003,7 +25003,7 @@
       },
       {
         "id": "bakllava",
-        "name": "Bakllava",
+        "name": "BakLLaVA",
         "family": "LLaVA",
         "description": "BakLLaVA is a multimodal model consisting of the Mistral 7B base model augmented with the LLaVA architecture.",
         "capabilities": [
