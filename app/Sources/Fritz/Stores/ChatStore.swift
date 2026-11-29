@@ -222,7 +222,7 @@ private struct CompactionReceipt: Decodable {
     private func startLocalModel(_ id: UUID, model: ChatModelOption, connectionID: UUID, harness: HarnessSettings) {
         let quantizeKVCache = appSettings?.quantizedKVCacheModelIDs.contains(model.modelID) == true
         localModelStatus = LocalModelStatus(id: model.modelID, name: model.displayName, phase: .starting)
-        localModelTask = Task {
+        localModelTask = Task { [self] in
             defer {
                 modelSlot.release(id)
                 localSessionID = nil

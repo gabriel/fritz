@@ -110,7 +110,7 @@ import Security
         let id = UUID()
         modelSlot.request(id)
         sessions[modelID] = Session(status: .starting)
-        modelTasks[modelID] = Task {
+        modelTasks[modelID] = Task { [self] in
             defer {
                 modelSlot.release(id)
                 modelTasks[modelID] = nil
