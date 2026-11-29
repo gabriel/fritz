@@ -138,9 +138,10 @@ public struct AgentEvent: Decodable, Sendable {
         }
     }
 
-    public func cancel(_ id: String) {
-        // Immediately detach this consumer, then cancel the network request in Rust.
-        pending.removeValue(forKey: id)?.finish(throwing: CancellationError())
+    public func cancel(_ id: String, waitForCompletion: Bool = false) {
+        if !waitForCompletion {
+            pending.removeValue(forKey: id)?.finish(throwing: CancellationError())
+        }
         guard let input else { return }
         if var data = try? JSONSerialization.data(withJSONObject: ["id": UUID().uuidString, "method": "cancel", "params": ["requestId": id]]) {
             data.append(10); try? input.write(contentsOf: data)

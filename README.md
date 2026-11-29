@@ -44,9 +44,10 @@ startup progress, KV cache usage, and Local API process details. Use **Stop** to
 cancel startup or stop the model and its active chats. **Open in Finder**
 reveals the installed file.
 
-Use the play button beside the model picker to load the selected model for this
-chat with the configured context budget. Send becomes available when the model
-is ready. Stop releases its memory and keeps your draft.
+Send loads the selected local model before submitting your message. You can
+also use the play button beside the model picker to load it ahead of time.
+Stopping startup releases the model and keeps your draft. Fritz unloads the
+active local language model when you change the chat’s model selection.
 
 ## Install
 

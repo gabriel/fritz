@@ -4,7 +4,6 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
-    collections::HashMap,
     io::Write,
     sync::{
         Arc,
@@ -302,7 +301,7 @@ impl Managed {
     ) -> Result<()> {
         let mut lines = BufReader::new(crate::harness_client::PrivateStdin::new()?);
         let mut jobs = tokio::task::JoinSet::new();
-        let mut operations: HashMap<String, tokio::task::AbortHandle> = HashMap::new();
+        let model_operation = Arc::new(Mutex::new(()));
         let mut remote = None;
         let mut remote_requests = tokio::task::JoinSet::new();
         loop {
@@ -332,11 +331,9 @@ impl Managed {
                         }
                     }
                     _ = remote_requests.join_next(), if !remote_requests.is_empty() => {},
-                    joined = jobs.join_next_with_id(), if !jobs.is_empty() => {
-                        match joined {
-                            Some(Ok((task, id))) if operations.get(&id).is_some_and(|operation| operation.id() == task) => { operations.remove(&id); }
-                            Some(Err(error)) if !error.is_cancelled() => return Err(error.into()),
-                            _ => {}
+                    joined = jobs.join_next(), if !jobs.is_empty() => {
+                        if let Some(Err(error)) = joined {
+                            return Err(error.into());
                         }
                     }
                 }
@@ -349,13 +346,12 @@ impl Managed {
                 .map_err(|_| anyhow::anyhow!("Invalid model service command"))?;
             match control {
                 Control::Start { model_id: id } => {
-                    if let Some(operation) = operations.remove(&id) {
-                        operation.abort();
-                    }
+                    let operation = model_operation.clone().lock_owned().await;
                     emit(json!({"type":"model", "modelId":id, "status":"starting"}));
-                    let model_id = id.clone();
+                    let model_id = id;
                     let storage = storage.clone();
-                    let operation = jobs.spawn(async move {
+                    jobs.spawn(async move {
+                        let _operation = operation;
                         let result = async {
                             let store = storage.models()?;
                             super::start_model_in(&model_id, &store, |fraction| {
@@ -366,30 +362,25 @@ impl Managed {
                             Ok(bytes) => emit(json!({"type":"model", "modelId":model_id, "status":"running", "kvCacheBytes":bytes})),
                             Err(error) => emit(json!({"type":"model", "modelId":model_id, "status":"failed", "error":error})),
                         }
-                        model_id
                     });
-                    operations.insert(id, operation);
                 }
                 Control::Stop { model_id: id } => {
-                    if let Some(operation) = operations.remove(&id) {
-                        operation.abort();
-                    }
-                    let mut active = self.active.lock().await;
-                    if active
-                        .as_ref()
-                        .is_some_and(|request| request.model_id == id)
-                        && let Some(request) = active.take()
-                    {
-                        request.abort.abort();
-                    }
-                    drop(active);
-                    let model_id = id.clone();
-                    let operation = jobs.spawn(async move {
-                        super::stop_model(&model_id).await;
-                        emit(json!({"type":"model", "modelId":model_id, "status":"stopped"}));
-                        model_id
+                    // Let a pending native load finish before acknowledging its unload.
+                    let operation = model_operation.clone().lock_owned().await;
+                    let owner = self.clone();
+                    jobs.spawn(async move {
+                        let _operation = operation;
+                        let mut active = owner.active.lock().await;
+                        if active
+                            .as_ref()
+                            .is_some_and(|request| request.model_id == id)
+                            && let Some(request) = active.take()
+                        {
+                            request.abort.abort();
+                        }
+                        super::stop_model(&id).await;
+                        emit(json!({"type":"model", "modelId":id, "status":"stopped"}));
                     });
-                    operations.insert(id, operation);
                 }
                 Control::EnableRemote { token } => {
                     drop(remote.take());

@@ -1,4 +1,5 @@
 import Fritz
+import FritzUI
 import Foundation
 import Observation
 
@@ -25,6 +26,7 @@ import Observation
     let repository: ProjectRepository
     let modelCatalog: RemoteModelCatalog
     @ObservationIgnored private let agent: AgentClient
+    private let modelSlot: LocalModelSlot
     private var chats: [UUID: (UUID, ChatStore)] = [:]
     @ObservationIgnored private var availabilityCheck = false
     @ObservationIgnored private var projectRevision = 0
@@ -34,8 +36,9 @@ import Observation
     private var projectPageEnd: Int64?
     private var threadPageEnd: Int64?
 
-    init(agent: AgentClient, dataDirectory: URL = FritzPaths.data) {
+    init(agent: AgentClient, dataDirectory: URL = FritzPaths.data, modelSlot: LocalModelSlot = LocalModelSlot()) {
         self.agent = agent
+        self.modelSlot = modelSlot
         let database = AppDatabase(directory: dataDirectory)
         self.database = database
         appSettings = AppSettings(database: database)
@@ -317,7 +320,7 @@ import Observation
                 let created = ChatStore(agent: agent, repository: repository, threadID: id,
                                         projectPath: selection.project.directory, instructions: selection.thread.instructions,
                                         modelCatalog: modelCatalog,
-                                        appSettings: appSettings)
+                                        appSettings: appSettings, modelSlot: modelSlot)
                 created.onFirstPrompt = { [weak self] in
                     Task {
                         do { try await self?.refreshThread(id) }

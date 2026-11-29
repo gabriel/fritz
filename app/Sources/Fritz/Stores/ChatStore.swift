@@ -1,5 +1,6 @@
 import Foundation
 import Fritz
+import FritzUI
 import Observation
 
 struct ChatMessage: Identifiable, Equatable, Sendable {
@@ -122,6 +123,7 @@ private struct CompactionReceipt: Decodable {
     @ObservationIgnored private var responseTask: Task<Void, Never>?
     @ObservationIgnored private var localModelTask: Task<Void, Never>?
     @ObservationIgnored private var localSessionID: UUID?
+    @ObservationIgnored private var localModelReady: CheckedContinuation<Void, Never>?
     @ObservationIgnored private var requestID: UUID?
     private enum StopReason { case user, automatic }
     @ObservationIgnored private var stopReason: StopReason?
@@ -135,9 +137,11 @@ private struct CompactionReceipt: Decodable {
     private var storageFailure = false
     private let modelCatalog: RemoteModelCatalog
     private let appSettings: AppSettings?
+    private let modelSlot: LocalModelSlot
 
     init(agent: AgentClient, repository: ProjectRepository, threadID: UUID, projectPath: String? = nil,
-         instructions: String? = nil, modelCatalog: RemoteModelCatalog? = nil, appSettings: AppSettings? = nil) {
+         instructions: String? = nil, modelCatalog: RemoteModelCatalog? = nil, appSettings: AppSettings? = nil,
+         modelSlot: LocalModelSlot = LocalModelSlot()) {
         self.agent = agent
         self.repository = repository
         self.threadID = threadID
@@ -145,6 +149,7 @@ private struct CompactionReceipt: Decodable {
         self.instructions = instructions
         self.modelCatalog = modelCatalog ?? RemoteModelCatalog()
         self.appSettings = appSettings
+        self.modelSlot = modelSlot
     }
 
     func restore() async {
@@ -175,7 +180,6 @@ private struct CompactionReceipt: Decodable {
     var canSend: Bool {
         isReady && !storageFailure && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && selectedModel?.connectionID != nil && agent.isRunning && !isResponding
-            && (selectedModel?.provider != .fritz || localModelStatus?.phase == .loaded)
     }
 
     func synchronizeModel(models: [ChatModelOption]) {
@@ -191,7 +195,10 @@ private struct CompactionReceipt: Decodable {
 
     func select(_ model: ChatModelOption, restoring: Bool = false) {
         guard !isResponding else { return }
-        if selectedModel?.id != model.id { stopLocalModel() }
+        if selectedModel?.id != model.id {
+            stopLocalModel()
+            if !restoring { modelSlot.stop() }
+        }
         let initial = loadedPreferences.modelID == nil && !restoring
         selectedModel = model
         loadedPreferences.connectionID = model.connectionID
@@ -206,23 +213,38 @@ private struct CompactionReceipt: Decodable {
     func startLocalModel() {
         guard let model = selectedModel, model.provider == .fritz, let connectionID = model.connectionID,
               agent.isRunning, localModelTask == nil, !isResponding else { return }
-        let id = UUID()
-        let harness = appSettings?.harness ?? HarnessSettings()
-        let quantizeKVCache = appSettings?.quantizedKVCacheModelIDs.contains(model.modelID) == true
         error = nil
-        localSessionID = id
+        let id = UUID()
+        modelSlot.request(id)
+        startLocalModel(id, model: model, connectionID: connectionID, harness: appSettings?.harness ?? HarnessSettings())
+    }
+
+    private func startLocalModel(_ id: UUID, model: ChatModelOption, connectionID: UUID, harness: HarnessSettings) {
+        let quantizeKVCache = appSettings?.quantizedKVCacheModelIDs.contains(model.modelID) == true
         localModelStatus = LocalModelStatus(id: model.modelID, name: model.displayName, phase: .starting)
-        let events = agent.stream(method: "chat.startLocal", params: [
-            "connectionId": connectionID.uuidString, "model": model.modelID,
-            "context": harness.requestParameters, "quantizeKVCache": quantizeKVCache,
-        ], id: id.uuidString)
-        localModelTask = Task {
+        localModelTask = Task { [self] in
             defer {
+                modelSlot.release(id)
                 localSessionID = nil
                 localModelStatus = nil
                 localModelTask = nil
+                localModelReady?.resume()
+                localModelReady = nil
             }
             do {
+                try await modelSlot.acquire(id) { [weak self] in
+                    guard let self else { return nil }
+                    if localModelStatus?.phase != .stopping, selectedModel?.provider == .fritz {
+                        stop(reason: .automatic)
+                    }
+                    stopLocalModel()
+                    return localModelTask
+                }
+                localSessionID = id
+                let events = agent.stream(method: "chat.startLocal", params: [
+                    "connectionId": connectionID.uuidString, "model": model.modelID,
+                    "context": harness.requestParameters, "quantizeKVCache": quantizeKVCache,
+                ], id: id.uuidString)
                 for try await data in events {
                     guard localModelStatus?.phase != .stopping else { continue }
                     let event = try JSONDecoder().decode(AgentEvent.self, from: data)
@@ -237,17 +259,41 @@ private struct CompactionReceipt: Decodable {
                         if harness.contextTokens == 0, tokens > 0 {
                             onAutomaticContextFit?(model.modelID, quantizeKVCache, tokens)
                         }
+                        localModelReady?.resume()
+                        localModelReady = nil
                     }
                 }
             } catch is CancellationError {
-            } catch { self.error = error.localizedDescription }
+            } catch {
+                if localModelStatus?.phase != .stopping { self.error = error.localizedDescription }
+            }
         }
     }
 
     func stopLocalModel() {
-        guard let localSessionID, localModelStatus?.phase != .stopping else { return }
+        guard let localModelTask, localModelStatus?.phase != .stopping else { return }
         localModelStatus?.phase = .stopping
-        agent.cancel(localSessionID.uuidString)
+        if let localSessionID {
+            agent.cancel(localSessionID.uuidString, waitForCompletion: true)
+        } else {
+            localModelTask.cancel()
+        }
+        localModelReady?.resume()
+        localModelReady = nil
+    }
+
+    private func waitForLocalModel() async throws -> UUID {
+        if stopRequested { throw CancellationError() }
+        if localModelStatus?.phase == .starting {
+            activity = "Loading model…"
+            await withCheckedContinuation { localModelReady = $0 }
+        }
+        if stopRequested { throw CancellationError() }
+        guard localModelStatus?.phase == .loaded, let localSessionID else {
+            throw AgentFailure(message: error ?? "The local model stopped before the message could be sent.")
+        }
+        activity = "Starting…"
+        return localSessionID
     }
 
     func send(resolveMentions: ((ChatMentionDraft) async -> String)? = nil) {
@@ -260,7 +306,6 @@ private struct CompactionReceipt: Decodable {
         pendingText = ""
         stopReason = nil
         let harness = appSettings?.harness ?? HarnessSettings()
-        let localSessionID = model.provider == .fritz ? localSessionID : nil
         let originalDraft = mentionDraft
         var committedPreferences = preferences
         committedPreferences.draft = ""
@@ -270,17 +315,47 @@ private struct CompactionReceipt: Decodable {
         isResponding = true
         isStartingTurn = true
         preferenceTask?.cancel()
+        var restart: (id: UUID, retirement: Task<Void, Never>)?
+        if model.provider == .fritz, localModelTask == nil || localModelStatus?.phase == .stopping {
+            let id = UUID()
+            modelSlot.request(id)
+            if let retirement = localModelTask {
+                restart = (id, retirement)
+                activity = "Loading model…"
+            } else {
+                startLocalModel(id, model: model, connectionID: connectionID, harness: harness)
+            }
+        }
         responseTask = Task {
             let started = Date()
             var complete = false
             var persisted = false
             var turnContextUsage: ChatContextUsage?
             do {
+                if let restart {
+                    await restart.retirement.value
+                    if stopRequested {
+                        modelSlot.release(restart.id)
+                        throw CancellationError()
+                    }
+                    startLocalModel(restart.id, model: model, connectionID: connectionID, harness: harness)
+                }
+                let localSessionID: UUID? = if model.provider == .fritz {
+                    try await waitForLocalModel()
+                } else {
+                    nil
+                }
                 if let preferenceTask { await preferenceTask.value }
                 let text = if let resolveMentions, !originalDraft.references.isEmpty, !stopRequested {
                     await resolveMentions(originalDraft)
                 } else {
                     originalDraft.text
+                }
+                if let localSessionID {
+                    if stopRequested { throw CancellationError() }
+                    guard self.localSessionID == localSessionID, localModelStatus?.phase == .loaded else {
+                        throw AgentFailure(message: error ?? "The local model stopped before the message could be sent.")
+                    }
                 }
                 let prompt = text.trimmingCharacters(in: .whitespacesAndNewlines)
                 let contextKey = harness.automaticCompaction
@@ -349,6 +424,7 @@ private struct CompactionReceipt: Decodable {
                     complete = !stopRequested && activeMessage?.content.isEmpty == false
                     if !stopRequested && !complete { error = "The provider returned an empty response. Try another model." }
                 }
+            } catch is CancellationError where stopRequested && model.provider == .fritz && !persisted {
             } catch {
                 if !stopRequested || !persisted { self.error = error.localizedDescription }
                 if persisted && !stopRequested { agent.cancel(turn.uuidString) }

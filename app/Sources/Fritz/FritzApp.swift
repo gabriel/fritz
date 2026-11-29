@@ -19,10 +19,11 @@ import SwiftUI
     init() {
         let agent = AgentClient()
         self.agent = agent
-        workspace = WorkspaceStore(agent: agent)
+        let modelSlot = LocalModelSlot()
+        workspace = WorkspaceStore(agent: agent, modelSlot: modelSlot)
         providers = ProviderStore(agent: agent, database: workspace.database, modelCatalog: workspace.modelCatalog)
         settings = workspace.appSettings
-        localModels = LocalModelRuntimeStore(agent: agent)
+        localModels = LocalModelRuntimeStore(agent: agent, modelSlot: modelSlot)
     }
     func newThread() {
         guard workspace.canSave, !workspace.isEditing else { return }
@@ -293,7 +294,6 @@ private struct FritzWorkspaceView: View {
                    let thread = state.workspace.selectedThread, let chat = state.workspace.selectedChat {
                     let chatView = ChatView(store: chat, providers: state.providers,
                                             localModels: state.localModels,
-                                            localChatStatuses: state.workspace.localChatStatuses,
                                             openModels: { openWindow(id: $0 == .local ? "local-models" : "remote-models") },
                                             headerFrame: chatHeaderFrame,
                                             contentTrailingInset: state.isBrowserPresented ? 0 : trailingInset,

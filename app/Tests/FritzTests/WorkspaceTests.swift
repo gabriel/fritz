@@ -309,6 +309,7 @@ import FritzUpdates
             ("inkling-2-mini-iq4_nl", 32768, False, 32768),
             ("inkling-2-mini-iq4_nl", None, True, 16384),
             ("inkling-2-mini-ud-iq3_xxs", None, False, 12288),
+            ("inkling-2-mini-iq4_nl", None, True, None),
         ])
         sessions = set()
         for line in sys.stdin:
@@ -319,6 +320,10 @@ import FritzUpdates
                 assert params["model"] == model
                 assert params["context"].get("contextTokens") == budget
                 assert params["quantizeKVCache"] == quantized
+                assert not sessions, "Previous session must stop before starting another"
+                if window is None:
+                    print(json.dumps({"id": request["id"], "type": "error", "message": "Fixture could not load weights"}), flush=True)
+                    continue
                 sessions.add(request["id"])
                 print(json.dumps({"id": request["id"], "type": "activity", "contextTokens": window}), flush=True)
             elif request["method"] == "cancel":
@@ -353,33 +358,34 @@ import FritzUpdates
             workspace.appSettings.harness.contextTokens = budget
             workspace.appSettings.quantizedKVCacheModelIDs = quantized ? [modelID] : []
             chat.draft = "Check local context"
-            XCTAssertFalse(chat.canSend, "Send stays disabled until the local model is started")
-            chat.startLocalModel()
-            let loadDeadline = ContinuousClock.now + .seconds(2)
-            while chat.localModelStatus?.phase != .loaded, ContinuousClock.now < loadDeadline {
-                try await Task.sleep(for: .milliseconds(10))
-            }
-            XCTAssertEqual(chat.localModelStatus?.phase, .loaded)
             XCTAssertTrue(chat.canSend)
 
             let completed = expectation(description: "Fixture chat completed")
             chat.onIdle = { completed.fulfill() }
             chat.send()
-            await fulfillment(of: [completed], timeout: 2)
+            await fulfillment(of: [completed], timeout: 3)
             XCTAssertNil(chat.error)
-            chat.draft = "Check local context"
-            chat.stopLocalModel()
-            let stopDeadline = ContinuousClock.now + .seconds(2)
-            while chat.localModelStatus != nil, ContinuousClock.now < stopDeadline {
-                try await Task.sleep(for: .milliseconds(10))
-            }
-            XCTAssertNil(chat.localModelStatus)
-            XCTAssertFalse(chat.canSend, "Send stays disabled after the local model stops")
+            XCTAssertEqual(chat.localModelStatus?.phase, .loaded)
+            XCTAssertEqual(chat.messages.last?.content, "Ready")
+            XCTAssertEqual(chat.draft, "")
+            if index == 0 && !quantized { chat.stopLocalModel() }
         }
 
         XCTAssertEqual(workspace.automaticContextFits[false]?[modelID], 8192)
         XCTAssertEqual(workspace.automaticContextFits[true]?[modelID], 16384)
         XCTAssertEqual(workspace.automaticContextFits[false]?[otherModelID], 12288)
+
+        let previousMessages = chat.messages
+        chat.select(models[0])
+        chat.draft = "Keep this draft if loading fails"
+        let failed = expectation(description: "Fixture startup failed")
+        chat.onIdle = { failed.fulfill() }
+        chat.send()
+        await fulfillment(of: [failed], timeout: 3)
+        XCTAssertEqual(chat.error, "Fixture could not load weights")
+        XCTAssertEqual(chat.draft, "Keep this draft if loading fails")
+        XCTAssertEqual(chat.messages, previousMessages)
+        XCTAssertTrue(chat.canSend)
     }
 
     func testUserStopRemainsDistinctFromProviderInterruptionAfterReload() async throws {

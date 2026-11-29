@@ -89,12 +89,17 @@ models answer without actions.
 
 ## Start a model in chat
 
-Select an installed Fritz model and click the play button next to the model
-picker. Send becomes available when the chat's model finishes loading. The
-chat reuses that allocation for follow-up messages. Stop to release the model
-or to pick up changes to the Context Budget or KV cache settings. If a Local
-API copy of the same model is loaded, the composer’s stop button releases it
-so you can start the chat copy.
+Select an installed Fritz model, write a message, and click **Send**. Fritz loads
+the model before sending the message. You can also use the play button to load
+the model ahead of time. The chat reuses its loaded model for follow-up messages.
+Stop releases the model. The next load uses the current Context Budget and KV
+cache settings. If loading fails or you stop during startup, your draft stays in
+the composer.
+
+Fritz keeps one local language model loaded across chats and the app’s Local API.
+Changing the model selection unloads the active local language model. Starting a
+model in another chat or in the Local API releases the previous allocation before
+loading the new one.
 
 ## Run a local model API
 
@@ -113,12 +118,9 @@ model storage folder is accessible and click **Retry** in Local Models.
 Use **Start** to load a model for the Local API. The app's API returns HTTP 503
 for inference requests to an unloaded model.
 
-Starting another model compares the combined catalog RAM recommendations against total
-RAM and the new model's recommendation against available RAM (free, inactive, and
-speculative pages, with 2 GB reserved). A memory warning offers Start Anyway or Cancel when the estimated budget is
-tight or available RAM cannot be measured. Fritz unloads all API models and stops its
-listener when it quits. Changing or deleting a connection unloads its previous API
-model. Chat and decision inference use their own harnesses.
+Fritz unloads the API model and stops its listener when it quits. Changing or
+deleting a connection unloads its previous API model. Chat and decision inference
+use their own harnesses.
 
 For command-line use, `fritz local-models serve` listens on `127.0.0.1:11435` until
 interrupted. Pass `--port` to choose another port or `--model MODEL_ID` to expose only

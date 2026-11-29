@@ -45,7 +45,13 @@ impl Drop for Registration<'_> {
 }
 
 impl LocalSessions {
-    pub async fn start(&self, id: &str, start: LocalStart, emit: impl Fn(Value)) -> Result<()> {
+    pub async fn start(
+        &self,
+        id: &str,
+        start: LocalStart,
+        mut stop: tokio::sync::oneshot::Receiver<()>,
+        emit: impl Fn(Value),
+    ) -> Result<bool> {
         let connection = config::find(Some(&start.connection_id))?;
         ensure!(
             connection.provider == config::ProviderKind::Fritz,
@@ -130,8 +136,9 @@ impl LocalSessions {
         };
         let result = tokio::select! {
             biased;
+            _ = &mut stop => Ok(true),
             error = Sample::watch(Some(sample)) => Err(error),
-            result = work => result,
+            result = work => result.map(|()| false),
         };
         drop(stdin);
         drop(lifetime);

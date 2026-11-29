@@ -5,7 +5,36 @@ import Foundation
 import Observation
 import Security
 
-/// Owns one loopback API and its resident models. Chat harnesses remain thread-owned.
+/// Coordinates ownership of the app's one resident local language model.
+@MainActor public final class LocalModelSlot {
+    private var latest: UUID?
+    private var active: (id: UUID, stop: () -> Task<Void, Never>?)?
+
+    public init() {}
+
+    public func request(_ id: UUID) { latest = id }
+
+    public func acquire(_ id: UUID, stop: @escaping () -> Task<Void, Never>?) async throws {
+        try Task.checkCancellation()
+        guard latest == id else { throw CancellationError() }
+        if let retirement = active?.stop() { await retirement.value }
+        try Task.checkCancellation()
+        guard latest == id else { throw CancellationError() }
+        active = (id, stop)
+    }
+
+    public func release(_ id: UUID) {
+        if active?.id == id { active = nil }
+        if latest == id { latest = nil }
+    }
+
+    public func stop() {
+        latest = nil
+        _ = active?.stop()
+    }
+}
+
+/// Owns the loopback API. Chat harnesses remain thread-owned.
 @MainActor @Observable public final class ModelsLocalRuntime: ModelsRuntimeStore {
     public typealias Session = ModelsRuntimeSession
 
@@ -18,9 +47,9 @@ import Security
     public private(set) var isLoading = false
     public var error: String?
     @ObservationIgnored private var isShuttingDown = false
-    @ObservationIgnored private var warningAlert: NSAlert?
-    @ObservationIgnored private var warningModelID: String?
-    @ObservationIgnored private var pendingStarts: [String] = []
+    @ObservationIgnored private var modelTasks: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored private var modelCompletions: [String: CheckedContinuation<Void, Never>] = [:]
+    private let modelSlot: LocalModelSlot
     @ObservationIgnored private let agent: AgentClient
     private let executableURL: URL?
     private let environment: [String: String]
@@ -33,7 +62,7 @@ import Security
     @ObservationIgnored private var pendingData = Data()
     @ObservationIgnored private var generation: UUID?
 
-    public convenience init(agent: AgentClient) {
+    public convenience init(agent: AgentClient, modelSlot: LocalModelSlot = LocalModelSlot()) {
         var environment = ProcessInfo.processInfo.environment
         if environment["FRITZ_DATA_DIR"] == nil,
            let directory = Bundle.main.object(forInfoDictionaryKey: "FritzDataDirectory") as? String {
@@ -43,13 +72,15 @@ import Security
             environment["FRITZ_MODELS_DIR"] = NSString(string: directory).expandingTildeInPath
         }
         self.init(agent: agent,
-            executableURL: Bundle.main.resourceURL?.appendingPathComponent("fritz"), environment: environment)
+            executableURL: Bundle.main.resourceURL?.appendingPathComponent("fritz"), environment: environment, modelSlot: modelSlot)
     }
-    public init(agent: AgentClient, executableURL: URL?, environment: [String: String], arguments: [String] = ["local-models", "serve", "--port", "0", "--managed"]) {
+    public init(agent: AgentClient, executableURL: URL?, environment: [String: String], arguments: [String] = ["local-models", "serve", "--port", "0", "--managed"],
+                modelSlot: LocalModelSlot = LocalModelSlot()) {
         self.agent = agent
         self.executableURL = executableURL
         self.environment = environment
         self.arguments = arguments
+        self.modelSlot = modelSlot
     }
 
     public func refresh() async {
@@ -75,70 +106,31 @@ import Security
             sessions[modelID] = Session(status: .failed, error: "Model is not installed.")
             return
         }
-        if sessions[modelID]?.status == .stopping { return }
-        guard sessions[modelID]?.status != .running, sessions[modelID]?.status != .starting,
-              warningModelID != modelID, !pendingStarts.contains(modelID) else { return }
-        pendingStarts.append(modelID)
-        startNext()
-    }
-
-    private func startNext() {
-        guard !isShuttingDown, warningAlert == nil, !pendingStarts.isEmpty else { return }
-        let modelID = pendingStarts.removeFirst()
-        let catalog = NativeModelDescriptor.catalog + importedModels
-        if let model = catalog.first(where: { $0.id == modelID }),
-           let warning = Self.memoryWarning(model: model, activeModels: catalog.filter {
-               sessions[$0.id]?.status == .running || sessions[$0.id]?.status == .starting || sessions[$0.id]?.status == .stopping
-           }, memoryGB: LocalModelHardware.current.memoryGB, availableGB: Self.availableMemoryGB) {
-            let alert = NSAlert()
-            alert.alertStyle = .warning
-            alert.messageText = "Limited memory"
-            alert.informativeText = warning
-            alert.addButton(withTitle: "Start Anyway")
-            alert.addButton(withTitle: "Cancel")
-            guard let window = NSApp.keyWindow ?? NSApp.mainWindow else {
-                sessions[modelID] = Session(status: .failed, error: warning)
-                    startNext()
-                return
+        guard modelTasks[modelID] == nil else { return }
+        let id = UUID()
+        modelSlot.request(id)
+        sessions[modelID] = Session(status: .starting)
+        modelTasks[modelID] = Task { [self] in
+            defer {
+                modelSlot.release(id)
+                modelTasks[modelID] = nil
             }
-            warningAlert = alert
-            warningModelID = modelID
-            alert.beginSheetModal(for: window) { [weak self] response in
-                guard let self else { return }
-                warningAlert = nil
-                warningModelID = nil
-                if response == .alertFirstButtonReturn, !isShuttingDown { load(modelID) }
-                startNext()
+            do {
+                try await modelSlot.acquire(id) { [weak self] in
+                    self?.stop(modelID)
+                    return self?.modelTasks[modelID]
+                }
+                startService()
+                guard command("start", modelID) else {
+                    sessions[modelID] = Session(status: .failed, error: service.error ?? "Local API is unavailable.")
+                    return
+                }
+                sessions[modelID]?.processID = service.processID
+                await withCheckedContinuation { modelCompletions[modelID] = $0 }
+            } catch {
+                sessions[modelID] = Session()
             }
-        } else {
-            load(modelID)
-            startNext()
         }
-    }
-
-    private func load(_ modelID: String) {
-        guard !isShuttingDown else { return }
-        startService()
-        if command("start", modelID) {
-            sessions[modelID] = Session(status: .starting, processID: service.processID)
-        } else {
-            sessions[modelID] = Session(status: .failed, error: service.error ?? "Local API is unavailable.")
-        }
-    }
-
-    public static func memoryWarning(model: NativeModelDescriptor, activeModels: [NativeModelDescriptor],
-                              memoryGB: Int, availableGB: Int?) -> String? {
-        guard !activeModels.isEmpty else { return nil }
-        let estimate = activeModels.reduce(model.memoryGB) { $0 + $1.memoryGB }
-        guard estimate > memoryGB || (availableGB.map { model.memoryGB > $0 } ?? true) else { return nil }
-        let available = availableGB.map { "About \($0) GB is available." } ?? "Available RAM could not be measured."
-        return "Running these models is estimated to need \(estimate) GB RAM. This Mac has \(memoryGB) GB. \(available)"
-    }
-
-    private static var availableMemoryGB: Int? {
-        guard let (stats, pageSize) = memoryStatistics() else { return nil }
-        let pages = UInt64(stats.free_count) + UInt64(stats.inactive_count) + UInt64(stats.speculative_count)
-        return max(0, Int(pages * pageSize / 1_073_741_824) - 2)
     }
 
     /// System-wide physical memory in use, including wired and compressed pages.
@@ -254,7 +246,7 @@ import Security
         guard remoteService.status == .running else { return }
         guard sendControl(["action": "disableRemote"]) else {
             // Closing the private pipe also closes the remote listener.
-            failService(service.error ?? "Could not stop the remote listener.")
+            terminateService(service.error ?? "Could not stop the remote listener.")
             return
         }
         remoteKey = nil
@@ -269,25 +261,41 @@ import Security
     }
 
     public func stop(_ modelID: String) {
-        pendingStarts.removeAll { $0 == modelID }
-        if warningModelID == modelID, let window = warningAlert?.window, let parent = window.sheetParent {
-            parent.endSheet(window, returnCode: .alertSecondButtonReturn)
+        guard let task = modelTasks[modelID], sessions[modelID]?.status != .stopping else { return }
+        sessions[modelID]?.status = .stopping
+        guard modelCompletions[modelID] != nil else {
+            task.cancel()
+            return
         }
-        if command("stop", modelID) {
-            sessions[modelID] = Session(status: .stopping, processID: service.processID,
-                                        kvCacheBytes: sessions[modelID]?.kvCacheBytes)
-        } else { sessions[modelID] = Session() }
+        if !command("stop", modelID) {
+            terminateService(service.error ?? "Could not stop the local model.")
+        }
     }
 
     public func stopAll() {
         isShuttingDown = true
-        if let window = warningAlert?.window, let parent = window.sheetParent {
-            parent.endSheet(window, returnCode: .alertSecondButtonReturn)
-        }
-        pendingStarts = []
+        for task in modelTasks.values { task.cancel() }
         disposeService()
+        finishModels()
         sessions = [:]
         service = Session()
+    }
+
+    private func terminateService(_ failure: String) {
+        service.error = failure
+        // Keep the termination handler attached until the process has released its weights.
+        try? input?.fileHandleForWriting.close()
+        input = nil
+        if let process {
+            if process.isRunning { process.terminate() }
+        } else {
+            failService(failure)
+        }
+    }
+
+    private func finishModels() {
+        for completion in modelCompletions.values { completion.resume() }
+        modelCompletions.removeAll()
     }
 
     private func disposeService() {
@@ -325,7 +333,7 @@ import Security
                     remoteService = Session(status: .failed, error: event.error)
                 }
             case "model":
-                guard let id = event.modelId, let status = event.status else { continue }
+                guard let id = event.modelId, let status = event.status, modelCompletions[id] != nil else { continue }
                 let state: Session.Status
                 switch status {
                 case "starting": state = .starting
@@ -337,6 +345,9 @@ import Security
                 sessions[id] = Session(status: state, processID: state == .stopped ? nil : service.processID,
                                        error: event.error, loadProgress: event.progress,
                                        kvCacheBytes: event.kvCacheBytes)
+                if state == .stopped || state == .failed {
+                    modelCompletions.removeValue(forKey: id)?.resume()
+                }
             default: break
             }
         }
@@ -352,11 +363,8 @@ import Security
         disposeService()
         if wasSharing { remoteService = Session(status: .failed, error: failure) }
         service = Session(status: .failed, error: failure)
-        pendingStarts = []
-        if let window = warningAlert?.window, let parent = window.sheetParent {
-            parent.endSheet(window, returnCode: .alertSecondButtonReturn)
-        }
-        for id in sessions.keys { sessions[id] = Session(status: .failed, error: failure) }
+        for id in modelCompletions.keys { sessions[id] = Session(status: .failed, error: failure) }
+        finishModels()
     }
 }
 
