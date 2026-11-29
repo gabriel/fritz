@@ -206,8 +206,8 @@ for opening another tab. Use Control-Tab and Control-Shift-Tab to cycle tabs, �
 close a tab, ⌘L to focus the address field, and ⌘R to reload. Tabs stay open when
 the sidebar is hidden and reset when the workspace window closes or Fritz quits. Website data persists within the app's browser
 profile. Type `@` in the chat composer and select an open Fritz tab by title
-or URL. That message gives a tool-capable model access to up to four referenced
-tabs for the current response. Fritz can inspect visible text and controls,
+or URL. Each selected tab appears as a capsule in the draft. Sending the message
+gives a tool-capable model access to up to four referenced tabs for the current response. Fritz can inspect visible text and controls,
 click a control, or fill a text field in the live page in either browser build.
 Closing a tab ends access. If it moves to a different site, mention it again.
 The model receives the reference and any content it reads through a tool call,
