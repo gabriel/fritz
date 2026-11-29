@@ -50,7 +50,7 @@ async fn run() -> Result<()> {
     let request: harness::ContextInput =
         serde_json::from_str(&line).context("Invalid harness request.")?;
     let relay = Arc::new(harness::ToolRelay::default());
-    let host_tools = !request.options.browser_tabs.is_empty();
+    let host_tools = request.options.uses_host_tools();
     let terminal = tokio::select! {
         result=harness::run_live_chat(request,None,relay.clone(),emit)=>harness_client::terminal(result),
         control=read_control(&mut input, host_tools, &relay)=>match control {
@@ -96,7 +96,7 @@ async fn run_local_session(
         context.context_tokens = start.context.context_tokens;
         request.options.context = Some(context);
         let relay = Arc::new(harness::ToolRelay::default());
-        let host_tools = !request.options.browser_tabs.is_empty();
+        let host_tools = request.options.uses_host_tools();
         let terminal = tokio::select! {
             result = harness::run_live_chat(request, Some(engine.clone()), relay.clone(), emit) => harness_client::terminal(result),
             control = read_control(input, host_tools, &relay) => match control {

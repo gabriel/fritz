@@ -57,3 +57,41 @@ impl ToolRelay {
             .is_some_and(|sender| sender.send(result).is_ok())
     }
 }
+
+pub(super) fn register_past_chat_search(
+    registry: &mut fritz_harness::tools::ToolSet,
+    relay: &std::sync::Arc<ToolRelay>,
+    emit: fn(Value),
+) {
+    use fritz_harness::message::ToolName;
+    use fritz_harness::tools::{DynamicTool, ToolExecutionError, ToolOutput};
+
+    let relay = relay.clone();
+    registry.add_dynamic_tool(DynamicTool::new(
+        ToolName::new("search_past_chats").expect("Fritz tool names are nonempty"),
+        "Find a literal word or phrase in other active chats in this project and return excerpts with source URLs.",
+        json!({
+            "type":"object",
+            "properties":{"query":{"type":"string","minLength":1,"maxLength":120}},
+            "required":["query"],"additionalProperties":false
+        }),
+        move |args: Value| {
+            let relay = relay.clone();
+            Box::pin(async move {
+                let result = relay
+                    .request(
+                        json!({"type":"host_tool_call","name":"search_past_chats","details":args.to_string()}),
+                        Duration::from_secs(15),
+                        emit,
+                    )
+                    .await
+                    .unwrap_or_else(|error| json!({"error":error.to_string()}));
+                let output = ToolOutput::json(result.clone());
+                if let Some(error) = result["error"].as_str() {
+                    return Err(ToolExecutionError::other(error.to_owned()).with_model_output(output));
+                }
+                Ok(output)
+            })
+        },
+    ));
+}

@@ -13,6 +13,8 @@ struct ChatView: View {
     let isProjectFolderAvailable: Bool
     let isArchived: Bool
     let browserTabs: BrowserTabs
+    let openPastChat: (UUID) -> Void
+    @State private var recallPastChats = false
     @State private var setupModel: ChatModelOption?
     @State private var selectionTask: Task<Void, Never>?
     @State private var isPreparingModel = false
@@ -88,6 +90,13 @@ struct ChatView: View {
             .padding(.bottom, 6)
         }
         .background(ChatVisualStyle.pageBackground)
+        .environment(\.openURL, OpenURLAction { url in
+            guard url.scheme == "fritz", url.host == "past-chat" else { return .systemAction }
+            guard url.pathComponents.count == 2,
+                  let source = UUID(uuidString: url.lastPathComponent) else { return .discarded }
+            openPastChat(source)
+            return .handled
+        })
         .onExitCommand(perform: store.stopByUser)
         .defaultFocus($isFocused, true)
         .task {
@@ -154,9 +163,11 @@ struct ChatView: View {
             send: {
                 guard !isPreparingModel, store.canSend else { return }
                 if let model = store.selectedModel { providers.record(model) }
-                store.send(resolveMentions: browserTabs.chatScope)
+                store.send(resolveMentions: browserTabs.chatScope, recallPastChats: recallPastChats)
+                recallPastChats = false
             },
-            stop: store.stopByUser
+            stop: store.stopByUser,
+            recallPastChats: $recallPastChats
         )
     }
 

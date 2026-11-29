@@ -189,8 +189,38 @@ def main():
                 assert event["type"] == "result", event
                 break
         assert host_actions == ["inspect_page", "fill_field", "inspect_page", "click_element", "inspect_page"]
-        service.finish()
         print("PASS: scoped live browser calls and replies alongside project tools")
+        source_url = f"fritz://past-chat/{uuid.uuid4()}"
+        for recall in (False, True):
+            params = request(model="past-chat-search", projectPath=None,
+                             messages=[{"role": "user", "content": "Recall Cedar" if recall else "Say hello"}])
+            if recall:
+                params["recallPastChats"] = True
+            service.send({"id": "recall", "method": "chat", "params": params})
+            searches = 0
+            reply = ""
+            while True:
+                event = service.receive()
+                if event["id"] != "recall":
+                    assert event["type"] == "result", event
+                    continue
+                if event["type"] == "host_tool_call":
+                    assert recall and event["name"] == "search_past_chats", event
+                    assert json.loads(event["details"]) == {"query": "Cedar"}
+                    searches += 1
+                    result = {"matches": [{"title": "Earlier plans", "excerpt": "The plan is Cedar.", "sourceURL": source_url}]}
+                    service.send({"id": "recall-reply", "method": "chat.toolResult", "params": {
+                        "requestId": "recall", "toolCallId": event["toolCallId"], "result": result,
+                    }})
+                elif event["type"] == "delta":
+                    reply += event["text"]
+                elif event["type"] in ("result", "error"):
+                    assert event["type"] == "result", event
+                    break
+            assert searches == int(recall)
+            assert (source_url in reply) == recall, reply
+        service.finish()
+        print("PASS: past-chat search is opt-in and returns the host source URL to the model")
         for termination in ("cancel", "eof", "sigterm"):
             service = Process(["fritz", "--agent"], env)
             service.send({"id": "run", "method": "chat", "params": request(model="cancel-command")})

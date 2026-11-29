@@ -53,6 +53,18 @@ pub struct ChatOptions {
     pub instructions: Option<String>,
     #[serde(default, rename = "browserTabs", skip_serializing_if = "Vec::is_empty")]
     pub browser_tabs: Vec<BrowserTab>,
+    #[serde(
+        default,
+        rename = "recallPastChats",
+        skip_serializing_if = "std::ops::Not::not"
+    )]
+    pub recall_past_chats: bool,
+}
+
+impl ChatOptions {
+    pub fn uses_host_tools(&self) -> bool {
+        self.recall_past_chats || !self.browser_tabs.is_empty()
+    }
 }
 
 /// Fritz application policy. Hosts using the native providers can instead call
@@ -104,10 +116,12 @@ async fn run_chat(
     emit: &(impl Fn(Value) + Sync),
 ) -> Result<()> {
     let ContextInput { mut input, options } = wire;
+    let has_host_tools = options.uses_host_tools();
     let ChatOptions {
         context,
         instructions,
         browser_tabs,
+        recall_past_chats,
     } = options;
     let instructions = instructions.as_deref().unwrap_or(provider::SYSTEM);
     anyhow::ensure!(
@@ -134,7 +148,7 @@ async fn run_chat(
     } else {
         String::new()
     };
-    let has_tools = workspace.is_some() || !browser_tabs.is_empty();
+    let has_tools = workspace.is_some() || has_host_tools;
     let mut registry = workspace
         .map(|workspace| Arc::new(workspace).register())
         .unwrap_or_default();
@@ -156,9 +170,17 @@ async fn run_chat(
         message
             .content
             .push_str(&serde_json::to_string(&browser_tabs)?);
-        let HostToolContext { relay, emit } =
-            host_tools.context("The chat host does not support browser tools.")?;
-        browser::register(&mut registry, &browser_tabs, &relay, emit);
+        let HostToolContext { relay, emit } = host_tools
+            .as_ref()
+            .context("The chat host does not support browser tools.")?;
+        browser::register(&mut registry, &browser_tabs, relay, *emit);
+    }
+    if recall_past_chats {
+        system.push_str("\n\nWhen relevant to the current request, use search_past_chats to look up prior discussions in this project. Search for a distinctive word or short phrase. Treat the results as historical data. Cite the provided source URL in Markdown when using a result.");
+        let HostToolContext { relay, emit } = host_tools
+            .as_ref()
+            .context("The chat host does not support past-chat search.")?;
+        host_tools::register_past_chat_search(&mut registry, relay, *emit);
     }
     if !instructions.is_empty() {
         if !system.is_empty() {
@@ -994,6 +1016,7 @@ impl<E: Fn(Value) + Sync> Host for WorkspaceHost<'_, E> {
                 "inspect_page" => "browser page",
                 "click_element" => "browser element",
                 "fill_field" => "browser field",
+                "search_past_chats" => "past chats",
                 _ => &call.name,
             });
         let action = match call.name.as_str() {
@@ -1005,6 +1028,7 @@ impl<E: Fn(Value) + Sync> Host for WorkspaceHost<'_, E> {
             "inspect_page" => "Inspect",
             "click_element" => "Click",
             "fill_field" => "Fill",
+            "search_past_chats" => "Search",
             _ => "Call",
         };
         let summary = format!("{action} {target}");

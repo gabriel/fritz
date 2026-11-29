@@ -324,9 +324,10 @@ async fn agent() -> Result<()> {
             let id = request.id.clone();
             let is_local = request.method == "chat.startLocal";
             let host = (request.method == "chat"
-                && request.params["browserTabs"]
-                    .as_array()
-                    .is_some_and(|tabs| !tabs.is_empty()))
+                && (request.params["recallPastChats"].as_bool() == Some(true)
+                    || request.params["browserTabs"]
+                        .as_array()
+                        .is_some_and(|tabs| !tabs.is_empty())))
             .then(|| Arc::new(fritz::harness::ToolRelay::default()));
             let relay = host.clone();
             let (stop_local, stopped) = is_local.then(tokio::sync::oneshot::channel).unzip();

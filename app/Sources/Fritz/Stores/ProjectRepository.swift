@@ -2,6 +2,14 @@ import Foundation
 import Fritz
 import FritzState
 
+struct PastChatMatch: Sendable {
+    let threadID: UUID
+    let title: String
+    let excerpt: String
+
+    var sourceURL: String { "fritz://past-chat/\(threadID.uuidString)" }
+}
+
 /// The actor owns the only writable connection for this workspace. Transaction
 /// bodies are synchronous so a suspend cannot expose an intermediate state.
 actor ProjectRepository {
@@ -309,6 +317,44 @@ actor ProjectRepository {
             """, [.id(id), .integer(chunk)]).map { try $0.text("text") }
     }
 
+    func searchPastChats(_ input: String, from thread: UUID) throws -> [PastChatMatch] {
+        let query = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty, query.utf8.count <= 120, !query.contains("\0") else {
+            throw AgentFailure(message: "Enter a search word or phrase of up to 120 bytes.")
+        }
+        guard let project = try recallProject(for: thread) else { return [] }
+        // Assemble long messages from the canonical chunks. Search only this project's
+        // completed messages and keep the returned excerpt centered on the match.
+        let rows = try db().query("""
+            WITH messages AS (
+                SELECT t.id, t.title, e.sequence, t.updated_at,
+                    CASE WHEN e.body_bytes <= length(CAST(e.preview AS BLOB)) THEN e.preview
+                         ELSE (SELECT group_concat(text, '') FROM
+                               (SELECT text FROM bodies WHERE entry_id = e.id ORDER BY chunk)) END AS body
+                FROM threads t JOIN entries e ON e.thread_id = t.id
+                WHERE t.project_id = ? AND t.id <> ? AND t.archived = 0 AND e.status = 1
+            ), matches AS (
+                SELECT id, title, sequence, updated_at, body, instr(lower(body), lower(?)) AS position FROM messages
+            )
+            SELECT id, title, substr(body, max(1, position - 160), 420) AS excerpt
+            FROM matches WHERE position > 0
+            ORDER BY updated_at DESC, sequence DESC, id LIMIT 5
+            """, [.id(project), .id(thread), .text(query)])
+        return try rows.map {
+            PastChatMatch(threadID: try $0.id("id"), title: try $0.text("title"), excerpt: try $0.text("excerpt"))
+        }
+    }
+
+    func canOpenPastChat(_ source: UUID, from thread: UUID) throws -> Bool {
+        guard source != thread, let project = try recallProject(for: thread) else { return false }
+        return try recallProject(for: source) == project
+    }
+
+    private func recallProject(for thread: UUID) throws -> UUID? {
+        try db().query("SELECT project_id FROM threads WHERE id = ? AND archived = 0", [.id(thread)])
+            .first.map { try $0.id("project_id") }
+    }
+
     func tools(_ id: UUID) throws -> [ChatToolActivity] {
         try db().query("""
             SELECT call_id, name, summary, success FROM tools WHERE entry_id = ? ORDER BY position
@@ -447,7 +493,10 @@ actor ProjectRepository {
         }
         var selected: [[ContextMessage]] = []
         let rows = try db().query("""
-            SELECT id, sequence, status, body_bytes, tool_count, metadata
+            SELECT id, sequence, status, body_bytes, metadata,
+                CASE WHEN tool_count = 0 THEN 0 ELSE
+                    (SELECT count(*) FROM tools WHERE entry_id = entries.id AND name <> 'search_past_chats')
+                END AS replayable_tools
             FROM entries WHERE thread_id = ? AND sequence > ? ORDER BY sequence DESC LIMIT ?
             """, [.id(thread), .integer(covered), .integer(Int64(Self.contextTurns * 2))])
         var cutoff = nextSequence - 1
@@ -455,7 +504,7 @@ actor ProjectRepository {
             let reply = rows[pair]
             let user = rows[pair + 1]
             let complete = try reply.number("status") == 1
-            let count = try reply.number("tool_count")
+            let count = try reply.number("replayable_tools")
             let replyBytes = complete ? try reply.number("body_bytes") : 0
             let bytes = try Int(replyBytes + user.number("body_bytes"))
             guard bytes + 128 <= remaining else {
@@ -473,7 +522,8 @@ actor ProjectRepository {
                 let native = meta?.provider == model.provider && meta?.modelID == model.modelID && model.provider != .gemini
                 let toolRows = try db().query("""
                     SELECT call_id, name, summary, length(CAST(arguments AS BLOB)) AS args_bytes,
-                    length(CAST(result AS BLOB)) AS result_bytes FROM tools WHERE entry_id = ? ORDER BY position LIMIT 64
+                    length(CAST(result AS BLOB)) AS result_bytes FROM tools
+                    WHERE entry_id = ? AND name <> 'search_past_chats' ORDER BY position LIMIT 64
                     """, [.id(replyID)])
                 let payloadBytes = toolRows.reduce(0) { $0 + Int(($1["args_bytes"]?.integer ?? 0) + ($1["result_bytes"]?.integer ?? 0)) + 128 }
                 guard toolRows.count == Int(count), bytes + payloadBytes + 128 <= remaining else {

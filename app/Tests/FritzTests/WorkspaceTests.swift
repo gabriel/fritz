@@ -43,6 +43,39 @@ import FritzUpdates
         XCTAssertEqual(remaining.rows.map(\.id), [second])
     }
 
+    func testPastChatSearchFindsLongMessagesAndRespectsProjectAndDeletion() async throws {
+        let root = try directory()
+        let otherFolder = try directory()
+        let repository = ProjectRepository(directory: root)
+        let source = try await repository.createProject(name: "Allowed", directory: root, defaultDirectory: root)
+        let other = try await repository.createProject(name: "Other", directory: otherFolder, defaultDirectory: otherFolder)
+        let current = try await repository.createThread(in: source.project.id)
+        let archived = try await repository.createThread(in: source.project.id)
+        let model = ChatModelOption(connection: ProviderConnection(name: "Fixture", provider: .openAICompatible, modelID: "fixture"))
+
+        for selection in [source, other, current, archived] {
+            let turn = UUID()
+            _ = try await repository.beginTurn(thread: selection.thread.id, turn: turn,
+                                               prompt: "Earlier plans", preferences: .init(), model: model,
+                                               projectPath: selection.project.directory)
+            try await repository.checkpoint(turn: turn, text: String(repeating: "filler ", count: 1000) + "The plan is Cedar.",
+                                            terminal: TurnMetadata(complete: true, provider: .openAICompatible, modelID: model.modelID))
+        }
+        try await repository.archive(archived.thread.id, archived: true)
+        let reopened = ProjectRepository(directory: root)
+        let matches = try await reopened.searchPastChats("PLAN IS CEDAR", from: current.thread.id)
+        XCTAssertEqual(matches.map(\.threadID), [source.thread.id])
+        XCTAssertTrue(matches.first?.excerpt.contains("The plan is Cedar.") == true)
+        let canOpen = try await reopened.canOpenPastChat(source.thread.id, from: current.thread.id)
+        XCTAssertTrue(canOpen)
+
+        try await reopened.delete(source.thread.id)
+        let remaining = try await reopened.searchPastChats("Cedar", from: current.thread.id)
+        let canOpenDeleted = try await reopened.canOpenPastChat(source.thread.id, from: current.thread.id)
+        XCTAssertTrue(remaining.isEmpty)
+        XCTAssertFalse(canOpenDeleted)
+    }
+
     func testNewChatsKeepInstructionsFromTheirCreationAfterReopening() async throws {
         let root = try directory()
         let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: root)

@@ -301,7 +301,10 @@ private struct FritzWorkspaceView: View {
                                             contentTrailingInset: state.isBrowserPresented ? 0 : trailingInset,
                                             isProjectFolderAvailable: state.workspace.isAvailable(project),
                                             isArchived: thread.isArchived,
-                                            browserTabs: browserTabs)
+                                            browserTabs: browserTabs,
+                                            openPastChat: { source in
+                                                Task { await state.workspace.openPastChat(source, from: thread.id) }
+                                            })
                         .id(thread.id)
                     Group {
                         if #available(macOS 26.0, *) {

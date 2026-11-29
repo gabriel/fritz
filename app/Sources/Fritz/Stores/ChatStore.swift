@@ -237,7 +237,7 @@ private struct CompactionReceipt: Decodable {
         localChat.stop(residentModel.status.id)
     }
 
-    func send(resolveMentions: ((ChatMentionDraft) -> BrowserToolScope)? = nil) {
+    func send(resolveMentions: ((ChatMentionDraft) -> BrowserToolScope)? = nil, recallPastChats: Bool = false) {
         guard canSend, let model = selectedModel, let connectionID = model.connectionID else { return }
         error = nil
         responseTokens = nil
@@ -314,6 +314,7 @@ private struct CompactionReceipt: Decodable {
                     ]
                     if let projectPath { params["projectPath"] = projectPath }
                     if let browserScope, !browserScope.tabs.isEmpty { params["browserTabs"] = browserScope.descriptors }
+                    if recallPastChats { params["recallPastChats"] = true }
                     if let instructions { params["instructions"] = instructions }
                     if model.capabilities.supportsReasoningEffort { params["effort"] = effort.rawValue }
                     if model.capabilities.supportsSpeed { params["speed"] = speed.rawValue }
@@ -326,13 +327,18 @@ private struct CompactionReceipt: Decodable {
                         let event = try JSONDecoder().decode(AgentEvent.self, from: data)
                         if event.type == "host_tool_call", let callID = event.toolCallId {
                             let task = Task {
-                                let result = await browserScope?.execute(event)
-                                    ?? ["error": "Mention a live browser tab to use browser tools."]
+                                let result: [String: Any]
+                                if event.name == "search_past_chats" {
+                                    result = await searchPastChats(event, allowed: recallPastChats)
+                                } else {
+                                    result = await browserScope?.execute(event)
+                                        ?? ["error": "Mention a live browser tab to use browser tools."]
+                                }
                                 try Task.checkCancellation()
                                 try agent.replyToHostTool(requestID: turn.uuidString, callID: callID, result: result)
                             }
-                            browserToolTask = task
-                            defer { browserToolTask = nil }
+                            hostToolTask = task
+                            defer { hostToolTask = nil }
                             try await task.value
                         } else if event.type == "context_compacted", let contextKey, let summary = event.summary {
                             let receipt = try JSONDecoder().decode(CompactionReceipt.self, from: data)
@@ -398,7 +404,22 @@ private struct CompactionReceipt: Decodable {
         }
     }
 
-    @ObservationIgnored private var browserToolTask: Task<Void, Error>?
+    private func searchPastChats(_ event: AgentEvent, allowed: Bool) async -> [String: Any] {
+        guard allowed else { return ["error": "Past-chat search is disabled for this message."] }
+        struct Arguments: Decodable { let query: String }
+        guard let details = event.details,
+              let arguments = try? JSONDecoder().decode(Arguments.self, from: Data(details.utf8)) else {
+            return ["error": "Supply a search word or phrase."]
+        }
+        do {
+            let matches = try await repository.searchPastChats(arguments.query, from: threadID)
+            return ["matches": matches.map { ["title": $0.title, "excerpt": $0.excerpt, "sourceURL": $0.sourceURL] }]
+        } catch {
+            return ["error": error.localizedDescription]
+        }
+    }
+
+    @ObservationIgnored private var hostToolTask: Task<Void, Error>?
 
     func stopByUser() { stop(reason: .user) }
     func stop() { stop(reason: .automatic) }
@@ -406,7 +427,7 @@ private struct CompactionReceipt: Decodable {
     private func stop(reason: StopReason) {
         guard let requestID, stopReason == nil else { return }
         stopReason = reason
-        browserToolTask?.cancel()
+        hostToolTask?.cancel()
         responseModel?.cancelWait(requestID)
         agent.cancel(requestID.uuidString)
     }
