@@ -83,7 +83,8 @@ struct ChatView: View {
             .frame(maxWidth: ChatVisualStyle.contentMaxWidth)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { composerHeight = $0 }
             .padding(.horizontal, 6)
-            .padding(.trailing, contentTrailingInset)
+            // Keep the composer clear of the scrollbar when the inspector narrows the chat.
+            .padding(.trailing, max(contentTrailingInset, 8))
             .padding(.top, 12)
             .padding(.bottom, 6)
         }
