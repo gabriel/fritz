@@ -111,7 +111,7 @@ async fn read_control(
     relay: &harness::ToolRelay,
 ) -> Result<()> {
     if !host_tools {
-        input.read(&mut [0]).await?;
+        let _ = input.read(&mut [0]).await?;
         return Ok(());
     }
     while let Some(line) = harness_client::read_line(input, 131_072).await? {
