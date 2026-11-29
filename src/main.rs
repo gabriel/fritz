@@ -172,12 +172,6 @@ async fn dispatch(
         "health" => Ok(
             json!({"name":"fritz","version":env!("CARGO_PKG_VERSION"),"protocolVersion":2,"harness":"fritz-harness"}),
         ),
-        "chat.startLocal" => {
-            sessions
-                .start(&request.id, serde_json::from_value(params.clone())?, emit)
-                .await?;
-            Ok(json!({}))
-        }
         "chat" => {
             let options = serde_json::from_value(params.clone())?;
             let chat = serde_json::from_value(params.clone())?;
@@ -238,6 +232,12 @@ async fn dispatch(
     }
 }
 
+struct AgentJob {
+    task: tokio::task::JoinHandle<()>,
+    is_local: bool,
+    stop_local: Option<tokio::sync::oneshot::Sender<()>>,
+}
+
 async fn agent() -> Result<()> {
     let (sender, mut receiver) = tokio::sync::mpsc::unbounded_channel::<Value>();
     let writer = tokio::spawn(async move {
@@ -252,9 +252,9 @@ async fn agent() -> Result<()> {
     });
     let mut input = BufReader::new(tokio::io::stdin());
     let sessions = Arc::new(harness_client::LocalSessions::default());
-    let mut jobs: HashMap<String, tokio::task::JoinHandle<()>> = HashMap::new();
+    let mut jobs: HashMap<String, AgentJob> = HashMap::new();
     while let Some(line) = harness_client::read_line(&mut input, 3_000_000).await? {
-        jobs.retain(|_, job| !job.is_finished());
+        jobs.retain(|_, job| !job.task.is_finished());
         if line.len() > 3_000_000 {
             let _ = sender.send(json!({"id":"","type":"error","message":"Request too large."}));
             continue;
@@ -275,11 +275,17 @@ async fn agent() -> Result<()> {
         }
         if request.method == "cancel" {
             if let Some(target) = request.params["requestId"].as_str()
-                && let Some(job) = jobs.remove(target)
+                && let Some(job) = jobs.get_mut(target)
             {
-                job.abort();
-                let _ = job.await;
-                let _ = sender.send(json!({"id":target,"type":"cancelled"}));
+                if let Some(stop) = job.stop_local.take() {
+                    // The start request stays active until the child exits.
+                    let _ = stop.send(());
+                } else if !job.is_local {
+                    let job = jobs.remove(target).unwrap();
+                    job.task.abort();
+                    let _ = job.task.await;
+                    let _ = sender.send(json!({"id":target,"type":"cancelled"}));
+                }
             }
             let _ = sender.send(json!({"id":request.id,"type":"result","result":{}}));
             continue;
@@ -291,24 +297,48 @@ async fn agent() -> Result<()> {
             let _ = tx.send(envelope(&request.id, result));
         } else {
             let sessions = sessions.clone();
-            jobs.insert(
-                request.id.clone(),
-                tokio::spawn(async move {
-                    let result = dispatch(&request, &sessions, |mut event| {
-                        event["id"] = json!(request.id);
-                        let _ = tx.send(event);
-                    })
+            let id = request.id.clone();
+            let is_local = request.method == "chat.startLocal";
+            let (stop_local, stopped) = is_local.then(tokio::sync::oneshot::channel).unzip();
+            let task = tokio::spawn(async move {
+                let emit = |mut event: Value| {
+                    event["id"] = json!(request.id);
+                    let _ = tx.send(event);
+                };
+                let response = if let Some(stop) = stopped {
+                    let outcome = async {
+                        let start = serde_json::from_value(request.params)?;
+                        sessions.start(&request.id, start, stop, emit).await
+                    }
                     .await;
-                    let _ = tx.send(envelope(&request.id, result));
-                }),
+                    match outcome {
+                        Ok(true) => json!({"id":request.id,"type":"cancelled"}),
+                        outcome => envelope(&request.id, outcome.map(|_| json!({}))),
+                    }
+                } else {
+                    envelope(&request.id, dispatch(&request, &sessions, emit).await)
+                };
+                let _ = tx.send(response);
+            });
+            jobs.insert(
+                id,
+                AgentJob {
+                    task,
+                    is_local,
+                    stop_local,
+                },
             );
         }
     }
-    for job in jobs.values() {
-        job.abort();
+    for job in jobs.values_mut() {
+        if let Some(stop) = job.stop_local.take() {
+            let _ = stop.send(());
+        } else if !job.is_local {
+            job.task.abort();
+        }
     }
     for (_, job) in jobs {
-        let _ = job.await;
+        let _ = job.task.await;
     }
     drop(sender);
     writer.await??;

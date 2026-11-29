@@ -26,12 +26,14 @@ The app launches the bundled `fritz --agent`. Each stdin line is a JSON request 
 | `decisions.evaluate` | `connectionId` and `request` (`state`, `model`, `questions`); or explicit `backend`, `apiKey`, and `request` for host integrations | One typed decision result from the separate harness |
 | `cancel` | `requestId` | Cancels request and returns empty result |
 
-The Mac app starts each local chat explicitly. After the `chat.startLocal` activity
+The Mac app starts local chat on Send or manual startup. After the `chat.startLocal` activity
 with `contextTokens` and `kvCacheBytes`, send turns with that request ID in
 `localSessionId`. The agent retains one child and its loaded context for sequential
 turns, with thread history and project permissions supplied separately per turn.
 Cancellation of the start request or an active turn closes the child input and
-unloads the model. Changing model or leaving an idle chat also releases the
+unloads the model. The start request terminates after the child exits, so the
+app can wait for the allocation to be released before loading another local
+language model. Changing model or leaving an idle chat also releases the
 allocation. Standalone CLI and existing one-shot private clients use `chat` without
 a session ID.
 
@@ -144,8 +146,8 @@ download, and discards partials that fail integrity verification.
 The `fritz` provider has no endpoint or API key. `models.list` returns its
 present model files. Listing, saving a connection, and chatting never
 implicitly download weights. Local chat streams `delta` and `usage` events
-through the same pipes as remote providers. Each request loads weights in its
-own harness process; closing its pipe cancels the run. The native chat
+through the same pipes as remote providers. The app’s session retains weights
+in a chat harness process across turns. Closing its pipe cancels the run. The native chat
 harness uses the context allocation policy above. The local reply ceiling
 is 2,048 tokens per turn. The separate Ollama-compatible local service
 retains its existing 8,192-token ceiling.
@@ -171,8 +173,9 @@ unloads that model, leaving the API running. Stdout emits
 `{ "type": "model", "modelId": ID, "status": "starting" | "running" | "stopped" | "failed", "error"?: MESSAGE }`.
 Inference requests for unloaded models receive HTTP 503. The
 service reports Running only after the native loader succeeds. Failed loads
-return a model error and leave the API available. Managed listeners can retain
-multiple models; inference remains serialized.
+return a model error and leave the API available. The Mac app waits for the
+previous model to unload before starting another in chat or in its managed
+listener. Inference requests to the listener remain serialized.
 
 The managed service can also open a separate remote model listener on
 `127.0.0.1:11436`. The Mac app sends `enableRemote` with a fresh 32-byte

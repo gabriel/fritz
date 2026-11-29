@@ -115,6 +115,8 @@ the access key in the iPhone provider.
    family name to see matching models directly. Use **Expand All** or **Collapse All**
    in the toolbar’s model family menu to act on all families shown. **Use Model**
    in a local setup sheet selects the model in the open conversation’s composer.
+   Sending a message starts an installed local model if needed. Fritz unloads the
+   active local language model when you change the chat’s model selection.
    API services such as Ollama belong to Remote Models, including when hosted on this Mac.
    Remote Models shows providers with a comma-separated model summary, recent
    selections first. Use the filter menu in either window to show LLMs or

@@ -161,10 +161,12 @@ the following surfaces, include these behaviors:
   Model. Verify the original conversation’s picker and saved selection update
   while the other conversation keeps its selection. Check blank/populated lists
   and model process controls (manual startup, weight load/unload, installed path
-  and Finder reveal, PID, address, multi-model memory warnings, HTTP 503 while
-  unloaded, errors, and quit cleanup), an empty Local API listener at app launch,
-  Service status, and
-  reopening a previously selected page (including General when a saved page no
+  and Finder reveal, PID, address, HTTP 503 while unloaded, errors, and quit
+  cleanup). Send a draft with the selected local model stopped and verify it
+  sends once after startup. Stop during startup and check draft retention.
+  Switch models and check that the old allocation is released before the new
+  one loads. Check handoffs between chat and the Local API, an empty Local API
+  listener at app launch, Service status, and reopening a previously selected page (including General when a saved page no
   longer exists). Omit settings pages that have no controls or status to show.
 - **Providers:** combined LLM and decision provider list, add/edit/cancel, field
   labels, discovery and refresh, default/manual model choices, validation, and

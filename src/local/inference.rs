@@ -135,8 +135,13 @@ impl Engine {
     }
 
     pub async fn unload(self) {
-        // The model is owned by this harness process. Its streams are dropped
-        // before this engine, so releasing it also releases its Metal weights.
+        // A cancelled inference stream can leave its blocking worker unwinding.
+        // Wait for that worker's last reference before reporting the model unloaded.
+        if let Some(model) = self.model.get() {
+            while Arc::strong_count(model) > 1 {
+                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+            }
+        }
         drop(self);
     }
 }

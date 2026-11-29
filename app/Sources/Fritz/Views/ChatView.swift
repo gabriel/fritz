@@ -7,7 +7,6 @@ struct ChatView: View {
     @Bindable var store: ChatStore
     let providers: ProviderStore
     let localModels: LocalModelRuntimeStore
-    let localChatStatuses: [LocalModelStatus]
     let openModels: (ModelsLocation) -> Void
     let headerFrame: CGRect
     let contentTrailingInset: CGFloat
@@ -323,11 +322,7 @@ struct ChatView: View {
             else if store.isResponding { store.stopByUser() }
             else { store.stopLocalModel() }
         case .stopped, .failed:
-            if localChatStatuses.contains(where: { $0.id == model.modelID }) {
-                store.error = "Stop \(model.displayName) in the other chat before starting it here."
-            } else {
-                store.startLocalModel()
-            }
+            store.startLocalModel()
         case .stopping:
             break
         }
