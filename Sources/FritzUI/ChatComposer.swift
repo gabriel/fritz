@@ -248,9 +248,13 @@ public struct ChatComposer<Models: View>: View {
                                                 Text(item.detail).font(.caption).foregroundStyle(.secondary)
                                             }
                                         }
-                                        .layoutPriority(1)
                                         Spacer(minLength: 4)
-                                        Text(item.id.source).font(.caption).foregroundStyle(.secondary)
+                                        Text(item.id.source)
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                            .frame(maxWidth: 90, alignment: .trailing)
+                                            .fixedSize(horizontal: true, vertical: false)
+                                            .layoutPriority(1)
                                     }
                                     .lineLimit(1)
                                     .padding(.horizontal, 10)
@@ -388,19 +392,8 @@ private final class MentionCapsuleBackground: NSView {
             guard editor.string == draft.text else { return }
             let origin = editor.textContainerOrigin
             NSBezierPath(rect: convert(editor.visibleRect, from: editor).intersection(bounds)).addClip()
-            if let layout = editor.textLayoutManager, let content = layout.textContentManager {
-                for reference in draft.references {
-                    let range = reference.range
-                    guard Range(range, in: draft.text) != nil,
-                          let start = content.location(content.documentRange.location, offsetBy: range.location),
-                          let end = content.location(start, offsetBy: range.length),
-                          let textRange = NSTextRange(location: start, end: end) else { continue }
-                    layout.enumerateTextSegments(in: textRange, type: .standard, options: [.rangeNotRequired]) {
-                        _, rect, _, _ in
-                        self.fillCapsule(self.convert(rect.offsetBy(dx: origin.x, dy: origin.y), from: editor))
-                        return true
-                    }
-                }
+            if let layout = editor.textLayoutManager {
+                drawCapsules(draft, layout: layout, source: editor, origin: origin)
             } else if let layout = editor.layoutManager, let container = editor.textContainer {
                 drawCapsules(draft, layout: layout, container: container, source: editor, origin: origin)
             }
@@ -408,14 +401,32 @@ private final class MentionCapsuleBackground: NSView {
             // When unfocused, NSTextField removes its editor and draws the attributed value itself.
             let fieldRect = field.cell?.drawingRect(forBounds: field.bounds) ?? field.bounds
             let drawingRect = convert(fieldRect, from: field)
-            let storage = NSTextStorage(attributedString: field.attributedStringValue)
-            let layout = NSLayoutManager()
+            let content = NSTextContentStorage()
+            content.attributedString = field.attributedStringValue
+            let layout = NSTextLayoutManager()
             let container = NSTextContainer(size: NSSize(width: drawingRect.width, height: .greatestFiniteMagnitude))
             container.lineFragmentPadding = max(0, Self.horizontalOutset - drawingRect.minX)
-            layout.addTextContainer(container)
-            storage.addLayoutManager(layout)
-            withExtendedLifetime(storage) {
-                drawCapsules(draft, layout: layout, container: container, source: self, origin: drawingRect.origin)
+            layout.textContainer = container
+            content.addTextLayoutManager(layout)
+            layout.ensureLayout(for: content.documentRange)
+            withExtendedLifetime(content) {
+                drawCapsules(draft, layout: layout, source: self, origin: drawingRect.origin)
+            }
+        }
+    }
+
+    private func drawCapsules(_ draft: ChatMentionDraft, layout: NSTextLayoutManager, source: NSView, origin: NSPoint) {
+        guard let content = layout.textContentManager else { return }
+        for reference in draft.references {
+            let range = reference.range
+            guard Range(range, in: draft.text) != nil,
+                  let start = content.location(content.documentRange.location, offsetBy: range.location),
+                  let end = content.location(start, offsetBy: range.length),
+                  let textRange = NSTextRange(location: start, end: end) else { continue }
+            layout.enumerateTextSegments(in: textRange, type: .standard, options: [.rangeNotRequired]) {
+                _, rect, _, _ in
+                self.fillCapsule(self.convert(rect.offsetBy(dx: origin.x, dy: origin.y), from: source))
+                return true
             }
         }
     }
