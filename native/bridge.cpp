@@ -16,7 +16,6 @@
 
 using json = common_json;
 using Cancel = bool (*)(void *);
-using Emit = bool (*)(void *, const char *);
 using ReportLoadProgress = void (*)(float, void *);
 static void require(bool value, const char * message) {
     if (!value) throw std::runtime_error(message);
@@ -54,7 +53,6 @@ static bool abort_decode(void * data) { return static_cast<Control *>(data)->sto
 struct Model {
     std::unique_ptr<llama_model, decltype(&llama_model_free)> weights{nullptr, llama_model_free};
     std::unique_ptr<llama_context, decltype(&llama_free)> context{nullptr, llama_free};
-    common_chat_templates_ptr templates;
     int capacity;
     size_t kv_cache_bytes;
     void decode(std::vector<llama_token> & tokens, Control & control) {
@@ -254,7 +252,6 @@ extern "C" Model * fl_model_load(const char * path, int context, int minimum_con
         if (chat) {
             const auto * tmpl = llama_model_chat_template(result->weights.get(), nullptr);
             require(tmpl && *tmpl, "The local GGUF has no chat template");
-            result->templates = common_chat_templates_init(result->weights.get(), "");
         }
         return result.release();
     } catch (const std::exception & e) {
@@ -283,95 +280,5 @@ extern "C" char * fl_logits(Model * model, const unsigned * ids, size_t n, unsig
         require(scores, "Bosun returned no final-position logits");
         std::vector<float> result(scores+first,scores+first+count);
         return copy(json({{"logits",result}}).dump());
-    } catch (const std::exception & e) { return copy(json({{"error",e.what()}}).dump()); }
-}
-extern "C" char * fl_chat(Model * model, const char * input, Cancel cancel, void * cancel_data,
-                          Emit emit, void * emit_data) {
-    try {
-        Control control{cancel,cancel_data};
-        model->reset(control);
-        CallbackScope scope{*model};
-        const auto request = json::parse(input);
-        common_chat_templates_inputs inputs;
-        inputs.messages = common_chat_msgs_parse_oaicompat(request.at("messages"));
-        inputs.enable_thinking = !request.value("disable_thinking",false);
-        inputs.reasoning_format = COMMON_REASONING_FORMAT_DEEPSEEK;
-        inputs.parallel_tool_calls = true;
-        if (request.contains("tools")) inputs.tools = common_chat_tools_parse_oaicompat(request["tools"]);
-        if (request.value("json_format",false)) inputs.json_schema = "{}";
-        const auto * vocab = llama_model_get_vocab(model->weights.get());
-        common_chat_session session(model->templates.get(),vocab,inputs);
-        auto tokens = common_tokenize(model->context.get(),session.prompt().str(),true,true);
-        const auto prompt_tokens = tokens.size();
-        const int limit = request.at("limit").get<int>();
-        require(limit>0 && limit<=32768, "Invalid local output limit");
-        const auto capacity = std::min(size_t(model->capacity), request.value("context_limit", size_t(model->capacity)));
-        require(prompt_tokens>0 && prompt_tokens+size_t(limit)<=capacity,
-                "The local conversation and requested output exceed the model context. Compact the conversation or reduce output size.");
-        common_params_sampling sampling;
-        sampling.temp = 0;
-        session.apply_sampling(sampling);
-        auto sampler = std::unique_ptr<common_sampler,decltype(&common_sampler_free)>(
-            common_sampler_init(model->weights.get(),sampling), common_sampler_free);
-        require(bool(sampler), "Could not initialize local sampling");
-        model->decode(tokens,control);
-        common_chat_input pending;
-        std::string sent;
-        auto publish = [&](const common_chat_msg & message) {
-            require(message.content.compare(0,sent.size(),sent)==0,
-                    "The local chat parser revised already streamed content");
-            if (message.content.size()>sent.size()) {
-                auto delta = json({{"type","delta"},{"text",message.content.substr(sent.size())}}).dump();
-                require(emit(emit_data,delta.c_str()), "Local inference cancelled");
-                sent = message.content;
-            }
-        };
-        bool complete = false;
-        int generated = 0;
-        for (; generated<limit;) {
-            control.check();
-            auto token = common_sampler_sample(sampler.get(),model->context.get(),-1);
-            common_sampler_accept(sampler.get(),token,true);
-            if (llama_vocab_is_eog(vocab,token)) { complete=true; break; }
-            ++generated;
-            pending.append(common_token_to_piece(model->context.get(),token,true),token);
-            size_t safe = pending.text.size();
-            for (const auto & stop : session.additional_stops()) {
-                auto found = pending.text.find(stop);
-                if (found!=std::string::npos) { safe=std::min(safe,found); complete=true; }
-                if (!complete) {
-                    for (size_t n=1;n<stop.size() && n<=pending.text.size();++n) {
-                        if (pending.text.compare(pending.text.size()-n,n,stop,0,n)==0)
-                            safe=std::min(safe,pending.text.size()-n);
-                    }
-                }
-            }
-            // Hold incomplete UTF-8 and possible stop delimiters across tokens.
-            size_t valid=0;
-            while (valid<safe) {
-                auto cp=common_parse_utf8_codepoint(std::string_view(pending.text).substr(0,safe),valid);
-                require(cp.status!=utf8_parse_result::INVALID,"Local model produced invalid UTF-8");
-                if (cp.status==utf8_parse_result::INCOMPLETE) break;
-                valid+=cp.bytes_consumed;
-            }
-            if (valid) {
-                publish(session.feed(pending.substr(0,valid)));
-                pending=pending.substr(valid);
-            }
-            if (complete) { pending={}; break; }
-            if (generated<limit) {
-                std::vector<llama_token> next{token};
-                model->decode(next,control);
-            }
-        }
-        auto final = complete ? session.finish(pending) : session.msg();
-        // Length-limited output is never promoted into an executable tool call.
-        if (complete) publish(final);
-        auto result=final.to_json_oaicompat();
-        if (!complete) result.erase("tool_calls");
-        result["input_tokens"]=prompt_tokens;
-        result["output_tokens"]=generated;
-        result["truncated"]=!complete;
-        return copy(result.dump());
     } catch (const std::exception & e) { return copy(json({{"error",e.what()}}).dump()); }
 }

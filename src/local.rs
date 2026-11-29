@@ -1,6 +1,7 @@
 //! Fritz's built-in provider. Pinned weights are installed explicitly and used offline.
 const LEGACY_CHAT_CONTEXT_TOKENS: u32 = 8192;
 
+mod bundled_ollama;
 pub mod inference;
 pub mod models;
 pub(crate) mod native;
@@ -19,14 +20,14 @@ pub(crate) async fn start_model_in(
     model_id: &str,
     store: &models::ModelStore,
     progress: impl FnMut(f32),
-) -> Result<usize> {
+) -> Result<Option<usize>> {
     let mut engines = API_ENGINES.lock().await;
     let engines = engines.get_or_insert_with(HashMap::new);
     if let Some(engine) = engines.get(model_id) {
-        return Ok(engine.model_with_progress(progress).await?.kv_cache_bytes);
+        return Ok(engine.model_with_progress(progress).await?.allocated_bytes);
     }
     let engine = inference::Engine::installed_in(store, model_id).await?;
-    let bytes = engine.model_with_progress(progress).await?.kv_cache_bytes;
+    let bytes = engine.model_with_progress(progress).await?.allocated_bytes;
     engines.insert(model_id.to_owned(), engine);
     Ok(bytes)
 }
@@ -95,16 +96,17 @@ fn literal_tools(mut request: Vec<Value>, text: &str, calls: Vec<NativeCall>) ->
         .map(|call| {
             json!({
                 "id":call.id,"type":"function",
-                "function":{"name":call.name,"arguments":literal_text(&call.arguments)}
+                "function":{"name":call.name,"arguments":serde_json::from_str::<Value>(&literal_text(&call.arguments))
+                    .expect("validated tool arguments")}
             })
         })
         .collect();
     request.push(json!({"role":"assistant","content":literal_text(text),"tool_calls":calls}));
     request
 }
-fn literal_result(mut request: Vec<Value>, result: &Value, id: &str) -> Vec<Value> {
+fn literal_result(mut request: Vec<Value>, result: &Value, id: &str, name: &str) -> Vec<Value> {
     request
-        .push(json!({"role":"tool","content":literal_text(&result.to_string()),"tool_call_id":id}));
+        .push(json!({"role":"tool","content":literal_text(&result.to_string()),"tool_call_id":id,"tool_name":name}));
     request
 }
 
@@ -129,7 +131,7 @@ fn literal_history(
             .collect();
         history = literal_tools(history, "", calls);
         for (call, result) in exchanges {
-            history = literal_result(history, &result.value, &call.id);
+            history = literal_result(history, &result.value, &call.id, &call.name);
         }
     }
     if message.tools.is_empty() || !message.content.is_empty() {
@@ -205,9 +207,9 @@ impl Session {
     pub(crate) async fn context_allocation(
         &self,
         progress: impl FnMut(f32),
-    ) -> Result<(usize, usize)> {
+    ) -> Result<(usize, Option<usize>)> {
         let model = self.engine.model_with_progress(progress).await?;
-        Ok((model.context_size, model.kv_cache_bytes))
+        Ok((model.context_size, model.allocated_bytes))
     }
 
     pub(crate) fn compact_prefix(&mut self, cut: usize, summary: &str) -> Result<()> {
@@ -282,7 +284,7 @@ impl Session {
                 Record::Tools(text, calls, results) => {
                     messages = literal_tools(messages, text, calls.clone());
                     for (call, result) in results {
-                        messages = literal_result(messages, &result.value, &call.id);
+                        messages = literal_result(messages, &result.value, &call.id, &call.name);
                     }
                 }
             }
@@ -436,7 +438,8 @@ impl Session {
             std::mem::take(&mut self.pending),
         );
         for (call, result) in results {
-            self.messages = literal_result(self.messages.clone(), &result.value, &call.id);
+            self.messages =
+                literal_result(self.messages.clone(), &result.value, &call.id, &call.name);
         }
         Ok(())
     }
@@ -599,7 +602,7 @@ mod transcript_tests {
             arguments: serde_json::to_string(&json!({"quoted":text})).unwrap(),
         }];
         request = literal_tools(request, text, calls);
-        request = literal_result(request, &json!({"quoted":text}), "paired-call");
+        request = literal_result(request, &json!({"quoted":text}), "paired-call", "inspect");
         let native = &request;
         let role = |index: usize| native[index]["role"].as_str();
         assert_eq!(role(0), Some("system"));

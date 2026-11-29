@@ -66,6 +66,7 @@ if [[ -n "$feed_url" || -n "$public_key" ]]; then
   fi
 fi
 
+source scripts/ollama-build.sh
 source scripts/compiler-cache.sh
 configure_compiler_cache
 mkdir -p dist
@@ -75,7 +76,7 @@ reuse_settings=("configuration=$configuration" "name=$app_name" "bundle=$bundle_
   "version=$FRITZ_VERSION" "build_number=$FRITZ_BUILD_NUMBER" "identity=$signing_identity"
   "feed=$feed_url" "public_key=$public_key" "data=${data_directory:-}"
   "models=${models_directory:-}" "keychain=${keychain_service:-}"
-  "browser=$browser_engine")
+  "browser=$browser_engine" "ollama=$ollama_version/$ollama_sha256")
 local_build_settings=()
 if [[ "${FRITZ_DISTRIBUTION:-0}" != 1 ]]; then
   local_build_settings=(ONLY_ACTIVE_ARCH=YES)
@@ -175,6 +176,7 @@ if [[ "$signing_identity" != - ]]; then sign_options+=(--options runtime); fi
 if [[ "$browser_engine" == chromium ]]; then
   stage_chromium "$app_bundle" "$app_name" "$bundle_id" "${sign_options[@]}"
 fi
+stage_ollama "$app_bundle/Contents/Resources/Ollama" "${sign_options[@]}"
 sparkle="$app_bundle/Contents/Frameworks/Sparkle.framework"
 test -d "$sparkle" || { echo "error: Sparkle.framework was not embedded" >&2; exit 1; }
 codesign --force --deep "${sign_options[@]}" "$sparkle"

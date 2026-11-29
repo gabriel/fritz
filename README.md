@@ -9,10 +9,9 @@ A native macOS personal assistant with persistent conversations and a choice of 
 
 
 In **Settings → Harness**, chat context uses the selected model's limits by
-default. For local chat, Automatic leaves at least 4 GiB or a quarter of Metal’s
-recommended working set, whichever is larger, when sizing the context window
-up to the model's limit. Inkling 2 Mini starts at up to 16,384 tokens in Automatic
-mode. Fritz continues local chat through warning-level memory pressure and
+default. For local chat, Automatic uses the catalog's startup target and
+reports the context allocated by bundled Ollama. Inkling 2 Mini starts with a
+target of 16,384 tokens in Automatic mode. Fritz continues local chat through warning-level memory pressure and
 stops on critical pressure or rapid swap growth. In **Local Models**, open
 **Set Up Model** and enable **8-bit Chat KV Cache** for that model to use an 8-bit
 attention cache on its next chat startup. The catalog's **KV Cache** column shows the
@@ -26,10 +25,11 @@ Automatic target and the model maximum, such as `16k/1M` for Inkling 2 Mini.
 
 **Local Models** includes the Ollama Local library and its capability tags,
 including Vision, Tools, and Thinking. Double-click an Ollama Library listing
-to open its source page. Fritz can download Inkling 2 Mini IQ4_NL and
-Qwen3 0.6B directly from Ollama for native chat.
+to see its details and download a chat model for bundled Ollama. Select
+**Import GGUF…** in the Local Models toolbar to register an existing file.
+For split GGUFs, select one shard with all the original shards in the same folder.
 
-In **Local Models**, choose **Import from Hugging Face**, paste a public model
+In the **Local Models** toolbar, choose **Import from Hugging Face…**, paste a public model
 repository URL or `owner/model`, and choose a single-file GGUF chat model.
 Fritz downloads it to Model Storage, verifies the publisher's checksum, and
 adds it to Local Models and the chat picker. Closing the sheet leaves the
@@ -123,7 +123,7 @@ the access key in the iPhone provider.
    family name to see matching models directly. Use **Expand All** or **Collapse All**
    in the toolbar’s model family menu to act on all families shown. **Use Model**
    in a local setup sheet selects the model in the open conversation’s composer.
-   API services such as Ollama belong to Remote Models, including when hosted on this Mac.
+   User-configured API services belong to Remote Models, including a separate Ollama server hosted on this Mac.
    Remote Models shows providers with a comma-separated model summary, recent
    selections first. Use the filter menu in either window to show LLMs or
    decision models. Local Models also filters by download status, benchmark score,
@@ -138,8 +138,9 @@ Model management is outside Settings. Conversations retain their own
 transcripts, drafts, selected models, and model settings across launches.
 
 Chat supports OpenAI, Anthropic, Google Gemini, OpenRouter, Ollama, and
-OpenAI-compatible services. Native local models run through llama.cpp with
-Metal acceleration, without an Ollama installation or API key. Each conversation
+OpenAI-compatible services. Fritz runs local chat with its own bundled Ollama
+helper, including imported GGUFs. Existing local chat models are registered
+from the installed files on first use with the same saved selections. Each conversation
 uses Rig's agent runtime inside a separate bundled `fritz-harness` process.
 Decision models provide separately invoked typed judgments and are not chat models.
 

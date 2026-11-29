@@ -292,7 +292,7 @@ fn database() -> Result<crate::state::rusqlite::Connection> {
     Ok(crate::config::model_locations::database(&crate::config::data_dir())?.into_connection())
 }
 
-fn save(pin: &Manifest, directory: &Path) -> Result<()> {
+pub(super) fn save(pin: &Manifest, directory: &Path) -> Result<()> {
     let directory = directory.canonicalize()?;
     let directory = directory
         .to_str()
@@ -300,7 +300,7 @@ fn save(pin: &Manifest, directory: &Path) -> Result<()> {
     let mut database = database()?;
     let transaction = database.transaction()?;
     transaction.execute(
-        "INSERT INTO imported_local_models VALUES (?1, ?2) ON CONFLICT(id) DO NOTHING",
+        "INSERT INTO imported_local_models VALUES (?1, ?2) ON CONFLICT(id) DO UPDATE SET manifest = excluded.manifest",
         params![pin.id, serde_json::to_string(pin)?],
     )?;
     transaction.execute(
@@ -331,10 +331,17 @@ pub(super) fn manifest(id: &str) -> Result<Manifest> {
 }
 
 pub(super) fn descriptor(pin: &Manifest) -> Value {
+    let license_url = if let Some(tag) = pin.managed_ollama_tag() {
+        format!("https://ollama.com/library/{tag}")
+    } else if pin.is_file_import() {
+        "https://docs.ollama.com/import".to_owned()
+    } else {
+        format!("{HUB}/{}", pin.repository)
+    };
     json!({
         "id":pin.id,"name":pin.name,"family":pin.repository,"category":"llm","size":pin.size,
         "memory_gb": pin.size.div_ceil(GIB) + 4,
-        "license_url":format!("{HUB}/{}",pin.repository),
+        "license_url":license_url,
         "limit":pin.limit,
     })
 }

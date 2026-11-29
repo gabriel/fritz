@@ -26,9 +26,7 @@ downloaded weights available for reuse.
 
 Inkling 2 Mini is available for local text chat under the Inkling family. The
 IQ4_NL download uses Ollama's 17.63 GB GGUF weights. Fritz recommends 24 GB of RAM. The weights are
-licensed under Apache 2.0. When Metal has less than 20 GiB of working-set space
-available, Fritz keeps the model's first six layers' expert weights in CPU
-memory to make room for its attention and compute buffers. The catalog advises
+licensed under Apache 2.0. The catalog advises
 an 8-bit chat KV cache for this variant on Macs with 24–32 GB of unified memory.
 Actual fit depends on context size, available memory, and other running apps.
 
@@ -52,8 +50,9 @@ downloadable tag listed by Ollama. The RAM column estimates the model weights
 from that tag's download size. Additional memory depends on Ollama's runtime and
 context settings. Ollama manages its own KV cache.
 Double-click an **Ollama Library** listing to see the model details and the
-**Open on Ollama** action.
-Use **Set Up Model** on a Fritz variant to download it to Model Storage.
+**Open on Ollama** action. Chat listings can be downloaded and selected from
+the details sheet. Use **Set Up Model** on a Fritz variant to download its GGUF
+to Model Storage.
 
 Run `python3 scripts/update-model-catalog.py --ollama` to refresh the listings.
 
@@ -79,26 +78,24 @@ the hardware. Memory in use and disk space can still affect loading or installat
 
 ## Storage and runtime
 
-Downloads are pinned to repository revisions or Ollama manifests, file sizes,
-and SHA-256 hashes. Models run
-inside the per-chat Rust harness using llama.cpp and Metal, without Ollama or a
-local HTTP service. No API key is needed. Listing models or sending a chat never starts
-a download. By default, weights live under `~/Models/` in both regular and Debug apps.
-Fritz creates that folder only when you first download a model. Debug provider and
-conversation databases remain separate. Fritz reports a storage error if it cannot
-create or write the selected folder. `FRITZ_MODELS_DIR` overrides the default model
-folder for tests or CLI use. A model's saved download folder takes precedence over that
-default. Folder choices are stored in the profile's `model_locations.sqlite` database.
-Chat GGUFs and decision artifacts are flat files in their selected folder. A model is
-installed when its required files are present, regardless of size, checksum, or optional
-metadata. Decision configuration uses the matching model filename with a `.json`
-extension (for example, `laya-en.onnx` and `laya-en.json`). New downloads still validate
-size and SHA-256 before atomic publication. Older model directories are not read or
-migrated. The provider editor shows the installed model file's path and **Open in
-Finder** reveals it. Download and local API actions sit beside their status information.
-The native runtime's licenses ship in the app; each model's license is linked in the
-download sheet. Memory recommendations are estimates. Local chat supports an 8,192-token
-context and up to 2,048 output tokens per model turn.
+Fritz runs local chat through the Ollama helper staged inside the macOS app.
+The helper starts on demand, binds to loopback, and disables Ollama cloud
+features. The app's chat harness owns the helper for the selected chat model.
+Fritz's Local API can also own a helper while it serves a loaded model.
+
+Existing chat model IDs and saved files are preserved. On first use Fritz
+registers their bytes with the helper from disk. This creates a local copy in
+Ollama's content-addressed store under the Fritz profile, so first use may need
+additional free disk space. The runtime reuses locally registered bytes on
+subsequent starts. New **Import GGUF…** files use the same registration path.
+Selecting, listing, or starting an installed model never pulls it from the network.
+
+Fritz's own downloadable GGUFs and decision artifacts keep their existing
+storage settings and checksum-verified downloads. The default is `~/Models/`.
+`FRITZ_MODELS_DIR` can override this for the CLI or tests. A saved model folder
+takes precedence. A user-imported GGUF stays in the folder where it was
+selected. Library tags instead download directly into the profile's Ollama store.
+Decision runtimes and their artifacts keep their existing format and storage.
 
 In a folder-attached thread, a downloaded Fritz model can use the current folder actions
 if its GGUF chat template and checkpoint support structured tool calls. The same action

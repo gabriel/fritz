@@ -29,6 +29,22 @@ import Observation
         return transfer
     }
 
+    func transfer(for listing: OllamaModelListing, store: ModelsStore) -> ModelTransfer {
+        let modelID = "ollama-\(listing.id)"
+        if let transfer = transfers[modelID] { return transfer }
+        let model = NativeModelDescriptor(id: modelID, name: listing.name, size: 0, memoryGB: 0,
+                                          licenseURL: listing.url)
+        let agent = store.agent
+        let transfer = ModelTransfer(model: model, store: store, importEvents: { id in
+            agent.stream(method: "localModels.ollamaInstall", params: ["listingId": listing.id], id: id)
+        }) { [weak self, weak store] in
+            self?.completedDownloads += 1
+            Task { await store?.refreshImportedModels() }
+        }
+        transfers[modelID] = transfer
+        return transfer
+    }
+
     func transfer(for model: NativeModelDescriptor, store: any ModelsProviderStore) -> ModelTransfer {
         if let transfer = transfers[model.id] { return transfer }
         let transfer = ModelTransfer(model: model, store: store) { [weak self] in
@@ -207,6 +223,7 @@ struct LocalModelEvent: Decodable {
                 return model.installed ? .installed : .available
             }
         }
+        if installing, type == "progress", status == "checking", total == 0, downloaded == 0 { return .checking }
         if installing, type == "progress", let downloaded, let total,
            total > 0, total <= UInt64(Int64.max), downloaded <= total {
             switch status {

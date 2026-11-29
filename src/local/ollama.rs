@@ -359,7 +359,7 @@ impl Managed {
                             }).await
                         }.await.map_err(|error| format!("{error:#}"));
                         match &result {
-                            Ok(bytes) => emit(json!({"type":"model", "modelId":model_id, "status":"running", "kvCacheBytes":bytes})),
+                            Ok(bytes) => emit(json!({"type":"model", "modelId":model_id, "status":"running", "allocatedBytes":bytes})),
                             Err(error) => emit(json!({"type":"model", "modelId":model_id, "status":"failed", "error":error})),
                         }
                     });
@@ -445,7 +445,7 @@ pub async fn serve_in(
         locations,
     });
     if let Some(id) = &model {
-        storage.models()?.installed_path(id).await?;
+        storage.models()?.ensure_installed(id).await?;
     }
     let listener = TcpListener::bind(("127.0.0.1", port))
         .await
@@ -691,7 +691,7 @@ async fn handle(
             if super::models::manifest(&request.model).is_err()
                 || storage
                     .models()?
-                    .installed_path(&request.model)
+                    .ensure_installed(&request.model)
                     .await
                     .is_err()
             {

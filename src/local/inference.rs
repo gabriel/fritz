@@ -1,18 +1,30 @@
-//! In-process inference for Fritz's pinned GGUFs via llama.cpp.
-use super::native::Model;
-use anyhow::{Context, Result};
+//! Text inference runs through the app-bundled Ollama server.
+use super::bundled_ollama::Server;
+use anyhow::{Context, Result, bail, ensure};
+use futures_util::StreamExt;
+use serde_json::{Value, json};
 use std::path::PathBuf;
-use std::sync::Arc;
+
+enum Source {
+    Gguf(PathBuf),
+    Ollama(String),
+}
 use tokio::sync::OnceCell;
 
 pub struct Engine {
-    pub(crate) model_id: String,
-    path: PathBuf,
+    model_id: String,
+    source: Source,
     context_size: usize,
-    minimum_context: usize,
-    automatic_context: bool,
     quantize_kv_cache: bool,
-    model: OnceCell<Arc<Model>>,
+    model: OnceCell<Model>,
+}
+
+pub(super) struct Model {
+    server: Server,
+    name: String,
+    pub(super) context_size: usize,
+    pub(super) allocated_bytes: Option<usize>,
+    _storage: Option<std::fs::File>,
 }
 
 impl Engine {
@@ -25,17 +37,7 @@ impl Engine {
     }
 
     pub async fn installed(model_id: &str) -> Result<Self> {
-        Self::installed_with_context(model_id, super::LEGACY_CHAT_CONTEXT_TOKENS as usize).await
-    }
-
-    pub(crate) async fn installed_with_context(
-        model_id: &str,
-        context_size: usize,
-    ) -> Result<Self> {
-        let mut engine =
-            Self::installed_in(&super::models::ModelStore::configured()?, model_id).await?;
-        engine.context_size = context_size;
-        Ok(engine)
+        Self::installed_in(&super::models::ModelStore::configured()?, model_id).await
     }
 
     pub async fn installed_in_with_context(
@@ -44,7 +46,8 @@ impl Engine {
         context_size: usize,
     ) -> Result<Self> {
         let mut engine = Self::installed_in(store, model_id).await?;
-        engine.context_size = context_size;
+        engine.context_size =
+            context_size.min(super::models::manifest(model_id)?.limit.context as usize);
         Ok(engine)
     }
 
@@ -58,94 +61,191 @@ impl Engine {
         let mut engine = Self::installed_in(store, model_id).await?;
         let maximum = u64::from(pin.limit.context);
         let automatic = pin.limit.automatic_target.unwrap_or(pin.limit.context);
-        let target = requested.unwrap_or(u64::from(automatic)).min(maximum);
-        engine.context_size = usize::try_from(target)?;
+        engine.context_size =
+            usize::try_from(requested.unwrap_or(u64::from(automatic)).min(maximum))?;
         engine.quantize_kv_cache = quantize_kv_cache;
-        engine.automatic_context = requested.is_none();
-        engine.minimum_context = if engine.automatic_context {
-            engine
-                .context_size
-                .min(super::LEGACY_CHAT_CONTEXT_TOKENS as usize)
-        } else {
-            engine.context_size
-        };
         Ok(engine)
     }
 
-    /// Prepare the allocation retained by an explicitly started chat harness.
     #[doc(hidden)]
     pub async fn prepare_chat(
         model_id: &str,
         context: crate::harness::ContextSettings,
         quantize_kv_cache: bool,
         progress: impl FnMut(f32),
-    ) -> Result<(Self, usize, usize)> {
+    ) -> Result<(Self, usize, Option<usize>)> {
         context.validate()?;
         let store = super::models::ModelStore::configured()?;
         let engine =
             Self::for_chat(&store, model_id, context.context_tokens, quantize_kv_cache).await?;
         let model = engine.model_with_progress(progress).await?;
-        let allocation = (model.context_size, model.kv_cache_bytes);
-        Ok((engine, allocation.0, allocation.1))
+        let (context_size, allocated_bytes) = (model.context_size, model.allocated_bytes);
+        Ok((engine, context_size, allocated_bytes))
     }
 
     /// Resolve present model files without loading them or accessing the network.
     pub async fn installed_in(store: &super::models::ModelStore, model_id: &str) -> Result<Self> {
+        let pin = super::models::manifest(model_id)?;
+        let source = if let Some(tag) = pin.managed_ollama_tag() {
+            Source::Ollama(tag.to_owned())
+        } else {
+            Source::Gguf(store.installed_path(model_id).await?)
+        };
         Ok(Self {
             model_id: model_id.to_owned(),
-            path: store.installed_path(model_id).await?,
+            source,
             context_size: super::LEGACY_CHAT_CONTEXT_TOKENS
                 .min(super::models::manifest(model_id)?.limit.context)
                 as usize,
-            minimum_context: 0,
-            automatic_context: false,
             quantize_kv_cache: false,
             model: OnceCell::new(),
         })
     }
 
-    pub(crate) async fn model(&self) -> Result<&Arc<Model>> {
+    pub(super) async fn model(&self) -> Result<&Model> {
         self.model_with_progress(|_| {}).await
     }
 
-    pub(crate) async fn model_with_progress(
+    pub(super) async fn model_with_progress(
         &self,
-        progress: impl FnMut(f32),
-    ) -> Result<&Arc<Model>> {
-        let architecture = &super::models::manifest(&self.model_id)?.architecture;
-        let loaded = self
-            .model
-            .get_or_try_init(|| {
-                Model::load_with_context_fit(
-                    &self.path,
-                    self.context_size,
-                    self.minimum_context,
-                    self.automatic_context,
-                    Some(architecture),
-                    self.quantize_kv_cache,
-                    progress,
-                )
+        mut progress: impl FnMut(f32),
+    ) -> Result<&Model> {
+        self.model
+            .get_or_try_init(|| async {
+                let server = Server::start(self.quantize_kv_cache).await?;
+                let (name, storage) = match &self.source {
+                    Source::Gguf(path) => {
+                        let storage = crate::model_storage::use_file(path)?;
+                        (
+                            server.register_gguf(&self.model_id, path).await?,
+                            Some(storage),
+                        )
+                    }
+                    Source::Ollama(tag) => (tag.clone(), None),
+                };
+                let response: Value = server
+                    .post(
+                        "/api/chat",
+                        &json!({
+                            "model":name, "messages":[], "stream":false, "keep_alive":-1,
+                            "options":{"num_ctx":self.context_size}
+                        }),
+                    )
+                    .await?
+                    .json()
+                    .await?;
+                ensure!(
+                    response["done"] == true,
+                    "Ollama did not finish loading the local model"
+                );
+                let (tokens, allocated_bytes) = server.allocation(&name).await?;
+                progress(1.0);
+                Ok(Model {
+                    server,
+                    name,
+                    context_size: tokens.unwrap_or(self.context_size),
+                    allocated_bytes,
+                    _storage: storage,
+                })
             })
-            .await;
-        if self.minimum_context == 0 {
-            loaded.context("Could not load the installed GGUF with llama.cpp")
-        } else {
-            loaded
-        }
+            .await
     }
 
     pub async fn unload(self) {
-        // A cancelled inference stream can leave its blocking worker unwinding.
-        // Wait for that worker's last reference before reporting the model unloaded.
-        if let Some(model) = self.model.get() {
-            while Arc::strong_count(model) > 1 {
-                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
-            }
+        if let Some(model) = self.model.into_inner() {
+            model.server.stop().await;
         }
-        drop(self);
     }
 }
 
+impl Model {
+    pub(super) async fn chat(
+        &self,
+        request: Value,
+        emit: &(impl Fn(Value) + Sync),
+    ) -> Result<Value> {
+        let context = request["context_limit"]
+            .as_u64()
+            .unwrap_or(self.context_size as u64);
+        let mut payload = json!({
+            "model": self.name, "messages": request["messages"], "stream": true, "keep_alive": -1,
+            "truncate": false, "shift": false,
+            "options": {"num_ctx": context, "num_predict": request["limit"], "temperature": 0},
+        });
+        if let Some(tools) = request["tools"]
+            .as_array()
+            .filter(|tools| !tools.is_empty())
+        {
+            payload["tools"] = json!(tools);
+        }
+        if request["disable_thinking"] == true {
+            payload["think"] = json!(false);
+        }
+        if request["json_format"] == true {
+            payload["format"] = json!("json");
+        }
+        let response = self
+            .server
+            .post("/api/chat", &payload)
+            .await
+            .map_err(|error| {
+                let text = error.to_string().to_lowercase();
+                if text.contains("context")
+                    && (text.contains("exceed") || text.contains("too long"))
+                {
+                    crate::provider::ContextOverflow.into()
+                } else {
+                    error
+                }
+            })?;
+        let mut stream = response.bytes_stream();
+        let mut pending = Vec::new();
+        let mut content = String::new();
+        let mut calls = Vec::new();
+        while let Some(chunk) = stream.next().await {
+            let chunk = chunk.context("Bundled Ollama stopped streaming")?;
+            for piece in chunk.split_inclusive(|byte| *byte == b'\n') {
+                pending.extend_from_slice(piece);
+                ensure!(
+                    pending.len() <= 2_000_000,
+                    "An Ollama response event exceeded 2 MB"
+                );
+                if !piece.ends_with(b"\n") {
+                    continue;
+                }
+                if pending.iter().all(|byte| byte.is_ascii_whitespace()) {
+                    pending.clear();
+                    continue;
+                }
+                let event: Value =
+                    serde_json::from_slice(&pending).context("Invalid Ollama response event")?;
+                pending.clear();
+                if let Some(error) = event["error"].as_str() {
+                    bail!("Ollama: {error}");
+                }
+                if let Some(text) = event["message"]["content"]
+                    .as_str()
+                    .filter(|text| !text.is_empty())
+                {
+                    content.push_str(text);
+                    emit(json!({"type":"delta","text":text}));
+                }
+                if let Some(found) = event["message"]["tool_calls"].as_array() {
+                    calls.extend(found.iter().cloned());
+                }
+                if event["done"] == true {
+                    return Ok(json!({
+                        "content":content, "tool_calls":calls,
+                        "input_tokens":event["prompt_eval_count"].as_u64().unwrap_or(0),
+                        "output_tokens":event["eval_count"].as_u64().unwrap_or(0),
+                        "truncated":event["done_reason"] == "length",
+                    }));
+                }
+            }
+        }
+        bail!("The bundled Ollama server closed the response before finishing")
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::Engine;

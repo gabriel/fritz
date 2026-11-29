@@ -336,7 +336,7 @@ the catalog and missing-model behavior without downloading weights. For an
 explicit real-download smoke check, use an isolated `FRITZ_DATA_DIR`, install a
 small catalog entry with `fritz local-models install MODEL_ID`, then add a `fritz`
 provider and exercise streaming and cancellation. Use only the isolated test
-directory's model files and provider registry. The native Metal runtime is bundled into fritz-harness.
+directory's model files and provider registry. The Ollama executable and runners are staged alongside the harness and signed before the enclosing app.
 
 After that explicit installation, run the opt-in native lifecycle check:
 
@@ -395,9 +395,17 @@ Quit. Do not import a personal profile or inspect its credentials as an automate
 check. If import writes are interrupted, the reported completed records remain;
 a retry merges and replaces matching records.
 
-## Bundled llama.cpp runtime
+## Bundled chat and decision runtimes
 
-Chat and Bosun statically link llama.cpp at
+The packaged app stages the pinned Ollama CLI and runners under
+`Contents/Resources/Ollama`. The chat harness starts its own helper on demand
+with `OLLAMA_HOST=127.0.0.1:0` and `OLLAMA_NO_CLOUD=1`. To verify an upgrade,
+use isolated data and model directories. Import a local GGUF, start an existing
+Fritz model from its installed file, and download a supported Ollama Library
+tag. Check streaming, Stop, Quit, and switching models. The two file workflows
+must register from local disk and retain their original files.
+
+Bosun statically links llama.cpp at
 `b019be0c86e8adaf8b46627c091c24c1597b95f9` through `native/bridge.cpp`.
 CMake enables CPU and Metal with embedded shaders and Jinja chat support;
 servers, tools, examples, subprocess support, OpenSSL, BLAS and OpenMP are disabled.
@@ -406,7 +414,7 @@ honoring `SDKROOT` or resolving it with `xcrun` from the selected Xcode. This ke
 updated Command Line Tools SDK from being mixed with an older Xcode linker.
 The CMake build tree is keyed by checkout path and compiler environment inside
 Cargo output storage, because CMake caches absolute source paths.
-The app needs no additional runtime dylibs or inference service. Both `make setup`
+Bosun needs no additional runtime dylibs or inference service. Both `make setup`
 and CI install the checksum-verified archive declared in `mise.toml`. The mise
 environment points Cargo and CMake at that version's source directory outside
 the checkout. Update the archive's revision and SHA-256, Bosun catalog engine
@@ -414,9 +422,9 @@ revision, and runtime qualification together when upgrading.
 
 Each model handle serializes access to its context. Rust task cancellation sets
 an atomic flag observed during model loading, prompt batches and token decoding;
-workers retain ownership until native calls exit. Chat uses llama.cpp's model
-Jinja template, tool grammar and response parser. Only complete, validated tool
-calls enter Fritz's existing action executor. Bosun retains its compiler,
+workers retain ownership until native calls exit. Chat tool requests returned
+by Ollama pass through Fritz's existing validation and action executor.
+Bosun retains its compiler,
 slot mapping, probability normalization and typed answers, reading only the final
 position's eligible logits without sampling an answer token.
 

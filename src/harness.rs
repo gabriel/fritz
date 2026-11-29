@@ -243,14 +243,14 @@ async fn run_with_policy(
                 if prepares_model {
                     emit(json!({"type":"activity","message":"Sizing local context…"}));
                 }
-                let (size, kv_cache_bytes) = local
+                let (size, allocated_bytes) = local
                     .context_allocation(|fraction| {
                         emit(json!({"type":"model_loading","progress":fraction}));
                     })
                     .await?;
                 emit(
                     json!({"type":"activity","message":format!("Local context · {size} tokens"),
-                           "contextTokens":size,"kvCacheBytes":kv_cache_bytes}),
+                           "contextTokens":size,"allocatedBytes":allocated_bytes}),
                 );
                 Some(size)
             } else {

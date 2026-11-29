@@ -24,6 +24,7 @@ use std::{
 use tokio::io::AsyncReadExt;
 
 pub(crate) mod hugging_face;
+pub(crate) mod imports;
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Manifest {
@@ -51,6 +52,16 @@ pub(crate) struct ContextLimit {
 }
 
 impl Manifest {
+    pub(crate) fn managed_ollama_tag(&self) -> Option<&str> {
+        self.id
+            .starts_with("ollama-")
+            .then_some(self.source_file.as_deref())
+            .flatten()
+    }
+
+    pub(crate) fn is_file_import(&self) -> bool {
+        self.id.starts_with("gguf-")
+    }
     fn download_url(&self) -> Result<reqwest::Url> {
         if self.ollama_tag.is_none() {
             return hugging_face::download_url(self);
@@ -85,7 +96,7 @@ pub fn catalog() -> &'static [Manifest] {
 }
 
 pub fn manifest(id: &str) -> Result<Cow<'static, Manifest>> {
-    if id.starts_with("hf-") {
+    if id.starts_with("hf-") || id.starts_with("gguf-") || id.starts_with("ollama-") {
         return hugging_face::manifest(id).map(Cow::Owned);
     }
     catalog()
@@ -136,7 +147,14 @@ impl ModelStore {
             .unwrap_or(&self.directory)
     }
 
-    pub async fn installed_path(&self, model_id: &str) -> Result<PathBuf> {
+    pub(crate) async fn ensure_installed(&self, model_id: &str) -> Result<()> {
+        if manifest(model_id)?.managed_ollama_tag().is_some() {
+            return Ok(());
+        }
+        self.installed_path(model_id).await.map(|_| ())
+    }
+
+    pub(super) async fn installed_path(&self, model_id: &str) -> Result<PathBuf> {
         let pin = manifest(model_id)?;
         let path = self.directory_for(model_id).join(&pin.file);
         if path.is_file() {
@@ -161,6 +179,12 @@ pub async fn download(model_id: &str, emit: &(impl Fn(Value) + Sync)) -> Result<
 impl ModelStore {
     pub async fn download(&self, model_id: &str, emit: &(impl Fn(Value) + Sync)) -> Result<()> {
         let pin = manifest(model_id)?;
+        if pin.managed_ollama_tag().is_some() {
+            return self.inventory_model(model_id).await.map(|_| ());
+        }
+        if pin.is_file_import() {
+            return self.ensure_installed(model_id).await;
+        }
         let url = pin.download_url()?;
         download_to(self.directory_for(model_id), url.as_str(), &pin, emit).await
     }
@@ -394,10 +418,11 @@ impl ModelStore {
         for pin in pins {
             let directory = self.directory_for(&pin.id);
             let path = directory.join(&pin.file);
-            let installed = path.is_file();
+            let has_file = path.is_file();
+            let installed = has_file || pin.managed_ollama_tag().is_some();
             models.push(
                 json!({"id":pin.id,"name":pin.name,"size":pin.size,"installed":installed,
-                    "path":installed.then_some(path), "directory":directory}),
+                    "path":has_file.then_some(path), "directory":directory}),
             );
         }
         Ok(json!({"models":models}))

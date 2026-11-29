@@ -422,6 +422,10 @@ private struct FritzWorkspaceView: View {
     private func modelMemoryBytes(_ instances: [LocalModelStatus]) -> UInt64? {
         var total: UInt64 = 0
         for instance in instances {
+            if let allocation = instance.allocatedBytes {
+                total += allocation
+                continue
+            }
             guard let weights = state.providers.nativeModelCatalog.first(where: { $0.id == instance.id })?.size,
                   let cache = instance.kvCacheBytes else { return nil }
             total += weights + cache
@@ -465,14 +469,16 @@ struct LocalModelStatus: Identifiable {
     var phase: Phase
     var loadProgress: Double?
     var kvCacheBytes: UInt64?
+    var allocatedBytes: UInt64?
 
     init(id: String, name: String, phase: Phase, loadProgress: Double? = nil,
-         kvCacheBytes: UInt64? = nil) {
+         kvCacheBytes: UInt64? = nil, allocatedBytes: UInt64? = nil) {
         self.id = id
         self.name = name
         self.phase = phase
         self.loadProgress = loadProgress
         self.kvCacheBytes = kvCacheBytes
+        self.allocatedBytes = allocatedBytes
     }
 
     var title: String {
@@ -492,7 +498,8 @@ struct LocalModelStatus: Identifiable {
         case .stopped, .failed: return nil
         }
         self.init(id: id, name: name ?? id,
-                  phase: phase, loadProgress: session.loadProgress, kvCacheBytes: session.kvCacheBytes)
+                  phase: phase, loadProgress: session.loadProgress, kvCacheBytes: session.kvCacheBytes,
+                  allocatedBytes: session.allocatedBytes)
     }
 }
 
