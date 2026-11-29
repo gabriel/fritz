@@ -377,7 +377,7 @@ private struct FritzWorkspaceView: View {
             }
             ToolbarItemGroup(placement: .primaryAction) {
                 newThreadToolbarButton
-                Button("Toggle Browser", systemImage: "sidebar.right") {
+                Button("Toggle Browser", systemImage: "safari") {
                     state.isBrowserPresented.toggle()
                 }
                 .labelStyle(.iconOnly)
