@@ -187,8 +187,8 @@ move toward narrower, permission-based personal sources. **Settings → Tools** 
 ## Search past chats
 
 Turn on **Search Past Chats** in the composer for a message that needs
-something from an earlier conversation. Fritz can search for a word or
-phrase in completed messages from other active chats in the same project.
+something from an earlier conversation. ZeroClaw ranks keyword matches in
+completed messages from other active chats in the same project.
 Only matching excerpts and source labels are shared with the selected model,
 including remote providers. Open a source link in the reply to revisit its
 chat. The control turns off after sending.
@@ -203,7 +203,7 @@ the folder’s `AGENTS.md` also apply when a folder is attached.
 
 ## Personal memory
 
-Use **Settings → Memory** to add, edit, or delete facts and preferences Fritz
+Use the table in **Settings → Memory** to add, edit, or delete facts and preferences Fritz
 can use across chats. Fritz stores these entries on your Mac using ZeroClaw
 Memory and includes the
 current entries in each app chat turn sent to the selected model, including

@@ -412,9 +412,12 @@ private struct CompactionReceipt: Decodable {
               let arguments = try? JSONDecoder().decode(Arguments.self, from: Data(details.utf8)) else {
             return ["error": "Supply a search word or phrase."]
         }
+        struct Result: Decodable { let matches: [[String: String]] }
         do {
-            let matches = try await repository.searchPastChats(arguments.query, from: threadID)
-            return ["matches": matches.map { ["title": $0.title, "excerpt": $0.excerpt, "sourceURL": $0.sourceURL] }]
+            let result: Result = try await agent.request("memory.recallPastChats", params: [
+                "threadId": threadID.uuidString, "query": arguments.query,
+            ])
+            return ["matches": result.matches]
         } catch {
             return ["error": error.localizedDescription]
         }

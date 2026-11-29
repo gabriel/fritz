@@ -69,7 +69,7 @@ pub(super) fn register_past_chat_search(
     let relay = relay.clone();
     registry.add_dynamic_tool(DynamicTool::new(
         ToolName::new("search_past_chats").expect("Fritz tool names are nonempty"),
-        "Find a literal word or phrase in other active chats in this project and return excerpts with source URLs.",
+        "Find relevant passages in other active chats in this project and return excerpts with source URLs.",
         json!({
             "type":"object",
             "properties":{"query":{"type":"string","minLength":1,"maxLength":120}},

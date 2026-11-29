@@ -341,8 +341,11 @@ including objects. All decision requests have a 120-second harness deadline;
 closing stdin or sending SIGTERM/SIGINT cancels native loading/inference too.
 
 The app can set `recallPastChats: true` to advertise `search_past_chats` for
-one message. The private `host_tool_call` asks the app to look up a literal
-query in other active chats from the current project. A successful
+one message. The private `host_tool_call` asks the app to search other active
+chats in the current project. The app supplies the initiating thread ID and
+query to `memory.recallPastChats` as `{threadId,query}`. The agent reads a
+scoped snapshot from the transcript database and uses ZeroClaw's FTS5 search
+to rank passages in a temporary in-memory index. A successful
 `chat.toolResult` supplies up to five `{title, excerpt, sourceURL}` objects
 in `matches`. Scope comes from the initiating app chat and is evaluated
 when the tool runs. The app saves the activity for inspection and omits raw

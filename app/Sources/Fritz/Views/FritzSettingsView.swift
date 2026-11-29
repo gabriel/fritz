@@ -120,44 +120,59 @@ private struct FritzMemorySettingsView: View {
 
     let agent: AgentClient
     @State private var entries: [Entry]?
+    @State private var selection: UUID?
     @State private var loading = false
     @State private var deletingEntry = false
     @State private var editing: Entry?
     @State private var deleting: Entry?
     @State private var error: String?
 
+    private var canEdit: Bool { agent.isRunning && entries != nil && !loading && !deletingEntry }
+
+    private var selectedEntry: Entry? { entries?.first { $0.id == selection } }
+
     var body: some View {
-        Form {
-            Section {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                settingsTitle("Memory")
+                Spacer()
                 if agent.isRunning, entries == nil, error != nil {
                     Button("Retry") { Task { await load() } }
                         .disabled(loading)
                 }
                 Button("Add Memory…") { editing = Entry(text: "") }
-                    .disabled(!agent.isRunning || entries == nil || loading || deletingEntry)
-                ForEach(entries ?? []) { entry in
-                    LabeledContent {
-                        HStack {
-                            Button("Edit…") { editing = entry }
-                                .accessibilityLabel("Edit memory")
-                            Button(role: .destructive) { deleting = entry } label: {
-                                Label("Delete Memory", systemImage: "trash").labelStyle(.iconOnly)
-                            }
-                            .buttonStyle(.borderless)
-                            .help("Delete Memory")
-                        }
-                    } label: {
-                        Text(entry.text).lineLimit(3)
-                    }
-                    .disabled(!agent.isRunning || loading || deletingEntry)
+                    .disabled(!canEdit)
+                Button("Edit…") { editing = selectedEntry }
+                    .accessibilityLabel("Edit Selected Memory")
+                    .disabled(!canEdit || selectedEntry == nil)
+                Button(role: .destructive) { deleting = selectedEntry } label: {
+                    Label("Delete Selected Memory", systemImage: "trash").labelStyle(.iconOnly)
                 }
-            } header: {
-                settingsTitle("Memory")
-            } footer: {
-                Text("Fritz shares saved memories with the model selected for each chat, including remote providers.")
+                .help("Delete Selected Memory")
+                .disabled(!canEdit || selectedEntry == nil)
             }
+
+            Table(entries ?? [], selection: $selection) {
+                TableColumn("Saved Memory") { entry in
+                    Text(entry.text).lineLimit(1)
+                }
+            }
+            .accessibilityLabel("Saved Memories")
+            .disabled(!canEdit)
+            .contextMenu(forSelectionType: UUID.self) { ids in
+                if let id = ids.first, let entry = entries?.first(where: { $0.id == id }) {
+                    Button("Edit…") { editing = entry }
+                    Button("Delete", role: .destructive) { deleting = entry }
+                }
+            } primaryAction: { ids in
+                if let id = ids.first { editing = entries?.first { $0.id == id } }
+            }
+
+            Text("Fritz shares saved memories with the model selected for each chat, including remote providers.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
         }
-        .fritzSettingsFormStyle(background: .clear)
+        .padding()
         .task(id: agent.isRunning) {
             if agent.isRunning { await load() }
             else { entries = nil }
@@ -169,6 +184,7 @@ private struct FritzMemorySettingsView: View {
                     "id": entry.id.uuidString, "text": text,
                 ])
                 entries = saved.entries
+                selection = entry.id
                 error = nil
             }
         }
@@ -213,6 +229,7 @@ private struct FritzMemorySettingsView: View {
         do {
             let list: MemoryList = try await agent.request("memory.delete", params: ["id": id.uuidString])
             entries = list.entries
+            if selection == id { selection = nil }
             error = nil
         } catch {
             self.error = error.localizedDescription

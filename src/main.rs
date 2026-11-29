@@ -2,6 +2,7 @@
 mod chat_entrypoint;
 #[path = "entrypoints/decision.rs"]
 mod decision_entrypoint;
+mod past_chat_recall;
 mod personal_memory;
 
 use fritz::{config, decision, decision_client, harness_client, local, provider};
@@ -163,6 +164,9 @@ async fn dispatch(
     };
     if request.method.starts_with("modelStorage.") {
         return fritz::model_storage::dispatch(&request.method, params, &emit).await;
+    }
+    if request.method == "memory.recallPastChats" {
+        return past_chat_recall::dispatch(params.clone()).await;
     }
     if request.method.starts_with("memory.") {
         return personal_memory::dispatch(request.method.clone(), params.clone()).await;

@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import queue
 import signal
+import sqlite3
 import subprocess
 import tempfile
 import threading
@@ -190,7 +191,38 @@ def main():
                 break
         assert host_actions == ["inspect_page", "fill_field", "inspect_page", "click_element", "inspect_page"]
         print("PASS: scoped live browser calls and replies alongside project tools")
-        source_url = f"fritz://past-chat/{uuid.uuid4()}"
+        transcript_path = data / "projects.sqlite"
+        project_id, another_project, current, source, other, archived = (str(uuid.uuid4()).upper() for _ in range(6))
+        source_url = f"fritz://past-chat/{source.lower()}"
+        with sqlite3.connect(transcript_path) as db:
+            db.executescript("""
+                CREATE TABLE threads(id TEXT PRIMARY KEY, project_id TEXT, title TEXT, archived INTEGER);
+                CREATE TABLE entries(id TEXT PRIMARY KEY, thread_id TEXT, status INTEGER, preview TEXT, body_bytes INTEGER);
+                CREATE TABLE bodies(entry_id TEXT, chunk INTEGER, text TEXT);
+            """)
+            for thread, scope, title, is_archived in [
+                (current, project_id, "Current", 0), (source, project_id, "Earlier plans", 0),
+                (other, another_project, "Outside project", 0), (archived, project_id, "Archived", 1),
+            ]:
+                db.execute("INSERT INTO threads VALUES (?, ?, ?, ?)", (thread, scope, title, is_archived))
+                message = str(uuid.uuid4()).upper()
+                body = "background " * 600 + "The plan is Cedar."
+                db.execute("INSERT INTO entries VALUES (?, ?, 1, ?, ?)", (message, thread, body[:5000], len(body)))
+                db.executemany("INSERT INTO bodies VALUES (?, ?, ?)", [(message, 0, body[:-4]), (message, 1, body[-4:])])
+            db.execute("INSERT INTO entries VALUES (?, ?, 0, 'Cedar unfinished', 16)", (str(uuid.uuid4()), source))
+
+        def lookup_recall(query):
+            service.send({"id": "recall-lookup", "method": "memory.recallPastChats",
+                          "params": {"threadId": current, "query": query}})
+            while True:
+                event = service.receive()
+                assert event["type"] == "result", event
+                if event["id"] == "recall-lookup":
+                    return event["result"]
+
+        match, = lookup_recall("CEDAR resolution")["matches"]
+        assert match["title"] == "Earlier plans" and match["sourceURL"] == source_url, match
+        assert "The plan is Cedar." in match["excerpt"], match
         for recall in (False, True):
             params = request(model="past-chat-search", projectPath=None,
                              messages=[{"role": "user", "content": "Recall Cedar" if recall else "Say hello"}])
@@ -208,7 +240,9 @@ def main():
                     assert recall and event["name"] == "search_past_chats", event
                     assert json.loads(event["details"]) == {"query": "Cedar"}
                     searches += 1
-                    result = {"matches": [{"title": "Earlier plans", "excerpt": "The plan is Cedar.", "sourceURL": source_url}]}
+                    result = lookup_recall("Cedar")
+                    match, = result["matches"]
+                    assert match["sourceURL"] == source_url, match
                     service.send({"id": "recall-reply", "method": "chat.toolResult", "params": {
                         "requestId": "recall", "toolCallId": event["toolCallId"], "result": result,
                     }})
@@ -219,8 +253,11 @@ def main():
                     break
             assert searches == int(recall)
             assert (source_url in reply) == recall, reply
+        with sqlite3.connect(transcript_path) as db:
+            db.execute("DELETE FROM threads WHERE id = ?", (source,))
+        assert lookup_recall("Cedar") == {"matches": []}
         service.finish()
-        print("PASS: past-chat search is opt-in and returns the host source URL to the model")
+        print("PASS: ZeroClaw recall is opt-in, project-scoped, and excludes deleted sources")
         for termination in ("cancel", "eof", "sigterm"):
             service = Process(["fritz", "--agent"], env)
             service.send({"id": "run", "method": "chat", "params": request(model="cancel-command")})
