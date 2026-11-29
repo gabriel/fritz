@@ -2,6 +2,7 @@
 mod chat_entrypoint;
 #[path = "entrypoints/decision.rs"]
 mod decision_entrypoint;
+mod personal_memory;
 
 use fritz::{config, decision, decision_client, harness_client, local, provider};
 
@@ -163,6 +164,9 @@ async fn dispatch(
     if request.method.starts_with("modelStorage.") {
         return fritz::model_storage::dispatch(&request.method, params, &emit).await;
     }
+    if request.method.starts_with("memory.") {
+        return personal_memory::dispatch(request.method.clone(), params.clone()).await;
+    }
     if let Some(result) = models_service()?
         .dispatch(&request.method, params, &emit)
         .await?
@@ -175,7 +179,12 @@ async fn dispatch(
         ),
         "tools.list" => Ok(fritz::tools::catalog()),
         "chat" => {
-            let options = serde_json::from_value(params.clone())?;
+            let mut options: fritz::harness::ChatOptions = serde_json::from_value(params.clone())?;
+            options.personal_memory = if params["includePersonalMemory"].as_bool() == Some(true) {
+                personal_memory::snapshot().await?
+            } else {
+                Vec::new()
+            };
             let chat = serde_json::from_value(params.clone())?;
             if let Some(id) = params["localSessionId"].as_str() {
                 sessions.send(id, chat, options, host, emit).await?;

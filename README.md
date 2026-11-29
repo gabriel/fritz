@@ -195,7 +195,8 @@ the folder’s `AGENTS.md` also apply when a folder is attached.
 ## Personal memory
 
 Use **Settings → Memory** to add, edit, or delete facts and preferences Fritz
-can use across chats. Fritz stores these entries on your Mac and includes the
+can use across chats. Fritz stores these entries on your Mac using ZeroClaw
+Memory and includes the
 current entries in each app chat turn sent to the selected model, including
 remote providers. Edits and deletions apply to subsequent turns. Earlier
 messages may still contain information discussed before the edit or deletion.

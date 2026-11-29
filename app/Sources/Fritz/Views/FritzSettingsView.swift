@@ -62,7 +62,7 @@ struct FritzSettingsView: View {
                     case .harness:
                         FritzHarnessSettingsView(settings: state.settings)
                     case .memory:
-                        FritzMemorySettingsView(settings: state.settings)
+                        FritzMemorySettingsView(agent: state.agent)
                     case .tools:
                         FritzToolsSettingsView(agent: state.agent)
                     case .service:
@@ -109,17 +109,33 @@ struct FritzSettingsView: View {
 }
 
 private struct FritzMemorySettingsView: View {
-    let settings: AppSettings
-    @State private var editing: PersonalMemoryEntry?
-    @State private var deleting: PersonalMemoryEntry?
+    struct Entry: Decodable, Identifiable {
+        var id = UUID()
+        let text: String
+    }
+
+    private struct MemoryList: Decodable {
+        let entries: [Entry]
+    }
+
+    let agent: AgentClient
+    @State private var entries: [Entry]?
+    @State private var loading = false
+    @State private var deletingEntry = false
+    @State private var editing: Entry?
+    @State private var deleting: Entry?
     @State private var error: String?
 
     var body: some View {
         Form {
             Section {
-                Button("Add Memory…") { editing = PersonalMemoryEntry(text: "") }
-                    .disabled(settings.personalMemoryLoadError != nil)
-                ForEach(settings.personalMemory) { entry in
+                if agent.isRunning, entries == nil, error != nil {
+                    Button("Retry") { Task { await load() } }
+                        .disabled(loading)
+                }
+                Button("Add Memory…") { editing = Entry(text: "") }
+                    .disabled(!agent.isRunning || entries == nil || loading || deletingEntry)
+                ForEach(entries ?? []) { entry in
                     LabeledContent {
                         HStack {
                             Button("Edit…") { editing = entry }
@@ -133,6 +149,7 @@ private struct FritzMemorySettingsView: View {
                     } label: {
                         Text(entry.text).lineLimit(3)
                     }
+                    .disabled(!agent.isRunning || loading || deletingEntry)
                 }
             } header: {
                 settingsTitle("Memory")
@@ -141,10 +158,17 @@ private struct FritzMemorySettingsView: View {
             }
         }
         .fritzSettingsFormStyle(background: .clear)
+        .task(id: agent.isRunning) {
+            if agent.isRunning { await load() }
+            else { entries = nil }
+        }
         .sheet(item: $editing) { entry in
             ChatInstructionsSheet(title: entry.text.isEmpty ? "Add Memory" : "Edit Memory",
                                   instructions: entry.text, resetValue: nil, footer: nil) { text in
-                try settings.saveMemory(PersonalMemoryEntry(id: entry.id, text: text))
+                let saved: MemoryList = try await agent.request("memory.save", params: [
+                    "id": entry.id.uuidString, "text": text,
+                ])
+                entries = saved.entries
                 error = nil
             }
         }
@@ -153,19 +177,45 @@ private struct FritzMemorySettingsView: View {
             set: { if !$0 { deleting = nil } }
         ), presenting: deleting) { entry in
             Button("Delete", role: .destructive) {
-                do {
-                    try settings.deleteMemory(id: entry.id)
-                    error = nil
-                } catch {
-                    self.error = error.localizedDescription
-                }
+                deletingEntry = true
+                Task { await delete(entry.id) }
             }
             Button("Cancel", role: .cancel) {}
         }
         .safeAreaInset(edge: .bottom) {
-            if let error = settings.personalMemoryLoadError ?? error {
+            if !agent.isRunning {
+                Text(agent.startupError ?? "Memory is unavailable while the Fritz agent is stopped.")
+                    .foregroundStyle(.secondary).padding()
+            } else if loading {
+                ProgressView().controlSize(.small).accessibilityLabel("Loading memory").padding()
+            } else if let error {
                 Text(error).foregroundStyle(.orange).textSelection(.enabled).padding()
             }
+        }
+    }
+
+    private func load() async {
+        loading = true
+        defer { if !Task.isCancelled { loading = false } }
+        do {
+            let list: MemoryList = try await agent.request("memory.list")
+            guard !Task.isCancelled else { return }
+            entries = list.entries
+            error = nil
+        } catch {
+            guard !Task.isCancelled else { return }
+            self.error = error.localizedDescription
+        }
+    }
+
+    private func delete(_ id: UUID) async {
+        defer { deletingEntry = false }
+        do {
+            let list: MemoryList = try await agent.request("memory.delete", params: ["id": id.uuidString])
+            entries = list.entries
+            error = nil
+        } catch {
+            self.error = error.localizedDescription
         }
     }
 }

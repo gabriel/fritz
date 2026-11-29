@@ -90,30 +90,47 @@ class AuthenticatedProvider(Provider):
         return True
 
 
-def personal_memory(send, receive, connection_id):
-    params = dict(connectionId=connection_id, model="fritz-test", instructions="Reply briefly.",
-                  messages=[dict(role="user", content="When should I schedule an appointment?")])
-    for memory in (["I prefer morning appointments."], ["I prefer afternoon appointments."], []):
-        request_id = send("chat", {**params, "personalMemory": memory} if memory else params)
+def personal_memory(send, receive, connection_id, directory, entry):
+    def request(method, params=None, success=True):
+        request_id = send(method, params)
         while True:
             event = receive()
             assert event["id"] == request_id, event
-            assert event["type"] != "error", event
-            if event["type"] == "result":
-                break
+            if event["type"] in ("result", "error"):
+                assert (event["type"] == "result") == success, event
+                return event.get("result")
+
+    def chat(include_memory, expected):
+        params = dict(connectionId=connection_id, model="fritz-test", instructions="Reply briefly.",
+                      includePersonalMemory=include_memory,
+                      messages=[dict(role="user", content="When should I schedule an appointment?")])
+        request("chat", params)
         system, user = Provider.requests[-1]["messages"]
         assert system["role"] == "system" and system["content"].startswith(params["instructions"])
         assert user == params["messages"][0]
-        if memory:
-            assert json.loads(system["content"].splitlines()[-1]) == memory
+        if expected:
+            assert json.loads(system["content"].splitlines()[-1]) == expected
         else:
             assert system["content"] == params["instructions"]
 
-    request_count = len(Provider.requests)
-    send("chat", {**params, "personalMemory": ["é" * 513]})
-    event = receive()
-    assert event["type"] == "error" and "Personal memory" in event["message"], event
-    assert len(Provider.requests) == request_count
+    assert request("memory.list")["entries"] == [entry]
+    with sqlite3.connect(Path(directory) / "workspace.sqlite") as settings:
+        assert settings.execute("SELECT payload FROM settings WHERE key = 'personalMemory'").fetchone() is None
+    chat(False, [])
+    chat(True, [entry["text"]])
+    updated = dict(entry, text="I prefer afternoon appointments.")
+    assert request("memory.save", updated)["entries"] == [updated]
+    added = dict(id=str(uuid.uuid4()), text="Use metric units.")
+    saved = request("memory.save", added)["entries"]
+    assert {item["id"]: item["text"] for item in saved} == {
+        updated["id"]: updated["text"], added["id"]: added["text"],
+    }
+    request("memory.save", dict(added, text="é" * 513), success=False)
+    assert request("memory.delete", dict(id=added["id"]))["entries"] == [updated]
+    chat(True, [updated["text"]])
+    assert request("memory.delete", dict(id=entry["id"]))["entries"] == []
+    chat(True, [])
+    print("PASS: ZeroClaw memory migration, editing, deletion, and per-turn chat context")
 
 
 def context_discovery(send, receive, endpoint):
@@ -430,7 +447,11 @@ def main():
         assert event["id"] == health and event["result"]["name"] == "fritz"
         context_discovery(send, receive, endpoint)
         context_management(send, receive, connection["id"])
-        personal_memory(send, receive, connection["id"])
+        legacy_memory = dict(id=str(uuid.uuid4()), text="I prefer morning appointments.")
+        with sqlite3.connect(Path(directory) / "workspace.sqlite") as settings:
+            settings.execute("CREATE TABLE settings (key TEXT PRIMARY KEY, payload TEXT NOT NULL)")
+            settings.execute("INSERT INTO settings VALUES ('personalMemory', ?)", (json.dumps([legacy_memory]),))
+        personal_memory(send, receive, connection["id"], directory, legacy_memory)
         # Imported configurations may omit keys, but malformed batches write nothing.
         imported = dict(id=str(uuid.uuid4()), name="TypeSafe", provider="jev", modelId="jev-latest")
         invalid = dict(imported, id=str(uuid.uuid4()), baseUrl="https://example.com")

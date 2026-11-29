@@ -653,27 +653,6 @@ import FritzUpdates
         XCTAssertTrue(separate.quantizedKVCacheModelIDs.isEmpty)
     }
 
-    func testPersonalMemoryEditsAndDeletionsSurviveRestart() throws {
-        let root = try directory()
-        let settings = AppSettings(database: AppDatabase(directory: root))
-        XCTAssertTrue(settings.personalMemory.isEmpty)
-        var preference = PersonalMemoryEntry(text: "I prefer morning appointments.")
-        let other = PersonalMemoryEntry(text: "Use metric units.")
-        try settings.saveMemory(preference)
-        try settings.saveMemory(other)
-
-        let reopened = AppSettings(database: AppDatabase(directory: root))
-        XCTAssertEqual(reopened.personalMemory, [preference, other])
-        preference.text = "I prefer afternoon appointments."
-        try reopened.saveMemory(preference)
-
-        let edited = AppSettings(database: AppDatabase(directory: root))
-        XCTAssertEqual(edited.personalMemory, [preference, other])
-        try edited.deleteMemory(id: preference.id)
-        XCTAssertEqual(AppSettings(database: AppDatabase(directory: root)).personalMemory, [other])
-        XCTAssertTrue(AppSettings(database: AppDatabase(directory: try directory())).personalMemory.isEmpty)
-    }
-
     func testDevUpdateChannelMigratesToStaging() throws {
         let root = try directory()
         let database = AppDatabase(directory: root)
