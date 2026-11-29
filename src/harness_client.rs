@@ -11,7 +11,7 @@ use crate::{
 use anyhow::{Context, Result, bail};
 use serde_json::{Value, json};
 use std::os::fd::{AsRawFd, FromRawFd};
-use std::process::Stdio;
+use std::{process::Stdio, sync::Arc, time::Duration};
 use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncRead, AsyncWriteExt, BufReader};
 
 /// Nonblocking private stdin for supervised harnesses and the local model service.
@@ -97,8 +97,18 @@ pub async fn chat_with_options(
     options: harness::ChatOptions,
     emit: impl Fn(Value),
 ) -> Result<()> {
+    chat_with_host_tools(request, options, None, emit).await
+}
+
+#[doc(hidden)]
+pub async fn chat_with_host_tools(
+    request: ChatRequest,
+    options: harness::ChatOptions,
+    host: Option<Arc<harness::ToolRelay>>,
+    emit: impl Fn(Value),
+) -> Result<()> {
     let input = chat_input(request, options)?;
-    chat_process(&harness_executable()?, input, emit).await
+    chat_process(&harness_executable()?, input, host, emit).await
 }
 
 fn chat_input(
@@ -142,6 +152,7 @@ pub async fn chat_with_input(
             input,
             options: harness::ChatOptions::default(),
         },
+        None,
         emit,
     )
     .await
@@ -150,6 +161,7 @@ pub async fn chat_with_input(
 async fn chat_process(
     executable: &std::path::Path,
     input: harness::ContextInput,
+    host: Option<Arc<harness::ToolRelay>>,
     emit: impl Fn(Value),
 ) -> Result<()> {
     let initial = if input.input.connection.provider == config::ProviderKind::Fritz {
@@ -159,12 +171,20 @@ async fn chat_process(
     } else {
         None
     };
-    supervise_harness(executable, input, emit, memory::Sample::watch(initial)).await
+    supervise_harness(
+        executable,
+        input,
+        host,
+        emit,
+        memory::Sample::watch(initial),
+    )
+    .await
 }
 
 async fn supervise_harness(
     executable: &std::path::Path,
     input: harness::ContextInput,
+    host: Option<Arc<harness::ToolRelay>>,
     emit: impl Fn(Value),
     memory_alarm: impl Future<Output = anyhow::Error>,
 ) -> Result<()> {
@@ -202,7 +222,12 @@ async fn supervise_harness(
         bytes.push(b'\n');
         stdin.write_all(&bytes).await?;
         stdin.flush().await?;
-        read_events(BufReader::new(stdout), emit).await
+        read_events(
+            BufReader::new(stdout),
+            host.as_deref().map(|host| (host, &mut stdin)),
+            emit,
+        )
+        .await
     };
     let (terminal, memory_error) = tokio::select! {
         biased;
@@ -228,6 +253,7 @@ async fn supervise_harness(
 
 async fn read_events(
     mut reader: impl AsyncBufRead + Unpin,
+    mut host: Option<(&harness::ToolRelay, &mut tokio::process::ChildStdin)>,
     emit: impl Fn(Value),
 ) -> Result<Option<Result<()>>> {
     let mut terminal = None;
@@ -250,6 +276,22 @@ async fn read_events(
             Some("cancelled") => {
                 terminal = Some(Err(anyhow::anyhow!("The run was cancelled.")));
                 break;
+            }
+            Some("host_tool_call") => {
+                let (relay, stdin) = host.as_mut().context("No host tools are available.")?;
+                let id = event["toolCallId"]
+                    .as_str()
+                    .context("Missing harness tool call ID.")?
+                    .to_owned();
+                let result = relay
+                    .request(event, Duration::from_secs(10), &emit)
+                    .await
+                    .unwrap_or_else(|error| json!({"error":error.to_string()}));
+                let mut bytes = serde_json::to_vec(
+                    &json!({"type":"host_tool_result","toolCallId":id,"result":result}),
+                )?;
+                bytes.push(b'\n');
+                stdin.write_all(&bytes).await?;
             }
             Some(
                 "delta" | "usage" | "activity" | "model_loading" | "tool_start" | "tool_end"
@@ -280,7 +322,7 @@ mod tests {
                      {\"type\":\"delta\",\"text\":\"Ready\"}\n\
                      {\"type\":\"result\",\"result\":{}}\n";
         let received = std::cell::RefCell::new(Vec::new());
-        read_events(BufReader::new(&wire[..]), |event| {
+        read_events(BufReader::new(&wire[..]), None, |event| {
             received.borrow_mut().push(event);
         })
         .await?
@@ -322,6 +364,7 @@ touch "$0.closed"
             supervise_harness(
                 &executable,
                 input,
+                None,
                 |event| {
                     assert_eq!(event["text"], "Partial answer");
                     alarm.take().unwrap().send(()).unwrap();

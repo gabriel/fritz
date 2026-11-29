@@ -148,6 +148,7 @@ struct Request {
 async fn dispatch(
     request: &Request,
     sessions: &harness_client::LocalSessions,
+    host: Option<Arc<fritz::harness::ToolRelay>>,
     emit: impl Fn(Value) + Sync,
 ) -> Result<Value> {
     let params = &request.params;
@@ -172,13 +173,14 @@ async fn dispatch(
         "health" => Ok(
             json!({"name":"fritz","version":env!("CARGO_PKG_VERSION"),"protocolVersion":2,"harness":"fritz-harness"}),
         ),
+        "tools.list" => Ok(fritz::tools::catalog()),
         "chat" => {
             let options = serde_json::from_value(params.clone())?;
             let chat = serde_json::from_value(params.clone())?;
             if let Some(id) = params["localSessionId"].as_str() {
-                sessions.send(id, chat, options, emit).await?;
+                sessions.send(id, chat, options, host, emit).await?;
             } else {
-                harness_client::chat_with_options(chat, options, emit).await?;
+                harness_client::chat_with_host_tools(chat, options, host, emit).await?;
             }
             Ok(json!({}))
         }
@@ -235,6 +237,7 @@ async fn dispatch(
 struct AgentJob {
     task: tokio::task::JoinHandle<()>,
     is_local: bool,
+    host: Option<Arc<fritz::harness::ToolRelay>>,
     stop_local: Option<tokio::sync::oneshot::Sender<()>>,
 }
 
@@ -290,15 +293,42 @@ async fn agent() -> Result<()> {
             let _ = sender.send(json!({"id":request.id,"type":"result","result":{}}));
             continue;
         }
+        if request.method == "chat.toolResult" {
+            let result = (|| {
+                let target = request.params["requestId"]
+                    .as_str()
+                    .context("Missing chat request ID.")?;
+                let id = request.params["toolCallId"]
+                    .as_str()
+                    .context("Missing host tool call ID.")?;
+                let reply = &request.params["result"];
+                let host = jobs.get(target).and_then(|job| job.host.as_ref());
+                anyhow::ensure!(
+                    reply.is_object()
+                        && reply.to_string().len() <= 65_536
+                        && host.is_some_and(|host| host.reply(id, reply.clone())),
+                    "No matching host tool call."
+                );
+                Ok(json!({}))
+            })();
+            let _ = sender.send(envelope(&request.id, result));
+            continue;
+        }
         let tx = sender.clone();
         // Registry mutations finish in request order; network operations can be cancelled.
         if request.method.starts_with("providers.") {
-            let result = dispatch(&request, &sessions, |_| {}).await;
+            let result = dispatch(&request, &sessions, None, |_| {}).await;
             let _ = tx.send(envelope(&request.id, result));
         } else {
             let sessions = sessions.clone();
             let id = request.id.clone();
             let is_local = request.method == "chat.startLocal";
+            let host = (request.method == "chat"
+                && request.params["browserTabs"]
+                    .as_array()
+                    .is_some_and(|tabs| !tabs.is_empty()))
+            .then(|| Arc::new(fritz::harness::ToolRelay::default()));
+            let relay = host.clone();
             let (stop_local, stopped) = is_local.then(tokio::sync::oneshot::channel).unzip();
             let task = tokio::spawn(async move {
                 let emit = |mut event: Value| {
@@ -316,7 +346,10 @@ async fn agent() -> Result<()> {
                         outcome => envelope(&request.id, outcome.map(|_| json!({}))),
                     }
                 } else {
-                    envelope(&request.id, dispatch(&request, &sessions, emit).await)
+                    envelope(
+                        &request.id,
+                        dispatch(&request, &sessions, relay, emit).await,
+                    )
                 };
                 let _ = tx.send(response);
             });
@@ -325,6 +358,7 @@ async fn agent() -> Result<()> {
                 AgentJob {
                     task,
                     is_local,
+                    host,
                     stop_local,
                 },
             );
@@ -430,7 +464,7 @@ async fn run() -> Result<()> {
             };
             let request: decision::DecisionRequest = serde_json::from_str(&bytes)?;
             let result = dispatch(&Request { id: "cli-decision".into(), method: "decisions.evaluate".into(),
-                params: json!({"connectionId":config::find(Some(&connection))?.id,"request":request}) }, &harness_client::LocalSessions::default(), |_| {}).await?;
+                params: json!({"connectionId":config::find(Some(&connection))?.id,"request":request}) }, &harness_client::LocalSessions::default(), None, |_| {}).await?;
             println!("{}", serde_json::to_string_pretty(&result)?);
         }
         None => {

@@ -4,7 +4,12 @@ use crate::{config, harness, provider::ChatRequest};
 use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::{collections::HashMap, process::Stdio, sync::Mutex, time::Duration};
+use std::{
+    collections::HashMap,
+    process::Stdio,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
 use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
     sync::mpsc,
@@ -24,6 +29,7 @@ pub struct LocalStart {
 
 struct Turn {
     input: harness::ContextInput,
+    host: Option<Arc<harness::ToolRelay>>,
     output: mpsc::UnboundedSender<Result<Value>>,
 }
 
@@ -119,9 +125,13 @@ impl LocalSessions {
                     let mut bytes = serde_json::to_vec(&turn.input)?;
                     bytes.push(b'\n');
                     stdin.write_all(&bytes).await?;
-                    read_events(&mut stdout, |event| {
-                        let _ = turn.output.send(Ok(event));
-                    })
+                    read_events(
+                        &mut stdout,
+                        turn.host.as_deref().map(|host| (host, &mut stdin)),
+                        |event| {
+                            let _ = turn.output.send(Ok(event));
+                        },
+                    )
                     .await?
                     .context("The local chat harness disconnected during inference.")
                 };
@@ -151,6 +161,7 @@ impl LocalSessions {
         id: &str,
         request: ChatRequest,
         options: harness::ChatOptions,
+        host: Option<Arc<harness::ToolRelay>>,
         emit: impl Fn(Value),
     ) -> Result<()> {
         let input = chat_input(request, options)?;
@@ -163,7 +174,11 @@ impl LocalSessions {
             .context("Start the selected local model before sending.")?;
         let (output, mut events) = mpsc::unbounded_channel();
         sender
-            .try_send(Turn { input, output })
+            .try_send(Turn {
+                input,
+                host,
+                output,
+            })
             .context("The local chat is busy or stopped.")?;
         while let Some(event) = events.recv().await {
             let event = event?;

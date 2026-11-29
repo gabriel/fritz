@@ -138,6 +138,19 @@ public struct AgentEvent: Decodable, Sendable {
         }
     }
 
+    /// Replies to a call from a still-active chat on the same private pipe.
+    public func replyToHostTool(requestID: String, callID: String, result: [String: Any]) throws {
+        guard pending[requestID] != nil, let input else { throw CancellationError() }
+        let payload = try JSONSerialization.data(withJSONObject: result)
+        let reply = payload.count <= 65_536 ? result : ["error": "The browser tool result was too large."]
+        var data = try JSONSerialization.data(withJSONObject: [
+            "id": UUID().uuidString, "method": "chat.toolResult",
+            "params": ["requestId": requestID, "toolCallId": callID, "result": reply],
+        ])
+        data.append(10)
+        try input.write(contentsOf: data)
+    }
+
     public func cancel(_ id: String, waitForCompletion: Bool = false) {
         if !waitForCompletion {
             pending.removeValue(forKey: id)?.finish(throwing: CancellationError())

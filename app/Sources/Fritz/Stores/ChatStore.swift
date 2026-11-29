@@ -296,7 +296,7 @@ private struct CompactionReceipt: Decodable {
         return localSessionID
     }
 
-    func send(resolveMentions: ((ChatMentionDraft) async -> String)? = nil) {
+    func send(resolveMentions: ((ChatMentionDraft) -> BrowserToolScope)? = nil) {
         guard canSend, let model = selectedModel, let connectionID = model.connectionID else { return }
         error = nil
         responseTokens = nil
@@ -307,6 +307,7 @@ private struct CompactionReceipt: Decodable {
         stopReason = nil
         let harness = appSettings?.harness ?? HarnessSettings()
         let originalDraft = mentionDraft
+        let browserScope = resolveMentions?(originalDraft)
         var committedPreferences = preferences
         committedPreferences.draft = ""
         committedPreferences.mentionDraft = nil
@@ -346,18 +347,13 @@ private struct CompactionReceipt: Decodable {
                     nil
                 }
                 if let preferenceTask { await preferenceTask.value }
-                let text = if let resolveMentions, !originalDraft.references.isEmpty, !stopRequested {
-                    await resolveMentions(originalDraft)
-                } else {
-                    originalDraft.text
-                }
                 if let localSessionID {
                     if stopRequested { throw CancellationError() }
                     guard self.localSessionID == localSessionID, localModelStatus?.phase == .loaded else {
                         throw AgentFailure(message: error ?? "The local model stopped before the message could be sent.")
                     }
                 }
-                let prompt = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                let prompt = (browserScope?.prompt ?? originalDraft.text).trimmingCharacters(in: .whitespacesAndNewlines)
                 let contextKey = harness.automaticCompaction
                     ? "\(connectionID.uuidString)/\(model.modelID)/\(harness.contextTokens)/\(harness.reserveTokens)/\(harness.keepRecentTokens)"
                     : nil
@@ -394,6 +390,7 @@ private struct CompactionReceipt: Decodable {
                         "historyVersion": 2, "context": contextParams,
                     ]
                     if let projectPath { params["projectPath"] = projectPath }
+                    if let browserScope, !browserScope.tabs.isEmpty { params["browserTabs"] = browserScope.descriptors }
                     if let instructions { params["instructions"] = instructions }
                     if model.capabilities.supportsReasoningEffort { params["effort"] = effort.rawValue }
                     if model.capabilities.supportsSpeed { params["speed"] = speed.rawValue }
@@ -404,7 +401,17 @@ private struct CompactionReceipt: Decodable {
                     for try await data in agent.stream(method: "chat", params: params, id: turn.uuidString) {
                         if stopRequested { break }
                         let event = try JSONDecoder().decode(AgentEvent.self, from: data)
-                        if event.type == "context_compacted", let contextKey, let summary = event.summary {
+                        if event.type == "host_tool_call", let callID = event.toolCallId {
+                            let task = Task {
+                                let result = await browserScope?.execute(event)
+                                    ?? ["error": "Mention a live browser tab to use browser tools."]
+                                try Task.checkCancellation()
+                                try agent.replyToHostTool(requestID: turn.uuidString, callID: callID, result: result)
+                            }
+                            browserToolTask = task
+                            defer { browserToolTask = nil }
+                            try await task.value
+                        } else if event.type == "context_compacted", let contextKey, let summary = event.summary {
                             let receipt = try JSONDecoder().decode(CompactionReceipt.self, from: data)
                             if receipt.prefixMessages > 0, receipt.prefixMessages < prepared.context.count,
                                let through = prepared.context[receipt.prefixMessages].sequence {
@@ -467,6 +474,8 @@ private struct CompactionReceipt: Decodable {
         }
     }
 
+    @ObservationIgnored private var browserToolTask: Task<Void, Error>?
+
     func stopByUser() { stop(reason: .user) }
     func stop() {
         stop(reason: .automatic)
@@ -476,6 +485,7 @@ private struct CompactionReceipt: Decodable {
     private func stop(reason: StopReason) {
         guard let requestID, stopReason == nil else { return }
         stopReason = reason
+        browserToolTask?.cancel()
         if selectedModel?.provider == .fritz { stopLocalModel() }
         agent.cancel(requestID.uuidString)
     }

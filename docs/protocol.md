@@ -220,17 +220,22 @@ Neither path returns the key.
 `maxTurns` (1–40, default 24). The optional `instructions` string supplies the
 chat's saved instructions. Omission uses the built-in default, and an explicit
 empty string clears the configurable instructions. The harness retains the
-folder rules and root `AGENTS.md` when applicable. Explicit browser references
-are included in user message content as URLs and bounded, untrusted text excerpts.
-The app sends
-the directory belonging to the request's thread, not whichever project happens
-to be selected when a response arrives. The CLI resolves `--project` to an
-absolute path. Remote requests with a project advertise file and command tools;
-requests without a project use the same loop without tools. Unsolicited tool
-calls without a project fail before execution. Legacy `mode` fields are ignored.
+folder rules and root `AGENTS.md` when applicable. The app sends the directory
+belonging to the request's thread and the CLI resolves `--project` to an absolute
+path. An attached folder enables file and command tools. Browser references
+remain URLs in message history. The app also sends an optional `browserTabs`
+array of up to four `{id,title,url}` objects for the current message. That
+array enables `inspect_page(tab)`, `click_element(tab, element)`, and
+`fill_field(tab, element, value)` for those live tab IDs. Element IDs are
+scoped to a current inspection and document. The app rejects actions outside
+the referenced origin and treats page text as untrusted tool output. Legacy
+`mode` fields are ignored.
+
+`tools.list` returns `{project,browser}`, with each group containing
+`{name,description}` records derived from the harness tool definitions.
 
 Every conversation runs in a bundled sibling executable, `fritz-harness chat`. The
-service resolves the saved provider and key, then writes exactly one NDJSON
+service resolves the saved provider and key, then writes one configuration
 line to its private stdin:
 
 ```json
@@ -239,8 +244,10 @@ line to its private stdin:
 
 `apiKey` is either null or a secret transmitted only over this pipe. Never put
 this envelope in a log. The harness never returns it. The service keeps stdin
-open while the run is active; EOF, any additional input, SIGINT, or SIGTERM
-cancels the run. The harness exits after one terminal event. For ordinary CLI
+open while the run is active. EOF, SIGINT, or SIGTERM cancels the run. With host
+tools enabled, the harness reads matching `host_tool_result` messages on the
+same pipe. Additional input cancels a run that has no host tools. The one-shot
+harness exits after one terminal event. For ordinary CLI
 use, prefer `fritz chat`; piping a request and immediately closing stdin is
 cancellation, not a way to wait for a response.
 
@@ -253,19 +260,26 @@ one terminal `result`/`error`. New events are:
 | `activity` | `message` | Model-loop progress |
 | `tool_start` | `toolCallId`, `name`, `summary`, `details` | A tool is about to execute; `details` is bounded argument JSON |
 | `tool_end` | `toolCallId`, `name`, `success`, `details` | The tool finished; `details` is bounded result JSON |
+| `host_tool_call` | `toolCallId`, `name`, `details` | The app should execute the tool; `details` is argument JSON |
+
+The app replies using `chat.toolResult` with `requestId`, `toolCallId`, and
+`result` (an object, at most 64 KiB, with an `error` string on failure). The
+service matches the active chat and call, then sends the harness
+`{"type":"host_tool_result","toolCallId":"…","result":{…}}` using the harness
+call ID. The same exchange works within a turn of a loaded local session.
 
 `toolCallId` is unique within the UI transcript and distinct from provider call
 IDs. Failures become native tool results so the model can correct a call or
 inspect a failed command. Incomplete provider streams never dispatch tools.
 Rig 0.47's `AgentRun` drives every chat, including chats without a folder and
 Fritz local models. Fritz supplies provider IO, preserves native reasoning and
-tool-result history, and enforces execution limits. Folder actions are registered
-in Rig's `ToolSet`; no additional built-in or MCP tools are enabled implicitly.
+tool-result history, and enforces execution limits. Project and browser actions
+are registered in Rig's `ToolSet` when the corresponding attachment is available.
 Calls run sequentially. The run returns when a complete model turn contains
 text and no tool calls, or fails on its turn/tool/context/deadline limit.
 The final permitted model turn cannot dispatch further tool calls.
 
-Tool definitions: `list_files`, `read_file`, `create_file`, `edit_file`, and
+Project tools are `list_files`, `read_file`, `create_file`, `edit_file`, and
 `run_command`. See `src/tools.rs` for typed arguments and runtime validation.
 `read_file` displays `N: ` line-number prefixes. These prefixes are metadata,
 not file content; `edit_file` expects literal text without those prefixes.

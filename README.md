@@ -180,7 +180,7 @@ Fritz currently groups conversations under projects in the sidebar. Attaching a
 folder lets models with native tool support read and change files and run local
 processes. **These actions run with your macOS user permissions; the folder is
 not an OS sandbox.** Attach only folders you trust. This workflow is planned to
-move toward narrower, permission-based personal sources. See [folder access and limits](docs/folder-actions.md).
+move toward narrower, permission-based personal sources. **Settings → Tools** lists the project and browser tools and when they are available. See [folder access and limits](docs/folder-actions.md).
 
 ## Chat instructions
 
@@ -204,12 +204,12 @@ for opening another tab. Use Control-Tab and Control-Shift-Tab to cycle tabs, �
 close a tab, ⌘L to focus the address field, and ⌘R to reload. Tabs stay open when
 the sidebar is hidden and reset when the workspace window closes or Fritz quits. Website data persists within the app's browser
 profile. Type `@` in the chat composer and select an open Fritz tab by title
-or URL. Sending includes the selected page’s URL and, for up to four still-open
-pages, an excerpt of the visible text. If a selected tab closes, navigates away,
-or the text is unavailable, the reference keeps its original URL. The selected
-model receives the reference as part of the chat message, including when you
-use a remote model. Downloads and requests for privileged website access are
-outside this initial browser.
+or URL. That message gives a tool-capable model access to up to four referenced
+tabs for the current response. Fritz can inspect visible text and controls,
+click a control, or fill a text field in the live page in either browser build.
+Closing a tab ends access. If it moves to a different site, mention it again.
+The model receives the reference and any content it reads through a tool call,
+including when you use a remote model.
 
 Use **Browser → Import Cookies and Passwords…** to merge data from a local
 Chrome, Chromium, Brave, or Edge profile into this Fritz build. Choose cookies,

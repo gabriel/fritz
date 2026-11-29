@@ -6,6 +6,7 @@ import SwiftUI
 enum FritzSettingsTab: String, CaseIterable, Identifiable {
     case general
     case harness
+    case tools
     case service
     case archivedChats
 
@@ -15,6 +16,7 @@ enum FritzSettingsTab: String, CaseIterable, Identifiable {
         switch self {
         case .general: "General"
         case .harness: "Harness"
+        case .tools: "Tools"
         case .service: "Service"
         case .archivedChats: "Archived Chats"
         }
@@ -24,6 +26,7 @@ enum FritzSettingsTab: String, CaseIterable, Identifiable {
         switch self {
         case .general: "gearshape"
         case .harness: "slider.horizontal.3"
+        case .tools: "wrench.and.screwdriver"
         case .service: "gearshape.2"
         case .archivedChats: "archivebox"
         }
@@ -55,6 +58,8 @@ struct FritzSettingsView: View {
                         FritzGeneralSettingsView(updater: updater, settings: state.settings, modelStorage: state.providers.modelStorage)
                     case .harness:
                         FritzHarnessSettingsView(settings: state.settings)
+                    case .tools:
+                        FritzToolsSettingsView(agent: state.agent)
                     case .service:
                         FritzServiceSettingsView(agent: state.agent, localModels: state.localModels)
                     case .archivedChats:
@@ -253,6 +258,67 @@ private struct FritzGeneralSettingsView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+}
+
+private struct FritzToolsSettingsView: View {
+    private struct Tool: Decodable, Identifiable {
+        let name: String
+        let description: String
+        var id: String { name }
+    }
+
+    private struct Catalog: Decodable {
+        let project: [Tool]
+        let browser: [Tool]
+    }
+
+    let agent: AgentClient
+    @State private var catalog: Catalog?
+    @State private var error: String?
+
+    var body: some View {
+        Group {
+            if let catalog {
+                Form {
+                    toolSection("Project", tools: catalog.project, availability: "Available in chats with an attached project folder.")
+                    toolSection("Browser", tools: catalog.browser, availability: "Available when the sent message references an open tab with @.")
+                }
+                .fritzSettingsFormStyle(background: .clear)
+            } else if let error {
+                ContentUnavailableView("Tools Unavailable", systemImage: "wrench.and.screwdriver",
+                                       description: Text(error))
+            } else {
+                ProgressView("Loading Tools")
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .task(id: agent.isRunning) {
+            do {
+                catalog = try await agent.request("tools.list")
+                error = nil
+            } catch is CancellationError {
+            } catch {
+                self.error = error.localizedDescription
+            }
+        }
+    }
+
+    private func toolSection(_ title: String, tools: [Tool], availability: String) -> some View {
+        Section {
+            ForEach(tools) { tool in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(tool.name).font(.system(.body, design: .monospaced))
+                    Text(tool.description).foregroundStyle(.secondary)
+                }
+                .padding(.vertical, 3)
+                .accessibilityElement(children: .combine)
+            }
+        } header: {
+            settingsTitle(title)
+        } footer: {
+            Text(availability)
+        }
     }
 }
 

@@ -146,6 +146,51 @@ def main():
         (project / "hello.txt").write_text("before\n")
         cli = subprocess.run([str(BIN / "fritz"), "chat", "Fix hello.txt", "--project", str(project)], capture_output=True, text=True, env=env, timeout=15)
         assert cli.returncode == 0 and "verified" in cli.stdout, cli.stderr
+        # Exercise the bidirectional service/harness wire with an app-side tab.
+        # A mismatched reply cannot complete the pending invocation.
+        service = Process(["fritz", "--agent"], env)
+        tab = {"id": str(uuid.uuid4()), "title": "Live Tool Fixture", "url": url + "/browser-fixture"}
+        service.send({"id": "browser", "method": "chat", "params": request(model="live-browser", browserTabs=[tab])})
+        host_actions = []
+        receipt = "Waiting for input."
+        value = ""
+        while True:
+            event = service.receive()
+            if event["id"] == "mismatch":
+                assert event["type"] == "error", event
+                continue
+            if event["id"] != "browser":
+                assert event["type"] == "result", event
+                continue
+            if event["type"] == "host_tool_call":
+                name, args = event["name"], json.loads(event["details"])
+                assert args["tab"] == tab["id"], event
+                host_actions.append(name)
+                if len(host_actions) == 1:
+                    service.send({"id": "mismatch", "method": "chat.toolResult", "params": {
+                        "requestId": "browser", "toolCallId": "wrong-call", "result": {"error": "misrouted"},
+                    }})
+                if name == "inspect_page":
+                    result = {"text": receipt, "elements": [
+                        {"id": "note", "label": "Note"}, {"id": "apply", "label": "Apply note"},
+                    ]}
+                elif name == "fill_field":
+                    assert args["element"] == "note"
+                    value = args["value"]
+                    result = {"performed": True}
+                else:
+                    assert name == "click_element" and args["element"] == "apply"
+                    receipt = "Applied " + value
+                    result = {"performed": True}
+                service.send({"id": str(uuid.uuid4()), "method": "chat.toolResult", "params": {
+                    "requestId": "browser", "toolCallId": event["toolCallId"], "result": result,
+                }})
+            elif event["type"] in ("result", "error"):
+                assert event["type"] == "result", event
+                break
+        assert host_actions == ["inspect_page", "fill_field", "inspect_page", "click_element", "inspect_page"]
+        service.finish()
+        print("PASS: scoped live browser calls and replies alongside project tools")
         for termination in ("cancel", "eof", "sigterm"):
             service = Process(["fritz", "--agent"], env)
             service.send({"id": "run", "method": "chat", "params": request(model="cancel-command")})
