@@ -2,6 +2,7 @@
 """Import public model metadata into Fritz's catalog without changing verified models."""
 import argparse
 import datetime
+from html import unescape
 import json
 from pathlib import Path
 import re
@@ -12,6 +13,72 @@ ROOT = Path(__file__).resolve().parent.parent
 CATALOG = Path("Sources/Fritz/ModelCatalog.json")
 PROVIDERS = {"openai": "openai", "anthropic": "anthropic", "gemini": "google", "openrouter": "openrouter"}
 OLLAMA_LOCAL = "https://ollama.com/search?c=local"
+OLLAMA_FAMILIES = {
+    "BGE": r"bge",
+    "Bonsai": r"bonsai",
+    "Clef": r"clef",
+    "CodeGeeX": r"codegeex",
+    "Cogito": r"cogito",
+    "Command": r"command",
+    "D1": r"d1",
+    "DeepSeek": r"deepseek|r1-1776",
+    "Dolphin": r"dolphin|tinydolphin|megadolphin",
+    "EXAONE": r"exaone",
+    "Falcon": r"falcon",
+    "Gemma": r"gemma|codegemma|embeddinggemma|functiongemma|medgemma|shieldgemma|translategemma",
+    "GLM": r"glm",
+    "GPT-OSS": r"gpt-oss",
+    "Granite": r"granite",
+    "Hermes": r"hermes|openhermes|nous-hermes",
+    "Inkling": r"inkling",
+    "Laguna": r"laguna",
+    "LFM": r"lfm",
+    "Llama": r"llama|codellama|medllama|tinyllama|yarn-llama",
+    "LLaVA": r"llava|bakllava",
+    "MiniCPM": r"minicpm",
+    "MiMo": r"mimo",
+    "Mistral": r"mistral|ministral|mixtral|magistral|mathstral|devstral|codestral|yarn-mistral",
+    "Nemotron": r"nemotron",
+    "Nimble": r"nimble",
+    "Nomic Embed": r"nomic-embed",
+    "OLMo": r"olmo",
+    "Orca": r"orca|open-orca",
+    "Ornith": r"ornith",
+    "Perplexity Decider": r"pplx-decider",
+    "Phi": r"phi",
+    "Qwen": r"qwen|codeqwen|qwq",
+    "SmolLM": r"smollm",
+    "Snowflake Arctic Embed": r"snowflake-arctic-embed",
+    "Solar": r"solar",
+    "Stable LM": r"stablelm|stable-code",
+    "StarCoder": r"starcoder",
+    "WizardLM": r"wizardlm|wizardcoder|wizard-math|wizard-vicuna",
+    "Yi": r"yi",
+}
+OLLAMA_NAME_PARTS = {
+    "a": "A", "bge": "BGE", "codegeex": "CodeGeeX",
+    "codegemma": "CodeGemma", "codellama": "Code Llama", "codeqwen": "CodeQwen",
+    "d1": "D1", "d3": "D3", "deepseek": "DeepSeek", "embeddinggemma": "EmbeddingGemma",
+    "exaone": "EXAONE", "functiongemma": "FunctionGemma", "glm": "GLM", "jev": "Jev",
+    "lfm": "LFM", "llava": "LLaVA", "lm": "LM", "medgemma": "MedGemma",
+    "minicpm": "MiniCPM", "mimo": "MiMo", "moe": "MoE", "ocr": "OCR", "olmo": "OLMo",
+    "pplx": "PPLX", "qwq": "QwQ", "r1": "R1",
+    "shieldgemma": "ShieldGemma", "smollm": "SmolLM", "sqlcoder": "SQLCoder",
+    "stablelm": "Stable LM", "starcoder": "StarCoder", "tev1": "TEV1",
+    "translategemma": "TranslateGemma", "ud": "UD", "vl": "VL", "xs": "XS",
+}
+VERSIONED_OLLAMA_NAME = re.compile(
+    r"(codegeex|codegemma|codellama|dolphin|embeddinggemma|exaone|gemma|granite|hermes|"
+    r"llama|medgemma|nemotron|olmo|orca|phi|qwen|shieldgemma|small|smollm|stablelm|starcoder|"
+    r"wizardlm)(?=\d)"
+)
+
+
+def ollama_name(model_id):
+    if model_id == "gpt-oss" or model_id.startswith("gpt-oss-"):
+        return "GPT-OSS" + model_id.removeprefix("gpt-oss").replace("-", " ").title()
+    parts = VERSIONED_OLLAMA_NAME.sub(r"\1-", model_id).split("-")
+    return " ".join(OLLAMA_NAME_PARTS.get(part, part.capitalize()) for part in parts)
 
 
 def ollama_local():
@@ -28,8 +95,16 @@ def ollama_local():
         for model_id, card in cards:
             if model_id in models:
                 raise ValueError(f"Ollama local search listed {model_id} twice")
+            name = ollama_name(model_id)
+            family = next((family for family, pattern in OLLAMA_FAMILIES.items()
+                           if re.match(rf"(?:{pattern})(?:[.\d-]|$)", model_id)), name)
+            summary = re.search(r'<p\b[^>]*class="[^"]*\bline-clamp-2\b[^"]*"[^>]*>(.*?)</p>', card, re.S)
+            description = " ".join(unescape(re.sub(r"<[^>]+>", "", summary[1])).split()) if summary else ""
             models[model_id] = {
                 "id": model_id,
+                "name": name,
+                "family": family,
+                **({"description": description} if description else {}),
                 "capabilities": re.findall(r'bg-indigo-50[^>]*>([a-z]+)</span>', card),
             }
         if f'hx-get="/search?page={page + 1}"' not in html:

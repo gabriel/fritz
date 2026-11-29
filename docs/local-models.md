@@ -41,8 +41,10 @@ have run in Automatic, the column's help shows the last measured fit for each.
 ## Compare models
 
 **Local Models** includes the families from [Ollama Local](https://ollama.com/search?c=local).
-Search by family name or use the **Ollama Capability** filter. The capability
-column describes Ollama's model family. For example, Ollama lists Vision for
+Ollama Library listings appear in model-family folders alongside any Fritz
+variants. Search by name, family, description, or ID, or use the **Ollama
+Capability** filter. The Description and Capabilities columns show information
+from Ollama. For example, Ollama lists Vision for
 Inkling 2 Mini, and Fritz uses its GGUF weights for local text chat.
 Double-click an **Ollama Library** listing to open its source page.
 Use **Set Up Model** on a Fritz variant to download it to Model Storage.

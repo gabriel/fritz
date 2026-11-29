@@ -36,6 +36,9 @@ public struct LocalModelHardware: Sendable {
 
 public struct OllamaModelListing: Decodable, Identifiable, Sendable {
     public let id: String
+    public let name: String
+    public let family: String
+    public let description: String?
     public let capabilities: [String]
 
     public var url: URL {

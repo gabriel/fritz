@@ -95,7 +95,7 @@ public struct ModelsCatalogView: View {
 
     private enum LocalModelTableRow: Identifiable {
         case model(LocalModelRow)
-        case family(String, [LocalModelRow])
+        case family(String, [LocalModelTableRow])
         case ollama(OllamaModelListing)
 
         var id: String {
@@ -109,6 +109,14 @@ public struct ModelsCatalogView: View {
         var modelRow: LocalModelRow? {
             if case .model(let row) = self { return row }
             return nil
+        }
+
+        var family: String {
+            switch self {
+            case .model(let row): row.family
+            case .family(let name, _): name
+            case .ollama(let listing): listing.family
+            }
         }
 
         var ollamaListing: OllamaModelListing? {
@@ -127,6 +135,7 @@ public struct ModelsCatalogView: View {
                     || $0.displayName.localizedStandardContains(query)
                     || $0.modelID.localizedStandardContains(query)
                     || descriptors[$0.modelID]?.ollamaListing?.capabilitySummary.localizedStandardContains(query) == true
+                    || descriptors[$0.modelID]?.ollamaListing?.description?.localizedStandardContains(query) == true
                     || (descriptors[$0.modelID]?.family ?? $0.displayProvider.displayName)
                         .localizedStandardContains(query))
         }
@@ -154,6 +163,9 @@ public struct ModelsCatalogView: View {
         return NativeModelDescriptor.ollamaCatalog.compactMap { listing in
             guard matchesOllamaCapability(listing),
                   query.isEmpty || listing.id.localizedStandardContains(query)
+                    || listing.name.localizedStandardContains(query)
+                    || listing.family.localizedStandardContains(query)
+                    || listing.description?.localizedStandardContains(query) == true
                     || listing.capabilitySummary.localizedStandardContains(query) else { return nil }
             return .ollama(listing)
         }
@@ -164,7 +176,7 @@ public struct ModelsCatalogView: View {
         return listing?.capabilities.contains(ollamaCapability) == true
     }
 
-    private func localTableRows(_ rows: [LocalModelRow]) -> [LocalModelTableRow] {
+    private func localTableRows(_ rows: [LocalModelTableRow]) -> [LocalModelTableRow] {
         let families = Dictionary(grouping: rows, by: \.family)
         var shownFamilies = Set<String>()
         // Keep the order of each family's first model and the order within it.
@@ -176,17 +188,14 @@ public struct ModelsCatalogView: View {
 
     private var selected: ChatModelOption? {
         guard let selection else { return nil }
-        for case .family(let name, let models) in localTableRows(localRows) where isFamilyExpanded(name) {
-            if let model = models.first(where: { $0.id == selection }) { return model.model }
-        }
-        return nil
+        return localRows.first { $0.id == selection && isFamilyExpanded($0.family) }?.model
     }
 
     private func isFamilyExpanded(_ family: String) -> Bool {
         query.isEmpty ? expandedLocalFamilies.contains(family) : !collapsedSearchFamilies.contains(family)
     }
 
-    private func setFamiliesExpanded(_ families: Set<String>, models: [LocalModelRow], expanded: Bool) {
+    private func setFamiliesExpanded(_ families: Set<String>, models: [LocalModelTableRow], expanded: Bool) {
         if query.isEmpty {
             if expanded { expandedLocalFamilies.formUnion(families) }
             else { expandedLocalFamilies.subtract(families) }
@@ -198,7 +207,7 @@ public struct ModelsCatalogView: View {
     }
 
     private var familyDisclosureMenu: some View {
-        let rows = localRows
+        let rows = localRows.map(LocalModelTableRow.model) + ollamaRows
         let families = Set(rows.map(\.family))
         return Menu {
             Button("Expand All") { setFamiliesExpanded(families, models: rows, expanded: true) }
@@ -288,6 +297,7 @@ public struct ModelsCatalogView: View {
     private var localModelTable: some View {
         let rows = localRows
         let listings = ollamaRows
+        let families = localTableRows(rows.map(LocalModelTableRow.model) + listings)
         return Table(of: LocalModelTableRow.self, selection: $selection) {
             TableColumn("Name") { row in
                 switch row {
@@ -296,14 +306,19 @@ public struct ModelsCatalogView: View {
                 case .family(let name, _):
                     Label(name, systemImage: "folder").lineLimit(1)
                 case .ollama(let listing):
-                    Text(listing.id).lineLimit(1)
+                    Text(listing.name).lineLimit(1).help(listing.id)
                 }
-            }.width(min: 215, ideal: 310)
+            }.width(min: 180, ideal: 240)
             TableColumn("Type") { row in
                 if let model = row.modelRow?.model {
                     Text(model.category == .llm ? "LLM" : "Decision")
                 }
             }.width(75)
+            TableColumn("Description") { row in
+                if let description = row.ollamaListing?.description {
+                    Text(description).lineLimit(1).help(description)
+                }
+            }.width(min: 120, ideal: 250)
             TableColumn("Capabilities") { row in
                 if let listing = row.ollamaListing, !listing.capabilities.isEmpty {
                     Text(listing.capabilitySummary)
@@ -362,13 +377,13 @@ public struct ModelsCatalogView: View {
                 }
             }.width(100)
         } rows: {
-            ForEach(localTableRows(rows) + listings) { row in
+            ForEach(families) { row in
                 if case .family(let name, let models) = row {
                     DisclosureTableRow(row, isExpanded: Binding(
                         get: { isFamilyExpanded(name) },
                         set: { setFamiliesExpanded([name], models: models, expanded: $0) }
                     )) {
-                        ForEach(models) { TableRow(LocalModelTableRow.model($0)) }
+                        ForEach(models) { TableRow($0) }
                     }
                 } else {
                     TableRow(row)

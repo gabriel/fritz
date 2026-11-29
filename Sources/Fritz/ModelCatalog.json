@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "catalog_version": 8,
+  "catalog_version": 9,
   "generated_at": "2026-08-25T22:17:10Z",
   "minimum_rel_version": "0.1.11",
   "verification_contract": "A verified model completed REL's bounded text generation and synthetic tool-call round trip through the named provider adapter.",
@@ -23221,6 +23221,9 @@
     "models": [
       {
         "id": "inkling-2-mini",
+        "name": "Inkling 2 Mini",
+        "family": "Inkling",
+        "description": "Thinking Machines' small open-weights model: 26B parameters, 5.4B active, with looped layers for more computation per token.",
         "capabilities": [
           "vision",
           "tools",
@@ -23229,6 +23232,9 @@
       },
       {
         "id": "ripple-preview",
+        "name": "Ripple Preview",
+        "family": "Ripple Preview",
+        "description": "65B dense model built for agentic coding, with up to 1M tokens of context.",
         "capabilities": [
           "tools",
           "thinking"
@@ -23236,6 +23242,9 @@
       },
       {
         "id": "mimo-v2.6",
+        "name": "MiMo V2.6",
+        "family": "MiMo",
+        "description": "MiMo-V2.6-Distill-Qwen-9B is Xiaomi MiMo’s 9B model for code and agent workflows",
         "capabilities": [
           "vision",
           "tools",
@@ -23244,6 +23253,9 @@
       },
       {
         "id": "autotrust-jev",
+        "name": "Autotrust Jev",
+        "family": "Autotrust Jev",
+        "description": "AutoTrust’s decision models return choices, yes/no probabilities, and ratings for the questions you supply",
         "capabilities": [
           "vision",
           "decision"
@@ -23251,6 +23263,9 @@
       },
       {
         "id": "pplx-decider-flash",
+        "name": "PPLX Decider Flash",
+        "family": "Perplexity Decider",
+        "description": "pplx-decider-flash is a 4B decision model from Perplexity, built on Qwen3.5-4B",
         "capabilities": [
           "vision",
           "decision"
@@ -23258,6 +23273,9 @@
       },
       {
         "id": "qwen3.8",
+        "name": "Qwen 3.8",
+        "family": "Qwen",
+        "description": "Qwen3.8 delivers substantial gains across coding, professional work, research, and long-horizon agentic tasks.",
         "capabilities": [
           "vision",
           "tools",
@@ -23266,6 +23284,9 @@
       },
       {
         "id": "nemotron-3.5-lightning",
+        "name": "Nemotron 3.5 Lightning",
+        "family": "Nemotron",
+        "description": "NVIDIA Nemotron 3.5 Lightning is an open 30B mixture-of-experts (MoE) model with 3B active parameters built for always-on agents.",
         "capabilities": [
           "tools",
           "thinking"
@@ -23273,6 +23294,9 @@
       },
       {
         "id": "bonsai-2",
+        "name": "Bonsai 2",
+        "family": "Bonsai",
+        "description": "Bonsai 2 from Prism ML is a family of vision models built for ternary weights – smaller models with close to full-precision quality.",
         "capabilities": [
           "vision",
           "tools",
@@ -23281,10 +23305,16 @@
       },
       {
         "id": "phonon",
+        "name": "Phonon",
+        "family": "Phonon",
+        "description": "Phonon is Gradium’s text-to-speech family. It turns written text into spoken audio as it generates, making it useful for reading assistant replies, narrating passages, and adding a voice to local apps.",
         "capabilities": []
       },
       {
         "id": "lfm3",
+        "name": "Lfm3",
+        "family": "LFM",
+        "description": "LFM3-1.7B is a tri-hybrid model for local agents and specialized applications.",
         "capabilities": [
           "tools",
           "thinking"
@@ -23292,6 +23322,9 @@
       },
       {
         "id": "ornith-1.5",
+        "name": "Ornith 1.5",
+        "family": "Ornith",
+        "description": "Chirp Chirp! 🐦 We are introducing Ornith-1.5, a major step toward building foundation models through end-to-end self-improvement.",
         "capabilities": [
           "vision",
           "tools",
@@ -23300,6 +23333,9 @@
       },
       {
         "id": "d3",
+        "name": "D3",
+        "family": "D3",
+        "description": "Turn text, structured data, and images into scored choices, yes/no answers, and ratings.",
         "capabilities": [
           "vision",
           "decision"
@@ -23307,6 +23343,9 @@
       },
       {
         "id": "ornith",
+        "name": "Ornith",
+        "family": "Ornith",
+        "description": "A self-improving family of open-source models for agentic coding",
         "capabilities": [
           "tools",
           "thinking"
@@ -23314,6 +23353,9 @@
       },
       {
         "id": "embeddinggemma-2",
+        "name": "EmbeddingGemma 2",
+        "family": "Gemma",
+        "description": "EmbeddingGemma 2 is a multimodal embedding model from Google built on the Gemma 4 architecture.",
         "capabilities": [
           "vision",
           "embedding",
@@ -23322,6 +23364,9 @@
       },
       {
         "id": "muse-glimmer",
+        "name": "Muse Glimmer",
+        "family": "Muse Glimmer",
+        "description": "Meta's latest open model built for always-on local agents. 30B parameters, licensed under Apache 2.0 and runs on a single GPU — tuned for tool use, long tasks, and failure recovery.",
         "capabilities": [
           "vision",
           "tools",
@@ -23330,6 +23375,9 @@
       },
       {
         "id": "flint",
+        "name": "Flint",
+        "family": "Flint",
+        "description": "Flint is a 39.8 billion-parameter mixture-of-experts model from Recursive, built for coding agents.",
         "capabilities": [
           "tools",
           "thinking"
@@ -23337,6 +23385,9 @@
       },
       {
         "id": "lfm3-omni",
+        "name": "Lfm3 Omni",
+        "family": "LFM",
+        "description": "a single end-to-end model that understands text, images, video and audio, and answers in text and speech",
         "capabilities": [
           "vision",
           "tools",
@@ -23345,6 +23396,9 @@
       },
       {
         "id": "tev1",
+        "name": "TEV1",
+        "family": "TEV1",
+        "description": "A 4B decision model from Together AI for fast classification.",
         "capabilities": [
           "tools",
           "decision",
@@ -23353,10 +23407,16 @@
       },
       {
         "id": "granite4.2",
+        "name": "Granite 4.2",
+        "family": "Granite",
+        "description": "IBM Granite Models are a family of enterprise-ready, open foundation models that support multilingual capabilities, coding, retrieval-augmented generation (RAG), tool use, thinking and structured JSON output. Released under Apache 2.0 license.",
         "capabilities": []
       },
       {
         "id": "qwen3.8-flash-next",
+        "name": "Qwen 3.8 Flash Next",
+        "family": "Qwen",
+        "description": "This experimental preview of the architecture that will underpin Qwen4.",
         "capabilities": [
           "vision",
           "tools",
@@ -23365,6 +23425,9 @@
       },
       {
         "id": "lfm3-vl",
+        "name": "Lfm3 VL",
+        "family": "LFM",
+        "description": "LFM3-VL-2B is a vision-language model for on-device visual understanding.",
         "capabilities": [
           "vision",
           "tools",
@@ -23373,6 +23436,9 @@
       },
       {
         "id": "clef",
+        "name": "Clef",
+        "family": "Clef",
+        "description": "Clef is a 27B multimodal model created by Cloudflare that turns a state and a schema of typed questions into decisions.",
         "capabilities": [
           "vision",
           "decision"
@@ -23380,12 +23446,18 @@
       },
       {
         "id": "strands-decider",
+        "name": "Strands Decider",
+        "family": "Strands Decider",
+        "description": "A 2B decision model from Strands Agents for fast classification, routing, and scoring.",
         "capabilities": [
           "decision"
         ]
       },
       {
         "id": "d1",
+        "name": "D1",
+        "family": "D1",
+        "description": "d1 is a 3B decision model from Liquid AI, built on LFM2.5-VL-3B",
         "capabilities": [
           "vision",
           "decision"
@@ -23393,6 +23465,9 @@
       },
       {
         "id": "lfm3-audio",
+        "name": "Lfm3 Audio",
+        "family": "LFM",
+        "description": "LFM3-Audio-2B is a compact, fully featured audio model.",
         "capabilities": [
           "vision",
           "tools",
@@ -23401,6 +23476,9 @@
       },
       {
         "id": "d1-omni",
+        "name": "D1 Omni",
+        "family": "D1",
+        "description": "d1-omni is a multimodal 600M decision model from Liquid AI",
         "capabilities": [
           "vision",
           "decision",
@@ -23409,6 +23487,9 @@
       },
       {
         "id": "nemotron-3.5-bolt",
+        "name": "Nemotron 3.5 Bolt",
+        "family": "Nemotron",
+        "description": "Nemotron 3.5 Bolt is NVIDIA’s compact vision-language model for local coding, reasoning, and tool use.",
         "capabilities": [
           "vision",
           "tools",
@@ -23418,6 +23499,9 @@
       },
       {
         "id": "nimble",
+        "name": "Nimble",
+        "family": "Nimble",
+        "description": "A 9B decision model from Bespoke Labs for fast, typed classification.",
         "capabilities": [
           "tools",
           "decision",
@@ -23426,6 +23510,9 @@
       },
       {
         "id": "clef-flash",
+        "name": "Clef Flash",
+        "family": "Clef",
+        "description": "Clef-Flash is a 9B multimodal model that turns a state and a schema of typed questions into decisions.",
         "capabilities": [
           "vision",
           "decision"
@@ -23433,6 +23520,9 @@
       },
       {
         "id": "pplx-decider",
+        "name": "PPLX Decider",
+        "family": "Perplexity Decider",
+        "description": "pplx-decider is a 27B decision model from Perplexity, fine-tuned from Qwen3.8-27B",
         "capabilities": [
           "vision",
           "decision"
@@ -23440,6 +23530,9 @@
       },
       {
         "id": "laguna-s-2.1",
+        "name": "Laguna S 2.1",
+        "family": "Laguna",
+        "description": "Our most capable model to date, designed for long-horizon work. 70.2% on Terminal-Bench 2.1 at 118B-A8B.",
         "capabilities": [
           "tools",
           "thinking"
@@ -23447,6 +23540,9 @@
       },
       {
         "id": "laguna-xs-2.1",
+        "name": "Laguna XS 2.1",
+        "family": "Laguna",
+        "description": "Laguna XS 2.1 is a 33B total parameter Mixture-of-Experts model with 3B activated parameters per token designed for agentic coding and long-horizon work on a local machine.",
         "capabilities": [
           "tools",
           "thinking"
@@ -23454,12 +23550,18 @@
       },
       {
         "id": "kev",
+        "name": "Kev",
+        "family": "Kev",
+        "description": "Kev scores answers to structured questions about a supplied text state in a single forward pass.",
         "capabilities": [
           "decision"
         ]
       },
       {
         "id": "nimble-v3",
+        "name": "Nimble V3",
+        "family": "Nimble",
+        "description": "A 9B decision model from Bespoke Labs for fast classification, routing, and scoring.",
         "capabilities": [
           "tools",
           "decision",
@@ -23468,6 +23570,9 @@
       },
       {
         "id": "nemotron-3.5-super",
+        "name": "Nemotron 3.5 Super",
+        "family": "Nemotron",
+        "description": "Nemotron 3.5 Super is NVIDIA’s vision-language model for coding, reasoning, tool use, and document understanding",
         "capabilities": [
           "vision",
           "tools",
@@ -23476,6 +23581,9 @@
       },
       {
         "id": "laya",
+        "name": "Laya",
+        "family": "Laya",
+        "description": "Laya is a 421M decision model from Convai Innovations, fine-tuned from ModernBERT-large.",
         "capabilities": [
           "embedding",
           "decision"
@@ -23483,6 +23591,9 @@
       },
       {
         "id": "north-mini-code-1.0",
+        "name": "North Mini Code 1.0",
+        "family": "North Mini Code 1.0",
+        "description": "North Mini Code is Cohere's first model for developers — a 30B Mixture-of-Experts model with 3B active parameters, built for agentic software engineering.",
         "capabilities": [
           "tools",
           "thinking"
@@ -23490,6 +23601,9 @@
       },
       {
         "id": "gemma4",
+        "name": "Gemma 4",
+        "family": "Gemma",
+        "description": "Gemma 4 models are designed to deliver frontier-level performance at each size. They are well-suited for reasoning, agentic workflows, coding, and multimodal understanding.",
         "capabilities": [
           "vision",
           "tools",
@@ -23499,6 +23613,9 @@
       },
       {
         "id": "qwen3.5",
+        "name": "Qwen 3.5",
+        "family": "Qwen",
+        "description": "Qwen 3.5 is a family of open-source multimodal models that delivers exceptional utility and performance.",
         "capabilities": [
           "vision",
           "tools",
@@ -23507,6 +23624,9 @@
       },
       {
         "id": "qwen3.6",
+        "name": "Qwen 3.6",
+        "family": "Qwen",
+        "description": "Qwen3.6 delivers substantial upgrades in agentic coding and thinking preservation than previous Qwen models.",
         "capabilities": [
           "vision",
           "tools",
@@ -23515,6 +23635,9 @@
       },
       {
         "id": "glm-ocr",
+        "name": "GLM OCR",
+        "family": "GLM",
+        "description": "GLM-OCR is a multimodal OCR model for complex document understanding, built on the GLM-V encoder–decoder architecture.",
         "capabilities": [
           "vision",
           "tools"
@@ -23522,6 +23645,9 @@
       },
       {
         "id": "nemotron-3-super",
+        "name": "Nemotron 3 Super",
+        "family": "Nemotron",
+        "description": "NVIDIA Nemotron 3 Super is a 120B open MoE model activating just 12B parameters to deliver maximum compute efficiency and accuracy for complex multi-agent applications.",
         "capabilities": [
           "tools",
           "thinking"
@@ -23529,12 +23655,18 @@
       },
       {
         "id": "translategemma",
+        "name": "TranslateGemma",
+        "family": "Gemma",
+        "description": "A new collection of open translation models built on Gemma 3, helping people communicate across 55 languages.",
         "capabilities": [
           "vision"
         ]
       },
       {
         "id": "devstral-small-2",
+        "name": "Devstral Small 2",
+        "family": "Mistral",
+        "description": "24B model that excels at using tools to explore codebases, editing multiple files and power software engineering agents.",
         "capabilities": [
           "vision",
           "tools"
@@ -23542,6 +23674,9 @@
       },
       {
         "id": "glm-4.7-flash",
+        "name": "GLM 4.7 Flash",
+        "family": "GLM",
+        "description": "As the strongest model in the 30B class, GLM-4.7-Flash offers a new option for lightweight deployment that balances performance and efficiency.",
         "capabilities": [
           "tools",
           "thinking"
@@ -23549,12 +23684,18 @@
       },
       {
         "id": "lfm2",
+        "name": "Lfm2",
+        "family": "LFM",
+        "description": "LFM2 is a family of hybrid models designed for on-device deployment. LFM2-24B-A2B is the largest model in the family, scaling the architecture to 24 billion parameters while keeping inference efficient.",
         "capabilities": [
           "tools"
         ]
       },
       {
         "id": "ministral-3",
+        "name": "Ministral 3",
+        "family": "Mistral",
+        "description": "The Ministral 3 family is designed for edge deployment, capable of running on a wide range of hardware.",
         "capabilities": [
           "vision",
           "tools"
@@ -23562,6 +23703,9 @@
       },
       {
         "id": "lfm2.5-thinking",
+        "name": "Lfm2.5 Thinking",
+        "family": "LFM",
+        "description": "LFM2.5 is a new family of hybrid models designed for on-device deployment.",
         "capabilities": [
           "tools",
           "thinking"
@@ -23569,6 +23713,9 @@
       },
       {
         "id": "nemotron3",
+        "name": "Nemotron 3",
+        "family": "Nemotron",
+        "description": "NVIDIA Nemotron 3 Nano Omni is a multimodal large language model that unifies video, audio, image, and text understanding to support enterprise-grade Q&A, summarization, transcription, and document intelligence workflows.",
         "capabilities": [
           "vision",
           "tools",
@@ -23578,18 +23725,27 @@
       },
       {
         "id": "nomic-embed-text-v2-moe",
+        "name": "Nomic Embed Text V2 MoE",
+        "family": "Nomic Embed",
+        "description": "nomic-embed-text-v2-moe is a multilingual MoE text embedding model that excels at multilingual retrieval.",
         "capabilities": [
           "embedding"
         ]
       },
       {
         "id": "granite4.1",
+        "name": "Granite 4.1",
+        "family": "Granite",
+        "description": "IBM Granite Models are a family of enterprise-ready, open foundation models that support multilingual capabilities, coding, retrieval-augmented generation (RAG), tool use, and structured JSON output. Released under Apache 2.0 license.",
         "capabilities": [
           "tools"
         ]
       },
       {
         "id": "nemotron-3-nano",
+        "name": "Nemotron 3 Nano",
+        "family": "Nemotron",
+        "description": "Nemotron-3-Nano is a new Standard for Efficient, Open, and Intelligent Agentic Models, now updated with a 4B parameter count model.",
         "capabilities": [
           "tools",
           "thinking"
@@ -23597,6 +23753,9 @@
       },
       {
         "id": "lfm2.5",
+        "name": "Lfm2.5",
+        "family": "LFM",
+        "description": "LFM2.5-8B-A1B, an edge model built for fast, reliable tool calling on consumer hardware.",
         "capabilities": [
           "tools",
           "thinking"
@@ -23604,12 +23763,18 @@
       },
       {
         "id": "medgemma",
+        "name": "MedGemma",
+        "family": "Gemma",
+        "description": "MedGemma is a collection of Gemma 3 variants that are trained for performance on medical text and image comprehension.",
         "capabilities": [
           "vision"
         ]
       },
       {
         "id": "mistral-medium-3.5",
+        "name": "Mistral Medium 3.5",
+        "family": "Mistral",
+        "description": "Mistral Medium 3.5 is the first flagship model of Mistral AI that merged instruction-following, reasoning, and coding in a single set of 128B weights.",
         "capabilities": [
           "vision",
           "tools",
@@ -23618,12 +23783,18 @@
       },
       {
         "id": "rnj-1",
+        "name": "Rnj 1",
+        "family": "Rnj 1",
+        "description": "Rnj-1 is a family of 8B parameter open-weight, dense models trained from scratch by Essential AI, optimized for code and STEM with capabilities on par with SOTA open-weight models.",
         "capabilities": [
           "tools"
         ]
       },
       {
         "id": "olmo-3",
+        "name": "OLMo 3",
+        "family": "OLMo",
+        "description": "Olmo is a series of Open language models designed to enable the science of language models. These models are pre-trained on the Dolma 3 dataset and post-trained on the Dolci datasets.",
         "capabilities": [
           "tools",
           "thinking"
@@ -23631,18 +23802,27 @@
       },
       {
         "id": "medgemma1.5",
+        "name": "MedGemma 1.5",
+        "family": "Gemma",
+        "description": "MedGemma 1.5 4B is an updated version of the MedGemma 4B model.",
         "capabilities": [
           "vision"
         ]
       },
       {
         "id": "devstral-2",
+        "name": "Devstral 2",
+        "family": "Mistral",
+        "description": "123B model that excels at using tools to explore codebases, editing multiple files and power software engineering agents.",
         "capabilities": [
           "tools"
         ]
       },
       {
         "id": "olmo-3.1",
+        "name": "OLMo 3.1",
+        "family": "OLMo",
+        "description": "Olmo is a series of Open language models designed to enable the science of language models. These models are pre-trained on the Dolma 3 dataset and post-trained on the Dolci datasets.",
         "capabilities": [
           "tools",
           "thinking"
@@ -23650,6 +23830,9 @@
       },
       {
         "id": "nemotron-cascade-2",
+        "name": "Nemotron Cascade 2",
+        "family": "Nemotron",
+        "description": "An open 30B MoE model from NVIDIA with 3B activated parameters that delivers strong reasoning and agentic capabilities.",
         "capabilities": [
           "tools",
           "thinking"
@@ -23657,24 +23840,36 @@
       },
       {
         "id": "minicpm-v4.6",
+        "name": "MiniCPM V4.6",
+        "family": "MiniCPM",
+        "description": "A Pocket-Sized MLLM for Ultra-Efficient Image and Video Understanding on Your Phone",
         "capabilities": [
           "vision"
         ]
       },
       {
         "id": "functiongemma",
+        "name": "FunctionGemma",
+        "family": "Gemma",
+        "description": "FunctionGemma is a specialized version of Google's Gemma 3 270M model fine-tuned explicitly for function calling.",
         "capabilities": [
           "tools"
         ]
       },
       {
         "id": "minicpm-v4.5",
+        "name": "MiniCPM V4.5",
+        "family": "MiniCPM",
+        "description": "A GPT-4o Level MLLM for Single Image, Multi Image and High-FPS Video Understanding on Your Phone",
         "capabilities": [
           "vision"
         ]
       },
       {
         "id": "granite4.1-guardian",
+        "name": "Granite 4.1 Guardian",
+        "family": "Granite",
+        "description": "Granite Guardian 4.1 is a specialized safety and judging model from IBM Research that evaluates whether LLM prompts and responses meet specified harm criteria.",
         "capabilities": [
           "tools",
           "thinking"
@@ -23682,6 +23877,9 @@
       },
       {
         "id": "laguna-xs.2",
+        "name": "Laguna Xs.2",
+        "family": "Laguna",
+        "description": "Laguna XS.2 is a 33B total parameter Mixture-of-Experts model with 3B activated parameters per token designed for agentic coding and long-horizon work on a local machine.",
         "capabilities": [
           "tools",
           "thinking"
@@ -23689,6 +23887,9 @@
       },
       {
         "id": "deepseek-r1",
+        "name": "DeepSeek R1",
+        "family": "DeepSeek",
+        "description": "DeepSeek-R1 is a family of open reasoning models with performance approaching that of leading models, such as O3 and Gemini 2.5 Pro.",
         "capabilities": [
           "tools",
           "thinking"
@@ -23696,18 +23897,27 @@
       },
       {
         "id": "llama3.1",
+        "name": "Llama 3.1",
+        "family": "Llama",
+        "description": "Llama 3.1 is a new state-of-the-art model from Meta available in 8B, 70B and 405B parameter sizes.",
         "capabilities": [
           "tools"
         ]
       },
       {
         "id": "llama3.2",
+        "name": "Llama 3.2",
+        "family": "Llama",
+        "description": "Meta's Llama 3.2 goes small with 1B and 3B models.",
         "capabilities": [
           "tools"
         ]
       },
       {
         "id": "qwen3",
+        "name": "Qwen 3",
+        "family": "Qwen",
+        "description": "Qwen3 is the latest generation of large language models in Qwen series, offering a comprehensive suite of dense and mixture-of-experts (MoE) models.",
         "capabilities": [
           "tools",
           "thinking"
@@ -23715,24 +23925,36 @@
       },
       {
         "id": "nomic-embed-text",
+        "name": "Nomic Embed Text",
+        "family": "Nomic Embed",
+        "description": "A high-performing open embedding model with a large token context window.",
         "capabilities": [
           "embedding"
         ]
       },
       {
         "id": "gemma3",
+        "name": "Gemma 3",
+        "family": "Gemma",
+        "description": "The current, most capable model that runs on a single GPU.",
         "capabilities": [
           "vision"
         ]
       },
       {
         "id": "qwen2.5",
+        "name": "Qwen 2.5",
+        "family": "Qwen",
+        "description": "Qwen2.5 models are pretrained on Alibaba's latest large-scale dataset, encompassing up to 18 trillion tokens. The model supports up to 128K tokens and has multilingual support.",
         "capabilities": [
           "tools"
         ]
       },
       {
         "id": "gpt-oss",
+        "name": "GPT-OSS",
+        "family": "GPT-OSS",
+        "description": "OpenAI’s open-weight models designed for powerful reasoning, agentic tasks, and versatile developer use cases.",
         "capabilities": [
           "tools",
           "thinking"
@@ -23740,22 +23962,34 @@
       },
       {
         "id": "gemma2",
+        "name": "Gemma 2",
+        "family": "Gemma",
+        "description": "Google Gemma 2 is a high-performing and efficient model available in three sizes: 2B, 9B, and 27B.",
         "capabilities": []
       },
       {
         "id": "qwen3-coder",
+        "name": "Qwen 3 Coder",
+        "family": "Qwen",
+        "description": "Alibaba's performant long context models for agentic and coding tasks.",
         "capabilities": [
           "tools"
         ]
       },
       {
         "id": "qwen2.5-coder",
+        "name": "Qwen 2.5 Coder",
+        "family": "Qwen",
+        "description": "The latest series of Code-Specific Qwen models, with significant improvements in code generation, code reasoning, and code fixing.",
         "capabilities": [
           "tools"
         ]
       },
       {
         "id": "qwen3-vl",
+        "name": "Qwen 3 VL",
+        "family": "Qwen",
+        "description": "The most powerful vision-language model in the Qwen model family to date.",
         "capabilities": [
           "vision",
           "tools",
@@ -23764,106 +23998,166 @@
       },
       {
         "id": "llama3",
+        "name": "Llama 3",
+        "family": "Llama",
+        "description": "Meta Llama 3: The most capable openly available LLM to date",
         "capabilities": []
       },
       {
         "id": "mistral",
+        "name": "Mistral",
+        "family": "Mistral",
+        "description": "The 7B model released by Mistral AI, updated to version 0.3.",
         "capabilities": [
           "tools"
         ]
       },
       {
         "id": "phi3",
+        "name": "Phi 3",
+        "family": "Phi",
+        "description": "Phi-3 is a family of lightweight 3B (Mini) and 14B (Medium) state-of-the-art open models by Microsoft.",
         "capabilities": []
       },
       {
         "id": "qwen3-embedding",
+        "name": "Qwen 3 Embedding",
+        "family": "Qwen",
+        "description": "Building upon the foundational models of the Qwen3 series, Qwen3 Embedding provides a comprehensive range of text embeddings models in various sizes",
         "capabilities": [
           "embedding"
         ]
       },
       {
         "id": "mxbai-embed-large",
+        "name": "Mxbai Embed Large",
+        "family": "Mxbai Embed Large",
+        "description": "State-of-the-art large embedding model from mixedbread.ai",
         "capabilities": [
           "embedding"
         ]
       },
       {
         "id": "qwen2.5vl",
+        "name": "Qwen 2.5vl",
+        "family": "Qwen",
+        "description": "Flagship vision-language model of Qwen and also a significant leap from the previous Qwen2-VL.",
         "capabilities": [
           "vision"
         ]
       },
       {
         "id": "phi4",
+        "name": "Phi 4",
+        "family": "Phi",
+        "description": "Phi-4 is a 14B parameter, state-of-the-art open model from Microsoft.",
         "capabilities": []
       },
       {
         "id": "llava",
+        "name": "LLaVA",
+        "family": "LLaVA",
+        "description": "🌋 LLaVA is a novel end-to-end trained large multimodal model that combines a vision encoder and Vicuna for general-purpose visual and language understanding. Updated to version 1.6.",
         "capabilities": [
           "vision"
         ]
       },
       {
         "id": "bge-m3",
+        "name": "BGE M3",
+        "family": "BGE",
+        "description": "BGE-M3 is a new model from BAAI distinguished for its versatility in Multi-Functionality, Multi-Linguality, and Multi-Granularity.",
         "capabilities": [
           "embedding"
         ]
       },
       {
         "id": "embeddinggemma",
+        "name": "EmbeddingGemma",
+        "family": "Gemma",
+        "description": "EmbeddingGemma is a 300M parameter embedding model from Google.",
         "capabilities": [
           "embedding"
         ]
       },
       {
         "id": "llama3.2-vision",
+        "name": "Llama 3.2 Vision",
+        "family": "Llama",
+        "description": "Llama 3.2 Vision is a collection of instruction-tuned image reasoning generative models in 11B and 90B sizes.",
         "capabilities": [
           "vision"
         ]
       },
       {
         "id": "gemma",
+        "name": "Gemma",
+        "family": "Gemma",
+        "description": "Gemma is a family of lightweight, state-of-the-art open models built by Google DeepMind. Updated to version 1.1",
         "capabilities": []
       },
       {
         "id": "minicpm-v",
+        "name": "MiniCPM V",
+        "family": "MiniCPM",
+        "description": "A series of multimodal LLMs (MLLMs) designed for vision-language understanding.",
         "capabilities": [
           "vision"
         ]
       },
       {
         "id": "qwen",
+        "name": "Qwen",
+        "family": "Qwen",
+        "description": "Qwen 1.5 is a series of large language models by Alibaba Cloud spanning from 0.5B to 110B parameters",
         "capabilities": []
       },
       {
         "id": "dolphin3",
+        "name": "Dolphin 3",
+        "family": "Dolphin",
+        "description": "Dolphin 3.0 Llama 3.1 8B 🐬 is the next generation of the Dolphin series of instruct-tuned models designed to be the ultimate general purpose local model, enabling coding, math, agentic, function calling, and general use cases.",
         "capabilities": []
       },
       {
         "id": "llama3.3",
+        "name": "Llama 3.3",
+        "family": "Llama",
+        "description": "New state of the art 70B model. Llama 3.3 70B offers similar performance compared to the Llama 3.1 405B model.",
         "capabilities": [
           "tools"
         ]
       },
       {
         "id": "qwen2",
+        "name": "Qwen 2",
+        "family": "Qwen",
+        "description": "Qwen2 is a new series of large language models from Alibaba group",
         "capabilities": [
           "tools"
         ]
       },
       {
         "id": "mistral-nemo",
+        "name": "Mistral Nemo",
+        "family": "Mistral",
+        "description": "A state-of-the-art 12B model with 128k context length, built by Mistral AI in collaboration with NVIDIA.",
         "capabilities": [
           "tools"
         ]
       },
       {
         "id": "deepseek-v3",
+        "name": "DeepSeek V3",
+        "family": "DeepSeek",
+        "description": "A strong Mixture-of-Experts (MoE) language model with 671B total parameters with 37B activated for each token.",
         "capabilities": []
       },
       {
         "id": "mistral-small3.2",
+        "name": "Mistral Small 3.2",
+        "family": "Mistral",
+        "description": "An update to Mistral Small that improves on function calling, instruction following, and less repetition errors.",
         "capabilities": [
           "vision",
           "tools"
@@ -23871,72 +24165,114 @@
       },
       {
         "id": "olmo2",
+        "name": "OLMo 2",
+        "family": "OLMo",
+        "description": "OLMo 2 is a new family of 7B and 13B models trained on up to 5T tokens. These models are on par with or better than equivalently sized fully open models, and competitive with open-weight models such as Llama 3.1 on English academic benchmarks.",
         "capabilities": []
       },
       {
         "id": "gemma3n",
+        "name": "Gemma 3n",
+        "family": "Gemma",
+        "description": "Gemma 3n models are designed for efficient execution on everyday devices such as laptops, tablets or phones.",
         "capabilities": [
           "vision"
         ]
       },
       {
         "id": "smollm2",
+        "name": "SmolLM 2",
+        "family": "SmolLM",
+        "description": "SmolLM2 is a family of compact language models available in three size: 135M, 360M, and 1.7B parameters.",
         "capabilities": [
           "tools"
         ]
       },
       {
         "id": "codellama",
+        "name": "Code Llama",
+        "family": "Llama",
+        "description": "A large language model that can use text prompts to generate and discuss code.",
         "capabilities": []
       },
       {
         "id": "tinyllama",
+        "name": "Tinyllama",
+        "family": "Llama",
+        "description": "The TinyLlama project is an open endeavor to train a compact 1.1B Llama model on 3 trillion tokens.",
         "capabilities": []
       },
       {
         "id": "granite4",
+        "name": "Granite 4",
+        "family": "Granite",
+        "description": "Granite 4 features improved instruction following (IF) and tool-calling capabilities, making them more effective in enterprise applications.",
         "capabilities": [
           "tools"
         ]
       },
       {
         "id": "llama2",
+        "name": "Llama 2",
+        "family": "Llama",
+        "description": "Llama 2 is a collection of foundation language models ranging from 7B to 70B parameters.",
         "capabilities": []
       },
       {
         "id": "granite3.1-moe",
+        "name": "Granite 3.1 MoE",
+        "family": "Granite",
+        "description": "The IBM Granite 1B and 3B models are long-context mixture of experts (MoE) Granite models from IBM designed for low latency usage.",
         "capabilities": [
           "tools"
         ]
       },
       {
         "id": "cogito",
+        "name": "Cogito",
+        "family": "Cogito",
+        "description": "Cogito v1 Preview is a family of hybrid reasoning models by Deep Cogito that outperform the best available open models of the same size, including counterparts from LLaMA, DeepSeek, and Qwen across most standard benchmarks.",
         "capabilities": [
           "tools"
         ]
       },
       {
         "id": "falcon3",
+        "name": "Falcon3",
+        "family": "Falcon",
+        "description": "A family of efficient AI models under 10B parameters performant in science, math, and coding through innovative training techniques.",
         "capabilities": []
       },
       {
         "id": "mistral-small",
+        "name": "Mistral Small",
+        "family": "Mistral",
+        "description": "Mistral Small 3 sets a new benchmark in the “small” Large Language Models category below 70B.",
         "capabilities": [
           "tools"
         ]
       },
       {
         "id": "deepseek-coder",
+        "name": "DeepSeek Coder",
+        "family": "DeepSeek",
+        "description": "DeepSeek Coder is a capable coding model trained on two trillion code and natural language tokens.",
         "capabilities": []
       },
       {
         "id": "qwen3-coder-next",
+        "name": "Qwen 3 Coder Next",
+        "family": "Qwen",
+        "description": "Qwen3-Coder-Next is a coding-focused language model from Alibaba's Qwen team, optimized for agentic coding workflows and local development.",
         "capabilities": [
           "tools"
         ]
       },
       {
         "id": "llama4",
+        "name": "Llama 4",
+        "family": "Llama",
+        "description": "Meta's latest collection of multimodal models.",
         "capabilities": [
           "vision",
           "tools"
@@ -23944,20 +24280,32 @@
       },
       {
         "id": "deepseek-coder-v2",
+        "name": "DeepSeek Coder V2",
+        "family": "DeepSeek",
+        "description": "An open-source Mixture-of-Experts code language model that achieves performance comparable to GPT4-Turbo in code-specific tasks.",
         "capabilities": []
       },
       {
         "id": "all-minilm",
+        "name": "All Minilm",
+        "family": "All Minilm",
+        "description": "Embedding models on very large sentence level datasets.",
         "capabilities": [
           "embedding"
         ]
       },
       {
         "id": "phi4-reasoning",
+        "name": "Phi 4 Reasoning",
+        "family": "Phi",
+        "description": "Phi 4 reasoning and reasoning plus are 14-billion parameter open-weight reasoning models that rival much larger models on complex reasoning tasks.",
         "capabilities": []
       },
       {
         "id": "magistral",
+        "name": "Magistral",
+        "family": "Mistral",
+        "description": "Magistral is a small, efficient reasoning model with 24B parameters.",
         "capabilities": [
           "tools",
           "thinking"
@@ -23965,90 +24313,141 @@
       },
       {
         "id": "qwq",
+        "name": "QwQ",
+        "family": "Qwen",
+        "description": "QwQ is the reasoning model of the Qwen series.",
         "capabilities": [
           "tools"
         ]
       },
       {
         "id": "phi4-mini",
+        "name": "Phi 4 Mini",
+        "family": "Phi",
+        "description": "Phi-4-mini brings significant enhancements in multilingual support, reasoning, and mathematics, and now, the long-awaited function calling feature is finally supported.",
         "capabilities": [
           "tools"
         ]
       },
       {
         "id": "codegemma",
+        "name": "CodeGemma",
+        "family": "Gemma",
+        "description": "CodeGemma is a collection of powerful, lightweight models that can perform a variety of coding tasks like fill-in-the-middle code completion, code generation, natural language understanding, mathematical reasoning, and instruction following.",
         "capabilities": []
       },
       {
         "id": "snowflake-arctic-embed",
+        "name": "Snowflake Arctic Embed",
+        "family": "Snowflake Arctic Embed",
+        "description": "A suite of text embedding models by Snowflake, optimized for performance.",
         "capabilities": [
           "embedding"
         ]
       },
       {
         "id": "smollm",
+        "name": "SmolLM",
+        "family": "SmolLM",
+        "description": "🪐 A family of small models with 135M, 360M, and 1.7B parameters, trained on a new high-quality dataset.",
         "capabilities": []
       },
       {
         "id": "starcoder2",
+        "name": "StarCoder 2",
+        "family": "StarCoder",
+        "description": "StarCoder2 is the next generation of transparently trained open code LLMs that comes in three sizes: 3B, 7B and 15B parameters.",
         "capabilities": []
       },
       {
         "id": "deepseek-ocr",
+        "name": "DeepSeek OCR",
+        "family": "DeepSeek",
+        "description": "DeepSeek-OCR is a vision-language model that can perform token-efficient OCR.",
         "capabilities": [
           "vision"
         ]
       },
       {
         "id": "devstral",
+        "name": "Devstral",
+        "family": "Mistral",
+        "description": "Devstral: the best open source model for coding agents",
         "capabilities": [
           "tools"
         ]
       },
       {
         "id": "mixtral",
+        "name": "Mixtral",
+        "family": "Mistral",
+        "description": "A set of Mixture of Experts (MoE) model with open weights by Mistral AI in 8x7b and 8x22b parameter sizes.",
         "capabilities": [
           "tools"
         ]
       },
       {
         "id": "llava-llama3",
+        "name": "LLaVA Llama 3",
+        "family": "LLaVA",
+        "description": "A LLaVA model fine-tuned from Llama 3 Instruct with better scores in several benchmarks.",
         "capabilities": [
           "vision"
         ]
       },
       {
         "id": "granite3.3",
+        "name": "Granite 3.3",
+        "family": "Granite",
+        "description": "IBM Granite 2B and 8B models are 128K context length language models that have been fine-tuned for improved reasoning and instruction-following capabilities.",
         "capabilities": [
           "tools"
         ]
       },
       {
-        "id": "orca-mini",
-        "capabilities": []
-      },
-      {
         "id": "moondream",
+        "name": "Moondream",
+        "family": "Moondream",
+        "description": "moondream2 is a small vision language model designed to run efficiently on edge devices.",
         "capabilities": [
           "vision"
         ]
       },
       {
+        "id": "orca-mini",
+        "name": "Orca Mini",
+        "family": "Orca",
+        "description": "A general-purpose model ranging from 3 billion parameters to 70 billion, suitable for entry-level hardware.",
+        "capabilities": []
+      },
+      {
         "id": "hermes3",
+        "name": "Hermes 3",
+        "family": "Hermes",
+        "description": "Hermes 3 is the latest version of the flagship Hermes series of LLMs by Nous Research",
         "capabilities": [
           "tools"
         ]
       },
       {
         "id": "dolphin-llama3",
+        "name": "Dolphin Llama 3",
+        "family": "Dolphin",
+        "description": "Dolphin 2.9 is a new model with 8B and 70B sizes by Eric Hartford based on Llama 3 that has a variety of instruction, conversational, and coding skills.",
         "capabilities": []
       },
       {
         "id": "deepscaler",
+        "name": "Deepscaler",
+        "family": "Deepscaler",
+        "description": "A fine-tuned version of Deepseek-R1-Distilled-Qwen-1.5B that surpasses the performance of OpenAI’s o1-preview with just 1.5B parameters on popular math evaluations.",
         "capabilities": []
       },
       {
         "id": "deepseek-v3.1",
+        "name": "DeepSeek V3.1",
+        "family": "DeepSeek",
+        "description": "DeepSeek-V3.1-Terminus is a hybrid model that supports both thinking mode and non-thinking mode.",
         "capabilities": [
           "tools",
           "thinking"
@@ -24056,14 +24455,23 @@
       },
       {
         "id": "llama2-uncensored",
+        "name": "Llama 2 Uncensored",
+        "family": "Llama",
+        "description": "Uncensored Llama 2 model by George Sung and Jarrad Hope.",
         "capabilities": []
       },
       {
         "id": "openthinker",
+        "name": "Openthinker",
+        "family": "Openthinker",
+        "description": "A fully open-source family of reasoning models built using a dataset derived by distilling DeepSeek-R1.",
         "capabilities": []
       },
       {
         "id": "mistral-small3.1",
+        "name": "Mistral Small 3.1",
+        "family": "Mistral",
+        "description": "Building upon Mistral Small 3, Mistral Small 3.1 (2503) adds state-of-the-art vision understanding and enhances long context capabilities up to 128k tokens without compromising text performance.",
         "capabilities": [
           "vision",
           "tools"
@@ -24071,10 +24479,16 @@
       },
       {
         "id": "deepcoder",
+        "name": "Deepcoder",
+        "family": "Deepcoder",
+        "description": "DeepCoder is a fully open-Source 14B coder model at O3-mini level, with a 1.5B version also available.",
         "capabilities": []
       },
       {
         "id": "granite3.2-vision",
+        "name": "Granite 3.2 Vision",
+        "family": "Granite",
+        "description": "A compact and efficient vision-language model, specifically designed for visual document understanding, enabling automated content extraction from tables, charts, infographics, plots, diagrams, and more.",
         "capabilities": [
           "vision",
           "tools"
@@ -24082,14 +24496,23 @@
       },
       {
         "id": "granite-code",
+        "name": "Granite Code",
+        "family": "Granite",
+        "description": "A family of open foundation models by IBM for Code Intelligence",
         "capabilities": []
       },
       {
         "id": "sqlcoder",
+        "name": "SQLCoder",
+        "family": "SQLCoder",
+        "description": "SQLCoder is a code completion model fined-tuned on StarCoder for SQL generation tasks",
         "capabilities": []
       },
       {
         "id": "qwen3-next",
+        "name": "Qwen 3 Next",
+        "family": "Qwen",
+        "description": "The first installment in the Qwen3-Next series with strong performance in terms of both parameter efficiency and inference speed.",
         "capabilities": [
           "tools",
           "thinking"
@@ -24097,382 +24520,640 @@
       },
       {
         "id": "openhermes",
+        "name": "Openhermes",
+        "family": "Hermes",
+        "description": "OpenHermes 2.5 is a 7B model fine-tuned by Teknium on Mistral with fully open datasets.",
         "capabilities": []
       },
       {
         "id": "dolphin-mixtral",
+        "name": "Dolphin Mixtral",
+        "family": "Dolphin",
+        "description": "Uncensored, 8x7b and 8x22b fine-tuned models based on the Mixtral mixture of experts models that excels at coding tasks. Created by Eric Hartford.",
         "capabilities": []
       },
       {
         "id": "granite3.1-dense",
+        "name": "Granite 3.1 Dense",
+        "family": "Granite",
+        "description": "The IBM Granite 2B and 8B models are text-only dense LLMs trained on over 12 trillion tokens of data, demonstrated significant improvements over their predecessors in performance and speed in IBM’s initial testing.",
         "capabilities": [
           "tools"
         ]
       },
       {
         "id": "starcoder",
+        "name": "StarCoder",
+        "family": "StarCoder",
+        "description": "StarCoder is a code generation model trained on 80+ programming languages.",
         "capabilities": []
       },
       {
         "id": "dolphin-mistral",
+        "name": "Dolphin Mistral",
+        "family": "Dolphin",
+        "description": "The uncensored Dolphin model based on Mistral that excels at coding tasks. Updated to version 2.8.",
         "capabilities": []
       },
       {
         "id": "mistral-large",
+        "name": "Mistral Large",
+        "family": "Mistral",
+        "description": "Mistral Large 2 is Mistral's new flagship model that is significantly more capable in code generation, mathematics, and reasoning with 128k context window and support for dozens of languages.",
         "capabilities": [
           "tools"
         ]
       },
       {
         "id": "command-r",
+        "name": "Command R",
+        "family": "Command",
+        "description": "Command R is a Large Language Model optimized for conversational interaction and long context tasks.",
         "capabilities": [
           "tools"
         ]
       },
       {
         "id": "wizardcoder",
+        "name": "Wizardcoder",
+        "family": "WizardLM",
+        "description": "State-of-the-art code generation model",
         "capabilities": []
       },
       {
         "id": "aya-expanse",
+        "name": "Aya Expanse",
+        "family": "Aya Expanse",
+        "description": "Cohere For AI's language models trained to perform well across 23 different languages.",
         "capabilities": [
           "tools"
         ]
       },
       {
         "id": "llama-guard3",
+        "name": "Llama Guard3",
+        "family": "Llama",
+        "description": "Llama Guard 3 is a series of models fine-tuned for content safety classification of LLM inputs and responses.",
         "capabilities": []
       },
       {
         "id": "qwen2-math",
+        "name": "Qwen 2 Math",
+        "family": "Qwen",
+        "description": "Qwen2 Math is a series of specialized math language models built upon the Qwen2 LLMs, which significantly outperforms the mathematical capabilities of open-source models and even closed-source models (e.g., GPT4o).",
         "capabilities": []
       },
       {
         "id": "granite3-dense",
+        "name": "Granite 3 Dense",
+        "family": "Granite",
+        "description": "The IBM Granite 2B and 8B models are designed to support tool-based use cases and support for retrieval augmented generation (RAG), streamlining code generation, translation and bug fixing.",
         "capabilities": [
           "tools"
         ]
       },
       {
         "id": "glm4",
+        "name": "Glm4",
+        "family": "GLM",
+        "description": "A strong multi-lingual general language model with competitive performance to Llama 3.",
         "capabilities": []
       },
       {
         "id": "codestral",
+        "name": "Codestral",
+        "family": "Mistral",
+        "description": "Codestral is Mistral AI’s first-ever code model designed for code generation tasks.",
         "capabilities": []
       },
       {
         "id": "exaone-deep",
+        "name": "EXAONE Deep",
+        "family": "EXAONE",
+        "description": "EXAONE Deep exhibits superior capabilities in various reasoning tasks including math and coding benchmarks, ranging from 2.4B to 32B parameters developed and released by LG AI Research.",
         "capabilities": []
       },
       {
         "id": "yi-coder",
+        "name": "Yi Coder",
+        "family": "Yi",
+        "description": "Yi-Coder is a series of open-source code language models that delivers state-of-the-art coding performance with fewer than 10 billion parameters.",
         "capabilities": []
       },
       {
         "id": "dolphin-phi",
+        "name": "Dolphin Phi",
+        "family": "Dolphin",
+        "description": "2.7B uncensored Dolphin model by Eric Hartford, based on the Phi language model by Microsoft Research.",
         "capabilities": []
       },
       {
         "id": "granite3-moe",
+        "name": "Granite 3 MoE",
+        "family": "Granite",
+        "description": "The IBM Granite 1B and 3B models are the first mixture of experts (MoE) Granite models from IBM designed for low latency usage.",
         "capabilities": [
           "tools"
         ]
       },
       {
         "id": "deepseek-v2",
+        "name": "DeepSeek V2",
+        "family": "DeepSeek",
+        "description": "A strong, economical, and efficient Mixture-of-Experts language model.",
         "capabilities": []
       },
       {
         "id": "shieldgemma",
+        "name": "ShieldGemma",
+        "family": "Gemma",
+        "description": "ShieldGemma is set of instruction tuned models for evaluating the safety of text prompt input and text output responses against a set of defined safety policies.",
         "capabilities": []
       },
       {
         "id": "phi",
+        "name": "Phi",
+        "family": "Phi",
+        "description": "Phi-2: a 2.7B language model by Microsoft Research that demonstrates outstanding reasoning and language understanding capabilities.",
         "capabilities": []
       },
       {
         "id": "phi3.5",
+        "name": "Phi 3.5",
+        "family": "Phi",
+        "description": "A lightweight AI model with 3.8 billion parameters with performance overtaking similarly and larger sized models.",
         "capabilities": []
       },
       {
         "id": "yi",
+        "name": "Yi",
+        "family": "Yi",
+        "description": "Yi 1.5 is a high-performing, bilingual language model.",
         "capabilities": []
       },
       {
         "id": "llava-phi3",
+        "name": "LLaVA Phi 3",
+        "family": "LLaVA",
+        "description": "A new small LLaVA model fine-tuned from Phi 3 Mini.",
         "capabilities": [
           "vision"
         ]
       },
       {
         "id": "internlm2",
+        "name": "Internlm2",
+        "family": "Internlm2",
+        "description": "InternLM2.5 is a 7B parameter model tailored for practical scenarios with outstanding reasoning capability.",
         "capabilities": []
       },
       {
         "id": "reader-lm",
+        "name": "Reader LM",
+        "family": "Reader LM",
+        "description": "A series of models that convert HTML content to Markdown content, which is useful for content conversion tasks.",
         "capabilities": []
       },
       {
         "id": "wizardlm2",
+        "name": "Wizardlm 2",
+        "family": "WizardLM",
+        "description": "State of the art large language model from Microsoft AI with improved performance on complex chat, multilingual, reasoning and agent use cases.",
         "capabilities": []
       },
       {
         "id": "aya",
+        "name": "Aya",
+        "family": "Aya",
+        "description": "Aya 23, released by Cohere, is a new family of state-of-the-art, multilingual models that support 23 languages.",
         "capabilities": []
       },
       {
         "id": "llama3-groq-tool-use",
+        "name": "Llama 3 Groq Tool Use",
+        "family": "Llama",
+        "description": "A series of models from Groq that represent a significant advancement in open-source AI capabilities for tool use/function calling.",
         "capabilities": [
           "tools"
         ]
       },
       {
         "id": "mistral-openorca",
+        "name": "Mistral Openorca",
+        "family": "Mistral",
+        "description": "Mistral OpenOrca is a 7 billion parameter model, fine-tuned on top of the Mistral 7B model using the OpenOrca dataset.",
         "capabilities": []
       },
       {
         "id": "codeqwen",
+        "name": "CodeQwen",
+        "family": "Qwen",
+        "description": "CodeQwen1.5 is a large language model pretrained on a large amount of code data.",
         "capabilities": []
       },
       {
         "id": "paraphrase-multilingual",
+        "name": "Paraphrase Multilingual",
+        "family": "Paraphrase Multilingual",
+        "description": "Sentence-transformers model that can be used for tasks like clustering or semantic search.",
         "capabilities": [
           "embedding"
         ]
       },
       {
         "id": "openchat",
+        "name": "Openchat",
+        "family": "Openchat",
+        "description": "A family of open-source models trained on a wide variety of data, surpassing ChatGPT on various benchmarks. Updated to version 3.5-0106.",
         "capabilities": []
       },
       {
         "id": "llama3-chatqa",
+        "name": "Llama 3 Chatqa",
+        "family": "Llama",
+        "description": "A model from NVIDIA based on Llama 3 that excels at conversational question answering (QA) and retrieval-augmented generation (RAG).",
         "capabilities": []
       },
       {
         "id": "deepseek-llm",
+        "name": "DeepSeek Llm",
+        "family": "DeepSeek",
+        "description": "An advanced language model crafted with 2 trillion bilingual tokens.",
         "capabilities": []
       },
       {
         "id": "llama3-gradient",
+        "name": "Llama 3 Gradient",
+        "family": "Llama",
+        "description": "This model extends LLama-3 8B's context length from 8k to over 1m tokens.",
         "capabilities": []
       },
       {
         "id": "stablelm2",
+        "name": "Stable LM 2",
+        "family": "Stable LM",
+        "description": "Stable LM 2 is a state-of-the-art 1.6B and 12B parameter language model trained on multilingual data in English, Spanish, German, Italian, French, Portuguese, and Dutch.",
         "capabilities": []
       },
       {
         "id": "neural-chat",
+        "name": "Neural Chat",
+        "family": "Neural Chat",
+        "description": "A fine-tuned model based on Mistral with good coverage of domain and language.",
         "capabilities": []
       },
       {
         "id": "dolphincoder",
+        "name": "Dolphincoder",
+        "family": "Dolphincoder",
+        "description": "A 7B and 15B uncensored variant of the Dolphin model family that excels at coding, based on StarCoder2.",
         "capabilities": []
       },
       {
         "id": "zephyr",
+        "name": "Zephyr",
+        "family": "Zephyr",
+        "description": "Zephyr is a series of fine-tuned versions of the Mistral and Mixtral models that are trained to act as helpful assistants.",
         "capabilities": []
       },
       {
         "id": "stable-code",
+        "name": "Stable Code",
+        "family": "Stable LM",
+        "description": "Stable Code 3B is a coding model with instruct and code completion variants on par with models such as Code Llama 7B that are 2.5x larger.",
         "capabilities": []
       },
       {
         "id": "vicuna",
+        "name": "Vicuna",
+        "family": "Vicuna",
+        "description": "General use chat model based on Llama and Llama 2 with 2K to 16K context sizes.",
         "capabilities": []
       },
       {
         "id": "wizard-vicuna-uncensored",
+        "name": "Wizard Vicuna Uncensored",
+        "family": "WizardLM",
+        "description": "Wizard Vicuna Uncensored is a 7B, 13B, and 30B parameter model based on Llama 2 uncensored by Eric Hartford.",
         "capabilities": []
       },
       {
         "id": "opencoder",
+        "name": "Opencoder",
+        "family": "Opencoder",
+        "description": "OpenCoder is an open and reproducible code LLM family which includes 1.5B and 8B models, supporting chat in English and Chinese languages.",
         "capabilities": []
       },
       {
         "id": "nous-hermes2",
+        "name": "Nous Hermes 2",
+        "family": "Hermes",
+        "description": "The powerful family of models by Nous Research that excels at scientific discussion and coding tasks.",
         "capabilities": []
       },
       {
         "id": "falcon",
+        "name": "Falcon",
+        "family": "Falcon",
+        "description": "A large language model built by the Technology Innovation Institute (TII) for use in summarization, text generation, and chat bots.",
         "capabilities": []
       },
       {
         "id": "nemotron-mini",
+        "name": "Nemotron Mini",
+        "family": "Nemotron",
+        "description": "A commercial-friendly small language model by NVIDIA optimized for roleplay, RAG QA, and function calling.",
         "capabilities": [
           "tools"
         ]
       },
       {
         "id": "nous-hermes",
+        "name": "Nous Hermes",
+        "family": "Hermes",
+        "description": "General use models based on Llama and Llama 2 from Nous Research.",
         "capabilities": []
       },
       {
         "id": "exaone3.5",
+        "name": "EXAONE 3.5",
+        "family": "EXAONE",
+        "description": "EXAONE 3.5 is a collection of instruction-tuned bilingual (English and Korean) generative models ranging from 2.4B to 32B parameters, developed and released by LG AI Research.",
         "capabilities": []
       },
       {
         "id": "llama2-chinese",
+        "name": "Llama 2 Chinese",
+        "family": "Llama",
+        "description": "Llama 2 based model fine tuned to improve Chinese dialogue ability.",
         "capabilities": []
       },
       {
         "id": "xwinlm",
+        "name": "Xwinlm",
+        "family": "Xwinlm",
+        "description": "Conversational model based on Llama 2 that performs competitively on various benchmarks.",
         "capabilities": []
       },
       {
         "id": "nemotron",
+        "name": "Nemotron",
+        "family": "Nemotron",
+        "description": "Llama-3.1-Nemotron-70B-Instruct is a large language model customized by NVIDIA to improve the helpfulness of LLM generated responses to user queries.",
         "capabilities": [
           "tools"
         ]
       },
       {
         "id": "athene-v2",
+        "name": "Athene V2",
+        "family": "Athene V2",
+        "description": "Athene-V2 is a 72B parameter model which excels at code completion, mathematics, and log extraction tasks.",
         "capabilities": [
           "tools"
         ]
       },
       {
         "id": "solar",
+        "name": "Solar",
+        "family": "Solar",
+        "description": "A compact, yet powerful 10.7B large language model designed for single-turn conversation.",
         "capabilities": []
       },
       {
         "id": "yarn-llama2",
+        "name": "Yarn Llama 2",
+        "family": "Llama",
+        "description": "An extension of Llama 2 that supports a context of up to 128k tokens.",
         "capabilities": []
       },
       {
         "id": "starling-lm",
+        "name": "Starling LM",
+        "family": "Starling LM",
+        "description": "Starling is a large language model trained by reinforcement learning from AI feedback focused on improving chatbot helpfulness.",
         "capabilities": []
       },
       {
         "id": "command-r-plus",
+        "name": "Command R Plus",
+        "family": "Command",
+        "description": "Command R+ is a powerful, scalable large language model purpose-built to excel at real-world enterprise use cases.",
         "capabilities": [
           "tools"
         ]
       },
       {
         "id": "cogito-2.1",
+        "name": "Cogito 2.1",
+        "family": "Cogito",
+        "description": "The Cogito v2.1 LLMs are instruction tuned generative models. All models are released under MIT license for commercial use.",
         "capabilities": []
       },
       {
         "id": "llama-pro",
+        "name": "Llama Pro",
+        "family": "Llama",
+        "description": "An expansion of Llama 2 that specializes in integrating both general language understanding and domain-specific knowledge, particularly in programming and mathematics.",
         "capabilities": []
       },
       {
         "id": "wizard-math",
+        "name": "Wizard Math",
+        "family": "WizardLM",
+        "description": "Model focused on math and logic problems",
+        "capabilities": []
+      },
+      {
+        "id": "samantha-mistral",
+        "name": "Samantha Mistral",
+        "family": "Samantha Mistral",
+        "description": "A companion assistant trained in philosophy, psychology, and personal relationships. Based on Mistral.",
         "capabilities": []
       },
       {
         "id": "granite3.2",
+        "name": "Granite 3.2",
+        "family": "Granite",
+        "description": "Granite-3.2 is a family of long-context AI models from IBM Granite fine-tuned for thinking capabilities.",
         "capabilities": [
           "tools"
         ]
       },
       {
-        "id": "samantha-mistral",
-        "capabilities": []
-      },
-      {
         "id": "orca2",
+        "name": "Orca 2",
+        "family": "Orca",
+        "description": "Orca 2 is built by Microsoft research, and are a fine-tuned version of Meta's Llama 2 models. The model is designed to excel particularly in reasoning.",
         "capabilities": []
       },
       {
         "id": "codegeex4",
+        "name": "CodeGeeX 4",
+        "family": "CodeGeeX",
+        "description": "A versatile model for AI software development scenarios, including code completion.",
         "capabilities": []
       },
       {
         "id": "reflection",
+        "name": "Reflection",
+        "family": "Reflection",
+        "description": "A high-performing model trained with a new technique called Reflection-tuning that teaches a LLM to detect mistakes in its reasoning and correct course.",
         "capabilities": []
       },
       {
         "id": "bakllava",
+        "name": "Bakllava",
+        "family": "LLaVA",
+        "description": "BakLLaVA is a multimodal model consisting of the Mistral 7B base model augmented with the LLaVA architecture.",
         "capabilities": [
           "vision"
         ]
       },
       {
         "id": "meditron",
+        "name": "Meditron",
+        "family": "Meditron",
+        "description": "Open-source medical large language model adapted from Llama 2 to the medical domain.",
         "capabilities": []
       },
       {
         "id": "phind-codellama",
+        "name": "Phind Code Llama",
+        "family": "Phind Code Llama",
+        "description": "Code generation model based on Code Llama.",
         "capabilities": []
       },
       {
         "id": "yarn-mistral",
+        "name": "Yarn Mistral",
+        "family": "Mistral",
+        "description": "An extension of Mistral to support context windows of 64K or 128K.",
         "capabilities": []
       },
       {
         "id": "stable-beluga",
+        "name": "Stable Beluga",
+        "family": "Stable Beluga",
+        "description": "Llama 2 based model fine tuned on an Orca-style dataset. Originally called Free Willy.",
         "capabilities": []
       },
       {
         "id": "solar-pro",
+        "name": "Solar Pro",
+        "family": "Solar",
+        "description": "Solar Pro Preview: an advanced large language model (LLM) with 22 billion parameters designed to fit into a single GPU",
         "capabilities": []
       },
       {
         "id": "snowflake-arctic-embed2",
+        "name": "Snowflake Arctic Embed2",
+        "family": "Snowflake Arctic Embed",
+        "description": "Snowflake's frontier embedding model. Arctic Embed 2.0 adds multilingual support without sacrificing English performance or scalability.",
         "capabilities": [
           "embedding"
         ]
       },
       {
         "id": "r1-1776",
+        "name": "R1 1776",
+        "family": "DeepSeek",
+        "description": "A version of the DeepSeek-R1 model that has been post trained to provide unbiased, accurate, and factual information by Perplexity.",
         "capabilities": []
       },
       {
         "id": "wizardlm",
+        "name": "Wizardlm",
+        "family": "WizardLM",
+        "description": "General use model based on Llama 2.",
         "capabilities": []
       },
       {
         "id": "nexusraven",
+        "name": "Nexusraven",
+        "family": "Nexusraven",
+        "description": "Nexus Raven is a 13B instruction tuned model for function calling tasks.",
         "capabilities": []
       },
       {
         "id": "bespoke-minicheck",
+        "name": "Bespoke Minicheck",
+        "family": "Bespoke Minicheck",
+        "description": "A state-of-the-art fact-checking model developed by Bespoke Labs.",
         "capabilities": []
       },
       {
         "id": "nuextract",
+        "name": "Nuextract",
+        "family": "Nuextract",
+        "description": "A 3.8B model fine-tuned on a private high-quality synthetic dataset for information extraction, based on Phi-3.",
         "capabilities": []
       },
       {
         "id": "tinydolphin",
+        "name": "Tinydolphin",
+        "family": "Dolphin",
+        "description": "An experimental 1.1B parameter model trained on the new Dolphin 2.8 dataset by Eric Hartford and based on TinyLlama.",
         "capabilities": []
       },
       {
         "id": "mathstral",
+        "name": "Mathstral",
+        "family": "Mistral",
+        "description": "MathΣtral: a 7B model designed for math reasoning and scientific discovery by Mistral AI.",
         "capabilities": []
       },
       {
         "id": "granite-embedding",
+        "name": "Granite Embedding",
+        "family": "Granite",
+        "description": "The IBM Granite Embedding 30M and 278M models models are text-only dense biencoder embedding models, with 30M available in English only and 278M serving multilingual use cases.",
         "capabilities": [
           "embedding"
         ]
       },
       {
         "id": "phi4-mini-reasoning",
+        "name": "Phi 4 Mini Reasoning",
+        "family": "Phi",
+        "description": "Phi 4 mini reasoning is a lightweight open model that balances efficiency with advanced reasoning ability.",
         "capabilities": []
       },
       {
         "id": "sailor2",
+        "name": "Sailor2",
+        "family": "Sailor2",
+        "description": "Sailor2 are multilingual language models made for South-East Asia. Available in 1B, 8B, and 20B parameter sizes.",
         "capabilities": []
       },
       {
         "id": "firefunction-v2",
+        "name": "Firefunction V2",
+        "family": "Firefunction V2",
+        "description": "An open weights function calling model based on Llama 3, competitive with GPT-4o function calling capabilities.",
         "capabilities": [
           "tools"
         ]
       },
       {
         "id": "tulu3",
+        "name": "Tulu3",
+        "family": "Tulu3",
+        "description": "Tülu 3 is a leading instruction following model family, offering fully open-source data, code, and recipes by the The Allen Institute for AI.",
         "capabilities": []
       },
       {
         "id": "falcon2",
+        "name": "Falcon2",
+        "family": "Falcon",
+        "description": "Falcon2 is an 11B parameters causal decoder-only model built by TII and trained over 5T tokens.",
         "capabilities": []
       },
       {
         "id": "gpt-oss-safeguard",
+        "name": "GPT-OSS Safeguard",
+        "family": "GPT-OSS",
+        "description": "gpt-oss-safeguard-20b and gpt-oss-safeguard-120b are safety reasoning models built-upon gpt-oss",
         "capabilities": [
           "tools",
           "thinking"
@@ -24480,114 +25161,192 @@
       },
       {
         "id": "medllama2",
+        "name": "Medllama 2",
+        "family": "Llama",
+        "description": "Fine-tuned Llama 2 model to answer medical questions based on an open source medical dataset.",
         "capabilities": []
       },
       {
         "id": "command-r7b",
+        "name": "Command R7b",
+        "family": "Command",
+        "description": "The smallest model in Cohere's R series delivers top-tier speed, efficiency, and quality to build powerful AI applications on commodity GPUs and edge devices.",
         "capabilities": [
           "tools"
         ]
       },
       {
         "id": "nous-hermes2-mixtral",
+        "name": "Nous Hermes 2 Mixtral",
+        "family": "Hermes",
+        "description": "The Nous Hermes 2 model from Nous Research, now trained over Mixtral.",
         "capabilities": []
       },
       {
         "id": "megadolphin",
+        "name": "Megadolphin",
+        "family": "Dolphin",
+        "description": "MegaDolphin-2.2-120b is a transformation of Dolphin-2.2-70b created by interleaving the model with itself.",
         "capabilities": []
       },
       {
         "id": "wizardlm-uncensored",
+        "name": "Wizardlm Uncensored",
+        "family": "WizardLM",
+        "description": "Uncensored version of Wizard LM model",
         "capabilities": []
       },
       {
         "id": "duckdb-nsql",
+        "name": "Duckdb Nsql",
+        "family": "Duckdb Nsql",
+        "description": "7B parameter text-to-SQL model made by MotherDuck and Numbers Station.",
         "capabilities": []
       },
       {
         "id": "notus",
+        "name": "Notus",
+        "family": "Notus",
+        "description": "A 7B chat model fine-tuned with high-quality data and based on Zephyr.",
         "capabilities": []
       },
       {
         "id": "magicoder",
+        "name": "Magicoder",
+        "family": "Magicoder",
+        "description": "🎩 Magicoder is a family of 7B parameter models trained on 75K synthetic instruction data using OSS-Instruct, a novel approach to enlightening LLMs with open-source code snippets.",
         "capabilities": []
       },
       {
         "id": "notux",
+        "name": "Notux",
+        "family": "Notux",
+        "description": "A top-performing mixture of experts model, fine-tuned with high-quality data.",
         "capabilities": []
       },
       {
         "id": "granite3-guardian",
+        "name": "Granite 3 Guardian",
+        "family": "Granite",
+        "description": "The IBM Granite Guardian 3.0 2B and 8B models are designed to detect risks in prompts and/or responses.",
         "capabilities": []
       },
       {
         "id": "stablelm-zephyr",
+        "name": "Stable LM Zephyr",
+        "family": "Stable LM",
+        "description": "A lightweight chat model allowing accurate, and responsive output without requiring high-end hardware.",
         "capabilities": []
       },
       {
         "id": "codeup",
+        "name": "Codeup",
+        "family": "Codeup",
+        "description": "Great code generation model based on Llama2.",
         "capabilities": []
       },
       {
         "id": "mistrallite",
+        "name": "Mistrallite",
+        "family": "Mistrallite",
+        "description": "MistralLite is a fine-tuned model based on Mistral with enhanced capabilities of processing long contexts.",
         "capabilities": []
       },
       {
         "id": "everythinglm",
+        "name": "Everythinglm",
+        "family": "Everythinglm",
+        "description": "Uncensored Llama2 based model with support for a 16K context window.",
         "capabilities": []
       },
       {
         "id": "command-a",
+        "name": "Command A",
+        "family": "Command",
+        "description": "111 billion parameter model optimized for demanding enterprises that require fast, secure, and high-quality AI",
         "capabilities": [
           "tools"
         ]
       },
       {
         "id": "codebooga",
+        "name": "Codebooga",
+        "family": "Codebooga",
+        "description": "A high-performing code instruct model created by merging two existing code models.",
         "capabilities": []
       },
       {
         "id": "goliath",
+        "name": "Goliath",
+        "family": "Goliath",
+        "description": "A language model created by combining two fine-tuned Llama 2 70B models into one.",
         "capabilities": []
       },
       {
         "id": "smallthinker",
+        "name": "Smallthinker",
+        "family": "Smallthinker",
+        "description": "A new small reasoning model fine-tuned from the Qwen 2.5 3B Instruct model.",
         "capabilities": []
       },
       {
         "id": "wizard-vicuna",
+        "name": "Wizard Vicuna",
+        "family": "WizardLM",
+        "description": "Wizard Vicuna is a 13B parameter model based on Llama 2 trained by MelodysDreamj.",
         "capabilities": []
       },
       {
         "id": "open-orca-platypus2",
+        "name": "Open Orca Platypus2",
+        "family": "Orca",
+        "description": "Merge of the Open Orca OpenChat model and the Garage-bAInd Platypus 2 model. Designed for chat and code generation.",
         "capabilities": []
       },
       {
         "id": "deepseek-v2.5",
+        "name": "DeepSeek V2.5",
+        "family": "DeepSeek",
+        "description": "An upgraded version of DeekSeek-V2 that integrates the general and coding abilities of both DeepSeek-V2-Chat and DeepSeek-Coder-V2-Instruct.",
         "capabilities": []
       },
       {
         "id": "dbrx",
+        "name": "Dbrx",
+        "family": "Dbrx",
+        "description": "DBRX is an open, general-purpose LLM created by Databricks.",
         "capabilities": []
       },
       {
         "id": "bge-large",
+        "name": "BGE Large",
+        "family": "BGE",
+        "description": "Embedding model from BAAI mapping texts to vectors.",
         "capabilities": [
           "embedding"
         ]
       },
       {
         "id": "command-r7b-arabic",
+        "name": "Command R7b Arabic",
+        "family": "Command",
+        "description": "A new state-of-the-art version of the lightweight Command R7B model that excels in advanced Arabic language capabilities for enterprises in the Middle East and Northern Africa.",
         "capabilities": [
           "tools"
         ]
       },
       {
         "id": "marco-o1",
+        "name": "Marco O1",
+        "family": "Marco O1",
+        "description": "An open large reasoning model for real-world solutions by the Alibaba International Digital Commerce Group (AIDC-AI).",
         "capabilities": []
       },
       {
         "id": "alfred",
+        "name": "Alfred",
+        "family": "Alfred",
+        "description": "A robust conversational model designed to be used for both chat and instruct use cases.",
         "capabilities": []
       }
     ]
