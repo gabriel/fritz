@@ -7,3 +7,7 @@
 ## Delegated PR monitoring
 
 > Monitor the ready PR for the bundled Ollama local chat change on the current head. Diagnose and fix failures caused by the change, run affected checks, commit and push fixes, and monitor each resulting head. Report terminal checks and exact blockers. Do not merge.
+
+## Follow-up user request
+
+> I don't want to bundle ollama.. remove all that code

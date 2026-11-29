@@ -344,7 +344,7 @@ import Security
                 if sessions[id]?.status == .stopping, state != .stopped { continue }
                 sessions[id] = Session(status: state, processID: state == .stopped ? nil : service.processID,
                                        error: event.error, loadProgress: event.progress,
-                                       kvCacheBytes: event.kvCacheBytes, allocatedBytes: event.allocatedBytes)
+                                       kvCacheBytes: event.kvCacheBytes)
                 if state == .stopped || state == .failed {
                     modelCompletions.removeValue(forKey: id)?.resume()
                 }
@@ -375,7 +375,6 @@ private struct ServiceEvent: Decodable {
     var address: String?
     var progress: Double?
     var kvCacheBytes: UInt64?
-    var allocatedBytes: UInt64?
     public var error: String?
 }
 

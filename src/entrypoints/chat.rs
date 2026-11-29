@@ -69,7 +69,7 @@ async fn run_local_session(
 ) -> Result<()> {
     let start: harness_client::LocalStart = serde_json::from_str(line)?;
     let mut byte = [0];
-    let (engine, tokens, allocated_bytes) = tokio::select! {
+    let (engine, tokens, kv_cache_bytes) = tokio::select! {
         result = Engine::prepare_chat(&start.model, start.context, start.quantize_kv_cache, |fraction| {
             emit(json!({"type":"model_loading","progress":fraction}));
         }) => result?,
@@ -78,7 +78,7 @@ async fn run_local_session(
     let engine = Arc::new(engine);
     emit(
         json!({"type":"activity","message":format!("Local context · {tokens} tokens"),
-        "contextTokens":tokens,"allocatedBytes":allocated_bytes}),
+        "contextTokens":tokens,"kvCacheBytes":kv_cache_bytes}),
     );
     while let Some(line) = harness_client::read_line(input, 3_000_000).await? {
         if line == "\n" {

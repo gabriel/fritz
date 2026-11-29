@@ -359,7 +359,7 @@ impl Managed {
                             }).await
                         }.await.map_err(|error| format!("{error:#}"));
                         match &result {
-                            Ok(bytes) => emit(json!({"type":"model", "modelId":model_id, "status":"running", "allocatedBytes":bytes})),
+                            Ok(bytes) => emit(json!({"type":"model", "modelId":model_id, "status":"running", "kvCacheBytes":bytes})),
                             Err(error) => emit(json!({"type":"model", "modelId":model_id, "status":"failed", "error":error})),
                         }
                     });
@@ -412,30 +412,22 @@ impl Managed {
 
 struct RuntimeStorage {
     directory: std::path::PathBuf,
-    ollama_directory: Option<std::path::PathBuf>,
     locations: crate::config::ModelLocationStore,
 }
 impl RuntimeStorage {
     fn models(&self) -> Result<super::models::ModelStore> {
-        let store = super::models::ModelStore::new(&self.directory)
-            .with_model_directories(self.locations.load()?);
-        Ok(match &self.ollama_directory {
-            Some(path) => store.with_ollama_directory(path),
-            None => store,
-        })
+        Ok(super::models::ModelStore::new(&self.directory)
+            .with_model_directories(self.locations.load()?))
     }
 }
 
 pub async fn serve(port: u16, model: Option<String>, managed: bool) -> Result<()> {
-    serve_store(
+    serve_in(
         port,
         model,
         managed,
-        RuntimeStorage {
-            directory: crate::config::models_dir()?,
-            ollama_directory: Some(crate::config::data_dir().join("ollama")),
-            locations: crate::config::ModelLocationStore::new(crate::config::data_dir()),
-        },
+        crate::config::models_dir()?,
+        crate::config::ModelLocationStore::new(crate::config::data_dir()),
     )
     .await
 }
@@ -448,28 +440,12 @@ pub async fn serve_in(
     directory: impl Into<std::path::PathBuf>,
     locations: crate::config::ModelLocationStore,
 ) -> Result<()> {
-    serve_store(
-        port,
-        model,
-        managed,
-        RuntimeStorage {
-            directory: directory.into(),
-            ollama_directory: None,
-            locations,
-        },
-    )
-    .await
-}
-
-async fn serve_store(
-    port: u16,
-    model: Option<String>,
-    managed: bool,
-    storage: RuntimeStorage,
-) -> Result<()> {
-    let storage = Arc::new(storage);
+    let storage = Arc::new(RuntimeStorage {
+        directory: directory.into(),
+        locations,
+    });
     if let Some(id) = &model {
-        storage.models()?.ensure_installed(id).await?;
+        storage.models()?.installed_path(id).await?;
     }
     let listener = TcpListener::bind(("127.0.0.1", port))
         .await
@@ -715,7 +691,7 @@ async fn handle(
             if super::models::manifest(&request.model).is_err()
                 || storage
                     .models()?
-                    .ensure_installed(&request.model)
+                    .installed_path(&request.model)
                     .await
                     .is_err()
             {
@@ -901,7 +877,6 @@ mod tests {
         locations.remember(id, &selected).unwrap();
         let default = root.path().join("default-not-created");
         let storage = Arc::new(RuntimeStorage {
-            ollama_directory: None,
             directory: default.clone(),
             locations,
         });
@@ -933,7 +908,6 @@ mod tests {
         let model = &super::super::models::catalog()[0];
         std::fs::write(root.path().join(&model.file), b"inventory-only fixture").unwrap();
         let storage = Arc::new(RuntimeStorage {
-            ollama_directory: None,
             directory: root.path().into(),
             locations: crate::config::ModelLocationStore::new(root.path()),
         });

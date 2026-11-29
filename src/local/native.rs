@@ -31,6 +31,9 @@ unsafe extern "C" {
         error: *mut *mut c_char,
     ) -> *mut c_void;
     fn fl_model_free(model: *mut c_void);
+    fn fl_model_context_size(model: *const c_void) -> i32;
+    fn fl_model_kv_cache_bytes(model: *const c_void) -> usize;
+    fn fl_gguf_metadata(path: *const c_char) -> *mut c_char;
     fn fl_string_free(value: *mut c_char);
     fn fl_tokenize(model: *mut c_void, text: *const c_char, special: bool) -> *mut c_char;
     fn fl_logits(
@@ -42,7 +45,14 @@ unsafe extern "C" {
         cancel: extern "C" fn(*mut c_void) -> bool,
         data: *mut c_void,
     ) -> *mut c_char;
-
+    fn fl_chat(
+        model: *mut c_void,
+        request: *const c_char,
+        cancel: extern "C" fn(*mut c_void) -> bool,
+        data: *mut c_void,
+        emit: extern "C" fn(*mut c_void, *const c_char) -> bool,
+        output: *mut c_void,
+    ) -> *mut c_char;
 }
 struct Handle(NonNull<c_void>);
 // A handle moves between workers only while protected by Model's mutex.
@@ -55,6 +65,8 @@ impl Drop for Handle {
 }
 pub(crate) struct Model {
     inner: Mutex<Handle>,
+    pub(crate) context_size: usize,
+    pub(crate) kv_cache_bytes: usize,
     _storage_use: std::fs::File,
 }
 
@@ -92,6 +104,20 @@ fn response(value: *mut c_char) -> Result<Value> {
     }
     Ok(value)
 }
+pub(crate) async fn gguf_metadata(path: &Path) -> Result<(String, u32)> {
+    let model_file = crate::model_storage::use_file(path)?;
+    let path = CString::new(path.as_os_str().as_encoded_bytes())?;
+    worker(move |_| {
+        let _model_file = model_file;
+        let value = response(unsafe { fl_gguf_metadata(path.as_ptr()) })?;
+        let architecture = value["architecture"]
+            .as_str()
+            .context("Missing GGUF architecture")?;
+        let context = value["context"].as_u64().context("Missing GGUF context")?;
+        Ok((architecture.to_owned(), u32::try_from(context)?))
+    })
+    .await
+}
 
 async fn worker<T: Send + 'static>(
     action: impl FnOnce(&AtomicBool) -> Result<T> + Send + 'static,
@@ -103,6 +129,18 @@ async fn worker<T: Send + 'static>(
         .context("The local inference worker failed")?;
     drop(cancellation);
     result
+}
+enum Message {
+    Event(Value),
+    Done(Result<Value>),
+}
+extern "C" fn event(data: *mut c_void, payload: *const c_char) -> bool {
+    std::panic::catch_unwind(|| {
+        let output = unsafe { &*data.cast::<mpsc::UnboundedSender<Message>>() };
+        let bytes = unsafe { CStr::from_ptr(payload) }.to_bytes();
+        serde_json::from_slice(bytes).is_ok_and(|value| output.send(Message::Event(value)).is_ok())
+    })
+    .unwrap_or(false)
 }
 impl Model {
     pub(crate) async fn load(
@@ -162,6 +200,8 @@ impl Model {
                 );
             };
             Ok(Arc::new(Self {
+                context_size: unsafe { fl_model_context_size(value.as_ptr()) } as usize,
+                kv_cache_bytes: unsafe { fl_model_kv_cache_bytes(value.as_ptr()) },
                 inner: Mutex::new(Handle(value)),
                 _storage_use: storage_use,
             }))
@@ -222,5 +262,44 @@ impl Model {
             Ok(serde_json::from_value(result["logits"].clone())?)
         })
         .await
+    }
+    pub(crate) async fn chat(
+        self: &Arc<Self>,
+        request: Value,
+        emit: &(impl Fn(Value) + Sync),
+    ) -> Result<Value> {
+        let cancellation = Cancellation(Arc::new(AtomicBool::new(false)));
+        let flag = cancellation.0.clone();
+        let model = self.clone();
+        let input = CString::new(serde_json::to_vec(&request)?)?;
+        let (output, mut events) = mpsc::unbounded_channel();
+        tokio::task::spawn_blocking(move || {
+            let result = (|| {
+                let handle = model
+                    .inner
+                    .lock()
+                    .map_err(|_| anyhow::anyhow!("Local model lock failed"))?;
+                response(unsafe {
+                    fl_chat(
+                        handle.0.as_ptr(),
+                        input.as_ptr(),
+                        cancelled,
+                        flag_pointer(&flag),
+                        event,
+                        (&output as *const mpsc::UnboundedSender<Message>)
+                            .cast_mut()
+                            .cast(),
+                    )
+                })
+            })();
+            let _ = output.send(Message::Done(result));
+        });
+        while let Some(message) = events.recv().await {
+            match message {
+                Message::Event(value) => emit(value),
+                Message::Done(result) => return result,
+            }
+        }
+        bail!("The local inference worker disconnected")
     }
 }

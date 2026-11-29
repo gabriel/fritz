@@ -24,7 +24,6 @@ use std::{
 use tokio::io::AsyncReadExt;
 
 pub(crate) mod hugging_face;
-pub(crate) mod imports;
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Manifest {
@@ -52,16 +51,6 @@ pub(crate) struct ContextLimit {
 }
 
 impl Manifest {
-    pub(crate) fn managed_ollama_tag(&self) -> Option<&str> {
-        self.id
-            .starts_with("ollama-")
-            .then_some(self.source_file.as_deref())
-            .flatten()
-    }
-
-    pub(crate) fn is_file_import(&self) -> bool {
-        self.id.starts_with("gguf-")
-    }
     fn download_url(&self) -> Result<reqwest::Url> {
         if self.ollama_tag.is_none() {
             return hugging_face::download_url(self);
@@ -96,7 +85,7 @@ pub fn catalog() -> &'static [Manifest] {
 }
 
 pub fn manifest(id: &str) -> Result<Cow<'static, Manifest>> {
-    if id.starts_with("hf-") || id.starts_with("gguf-") || id.starts_with("ollama-") {
+    if id.starts_with("hf-") {
         return hugging_face::manifest(id).map(Cow::Owned);
     }
     catalog()
@@ -110,16 +99,13 @@ pub fn manifest(id: &str) -> Result<Cow<'static, Manifest>> {
 #[derive(Clone, Debug)]
 pub struct ModelStore {
     directory: PathBuf,
-    ollama_directory: PathBuf,
     model_directories: std::collections::BTreeMap<String, PathBuf>,
 }
 
 impl ModelStore {
     pub fn new(directory: impl Into<PathBuf>) -> Self {
-        let directory = directory.into();
         Self {
-            ollama_directory: directory.join(".fritz-ollama"),
-            directory,
+            directory: directory.into(),
             model_directories: Default::default(),
         }
     }
@@ -132,15 +118,6 @@ impl ModelStore {
         self
     }
 
-    pub fn with_ollama_directory(mut self, directory: impl Into<PathBuf>) -> Self {
-        self.ollama_directory = directory.into();
-        self
-    }
-
-    pub(crate) fn ollama_directory(&self) -> &Path {
-        &self.ollama_directory
-    }
-
     pub fn default_directory(&self) -> &std::path::Path {
         &self.directory
     }
@@ -148,7 +125,6 @@ impl ModelStore {
     pub fn configured() -> Result<Self> {
         Ok(Self {
             directory: crate::config::models_dir()?,
-            ollama_directory: crate::config::data_dir().join("ollama"),
             model_directories: crate::config::model_directories()?,
         })
     }
@@ -158,13 +134,6 @@ impl ModelStore {
             .get(model_id)
             .map(PathBuf::as_path)
             .unwrap_or(&self.directory)
-    }
-
-    pub(crate) async fn ensure_installed(&self, model_id: &str) -> Result<()> {
-        if manifest(model_id)?.managed_ollama_tag().is_some() {
-            return Ok(());
-        }
-        self.installed_path(model_id).await.map(|_| ())
     }
 
     pub async fn installed_path(&self, model_id: &str) -> Result<PathBuf> {
@@ -192,12 +161,6 @@ pub async fn download(model_id: &str, emit: &(impl Fn(Value) + Sync)) -> Result<
 impl ModelStore {
     pub async fn download(&self, model_id: &str, emit: &(impl Fn(Value) + Sync)) -> Result<()> {
         let pin = manifest(model_id)?;
-        if pin.managed_ollama_tag().is_some() {
-            return self.inventory_model(model_id).await.map(|_| ());
-        }
-        if pin.is_file_import() {
-            return self.ensure_installed(model_id).await;
-        }
         let url = pin.download_url()?;
         download_to(self.directory_for(model_id), url.as_str(), &pin, emit).await
     }
@@ -431,11 +394,10 @@ impl ModelStore {
         for pin in pins {
             let directory = self.directory_for(&pin.id);
             let path = directory.join(&pin.file);
-            let has_file = path.is_file();
-            let installed = has_file || pin.managed_ollama_tag().is_some();
+            let installed = path.is_file();
             models.push(
                 json!({"id":pin.id,"name":pin.name,"size":pin.size,"installed":installed,
-                    "path":has_file.then_some(path), "directory":directory}),
+                    "path":installed.then_some(path), "directory":directory}),
             );
         }
         Ok(json!({"models":models}))

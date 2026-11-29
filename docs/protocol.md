@@ -15,10 +15,8 @@ The app launches the bundled `fritz --agent`. Each stdin line is a JSON request 
 | `models.list` | `connectionId`, or draft `connection` and optional `apiKey` | `models` array |
 | `modelStorage.info` | `{}` | `directory`, `modelCount`, `bytes`, optional `warning` for the current default folder |
 | `modelStorage.change` | `directory`, `previousDirectory`, `moveModels` boolean | Updated storage info; progress events carry `completed`, `total`, `file` |
-| `localModels.list` | Optional `modelId`; optional absolute `directory` requires `modelId` | Pinned catalog entries with `id`, `name`, `size`, download `directory`, `installed` status, and `path` (installed GGUF path or null) |
+| `localModels.list` | Optional `modelId`; optional absolute `directory` requires `modelId` | Pinned catalog entries with `id`, `name`, `size`, download `directory`, file-presence `installed` status, and `path` (installed GGUF path or null) |
 | `localModels.install` | `modelId`, optional absolute `directory` | Download progress, then `modelId` and `installed: true`; saves the selected folder after success |
-| `localModels.ggufImport` | Absolute `path` to a GGUF or split shard | Registers local file bytes in bundled Ollama and returns `modelId` and `installed: true` |
-| `localModels.ollamaInstall` | `listingId` from the bundled Ollama catalog | Downloads the listed local tag and returns `modelId` and `installed: true` |
 | `localModels.huggingFaceLookup` | `repository` model URL or `owner/model` | Public repository, pinned commit, and checksummed single-file GGUF choices |
 | `localModels.huggingFaceImport` | `repository`, `revision`, `file` from lookup | Download progress, then `modelId` and `installed: true`; registers GGUF context metadata after verification |
 | `chat.startLocal` | `connectionId`, `model`, optional `context` and `quantizeKVCache` | Loading progress and an allocation activity event. The request ID identifies the live session until cancellation or error. |
@@ -68,9 +66,12 @@ models on official endpoints when live metadata is absent.
 
 The optional `context` object accepts `automaticCompaction` (defaults to true),
 `contextTokens`, `reserveTokens`, and `keepRecentTokens`. Omitted token settings
-adapt to the model. Local budgeting uses the context reported by bundled
-Ollama. Automatic requests the catalog's startup target, capped at the published
-model limit.
+adapt to the model. Local budgeting uses the window actually allocated by
+llama.cpp. Automatic measures candidate windows up to the catalog startup
+ceiling or the model’s published limit and accounts for model weights, KV cache,
+compute buffers, and runtime headroom. Inkling can use smaller prompt-processing
+batches to fit a larger window. Every Automatic fit leaves at least 4 GiB or one
+quarter of Metal’s recommended working set available, whichever is larger.
 For a fixed budget Fritz caps the request at the model’s limit and reports
 an allocation error if the window cannot fit. A local `activity` event reports
 the selected window in `contextTokens`. Set `quantizeKVCache` on
@@ -105,10 +106,12 @@ and budget settings. To resume it, place the summary first and set
 prompt and the provider-native suffix. The full transcript remains in the
 workspace database.
 
-Local chat startup emits `model_loading` and an activity event with
-`contextTokens` when Ollama has loaded the model. `allocatedBytes`, when
-available, is Ollama's reported model allocation. The managed Local API
-reports the same allocation on a running model event.
+Local chat startup emits `model_loading` events with `progress` from zero to one
+as llama.cpp loads the model weights. The existing activity event with
+`contextTokens` signals that the chat context is ready and includes
+`kvCacheBytes`, the allocated attention cache size in bytes. The managed Local
+API includes `progress` on `model` events with `status: "starting"` and reports
+`kvCacheBytes` when the model is running.
 
 OpenAI chat `effort` and `speed` are validated against the bundled
 `Sources/Fritz/ModelCatalog.json` catalog. Efforts are model-specific subsets of
@@ -146,12 +149,13 @@ The `fritz` provider has no endpoint or API key. `models.list` returns its
 present model files. Listing, saving a connection, and chatting never
 implicitly download weights. Local chat streams `delta` and `usage` events
 through the same pipes as remote providers. The app’s session retains weights
-in its bundled Ollama child process across turns. Closing the private harness pipe cancels the run and releases the helper. The chat harness uses the context policy above. The local reply ceiling
+in a chat harness process across turns. Closing its pipe cancels the run. The native chat
+harness uses the context allocation policy above. The local reply ceiling
 is 2,048 tokens per turn. The separate Ollama-compatible local service
 retains its existing 8,192-token ceiling.
 
 Fritz local models use the shared harness tool loop when a project folder is
-attached. Bundled Ollama runs the selected local model. Catalog models
+attached. The pinned GGUF runs in process through llama.cpp. Catalog models
 marked to disable thinking use reasoning effort off; tool choice is automatic.
 Structured calls and tool results remain
 in model-native history for the next turn. Without a project, no tools are sent.

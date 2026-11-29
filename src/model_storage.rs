@@ -69,11 +69,7 @@ fn artifacts() -> Result<Vec<Artifact>> {
     let imports = crate::local::models::hugging_face::catalog()?;
     Ok(crate::local::models::catalog()
         .iter()
-        .chain(
-            imports
-                .iter()
-                .filter(|pin| !pin.is_file_import() && pin.managed_ollama_tag().is_none()),
-        )
+        .chain(imports.iter())
         .map(|p| Artifact {
             id: p.id.clone(),
             file: p.file.clone(),

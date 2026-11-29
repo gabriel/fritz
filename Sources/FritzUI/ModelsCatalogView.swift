@@ -1,6 +1,5 @@
 import Fritz
 import SwiftUI
-import UniformTypeIdentifiers
 
 public enum ModelsLocation: String, CaseIterable, Identifiable {
     case local, remote
@@ -40,8 +39,6 @@ public struct ModelsCatalogView: View {
     @State private var showsCustomSetup = false
     @State private var showsImport = false
     @State private var showsHuggingFaceImport = false
-    @State private var showsGGUFImport = false
-    @State private var ggufImport: URL?
     @State private var export: ProviderTextExport?
     @State private var confirmsExport = false
     @State private var removing: ProviderConnection?
@@ -500,13 +497,6 @@ public struct ModelsCatalogView: View {
             } else {
                 remoteProviderTable
             }
-            if location == .local, ggufImport != nil {
-                HStack {
-                    ProgressView().controlSize(.small)
-                    Text("Importing GGUF…")
-                    Button("Stop Import") { ggufImport = nil }
-                }.padding()
-            }
             if let error = store.error ?? (location == .local ? modelSettingsError : nil) {
                 Text(error).foregroundStyle(.red).textSelection(.enabled).padding()
             }
@@ -528,18 +518,17 @@ public struct ModelsCatalogView: View {
                         .help("New Remote Model…")
                 } else {
                     familyDisclosureMenu
-                    Menu {
-                        Button("Import GGUF…") { showsGGUFImport = true }.disabled(ggufImport != nil)
-                        Button("Import from Hugging Face…") { showsHuggingFaceImport = true }
+                    Button {
+                        showsHuggingFaceImport = true
                     } label: {
                         if let status = store.huggingFaceImport.transfer?.activeStatus {
                             Label(status, systemImage: "square.and.arrow.down")
                                 .labelStyle(.titleAndIcon)
                         } else {
-                            Label("Import Local Model", systemImage: "square.and.arrow.down")
+                            Label("Import from Hugging Face…", systemImage: "square.and.arrow.down")
                         }
                     }
-                    .help("Import Local Model")
+                    .help("Import from Hugging Face…")
                 }
                 Button(location == .local ? "Set Up Model…" : "Set Up Provider…", systemImage: "pencil") {
                     if location == .local {
@@ -574,33 +563,7 @@ public struct ModelsCatalogView: View {
             if location == .local { inventoryRevision += 1 }
         }
         .sheet(item: $ollamaDetails) { listing in
-            OllamaListingDetails(listing: listing, store: store, onUseModel: onUseModel) { ollamaDetails = nil }
-        }
-        .fileImporter(isPresented: $showsGGUFImport, allowedContentTypes: [.data]) { result in
-            switch result {
-            case .success(let url): ggufImport = url
-            case .failure(let error): store.error = error.localizedDescription
-            }
-        }
-        .task(id: ggufImport) {
-            guard let url = ggufImport else { return }
-            let accessed = url.startAccessingSecurityScopedResource()
-            defer {
-                if accessed { url.stopAccessingSecurityScopedResource() }
-                if !Task.isCancelled, ggufImport == url { ggufImport = nil }
-            }
-            do {
-                let result: LocalModelEvent.Result = try await store.agent.request(
-                    "localModels.ggufImport", params: ["path": url.path]
-                )
-                guard result.installed == true else { throw AgentFailure(message: "The GGUF was not imported.") }
-                try Task.checkCancellation()
-                await store.refreshImportedModels()
-                inventoryRevision += 1
-            } catch is CancellationError {
-            } catch {
-                if !Task.isCancelled { store.error = error.localizedDescription }
-            }
+            OllamaListingDetails(listing: listing) { ollamaDetails = nil }
         }
         .sheet(item: $providerSetup) { row in
             ModelsProviderEditor(store: store, localModels: runtime, existing: row.connection,
@@ -721,15 +684,7 @@ public struct ModelsCatalogView: View {
 
 private struct OllamaListingDetails: View {
     let listing: OllamaModelListing
-    let store: ModelsStore
-    let onUseModel: ((ChatModelOption) -> Void)?
     let close: () -> Void
-    @State private var selectsModel = false
-    @State private var useError: String?
-
-    private var modelID: String { "ollama-\(listing.id)" }
-    private var transfer: ModelTransfer? { store.modelDownloads[modelID] }
-    private var installed: Bool { store.nativeModelCatalog.contains { $0.id == modelID } }
 
     var body: some View {
         FritzDialog(listing.name, separatesActions: true) {
@@ -753,31 +708,10 @@ private struct OllamaListingDetails: View {
                     detail("KV cache", listing.libraryCacheDetails)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if let transfer {
-                    switch transfer.state {
-                    case .checking where transfer.isDownloading:
-                        ProgressView("Preparing download…").progressViewStyle(.linear)
-                    case let .downloading(downloaded, total, rate):
-                        ModelDownloadProgress(downloaded: downloaded, total: total, bytesPerSecond: rate, showsTitle: true)
-                    case let .failed(message):
-                        Text(message).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
-                    default: EmptyView()
-                    }
-                }
-                if let useError { Text(useError).foregroundStyle(.red) }
             }
             .textSelection(.enabled)
             .padding(.horizontal, 24)
         } actions: {
-            if listing.kind == .llm, listing.referenceVariant != nil {
-                if let transfer, transfer.isDownloading {
-                    Button("Stop Download") { transfer.stopDownload() }
-                } else if installed {
-                    Button("Use Model") { selectsModel = true }.disabled(selectsModel)
-                } else {
-                    Button("Download") { _ = store.modelDownloads.transfer(for: listing, store: store).install() }
-                }
-            }
             Link("Open on Ollama", destination: listing.url)
                 .buttonStyle(FritzButtonStyle())
             Button("Close", action: close)
@@ -786,23 +720,6 @@ private struct OllamaListingDetails: View {
         .padding(.top, 12)
         .frame(width: 500)
         .fritzFittedSheet()
-        .task(id: selectsModel) {
-            guard selectsModel else { return }
-            defer { if !Task.isCancelled { selectsModel = false } }
-            do {
-                let model = ChatModelOption(id: "catalog:\(modelID)", displayName: listing.name,
-                                            provider: .fritz, modelID: modelID)
-                guard let ready = try await store.prepareLocalModel(model) else {
-                    throw AgentFailure(message: "Download this model before using it.")
-                }
-                try Task.checkCancellation()
-                onUseModel?(ready)
-                close()
-            } catch is CancellationError {
-            } catch {
-                if !Task.isCancelled { useError = error.localizedDescription }
-            }
-        }
     }
 
     private func detail(_ label: String, _ value: String) -> some View {

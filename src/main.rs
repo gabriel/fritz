@@ -121,7 +121,7 @@ fn models_service() -> Result<fritz::models_service::ModelsService> {
     Ok(fritz::models_service::ModelsService::new(
         config::RegistryStore::new(config::data_dir()),
         config::CredentialStore::new(config::keychain_service())?,
-        local::models::ModelStore::configured()?,
+        local::models::ModelStore::new(config::models_dir()?),
         decision::local::ModelStore::new(config::models_dir()?),
         config::ModelLocationStore::new(config::data_dir()),
     ))

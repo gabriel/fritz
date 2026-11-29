@@ -12,7 +12,6 @@ public struct AgentEvent: Decodable, Sendable {
     public let usedContextTokens: UInt64?
     public let estimated: Bool?
     public let kvCacheBytes: UInt64?
-    public let allocatedBytes: UInt64?
     public let progress: Double?
     public let id: String
     public let type: String

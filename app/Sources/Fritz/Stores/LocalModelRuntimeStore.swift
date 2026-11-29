@@ -49,7 +49,7 @@ typealias LocalModelRuntimeStore = ModelsLocalRuntime
                         if harness.contextTokens == 0, tokens > 0 {
                             automaticContextFits[quantized, default: [:]][model.modelID] = tokens
                         }
-                        run.loaded(tokens: tokens, kvCacheBytes: event.kvCacheBytes, allocatedBytes: event.allocatedBytes)
+                        run.loaded(tokens: tokens, kvCacheBytes: event.kvCacheBytes)
                     }
                 }
             } catch {
@@ -109,11 +109,10 @@ typealias LocalModelRuntimeStore = ModelsLocalRuntime
             if turns.isEmpty, status.phase == .running { status.phase = .loaded }
         }
 
-        fileprivate func loaded(tokens: UInt32, kvCacheBytes: UInt64?, allocatedBytes: UInt64?) {
+        fileprivate func loaded(tokens: UInt32, kvCacheBytes: UInt64?) {
             contextTokens = tokens
             status.phase = .loaded
             status.kvCacheBytes = kvCacheBytes
-            status.allocatedBytes = allocatedBytes
             for waiter in waiters.values { waiter.resume() }
             waiters.removeAll()
         }
