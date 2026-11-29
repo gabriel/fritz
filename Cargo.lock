@@ -1607,7 +1607,6 @@ name = "fritz"
 version = "0.1.1"
 dependencies = [
  "anyhow",
- "async-trait",
  "chrono",
  "clap",
  "fritz-harness",
@@ -1629,13 +1628,8 @@ dependencies = [
  "subtle",
  "tempfile",
  "tokio",
- "tokio-util",
  "uuid",
- "zeroclaw-api",
- "zeroclaw-config",
  "zeroclaw-memory",
- "zeroclaw-providers",
- "zeroclaw-runtime",
 ]
 
 [[package]]
@@ -1643,12 +1637,19 @@ name = "fritz-harness"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "futures-util",
+ "async-trait",
  "rig-agent",
  "rig-core",
  "serde",
  "serde_json",
+ "tempfile",
  "tokio",
+ "tokio-util",
+ "uuid",
+ "zeroclaw-api",
+ "zeroclaw-config",
+ "zeroclaw-memory",
+ "zeroclaw-runtime",
 ]
 
 [[package]]
@@ -3735,7 +3736,6 @@ dependencies = [
  "sha2 0.11.1",
  "thiserror 2.0.21",
  "tracing",
- "tracing-subscriber",
  "url",
  "uuid",
  "web-time",
@@ -4993,7 +4993,6 @@ dependencies = [
  "once_cell",
  "regex-automata",
  "sharded-slab",
- "smallvec",
  "thread_local",
  "tracing",
  "tracing-core",

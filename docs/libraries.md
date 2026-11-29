@@ -325,11 +325,10 @@ Fritz app, provider registry, Keychain defaults or native Metal inference:
 
 ```toml
 fritz-harness = { git = "https://github.com/rel-me/fritz", rev = "<commit-sha>" }
-# Hosts using Rig's high-level AgentRunner also enable `features = ["rig"]`.
 ```
 
-Every `run` uses Rig 0.47's `AgentRun` state machine with Fritz's IO driver. The default crate has no installed tools, app
-state, configured provider client or native inference dependency. A host implements
+Every `run` uses ZeroClaw with Fritz's host and provider adapters. The crate
+has no app state, configured provider client, or native inference dependency. A host implements
 `Host` (current tool definitions and execution) and `Model` (initial canonical
 conversation, one provider-native turn with its text, and native result history),
 then calls `run` with explicit model-turn, tool-call and deadline limits. Tools are
@@ -342,22 +341,16 @@ host. Expected tool failures are `ToolResult { failed: true, .. }`; an `Err`
 stops execution. Dropping the run or reaching its deadline drops in-flight work.
 Hosts must make spawned work cancellation-safe; the library spawns no tasks.
 
-Rig decides whether to request another model turn, dispatch tools, resolve an
-unavailable call, or finish. Fritz's driver retains batch budgets, unique-call-ID
-policy, deadlines, and the requirement to leave a model turn for tool results.
-`Model::conversation` supplies the initial Rig messages; `Turn::text` supplies
-the actual assistant text. The native adapter retains provider-specific hidden
-reasoning and signatures, and `Model::results` appends native tool receipts.
-The driver does not serialize or persist Rig run state.
+ZeroClaw controls the model and tool loop. Fritz passes a one-use reference to
+each authorized tool batch so the runtime can dispatch it. The host executes
+that batch sequentially and appends the native receipts through `Model::results`.
+Fritz keeps the rich provider history, including opaque reasoning and
+signatures, with the provider session. It seeds ZeroClaw with visible chat
+text and keeps the app transcript in the host's own store.
 
-Fritz's application registers its five folder tools as Rig `DynamicTool`s in a
-`ToolSet`, observed by its `WorkspaceHost`. The crate re-exports Rig's tool
-authoring and registry API as `fritz_harness::tools`, and message types as
-`fritz_harness::message`. Hosts can register their own `Tool`, `PortableTool`,
-or `DynamicTool` implementations, or Rig's built-in tools, and expose the
-registry through `Host`. Rig 0.47 bundles `ThinkTool`, an echo tool for reasoning;
-it does not supply Fritz's file or process actions. Fritz does not register
-`ThinkTool` by default. MCP integration is not enabled by this migration.
+The crate still re-exports the existing message types as
+`fritz_harness::message` and tool registry utilities as `fritz_harness::tools`.
+Hosts supply their own tool definitions, implementation, and authorization.
 
 The full `fritz` crate additionally exposes `harness::run_with_host(input, instructions,
 host, emit)` for its existing native provider adapters, including its local text
@@ -378,34 +371,8 @@ output and request limits, strict OpenAI tools, and allowed provider settings.
 No application registry, folder tools, or project guidance is installed.
 See [the embedding settings and events](protocol.md#embedded-application-hosts).
 
-The optional `rig` module additionally drives an existing `AgentRunner` with
-host-registered `Tool` implementations and `AgentHook` policy. `rig::run` reports completion
-accounting before advancing; `rig::run_with_progress` also forwards host-defined
-progress and drops the run if the host transport fails. Rig preserves typed
-text/image tool results, native history, active-tool validation and per-turn
-request patches. Hosts retain their provider adapters, cancellation ownership,
-conversation persistence and execution budgets. A closed progress channel does
-not spin or cancel an otherwise valid run.
-
-This crate requires Rust 1.97.1 or newer. With Rig 0.47, construct the runner with
-`agent.prompt(...)`; its `stream()` method returns the stream directly. Provider
-failures use `rig_core::error::ProviderError`, and structured stream reports are
-returned as `PromptError::Report`. Tool names and call IDs use Rig's typed
-identities; keep the call ID intact when constructing tool-result receipts.
-Both adapter functions return model and policy failures as `Box<PromptError>`
-to keep the result small; dereference the error to match its variants. The
-completion callback still returns Rig's unboxed `PromptError`.
-Rig 0.47's high-level runtime streams argument fragments for allowed tools
-through `on_tool_call_delta`. It holds fragments for disallowed tools while
-resolving the call. Host progress forwarded by `run_with_progress` retains the
-host's own event timing.
-
-Both integrations use Rig. The native-provider path drives `AgentRun` directly;
-the high-level path drives an already configured `AgentRunner`, including its
-hooks. They do not automatically switch provider stacks. Only reusable contracts
-and execution live here. Downstream applications compile their private tools, prompts and policies
-in their own repositories and pass them at runtime; Fritz has no dependency on
-those applications or their tools. Pin the crate's Git revision independently
+The crate requires Rust 1.97.1 or newer. Downstream applications pass their own
+tools, prompts, and policy at runtime. Pin the crate's Git revision independently
 of any Swift products.
 
 ## License and verification

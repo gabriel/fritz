@@ -54,7 +54,7 @@ class CodingProvider(Provider):
             encoded = json.dumps(history)
             if kind == "openai":
                 assert "opaque-reasoning" in encoded
-            if kind == "compatible" and not model.startswith("zeroclaw-probe"):
+            if kind == "compatible":
                 assert "opaque-router-signature" in encoded
             if kind in ("anthropic", "gemini"):
                 assert "opaque-signature" in encoded
@@ -62,14 +62,6 @@ class CodingProvider(Provider):
         if "cancel-command" in model:
             if n == 0:
                 call = ("run_command", {"command": "echo $$ > running.pid; sleep 30 & echo $! > descendant.pid; wait", "timeout_seconds": 120})
-        elif model.startswith("zeroclaw-probe"):
-            advertised = [tool["function"]["name"] for tool in payload.get("tools", [])]
-            expected = ["read_file"] if model == "zeroclaw-probe-file" else []
-            assert advertised == expected, advertised
-            if expected and n == 0:
-                call = ("read_file", {"path": "hello.txt"})
-            if n:
-                assert "ZeroClaw fixture contents" in json.dumps(results), results
         elif "live-browser" in model:
             assert kind == "compatible"
             advertised = {tool["function"]["name"] for tool in payload["tools"]}
@@ -138,8 +130,6 @@ class CodingProvider(Provider):
             elif n == 3:
                 assert "verified" in json.dumps(results)
         text = "Updated hello.txt and verified the result." if n else "Hello from Fritz."
-        if model.startswith("zeroclaw-probe"):
-            text = "ZeroClaw fixture contents verified." if n else "ZeroClaw streamed reply."
         if "live-browser" in model:
             text = "Live browser changes verified."
         if model == "past-chat-search" and n:
@@ -165,8 +155,6 @@ class CodingProvider(Provider):
                 else:
                     for piece in text.split(" "):
                         emit({"choices": [{"delta": {"content": piece + " "}}]})
-                        if model == "zeroclaw-probe-slow":
-                            time.sleep(1)
                     emit({"choices": [{"delta": {}, "finish_reason": "stop"}], "usage": {"total_tokens": 42}})
                 self.wfile.write(b"data: [DONE]\n\n")
             elif kind == "openai":

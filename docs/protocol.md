@@ -285,10 +285,11 @@ A blank line cancels the active local turn and leaves the model loaded.
 `toolCallId` is unique within the UI transcript and distinct from provider call
 IDs. Failures become native tool results so the model can correct a call or
 inspect a failed command. Incomplete provider streams never dispatch tools.
-Rig 0.47's `AgentRun` drives every chat, including chats without a folder and
-Fritz local models. Fritz supplies provider IO, preserves native reasoning and
-tool-result history, and enforces execution limits. Project and browser actions
-are registered in Rig's `ToolSet` when the corresponding attachment is available.
+ZeroClaw drives every chat, including chats without a folder and Fritz local
+models. Fritz supplies provider IO, preserves native reasoning and tool-result
+history, and enforces execution limits. The host advertises tools for the
+current attachments and recall opt-in. ZeroClaw dispatches authorized batches
+through the host and advances after the provider-native receipts are recorded.
 Calls run sequentially. The run returns when a complete model turn contains
 text and no tool calls, or fails on its turn/tool/context/deadline limit.
 The final permitted model turn cannot dispatch further tool calls.
@@ -350,16 +351,6 @@ to rank passages in a temporary in-memory index. A successful
 in `matches`. Scope comes from the initiating app chat and is evaluated
 when the tool runs. The app saves the activity for inspection and omits raw
 search exchanges from later model requests.
-
-### ZeroClaw development probe
-
-`fritz-harness zero-claw-probe` accepts the private chat envelope and emits
-the same newline-delimited delta and terminal events. It accepts a keyless
-OpenAI-compatible loopback connection and one prompt. An attached folder
-offers Fritz's read-only `read_file` tool. An ordinary turn has an empty tool
-registry. Closing stdin cancels the turn, including while the provider streams.
-The probe exercises ZeroClaw's embedded loop. The app and CLI use the existing
-chat command.
 
 ## Embedded host storage
 

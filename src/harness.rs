@@ -74,7 +74,7 @@ impl ChatOptions {
 }
 
 /// Fritz application policy. Hosts using the native providers can instead call
-/// `run_with_host`. Both paths are driven by Rig's agent run state machine.
+/// `run_with_host`. Both paths run through ZeroClaw.
 pub async fn run(input: Input, emit: impl Fn(Value) + Sync) -> Result<()> {
     run_with_context(
         ContextInput {

@@ -140,7 +140,7 @@ transcripts, drafts, selected models, and model settings across launches.
 Chat supports OpenAI, Anthropic, Google Gemini, OpenRouter, Ollama, and
 OpenAI-compatible services. Native local models run through llama.cpp with
 Metal acceleration, without an Ollama installation or API key. Each conversation
-uses Rig's agent runtime inside a separate bundled `fritz-harness` process.
+uses ZeroClaw inside a separate bundled `fritz-harness` process.
 Decision models provide separately invoked typed judgments and are not chat models.
 
 The local download catalog includes Dolphin 3.0 (Llama 3.2 3B and Llama 3.1

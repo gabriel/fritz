@@ -2,17 +2,17 @@
 
 [Back to README](../README.md)
 
-Every conversation runs through Rig 0.47's agent runtime inside the bundled
-`fritz-harness` process. Fritz supplies the provider adapters, local inference, and
-application policy. Folder actions use Fritz's own tools registered with Rig; Rig does
-not supply the file and shell implementations. Their paths are relative to the attached
-folder, with `.` identifying its root.
+ZeroClaw drives each chat turn inside the bundled `fritz-harness` process.
+Fritz supplies provider adapters, local inference, chat history, and tool
+policy. Folder tools resolve paths relative to the attached folder, with `.`
+identifying its root. The process running a resident local model starts a
+fresh ZeroClaw turn with the selected chat's history and tools.
 
 - `Sources/Fritz/`, `Sources/FritzUI/`, `Sources/FritzState/`, `Sources/FritzUpdates/`: reusable Swift libraries and the shared model catalog.
 - `app/`: `FritzApp` SwiftUI/AppKit executable with Textual for native Markdown rendering.
 - `crates/fritz-state/`: independent Rust SQLite state library, also re-exported by `fritz::state`.
 - `src/`: Rust provider adapters, catalog discovery, credential storage, registry, and CLI. The app supervises `fritz --agent` over private stdin/stdout pipes using request IDs and newline-delimited JSON.
-- `src/bin/fritz-harness.rs`, `src/harness.rs`, `src/harness/`: the separate per-request harness, Rig-driven agent runtime, and provider-native action history. The service resolves credentials and passes them to the harness through private stdin. The harness opens no listener and reads no Keychain items.
+- `src/bin/fritz-harness.rs`, `src/harness.rs`, `src/harness/`: the separate per-request harness, ZeroClaw runtime, and provider-native action history. The service resolves credentials and passes them to the harness through private stdin. The harness opens no listener and reads no Keychain items.
 - `src/bin/fritz-decision-harness.rs`, `src/decision.rs`, `src/decision_client.rs`: a separate typed-judgment runtime with OpenAI Decisions, Jev, and native Ollaya adapters. The host supplies remote credentials over a private pipe; local decisions need no key, and decision connections are separate from conversational providers.
 - `src/tools.rs`: current folder actions, including listing, reading, creating, and changing files, plus noninteractive local processes. Stop cancels the harness request and terminates child process groups. Closing the app closes the private pipes; closing only the window keeps the app available in the Dock.
 - `~/Library/Application Support/Fritz/Data/providers.sqlite`: non-secret provider records and the default connection, owned by Rust. Concurrent CLI/agent updates use SQLite transactions.
