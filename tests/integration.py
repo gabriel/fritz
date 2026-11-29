@@ -60,6 +60,12 @@ class AuthenticatedProvider(Provider):
     def handle_chat(self, payload):
         history = payload["messages"]
         is_summary = "<conversation>" in history[-1]["content"]
+        if payload["model"] == "compact-test" and not is_summary:
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.end_headers()
+            self.wfile.write(b'data: {"choices":[{"delta":{"content":"Current reply."},"finish_reason":"stop"}],"usage":{"prompt_tokens":750,"completion_tokens":30}}\n\ndata: [DONE]\n\n')
+            return True
         if payload["model"] not in ("compact-test", "overflow-test") or not is_summary:
             if payload["model"] == "partial-overflow-test":
                 self.send_response(200)
@@ -145,6 +151,13 @@ def context_management(send, receive, connection_id):
     assert calls[1]["messages"][2:] == messages[receipt["prefixMessages"]:]
     assert "Saved context from the mock model." in receipt["summary"]
     assert all("Saved context" not in event["text"] for event in events if event["type"] == "delta")
+
+    snapshots = [event for event in events if event["type"] == "context_usage"]
+    estimate, measured = snapshots
+    assert estimate["estimated"] and 0 < estimate["usedContextTokens"] < 4096, estimate
+    assert estimate["contextTokens"] == 4096, estimate
+    assert measured["usedContextTokens"] == 780 and measured["contextTokens"] == 4096, measured
+    assert measured["estimated"] is False, measured
 
     index = len(Provider.requests)
     resumed = [user(receipt["summary"]), current]

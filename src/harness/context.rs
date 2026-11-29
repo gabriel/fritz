@@ -18,6 +18,7 @@ pub struct ContextSettings {
 }
 
 pub(super) struct Budget {
+    pub(super) window: u64,
     pub(super) input: u64,
     pub(super) output: usize,
     pub(super) explicit_cap: bool,
@@ -91,6 +92,7 @@ impl ContextSettings {
             .min(max_output.unwrap_or(u64::MAX))
             .max(1);
         Budget {
+            window,
             input,
             output: output as usize,
             explicit_cap: self.context_tokens.is_some(),

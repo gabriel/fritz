@@ -281,7 +281,7 @@ actor ProjectRepository {
                                    wasStoppedByUser: meta?.wasStoppedByUser == true,
                                    hasMoreBody: row.number("body_bytes") > preview.utf8.count,
                                    toolCount: Int(row.number("tool_count")), elapsedTime: meta?.elapsedTime,
-                                   usageSummary: meta?.usageSummary)
+                                   usageSummary: meta?.usageSummary, contextUsage: meta?.contextUsage)
         }
     }
 

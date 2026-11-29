@@ -12,7 +12,6 @@ use anyhow::{Context, Result, bail};
 use serde_json::{Value, json};
 use std::os::fd::{AsRawFd, FromRawFd};
 use std::process::Stdio;
-use std::sync::atomic::{AtomicBool, Ordering};
 use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncRead, AsyncWriteExt, BufReader};
 
 /// Nonblocking private stdin for supervised harnesses and the local model service.
@@ -160,20 +159,7 @@ async fn chat_process(
     } else {
         None
     };
-    // Budgeted local chats emit their actual context once the model is ready.
-    let starting = AtomicBool::new(initial.is_some() && input.context.is_some());
-    supervise_harness(
-        executable,
-        input,
-        |event| {
-            if event["type"] == "activity" && event["contextTokens"].is_u64() {
-                starting.store(false, Ordering::Relaxed);
-            }
-            emit(event);
-        },
-        memory::Sample::watch(initial, &starting),
-    )
-    .await
+    supervise_harness(executable, input, emit, memory::Sample::watch(initial)).await
 }
 
 async fn supervise_harness(
@@ -267,7 +253,7 @@ async fn read_events(
             }
             Some(
                 "delta" | "usage" | "activity" | "model_loading" | "tool_start" | "tool_end"
-                | "context_compacted",
+                | "context_compacted" | "context_usage",
             ) => emit(event),
             _ => bail!("Unexpected harness event."),
         }

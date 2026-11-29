@@ -379,14 +379,15 @@ public struct ModelsCatalogView: View {
             return ("Unknown", "Context limit unknown")
         }
         guard row.model.category == .llm else {
-            return (compactContext(maximum), context?.summary ?? "Context limit unknown")
+            return (ModelContext.compactTokenCount(UInt64(maximum)), context?.summary ?? "Context limit unknown")
         }
         let modelID = row.model.modelID
         let fit = automaticContextFits[isKVCacheQuantized(modelID)]?[modelID]
         let target = context?.automaticWindowTokens ?? maximum
         let available = fit ?? target
-        let maximumTitle = compactContext(maximum)
-        let title = available == maximum ? maximumTitle : "\(compactContext(available))/\(maximumTitle)"
+        let maximumTitle = ModelContext.compactTokenCount(UInt64(maximum))
+        let availableTitle = ModelContext.compactTokenCount(UInt64(available))
+        let title = available == maximum ? maximumTitle : "\(availableTitle)/\(maximumTitle)"
         let maximumDetails = "Model maximum: \(maximum.formatted()) tokens."
         if let fit {
             return (title,
@@ -394,17 +395,6 @@ public struct ModelsCatalogView: View {
         }
         return (title,
                 "Automatic target: up to \(target.formatted()) tokens. \(maximumDetails) Fritz checks available memory when the chat starts.")
-    }
-
-    private func compactContext(_ tokens: UInt32) -> String {
-        switch tokens {
-        case 999_500...:
-            return "\((Double(tokens) / 1_000_000).formatted(.number.precision(.fractionLength(0...1))))M"
-        case 1_000...:
-            return "\((Double(tokens) / 1_000).formatted(.number.precision(.fractionLength(0))))k"
-        default:
-            return tokens.formatted()
-        }
     }
 
     private func compactSize(_ bytes: UInt64) -> String {

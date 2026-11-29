@@ -73,13 +73,10 @@ an allocation error if the window cannot fit. A local `activity` event reports
 the selected window in `contextTokens`. Set `quantizeKVCache` on
 `chat.startLocal` to use an 8-bit key and value cache for that model session.
 The memory estimate and the allocated context use the same cache format. The app agent and CLI
-supervisor check macOS memory pressure before starting a Fritz local chat, then
-sample pressure and swap every 500 ms, including while a started chat is idle.
-They stop the harness on critical pressure or 128 MiB of swap growth and report a
-chat error.
-While a local chat with context settings loads, warning-level pressure has to
-persist for one second to stop the harness. After the context-ready event,
-the first observed warning stops it.
+supervisor allow local chat to start at normal or warning-level macOS memory
+pressure. They sample pressure and swap every 500 ms during loading, inference,
+and idle time. Warning-level pressure alone lets the chat continue. Critical
+pressure or 128 MiB of swap growth stops the harness and reports a chat error.
 The supervisor signals private stdin EOF first so the harness cancels active
 work. It terminates an unresponsive harness after three seconds. Remote
 budgeting uses the selected connection’s reported limits or catalog metadata.
@@ -91,6 +88,11 @@ Compaction summarizes older complete turns with the selected model in a bounded,
 tool-free request. When that request cannot complete, Fritz emits an activity
 event and uses bounded transcript excerpts. A recognized context rejection
 before any text is streamed can trigger one compaction retry.
+
+Clients sending `context` receive `context_usage` events with `usedContextTokens`,
+the effective window in `contextTokens`, and an `estimated` flag. Each model call
+reports an estimate before sending and updates it after completion. Reported usage
+includes prompt and reply tokens. Compaction calls do not count toward this figure.
 
 Clients sending `context` receive `context_compacted` events containing `summary`
 and `prefixMessages`, the count of initial wire messages covered by the

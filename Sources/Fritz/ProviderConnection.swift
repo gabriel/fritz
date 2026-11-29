@@ -123,6 +123,17 @@ public struct ModelContext: Codable, Equatable, Sendable {
         self.source = source
     }
 
+    public static func compactTokenCount(_ tokens: UInt64) -> String {
+        switch tokens {
+        case 999_500...:
+            return "\((Double(tokens) / 1_000_000).formatted(.number.precision(.fractionLength(0...1))))M"
+        case 1_000...:
+            return "\((Double(tokens) / 1_000).formatted(.number.precision(.fractionLength(0))))k"
+        default:
+            return tokens.formatted()
+        }
+    }
+
     public var summary: String {
         var details: [String] = []
         if let windowTokens { details.append("\(windowTokens.formatted()) context tokens") }
