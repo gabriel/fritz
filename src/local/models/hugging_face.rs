@@ -244,6 +244,7 @@ pub(crate) async fn import(
         quantization: None,
         repository: repo.id(),
         revision: model.sha.clone(),
+        ollama_tag: None,
         source_file: Some(file.into()),
         size: lfs.size,
         sha256: hash,

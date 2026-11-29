@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "catalog_version": 7,
+  "catalog_version": 8,
   "generated_at": "2026-08-25T22:17:10Z",
   "minimum_rel_version": "0.1.11",
   "verification_contract": "A verified model completed REL's bounded text generation and synthetic tool-call round trip through the named provider adapter.",
@@ -22392,8 +22392,8 @@
           "configuration": "Inkling 2 Mini",
           "source_url": "https://artificialanalysis.ai/models/inkling-2-mini"
         },
-        "repository": "ggml-org/Inkling-2-Mini-GGUF",
-        "revision": "e8a2cecf0e78914f07cc27b9be711a9b2c7561d9",
+        "repository": "library/inkling-2-mini",
+        "revision": "7a228e6f7e559f9de447e4b5b7d0127b64b5747e18034d64e46e5908027cb8ba",
         "file": "Inkling-2-Mini-IQ4_NL.gguf",
         "quantized_kv_cache_recommended_through_gb": 32,
         "size": 17627940768,
@@ -22406,9 +22406,10 @@
         "repository_created": "2026-11-20",
         "limit": {
           "context": 1048576,
-          "source_url": "https://huggingface.co/api/models/ggml-org/Inkling-2-Mini-GGUF/revision/e8a2cecf0e78914f07cc27b9be711a9b2c7561d9",
+          "source_url": "https://ollama.com/library/inkling-2-mini:26b-a5b-iq4_NL",
           "automatic_target": 16384
-        }
+        },
+        "ollama_tag": "26b-a5b-iq4_NL"
       },
       {
         "id": "inkling-2-mini-ud-iq3_xxs",
@@ -22658,6 +22659,28 @@
           "context": 262144,
           "source_url": "https://huggingface.co/api/models/unsloth/Qwen3.5-9B-GGUF/revision/3885219b6810b007914f3a7950a8d1b469d598a5"
         }
+      },
+      {
+        "id": "qwen3-0.6b-ollama-q4_k_m",
+        "name": "Qwen3 0.6B (Ollama)",
+        "family": "Qwen",
+        "category": "llm",
+        "repository": "library/qwen3",
+        "revision": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+        "file": "Qwen3-0.6B-Ollama-Q4_K_M.gguf",
+        "size": 522640096,
+        "sha256": "7f4030143c1c477224c5434f8272c662a8b042079a0a584f0a27a1684fe2e1fa",
+        "architecture": "qwen3",
+        "disable_thinking": true,
+        "memory_gb": 4,
+        "license_url": "https://ollama.com/library/qwen3:0.6b-q4_K_M/blobs/d18a5cc71b84",
+        "repository_created": "2025-04-28",
+        "limit": {
+          "context": 40960,
+          "source_url": "https://ollama.com/library/qwen3:0.6b-q4_K_M"
+        },
+        "ollama_tag": "0.6b-q4_K_M",
+        "quantization": "Q4_K_M"
       },
       {
         "id": "qwen3-0.6b-q4_k_m",
@@ -23192,5 +23215,1381 @@
         "input": null
       }
     }
+  },
+  "ollama_local": {
+    "source": "https://ollama.com/search?c=local",
+    "models": [
+      {
+        "id": "inkling-2-mini",
+        "capabilities": [
+          "vision",
+          "tools",
+          "thinking"
+        ]
+      },
+      {
+        "id": "ripple-preview",
+        "capabilities": [
+          "tools",
+          "thinking"
+        ]
+      },
+      {
+        "id": "mimo-v2.6",
+        "capabilities": [
+          "vision",
+          "tools",
+          "thinking"
+        ]
+      },
+      {
+        "id": "autotrust-jev",
+        "capabilities": [
+          "vision",
+          "decision"
+        ]
+      },
+      {
+        "id": "pplx-decider-flash",
+        "capabilities": [
+          "vision",
+          "decision"
+        ]
+      },
+      {
+        "id": "qwen3.8",
+        "capabilities": [
+          "vision",
+          "tools",
+          "thinking"
+        ]
+      },
+      {
+        "id": "nemotron-3.5-lightning",
+        "capabilities": [
+          "tools",
+          "thinking"
+        ]
+      },
+      {
+        "id": "bonsai-2",
+        "capabilities": [
+          "vision",
+          "tools",
+          "thinking"
+        ]
+      },
+      {
+        "id": "phonon",
+        "capabilities": []
+      },
+      {
+        "id": "lfm3",
+        "capabilities": [
+          "tools",
+          "thinking"
+        ]
+      },
+      {
+        "id": "ornith-1.5",
+        "capabilities": [
+          "vision",
+          "tools",
+          "thinking"
+        ]
+      },
+      {
+        "id": "d3",
+        "capabilities": [
+          "vision",
+          "decision"
+        ]
+      },
+      {
+        "id": "ornith",
+        "capabilities": [
+          "tools",
+          "thinking"
+        ]
+      },
+      {
+        "id": "embeddinggemma-2",
+        "capabilities": [
+          "vision",
+          "embedding",
+          "audio"
+        ]
+      },
+      {
+        "id": "muse-glimmer",
+        "capabilities": [
+          "vision",
+          "tools",
+          "thinking"
+        ]
+      },
+      {
+        "id": "flint",
+        "capabilities": [
+          "tools",
+          "thinking"
+        ]
+      },
+      {
+        "id": "lfm3-omni",
+        "capabilities": [
+          "vision",
+          "tools",
+          "audio"
+        ]
+      },
+      {
+        "id": "tev1",
+        "capabilities": [
+          "tools",
+          "decision",
+          "thinking"
+        ]
+      },
+      {
+        "id": "granite4.2",
+        "capabilities": []
+      },
+      {
+        "id": "qwen3.8-flash-next",
+        "capabilities": [
+          "vision",
+          "tools",
+          "thinking"
+        ]
+      },
+      {
+        "id": "lfm3-vl",
+        "capabilities": [
+          "vision",
+          "tools",
+          "thinking"
+        ]
+      },
+      {
+        "id": "clef",
+        "capabilities": [
+          "vision",
+          "decision"
+        ]
+      },
+      {
+        "id": "strands-decider",
+        "capabilities": [
+          "decision"
+        ]
+      },
+      {
+        "id": "d1",
+        "capabilities": [
+          "vision",
+          "decision"
+        ]
+      },
+      {
+        "id": "lfm3-audio",
+        "capabilities": [
+          "vision",
+          "tools",
+          "audio"
+        ]
+      },
+      {
+        "id": "d1-omni",
+        "capabilities": [
+          "vision",
+          "decision",
+          "audio"
+        ]
+      },
+      {
+        "id": "nemotron-3.5-bolt",
+        "capabilities": [
+          "vision",
+          "tools",
+          "thinking",
+          "audio"
+        ]
+      },
+      {
+        "id": "nimble",
+        "capabilities": [
+          "tools",
+          "decision",
+          "thinking"
+        ]
+      },
+      {
+        "id": "clef-flash",
+        "capabilities": [
+          "vision",
+          "decision"
+        ]
+      },
+      {
+        "id": "pplx-decider",
+        "capabilities": [
+          "vision",
+          "decision"
+        ]
+      },
+      {
+        "id": "laguna-s-2.1",
+        "capabilities": [
+          "tools",
+          "thinking"
+        ]
+      },
+      {
+        "id": "laguna-xs-2.1",
+        "capabilities": [
+          "tools",
+          "thinking"
+        ]
+      },
+      {
+        "id": "kev",
+        "capabilities": [
+          "decision"
+        ]
+      },
+      {
+        "id": "nimble-v3",
+        "capabilities": [
+          "tools",
+          "decision",
+          "thinking"
+        ]
+      },
+      {
+        "id": "nemotron-3.5-super",
+        "capabilities": [
+          "vision",
+          "tools",
+          "thinking"
+        ]
+      },
+      {
+        "id": "laya",
+        "capabilities": [
+          "embedding",
+          "decision"
+        ]
+      },
+      {
+        "id": "north-mini-code-1.0",
+        "capabilities": [
+          "tools",
+          "thinking"
+        ]
+      },
+      {
+        "id": "gemma4",
+        "capabilities": [
+          "vision",
+          "tools",
+          "thinking",
+          "audio"
+        ]
+      },
+      {
+        "id": "qwen3.5",
+        "capabilities": [
+          "vision",
+          "tools",
+          "thinking"
+        ]
+      },
+      {
+        "id": "qwen3.6",
+        "capabilities": [
+          "vision",
+          "tools",
+          "thinking"
+        ]
+      },
+      {
+        "id": "glm-ocr",
+        "capabilities": [
+          "vision",
+          "tools"
+        ]
+      },
+      {
+        "id": "nemotron-3-super",
+        "capabilities": [
+          "tools",
+          "thinking"
+        ]
+      },
+      {
+        "id": "translategemma",
+        "capabilities": [
+          "vision"
+        ]
+      },
+      {
+        "id": "devstral-small-2",
+        "capabilities": [
+          "vision",
+          "tools"
+        ]
+      },
+      {
+        "id": "glm-4.7-flash",
+        "capabilities": [
+          "tools",
+          "thinking"
+        ]
+      },
+      {
+        "id": "lfm2",
+        "capabilities": [
+          "tools"
+        ]
+      },
+      {
+        "id": "ministral-3",
+        "capabilities": [
+          "vision",
+          "tools"
+        ]
+      },
+      {
+        "id": "lfm2.5-thinking",
+        "capabilities": [
+          "tools",
+          "thinking"
+        ]
+      },
+      {
+        "id": "nemotron3",
+        "capabilities": [
+          "vision",
+          "tools",
+          "thinking",
+          "audio"
+        ]
+      },
+      {
+        "id": "nomic-embed-text-v2-moe",
+        "capabilities": [
+          "embedding"
+        ]
+      },
+      {
+        "id": "granite4.1",
+        "capabilities": [
+          "tools"
+        ]
+      },
+      {
+        "id": "nemotron-3-nano",
+        "capabilities": [
+          "tools",
+          "thinking"
+        ]
+      },
+      {
+        "id": "lfm2.5",
+        "capabilities": [
+          "tools",
+          "thinking"
+        ]
+      },
+      {
+        "id": "medgemma",
+        "capabilities": [
+          "vision"
+        ]
+      },
+      {
+        "id": "mistral-medium-3.5",
+        "capabilities": [
+          "vision",
+          "tools",
+          "thinking"
+        ]
+      },
+      {
+        "id": "rnj-1",
+        "capabilities": [
+          "tools"
+        ]
+      },
+      {
+        "id": "olmo-3",
+        "capabilities": [
+          "tools",
+          "thinking"
+        ]
+      },
+      {
+        "id": "medgemma1.5",
+        "capabilities": [
+          "vision"
+        ]
+      },
+      {
+        "id": "devstral-2",
+        "capabilities": [
+          "tools"
+        ]
+      },
+      {
+        "id": "olmo-3.1",
+        "capabilities": [
+          "tools",
+          "thinking"
+        ]
+      },
+      {
+        "id": "nemotron-cascade-2",
+        "capabilities": [
+          "tools",
+          "thinking"
+        ]
+      },
+      {
+        "id": "minicpm-v4.6",
+        "capabilities": [
+          "vision"
+        ]
+      },
+      {
+        "id": "functiongemma",
+        "capabilities": [
+          "tools"
+        ]
+      },
+      {
+        "id": "minicpm-v4.5",
+        "capabilities": [
+          "vision"
+        ]
+      },
+      {
+        "id": "granite4.1-guardian",
+        "capabilities": [
+          "tools",
+          "thinking"
+        ]
+      },
+      {
+        "id": "laguna-xs.2",
+        "capabilities": [
+          "tools",
+          "thinking"
+        ]
+      },
+      {
+        "id": "deepseek-r1",
+        "capabilities": [
+          "tools",
+          "thinking"
+        ]
+      },
+      {
+        "id": "llama3.1",
+        "capabilities": [
+          "tools"
+        ]
+      },
+      {
+        "id": "llama3.2",
+        "capabilities": [
+          "tools"
+        ]
+      },
+      {
+        "id": "qwen3",
+        "capabilities": [
+          "tools",
+          "thinking"
+        ]
+      },
+      {
+        "id": "nomic-embed-text",
+        "capabilities": [
+          "embedding"
+        ]
+      },
+      {
+        "id": "gemma3",
+        "capabilities": [
+          "vision"
+        ]
+      },
+      {
+        "id": "qwen2.5",
+        "capabilities": [
+          "tools"
+        ]
+      },
+      {
+        "id": "gpt-oss",
+        "capabilities": [
+          "tools",
+          "thinking"
+        ]
+      },
+      {
+        "id": "gemma2",
+        "capabilities": []
+      },
+      {
+        "id": "qwen3-coder",
+        "capabilities": [
+          "tools"
+        ]
+      },
+      {
+        "id": "qwen2.5-coder",
+        "capabilities": [
+          "tools"
+        ]
+      },
+      {
+        "id": "qwen3-vl",
+        "capabilities": [
+          "vision",
+          "tools",
+          "thinking"
+        ]
+      },
+      {
+        "id": "llama3",
+        "capabilities": []
+      },
+      {
+        "id": "mistral",
+        "capabilities": [
+          "tools"
+        ]
+      },
+      {
+        "id": "phi3",
+        "capabilities": []
+      },
+      {
+        "id": "qwen3-embedding",
+        "capabilities": [
+          "embedding"
+        ]
+      },
+      {
+        "id": "mxbai-embed-large",
+        "capabilities": [
+          "embedding"
+        ]
+      },
+      {
+        "id": "qwen2.5vl",
+        "capabilities": [
+          "vision"
+        ]
+      },
+      {
+        "id": "phi4",
+        "capabilities": []
+      },
+      {
+        "id": "llava",
+        "capabilities": [
+          "vision"
+        ]
+      },
+      {
+        "id": "bge-m3",
+        "capabilities": [
+          "embedding"
+        ]
+      },
+      {
+        "id": "embeddinggemma",
+        "capabilities": [
+          "embedding"
+        ]
+      },
+      {
+        "id": "llama3.2-vision",
+        "capabilities": [
+          "vision"
+        ]
+      },
+      {
+        "id": "gemma",
+        "capabilities": []
+      },
+      {
+        "id": "minicpm-v",
+        "capabilities": [
+          "vision"
+        ]
+      },
+      {
+        "id": "qwen",
+        "capabilities": []
+      },
+      {
+        "id": "dolphin3",
+        "capabilities": []
+      },
+      {
+        "id": "llama3.3",
+        "capabilities": [
+          "tools"
+        ]
+      },
+      {
+        "id": "qwen2",
+        "capabilities": [
+          "tools"
+        ]
+      },
+      {
+        "id": "mistral-nemo",
+        "capabilities": [
+          "tools"
+        ]
+      },
+      {
+        "id": "deepseek-v3",
+        "capabilities": []
+      },
+      {
+        "id": "mistral-small3.2",
+        "capabilities": [
+          "vision",
+          "tools"
+        ]
+      },
+      {
+        "id": "olmo2",
+        "capabilities": []
+      },
+      {
+        "id": "gemma3n",
+        "capabilities": [
+          "vision"
+        ]
+      },
+      {
+        "id": "smollm2",
+        "capabilities": [
+          "tools"
+        ]
+      },
+      {
+        "id": "codellama",
+        "capabilities": []
+      },
+      {
+        "id": "tinyllama",
+        "capabilities": []
+      },
+      {
+        "id": "granite4",
+        "capabilities": [
+          "tools"
+        ]
+      },
+      {
+        "id": "llama2",
+        "capabilities": []
+      },
+      {
+        "id": "granite3.1-moe",
+        "capabilities": [
+          "tools"
+        ]
+      },
+      {
+        "id": "cogito",
+        "capabilities": [
+          "tools"
+        ]
+      },
+      {
+        "id": "falcon3",
+        "capabilities": []
+      },
+      {
+        "id": "mistral-small",
+        "capabilities": [
+          "tools"
+        ]
+      },
+      {
+        "id": "deepseek-coder",
+        "capabilities": []
+      },
+      {
+        "id": "qwen3-coder-next",
+        "capabilities": [
+          "tools"
+        ]
+      },
+      {
+        "id": "llama4",
+        "capabilities": [
+          "vision",
+          "tools"
+        ]
+      },
+      {
+        "id": "deepseek-coder-v2",
+        "capabilities": []
+      },
+      {
+        "id": "all-minilm",
+        "capabilities": [
+          "embedding"
+        ]
+      },
+      {
+        "id": "phi4-reasoning",
+        "capabilities": []
+      },
+      {
+        "id": "magistral",
+        "capabilities": [
+          "tools",
+          "thinking"
+        ]
+      },
+      {
+        "id": "qwq",
+        "capabilities": [
+          "tools"
+        ]
+      },
+      {
+        "id": "phi4-mini",
+        "capabilities": [
+          "tools"
+        ]
+      },
+      {
+        "id": "codegemma",
+        "capabilities": []
+      },
+      {
+        "id": "snowflake-arctic-embed",
+        "capabilities": [
+          "embedding"
+        ]
+      },
+      {
+        "id": "smollm",
+        "capabilities": []
+      },
+      {
+        "id": "starcoder2",
+        "capabilities": []
+      },
+      {
+        "id": "deepseek-ocr",
+        "capabilities": [
+          "vision"
+        ]
+      },
+      {
+        "id": "devstral",
+        "capabilities": [
+          "tools"
+        ]
+      },
+      {
+        "id": "mixtral",
+        "capabilities": [
+          "tools"
+        ]
+      },
+      {
+        "id": "llava-llama3",
+        "capabilities": [
+          "vision"
+        ]
+      },
+      {
+        "id": "granite3.3",
+        "capabilities": [
+          "tools"
+        ]
+      },
+      {
+        "id": "orca-mini",
+        "capabilities": []
+      },
+      {
+        "id": "moondream",
+        "capabilities": [
+          "vision"
+        ]
+      },
+      {
+        "id": "hermes3",
+        "capabilities": [
+          "tools"
+        ]
+      },
+      {
+        "id": "dolphin-llama3",
+        "capabilities": []
+      },
+      {
+        "id": "deepscaler",
+        "capabilities": []
+      },
+      {
+        "id": "deepseek-v3.1",
+        "capabilities": [
+          "tools",
+          "thinking"
+        ]
+      },
+      {
+        "id": "llama2-uncensored",
+        "capabilities": []
+      },
+      {
+        "id": "openthinker",
+        "capabilities": []
+      },
+      {
+        "id": "mistral-small3.1",
+        "capabilities": [
+          "vision",
+          "tools"
+        ]
+      },
+      {
+        "id": "deepcoder",
+        "capabilities": []
+      },
+      {
+        "id": "granite3.2-vision",
+        "capabilities": [
+          "vision",
+          "tools"
+        ]
+      },
+      {
+        "id": "granite-code",
+        "capabilities": []
+      },
+      {
+        "id": "sqlcoder",
+        "capabilities": []
+      },
+      {
+        "id": "qwen3-next",
+        "capabilities": [
+          "tools",
+          "thinking"
+        ]
+      },
+      {
+        "id": "openhermes",
+        "capabilities": []
+      },
+      {
+        "id": "dolphin-mixtral",
+        "capabilities": []
+      },
+      {
+        "id": "granite3.1-dense",
+        "capabilities": [
+          "tools"
+        ]
+      },
+      {
+        "id": "starcoder",
+        "capabilities": []
+      },
+      {
+        "id": "dolphin-mistral",
+        "capabilities": []
+      },
+      {
+        "id": "mistral-large",
+        "capabilities": [
+          "tools"
+        ]
+      },
+      {
+        "id": "command-r",
+        "capabilities": [
+          "tools"
+        ]
+      },
+      {
+        "id": "wizardcoder",
+        "capabilities": []
+      },
+      {
+        "id": "aya-expanse",
+        "capabilities": [
+          "tools"
+        ]
+      },
+      {
+        "id": "llama-guard3",
+        "capabilities": []
+      },
+      {
+        "id": "qwen2-math",
+        "capabilities": []
+      },
+      {
+        "id": "granite3-dense",
+        "capabilities": [
+          "tools"
+        ]
+      },
+      {
+        "id": "glm4",
+        "capabilities": []
+      },
+      {
+        "id": "codestral",
+        "capabilities": []
+      },
+      {
+        "id": "exaone-deep",
+        "capabilities": []
+      },
+      {
+        "id": "yi-coder",
+        "capabilities": []
+      },
+      {
+        "id": "dolphin-phi",
+        "capabilities": []
+      },
+      {
+        "id": "granite3-moe",
+        "capabilities": [
+          "tools"
+        ]
+      },
+      {
+        "id": "deepseek-v2",
+        "capabilities": []
+      },
+      {
+        "id": "shieldgemma",
+        "capabilities": []
+      },
+      {
+        "id": "phi",
+        "capabilities": []
+      },
+      {
+        "id": "phi3.5",
+        "capabilities": []
+      },
+      {
+        "id": "yi",
+        "capabilities": []
+      },
+      {
+        "id": "llava-phi3",
+        "capabilities": [
+          "vision"
+        ]
+      },
+      {
+        "id": "internlm2",
+        "capabilities": []
+      },
+      {
+        "id": "reader-lm",
+        "capabilities": []
+      },
+      {
+        "id": "wizardlm2",
+        "capabilities": []
+      },
+      {
+        "id": "aya",
+        "capabilities": []
+      },
+      {
+        "id": "llama3-groq-tool-use",
+        "capabilities": [
+          "tools"
+        ]
+      },
+      {
+        "id": "mistral-openorca",
+        "capabilities": []
+      },
+      {
+        "id": "codeqwen",
+        "capabilities": []
+      },
+      {
+        "id": "paraphrase-multilingual",
+        "capabilities": [
+          "embedding"
+        ]
+      },
+      {
+        "id": "openchat",
+        "capabilities": []
+      },
+      {
+        "id": "llama3-chatqa",
+        "capabilities": []
+      },
+      {
+        "id": "deepseek-llm",
+        "capabilities": []
+      },
+      {
+        "id": "llama3-gradient",
+        "capabilities": []
+      },
+      {
+        "id": "stablelm2",
+        "capabilities": []
+      },
+      {
+        "id": "neural-chat",
+        "capabilities": []
+      },
+      {
+        "id": "dolphincoder",
+        "capabilities": []
+      },
+      {
+        "id": "zephyr",
+        "capabilities": []
+      },
+      {
+        "id": "stable-code",
+        "capabilities": []
+      },
+      {
+        "id": "vicuna",
+        "capabilities": []
+      },
+      {
+        "id": "wizard-vicuna-uncensored",
+        "capabilities": []
+      },
+      {
+        "id": "opencoder",
+        "capabilities": []
+      },
+      {
+        "id": "nous-hermes2",
+        "capabilities": []
+      },
+      {
+        "id": "falcon",
+        "capabilities": []
+      },
+      {
+        "id": "nemotron-mini",
+        "capabilities": [
+          "tools"
+        ]
+      },
+      {
+        "id": "nous-hermes",
+        "capabilities": []
+      },
+      {
+        "id": "exaone3.5",
+        "capabilities": []
+      },
+      {
+        "id": "llama2-chinese",
+        "capabilities": []
+      },
+      {
+        "id": "xwinlm",
+        "capabilities": []
+      },
+      {
+        "id": "nemotron",
+        "capabilities": [
+          "tools"
+        ]
+      },
+      {
+        "id": "athene-v2",
+        "capabilities": [
+          "tools"
+        ]
+      },
+      {
+        "id": "solar",
+        "capabilities": []
+      },
+      {
+        "id": "yarn-llama2",
+        "capabilities": []
+      },
+      {
+        "id": "starling-lm",
+        "capabilities": []
+      },
+      {
+        "id": "command-r-plus",
+        "capabilities": [
+          "tools"
+        ]
+      },
+      {
+        "id": "cogito-2.1",
+        "capabilities": []
+      },
+      {
+        "id": "llama-pro",
+        "capabilities": []
+      },
+      {
+        "id": "wizard-math",
+        "capabilities": []
+      },
+      {
+        "id": "granite3.2",
+        "capabilities": [
+          "tools"
+        ]
+      },
+      {
+        "id": "samantha-mistral",
+        "capabilities": []
+      },
+      {
+        "id": "orca2",
+        "capabilities": []
+      },
+      {
+        "id": "codegeex4",
+        "capabilities": []
+      },
+      {
+        "id": "reflection",
+        "capabilities": []
+      },
+      {
+        "id": "bakllava",
+        "capabilities": [
+          "vision"
+        ]
+      },
+      {
+        "id": "meditron",
+        "capabilities": []
+      },
+      {
+        "id": "phind-codellama",
+        "capabilities": []
+      },
+      {
+        "id": "yarn-mistral",
+        "capabilities": []
+      },
+      {
+        "id": "stable-beluga",
+        "capabilities": []
+      },
+      {
+        "id": "solar-pro",
+        "capabilities": []
+      },
+      {
+        "id": "snowflake-arctic-embed2",
+        "capabilities": [
+          "embedding"
+        ]
+      },
+      {
+        "id": "r1-1776",
+        "capabilities": []
+      },
+      {
+        "id": "wizardlm",
+        "capabilities": []
+      },
+      {
+        "id": "nexusraven",
+        "capabilities": []
+      },
+      {
+        "id": "bespoke-minicheck",
+        "capabilities": []
+      },
+      {
+        "id": "nuextract",
+        "capabilities": []
+      },
+      {
+        "id": "tinydolphin",
+        "capabilities": []
+      },
+      {
+        "id": "mathstral",
+        "capabilities": []
+      },
+      {
+        "id": "granite-embedding",
+        "capabilities": [
+          "embedding"
+        ]
+      },
+      {
+        "id": "phi4-mini-reasoning",
+        "capabilities": []
+      },
+      {
+        "id": "sailor2",
+        "capabilities": []
+      },
+      {
+        "id": "firefunction-v2",
+        "capabilities": [
+          "tools"
+        ]
+      },
+      {
+        "id": "tulu3",
+        "capabilities": []
+      },
+      {
+        "id": "falcon2",
+        "capabilities": []
+      },
+      {
+        "id": "gpt-oss-safeguard",
+        "capabilities": [
+          "tools",
+          "thinking"
+        ]
+      },
+      {
+        "id": "medllama2",
+        "capabilities": []
+      },
+      {
+        "id": "command-r7b",
+        "capabilities": [
+          "tools"
+        ]
+      },
+      {
+        "id": "nous-hermes2-mixtral",
+        "capabilities": []
+      },
+      {
+        "id": "megadolphin",
+        "capabilities": []
+      },
+      {
+        "id": "wizardlm-uncensored",
+        "capabilities": []
+      },
+      {
+        "id": "duckdb-nsql",
+        "capabilities": []
+      },
+      {
+        "id": "notus",
+        "capabilities": []
+      },
+      {
+        "id": "magicoder",
+        "capabilities": []
+      },
+      {
+        "id": "notux",
+        "capabilities": []
+      },
+      {
+        "id": "granite3-guardian",
+        "capabilities": []
+      },
+      {
+        "id": "stablelm-zephyr",
+        "capabilities": []
+      },
+      {
+        "id": "codeup",
+        "capabilities": []
+      },
+      {
+        "id": "mistrallite",
+        "capabilities": []
+      },
+      {
+        "id": "everythinglm",
+        "capabilities": []
+      },
+      {
+        "id": "command-a",
+        "capabilities": [
+          "tools"
+        ]
+      },
+      {
+        "id": "codebooga",
+        "capabilities": []
+      },
+      {
+        "id": "goliath",
+        "capabilities": []
+      },
+      {
+        "id": "smallthinker",
+        "capabilities": []
+      },
+      {
+        "id": "wizard-vicuna",
+        "capabilities": []
+      },
+      {
+        "id": "open-orca-platypus2",
+        "capabilities": []
+      },
+      {
+        "id": "deepseek-v2.5",
+        "capabilities": []
+      },
+      {
+        "id": "dbrx",
+        "capabilities": []
+      },
+      {
+        "id": "bge-large",
+        "capabilities": [
+          "embedding"
+        ]
+      },
+      {
+        "id": "command-r7b-arabic",
+        "capabilities": [
+          "tools"
+        ]
+      },
+      {
+        "id": "marco-o1",
+        "capabilities": []
+      },
+      {
+        "id": "alfred",
+        "capabilities": []
+      }
+    ]
   }
 }

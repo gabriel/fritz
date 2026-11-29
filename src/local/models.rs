@@ -36,6 +36,8 @@ pub struct Manifest {
     pub(crate) file: String,
     repository: String,
     revision: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    ollama_tag: Option<String>,
     #[serde(default)]
     source_file: Option<String>,
     pub size: u64,
@@ -46,6 +48,22 @@ pub struct Manifest {
 pub(crate) struct ContextLimit {
     pub context: u32,
     pub automatic_target: Option<u32>,
+}
+
+impl Manifest {
+    fn download_url(&self) -> Result<reqwest::Url> {
+        if self.ollama_tag.is_none() {
+            return hugging_face::download_url(self);
+        }
+
+        let mut url = reqwest::Url::parse("https://registry.ollama.ai/v2/")?;
+        url.path_segments_mut()
+            .expect("Ollama registry URL has path segments")
+            .pop_if_empty()
+            .extend(self.repository.split('/'))
+            .extend(["blobs", &format!("sha256:{}", self.sha256)]);
+        Ok(url)
+    }
 }
 
 pub fn catalog() -> &'static [Manifest] {
@@ -143,7 +161,7 @@ pub async fn download(model_id: &str, emit: &(impl Fn(Value) + Sync)) -> Result<
 impl ModelStore {
     pub async fn download(&self, model_id: &str, emit: &(impl Fn(Value) + Sync)) -> Result<()> {
         let pin = manifest(model_id)?;
-        let url = hugging_face::download_url(&pin)?;
+        let url = pin.download_url()?;
         download_to(self.directory_for(model_id), url.as_str(), &pin, emit).await
     }
 }
@@ -402,7 +420,17 @@ mod tests {
                     .bytes()
                     .all(|c| c.is_ascii_alphanumeric() || b".-_".contains(&c))
             );
-            assert_eq!(pin.revision.len(), 40);
+            if pin.ollama_tag.is_some() {
+                assert_eq!(pin.revision.len(), 64);
+                let url = pin.download_url().unwrap();
+                assert_eq!(url.host_str(), Some("registry.ollama.ai"));
+                assert_eq!(
+                    url.path(),
+                    format!("/v2/{}/blobs/sha256:{}", pin.repository, pin.sha256)
+                );
+            } else {
+                assert_eq!(pin.revision.len(), 40);
+            }
             assert!(pin.revision.bytes().all(|c| c.is_ascii_hexdigit()));
             assert_eq!(pin.sha256.len(), 64);
             assert!(pin.sha256.bytes().all(|c| c.is_ascii_hexdigit()));
@@ -438,6 +466,7 @@ mod tests {
                 file: format!("{id}.gguf"),
                 repository: String::new(),
                 revision: String::new(),
+                ollama_tag: None,
                 source_file: None,
                 size: data.len() as u64,
                 sha256: hex::encode(Sha256::digest(data)),
@@ -525,6 +554,7 @@ mod tests {
             file: "model.gguf".into(),
             repository: String::new(),
             revision: String::new(),
+            ollama_tag: None,
             source_file: None,
             size: data.len() as u64,
             sha256: hex::encode(Sha256::digest(data)),
@@ -566,6 +596,7 @@ mod tests {
             file: "model.gguf".into(),
             repository: String::new(),
             revision: String::new(),
+            ollama_tag: None,
             source_file: None,
             size: data.len() as u64,
             sha256: hex::encode(Sha256::digest(data)),
@@ -644,6 +675,7 @@ mod tests {
             file: "fixture.gguf".into(),
             repository: String::new(),
             revision: String::new(),
+            ollama_tag: None,
             source_file: None,
             size: data.len() as u64,
             sha256: hex::encode(Sha256::digest(data)),

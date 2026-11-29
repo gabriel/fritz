@@ -46,6 +46,9 @@ const creatorNames = {
   moonshotai: 'Moonshot AI', nvidia: 'NVIDIA', nousresearch: 'Nous Research',
 };
 const gigabytes = (bytes) => `${(bytes / 1e9).toLocaleString('en-US', { maximumFractionDigits: 2 })} GB`;
+const ollamaListings = new Map(catalog.ollama_local.models.map((model) => [model.id, model]));
+const ollamaURL = (id) => `https://ollama.com/library/${encodeURIComponent(id)}`;
+const ollamaLink = (id) => `<a href="${ollamaURL(id)}">Ollama</a>`;
 
 function modelDetails(id, name, metadata) {
   return `<details><summary>${escape(name || id)}<small>${escape(id)}</small></summary><pre>${escape(JSON.stringify(metadata, null, 2))}</pre></details>`;
@@ -87,14 +90,29 @@ function table(title, headings, models) {
 function localRow(model) {
   const type = model.category === 'decision' ? 'Decision' : 'LLM';
   const score = model.benchmark_score;
+  const ollamaID = model.ollama_tag && model.repository.split('/').at(-1);
+  const capabilities = ollamaListings.get(ollamaID)?.capabilities ?? [];
   return modelRow({
-    id: model.id, creator: model.family, type,
+    id: model.id, creator: model.family, type, capabilities,
     abliterated: model.abliterated === true, metal: type === 'LLM' || model.engine === 'bosun',
     cells: [
       modelCell(model.id, model.name, model), cell(type), cell(model.size, gigabytes),
       cell(model.memory_gb, (memory) => `${number(memory)} GB`),
       cell(score?.points, (points) => `<a href="${escape(score.source_url)}" title="${escape(score.configuration)}">${points}</a>`),
       cell(model.limit?.context ?? model.limit?.input, number),
+      cell(capabilities.join(', ') || null),
+      ollamaID ? cell('Ollama', () => ollamaLink(ollamaID)) : cell(null),
+    ].join(''),
+  });
+}
+
+function ollamaRow(model) {
+  const { id, capabilities } = model;
+  return modelRow({
+    id: `ollama:${id}`, creator: 'Ollama Library', type: '', capabilities,
+    cells: [
+      modelCell(id, id, model), cell(null), cell(null), cell(null), cell(null), cell(null),
+      cell(capabilities.join(', ') || null), cell('Ollama', () => ollamaLink(id)),
     ].join(''),
   });
 }
@@ -144,15 +162,16 @@ function filters({ local = false, models }) {
   const remoteFilters = [
     select('Provider', 'provider', [['', 'All providers'], ...Object.values(providerNames).concat(
       Object.values(catalog.remote_decision).map((model) => model.provider_name)).map((name) => [name, name])]),
-    select('Capability', 'capability', [['', 'All capabilities'],
-      ...[...new Set(models.flatMap((model) => model.capabilities))].sort((a, b) => a.localeCompare(b))
-        .map((value) => [value, value[0].toUpperCase() + value.slice(1)])]),
   ];
+  const capabilities = [...new Set(models.flatMap((model) => model.capabilities))]
+    .sort((a, b) => a.localeCompare(b));
   return `<form class="catalog-filters" hidden>
     <label class="catalog-search">Search models <input name="query" type="search" placeholder="Name, ID, creator, or capability"></label>
     ${creatorFilter}
     ${select('Model type', 'type', [['', 'All model types'], ['LLM', 'LLMs'], ['Decision', 'Decision models']])}
     ${(local ? localFilters : remoteFilters).join('')}
+    ${select('Capability', 'capability', [['', 'All capabilities'],
+      ...capabilities.map((value) => [value, value[0].toUpperCase() + value.slice(1)])])}
     <button type="reset">Clear filters</button>
   </form>
   <p class="catalog-status" role="status" hidden></p>`;
@@ -160,6 +179,7 @@ function filters({ local = false, models }) {
 
 function renderPage() {
   const local = catalog.local_chat.models.concat(catalog.local_decision.models).map(localRow);
+  local.push(...catalog.ollama_local.models.map(ollamaRow));
   const remote = Object.entries(catalog.model_info.providers).flatMap(([provider, { models }]) =>
     Object.entries(models).map(([id, model]) => remoteRow(provider, id, model)));
   for (const [id, reviewed] of Object.entries(catalog.reviewed_openai.models)) {
@@ -172,13 +192,14 @@ function renderPage() {
     remoteRow(model.provider_name, model.id, model, {
       creator: provider === 'openai-decisions' ? 'OpenAI' : model.provider_name, type: 'Decision',
     })));
-  const localColumns = [['Model', 'text'], ['Type', 'text'], ['Download', 'number'], ['Recommended RAM', 'number'], ['Score', 'number'], ['Model context (tokens)', 'number']];
+  const localColumns = [['Model', 'text'], ['Type', 'text'], ['Download', 'number'], ['Recommended RAM', 'number'],
+    ['Score', 'number'], ['Model context (tokens)', 'number'], ['Ollama capabilities', 'text'], ['Source', 'text']];
   const remoteColumns = [['Model', 'text'], ['Provider', 'text'], ['Type', 'text'], ['Input', 'number'],
     ['Output', 'number'], ['Cache read', 'number'], ['Context tokens', 'number'], ['Capabilities', 'text']];
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fritz model catalog</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/styles.css">
-<link rel="stylesheet" href="/catalog.css?v=2"><script src="/catalog.mjs?v=2" type="module"></script></head>
+<link rel="stylesheet" href="/catalog.css?v=2"><script src="/catalog.mjs?v=3" type="module"></script></head>
 <body><header class="nav"><div class="nav-inner">
   <a class="wordmark" href="/" aria-label="Fritz home"><span class="raven raven--mark" aria-hidden="true"></span><span>fritz</span></a>
   <a href="/supported-models.json">View JSON</a>

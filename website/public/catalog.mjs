@@ -87,10 +87,10 @@ function enableCatalog(section) {
     for (const group of groups) {
       group.visible = group.rows.filter((row) => {
         if (!row.searchable.includes(query) || (filters.creator && filters.creator !== group.body.dataset.creator)
-          || (filters.type && filters.type !== row.type)) return false;
+          || (filters.type && filters.type !== row.type)
+          || (filters.capability && !row.capabilities.includes(filters.capability))) return false;
         if (!local) {
-          return (!filters.provider || filters.provider === row.provider)
-            && (!filters.capability || row.capabilities.includes(filters.capability));
+          return !filters.provider || filters.provider === row.provider;
         }
         const [, , , memory, score] = row.values;
         return (!filters.memory || (memory !== null && memory <= Number(filters.memory)))
