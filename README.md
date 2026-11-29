@@ -44,9 +44,10 @@ startup progress, KV cache usage, and Local API process details. Use **Stop** to
 cancel startup or stop the model and its active chats. **Open in Finder**
 reveals the installed file.
 
-Use the play button beside the model picker to load the selected model for this
-chat with the configured context budget. Send becomes available when the model
-is ready. Stop releases its memory and keeps your draft.
+Send loads the selected local model before submitting your message. You can
+also use the play button beside the model picker to load it ahead of time.
+Stopping startup releases the model and keeps your draft. Fritz unloads the
+active local language model when you change the chat’s model selection.
 
 ## Install
 
@@ -115,8 +116,6 @@ the access key in the iPhone provider.
    family name to see matching models directly. Use **Expand All** or **Collapse All**
    in the toolbar’s model family menu to act on all families shown. **Use Model**
    in a local setup sheet selects the model in the open conversation’s composer.
-   Sending a message starts an installed local model if needed. Fritz unloads the
-   active local language model when you change the chat’s model selection.
    API services such as Ollama belong to Remote Models, including when hosted on this Mac.
    Remote Models shows providers with a comma-separated model summary, recent
    selections first. Use the filter menu in either window to show LLMs or
