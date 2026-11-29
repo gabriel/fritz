@@ -4,7 +4,8 @@ import Fritz
 import SwiftUI
 
 struct ChatComposer: View {
-    @Binding var draft: String
+    @Binding var draft: ChatMentionDraft
+    let mentionRegistry: ChatMentionRegistry
     let placeholder: String
     let canSend: Bool
     let isPreparingModel: Bool
@@ -30,7 +31,7 @@ struct ChatComposer: View {
 
     var body: some View {
         FritzUI.ChatComposer(
-            draft: $draft, placeholder: placeholder, canSend: canSend,
+            mentions: $draft, registry: mentionRegistry, placeholder: placeholder, canSend: canSend,
             isResponding: isResponding, isFocused: isFocused,
             background: FritzWindowStyle.chatInputBackground,
             cornerRadius: ChatVisualStyle.composerCornerRadius,

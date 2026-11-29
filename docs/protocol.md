@@ -214,7 +214,12 @@ Neither path returns the key.
 ## Chat harness (protocol version 2)
 
 `chat` additionally accepts `projectPath` (an absolute existing directory) and
-`maxTurns` (1–40, default 24). There is no separate assistant mode field. The app sends
+`maxTurns` (1–40, default 24). The optional `instructions` string supplies the
+chat's saved instructions. Omission uses the built-in default, and an explicit
+empty string clears the configurable instructions. The harness retains the
+folder rules and root `AGENTS.md` when applicable. Explicit browser references
+are included in user message content as URLs and bounded, untrusted text excerpts.
+The app sends
 the directory belonging to the request's thread, not whichever project happens
 to be selected when a response arrives. The CLI resolves `--project` to an
 absolute path. Remote requests with a project advertise file and command tools;

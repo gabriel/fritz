@@ -378,7 +378,9 @@ def main():
         assert "HTTP 401" in cli("chat", "Hello", "--model", "error-test", success=False).stderr
         assert "before the response finished" in cli("chat", "Hello", "--model", "disconnect-test", success=False).stderr
         assert "reasoning" not in Provider.requests[0]
-        assert Provider.requests[0]["messages"][0]["role"] == "system"
+        assert Provider.requests[0]["messages"][0] == {
+            "role": "system", "content": "You are Fritz, a helpful assistant.",
+        }
         cli("add-provider", "--name", "Test", "--provider", "ollama", success=False)
         with sqlite3.connect(Path(directory) / "providers.sqlite") as database:
             assert all("apiKey" not in row[0] for row in database.execute("SELECT payload FROM providers"))
@@ -515,7 +517,7 @@ def main():
         calls_before = len(Provider.requests)
         replay = send("chat", {
             "connectionId": connection["id"], "model": "fritz-test", "historyVersion": 1,
-            "projectPath": directory, "messages": [
+            "projectPath": directory, "instructions": "Use the name Pine for this project.", "messages": [
                 {"role": "user", "content": "Review the previous file receipt"},
                 {"role": "assistant", "content": "The file was inspected.", "tools": [{
                     "id": "call_history_fixture", "name": "read_file",
@@ -533,6 +535,9 @@ def main():
                 break
         assert len(Provider.requests) == calls_before + 1
         history = Provider.requests[-1]["messages"]
+        assert history[0]["role"] == "system"
+        assert "Use the name Pine for this project." in history[0]["content"]
+        assert directory in history[0]["content"]
         call = next(item["tool_calls"][0] for item in history if "tool_calls" in item)
         result = next(item for item in history if item["role"] == "tool")
         assert call["id"] == result["tool_call_id"] == "call_history_fixture"

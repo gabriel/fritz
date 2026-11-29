@@ -100,16 +100,23 @@ struct FritzSettingsView: View {
 
 private struct FritzHarnessSettingsView: View {
     @Bindable var settings: AppSettings
+    @State private var editingInstructions = false
 
     var body: some View {
         Form {
+            Section {
+                LabeledContent("Default Chat Instructions") {
+                    Button("Edit…") { editingInstructions = true }
+                        .accessibilityLabel("Edit Default Chat Instructions")
+                }
+            } header: {
+                settingsTitle("Harness")
+            }
             Section {
                 tokenPicker("Context Budget", selection: $settings.harness.contextTokens,
                             options: [4_096, 8_192, 16_384, 32_768, 65_536, 131_072, 262_144, 524_288, 1_048_576])
                 tokenPicker("Reply Reserve", selection: $settings.harness.reserveTokens,
                             options: [512, 1_024, 2_048, 4_096, 8_192, 16_384, 32_768])
-            } header: {
-                settingsTitle("Harness")
             } footer: {
                 Text("For local chat, Automatic leaves Metal memory available for macOS and other apps when sizing the window. A fixed budget requests a specific window. For remote chat, Automatic uses the reported limit or the catalog. The reply reserve leaves room for generated text.")
             }
@@ -123,6 +130,12 @@ private struct FritzHarnessSettingsView: View {
             }
         }
         .fritzSettingsFormStyle(background: .clear)
+        .sheet(isPresented: $editingInstructions) {
+            ChatInstructionsSheet(title: "Default Chat Instructions", instructions: settings.defaultInstructions,
+                                  resetValue: AppSettings.builtInInstructions, footer: "New chats start with these instructions.") {
+                try settings.setDefaultInstructions($0)
+            }
+        }
         .safeAreaInset(edge: .bottom) {
             if let error = settings.error {
                 Text(error).foregroundStyle(.orange).textSelection(.enabled).padding()
@@ -397,6 +410,58 @@ private extension CommandLineInstaller.InstallResult {
         switch self {
         case .installed, .alreadyInstalled: "checkmark.circle.fill"
         case .appNotInstalled, .noAvailableDirectory, .failed: "exclamationmark.triangle.fill"
+        }
+    }
+}
+
+
+struct ChatInstructionsSheet: View {
+    let title: String
+    @State var instructions: String
+    let resetValue: String
+    let footer: String
+    let save: (String) async throws -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var saving = false
+    @State private var error: String?
+
+    var body: some View {
+        FritzDialog(title) {
+            VStack(alignment: .leading, spacing: 10) {
+                TextEditor(text: $instructions)
+                    .font(.body)
+                    .frame(height: 160)
+                    .border(.quaternary)
+                    .accessibilityLabel(title)
+                Text(footer).font(.callout).foregroundStyle(.secondary)
+                if let error { Text(error).foregroundStyle(.orange) }
+            }
+            .padding(.horizontal, 24)
+            .disabled(saving)
+        } actions: {
+            Button(resetValue.isEmpty ? "Clear" : "Restore Default") { instructions = resetValue }
+                .disabled(saving || instructions == resetValue)
+            Spacer()
+            Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).disabled(saving)
+            Button("Save", action: commit).keyboardShortcut(.defaultAction).disabled(saving)
+        }
+        .padding(.vertical, 12)
+        .frame(width: 490)
+        .fritzFittedSheet()
+    }
+
+    private func commit() {
+        saving = true
+        error = nil
+        Task {
+            defer { saving = false }
+            do {
+                try await save(instructions)
+                dismiss()
+            } catch {
+                self.error = error.localizedDescription
+            }
         }
     }
 }

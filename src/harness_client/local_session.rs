@@ -143,10 +143,10 @@ impl LocalSessions {
         &self,
         id: &str,
         request: ChatRequest,
-        context: Option<harness::ContextSettings>,
+        options: harness::ChatOptions,
         emit: impl Fn(Value),
     ) -> Result<()> {
-        let input = chat_input(request, context)?;
+        let input = chat_input(request, options)?;
         let sender = self
             .sessions
             .lock()

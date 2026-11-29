@@ -179,16 +179,12 @@ async fn dispatch(
             Ok(json!({}))
         }
         "chat" => {
-            let context = params
-                .get("context")
-                .cloned()
-                .map(serde_json::from_value)
-                .transpose()?;
+            let options = serde_json::from_value(params.clone())?;
             let chat = serde_json::from_value(params.clone())?;
             if let Some(id) = params["localSessionId"].as_str() {
-                sessions.send(id, chat, context, emit).await?;
+                sessions.send(id, chat, options, emit).await?;
             } else {
-                harness_client::chat_with_context(chat, context, emit).await?;
+                harness_client::chat_with_options(chat, options, emit).await?;
             }
             Ok(json!({}))
         }
@@ -488,7 +484,7 @@ async fn run() -> Result<()> {
                 .transpose()?;
             let context = (connection.provider == config::ProviderKind::Fritz)
                 .then(fritz::harness::ContextSettings::default);
-            harness_client::chat_with_context(
+            harness_client::chat_with_options(
                 provider::ChatRequest {
                     history_version: None,
                     connection_id: connection.id.to_string(),
@@ -503,7 +499,10 @@ async fn run() -> Result<()> {
                     project_path: project,
                     max_turns: max_turns as usize,
                 },
-                context,
+                fritz::harness::ChatOptions {
+                    context,
+                    ..Default::default()
+                },
                 |event| {
                     if event["type"] == "tool_start" {
                         eprintln!(

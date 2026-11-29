@@ -190,6 +190,15 @@ public struct ChatComposer<Models: View>: View {
         mentionMatches.first { $0.id == selectedMentionID } ?? mentionMatches.first
     }
 
+    private func mentionSymbol(_ kind: ChatMentionItem.Kind) -> String {
+        switch kind {
+        case .plugin: "puzzlepiece.extension"
+        case .artifact: "doc"
+        case .entity: "at"
+        case .webPage: "globe"
+        }
+    }
+
     private var mentionPicker: some View {
         let items = mentionMatches
         let activeID = items.first { $0.id == selectedMentionID }?.id ?? items.first?.id
@@ -205,8 +214,7 @@ public struct ChatComposer<Models: View>: View {
                             ForEach(items) { item in
                                 Button { chooseMention(item) } label: {
                                     HStack {
-                                        Image(systemName: item.kind == .plugin ? "puzzlepiece.extension" :
-                                                item.kind == .artifact ? "doc" : "at")
+                                        Image(systemName: mentionSymbol(item.kind))
                                         VStack(alignment: .leading) {
                                             Text(item.name)
                                             if !item.detail.isEmpty {

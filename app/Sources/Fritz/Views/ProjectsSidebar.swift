@@ -5,6 +5,7 @@ import Combine
 struct ProjectsSidebar: View {
     @Bindable var workspace: WorkspaceStore
     @State private var renaming: RenameItem?
+    @State private var editingInstructions: FritzProject?
     @State private var deleting: ProjectThread?
     @State private var deletingProject: FritzProject?
 
@@ -55,6 +56,9 @@ struct ProjectsSidebar: View {
                                 Button("Rename Project", systemImage: "pencil") {
                                     renaming = RenameItem(id: project.id, title: project.name, isProject: true)
                                 }
+                                Button("Project Instructions…", systemImage: "text.alignleft") {
+                                    editingInstructions = project
+                                }
                                 if !isAvailable {
                                     Divider()
                                     Button("Recreate Folder") { repair(project) }
@@ -99,6 +103,12 @@ struct ProjectsSidebar: View {
             Button("Cancel", role: .cancel) {}
         } message: { project in
             Text("“\(project.name)” and all its chats and drafts will be permanently deleted from Fritz. The project folder and its files will stay on disk.")
+        }
+        .sheet(item: $editingInstructions) { project in
+            ChatInstructionsSheet(title: "Project Instructions", instructions: project.instructions ?? "",
+                                  resetValue: "", footer: "These instructions are added to new chats in \(project.name).") {
+                try await workspace.setProjectInstructions(project.id, input: $0)
+            }
         }
         .sheet(item: $renaming) { item in
             RenameItemSheet(item: item) { name in

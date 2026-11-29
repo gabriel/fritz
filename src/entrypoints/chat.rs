@@ -87,9 +87,9 @@ async fn run_local_session(
                 && request.input.request.model == start.model,
             "Start the selected local model before sending."
         );
-        let mut context = request.context.unwrap_or_default();
+        let mut context = request.options.context.unwrap_or_default();
         context.context_tokens = start.context.context_tokens;
-        request.context = Some(context);
+        request.options.context = Some(context);
         let outcome = tokio::select! {
             result = harness::run_prepared(request, Some(engine.clone()), emit) => result,
             _ = input.read(&mut byte) => return Ok(()),

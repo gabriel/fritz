@@ -176,6 +176,14 @@ processes. **These actions run with your macOS user permissions; the folder is
 not an OS sandbox.** Attach only folders you trust. This workflow is planned to
 move toward narrower, permission-based personal sources. See [folder access and limits](docs/folder-actions.md).
 
+## Chat instructions
+
+The built-in instructions are “You are Fritz, a helpful assistant.” Edit them
+in **Settings → Harness → Default Chat Instructions**. To add guidance for one
+project, open its sidebar context menu and choose **Project Instructions…**.
+Each new chat keeps the instructions it started with. Folder tool rules and
+the folder’s `AGENTS.md` also apply when a folder is attached.
+
 ## Browser
 
 Choose **Browser → Show Browser** (⌘2) to open the right sidebar for manual
@@ -189,8 +197,13 @@ close actions. Closing the last tab leaves a centered New Tab button
 for opening another tab. Use Control-Tab and Control-Shift-Tab to cycle tabs, ⌘T for a new tab, ⇧⌘W to
 close a tab, ⌘L to focus the address field, and ⌘R to reload. Tabs stay open when
 the sidebar is hidden and reset when the workspace window closes or Fritz quits. Website data persists within the app's browser
-profile. The browser does not expose pages to chat. Downloads
-and requests for privileged website access are outside this initial browser.
+profile. Type `@` in the chat composer and select an open Fritz tab by title
+or URL. Sending includes the selected page’s URL and, for up to four still-open
+pages, an excerpt of the visible text. If a selected tab closes, navigates away,
+or the text is unavailable, the reference keeps its original URL. The selected
+model receives the reference as part of the chat message, including when you
+use a remote model. Downloads and requests for privileged website access are
+outside this initial browser.
 
 Use **Browser → Import Cookies and Passwords…** to merge data from a local
 Chrome, Chromium, Brave, or Edge profile into this Fritz build. Choose cookies,
@@ -207,7 +220,7 @@ Fill Password…** on a matching website, then choose an account. Filling target
 a visible password field in the main document, checks the exact scheme, host,
 and port, and never submits the form. It does not fill cross-origin frames or
 forms. If several password fields are visible, select the intended field first.
-Neither import nor filling exposes browser data to chat. Each Debug or ad-hoc
+Website credentials and cookies stay in the browser. Each Debug or ad-hoc
 rebuild has its own website-password Keychain service; signed Release builds
 keep a stable service across updates. Source browser access is requested only
 after choosing Import, with no background import or shared source storage.

@@ -88,22 +88,22 @@ pub async fn read_line(
 }
 
 pub async fn chat(request: ChatRequest, emit: impl Fn(Value)) -> Result<()> {
-    chat_with_context(request, None, emit).await
+    chat_with_options(request, harness::ChatOptions::default(), emit).await
 }
 
 #[doc(hidden)]
-pub async fn chat_with_context(
+pub async fn chat_with_options(
     request: ChatRequest,
-    context: Option<harness::ContextSettings>,
+    options: harness::ChatOptions,
     emit: impl Fn(Value),
 ) -> Result<()> {
-    let input = chat_input(request, context)?;
+    let input = chat_input(request, options)?;
     chat_process(&harness_executable()?, input, emit).await
 }
 
 fn chat_input(
     request: ChatRequest,
-    context: Option<harness::ContextSettings>,
+    options: harness::ChatOptions,
 ) -> Result<harness::ContextInput> {
     let connection = config::find(Some(&request.connection_id))?;
     if connection.provider.category() != config::ModelCategory::Llm {
@@ -119,7 +119,7 @@ fn chat_input(
         connection,
         api_key,
     };
-    Ok(harness::ContextInput { input, context })
+    Ok(harness::ContextInput { input, options })
 }
 
 fn harness_executable() -> Result<std::path::PathBuf> {
@@ -140,7 +140,7 @@ pub async fn chat_with_input(
         executable,
         harness::ContextInput {
             input,
-            context: None,
+            options: harness::ChatOptions::default(),
         },
         emit,
     )
