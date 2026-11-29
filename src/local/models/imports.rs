@@ -1,6 +1,6 @@
 //! Import user files and install catalog models using the bundled runtime.
 use super::{ContextLimit, Manifest, hugging_face::save};
-use crate::local::bundled_ollama::{Server, gguf_files};
+use crate::local::bundled_ollama::{Server, gguf_files, validate_gguf};
 use anyhow::{Context, Result, ensure};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -30,6 +30,7 @@ pub(crate) async fn gguf(
     let mut size = 0;
     for file in &parts {
         let file = crate::model_storage::use_file(file)?;
+        validate_gguf(&file)?;
         let bytes = file.metadata()?.len();
         size += bytes;
         if parts.len() > 1 {

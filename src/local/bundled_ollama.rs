@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
     net::SocketAddr,
-    os::unix::fs::MetadataExt,
+    os::unix::fs::{FileExt, MetadataExt},
     path::{Path, PathBuf},
     process::Stdio,
     time::Duration,
@@ -142,6 +142,7 @@ impl Server {
         let mut sources = Vec::new();
         for path in paths {
             let file = crate::model_storage::use_file(&path)?;
+            validate_gguf(&file)?;
             let metadata = file
                 .metadata()
                 .context("Could not read the chat model file")?;
@@ -267,6 +268,17 @@ pub(crate) struct Installed {
     name: String,
     pub(crate) digest: String,
     pub(crate) size: u64,
+}
+
+pub(crate) fn validate_gguf(file: &std::fs::File) -> Result<()> {
+    let mut magic = [0u8; 4];
+    file.read_exact_at(&mut magic, 0)
+        .context("Could not load the installed GGUF: the file header is incomplete")?;
+    ensure!(
+        magic == *b"GGUF",
+        "Could not load the installed GGUF: invalid file header"
+    );
+    Ok(())
 }
 
 pub(crate) fn gguf_files(path: &Path) -> Result<Vec<PathBuf>> {

@@ -1,5 +1,5 @@
 //! Text inference runs through the app-bundled Ollama server.
-use super::bundled_ollama::Server;
+use super::bundled_ollama::{Server, validate_gguf};
 use anyhow::{Context, Result, bail, ensure};
 use futures_util::StreamExt;
 use serde_json::{Value, json};
@@ -114,16 +114,18 @@ impl Engine {
     ) -> Result<&Model> {
         self.model
             .get_or_try_init(|| async {
-                let server = Server::start(&self.ollama_directory, self.quantize_kv_cache).await?;
-                let (name, storage) = match &self.source {
+                let storage = match &self.source {
                     Source::Gguf(path) => {
-                        let storage = crate::model_storage::use_file(path)?;
-                        (
-                            server.register_gguf(&self.model_id, path).await?,
-                            Some(storage),
-                        )
+                        let file = crate::model_storage::use_file(path)?;
+                        validate_gguf(&file)?;
+                        Some(file)
                     }
-                    Source::Ollama(tag) => (tag.clone(), None),
+                    Source::Ollama(_) => None,
+                };
+                let server = Server::start(&self.ollama_directory, self.quantize_kv_cache).await?;
+                let name = match &self.source {
+                    Source::Gguf(path) => server.register_gguf(&self.model_id, path).await?,
+                    Source::Ollama(tag) => tag.clone(),
                 };
                 let response: Value = server
                     .post(
