@@ -90,7 +90,7 @@ class AuthenticatedProvider(Provider):
         return True
 
 
-def personal_memory(send, receive, connection_id, directory, entry):
+def personal_memory(send, receive, connection_id):
     def request(method, params=None, success=True):
         request_id = send(method, params)
         while True:
@@ -113,9 +113,9 @@ def personal_memory(send, receive, connection_id, directory, entry):
         else:
             assert system["content"] == params["instructions"]
 
-    assert request("memory.list")["entries"] == [entry]
-    with sqlite3.connect(Path(directory) / "workspace.sqlite") as settings:
-        assert settings.execute("SELECT payload FROM settings WHERE key = 'personalMemory'").fetchone() is None
+    assert request("memory.list")["entries"] == []
+    entry = dict(id=str(uuid.uuid4()), text="I prefer morning appointments.")
+    assert request("memory.save", entry)["entries"] == [entry]
     chat(False, [])
     chat(True, [entry["text"]])
     updated = dict(entry, text="I prefer afternoon appointments.")
@@ -130,7 +130,7 @@ def personal_memory(send, receive, connection_id, directory, entry):
     chat(True, [updated["text"]])
     assert request("memory.delete", dict(id=entry["id"]))["entries"] == []
     chat(True, [])
-    print("PASS: ZeroClaw memory migration, editing, deletion, and per-turn chat context")
+    print("PASS: ZeroClaw memory creation, editing, deletion, and per-turn chat context")
 
 
 def context_discovery(send, receive, endpoint):
@@ -157,7 +157,7 @@ def context_discovery(send, receive, endpoint):
 def context_management(send, receive, connection_id):
     def chat(model, messages, context, success=True):
         params = dict(connectionId=connection_id, model=model, messages=messages,
-                      historyVersion=2, context=context)
+                      context=context)
         request_id = send("chat", params)
         events = []
         while True:
@@ -447,11 +447,7 @@ def main():
         assert event["id"] == health and event["result"]["name"] == "fritz"
         context_discovery(send, receive, endpoint)
         context_management(send, receive, connection["id"])
-        legacy_memory = dict(id=str(uuid.uuid4()), text="I prefer morning appointments.")
-        with sqlite3.connect(Path(directory) / "workspace.sqlite") as settings:
-            settings.execute("CREATE TABLE settings (key TEXT PRIMARY KEY, payload TEXT NOT NULL)")
-            settings.execute("INSERT INTO settings VALUES ('personalMemory', ?)", (json.dumps([legacy_memory]),))
-        personal_memory(send, receive, connection["id"], directory, legacy_memory)
+        personal_memory(send, receive, connection["id"])
         # Imported configurations may omit keys, but malformed batches write nothing.
         imported = dict(id=str(uuid.uuid4()), name="TypeSafe", provider="jev", modelId="jev-latest")
         invalid = dict(imported, id=str(uuid.uuid4()), baseUrl="https://example.com")
@@ -564,7 +560,7 @@ def main():
         # private pipe. It must arrive as native history without running again.
         calls_before = len(Provider.requests)
         replay = send("chat", {
-            "connectionId": connection["id"], "model": "fritz-test", "historyVersion": 1,
+            "connectionId": connection["id"], "model": "fritz-test",
             "projectPath": directory, "instructions": "Use the name Pine for this project.", "messages": [
                 {"role": "user", "content": "Review the previous file receipt"},
                 {"role": "assistant", "content": "The file was inspected.", "tools": [{

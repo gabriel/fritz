@@ -40,10 +40,7 @@ model selection leaves the runtime available. Standalone CLI and one-shot
 private clients use `chat` without a session ID.
 
 A connection contains `id` (UUID), `name`, `provider`, `baseUrl` (optional), and `modelId`. A chat message contains `role` (`user` or `assistant`) and `content`. The
-workspace app sets `historyVersion: 2` for up to 1,000,000 encoded message
-bytes. Version 1 clients
-retain their transport bounds of 16,000 bytes for remote models and 4,800
-for bundled models. Prior assistant
+chat harness accepts up to 1,000,000 encoded message bytes. Prior assistant
 messages may include `tools` records with `id`, `name`, JSON strings
 `arguments` and `result`, and `failed`. The harness validates the records
 and reconstructs paired provider messages without dispatching those calls.
@@ -240,8 +237,7 @@ array of up to four `{id,title,url}` objects for the current message. That
 array enables `inspect_page(tab)`, `click_element(tab, element)`, and
 `fill_field(tab, element, value)` for those live tab IDs. Element IDs are
 scoped to a current inspection and document. The app rejects actions outside
-the referenced origin and treats page text as untrusted tool output. Legacy
-`mode` fields are ignored.
+the referenced origin and treats page text as untrusted tool output.
 
 `tools.list` returns `{project,browser}`, with each group containing
 `{name,description}` records derived from the harness tool definitions.

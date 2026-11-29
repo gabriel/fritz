@@ -1,13 +1,10 @@
 use anyhow::{Context, Result, ensure};
 use fritz::config;
-use fritz_state::rusqlite::{Connection, OpenFlags, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
     fs::{self, DirBuilder, File, OpenOptions},
     os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt},
-    path::{Path, PathBuf},
-    time::Duration,
 };
 use tokio::sync::OnceCell;
 use uuid::Uuid;
@@ -61,7 +58,6 @@ async fn handle(method: &str, params: Value) -> Result<Value> {
 }
 
 pub(crate) async fn snapshot() -> Result<Vec<String>> {
-    // The first access can migrate legacy settings even when started by a chat.
     tokio::spawn(async {
         let (_lock, memory) = open().await?;
         Ok(entries(memory)
@@ -98,10 +94,9 @@ async fn store(memory: &SqliteMemory, entry: &Entry) -> Result<()> {
         .await
 }
 
-// Serialize migration and read-modify-write limits across agents using the same profile.
+// Serialize read-modify-write limits across agents using the same profile.
 async fn open() -> Result<(File, &'static SqliteMemory)> {
-    let data = config::data_dir();
-    let root = data.join("personal-memory");
+    let root = config::data_dir().join("personal-memory");
     let (lock, root) = tokio::task::spawn_blocking(move || -> Result<_> {
         DirBuilder::new()
             .recursive(true)
@@ -122,66 +117,9 @@ async fn open() -> Result<(File, &'static SqliteMemory)> {
     .context("Could not lock the personal memory store.")?;
     let memory = BACKEND
         .get_or_try_init(|| async {
-            let memory =
-                tokio::task::spawn_blocking(move || SqliteMemory::new("fritz", &root)).await??;
-            migrate(&memory, data.join("workspace.sqlite")).await?;
-            Ok::<_, anyhow::Error>(memory)
+            tokio::task::spawn_blocking(move || SqliteMemory::new("fritz", &root)).await?
         })
         .await
         .context("Could not open the personal memory store.")?;
     Ok((lock, memory))
-}
-
-async fn migrate(memory: &SqliteMemory, path: PathBuf) -> Result<()> {
-    let legacy = path.clone();
-    let payload = tokio::task::spawn_blocking(move || -> Result<Option<String>> {
-        if !legacy.try_exists()? {
-            return Ok(None);
-        }
-        let db = legacy_connection(&legacy)?;
-        let settings: bool = db.query_row(
-            "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'settings')",
-            [],
-            |row| row.get(0),
-        )?;
-        if !settings {
-            return Ok(None);
-        }
-        Ok(db
-            .query_row(
-                "SELECT payload FROM settings WHERE key = 'personalMemory'",
-                [],
-                |row| row.get(0),
-            )
-            .optional()?)
-    })
-    .await??;
-    let Some(payload) = payload else {
-        return Ok(());
-    };
-    let entries: Vec<Entry> =
-        serde_json::from_str(&payload).context("Could not read saved Fritz memories.")?;
-    // Stable keys let a retry finish a partial import without creating duplicate entries.
-    for entry in entries {
-        store(memory, &entry).await?;
-    }
-    tokio::task::spawn_blocking(move || -> Result<()> {
-        let db = legacy_connection(&path)?;
-        ensure!(
-            db.execute(
-                "DELETE FROM settings WHERE key = 'personalMemory' AND payload = ?1",
-                [&payload],
-            )? == 1,
-            "Saved Fritz memories changed during migration. Close the older Fritz app and try again."
-        );
-        Ok(())
-    })
-    .await??;
-    Ok(())
-}
-
-fn legacy_connection(path: &Path) -> Result<Connection> {
-    let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
-    db.busy_timeout(Duration::from_secs(5))?;
-    Ok(db)
 }

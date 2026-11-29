@@ -39,12 +39,8 @@ struct HarnessSettings: Codable, Equatable, Sendable {
         self.database = database
         do {
             appearance = try database.setting("appearance") ?? AppAppearance.system.rawValue
-            updateChannel = try database.setting("updateChannel") ?? AppUpdateChannel.release.rawValue
-            // Preserve the selected channel when upgrading from the Dev name.
-            if updateChannel == "dev" {
-                updateChannel = AppUpdateChannel.staging.rawValue
-                try database.set(updateChannel, for: "updateChannel")
-            }
+            let savedChannel: String? = try database.setting("updateChannel")
+            updateChannel = (savedChannel.flatMap(AppUpdateChannel.init(rawValue:)) ?? .release).rawValue
             selectedTab = try database.setting("settingsTab") ?? FritzSettingsTab.general.rawValue
             showsStatusBar = try database.setting("showsStatusBar") ?? true
             harness = try database.setting("harness") ?? HarnessSettings()
