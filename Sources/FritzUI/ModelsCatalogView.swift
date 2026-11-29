@@ -135,7 +135,6 @@ public struct ModelsCatalogView: View {
                     || $0.displayName.localizedStandardContains(query)
                     || $0.modelID.localizedStandardContains(query)
                     || descriptors[$0.modelID]?.ollamaListing?.capabilitySummary.localizedStandardContains(query) == true
-                    || descriptors[$0.modelID]?.ollamaListing?.description?.localizedStandardContains(query) == true
                     || (descriptors[$0.modelID]?.family ?? $0.displayProvider.displayName)
                         .localizedStandardContains(query))
         }
@@ -308,24 +307,24 @@ public struct ModelsCatalogView: View {
                 case .ollama(let listing):
                     Text(listing.name).lineLimit(1).help(listing.id)
                 }
-            }.width(min: 180, ideal: 240)
+            }.width(min: 170, ideal: 180)
             TableColumn("Type") { row in
                 if let model = row.modelRow?.model {
                     Text(model.category == .llm ? "LLM" : "Decision")
                 }
-            }.width(75)
+            }.width(55)
             TableColumn("Description") { row in
-                if let description = row.ollamaListing?.description {
+                if case .ollama(let listing) = row, let description = listing.description {
                     Text(description).lineLimit(1).help(description)
                 }
-            }.width(min: 120, ideal: 250)
+            }.width(min: 125, ideal: 145)
             TableColumn("Capabilities") { row in
                 if let listing = row.ollamaListing, !listing.capabilities.isEmpty {
                     Text(listing.capabilitySummary)
                         .lineLimit(1)
                         .help("Capabilities listed by Ollama: \(listing.capabilitySummary)")
                 }
-            }.width(min: 100, ideal: 165)
+            }.width(min: 95, ideal: 102)
             TableColumn("Status") { row in
                 if let model = row.modelRow {
                     Text(model.status)
@@ -334,7 +333,7 @@ public struct ModelsCatalogView: View {
                     Text("Ollama Library").foregroundStyle(.secondary)
                 }
             }
-            .width(min: 120, ideal: 140)
+            .width(min: 100, ideal: 106)
             TableColumn("Size") { row in
                 if let size = row.modelRow?.descriptor?.size {
                     Text(compactSize(size))
