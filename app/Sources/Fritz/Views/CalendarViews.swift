@@ -22,12 +22,11 @@ struct CalendarSettingsView: View {
             if calendar.connected, calendar.authorized, !calendar.calendars.isEmpty {
                 Section("Allowed Calendars") {
                     ForEach(calendar.calendars) { option in
-                        Toggle(isOn: Binding(
+                        Toggle("\(option.title) (\(option.account))", isOn: Binding(
                             get: { calendar.selected.contains(option.id) },
                             set: { calendar.select(option.id, enabled: $0) }
-                        )) {
-                            LabeledContent(option.title, value: option.account)
-                        }
+                        ))
+                        .toggleStyle(.checkbox)
                     }
                 }
             }
@@ -60,7 +59,7 @@ struct CalendarSourceView: View {
                 if event.allDay {
                     LabeledContent("All Day", value: event.start.formatted(date: .long, time: .omitted))
                     if let lastDay = Calendar.current.date(byAdding: .day, value: -1, to: event.end),
-                       !Calendar.current.isDate(lastDay, inSameDayAs: event.start) {
+                       Calendar.current.compare(lastDay, to: event.start, toGranularity: .day) == .orderedDescending {
                         LabeledContent("Through", value: lastDay.formatted(date: .long, time: .omitted))
                     }
                 } else {
