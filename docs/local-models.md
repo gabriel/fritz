@@ -101,15 +101,17 @@ models answer without actions.
 
 Select an installed Fritz model, write a message, and click **Send**. Fritz loads
 the model before sending the message. You can also use the play button to load
-the model ahead of time. The chat reuses its loaded model for follow-up messages.
-Stop releases the model. The next load uses the current Context Budget and KV
+the model ahead of time. Any chat using that model can send through the same
+loaded runtime. Each chat keeps its own history and project access.
+**Stop Response** stops the turn and keeps the model loaded. The model’s **Stop**
+control releases it. The next load uses the current Context Budget and KV
 cache settings. If loading fails or you stop during startup, your draft stays in
 the composer.
 
 Fritz keeps one local language model loaded across chats and the app’s Local API.
-Changing the model selection unloads the active local language model. Starting a
-model in another chat or in the Local API releases the previous allocation before
-loading the new one.
+Switching chats or projects and changing a chat’s model selection keep the
+current allocation. Starting a different model or handing it off between chat
+and the Local API releases the previous allocation before loading.
 
 ## Run a local model API
 

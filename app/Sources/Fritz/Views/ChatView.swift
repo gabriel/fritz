@@ -60,7 +60,6 @@ struct ChatView: View {
 
     private var canToggleLocalModel: Bool {
         !isPreparingModel && store.agent.isRunning && localModelControlStatus != .stopping
-            && (!store.isResponding || localModelControlStatus == .running)
     }
 
     var body: some View {
@@ -319,7 +318,6 @@ struct ChatView: View {
         switch status {
         case .starting, .running:
             if localAPIControlStatus != nil { localModels.stop(model.modelID) }
-            else if store.isResponding { store.stopByUser() }
             else { store.stopLocalModel() }
         case .stopped, .failed:
             store.startLocalModel()

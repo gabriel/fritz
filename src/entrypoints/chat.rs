@@ -21,7 +21,7 @@ enum Command {
     /// Read one run configuration from stdin, then stream events. Keep stdin open;
     /// closing it cancels the run. For interactive use, prefer fritz chat --project.
     Chat,
-    /// Load an explicitly started local chat and accept sequential turns over stdin.
+    /// Keep one local model loaded and accept sequential, independent turns over stdin.
     LocalSession,
 }
 fn emit(event: serde_json::Value) {
@@ -77,24 +77,29 @@ async fn run_local_session(
         "contextTokens":tokens,"kvCacheBytes":kv_cache_bytes}),
     );
     while let Some(line) = harness_client::read_line(input, 3_000_000).await? {
+        if line == "\n" {
+            // A turn can finish before its cancellation byte arrives.
+            continue;
+        }
         let mut request: harness::ContextInput = serde_json::from_str(&line)?;
-        anyhow::ensure!(
-            request
-                .input
-                .request
-                .connection_id
-                .eq_ignore_ascii_case(&start.connection_id)
-                && request.input.request.model == start.model,
-            "Start the selected local model before sending."
-        );
+        if request.input.request.model != start.model {
+            emit(harness_client::terminal(Err(anyhow::anyhow!(
+                "Start the selected local model before sending."
+            ))));
+            continue;
+        }
         let mut context = request.options.context.unwrap_or_default();
         context.context_tokens = start.context.context_tokens;
         request.options.context = Some(context);
-        let outcome = tokio::select! {
-            result = harness::run_prepared(request, Some(engine.clone()), emit) => result,
-            _ = input.read(&mut byte) => return Ok(()),
+        let terminal = tokio::select! {
+            result = harness::run_prepared(request, Some(engine.clone()), emit) => harness_client::terminal(result),
+            control = input.read(&mut byte) => {
+                if control? == 0 { return Ok(()); }
+                anyhow::ensure!(byte == *b"\n", "Invalid local turn cancellation byte.");
+                json!({"type":"cancelled"})
+            }
         };
-        emit(harness_client::terminal(outcome));
+        emit(terminal);
     }
     Ok(())
 }

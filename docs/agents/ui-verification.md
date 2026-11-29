@@ -22,8 +22,8 @@ the following surfaces, include these behaviors:
   the color must remain continuous in fullscreen as well as in a normal window.
 - **Local model status bar:** Check the bottom of the main window while a local
   model starts, runs, and stops. Verify memory updates, idle and remote-only chats,
-  the View menu toggle, and preference restoration after relaunch. Running chats
-  should remain visible in the bar when switching threads.
+  the View menu toggle, and preference restoration after relaunch. The resident
+  model should remain visible when switching chats and projects.
   With fresh settings, verify that the bar is visible and shows Free, Model,
   and Total memory in GiB at the trailing edge. Model reads zero while idle,
   shows a dash while allocation is unknown, and estimates weights plus KV
@@ -44,8 +44,10 @@ the following surfaces, include these behaviors:
   stop a running model, and verify it is disabled while stopping. Confirm that
   Send works with a draft while the model is stopped or loading. Verify the
   message sends once after load and a follow-up reuses the loaded model. Stop
-  during startup and verify the draft stays in the composer. Switch models and
-  check that the old allocation is released before the new one loads. Check
+  during startup and verify the draft stays in the composer. Stop a response and
+  verify the next turn reuses the loaded model. Select another model and verify
+  the allocation remains. Start that model and check that the old allocation
+  is released before the new one loads. Check
   handoffs between chat and the Local API in both directions.
 - **Browser:** Run the same flow in the staged default and
   `BROWSER_ENGINE=chromium` apps. Open Browser with Command-2, visit an HTTP or
