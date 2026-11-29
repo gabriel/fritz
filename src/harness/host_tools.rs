@@ -63,24 +63,64 @@ pub(super) fn register_past_chat_search(
     relay: &std::sync::Arc<ToolRelay>,
     emit: fn(Value),
 ) {
-    use fritz_harness::message::ToolName;
-    use fritz_harness::tools::{DynamicTool, ToolExecutionError, ToolOutput};
-
-    let relay = relay.clone();
-    registry.add_dynamic_tool(DynamicTool::new(
-        ToolName::new("search_past_chats").expect("Fritz tool names are nonempty"),
+    register_app_tool(
+        registry,
+        relay,
+        emit,
+        "search_past_chats",
         "Find relevant passages in other active chats in this project and return excerpts with source URLs.",
         json!({
             "type":"object",
             "properties":{"query":{"type":"string","minLength":1,"maxLength":120}},
             "required":["query"],"additionalProperties":false
         }),
+    );
+}
+
+pub(super) fn register_calendar(
+    registry: &mut fritz_harness::tools::ToolSet,
+    relay: &std::sync::Arc<ToolRelay>,
+    emit: fn(Value),
+) {
+    register_app_tool(
+        registry,
+        relay,
+        emit,
+        "read_calendar_events",
+        "Read events from the user's selected calendars for a local date range of at most seven days.",
+        json!({
+            "type":"object",
+            "properties":{
+                "startDate":{"type":"string","description":"Inclusive local date in YYYY-MM-DD."},
+                "endDate":{"type":"string","description":"Exclusive local date in YYYY-MM-DD."}
+            },
+            "required":["startDate","endDate"],"additionalProperties":false
+        }),
+    );
+}
+
+fn register_app_tool(
+    registry: &mut fritz_harness::tools::ToolSet,
+    relay: &std::sync::Arc<ToolRelay>,
+    emit: fn(Value),
+    name: &'static str,
+    description: &'static str,
+    schema: Value,
+) {
+    use fritz_harness::message::ToolName;
+    use fritz_harness::tools::{DynamicTool, ToolExecutionError, ToolOutput};
+
+    let relay = relay.clone();
+    registry.add_dynamic_tool(DynamicTool::new(
+        ToolName::new(name).expect("Fritz tool names are nonempty"),
+        description,
+        schema,
         move |args: Value| {
             let relay = relay.clone();
             Box::pin(async move {
                 let result = relay
                     .request(
-                        json!({"type":"host_tool_call","name":"search_past_chats","details":args.to_string()}),
+                        json!({"type":"host_tool_call","name":name,"details":args.to_string()}),
                         Duration::from_secs(15),
                         emit,
                     )
@@ -88,7 +128,9 @@ pub(super) fn register_past_chat_search(
                     .unwrap_or_else(|error| json!({"error":error.to_string()}));
                 let output = ToolOutput::json(result.clone());
                 if let Some(error) = result["error"].as_str() {
-                    return Err(ToolExecutionError::other(error.to_owned()).with_model_output(output));
+                    return Err(
+                        ToolExecutionError::other(error.to_owned()).with_model_output(output)
+                    );
                 }
                 Ok(output)
             })

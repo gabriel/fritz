@@ -352,6 +352,23 @@ in `matches`. Scope comes from the initiating app chat and is evaluated
 when the tool runs. The app saves the activity for inspection and omits raw
 search exchanges from later model requests.
 
+### Calendar
+
+The macOS app sets `includeCalendar: true` for a message that opted in with an
+active Calendar scope. The chat harness offers `read_calendar_events` for that
+turn. The app checks the current EventKit permission and the selected calendar
+IDs before and after the read. The tool accepts a local `startDate` (inclusive)
+and `endDate` (exclusive), both in `YYYY-MM-DD`, with a 1–7 day span. Each
+message gets at most one successful read, limited to 20 events.
+
+The app returns `events` and `truncated`. Each event has a title, calendar
+name, start and end timestamps, all-day flag, and an opaque
+`fritz://calendar-event/<uuid>` source link. Only the app resolves links,
+using the saved occurrence reference and current access. Chat stores the
+assistant's reply and a result count for tool activity. Raw Calendar results
+are excluded from saved tool history. Disconnecting deletes source references
+and Calendar choices for the profile.
+
 ## Embedded host storage
 
 `ModelsService::new` receives a `RegistryStore::with_storage` implementation,

@@ -338,6 +338,7 @@ async fn agent() -> Result<()> {
             let is_local = request.method == "chat.startLocal";
             let host = (request.method == "chat"
                 && (request.params["recallPastChats"].as_bool() == Some(true)
+                    || request.params["includeCalendar"].as_bool() == Some(true)
                     || request.params["browserTabs"]
                         .as_array()
                         .is_some_and(|tabs| !tabs.is_empty())))
