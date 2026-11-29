@@ -6,6 +6,7 @@ import SwiftUI
 enum FritzSettingsTab: String, CaseIterable, Identifiable {
     case general
     case harness
+    case memory
     case tools
     case service
     case archivedChats
@@ -16,6 +17,7 @@ enum FritzSettingsTab: String, CaseIterable, Identifiable {
         switch self {
         case .general: "General"
         case .harness: "Harness"
+        case .memory: "Memory"
         case .tools: "Tools"
         case .service: "Service"
         case .archivedChats: "Archived Chats"
@@ -26,6 +28,7 @@ enum FritzSettingsTab: String, CaseIterable, Identifiable {
         switch self {
         case .general: "gearshape"
         case .harness: "slider.horizontal.3"
+        case .memory: "text.book.closed"
         case .tools: "wrench.and.screwdriver"
         case .service: "gearshape.2"
         case .archivedChats: "archivebox"
@@ -58,6 +61,8 @@ struct FritzSettingsView: View {
                         FritzGeneralSettingsView(updater: updater, settings: state.settings, modelStorage: state.providers.modelStorage)
                     case .harness:
                         FritzHarnessSettingsView(settings: state.settings)
+                    case .memory:
+                        FritzMemorySettingsView(agent: state.agent)
                     case .tools:
                         FritzToolsSettingsView(agent: state.agent)
                     case .service:
@@ -100,6 +105,118 @@ struct FritzSettingsView: View {
             get: { state.settingsTab },
             set: { if let tab = $0 { state.selectSettings(tab) } }
         )
+    }
+}
+
+private struct FritzMemorySettingsView: View {
+    struct Entry: Decodable, Identifiable {
+        var id = UUID()
+        let text: String
+    }
+
+    private struct MemoryList: Decodable {
+        let entries: [Entry]
+    }
+
+    let agent: AgentClient
+    @State private var entries: [Entry]?
+    @State private var loading = false
+    @State private var deletingEntry = false
+    @State private var editing: Entry?
+    @State private var deleting: Entry?
+    @State private var error: String?
+
+    var body: some View {
+        Form {
+            Section {
+                if agent.isRunning, entries == nil, error != nil {
+                    Button("Retry") { Task { await load() } }
+                        .disabled(loading)
+                }
+                Button("Add Memory…") { editing = Entry(text: "") }
+                    .disabled(!agent.isRunning || entries == nil || loading || deletingEntry)
+                ForEach(entries ?? []) { entry in
+                    LabeledContent {
+                        HStack {
+                            Button("Edit…") { editing = entry }
+                                .accessibilityLabel("Edit memory")
+                            Button(role: .destructive) { deleting = entry } label: {
+                                Label("Delete Memory", systemImage: "trash").labelStyle(.iconOnly)
+                            }
+                            .buttonStyle(.borderless)
+                            .help("Delete Memory")
+                        }
+                    } label: {
+                        Text(entry.text).lineLimit(3)
+                    }
+                    .disabled(!agent.isRunning || loading || deletingEntry)
+                }
+            } header: {
+                settingsTitle("Memory")
+            } footer: {
+                Text("Fritz shares saved memories with the model selected for each chat, including remote providers.")
+            }
+        }
+        .fritzSettingsFormStyle(background: .clear)
+        .task(id: agent.isRunning) {
+            if agent.isRunning { await load() }
+            else { entries = nil }
+        }
+        .sheet(item: $editing) { entry in
+            ChatInstructionsSheet(title: entry.text.isEmpty ? "Add Memory" : "Edit Memory",
+                                  instructions: entry.text, resetValue: nil, footer: nil) { text in
+                let saved: MemoryList = try await agent.request("memory.save", params: [
+                    "id": entry.id.uuidString, "text": text,
+                ])
+                entries = saved.entries
+                error = nil
+            }
+        }
+        .alert("Delete Memory?", isPresented: Binding(
+            get: { deleting != nil },
+            set: { if !$0 { deleting = nil } }
+        ), presenting: deleting) { entry in
+            Button("Delete", role: .destructive) {
+                deletingEntry = true
+                Task { await delete(entry.id) }
+            }
+            Button("Cancel", role: .cancel) {}
+        }
+        .safeAreaInset(edge: .bottom) {
+            if !agent.isRunning {
+                Text(agent.startupError ?? "Memory is unavailable while the Fritz agent is stopped.")
+                    .foregroundStyle(.secondary).padding()
+            } else if loading {
+                ProgressView().controlSize(.small).accessibilityLabel("Loading memory").padding()
+            } else if let error {
+                Text(error).foregroundStyle(.orange).textSelection(.enabled).padding()
+            }
+        }
+    }
+
+    private func load() async {
+        loading = true
+        defer { if !Task.isCancelled { loading = false } }
+        do {
+            let list: MemoryList = try await agent.request("memory.list")
+            guard !Task.isCancelled else { return }
+            entries = list.entries
+            error = nil
+        } catch {
+            guard !Task.isCancelled else { return }
+            self.error = error.localizedDescription
+        }
+    }
+
+    private func delete(_ id: UUID) async {
+        defer { deletingEntry = false }
+        do {
+            let list: MemoryList = try await agent.request("memory.delete", params: ["id": id.uuidString])
+            entries = list.entries
+            error = nil
+        } catch {
+            self.error = error.localizedDescription
+        }
     }
 }
 
@@ -507,8 +624,8 @@ private extension CommandLineInstaller.InstallResult {
 struct ChatInstructionsSheet: View {
     let title: String
     @State var instructions: String
-    let resetValue: String
-    let footer: String
+    let resetValue: String?
+    let footer: String?
     let save: (String) async throws -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -523,14 +640,16 @@ struct ChatInstructionsSheet: View {
                     .frame(height: 160)
                     .border(.quaternary)
                     .accessibilityLabel(title)
-                Text(footer).font(.callout).foregroundStyle(.secondary)
+                if let footer { Text(footer).font(.callout).foregroundStyle(.secondary) }
                 if let error { Text(error).foregroundStyle(.orange) }
             }
             .padding(.horizontal, 24)
             .disabled(saving)
         } actions: {
-            Button(resetValue.isEmpty ? "Clear" : "Restore Default") { instructions = resetValue }
-                .disabled(saving || instructions == resetValue)
+            if let resetValue {
+                Button(resetValue.isEmpty ? "Clear" : "Restore Default") { instructions = resetValue }
+                    .disabled(saving || instructions == resetValue)
+            }
             Spacer()
             Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).disabled(saving)
             Button("Save", action: commit).keyboardShortcut(.defaultAction).disabled(saving)
