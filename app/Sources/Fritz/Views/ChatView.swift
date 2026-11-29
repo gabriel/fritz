@@ -83,7 +83,8 @@ struct ChatView: View {
             .frame(maxWidth: ChatVisualStyle.contentMaxWidth)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { composerHeight = $0 }
             .padding(.horizontal, 6)
-            .padding(.trailing, contentTrailingInset)
+            // Keep the composer clear of the scrollbar when the inspector narrows the chat.
+            .padding(.trailing, max(contentTrailingInset, 8))
             .padding(.top, 12)
             .padding(.bottom, 6)
         }
@@ -215,6 +216,8 @@ struct ChatView: View {
         }
         // AppKit draws the scrollbar thumb 3 points inside its trailing edge.
         .contentMargins(.trailing, -3, for: .scrollIndicators)
+        // Keep the thumb above the rounded lower corner of the chat pane.
+        .contentMargins(.bottom, FritzWindowStyle.cornerRadius, for: .scrollIndicators)
         .defaultScrollAnchor(.bottom, for: .initialOffset)
         .scrollClipDisabled(extendsTranscriptBehindToolbar)
         .defaultScrollAnchor(scrollState.followsLatest ? .bottom : nil, for: .sizeChanges)
