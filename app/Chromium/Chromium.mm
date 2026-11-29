@@ -64,34 +64,55 @@ private:
 };
 
 // Registration owns the observer until the response or bounded timeout releases it.
-class FillResult : public CefDevToolsMessageObserver {
+class ScriptResult : public CefDevToolsMessageObserver {
 public:
-    explicit FillResult(void (^completion)(BOOL)) : completion_(completion) {}
+    explicit ScriptResult(void (^completion)(id _Nullable)) : completion_(completion) {}
     CefRefPtr<CefRegistration> registration;
     int messageID = 0;
-    void finish(bool success) {
+    void finish(id _Nullable value) {
         registration = nullptr;
         auto completion = std::exchange(completion_, nil);
-        if (completion) completion(success);
+        if (completion) completion(value);
     }
-    void OnDevToolsMethodResult(CefRefPtr<CefBrowser>, int id, bool success,
+    void OnDevToolsMethodResult(CefRefPtr<CefBrowser>, int resultID, bool success,
                                const void *result, size_t size) override {
-        if (id != messageID) return;
-        bool filled = false;
+        if (resultID != messageID) return;
+        id output = nil;
         if (success) {
             auto parsed = CefParseJSON(CefString(static_cast<const char *>(result), size), JSON_PARSER_RFC);
             if (parsed && parsed->GetType() == VTYPE_DICTIONARY) {
                 auto dictionary = parsed->GetDictionary();
                 auto value = dictionary->GetDictionary("result");
-                filled = value && value->GetBool("value");
+                if (value && value->GetType("value") == VTYPE_BOOL) {
+                    output = @(value->GetBool("value"));
+                } else if (value && value->GetType("value") == VTYPE_STRING) {
+                    output = string(value->GetString("value"));
+                }
             }
         }
-        finish(filled);
+        finish(output);
     }
 private:
-    void (^completion_)(BOOL);
-    IMPLEMENT_REFCOUNTING(FillResult);
+    void (^completion_)(id _Nullable);
+    IMPLEMENT_REFCOUNTING(ScriptResult);
 };
+
+void evaluateScript(CefRefPtr<CefBrowser> browser, NSString *script, CefRefPtr<ScriptResult> &pending,
+                    int seconds, void (^completion)(id _Nullable)) {
+    if (!browser) { completion(nil); return; }
+    if (pending) pending->finish(nil);
+    CefRefPtr<ScriptResult> observer = new ScriptResult(completion);
+    pending = observer;
+    observer->registration = browser->GetHost()->AddDevToolsMessageObserver(observer);
+    auto parameters = CefDictionaryValue::Create();
+    parameters->SetString("expression", script.UTF8String);
+    parameters->SetBool("returnByValue", true);
+    observer->messageID = browser->GetHost()->ExecuteDevToolsMethod(0, "Runtime.evaluate", parameters);
+    if (!observer->messageID) observer->finish(nil);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, seconds * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        observer->finish(nil);
+    });
+}
 
 class PageClient : public CefClient, public CefLifeSpanHandler, public CefDisplayHandler,
                    public CefLoadHandler, public CefRequestHandler, public CefDownloadHandler,
@@ -317,7 +338,8 @@ private:
 @implementation FritzChromiumPage {
     CefRefPtr<PageClient> _client;
     CefRefPtr<CefBrowser> _browser;
-    CefRefPtr<FillResult> _fill;
+    CefRefPtr<ScriptResult> _fill;
+    CefRefPtr<ScriptResult> _pageText;
 }
 
 + (void)setCookieWithURL:(NSURL *)url name:(NSString *)name value:(NSString *)value
@@ -348,18 +370,14 @@ private:
 }
 
 - (void)evaluateFillScript:(NSString *)script completion:(void (^)(BOOL))completion {
-    if (!_browser) { completion(NO); return; }
-    if (_fill) _fill->finish(false);
-    CefRefPtr<FillResult> observer = new FillResult(completion);
-    _fill = observer;
-    observer->registration = _browser->GetHost()->AddDevToolsMessageObserver(observer);
-    auto parameters = CefDictionaryValue::Create();
-    parameters->SetString("expression", script.UTF8String);
-    parameters->SetBool("returnByValue", true);
-    observer->messageID = _browser->GetHost()->ExecuteDevToolsMethod(0, "Runtime.evaluate", parameters);
-    if (!observer->messageID) observer->finish(false);
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
-        observer->finish(false);
+    evaluateScript(_browser, script, _fill, 10, ^(id value) {
+        completion([value isKindOfClass:NSNumber.class] && [value boolValue]);
+    });
+}
+
+- (void)evaluatePageTextScript:(NSString *)script completion:(void (^)(NSString *_Nullable))completion {
+    evaluateScript(_browser, script, _pageText, 2, ^(id value) {
+        completion([value isKindOfClass:NSString.class] ? value : nil);
     });
 }
 
@@ -398,7 +416,8 @@ private:
 - (void)reload { if (_browser) _browser->Reload(); }
 - (void)stop { if (_browser) _browser->StopLoad(); }
 - (void)close {
-    if (_fill) { _fill->finish(false); _fill = nullptr; }
+    if (_fill) { _fill->finish(nil); _fill = nullptr; }
+    if (_pageText) { _pageText->finish(nil); _pageText = nullptr; }
     self.onChange = nil;
     if (_browser) {
         _browser->GetHost()->CloseBrowser(true);

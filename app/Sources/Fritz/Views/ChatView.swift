@@ -13,6 +13,7 @@ struct ChatView: View {
     let contentTrailingInset: CGFloat
     let isProjectFolderAvailable: Bool
     let isArchived: Bool
+    let browserTabs: BrowserTabs
     @State private var setupModel: ChatModelOption?
     @State private var selectionTask: Task<Void, Never>?
     @State private var isPreparingModel = false
@@ -130,7 +131,8 @@ struct ChatView: View {
 
     private var composer: ChatComposer {
         ChatComposer(
-            draft: $store.draft,
+            draft: $store.mentionDraft,
+            mentionRegistry: browserTabs.mentionRegistry,
             placeholder: store.messages.isEmpty ? "Ask Fritz anything" : "Ask for follow-up changes",
             canSend: store.canSend && !isPreparingModel,
             isPreparingModel: isPreparingModel,
@@ -154,7 +156,7 @@ struct ChatView: View {
             send: {
                 guard !isPreparingModel, store.canSend else { return }
                 if let model = store.selectedModel { providers.record(model) }
-                store.send()
+                store.send(resolveMentions: browserTabs.chatPrompt)
             },
             stop: store.stopByUser
         )

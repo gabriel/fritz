@@ -161,7 +161,8 @@ import Observation
         defer { isEditing = false; retrySelection() }
         try await flushSelectedPreferences()
         let selection = try await repository.createProject(name: name, directory: directory,
-                                                           defaultDirectory: Self.defaultProjectDirectory(name: name))
+                                                           defaultDirectory: Self.defaultProjectDirectory(name: name),
+                                                           defaultInstructions: appSettings.defaultInstructions)
         await showNew(selection)
         return selection.project.id
     }
@@ -169,7 +170,7 @@ import Observation
     func createThread(in projectID: UUID) async {
         await run {
             try await self.flushSelectedPreferences()
-            let selection = try await self.repository.createThread(in: projectID)
+            let selection = try await self.repository.createThread(in: projectID, defaultInstructions: self.appSettings.defaultInstructions)
             await self.showNew(selection)
         }
     }
@@ -196,6 +197,18 @@ import Observation
             }
             try await self.loadProjects()
         }
+    }
+
+    func setProjectInstructions(_ id: UUID, input: String) async throws {
+        guard canSave, !isEditing else { throw AgentFailure(message: "The project workspace is unavailable or busy.") }
+        isEditing = true
+        defer { isEditing = false; retrySelection() }
+        let instructions = try AppSettings.validatedInstructions(input)
+        try await repository.setProjectInstructions(id, instructions: instructions.isEmpty ? nil : instructions)
+        if let threadID = selectedThreadID, selectedProject?.id == id {
+            selectedProject = try await repository.lookup(threadID)?.project
+        }
+        try await loadProjects()
     }
 
     func renameThread(_ id: UUID, to input: String) async {
@@ -302,7 +315,8 @@ import Observation
                 chat = existing
             } else {
                 let created = ChatStore(agent: agent, repository: repository, threadID: id,
-                                        projectPath: selection.project.directory, modelCatalog: modelCatalog,
+                                        projectPath: selection.project.directory, instructions: selection.thread.instructions,
+                                        modelCatalog: modelCatalog,
                                         appSettings: appSettings)
                 created.onFirstPrompt = { [weak self] in
                     Task {

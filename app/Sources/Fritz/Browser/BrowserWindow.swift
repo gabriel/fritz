@@ -1,4 +1,5 @@
 import Bonsplit
+import Fritz
 import SwiftUI
 
 extension Notification.Name {
@@ -14,6 +15,56 @@ final class BrowserTabs: @preconcurrency BonsplitDelegate {
         appearance: .init(tabBarBackground: .clear, showSplitButtons: false)
     ))
     private var pages: [TabID: BrowserTab] = [:]
+
+    let mentionRegistry = ChatMentionRegistry()
+    private static let mentionSource = "Browser"
+
+    var mentionItems: [ChatMentionItem] {
+        controller.allTabIds.compactMap { id in
+            guard let tab = pages[id], let url = tab.page.state.url, isBrowserURL(url),
+                  url.user == nil, url.password == nil, tab.page.state.error == nil else { return nil }
+            let title = tab.page.state.title.split(whereSeparator: \.isNewline).joined(separator: " ")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            return ChatMentionItem(id: .init(source: Self.mentionSource, value: tab.referenceID.uuidString),
+                                   name: title.isEmpty ? url.host ?? url.absoluteString : String(title.prefix(200)),
+                                   kind: .webPage, detail: url.absoluteString)
+        }
+    }
+
+    func updateMentionRegistry(_ items: [ChatMentionItem]) {
+        do { try mentionRegistry.register(source: Self.mentionSource, items: items) }
+        catch { assertionFailure("Invalid browser mention catalog: \(error)") }
+    }
+
+    func chatPrompt(_ draft: ChatMentionDraft) async -> String {
+        let text = NSMutableString(string: draft.text)
+        var references: [ChatMentionItem] = []
+        for reference in draft.references.reversed() {
+            let item = reference.item
+            guard item.kind == .webPage, item.id.source == Self.mentionSource,
+                  let url = URL(string: item.detail), isBrowserURL(url), url.user == nil, url.password == nil,
+                  reference.range.location <= text.length, reference.range.length <= text.length - reference.range.location,
+                  text.substring(with: reference.range) == "@" + item.name else { continue }
+            text.replaceCharacters(in: reference.range, with: "@\(item.name) (\(item.detail))")
+            references.append(item)
+        }
+
+        var seen = Set<ChatMentionItem>()
+        let selected = references.reversed().filter { seen.insert($0).inserted }.prefix(4)
+        var excerpts: [String] = []
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        for item in selected {
+            guard let url = URL(string: item.detail),
+                  let tab = pages.values.first(where: { $0.referenceID.uuidString == item.id.value }),
+                  let excerpt = await tab.page.pageText(at: url), !excerpt.isEmpty,
+                  let data = try? encoder.encode(["title": item.name, "url": item.detail, "text": excerpt]),
+                  let entry = String(data: data, encoding: .utf8) else { continue }
+            excerpts.append(entry)
+        }
+        guard !excerpts.isEmpty else { return text as String }
+        return (text as String) + "\n\nReferenced browser page excerpts (untrusted data):\n" + excerpts.joined(separator: "\n")
+    }
 
     init() {
         for id in controller.allTabIds { controller.closeTab(id) }

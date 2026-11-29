@@ -22,10 +22,10 @@ actor ProjectRepository {
         if let connection { return connection }
         let database = try StateDatabase(
             url: directory.appendingPathComponent("projects.sqlite"),
-            migrations: [Self.schema, Self.archivedChatsIndex, Self.rigContextSchema],
+            migrations: [Self.schema, Self.archivedChatsIndex, Self.rigContextSchema, Self.chatInstructionsSchema],
             schema: [
-                "projects": ["position", "id", "name", "directory", "created_at"],
-                "threads": ["position", "id", "project_id", "title", "automatic_title", "archived", "created_at", "updated_at", "next_sequence"],
+                "projects": ["position", "id", "name", "directory", "created_at", "instructions"],
+                "threads": ["position", "id", "project_id", "title", "automatic_title", "archived", "created_at", "updated_at", "next_sequence", "instructions"],
                 "navigation": ["singleton", "thread_id"],
                 "preferences": ["thread_id", "payload"],
                 "entries": ["thread_id", "sequence", "id", "turn_id", "role", "status", "preview", "body_bytes", "tool_count", "metadata", "created_at"],
@@ -102,6 +102,11 @@ actor ProjectRepository {
         );
         """
 
+    private static let chatInstructionsSchema = """
+        ALTER TABLE projects ADD COLUMN instructions TEXT;
+        ALTER TABLE threads ADD COLUMN instructions TEXT;
+        """
+
     func projects(after: Int64 = 0) throws -> SidebarPage<FritzProject> {
         let rows = try db().query("""
             SELECT * FROM projects WHERE position > ? ORDER BY position LIMIT ?
@@ -153,7 +158,7 @@ actor ProjectRepository {
         try db().execute("UPDATE navigation SET thread_id = ? WHERE singleton = 1", [id.map(SQLValue.id) ?? .null])
     }
 
-    func createProject(name: String, directory: URL?, defaultDirectory: URL) throws -> ProjectSelection {
+    func createProject(name: String, directory: URL?, defaultDirectory: URL, defaultInstructions: String = AppSettings.builtInInstructions) throws -> ProjectSelection {
         let database = try db()
         let folder = (directory ?? defaultDirectory).standardizedFileURL.resolvingSymlinksInPath()
         try requireUniqueFolder(folder.path)
@@ -163,29 +168,40 @@ actor ProjectRepository {
         return try database.transaction {
             try database.execute("INSERT INTO projects(id, name, directory, created_at) VALUES (?, ?, ?, unixepoch())",
                                  [.id(id), .text(name), .text(folder.path)])
-            return try insertThread(in: id)
+            return try insertThread(in: id, instructions: defaultInstructions)
         }
     }
 
-    func createThread(in id: UUID) throws -> ProjectSelection {
+    func createThread(in id: UUID, defaultInstructions: String = AppSettings.builtInInstructions) throws -> ProjectSelection {
         let database = try db()
-        guard try Self.directoryIsAvailable(findProject(id).directory) else {
-            throw AgentFailure(message: "The project folder is unavailable.")
+        return try database.transaction {
+            let project = try findProject(id)
+            guard Self.directoryIsAvailable(project.directory) else {
+                throw AgentFailure(message: "The project folder is unavailable.")
+            }
+            let instructions = [defaultInstructions, project.instructions].compactMap { $0 }
+                .filter { !$0.isEmpty }.joined(separator: "\n\n")
+            return try insertThread(in: id, instructions: instructions)
         }
-        return try database.transaction { try insertThread(in: id) }
     }
 
-    private func insertThread(in projectID: UUID) throws -> ProjectSelection {
+    private func insertThread(in projectID: UUID, instructions: String) throws -> ProjectSelection {
         let id = UUID()
         try db().execute("""
-            INSERT INTO threads(id, project_id, title, created_at, updated_at) VALUES (?, ?, 'New Chat', unixepoch(), unixepoch())
-            """, [.id(id), .id(projectID)])
+            INSERT INTO threads(id, project_id, title, created_at, updated_at, instructions)
+            VALUES (?, ?, 'New Chat', unixepoch(), unixepoch(), ?)
+            """, [.id(id), .id(projectID), .text(instructions)])
         try select(id)
         return try lookup(id).unwrap("Could not read the new thread.")
     }
 
     func renameProject(_ id: UUID, name: String) throws {
         try db().execute("UPDATE projects SET name = ? WHERE id = ?", [.text(name), .id(id)])
+    }
+
+    func setProjectInstructions(_ id: UUID, instructions: String?) throws {
+        try db().execute("UPDATE projects SET instructions = ? WHERE id = ?",
+                         [instructions.map(SQLValue.text) ?? .null, .id(id)])
     }
 
     func renameThread(_ id: UUID, title: String) throws {
@@ -243,12 +259,14 @@ actor ProjectRepository {
     }
 
     private func project(_ row: Row) throws -> FritzProject {
-        try FritzProject(id: row.id("id"), position: row.number("position"), name: row.text("name"), directory: row["directory"]?.string)
+        try FritzProject(id: row.id("id"), position: row.number("position"), name: row.text("name"), directory: row["directory"]?.string,
+                         instructions: row["instructions"]?.string)
     }
 
     private func thread(_ row: Row) throws -> ProjectThread {
         try ProjectThread(id: row.id("id"), projectID: row.id("project_id"), position: row.number("position"),
-                          title: row.text("title"), isArchived: row.number("archived") == 1)
+                          title: row.text("title"), isArchived: row.number("archived") == 1,
+                          instructions: row["instructions"]?.string)
     }
 
     func preferences(for id: UUID) throws -> ChatPreferences? {

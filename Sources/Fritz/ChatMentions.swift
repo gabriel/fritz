@@ -13,7 +13,7 @@ public struct ChatMentionItem: Identifiable, Codable, Hashable, Sendable {
         }
     }
 
-    public enum Kind: String, Codable, Sendable { case plugin, artifact, entity }
+    public enum Kind: String, Codable, Sendable { case plugin, artifact, entity, webPage }
     public var id: ID
     public var name: String
     public var kind: Kind

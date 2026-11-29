@@ -259,6 +259,9 @@ private struct FritzWorkspaceView: View {
         }
         .fritzWindowBackground()
         .frame(minWidth: 900, minHeight: 620)
+        .onChange(of: browserTabs.mentionItems, initial: true) { _, items in
+            browserTabs.updateMentionRegistry(items)
+        }
         .sheet(isPresented: $state.isCreatingProject) { NewProjectSheet(workspace: state.workspace) }
         .sheet(item: $selectedModelStatus) { model in
             LocalModelStatusSheet(store: state.providers, runtime: state.localModels,
@@ -295,7 +298,8 @@ private struct FritzWorkspaceView: View {
                                             headerFrame: chatHeaderFrame,
                                             contentTrailingInset: state.isBrowserPresented ? 0 : trailingInset,
                                             isProjectFolderAvailable: state.workspace.isAvailable(project),
-                                            isArchived: thread.isArchived)
+                                            isArchived: thread.isArchived,
+                                            browserTabs: browserTabs)
                         .id(thread.id)
                     Group {
                         if #available(macOS 26.0, *) {

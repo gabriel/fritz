@@ -21,6 +21,7 @@ NS_SWIFT_UI_ACTOR
               completion:(void (^)(BOOL))completion NS_SWIFT_NAME(setCookie(url:name:value:domain:path:secure:httpOnly:expires:sameSite:completion:));
 + (void)flushCookies:(void (^)(BOOL))completion;
 - (void)evaluateFillScript:(NSString *)script completion:(void (^)(BOOL))completion;
+- (void)evaluatePageTextScript:(NSString *)script completion:(void (^)(NSString *_Nullable))completion;
 - (void)load:(NSURL *)url;
 - (void)goBack;
 - (void)goForward;

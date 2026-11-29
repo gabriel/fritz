@@ -43,6 +43,32 @@ import FritzUpdates
         XCTAssertEqual(remaining.rows.map(\.id), [second])
     }
 
+    func testNewChatsKeepInstructionsFromTheirCreationAfterReopening() async throws {
+        let root = try directory()
+        let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
+        await workspace.restore()
+        try workspace.appSettings.setDefaultInstructions("First default.")
+        let project = try await workspace.createProject(name: "Example", directory: root)
+        let first = try XCTUnwrap(workspace.selectedThreadID)
+        try await workspace.setProjectInstructions(project, input: "Use project terminology.")
+
+        let reopened = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
+        await reopened.restore()
+        XCTAssertEqual(reopened.selectedThread?.id, first)
+        XCTAssertEqual(reopened.selectedThread?.instructions, "First default.")
+        await reopened.createThread(in: project)
+        let second = try XCTUnwrap(reopened.selectedThreadID)
+        XCTAssertNotEqual(second, first)
+        XCTAssertEqual(reopened.selectedThread?.instructions, "First default.\n\nUse project terminology.")
+
+        try reopened.appSettings.setDefaultInstructions("New default.")
+        try await reopened.setProjectInstructions(project, input: "")
+        await reopened.createThread(in: project)
+        XCTAssertEqual(reopened.selectedThread?.instructions, "New default.")
+        await reopened.select(second)
+        XCTAssertEqual(reopened.selectedThread?.instructions, "First default.\n\nUse project terminology.")
+    }
+
     func testArchivedChatsPageAcrossProjectsByLatestActivity() async throws {
         let root = try directory()
         let otherFolder = try directory()

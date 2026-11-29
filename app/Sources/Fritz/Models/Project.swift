@@ -6,6 +6,7 @@ struct ProjectThread: Identifiable, Equatable, Sendable {
     let position: Int64
     let title: String
     let isArchived: Bool
+    let instructions: String?
 }
 
 struct ArchivedChat: Identifiable, Sendable {
@@ -21,6 +22,7 @@ struct FritzProject: Identifiable, Equatable, Sendable {
     let position: Int64
     let name: String
     let directory: String?
+    let instructions: String?
 }
 
 struct ProjectSelection: Sendable {

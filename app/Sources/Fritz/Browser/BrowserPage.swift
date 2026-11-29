@@ -18,6 +18,7 @@ struct BrowserPageState: Equatable {
 @MainActor @Observable
 final class BrowserTab: Identifiable {
     let id: TabID
+    let referenceID = UUID()
     let page: BrowserPage
     var address = ""
 
@@ -45,6 +46,18 @@ func isBrowserURL(_ url: URL) -> Bool {
     return url.host?.isEmpty == false
 }
 
+// Verify the top-level document in the same evaluation that reads it.
+private func pageTextScript(url: URL) -> String? {
+    guard let encoded = try? JSONEncoder().encode(url.absoluteString),
+          let expected = String(data: encoded, encoding: .utf8) else { return nil }
+    return """
+        (() => {
+            if (location.href !== new URL(\(expected)).href) return null;
+            return (document.body?.innerText ?? "").trim().slice(0, 8000).replace(/[\\uD800-\\uDBFF]$/, "");
+        })()
+        """
+}
+
 #if FRITZ_CHROMIUM
 @MainActor @Observable
 final class BrowserPage {
@@ -64,6 +77,14 @@ final class BrowserPage {
         let script = try passwordFillScript(account: account, password: password)
         return await withCheckedContinuation { continuation in
             browser.evaluateFillScript(script) { continuation.resume(returning: $0) }
+        }
+    }
+
+    func pageText(at url: URL) async -> String? {
+        guard state.url == url, !state.isLoading, state.error == nil,
+              let script = pageTextScript(url: url) else { return nil }
+        return await withCheckedContinuation { continuation in
+            browser.evaluatePageTextScript(script) { continuation.resume(returning: $0) }
         }
     }
 
@@ -138,6 +159,23 @@ final class BrowserPage: NSObject, WKNavigationDelegate, WKUIDelegate {
     func fillPassword(account: WebsiteAccount, password: String) async throws -> Bool {
         let script = try passwordFillScript(account: account, password: password)
         return try await webView.evaluateJavaScript(script) as? Bool == true
+    }
+
+    func pageText(at url: URL) async -> String? {
+        guard state.url == url, !state.isLoading, state.error == nil,
+              let script = pageTextScript(url: url) else { return nil }
+        return await withCheckedContinuation { continuation in
+            var pending: CheckedContinuation<String?, Never>? = continuation
+            let finish: @MainActor @Sendable (String?) -> Void = { text in
+                let current = pending
+                pending = nil
+                current?.resume(returning: text)
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { finish(nil) }
+            webView.evaluateJavaScript(script, in: nil, in: .defaultClient, completionHandler: { result in
+                finish((try? result.get()) as? String)
+            })
+        }
     }
 
     func showError(_ message: String) { state.error = message }

@@ -27,6 +27,7 @@ struct ChatToolActivity: Identifiable, Sendable {
 
 struct ChatPreferences: Codable, Equatable, Sendable {
     var draft = ""
+    var mentionDraft: ChatMentionDraft?
     var connectionID: UUID?
     var modelID: String?
     var effort: ChatReasoningEffort = .medium
@@ -85,7 +86,11 @@ private struct CompactionReceipt: Decodable {
 }
 
 @MainActor @Observable final class ChatStore {
-    var draft = "" { didSet { schedulePreferences() } }
+    var mentionDraft = ChatMentionDraft() { didSet { schedulePreferences() } }
+    var draft: String {
+        get { mentionDraft.text }
+        set { mentionDraft.updateText(newValue) }
+    }
     private(set) var messages: [ChatMessage] = []
     private(set) var isResponding = false
     private(set) var isReady = false
@@ -103,6 +108,7 @@ private struct CompactionReceipt: Decodable {
     private var lastContextUsage: ChatContextUsage?
     private(set) var activeTools: [ChatToolActivity] = []
     let projectPath: String?
+    private let instructions: String?
     let agent: AgentClient
     let repository: ProjectRepository
     let threadID: UUID
@@ -131,11 +137,12 @@ private struct CompactionReceipt: Decodable {
     private let appSettings: AppSettings?
 
     init(agent: AgentClient, repository: ProjectRepository, threadID: UUID, projectPath: String? = nil,
-         modelCatalog: RemoteModelCatalog? = nil, appSettings: AppSettings? = nil) {
+         instructions: String? = nil, modelCatalog: RemoteModelCatalog? = nil, appSettings: AppSettings? = nil) {
         self.agent = agent
         self.repository = repository
         self.threadID = threadID
         self.projectPath = projectPath
+        self.instructions = instructions
         self.modelCatalog = modelCatalog ?? RemoteModelCatalog()
         self.appSettings = appSettings
     }
@@ -147,7 +154,7 @@ private struct CompactionReceipt: Decodable {
             let page = try await repository.transcript(threadID)
             loadedPreferences = preferences
             savedPreferences = preferences
-            draft = preferences.draft
+            mentionDraft = preferences.mentionDraft ?? ChatMentionDraft(text: preferences.draft)
             effort = preferences.effort
             speed = preferences.speed
             setLatest(page)
@@ -243,7 +250,7 @@ private struct CompactionReceipt: Decodable {
         agent.cancel(localSessionID.uuidString)
     }
 
-    func send() {
+    func send(resolveMentions: ((ChatMentionDraft) async -> String)? = nil) {
         guard canSend, let model = selectedModel, let connectionID = model.connectionID else { return }
         error = nil
         responseTokens = nil
@@ -254,10 +261,10 @@ private struct CompactionReceipt: Decodable {
         stopReason = nil
         let harness = appSettings?.harness ?? HarnessSettings()
         let localSessionID = model.provider == .fritz ? localSessionID : nil
-        let originalDraft = draft
-        let prompt = originalDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        let originalDraft = mentionDraft
         var committedPreferences = preferences
         committedPreferences.draft = ""
+        committedPreferences.mentionDraft = nil
         let turn = UUID()
         requestID = turn
         isResponding = true
@@ -270,6 +277,12 @@ private struct CompactionReceipt: Decodable {
             var turnContextUsage: ChatContextUsage?
             do {
                 if let preferenceTask { await preferenceTask.value }
+                let text = if let resolveMentions, !originalDraft.references.isEmpty, !stopRequested {
+                    await resolveMentions(originalDraft)
+                } else {
+                    originalDraft.text
+                }
+                let prompt = text.trimmingCharacters(in: .whitespacesAndNewlines)
                 let contextKey = harness.automaticCompaction
                     ? "\(connectionID.uuidString)/\(model.modelID)/\(harness.contextTokens)/\(harness.reserveTokens)/\(harness.keepRecentTokens)"
                     : nil
@@ -277,7 +290,7 @@ private struct CompactionReceipt: Decodable {
                     preferences: committedPreferences, model: model, projectPath: projectPath, contextKey: contextKey)
                 persisted = true
                 savedPreferences = committedPreferences
-                if draft == originalDraft { draft = "" }
+                if mentionDraft == originalDraft { mentionDraft = ChatMentionDraft() }
                 isStartingTurn = false
                 schedulePreferences()
                 let user = ChatMessage(id: prepared.user, sequence: prepared.sequence, role: "user",
@@ -306,6 +319,7 @@ private struct CompactionReceipt: Decodable {
                         "historyVersion": 2, "context": contextParams,
                     ]
                     if let projectPath { params["projectPath"] = projectPath }
+                    if let instructions { params["instructions"] = instructions }
                     if model.capabilities.supportsReasoningEffort { params["effort"] = effort.rawValue }
                     if model.capabilities.supportsSpeed { params["speed"] = speed.rawValue }
                     if let localSessionID {
@@ -558,7 +572,8 @@ private struct CompactionReceipt: Decodable {
     }
 
     private var preferences: ChatPreferences {
-        ChatPreferences(draft: draft, connectionID: loadedPreferences.connectionID, modelID: loadedPreferences.modelID,
+        ChatPreferences(draft: draft, mentionDraft: mentionDraft.references.isEmpty ? nil : mentionDraft,
+                        connectionID: loadedPreferences.connectionID, modelID: loadedPreferences.modelID,
                         effort: effort, speed: speed)
     }
 
