@@ -52,6 +52,8 @@ pub struct ChatOptions {
     pub context: Option<ContextSettings>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub instructions: Option<String>,
+    #[serde(default, rename = "openUI", skip_serializing_if = "std::ops::Not::not")]
+    pub open_ui: bool,
     #[serde(
         default,
         rename = "personalMemory",
@@ -114,6 +116,7 @@ pub async fn run_live_chat(
     let ChatOptions {
         context,
         instructions,
+        open_ui,
         personal_memory,
         browser_tabs,
         recall_past_chats,
@@ -201,6 +204,10 @@ pub async fn run_live_chat(
             system.push_str("\n\nChat instructions (subject to the tool rules above):\n");
         }
         system.push_str(instructions);
+    }
+    if open_ui {
+        system.push_str("\n\n");
+        system.push_str(include_str!("harness/openui.txt"));
     }
     if !personal_memory.is_empty() {
         anyhow::ensure!(

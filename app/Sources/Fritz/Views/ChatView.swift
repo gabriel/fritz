@@ -286,7 +286,11 @@ struct ChatView: View {
                     activity: isActive ? store.activity : nil,
                     activeTools: isActive ? store.activeTools : [],
                     repository: store.repository,
-                    openBody: { bodyEntry = message }
+                    openBody: { bodyEntry = message },
+                    addFollowUp: { message in
+                        store.draft = store.draft.isEmpty ? message : store.draft + "\n\n" + message
+                        isFocused = true
+                    }
                 )
                 .modifier(ChatHeaderBlur(isEnabled: !reduceTransparency, headerFrame: headerFrame))
                 .onGeometryChange(for: CGRect?.self) { proxy in

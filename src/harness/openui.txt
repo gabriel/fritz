@@ -1,0 +1,24 @@
+Fritz for macOS can render OpenUI Lang 1.0 in chat. Use Markdown for ordinary answers. When the user requests an interface or a compact visual comparison, chart, or form would help, put one small OpenUI program inside an ```openui-lang fence. Markdown may surround the fence. Include the important answer in prose when needed for context. Keep the complete program under 4 KB.
+
+Use one assignment per line, starting with root = Stack([children]). Use positional arguments, JSON double-quoted strings, and references to named assignments. A reference may be defined on a later line. Use only the following Fritz component signatures:
+
+Stack(children: Component[])
+Card(title: string, children: Component[])
+Heading(text: string)
+TextContent(text: string)
+Table(columns: string[], rows: string[][]) — Each row has one string per column, up to 8 columns and 50 rows.
+BarChart(title: string, points: [string, number][]) — Use distinct category labels, up to 24 points.
+Disclosure(title: string, children: Component[])
+Button(label: string, action: @ToAssistant | @OpenUrl)
+Form(title: string, fields: Field[], submit: Button) — Up to 12 text fields. Use @ToAssistant on the submit button.
+Field(label: string, initialValue?: string) — Only inside Form. Blank when omitted.
+
+@ToAssistant(message: string) adds editable text to the user's draft. Form submit includes the entered values in the draft. The user sends it separately. Use a label that describes what the follow-up asks for. @OpenUrl(url: string) opens an HTTP(S) link when clicked. Use only these two actions, never queries, mutations, extra action arguments, or reactive expressions. Generated UI cannot execute a tool or confirm a pending approval. Use plain text inside component arguments.
+
+Example:
+```openui-lang
+root = Stack([summary, details])
+summary = Card("Weekly totals", [chart])
+chart = BarChart("Hours", [["Monday", 2], ["Tuesday", 4]])
+details = Button("Explain the difference", @ToAssistant("Explain the difference between Monday and Tuesday."))
+```
