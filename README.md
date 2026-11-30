@@ -211,6 +211,20 @@ You can also revoke macOS permission in **System Settings → Privacy & Security
 → Calendars**. macOS requires full events permission for Calendar reads.
 Fritz uses EventKit for read access only.
 
+## WhatsApp on Mac
+
+Open **Settings → WhatsApp**, choose **Connect WhatsApp**, and scan the QR code
+from **WhatsApp → Settings → Linked Devices → Link a Device** on your phone.
+Select a group and use **Send Test Notification** to verify delivery. Fritz stores
+its linked-device credentials in macOS Keychain.
+
+Enable **Remote control** to send `/fritz <message>` from the linked account in
+that group while Fritz is open. Each message starts a separate chat with the
+default API-based model configured in Fritz. The selected model receives the
+message and its reply is visible to the group. Chat history, personal memory,
+and app tools are unavailable over WhatsApp. Send `/fritz cancel` to stop
+pending work, or turn off **Remote control** to revoke command access.
+
 ## Browser
 
 Choose **Browser → Show Browser** (⌘2) to open the right sidebar for manual

@@ -9,6 +9,7 @@ enum FritzSettingsTab: String, CaseIterable, Identifiable {
     case decision
     case memory
     case calendar
+    case whatsapp
     case tools
     case service
     case archivedChats
@@ -22,6 +23,7 @@ enum FritzSettingsTab: String, CaseIterable, Identifiable {
         case .decision: "Decision"
         case .memory: "Memory"
         case .calendar: "Calendar"
+        case .whatsapp: "WhatsApp"
         case .tools: "Tools"
         case .service: "Service"
         case .archivedChats: "Archived Chats"
@@ -35,6 +37,7 @@ enum FritzSettingsTab: String, CaseIterable, Identifiable {
         case .decision: "checkmark.circle"
         case .memory: "text.book.closed"
         case .calendar: "calendar"
+        case .whatsapp: "phone.bubble"
         case .tools: "wrench.and.screwdriver"
         case .service: "gearshape.2"
         case .archivedChats: "archivebox"
@@ -73,6 +76,13 @@ struct FritzSettingsView: View {
                         FritzMemorySettingsView(agent: state.agent)
                     case .calendar:
                         CalendarSettingsView(calendar: state.calendar)
+                    case .whatsapp:
+                        WhatsAppSettingsView(
+                            client: IntegrationClient(transport: state.agent), appName: "Fritz",
+                            capabilities: "Send /fritz followed by a message from the linked account. While Fritz is open, your default API-based chat model answers in the selected group.",
+                            contentBackground: FritzWindowStyle.contentBackground,
+                            testNotification: "This is a test notification from Fritz."
+                        )
                     case .tools:
                         FritzToolsSettingsView(agent: state.agent)
                     case .service:

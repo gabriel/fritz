@@ -12,6 +12,7 @@ import SwiftUI
     let localModels: LocalModelRuntimeStore
     let settings: AppSettings
     let calendar: CalendarAccess
+    let whatsApp: WhatsAppRemoteWorker
     var settingsTab: FritzSettingsTab {
         FritzSettingsTab(rawValue: settings.selectedTab) ?? .general
     }
@@ -21,6 +22,9 @@ import SwiftUI
     init() {
         let agent = AgentClient()
         self.agent = agent
+        whatsApp = WhatsAppRemoteWorker(
+            client: IntegrationClient(transport: agent), invalidate: {}, formatReply: { $0 }
+        )
         let modelSlot = LocalModelSlot()
         localChat = LocalChatRuntime(agent: agent, slot: modelSlot)
         workspace = WorkspaceStore(agent: agent, localChat: localChat)
@@ -43,6 +47,19 @@ import SwiftUI
 
 @MainActor final class FritzAppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
+        let state = FritzState.shared
+        let agent = state.agent
+        agent.start()
+        state.whatsApp.start { text in
+            struct Reply: Decodable { let text: String }
+            switch text {
+            case "", "help": return "Send /fritz followed by a message. Send /fritz cancel to cancel pending work."
+            case "cancel": return "Cancelled pending WhatsApp requests."
+            default:
+                let reply = try await agent.request("whatsapp.chat", params: ["text": text], as: Reply.self)
+                return reply.text
+            }
+        }
         // Use the original silhouette where AppKit lets the running app set its own icon.
         if #available(macOS 26.0, *),
            let iconURL = Bundle.main.url(forResource: "FritzRaven", withExtension: "icns"),
@@ -102,6 +119,7 @@ import SwiftUI
         case .shuttingDown: return .terminateCancel
         case .idle: termination = .shuttingDown
         }
+        FritzState.shared.whatsApp.stop()
         NotificationCenter.default.post(name: .closeFritzBrowser, object: nil)
         Task {
             await FritzState.shared.workspace.shutdown()
@@ -155,7 +173,6 @@ struct FritzApp: App {
         Window("Fritz", id: "main") {
             FritzWorkspaceView(state: state)
                 .task {
-                    state.agent.start()
                     state.localModels.startService()
                     await state.providers.refresh()
                     await state.localModels.refresh()

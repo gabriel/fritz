@@ -5,6 +5,13 @@ create a listener in Fritz's desktop app. Hosts choose which settings pages and
 services to expose, provide their own command policy, and retain their runtime
 and credential identity. See [library APIs](libraries.md#shared-integrations).
 
+Fritz for Mac and REL both render the WhatsApp settings page from
+`FritzUI.WhatsAppSettingsView`. Each app supplies its own transport and command
+policy. Fritz for Mac calls the shared service over the bundled agent's private
+pipes and submits each chat message to its FritzClaw-backed harness. The
+Keychain service uses the Fritz build's credential namespace with a `.whatsapp`
+suffix.
+
 ## Local control contract
 
 The shared client uses these relative paths under a host's versioned API. The

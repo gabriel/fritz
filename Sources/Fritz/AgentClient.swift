@@ -121,6 +121,10 @@ public struct AgentEvent: Decodable, Sendable {
     }
 
     public func request<T: Decodable>(_ method: String, params: [String: Any] = [:], as: T.Type = T.self) async throws -> T {
+        try JSONDecoder().decode(T.self, from: await requestData(method, params: params))
+    }
+
+    func requestData(_ method: String, params: [String: Any]) async throws -> Data {
         let id = UUID().uuidString
         return try await withTaskCancellationHandler {
             try Task.checkCancellation()
@@ -129,7 +133,7 @@ public struct AgentEvent: Decodable, Sendable {
                 let event = try JSONDecoder().decode(AgentEvent.self, from: data)
                 if event.type == "result",
                    let object = try JSONSerialization.jsonObject(with: data) as? [String: Any], let result = object["result"] {
-                    return try JSONDecoder().decode(T.self, from: JSONSerialization.data(withJSONObject: result))
+                    return try JSONSerialization.data(withJSONObject: result)
                 }
             }
             throw AgentFailure(message: "The agent returned no result.")

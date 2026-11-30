@@ -6,6 +6,14 @@ public protocol IntegrationTransport: Sendable {
   func integrationRequest(path: String, method: String, body: Data?) async throws -> Data
 }
 
+extension AgentClient: IntegrationTransport {
+  public func integrationRequest(path: String, method: String, body: Data?) async throws -> Data {
+    var params: [String: Any] = ["path": path, "method": method]
+    if let body { params["body"] = try JSONSerialization.jsonObject(with: body) }
+    return try await requestData("whatsapp.request", params: params)
+  }
+}
+
 public struct IntegrationClient: Sendable {
   private let transport: any IntegrationTransport
   public init(transport: any IntegrationTransport) { self.transport = transport }

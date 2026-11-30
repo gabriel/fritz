@@ -4,6 +4,8 @@ mod chat_entrypoint;
 mod decision_entrypoint;
 mod past_chat_recall;
 mod personal_memory;
+#[cfg(target_os = "macos")]
+mod whatsapp;
 
 use fritz::{config, decision, decision_client, harness_client, local, provider};
 
@@ -154,6 +156,12 @@ async fn dispatch(
     emit: impl Fn(Value) + Sync,
 ) -> Result<Value> {
     let params = &request.params;
+    #[cfg(target_os = "macos")]
+    match request.method.as_str() {
+        "whatsapp.request" => return whatsapp::request(params.clone()).await,
+        "whatsapp.chat" => return whatsapp::chat(params, sessions).await,
+        _ => {}
+    }
     let _storage_read = if matches!(
         request.method.as_str(),
         "localModels.install" | "localModels.huggingFaceImport" | "decisionModels.install"
