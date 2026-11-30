@@ -15,8 +15,8 @@ up to the model's limit. Inkling 2 Mini starts at up to 16,384 tokens in Automat
 mode. Fritz continues local chat through warning-level memory pressure and
 stops on critical pressure or rapid swap growth. In **Local Models**, open
 **Set Up Model** and enable **8-bit Chat KV Cache** for that model to use an 8-bit
-attention cache on its next chat startup. The catalog's **KV Cache** column shows the
-selected mode and highlights models where 8-bit can help on this Mac.
+attention cache on its next chat startup. The catalog's **Context** column shows the
+selected cache mode and highlights models where 8-bit can help on this Mac.
 Automatic compaction summarizes older
 turns as the conversation fills the context window and keeps recent turns available
 to the model. You can
@@ -24,10 +24,10 @@ set a context budget, reserve space for the reply, and choose how much recent
 history compaction should keep. In Local Models, **Context** shows the
 Automatic target and the model maximum, such as `16k/1M` for Inkling 2 Mini.
 
-**Local Models** includes the Ollama Local library and its capability tags,
-including Vision, Tools, and Thinking. Double-click an Ollama Library listing
-to open its source page. Fritz can download Inkling 2 Mini IQ4_NL and
-Qwen3 0.6B directly from Ollama for native chat.
+**Local Models** includes the Ollama Local library. Double-click an Ollama
+Library listing to see its description, capabilities, and a link to its source
+page. Fritz can download Inkling 2 Mini IQ4_NL and Qwen3 0.6B directly from
+Ollama for native chat.
 
 In **Local Models**, choose **Import from Hugging Face**, paste a public model
 repository URL or `owner/model`, and choose a single-file GGUF chat model.
@@ -131,9 +131,9 @@ the access key in the iPhone provider.
    selections first. Use the filter menu in either window to show LLMs or
    decision models. Local Models also filters by download status, benchmark score,
    whether the model fits this Mac, and **Abliterated**. Choose **Clear** at the
-   top of the filter menu to reset active filters. The **Size** column
-   shows the approximate model file size, such as `16G` for 16 gigabytes. The
-   **RAM** column shows the system memory recommended to run the model.
+   top of the filter menu to reset active filters. The **Download / RAM** column
+   pairs the approximate file size, such as `16G`, with the system memory
+   recommended to run the model.
    **New Remote Model…** also supports custom endpoints and model
    IDs. Catalog presence alone does not establish account access or readiness.
 
