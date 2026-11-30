@@ -763,6 +763,68 @@ fn required(v: &Value, field: &str) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn user_photo_reaches_each_provider_as_an_image_input() {
+        let id = uuid::Uuid::new_v4();
+        let request: ChatRequest = serde_json::from_value(json!({
+            "connectionId":id,"model":"fixture","messages":[
+                {"role":"user","content":"Describe the photo","images":[
+                    {"mediaType":"image/jpeg","base64":"/9j/2Q=="}
+                ]}
+            ]
+        }))
+        .unwrap();
+        let url = "data:image/jpeg;base64,/9j/2Q==";
+        for (kind, expected) in [
+            (
+                ProviderKind::Openai,
+                json!({"role":"user","content":[
+                    {"type":"input_text","text":"Describe the photo"},{"type":"input_image","image_url":url}
+                ]}),
+            ),
+            (
+                ProviderKind::Anthropic,
+                json!({"role":"user","content":[
+                    {"type":"text","text":"Describe the photo"},
+                    {"type":"image","source":{"type":"base64","media_type":"image/jpeg","data":"/9j/2Q=="}}
+                ]}),
+            ),
+            (
+                ProviderKind::Gemini,
+                json!({"role":"user","parts":[
+                    {"text":"Describe the photo"},{"inlineData":{"mimeType":"image/jpeg","data":"/9j/2Q=="}}
+                ]}),
+            ),
+            (
+                ProviderKind::OpenaiCompatible,
+                json!({"role":"user","content":[
+                    {"type":"text","text":"Describe the photo"},{"type":"image_url","image_url":{"url":url}}
+                ]}),
+            ),
+            (
+                ProviderKind::Openrouter,
+                json!({"role":"user","content":[
+                    {"type":"text","text":"Describe the photo"},{"type":"image_url","image_url":{"url":url}}
+                ]}),
+            ),
+            (
+                ProviderKind::Ollama,
+                json!({"role":"user","content":"Describe the photo","images":["/9j/2Q=="]}),
+            ),
+        ] {
+            let connection = Connection {
+                id,
+                name: "Fixture".into(),
+                provider: kind,
+                base_url: None,
+                model_id: request.model.clone(),
+            };
+            let session = Session::new(&connection, &request, "instructions").unwrap();
+            assert_eq!(session.history.last(), Some(&expected), "{kind:?}");
+        }
+    }
+
     #[test]
     fn image_receipts_preserve_native_history_and_call_identity() {
         for (kind, receipt_path, image_path) in [

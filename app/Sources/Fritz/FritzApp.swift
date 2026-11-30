@@ -12,6 +12,7 @@ import SwiftUI
     let localModels: LocalModelRuntimeStore
     let settings: AppSettings
     let calendar: CalendarAccess
+    let browserTabs: BrowserTabs
     let integrations: DesktopIntegrations
     var settingsTab: FritzSettingsTab {
         FritzSettingsTab(rawValue: settings.selectedTab) ?? .general
@@ -27,6 +28,7 @@ import SwiftUI
         workspace = WorkspaceStore(agent: agent, localChat: localChat)
         providers = ProviderStore(agent: agent, database: workspace.database, modelCatalog: workspace.modelCatalog)
         settings = workspace.appSettings
+        browserTabs = BrowserTabs(database: workspace.database)
         calendar = CalendarAccess(database: workspace.database)
         integrations = DesktopIntegrations(database: workspace.database, agent: agent)
         localModels = LocalModelRuntimeStore(agent: agent, modelSlot: modelSlot)
@@ -110,6 +112,7 @@ import SwiftUI
         }
         FritzState.shared.integrations.stop()
         NotificationCenter.default.post(name: .closeFritzBrowser, object: nil)
+        FritzState.shared.browserTabs.shutDown()
         Task {
             await FritzState.shared.workspace.shutdown()
             #if FRITZ_CHROMIUM
@@ -159,6 +162,8 @@ struct FritzApp: App {
     }
 
     var body: some Scene {
+        @Bindable var settings = state.settings
+
         Window("Fritz", id: "main") {
             FritzWorkspaceView(state: state)
                 .task {
@@ -184,8 +189,9 @@ struct FritzApp: App {
             CommandGroup(replacing: .newItem) {
                 Button("New Project…") { state.isCreatingProject = true; openWindow(id: "main") }
                     .keyboardShortcut("n", modifiers: [.command, .shift])
-                Button("New Chat") { state.newThread(); openWindow(id: "main") }.keyboardShortcut("n")
-                    .disabled(!state.workspace.canSave || state.workspace.isEditing || (!state.workspace.projects.isEmpty && !state.workspace.canCreateThread))
+                Button("New Chat", action: newChat)
+                    .keyboardShortcut("n")
+                    .disabled(!canStartChat)
                 Divider()
                 Button("New Local Model") { openWindow(id: "local-models") }
                 Button("New Remote Model") { openWindow(id: "remote-models") }
@@ -206,10 +212,7 @@ struct FritzApp: App {
             }
         }
         .commands {
-            BrowserCommands {
-                state.isBrowserPresented = true
-                openWindow(id: "main")
-            }
+            BrowserCommands(showBrowser: showBrowser)
         }
 
         Window("Local Models", id: "local-models") {
@@ -246,14 +249,60 @@ struct FritzApp: App {
         }
         .defaultSize(width: 900, height: 580)
         .fritzWindowStyle()
+
+        MenuBarExtra(isInserted: $settings.showsMenuBarExtra) {
+            Button("Show Fritz") { showWindow("main") }
+            Button("New Chat", action: newChat)
+                .disabled(!canStartChat)
+            Button("Show Browser", action: showBrowser)
+
+            Divider()
+
+            Button("Local Models") { showWindow("local-models") }
+            Button("Remote Models") { showWindow("remote-models") }
+            SettingsLink {
+                Text("Settings…")
+            }
+
+            Divider()
+
+            Button("Quit Fritz") { NSApp.terminate(nil) }
+        } label: {
+            if let icon = NSImage(systemSymbolName: "bubble.left", accessibilityDescription: "Fritz") {
+                Image(nsImage: icon)
+            } else {
+                Text("Fritz")
+            }
+        }
+        .menuBarExtraStyle(.menu)
     }
 
+    private var canStartChat: Bool {
+        let workspace = state.workspace
+        return workspace.canSave && !workspace.isEditing &&
+            (workspace.projects.isEmpty || workspace.canCreateThread)
+    }
+
+    private func newChat() {
+        state.newThread()
+        showWindow("main")
+    }
+
+    private func showBrowser() {
+        state.isBrowserPresented = true
+        showWindow("main")
+    }
+
+    private func showWindow(_ id: String) {
+        NSApp.activate()
+        openWindow(id: id)
+    }
 }
 
 private struct FritzWorkspaceView: View {
     @Bindable var state: FritzState
     @Environment(\.openWindow) private var openWindow
-    @State private var browserTabs = BrowserTabs()
+    private var browserTabs: BrowserTabs { state.browserTabs }
     @State private var browserOpeningID = 0
     @State private var workspaceWidth: CGFloat = 900
     @State private var chatHeaderFrame: CGRect = .zero
@@ -272,6 +321,10 @@ private struct FritzWorkspaceView: View {
         }
         .fritzWindowBackground()
         .frame(minWidth: 900, minHeight: 620)
+        .onChange(of: browserTabs.session) { browserTabs.saveSession() }
+        .onChange(of: state.isBrowserPresented ? browserTabs.selectedTab?.id : nil, initial: true) {
+            if state.isBrowserPresented { browserTabs.selectedTab?.activate() }
+        }
         .onChange(of: browserTabs.mentionItems, initial: true) { _, items in
             browserTabs.updateMentionRegistry(items)
         }
@@ -359,10 +412,6 @@ private struct FritzWorkspaceView: View {
             .padding(.trailing, state.isBrowserPresented ? trailingInset : 0)
             .padding(.bottom, 8)
             .background { FritzWorkspaceBackground().ignoresSafeArea() }
-        }
-        .onDisappear { browserTabs.closeAllTabs() }
-        .onReceive(NotificationCenter.default.publisher(for: .closeFritzBrowser)) { _ in
-            browserTabs.closeAllTabs()
         }
         .navigationSplitViewStyle(.prominentDetail)
         .onChange(of: state.isBrowserPresented, initial: true) { _, isPresented in

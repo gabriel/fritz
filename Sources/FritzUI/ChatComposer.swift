@@ -14,6 +14,8 @@ public struct ChatComposer<Models: View>: View {
     private let cornerRadius: CGFloat
     let send: () -> Void
     let stop: () -> Void
+    private var attach: (() -> Void)?
+    private var canAttach = true
     private var mentionDraft: Binding<ChatMentionDraft>?
     private var mentionRegistry: ChatMentionRegistry?
     @State private var mentionSelection = NSRange(location: 0, length: 0)
@@ -50,6 +52,7 @@ public struct ChatComposer<Models: View>: View {
                 isFocused: FocusState<Bool>.Binding,
                 background: Color? = nil, cornerRadius: CGFloat = 12,
                 send: @escaping () -> Void, stop: @escaping () -> Void,
+                attach: (() -> Void)? = nil, canAttach: Bool = true,
                 @ViewBuilder models: @escaping () -> Models) {
         self.init(draft: Binding(
             get: { mentions.wrappedValue.text },
@@ -64,6 +67,8 @@ public struct ChatComposer<Models: View>: View {
                   }), cornerRadius: cornerRadius, send: send, stop: stop, models: models)
         self.mentionDraft = mentions
         self.mentionRegistry = registry
+        self.attach = attach
+        self.canAttach = canAttach
     }
 
     public var body: some View {
@@ -137,6 +142,18 @@ public struct ChatComposer<Models: View>: View {
             .padding(.bottom, 6)
 
             HStack(spacing: 6) {
+                if let attach {
+                    Button(action: attach) {
+                        Image(systemName: "paperclip")
+                            .frame(width: 28, height: 28)
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Attach Files…")
+                    .help("Attach Files…")
+                    .disabled(!canAttach)
+                }
+
                 Spacer(minLength: 6)
 
                 models()

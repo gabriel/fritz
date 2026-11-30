@@ -629,13 +629,15 @@ def main():
         terminal = [receive(), receive()]
         assert any(e["id"] == chat and e["type"] == "cancelled" for e in terminal)
         assert any(e["id"] == cancel and e["type"] == "result" for e in terminal)
-        # A reopened thread can carry an earlier tool exchange through the
-        # private pipe. It must arrive as native history without running again.
+        # A reopened thread can carry an earlier photo and tool exchange through
+        # the private pipe. Both must arrive as native history without running the tool again.
         calls_before = len(Provider.requests)
         replay = send("chat", {
             "connectionId": connection["id"], "model": "fritz-test",
             "projectPath": directory, "instructions": "Use the name Pine for this project.", "messages": [
-                {"role": "user", "content": "Review the previous file receipt"},
+                {"role": "user", "content": "Review the previous file receipt", "images": [
+                    {"mediaType": "image/jpeg", "base64": "/9j/2Q=="},
+                ]},
                 {"role": "assistant", "content": "The file was inspected.", "tools": [{
                     "id": "call_history_fixture", "name": "read_file",
                     "arguments": '{"path":"history-fixture.txt"}',
@@ -655,6 +657,10 @@ def main():
         assert history[0]["role"] == "system"
         assert "Use the name Pine for this project." in history[0]["content"]
         assert directory in history[0]["content"]
+        assert history[1] == {"role": "user", "content": [
+            {"type": "text", "text": "Review the previous file receipt"},
+            {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,/9j/2Q=="}},
+        ]}, history[1]
         call = next(item["tool_calls"][0] for item in history if "tool_calls" in item)
         result = next(item for item in history if item["role"] == "tool")
         assert call["id"] == result["tool_call_id"] == "call_history_fixture"

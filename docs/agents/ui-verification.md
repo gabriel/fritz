@@ -62,7 +62,10 @@ the following surfaces, include these behaviors:
   reopening the sidebar. Open a new tab with New Tab, switch back
   to a populated tab, and check focus and
   shortcuts with chat and the browser sidebar focused. Hide and reopen the sidebar,
-  confirming tabs, page history, and the selected conversation survive. Check a refused
+  confirming tabs, page history, and the selected conversation survive. Quit with
+  several tabs open, then relaunch and open the sidebar. Verify the tab order and
+  selection, and use a local HTTP fixture to confirm each page loads only when
+  first shown. Close a tab and repeat the restart to verify it stays closed. Check a refused
   connection, light and dark appearance, resize, and app quit with pages open.
   For Chromium, verify nested signatures and confirm that its helpers exit with
   the app. Check that a fresh Chromium launch can browse without a Keychain
@@ -82,6 +85,11 @@ the following surfaces, include these behaviors:
   Shift-Return for a newline, Escape to stop, Markdown rendering, scrolling,
   error feedback, and switching threads while a response streams. A new thread
   shows only the composer, without an empty conversation message.
+  Use the paperclip to open the project folder, cancel the picker, then attach
+  a photo, PDF and text file. Check removal, attachment-only sending, filename
+  display in the transcript, and independent attachment drafts after switching
+  chats and relaunching. Verify an unreadable file leaves the valid attachments
+  in place and that a text-only Fritz model leaves photos in the draft.
   On macOS 26, verify that the chat header's Inferno variable Gaussian blur
   (up to 24 points at 30% opacity) affects only
   transcript content beneath it, with a gradual transition from the window top
@@ -149,15 +157,18 @@ the following surfaces, include these behaviors:
   and sorting by score, and opening setup from a child row. Search opens matching
   families by default. Check the toolbar’s Expand All and Collapse All actions
   with mixed disclosure states, filtered results, and a selected model row.
-  Folder rows have no model actions. Check that model rows
-  show rounded file sizes such as `16G` and family rows have an empty Size cell.
-  Verify that RAM shows the catalog recommendation in GB for model rows, a
-  dash for models without a recommendation, and an empty cell for families.
-  Check that the RAM column fits at the Local Models window's minimum width.
+  Folder rows have no model actions and show only the family name.
+  At the Local Models window's minimum width, verify all four columns fit
+  without horizontal scrolling. Check that Model shows the model name and type
+  and Download / RAM pairs the rounded file size (such as `16G`) with the
+  catalog memory recommendation in GB or a dash when unavailable.
+  Double-click an Ollama Library row to verify its description and capability
+  list are available in Model Details.
   In both model windows, activate a filter and verify Clear appears first in the
   filter menu. Choose it and check that the filters and toolbar indicator reset
   and Clear disappears.
-  Check compact Context values and their exact token counts in help.
+  Check compact Context values, exact token counts in help, and the selected
+  cache mode or 8-bit recommendation alongside the count.
   Check the Context column uses the latest measured Automatic fit for the
   selected KV cache setting. It shows one count when Automatic equals the model
   maximum and Automatic/maximum when the counts differ.

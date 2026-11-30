@@ -288,18 +288,22 @@ actor ProjectRepository {
         if let cursor = before ?? after { values.append(.integer(cursor)) }
         values.append(.integer(Int64(Self.transcriptPageSize + 1)))
         let rows = try db().query("""
-            SELECT sequence, id, role, status, preview, body_bytes, tool_count, metadata
+            SELECT sequence, id, role, status, preview, body_bytes, tool_count,
+                CASE WHEN role = 'assistant' THEN metadata END AS metadata,
+                CASE WHEN role = 'user' THEN json_extract(metadata, '$.names') END AS attachment_names
             FROM entries WHERE thread_id = ?\(filter) ORDER BY sequence \(order) LIMIT ?
             """, values)
         return try rows.map { row in
             let preview = try row.text("preview")
             let meta = try row["metadata"]?.string.map { try JSONDecoder().decode(TurnMetadata.self, from: Data($0.utf8)) }
+            let names = try row["attachment_names"]?.string.map { try JSONDecoder().decode([String].self, from: Data($0.utf8)) }
             return try ChatMessage(id: row.id("id"), sequence: row.number("sequence"), role: row.text("role"),
                                    content: preview, isComplete: row.number("status") == 1,
                                    wasStoppedByUser: meta?.wasStoppedByUser == true,
                                    hasMoreBody: row.number("body_bytes") > preview.utf8.count,
                                    toolCount: Int(row.number("tool_count")), elapsedTime: meta?.elapsedTime,
-                                   usageSummary: meta?.usageSummary, contextUsage: meta?.contextUsage)
+                                   usageSummary: meta?.usageSummary, contextUsage: meta?.contextUsage,
+                                   attachmentNames: names ?? [])
         }
     }
 
@@ -337,7 +341,8 @@ actor ProjectRepository {
     }
 
     func beginTurn(thread: UUID, turn: UUID, prompt: String, preferences: ChatPreferences,
-                   model: ChatModelOption, projectPath: String?, contextKey: String? = nil) throws -> PreparedTurn {
+                   model: ChatModelOption, projectPath: String?, contextKey: String? = nil,
+                   attachments: [ChatAttachment] = []) throws -> PreparedTurn {
         guard Self.directoryIsAvailable(projectPath) else {
             throw AgentFailure(message: "The project folder is unavailable. Reconnect it from the project’s context menu.")
         }
@@ -350,17 +355,19 @@ actor ProjectRepository {
                 throw AgentFailure(message: "The thread or its project folder changed. Reopen the thread and try again.")
             }
             let sequence = try row.number("next_sequence")
-            let (context, hasSummary) = try context(thread: thread, nextSequence: sequence, prompt: prompt, model: model, contextKey: contextKey)
+            let (context, hasSummary) = try context(thread: thread, nextSequence: sequence, prompt: prompt,
+                attachments: attachments, model: model, projectPath: projectPath, contextKey: contextKey)
             let user = UUID()
             let provenance = try encode(TurnMetadata(complete: false, provider: model.provider, modelID: model.modelID))
+            let userMetadata: SQLValue = attachments.isEmpty ? .null : .text(try encode(SentChatAttachments(attachments)))
             try database.execute("""
                 INSERT INTO entries(thread_id, sequence, id, turn_id, role, status, metadata, created_at)
-                VALUES (?, ?, ?, ?, 'user', 1, NULL, unixepoch()), (?, ?, ?, ?, 'assistant', 0, ?, unixepoch())
-                """, [.id(thread), .integer(sequence), .id(user), .id(turn),
+                VALUES (?, ?, ?, ?, 'user', 1, ?, unixepoch()), (?, ?, ?, ?, 'assistant', 0, ?, unixepoch())
+                """, [.id(thread), .integer(sequence), .id(user), .id(turn), userMetadata,
                       .id(thread), .integer(sequence + 1), .id(turn), .id(turn), .text(provenance)])
             try appendBody(prompt, to: user)
             try save(preferences: preferences, for: thread)
-            let line = prompt.split(whereSeparator: \.isNewline).first.map(String.init) ?? prompt
+            let line = prompt.split(whereSeparator: \.isNewline).first.map(String.init) ?? attachments.first?.name ?? prompt
             let title = String(line.prefix(56)) + (line.count > 56 ? "…" : "")
             try database.execute("""
                 UPDATE threads SET next_sequence = ?,
@@ -434,8 +441,8 @@ actor ProjectRepository {
             """, [.id(thread), .text(key), .integer(through), .text(summary)])
     }
 
-    private func context(thread: UUID, nextSequence: Int64, prompt: String, model: ChatModelOption,
-                         contextKey: String?) throws -> ([ContextMessage], Bool) {
+    private func context(thread: UUID, nextSequence: Int64, prompt: String, attachments: [ChatAttachment],
+                         model: ChatModelOption, projectPath: String?, contextKey: String?) throws -> ([ContextMessage], Bool) {
         // Bound IPC and database reads. The harness applies the model's token budget.
         let budget = 1_000_000
         guard prompt.utf8.count + 256 <= budget else {
@@ -449,7 +456,7 @@ actor ProjectRepository {
         let covered = checkpoint?["through_sequence"]?.integer ?? 0
         let savedSummary = checkpoint?["summary"]?.string
         let summaryLimit = Self.summaryBytes
-        let latest = ContextMessage(role: "user", content: prompt, sequence: nextSequence)
+        let latest = try ContextMessage.user(prompt, attachments: attachments, projectPath: projectPath, sequence: nextSequence)
         var remaining = budget - Self.wireBytes([latest]) - 256 - summaryLimit
         if let savedSummary { remaining -= Self.wireBytes([ContextMessage(role: "user", content: savedSummary)]) }
         guard remaining >= 0 else {
@@ -457,7 +464,9 @@ actor ProjectRepository {
         }
         var selected: [[ContextMessage]] = []
         let rows = try db().query("""
-            SELECT id, sequence, status, body_bytes, metadata,
+            SELECT id, sequence, status, body_bytes,
+                CASE WHEN role = 'assistant' THEN metadata END AS metadata,
+                role = 'user' AND metadata IS NOT NULL AS has_attachments,
                 CASE WHEN tool_count = 0 THEN 0 ELSE
                     (SELECT count(*) FROM tools WHERE entry_id = entries.id AND name NOT IN ('search_past_chats', 'read_calendar_events'))
                 END AS replayable_tools
@@ -475,10 +484,17 @@ actor ProjectRepository {
                 if !complete && count > 0 { throw oversizedInterruptedExchange() }
                 break
             }
-            let prompt = try contextBody(user.id("id"))
+            let userID = try user.id("id")
+            let prompt = try contextBody(userID)
+            let userMetadata = user["has_attachments"]?.integer == 1 ? try db().query(
+                "SELECT metadata FROM entries WHERE id = ?", [.id(userID)]).first?["metadata"]?.string : nil
+            let files = try userMetadata.map {
+                try JSONDecoder().decode(SentChatAttachments.self, from: Data($0.utf8)).files
+            } ?? []
             let replyID = try reply.id("id")
             let sequence = try user.number("sequence")
-            var messages = [ContextMessage(role: "user", content: prompt, sequence: sequence)]
+            var messages = [try ContextMessage.user(prompt, attachments: files, projectPath: projectPath,
+                sequence: sequence, includeImages: model.provider != .fritz)]
             var answer = complete ? try contextBody(replyID) : ""
             var exchanges: [ContextToolExchange] = []
             if count > 0 {

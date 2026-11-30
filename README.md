@@ -15,8 +15,8 @@ up to the model's limit. Inkling 2 Mini starts at up to 16,384 tokens in Automat
 mode. Fritz continues local chat through warning-level memory pressure and
 stops on critical pressure or rapid swap growth. In **Local Models**, open
 **Set Up Model** and enable **8-bit Chat KV Cache** for that model to use an 8-bit
-attention cache on its next chat startup. The catalog's **KV Cache** column shows the
-selected mode and highlights models where 8-bit can help on this Mac.
+attention cache on its next chat startup. The catalog's **Context** column shows the
+selected cache mode and highlights models where 8-bit can help on this Mac.
 Automatic compaction summarizes older
 turns as the conversation fills the context window and keeps recent turns available
 to the model. You can
@@ -26,10 +26,11 @@ Automatic target and the model maximum, such as `16k/1M` for Inkling 2 Mini.
 
 **Local Models** includes the Ollama Local library and its capability tags,
 including Vision, Tools, and Thinking. Double-click an Ollama Library listing
-and choose **Install in Ollama** to download the displayed variant to Ollama on
-this Mac. Open Ollama before starting the download. To use an Ollama chat model
-in Fritz, connect Ollama in **Remote Models**. Fritz can also download
-Inkling 2 Mini IQ4_NL and Qwen3 0.6B directly from Ollama for native chat.
+to see its description, capabilities, and a link to its source page. Choose
+**Install in Ollama** to download the displayed variant to Ollama on this Mac.
+Open Ollama before starting the download. To use an Ollama chat model in Fritz,
+connect Ollama in **Remote Models**. Fritz can also download Inkling 2 Mini
+IQ4_NL and Qwen3 0.6B directly from Ollama for native chat.
 
 In **Local Models**, choose **Import from Hugging Face**, paste a public model
 repository URL or `owner/model`, and choose a single-file GGUF chat model.
@@ -133,9 +134,9 @@ the access key in the iPhone provider.
    selections first. Use the filter menu in either window to show LLMs or
    decision models. Local Models also filters by download status, benchmark score,
    whether the model fits this Mac, and **Abliterated**. Choose **Clear** at the
-   top of the filter menu to reset active filters. The **Size** column
-   shows the approximate model file size, such as `16G` for 16 gigabytes. The
-   **RAM** column shows the system memory recommended to run the model.
+   top of the filter menu to reset active filters. The **Download / RAM** column
+   pairs the approximate file size, such as `16G`, with the system memory
+   recommended to run the model.
    **New Remote Model…** also supports custom endpoints and model
    IDs. Catalog presence alone does not establish account access or readiness.
 
@@ -143,6 +144,10 @@ Model management is outside Settings. Conversations retain their own
 transcripts, drafts, selected models, and model settings across launches.
 If you stop a reply while it is streaming, the conversation keeps the text
 received so far.
+
+Turn on **Show Fritz in Menu Bar** in **Settings → General** to open Fritz,
+start a new chat, or jump to the browser, model windows, and Settings from
+the macOS menu bar while Fritz is running.
 
 Chat supports OpenAI, Anthropic, Google Gemini, OpenRouter, Ollama, and
 OpenAI-compatible services. Native local models run through llama.cpp with
@@ -200,6 +205,22 @@ in **Settings → Harness → Default Chat Instructions**. To add guidance for o
 project, open its sidebar context menu and choose **Project Instructions…**.
 Each new chat keeps the instructions it started with. Folder tool rules and
 the folder’s `AGENTS.md` also apply when a folder is attached.
+
+## Chat attachments on Mac
+
+Use the composer’s paperclip button to attach up to eight files. The picker
+starts in the project folder when one is connected. You can send files with a
+message or on their own. Remove a file with its × button before sending.
+
+Fritz uses selectable text from PDFs and recognizes text in scanned pages on
+your Mac. It also reads UTF-8 and UTF-16 text files, including source code.
+Photos are resized for models that accept image input. Built-in Fritz chat
+models accept text. Other files in the project can be attached as paths for
+models that can use the project’s file and command tools.
+
+Fritz saves attachments with the draft and conversation. Sending with a remote
+model shares extracted text, processed photos, and selected project-relative
+paths with the provider as part of the conversation context.
 
 ## Personal memory
 
@@ -268,8 +289,10 @@ reordering and a More tabs menu when space is limited. Right-click a tab for
 close actions. Closing the last tab leaves a centered New Tab button
 for opening another tab. Use Control-Tab and Control-Shift-Tab to cycle tabs, ⌘T for a new tab, ⇧⌘W to
 close a tab, ⌘L to focus the address field, and ⌘R to reload. Tabs stay open when
-the sidebar is hidden and reset when the workspace window closes or Fritz quits. Website data persists within the app's browser
-profile. Type `@` in the chat composer and select an open Fritz tab by title
+the sidebar is hidden or the workspace window is closed. After restarting Fritz,
+open the browser sidebar to recover the previous tabs in order with the previous
+tab selected. Each page loads when you first select it. Website data persists
+within the app's browser profile. Type `@` in the chat composer and select an open Fritz tab by title
 or URL. Each selected tab appears as a capsule in the draft. Sending the message
 gives a tool-capable model access to up to four referenced tabs for the current response. Fritz can inspect visible text and controls,
 click a control, or fill a text field in the live page in either browser build.

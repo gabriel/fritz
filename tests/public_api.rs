@@ -117,6 +117,7 @@ async fn native_harness_uses_only_host_tools_and_refreshes_them_after_execution(
                             "Look up the number".into()
                         },
                         tools: vec![],
+                        images: vec![],
                     })
                     .collect(),
                 effort: None,

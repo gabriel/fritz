@@ -12,6 +12,41 @@ import FritzUpdates
         return url
     }
 
+    func testAttachmentDraftAndSentSnapshotSurviveReopening() async throws {
+        let root = try directory()
+        let repository = ProjectRepository(directory: root)
+        let selection = try await repository.createProject(name: "Notes", directory: root, defaultDirectory: root)
+        let thread = selection.thread.id
+        let file = root.appendingPathComponent("project-notes.md")
+        try Data("Use the Tuesday schedule.".utf8).write(to: file)
+        let attachment = try await ChatAttachment.read(file, projectPath: selection.project.directory)
+        try await repository.save(preferences: ChatPreferences(attachments: [attachment]), for: thread)
+        try FileManager.default.removeItem(at: file)
+
+        let reopened = ProjectRepository(directory: root)
+        let draft = try await reopened.preferences(for: thread)
+        let files = try XCTUnwrap(draft?.attachments)
+        let model = ChatModelOption(connection: ProviderConnection(name: "Test", provider: .openAICompatible,
+            baseURL: "http://localhost:1234/v1", modelID: "fixture"))
+        let turn = UUID()
+        let sent = try await reopened.beginTurn(thread: thread, turn: turn, prompt: "", preferences: .init(),
+            model: model, projectPath: selection.project.directory, attachments: files)
+        XCTAssertTrue(try XCTUnwrap(sent.context.last).content.contains("Use the Tuesday schedule."))
+        try await reopened.checkpoint(turn: turn, text: "Tuesday.", terminal: .init(
+            complete: true, provider: model.provider, modelID: model.modelID))
+
+        let restored = ProjectRepository(directory: root)
+        let transcript = try await restored.transcript(thread)
+        let user = try XCTUnwrap(transcript.first { $0.role == "user" })
+        XCTAssertEqual(user.attachmentNames, ["project-notes.md"])
+        XCTAssertEqual(user.content, "")
+        let clearedDraft = try await restored.preferences(for: thread)
+        XCTAssertNil(clearedDraft?.attachments)
+        let next = try await restored.beginTurn(thread: thread, turn: UUID(), prompt: "Which day?", preferences: .init(),
+            model: model, projectPath: selection.project.directory)
+        XCTAssertTrue(try XCTUnwrap(next.context.first).content.contains("Use the Tuesday schedule."))
+    }
+
     func testArchiveRestoreAndDeletionPersistWithoutLosingOtherThreads() async throws {
         let root = try directory()
         let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: root)

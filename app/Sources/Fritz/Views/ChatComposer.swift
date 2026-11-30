@@ -1,6 +1,7 @@
 import FritzUI
 import Fritz
 // Adapted from REL’s native composer and model picker.
+import AppKit
 import SwiftUI
 
 struct ChatComposer: View {
@@ -29,14 +30,85 @@ struct ChatComposer: View {
     let configureLocalModels: () -> Void
     let send: () -> Void
     let stop: () -> Void
+    let attachments: [ChatAttachment]
+    let isImportingAttachments: Bool
+    let projectPath: String?
+    let addAttachments: ([URL]) -> Void
+    let removeAttachment: (UUID) -> Void
+    @State private var attachmentPicker: NSOpenPanel?
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if !attachments.isEmpty || isImportingAttachments {
+                attachmentStrip
+            }
+            editor
+        }
+        .onDisappear { attachmentPicker?.cancel(nil) }
+    }
+
+    private func chooseAttachments() {
+        if let attachmentPicker {
+            attachmentPicker.makeKeyAndOrderFront(nil)
+            return
+        }
+        let panel = NSOpenPanel()
+        panel.title = "Attach Files"
+        panel.prompt = "Attach"
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = true
+        panel.directoryURL = projectPath.map { URL(fileURLWithPath: $0, isDirectory: true) }
+        panel.preventsApplicationTerminationWhenModal = false
+        attachmentPicker = panel
+        panel.begin { [weak panel] response in
+            let urls = response == .OK ? panel?.urls : nil
+            attachmentPicker = nil
+            if let urls { addAttachments(urls) }
+        }
+    }
+
+    private var attachmentStrip: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 6) {
+                ForEach(attachments) { file in
+                    HStack(spacing: 6) {
+                        Label(file.name, systemImage: file.systemImage)
+                            .lineLimit(1)
+                            .frame(maxWidth: 180)
+                            .help(file.name)
+                        Button {
+                            removeAttachment(file.id)
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Remove \(file.name)")
+                        .help("Remove Attachment")
+                        .disabled(isResponding)
+                    }
+                    .font(.callout)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .background(FritzWindowStyle.chatInputBackground, in: Capsule())
+                }
+                if isImportingAttachments {
+                    ProgressView().controlSize(.small).accessibilityLabel("Preparing attachments")
+                }
+            }
+            .padding(.horizontal, 2)
+        }
+        .scrollIndicators(.hidden)
+    }
+
+    private var editor: some View {
         FritzUI.ChatComposer(
             mentions: $draft, registry: mentionRegistry, placeholder: placeholder, canSend: canSend,
             isResponding: isResponding, isFocused: isFocused,
             background: FritzWindowStyle.chatInputBackground,
             cornerRadius: ChatVisualStyle.composerCornerRadius,
-            send: send, stop: stop
+            send: send, stop: stop, attach: chooseAttachments,
+            canAttach: !isResponding && !isImportingAttachments
         ) {
             HStack(spacing: 6) {
                 if isPreparingModel { ProgressView().controlSize(.small).accessibilityLabel("Setting up model") }

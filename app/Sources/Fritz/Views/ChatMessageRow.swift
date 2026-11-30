@@ -14,7 +14,18 @@ struct ChatMessageRow: View {
         let wasStopped = !isActive && message.wasStoppedByUser
         VStack(alignment: .leading, spacing: ChatVisualStyle.transcriptSpacing) {
             if message.role == "user" {
-                ChatUserMessage(content: message.content)
+                if !message.attachmentNames.isEmpty {
+                    VStack(alignment: .trailing, spacing: 4) {
+                        ForEach(Array(message.attachmentNames.enumerated()), id: \.offset) { _, name in
+                            Label(name, systemImage: "paperclip")
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(.trailing, 14)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                }
+                if !message.content.isEmpty { ChatUserMessage(content: message.content) }
             } else {
                 if isActive {
                     if let activity { ChatTurnStatus(activity: activity) }

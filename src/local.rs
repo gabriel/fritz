@@ -244,6 +244,7 @@ impl Session {
                 role: "user".into(),
                 content: summary.into(),
                 tools: vec![],
+                images: vec![],
             },
         );
         Ok(())
