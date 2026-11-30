@@ -74,7 +74,9 @@ public struct ModelStorageLocation: View {
     public init(storage: ModelStorage) { self.storage = storage }
     public var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            LabeledContent("Model storage") {
+            HStack(alignment: .center, spacing: 12) {
+                Text("Model storage")
+                Spacer(minLength: 0)
                 ModelStoragePathControl(directory: storage.info.map { URL(fileURLWithPath: $0.directory) }, choose: propose)
                     .frame(minHeight: 24)
                     .disabled(storage.isBusy || storage.info == nil)
