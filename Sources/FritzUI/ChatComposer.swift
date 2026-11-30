@@ -221,32 +221,35 @@ public struct ChatComposer<Models: View>: View {
     private var mentionPicker: some View {
         let items = mentionMatches
         let activeID = currentMention?.id
-        let inset: CGFloat = 5
-        let rowHeight: CGFloat = 44
-        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        let inset: CGFloat = 4
+        let pickerRadius: CGFloat = 10
+        let rowHeight: CGFloat = 30
+        let shape = RoundedRectangle(cornerRadius: pickerRadius, style: .continuous)
+        let rowShape = RoundedRectangle(cornerRadius: pickerRadius - inset, style: .continuous)
         return Group {
             if items.isEmpty {
                 Text("No references found")
                     .font(.callout)
                     .foregroundStyle(.secondary)
-                    .padding(12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 8)
+                    .frame(maxWidth: .infinity, minHeight: rowHeight, alignment: .leading)
+                    .padding(inset)
             } else {
                 ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(spacing: 0) {
                             ForEach(items) { item in
                                 Button { chooseMention(item) } label: {
-                                    HStack(spacing: 10) {
+                                    HStack(spacing: 6) {
                                         Image(systemName: mentionSymbol(item.kind))
-                                            .font(.body)
+                                            .font(.callout)
                                             .foregroundStyle(.secondary)
-                                            .frame(width: 20)
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text(item.name).font(.callout.weight(.medium))
-                                            if !item.detail.isEmpty {
-                                                Text(item.detail).font(.caption).foregroundStyle(.secondary)
-                                            }
+                                            .frame(width: 16)
+                                        Text(item.name)
+                                            .font(.callout.weight(.medium))
+                                            .layoutPriority(1)
+                                        if !item.detail.isEmpty {
+                                            Text(item.detail).font(.caption).foregroundStyle(.secondary)
                                         }
                                         Spacer(minLength: 4)
                                         Text(item.id.source)
@@ -257,10 +260,10 @@ public struct ChatComposer<Models: View>: View {
                                             .layoutPriority(1)
                                     }
                                     .lineLimit(1)
-                                    .padding(.horizontal, 10)
+                                    .padding(.horizontal, 8)
                                     .frame(height: rowHeight)
                                     .background {
-                                        RoundedRectangle(cornerRadius: max(0, cornerRadius - inset), style: .continuous)
+                                        rowShape
                                             .fill(Color.accentColor.opacity(activeID == item.id ? 0.16
                                                                           : hoveredMentionID == item.id ? 0.08 : 0))
                                     }
