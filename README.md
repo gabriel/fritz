@@ -136,6 +136,8 @@ the access key in the iPhone provider.
 
 Model management is outside Settings. Conversations retain their own
 transcripts, drafts, selected models, and model settings across launches.
+If you stop a reply while it is streaming, the conversation keeps the text
+received so far.
 
 Chat supports OpenAI, Anthropic, Google Gemini, OpenRouter, Ollama, and
 OpenAI-compatible services. Native local models run through llama.cpp with
