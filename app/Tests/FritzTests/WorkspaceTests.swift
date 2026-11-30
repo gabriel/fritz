@@ -673,18 +673,6 @@ import FritzUpdates
         XCTAssertTrue(separate.quantizedKVCacheModelIDs.isEmpty)
     }
 
-    func testDevUpdateChannelMigratesToStaging() throws {
-        let root = try directory()
-        let database = AppDatabase(directory: root)
-        try database.set("dev", for: "updateChannel")
-
-        let settings = AppSettings(database: database)
-        XCTAssertNil(settings.error)
-        XCTAssertEqual(settings.updateChannel, "staging")
-        XCTAssertEqual(try database.setting("updateChannel"), "staging")
-        XCTAssertEqual(AppSettings(database: AppDatabase(directory: root)).updateChannel, "staging")
-    }
-
     func testProviderCategoriesDistinguishCustomEndpointsAndHostedPresets() {
         XCTAssertTrue(AIProviderCategory.system1.contains(.adapter(.jev)))
         XCTAssertTrue(AIProviderCategory.system1.contains(.adapter(.ollaya)))

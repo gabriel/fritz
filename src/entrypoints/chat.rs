@@ -52,7 +52,7 @@ async fn run() -> Result<()> {
     let relay = Arc::new(harness::ToolRelay::default());
     let host_tools = request.options.uses_host_tools();
     let terminal = tokio::select! {
-        result=harness::run_live_chat(request,None,relay.clone(),emit)=>harness_client::terminal(result),
+        result = harness::run_live_chat(request, None, relay.clone(), emit) => harness_client::terminal(result),
         control=read_control(&mut input, host_tools, &relay)=>match control {
             Ok(_) => json!({"type":"cancelled"}),
             Err(error) => harness_client::terminal(Err(error)),

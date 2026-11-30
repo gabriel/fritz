@@ -223,7 +223,7 @@ def main():
         match, = lookup_recall("CEDAR resolution")["matches"]
         assert match["title"] == "Earlier plans" and match["sourceURL"] == source_url, match
         assert "The plan is Cedar." in match["excerpt"], match
-        for recall in (False, True):
+        for recall in (False, True, False):
             params = request(model="past-chat-search", projectPath=None,
                              messages=[{"role": "user", "content": "Recall Cedar" if recall else "Say hello"}])
             if recall:
@@ -252,12 +252,47 @@ def main():
                     assert event["type"] == "result", event
                     break
             assert searches == int(recall)
-            assert (source_url in reply) == recall, reply
+            assert (f"[Source chat]({source_url})" in reply) == recall, reply
         with sqlite3.connect(transcript_path) as db:
             db.execute("DELETE FROM threads WHERE id = ?", (source,))
         assert lookup_recall("Cedar") == {"matches": []}
+        print("PASS: FritzClaw recall is opt-in, project-scoped, and excludes deleted sources")
+        event_url = f"fritz://calendar-event/{uuid.uuid4()}"
+        for enabled in (False, True, False):
+            params = request(model="calendar-test", projectPath=None, messages=[
+                {"role": "user", "content": "Check Calendar" if enabled else "Say hello"}
+            ])
+            if enabled:
+                params["includeCalendar"] = True
+            service.send({"id": "calendar", "method": "chat", "params": params})
+            invoked = False
+            reply = ""
+            while True:
+                event = service.receive()
+                if event["id"] != "calendar":
+                    assert event["id"] == "calendar-reply" and event["type"] == "result", event
+                    continue
+                if event["type"] == "host_tool_call":
+                    assert enabled and not invoked and event["name"] == "read_calendar_events", event
+                    assert json.loads(event["details"]) == {"startDate": "2027-01-12", "endDate": "2027-01-13"}
+                    invoked = True
+                    service.send({"id": "calendar-reply", "method": "chat.toolResult", "params": {
+                        "requestId": "calendar", "toolCallId": event["toolCallId"], "result": {"events": [
+                            {"title": "Fritz Calendar Verification", "sourceURL": event_url}
+                        ], "truncated": False},
+                    }})
+                elif event["type"] == "tool_end":
+                    assert event_url not in json.dumps(event), event
+                    assert "Fritz Calendar Verification" not in json.dumps(event), event
+                elif event["type"] == "delta":
+                    reply += event["text"]
+                elif event["type"] in ("result", "error"):
+                    assert event["type"] == "result", event
+                    break
+            assert invoked == enabled
+            assert (f"[Event source]({event_url})" in reply) == enabled, reply
         service.finish()
-        print("PASS: ZeroClaw recall is opt-in, project-scoped, and excludes deleted sources")
+        print("PASS: Calendar read is per-message, with a source link and redacted tool activity")
         for termination in ("cancel", "eof", "sigterm"):
             service = Process(["fritz", "--agent"], env)
             service.send({"id": "run", "method": "chat", "params": request(model="cancel-command")})
