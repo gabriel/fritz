@@ -1113,6 +1113,7 @@ dependencies = [
  "chrono",
  "clap",
  "fritz-harness",
+ "fritz-integrations",
  "fritz-provider",
  "fritz-state",
  "fritzclaw-memory",

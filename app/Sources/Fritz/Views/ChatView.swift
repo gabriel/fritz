@@ -14,6 +14,7 @@ struct ChatView: View {
     let isArchived: Bool
     let browserTabs: BrowserTabs
     let calendar: CalendarAccess
+    let integrations: DesktopIntegrations
     let openPastChat: (UUID) -> Void
     @State private var calendarLink: CalendarLink?
 
@@ -73,6 +74,9 @@ struct ChatView: View {
 
             VStack(alignment: .trailing, spacing: 8) {
                 if canCompose {
+                    if let approval = store.integrationApproval {
+                        IntegrationApprovalView(approval: approval) { store.resolveIntegration(approval.id, approved: $0) }
+                    }
                     composer.disabled(!store.isReady)
                 } else {
                     Label(isArchived ? "Archived chat. Restore it in Settings to continue chatting."
@@ -174,7 +178,7 @@ struct ChatView: View {
             send: {
                 guard !isPreparingModel, store.canSend else { return }
                 if let model = store.selectedModel { providers.record(model) }
-                store.send(resolveMentions: browserTabs.chatScope)
+                store.send(resolveMentions: browserTabs.chatScope, calendar: calendar, integrations: integrations)
             },
             stop: store.stopByUser
         )

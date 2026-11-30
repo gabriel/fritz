@@ -12,6 +12,7 @@ import SwiftUI
     let localModels: LocalModelRuntimeStore
     let settings: AppSettings
     let calendar: CalendarAccess
+    let integrations: DesktopIntegrations
     var settingsTab: FritzSettingsTab {
         FritzSettingsTab(rawValue: settings.selectedTab) ?? .general
     }
@@ -27,6 +28,7 @@ import SwiftUI
         providers = ProviderStore(agent: agent, database: workspace.database, modelCatalog: workspace.modelCatalog)
         settings = workspace.appSettings
         calendar = CalendarAccess(database: workspace.database)
+        integrations = DesktopIntegrations(database: workspace.database, agent: agent)
         localModels = LocalModelRuntimeStore(agent: agent, modelSlot: modelSlot)
     }
     func newThread() {
@@ -43,6 +45,10 @@ import SwiftUI
 
 @MainActor final class FritzAppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
+        let state = FritzState.shared
+        let agent = state.agent
+        agent.start()
+        state.integrations.start(agent: agent)
         // Use the original silhouette where AppKit lets the running app set its own icon.
         if #available(macOS 26.0, *),
            let iconURL = Bundle.main.url(forResource: "FritzRaven", withExtension: "icns"),
@@ -102,6 +108,7 @@ import SwiftUI
         case .shuttingDown: return .terminateCancel
         case .idle: termination = .shuttingDown
         }
+        FritzState.shared.integrations.stop()
         NotificationCenter.default.post(name: .closeFritzBrowser, object: nil)
         Task {
             await FritzState.shared.workspace.shutdown()
@@ -155,6 +162,7 @@ struct FritzApp: App {
         Window("Fritz", id: "main") {
             FritzWorkspaceView(state: state)
                 .task {
+                    // The first SwiftUI task can run before the app delegate's launch callback.
                     state.agent.start()
                     state.localModels.startService()
                     await state.providers.refresh()
@@ -304,7 +312,7 @@ private struct FritzWorkspaceView: View {
                                             isProjectFolderAvailable: state.workspace.isAvailable(project),
                                             isArchived: thread.isArchived,
                                             browserTabs: browserTabs,
-                                            calendar: state.calendar,
+                                            calendar: state.calendar, integrations: state.integrations,
                                             openPastChat: { source in
                                                 Task { await state.workspace.openPastChat(source, from: thread.id) }
                                             })

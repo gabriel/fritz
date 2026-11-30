@@ -348,9 +348,13 @@ async fn resolve_host_tool(
             .await
             .context("The decision tool timed out.")?
         } else {
+            let timeout = event["name"]
+                .as_str()
+                .and_then(harness::desktop_tool_timeout)
+                .unwrap_or(Duration::from_secs(10));
             relay
                 .context("No host tools are available.")?
-                .request(event, Duration::from_secs(10), emit)
+                .request(event, timeout, emit)
                 .await
         }
     }

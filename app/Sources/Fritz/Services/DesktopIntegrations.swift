@@ -1,0 +1,230 @@
+import Foundation
+import Fritz
+import Observation
+
+struct IntegrationApproval: Identifiable {
+    let id = UUID()
+    let title: String
+    let destination: String
+    let content: String
+    let action: String
+}
+
+@MainActor @Observable final class DesktopIntegrations {
+    enum Access: String, Codable, CaseIterable, Identifiable {
+        case contacts = "Contacts"
+        case reminders = "Reminders"
+        case mail = "Mail"
+
+        var id: String { rawValue }
+    }
+
+    enum Tool: String, CaseIterable {
+        case sendMessage = "channel_send"
+        case contacts = "find_contacts"
+        case reminders = "list_reminders"
+        case createReminder = "create_reminder"
+        case searchMail = "search_mail"
+        case draftMail = "draft_mail"
+    }
+
+    enum Channel: String, CaseIterable {
+        case whatsapp
+        case telegram
+
+        var title: String { self == .whatsapp ? "WhatsApp" : "Telegram" }
+    }
+
+    struct Scope {
+        let tools: Set<Tool>
+        let destinations: [Channel: ChannelDestination]
+        let revisions: [Access: UUID]
+    }
+
+    let telegram = TelegramChannel()
+    private let whatsapp: WhatsAppChannel
+    private let personalData = MacPersonalData()
+    private let database: AppDatabase
+    private var access: Set<Access> = []
+    private var revisions: [Access: UUID] = [:]
+    private(set) var error: String?
+
+    init(database: AppDatabase, agent: AgentClient) {
+        self.database = database
+        whatsapp = WhatsAppChannel(agent: agent)
+        do {
+            access = try database.setting("desktopIntegrationAccess") ?? []
+            revisions = Dictionary(uniqueKeysWithValues: Access.allCases.map { ($0, UUID()) })
+        } catch { self.error = "Could not load integration settings." }
+    }
+
+    func start(agent: AgentClient) {
+        let reply: ChannelReply = { text in
+            struct Reply: Decodable { let text: String }
+            switch text {
+            case "", "help": return "Send /fritz followed by a message. Send /fritz cancel to cancel pending work."
+            case "cancel": return "Cancelled pending requests."
+            default:
+                let reply = try await agent.request("channel.chat", params: ["text": text], as: Reply.self)
+                return reply.text
+            }
+        }
+        whatsapp.start(reply: reply)
+        telegram.start(reply: reply)
+    }
+
+    func stop() {
+        telegram.stop()
+        whatsapp.stop()
+    }
+
+    func isEnabled(_ permission: Access) -> Bool { access.contains(permission) }
+
+    func set(_ permission: Access, enabled: Bool) async {
+        do {
+            if enabled {
+                switch permission {
+                case .contacts:
+                    guard try await personalData.requestContacts() else {
+                        throw AgentFailure(message: "Allow Fritz in System Settings → Privacy & Security → Contacts.")
+                    }
+                case .reminders:
+                    guard try await personalData.requestReminders() else {
+                        throw AgentFailure(message: "Allow Fritz in System Settings → Privacy & Security → Reminders.")
+                    }
+                case .mail: break
+                }
+            }
+            try Task.checkCancellation()
+            var updated = access
+            if enabled { updated.insert(permission) } else { updated.remove(permission) }
+            try database.set(updated, for: "desktopIntegrationAccess")
+            access = updated
+            revisions[permission] = UUID()
+            error = nil
+        } catch is CancellationError {} catch { self.error = error.localizedDescription }
+    }
+
+    func scope() async -> Scope {
+        var tools: Set<Tool> = []
+        var destinations: [Channel: ChannelDestination] = [:]
+        for channel in Channel.allCases {
+            if let destination = try? await service(for: channel).destination() {
+                destinations[channel] = destination
+            }
+        }
+        if !destinations.isEmpty { tools.insert(.sendMessage) }
+        if access.contains(.contacts), MacPersonalData.contactsAllowed { tools.insert(.contacts) }
+        if access.contains(.reminders), MacPersonalData.remindersAllowed { tools.formUnion([.reminders, .createReminder]) }
+        if access.contains(.mail) { tools.formUnion([.searchMail, .draftMail]) }
+        return Scope(tools: tools, destinations: destinations, revisions: revisions)
+    }
+
+    func execute(_ tool: Tool, details: String?, scope: Scope,
+                 approve: @MainActor (IntegrationApproval) async -> Bool) async -> [String: Any] {
+        guard scope.tools.contains(tool), let details, details.utf8.count <= 30_000,
+              let args = try? JSONDecoder().decode([String: String].self, from: Data(details.utf8)) else {
+            return ["error": "This integration or its arguments are unavailable for this turn."]
+        }
+        do {
+            switch tool {
+            case .sendMessage:
+                let text = try required(args, "text", limit: 4096)
+                guard let name = args["channel"], let channel = Channel(rawValue: name),
+                      let destination = scope.destinations[channel] else {
+                    throw AgentFailure(message: "Choose a connected messaging channel.")
+                }
+                let service = service(for: channel)
+                guard try await service.destination() == destination else {
+                    throw AgentFailure(message: "The messaging destination changed. Try again in a new turn.")
+                }
+                guard await approve(.init(title: "Send Message?", destination: "\(channel.title) · \(destination.name)", content: text, action: "Send")) else {
+                    return ["error": "The message was not approved. Do not retry."]
+                }
+                try Task.checkCancellation()
+                try await service.send(text, to: destination)
+                return ["sent": true]
+            case .contacts:
+                try require(.contacts, scope: scope)
+                let contacts = try await personalData.findContacts(required(args, "name", limit: 120))
+                try require(.contacts, scope: scope)
+                return ["contacts": contacts.map { ["name": $0.name, "emails": $0.emails] }]
+            case .reminders:
+                try require(.reminders, scope: scope)
+                let date = try optional(args, "dueBy", limit: 10).map(MacPersonalData.localDate)
+                let end = date.flatMap { Calendar.current.date(byAdding: .day, value: 1, to: $0) }
+                let items = try await personalData.listReminders(list: optional(args, "list", limit: 120), dueBy: end)
+                try require(.reminders, scope: scope)
+                return ["reminders": items.map { item in
+                    var fields = ["title": item.title, "list": item.list]
+                    fields["dueDate"] = item.dueDate
+                    return fields
+                }]
+            case .createReminder:
+                try require(.reminders, scope: scope)
+                let title = try required(args, "title", limit: 240)
+                let dateText = try optional(args, "dueDate", limit: 10)
+                let date = try dateText.map(MacPersonalData.localDate)
+                let list = try await personalData.reminderList(optional(args, "list", limit: 120))
+                let preview = [title, dateText.map { "Due \($0)" }].compactMap { $0 }.joined(separator: "\n")
+                guard await approve(.init(title: "Create Reminder?", destination: list.title, content: preview, action: "Create")) else {
+                    return ["error": "The reminder was not approved. Do not retry."]
+                }
+                try require(.reminders, scope: scope)
+                try await personalData.createReminder(title: title, list: list, dueDate: date)
+                return ["created": true]
+            case .searchMail:
+                try require(.mail, scope: scope)
+                let messages = try await AppleMail.search(required(args, "query", limit: 120))
+                try require(.mail, scope: scope)
+                return ["messages": messages.map { ["from": $0.sender, "subject": $0.subject, "date": $0.date, "excerpt": $0.excerpt] }]
+            case .draftMail:
+                try require(.mail, scope: scope)
+                let to = try required(args, "to", limit: 254)
+                guard to.wholeMatch(of: /[A-Za-z0-9.!#$%&'*+=?^_`{|}~-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/) != nil else {
+                    throw AgentFailure(message: "Supply one email address.")
+                }
+                let subject = try required(args, "subject", limit: 200)
+                let body = try required(args, "body", limit: 4000)
+                guard await approve(.init(title: "Open Mail Draft?", destination: to,
+                                          content: "\(subject)\n\n\(body)", action: "Open Draft")) else {
+                    return ["error": "The draft was not approved. Do not retry."]
+                }
+                try require(.mail, scope: scope)
+                try await AppleMail.openDraft(to: to, subject: subject, body: body)
+                return ["opened": true]
+            }
+        } catch is CancellationError {
+            return ["error": "The action was cancelled."]
+        } catch {
+            return ["error": error.localizedDescription]
+        }
+    }
+
+    private func service(for channel: Channel) -> any MessagingChannel {
+        switch channel {
+        case .whatsapp: whatsapp
+        case .telegram: telegram
+        }
+    }
+
+    private func require(_ permission: Access, scope: Scope) throws {
+        try Task.checkCancellation()
+        guard access.contains(permission), revisions[permission] == scope.revisions[permission] else {
+            throw AgentFailure(message: "Integration access changed. Start a new turn.")
+        }
+    }
+
+    private func required(_ args: [String: String], _ key: String, limit: Int) throws -> String {
+        guard let value = args[key], !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              value.unicodeScalars.count <= limit else {
+            throw AgentFailure(message: "Supply a valid \(key) of at most \(limit) characters.")
+        }
+        return value
+    }
+
+    private func optional(_ args: [String: String], _ key: String, limit: Int) throws -> String? {
+        guard args[key] != nil else { return nil }
+        return try required(args, key, limit: limit)
+    }
+}

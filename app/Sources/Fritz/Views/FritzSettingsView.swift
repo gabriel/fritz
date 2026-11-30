@@ -9,6 +9,9 @@ enum FritzSettingsTab: String, CaseIterable, Identifiable {
     case decision
     case memory
     case calendar
+    case whatsapp
+    case telegram
+    case integrations
     case tools
     case service
     case archivedChats
@@ -22,6 +25,9 @@ enum FritzSettingsTab: String, CaseIterable, Identifiable {
         case .decision: "Decision"
         case .memory: "Memory"
         case .calendar: "Calendar"
+        case .whatsapp: "WhatsApp"
+        case .telegram: "Telegram"
+        case .integrations: "Connected Apps"
         case .tools: "Tools"
         case .service: "Service"
         case .archivedChats: "Archived Chats"
@@ -35,6 +41,9 @@ enum FritzSettingsTab: String, CaseIterable, Identifiable {
         case .decision: "checkmark.circle"
         case .memory: "text.book.closed"
         case .calendar: "calendar"
+        case .whatsapp: "phone.bubble"
+        case .telegram: "paperplane"
+        case .integrations: "app.connected.to.app.below.fill"
         case .tools: "wrench.and.screwdriver"
         case .service: "gearshape.2"
         case .archivedChats: "archivebox"
@@ -73,6 +82,17 @@ struct FritzSettingsView: View {
                         FritzMemorySettingsView(agent: state.agent)
                     case .calendar:
                         CalendarSettingsView(calendar: state.calendar)
+                    case .whatsapp:
+                        WhatsAppSettingsView(
+                            client: IntegrationClient(transport: state.agent), appName: "Fritz",
+                            capabilities: "Send /fritz followed by a message from the linked account. While Fritz is open, your default API-based chat model answers in the selected group.",
+                            contentBackground: FritzWindowStyle.contentBackground,
+                            testNotification: "This is a test notification from Fritz."
+                        )
+                    case .telegram:
+                        TelegramSettingsView(channel: state.integrations.telegram)
+                    case .integrations:
+                        PersonalIntegrationsSettingsView(integrations: state.integrations)
                     case .tools:
                         FritzToolsSettingsView(agent: state.agent)
                     case .service:
@@ -550,6 +570,7 @@ private struct FritzToolsSettingsView: View {
         let project: [Tool]
         let browser: [Tool]
         let decision: [Tool]
+        let integrations: [Tool]
     }
 
     let agent: AgentClient
@@ -561,6 +582,7 @@ private struct FritzToolsSettingsView: View {
             if let catalog {
                 Form {
                     toolSection("Decision", tools: catalog.decision, availability: "Available to tool-capable chat models when a decision model is installed or configured.")
+                    toolSection("Integrations", tools: catalog.integrations, availability: "Available in desktop chats when the corresponding app or channel is connected in Settings.")
                     toolSection("Project", tools: catalog.project, availability: "Available in chats with an attached project folder.")
                     toolSection("Browser", tools: catalog.browser, availability: "Available when the sent message references an open tab with @.")
                 }

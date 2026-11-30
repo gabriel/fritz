@@ -64,8 +64,11 @@ public struct IntegrationClient: Sendable {
       path: "whatsapp/remote/reply", method: "POST",
       body: json(["id": id, "epoch": epoch, "text": text]))
   }
-  public func sendWhatsApp(text: String) async throws {
+  public func sendWhatsApp(text: String, expectedDestinationID: String? = nil, expectedEpoch: String? = nil) async throws {
+    var payload = ["text": text]
+    payload["expectedDestinationId"] = expectedDestinationID
+    payload["expectedEpoch"] = expectedEpoch
     _ = try await transport.integrationRequest(
-      path: "whatsapp/send", method: "POST", body: json(["text": text]))
+      path: "whatsapp/send", method: "POST", body: json(payload))
   }
 }

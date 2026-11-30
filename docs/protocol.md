@@ -26,6 +26,8 @@ The app launches the bundled `fritz --agent`. Each stdin line is a JSON request 
 | `decisions.models` | None | Available decision models as `{models:[{id,name,modelId}],installGuidance}` ordered by installed local size, then configured remote provider order |
 | `decisions.startLocal` | `modelId` | Start one local decision model, emit `decision_ready` with `processId` after loading, and keep this request active until cancelled or the worker exits |
 | `decisions.evaluate` | `connectionId` and `request` (`state`, `model`, `questions`); or explicit `backend`, `apiKey`, and `request` for host integrations | One typed decision result from the separate harness |
+| `whatsapp.request` | `method`, relative WhatsApp `path`, optional JSON `body` | [WhatsApp operation result](integrations.md#local-control-contract) |
+| `channel.chat` | `text` from an authorized channel message | `{text}` from one bounded standalone turn with the default API-based chat model |
 | `cancel` | `requestId` | Cancels request and returns empty result |
 
 The Mac app starts local chat on Send or manual startup. After the `chat.startLocal` activity
@@ -367,6 +369,17 @@ to rank passages in a temporary in-memory index. A successful
 in `matches`. Scope comes from the initiating app chat and is evaluated
 when the tool runs. The app saves the activity for inspection and omits raw
 search exchanges from later model requests.
+
+### Desktop integration tools
+
+The macOS app passes `desktopTools` with the permitted tool names for this turn.
+The harness exposes only the supplied names and relays calls over the same
+private host pipe as Calendar. The app supplies `desktopChannels` to limit the
+`channel_send` tool to the connected destinations for this turn. The app validates the current account or
+permission again when it handles a call. Sending a message, creating a reminder,
+and opening a mail draft wait for approval in the desktop chat. Integration
+tool activity omits the arguments and returned data. Channel chat requests
+consume only the `text` parameter and do not advertise desktop tools.
 
 ### Calendar
 

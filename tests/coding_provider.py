@@ -125,6 +125,19 @@ class CodingProvider(Provider):
                 event, = json.loads(results[-1]["content"])["events"]
                 assert event["title"] == "Fritz Calendar Verification"
                 assert event["sourceURL"].startswith("fritz://calendar-event/")
+        elif model == "integration-tools":
+            assert kind == "compatible"
+            advertised = {tool["function"]["name"] for tool in payload.get("tools", [])}
+            assert advertised == {"read_calendar_events", "channel_send"}, advertised
+            send_tool = next(tool["function"] for tool in payload["tools"] if tool["function"]["name"] == "channel_send")
+            assert send_tool["parameters"]["properties"]["channel"]["enum"] == ["whatsapp"]
+            if n == 0:
+                call = ("read_calendar_events", {"startDate": "2027-01-12", "endDate": "2027-01-13"})
+            elif n == 1:
+                event, = json.loads(results[-1]["content"])["events"]
+                call = ("channel_send", {"channel": "whatsapp", "text": f'Tomorrow: {event["title"]}'})
+            elif n == 2:
+                assert "not approved" in json.loads(results[-1]["content"])["error"]
         elif "loop-test" in model:
             call = ("list_files", {"path": "."})
         elif "invalid-tool" in model:

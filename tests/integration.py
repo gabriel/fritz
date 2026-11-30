@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import queue
 import subprocess
+import sys
 import tempfile
 import threading
 import uuid
@@ -496,6 +497,27 @@ def main():
         health = send("health")
         event = receive()
         assert event["id"] == health and event["result"]["name"] == "fritz"
+        if sys.platform == "darwin":
+            status_id = send("whatsapp.request", {"method": "GET", "path": "whatsapp"})
+            status = receive()
+            assert status["id"] == status_id and status["type"] == "result", status
+            whatsapp = status["result"]["connection"]
+            assert whatsapp["phase"] == "disconnected" and not whatsapp["remote_enabled"], status
+            reply_id = send("channel.chat", {
+                "text": "WhatsApp fixture", "model": "error-test", "projectPath": directory,
+                "includePersonalMemory": True, "includeCalendar": True,
+                "desktopTools": ["channel_send"],
+                "messages": [{"role": "user", "content": "Private history"}],
+            })
+            reply = receive()
+            assert reply["id"] == reply_id and reply["type"] == "result", reply
+            assert "Hello from Fritz" in reply["result"]["text"], reply
+            request = Provider.requests[-1]
+            assert request["model"] == "fritz-test" and not request.get("tools"), request
+            assert request["messages"] == [
+                {"role": "system", "content": "You are Fritz, a helpful assistant."},
+                {"role": "user", "content": "WhatsApp fixture"},
+            ], request
         context_discovery(send, receive, endpoint)
         context_management(send, receive, connection["id"])
         personal_memory(send, receive, connection["id"])

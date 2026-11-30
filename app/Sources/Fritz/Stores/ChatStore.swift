@@ -113,6 +113,7 @@ private struct CompactionReceipt: Decodable {
     var startupActivity: ChatTurnActivity? { isStartingTurn ? activity : nil }
     private var lastContextUsage: ChatContextUsage?
     private(set) var activeTools: [ChatToolActivity] = []
+    private(set) var integrationApproval: IntegrationApproval?
     let projectPath: String?
     private let instructions: String?
     let agent: AgentClient
@@ -244,7 +245,7 @@ private struct CompactionReceipt: Decodable {
     }
 
     func send(resolveMentions: ((ChatMentionDraft) -> BrowserToolScope)? = nil, recallPastChats: Bool = false,
-              calendar: CalendarAccess? = nil) {
+              calendar: CalendarAccess? = nil, integrations: DesktopIntegrations? = nil) {
         let calendarScope = calendar?.scope()
         guard canSend, let model = selectedModel, let connectionID = model.connectionID else { return }
         error = nil
@@ -333,6 +334,13 @@ private struct CompactionReceipt: Decodable {
                         try run.beginTurn(turn)
                         params["localSessionId"] = run.id.uuidString
                     }
+                    let integrationScope = await integrations?.scope()
+                    try Task.checkCancellation()
+                    guard !stopRequested else { throw CancellationError() }
+                    if let integrationScope, !integrationScope.tools.isEmpty {
+                        params["desktopTools"] = integrationScope.tools.map(\.rawValue).sorted()
+                        params["desktopChannels"] = integrationScope.destinations.keys.map(\.rawValue).sorted()
+                    }
                     var usedCalendar = false
                     for try await data in agent.stream(method: "chat", params: params, id: turn.uuidString) {
                         if stopRequested { break }
@@ -350,6 +358,11 @@ private struct CompactionReceipt: Decodable {
                                         usedCalendar = result["events"] != nil
                                     } else {
                                         result = ["error": "Calendar is disabled for this message."]
+                                    }
+                                } else if let name = event.name, let tool = DesktopIntegrations.Tool(rawValue: name),
+                                          let integrations, let integrationScope {
+                                    result = await integrations.execute(tool, details: event.details, scope: integrationScope) {
+                                        await self.approveIntegration($0)
                                     }
                                 } else {
                                     result = await browserScope?.execute(event)
@@ -445,6 +458,31 @@ private struct CompactionReceipt: Decodable {
 
     @ObservationIgnored private var hostToolTask: Task<Void, Error>?
 
+    @ObservationIgnored private var approvalContinuation: CheckedContinuation<Bool, Never>?
+    @ObservationIgnored private var approvalTimeout: Task<Void, Never>?
+
+    private func approveIntegration(_ approval: IntegrationApproval) async -> Bool {
+        guard !Task.isCancelled, !stopRequested, approvalContinuation == nil else { return false }
+        return await withCheckedContinuation { continuation in
+            approvalContinuation = continuation
+            integrationApproval = approval
+            approvalTimeout = Task { [weak self] in
+                do { try await Task.sleep(for: .seconds(45)) } catch { return }
+                self?.resolveIntegration(approval.id, approved: false)
+            }
+        }
+    }
+
+    func resolveIntegration(_ id: UUID, approved: Bool) {
+        guard integrationApproval?.id == id else { return }
+        integrationApproval = nil
+        approvalTimeout?.cancel()
+        approvalTimeout = nil
+        let continuation = approvalContinuation
+        approvalContinuation = nil
+        continuation?.resume(returning: approved && !stopRequested)
+    }
+
     func stopByUser() { stop(reason: .user) }
     func stop() { stop(reason: .automatic) }
 
@@ -452,6 +490,7 @@ private struct CompactionReceipt: Decodable {
         guard let requestID, stopReason == nil else { return }
         stopReason = reason
         hostToolTask?.cancel()
+        if let approval = integrationApproval { resolveIntegration(approval.id, approved: false) }
         responseModel?.cancelWait(requestID)
         agent.cancel(requestID.uuidString)
     }
