@@ -503,9 +503,10 @@ def main():
             assert status["id"] == status_id and status["type"] == "result", status
             whatsapp = status["result"]["connection"]
             assert whatsapp["phase"] == "disconnected" and not whatsapp["remote_enabled"], status
-            reply_id = send("whatsapp.chat", {
+            reply_id = send("channel.chat", {
                 "text": "WhatsApp fixture", "model": "error-test", "projectPath": directory,
                 "includePersonalMemory": True, "includeCalendar": True,
+                "desktopTools": ["channel_send"],
                 "messages": [{"role": "user", "content": "Private history"}],
             })
             reply = receive()

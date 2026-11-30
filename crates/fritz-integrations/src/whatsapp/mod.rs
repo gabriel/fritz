@@ -233,8 +233,11 @@ fn request_result(owner: &WhatsAppService, request: &AgentHttpRequest) -> Result
 }
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase")]
 struct SendRequest {
     text: String,
+    expected_destination_id: Option<String>,
+    expected_epoch: Option<String>,
 }
 
 fn prepare_send(status: &Status, body: &[u8]) -> Result<(whatsapp_rust::Jid, String), Error> {
@@ -268,6 +271,19 @@ fn prepare_send(status: &Status, body: &[u8]) -> Result<(whatsapp_rust::Jid, Str
         .destination
         .as_ref()
         .ok_or_else(|| Error::usage("Choose a notification group in Settings → WhatsApp."))?;
+    if request
+        .expected_destination_id
+        .as_ref()
+        .is_some_and(|id| id != &destination.id)
+        || request
+            .expected_epoch
+            .as_ref()
+            .is_some_and(|epoch| epoch != &status.remote_epoch)
+    {
+        return Err(Error::usage(
+            "The WhatsApp connection or destination changed. Review the message again.",
+        ));
+    }
     let jid: whatsapp_rust::Jid = destination.id.parse().map_err(|_| {
         Error::usage("The saved WhatsApp group is invalid. Choose it again in Settings → WhatsApp.")
     })?;
@@ -664,6 +680,18 @@ mod tests {
         assert!(prepare_send(&status, &limit).is_ok());
         let over_limit = serde_json::to_vec(&json!({"text": "é".repeat(4097)})).unwrap();
         assert!(prepare_send(&status, &over_limit).is_err());
+        let approved = serde_json::to_vec(&json!({
+            "text": "Final response",
+            "expectedDestinationId": "123456@g.us",
+            "expectedEpoch": status.remote_epoch,
+        }))
+        .unwrap();
+        assert!(prepare_send(&status, &approved).is_ok());
+        status.destination.as_mut().unwrap().id = "654321@g.us".into();
+        assert!(prepare_send(&status, &approved).is_err());
+        status.destination.as_mut().unwrap().id = "123456@g.us".into();
+        remote::invalidate(&mut status);
+        assert!(prepare_send(&status, &approved).is_err());
         let body = br#"{"text":"Final response"}"#;
         status.enabled = false;
         assert!(prepare_send(&status, body).is_err());

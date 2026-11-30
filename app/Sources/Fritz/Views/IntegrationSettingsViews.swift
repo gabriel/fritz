@@ -1,0 +1,123 @@
+import SwiftUI
+
+struct IntegrationApprovalView: View {
+    let approval: IntegrationApproval
+    let resolve: (Bool) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(approval.title).font(.headline).accessibilityAddTraits(.isHeader)
+            Text(approval.destination).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
+            ViewThatFits(in: .vertical) {
+                Text(approval.content).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+                ScrollView { Text(approval.content).textSelection(.enabled) }.frame(height: 128)
+            }
+            .frame(maxHeight: 128, alignment: .topLeading)
+            HStack {
+                Spacer()
+                Button("Decline") { resolve(false) }
+                Button(approval.action) { resolve(true) }.buttonStyle(.borderedProminent)
+            }
+        }
+        .padding(12)
+        .background(ChatVisualStyle.pageBackground, in: RoundedRectangle(cornerRadius: ChatVisualStyle.composerCornerRadius))
+        .overlay(RoundedRectangle(cornerRadius: ChatVisualStyle.composerCornerRadius).strokeBorder(.quaternary))
+    }
+}
+
+struct PersonalIntegrationsSettingsView: View {
+    let integrations: DesktopIntegrations
+    @State private var operation: Task<Void, Never>?
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach(DesktopIntegrations.Access.allCases) { access in
+                    Toggle(access.rawValue, isOn: Binding(
+                        get: { integrations.isEnabled(access) },
+                        set: { enabled in
+                            operation = Task {
+                                await integrations.set(access, enabled: enabled)
+                                operation = nil
+                            }
+                        }
+                    ))
+                    .disabled(operation != nil)
+                }
+            } header: {
+                Text("Connected Apps").accessibilityAddTraits(.isHeader)
+            } footer: {
+                Text("Allow Fritz chats to look up contacts, read reminders, or search Apple Mail. Fritz asks before creating a reminder or opening a mail draft. Results used in a chat are shared with its selected model.")
+                if let error = integrations.error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
+            }
+        }
+        .fritzSettingsFormStyle()
+        .onDisappear { operation?.cancel() }
+    }
+}
+
+struct TelegramSettingsView: View {
+    let channel: TelegramChannel
+    @State private var token = ""
+    @State private var feedback: String?
+    @State private var operation: Task<Void, Never>?
+
+    var body: some View {
+        Form {
+            Section {
+                if let name = channel.connectedName {
+                    LabeledContent("Destination", value: name)
+                    Toggle("Remote control", isOn: Binding(
+                        get: { channel.remoteEnabled },
+                        set: { enabled in perform { try channel.setRemoteEnabled(enabled) } }
+                    ))
+                    Button("Send Test Notification") {
+                        perform {
+                            guard let destination = try await channel.destination() else { return }
+                            try await channel.send("This is a test notification from Fritz.", to: destination)
+                            feedback = "Test notification sent."
+                        }
+                    }
+                    Button("Disconnect Telegram", role: .destructive) { perform { try channel.disconnect() } }
+                } else if let command = channel.pairingCommand, let bot = channel.pairingBot {
+                    LabeledContent("Bot", value: "@\(bot)")
+                    LabeledContent("Pairing Command") { Text(command).textSelection(.enabled) }
+                    Button("Cancel Pairing") { operation?.cancel() }
+                } else {
+                    SecureField("Bot Token", text: $token).disabled(operation != nil)
+                    Button("Connect Telegram") {
+                        let entered = token
+                        token = ""
+                        perform { try await channel.connect(token: entered) }
+                    }
+                    .disabled(token.isEmpty || operation != nil)
+                }
+            } header: {
+                Text("Telegram").accessibilityAddTraits(.isHeader)
+            } footer: {
+                if channel.connected {
+                    Text("Send /fritz followed by a message in the selected private chat. Fritz uses your default API-based model while the app is open.")
+                } else if channel.pairingCommand != nil {
+                    Text("Send the pairing command in a private Telegram chat with the bot.")
+                } else {
+                    Text("Enter a bot token from @BotFather to connect a dedicated Telegram bot.")
+                }
+                if let feedback { Text(feedback).textSelection(.enabled) }
+                if let error = channel.error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
+            }
+        }
+        .fritzSettingsFormStyle()
+        .onDisappear { operation?.cancel(); token = "" }
+    }
+
+    private func perform(_ action: @escaping @MainActor () async throws -> Void) {
+        guard operation == nil else { return }
+        feedback = nil
+        operation = Task {
+            defer { operation = nil }
+            do { try await action() }
+            catch is CancellationError {}
+            catch { if !Task.isCancelled { feedback = error.localizedDescription } }
+        }
+    }
+}

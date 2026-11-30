@@ -52,6 +52,7 @@ pub fn catalog() -> Value {
             "description": crate::decision_client::TOOL_DESCRIPTION,
         })]),
         "browser": entries(crate::harness::browser_tool_definitions()),
+        "integrations": crate::harness::desktop_tool_catalog(),
     })
 }
 
