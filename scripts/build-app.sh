@@ -181,7 +181,7 @@ codesign --force --deep "${sign_options[@]}" "$sparkle"
 codesign --force "${sign_options[@]}" --identifier dev.fritz.agent \
   --requirements '=designated => identifier "dev.fritz.agent"' "$app_bundle/Contents/Resources/fritz"
 codesign --force "${sign_options[@]}" --identifier "$bundle_id" \
-  "$app_bundle"
+  --entitlements app/Resources/Fritz.entitlements "$app_bundle"
 codesign --verify --deep --strict "$app_bundle"
 if [[ "${FRITZ_DISTRIBUTION:-0}" != 1 ]]; then
   python3 scripts/app-build-reuse.py record "$app_bundle" "${reuse_settings[@]}"

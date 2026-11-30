@@ -115,6 +115,131 @@ pub(super) fn register_decision(
     );
 }
 
+type DesktopTool = (
+    &'static str,
+    &'static str,
+    &'static [(&'static str, u32)],
+    &'static [&'static str],
+    u64,
+);
+
+const DESKTOP_TOOLS: &[DesktopTool] = &[
+    (
+        "channel_send",
+        "Propose sending text to the configured destination on a messaging channel. The user reviews the exact text and destination before sending.",
+        &[("text", 4096)],
+        &["channel", "text"],
+        110,
+    ),
+    (
+        "find_contacts",
+        "Find names and email addresses in Apple Contacts by name.",
+        &[("name", 120)],
+        &["name"],
+        25,
+    ),
+    (
+        "list_reminders",
+        "List incomplete Apple Reminders. Optionally filter by list title or by a due date (inclusive, local YYYY-MM-DD).",
+        &[("list", 120), ("dueBy", 10)],
+        &[],
+        25,
+    ),
+    (
+        "create_reminder",
+        "Propose creating an Apple Reminder. An omitted list uses the default list. An optional due date is local YYYY-MM-DD.",
+        &[("title", 240), ("list", 120), ("dueDate", 10)],
+        &["title"],
+        75,
+    ),
+    (
+        "search_mail",
+        "Search recent Apple Mail inbox messages by sender or subject. Returns sender, subject, date and a short excerpt.",
+        &[("query", 120)],
+        &["query"],
+        40,
+    ),
+    (
+        "draft_mail",
+        "Propose opening an unsent draft in Apple Mail with a recipient, subject, and body.",
+        &[("to", 254), ("subject", 200), ("body", 4000)],
+        &["to", "subject", "body"],
+        95,
+    ),
+];
+
+pub(crate) fn desktop_tool_catalog() -> Vec<Value> {
+    std::iter::once(json!({
+        "name": "read_calendar_events",
+        "description": "Read events from the calendars selected in Fritz Settings.",
+    }))
+    .chain(
+        DESKTOP_TOOLS
+            .iter()
+            .map(|(name, description, ..)| json!({"name": name, "description": description})),
+    )
+    .collect()
+}
+
+pub(crate) fn desktop_tool_timeout(name: &str) -> Option<Duration> {
+    DESKTOP_TOOLS
+        .iter()
+        .find(|tool| tool.0 == name)
+        .map(|tool| Duration::from_secs(tool.4))
+}
+
+pub(super) fn register_desktop_tools(
+    registry: &mut fritz_harness::tools::ToolSet,
+    relay: &std::sync::Arc<ToolRelay>,
+    emit: fn(Value),
+    requested: &[String],
+    channels: &[String],
+) -> Result<()> {
+    ensure!(
+        requested.len() <= DESKTOP_TOOLS.len(),
+        "Too many desktop tools."
+    );
+    for name in requested {
+        ensure!(
+            desktop_tool_timeout(name).is_some(),
+            "Unknown desktop tool."
+        );
+    }
+    ensure!(
+        channels.len() <= 2
+            && channels
+                .iter()
+                .all(|name| matches!(name.as_str(), "whatsapp" | "telegram")),
+        "Unknown messaging channel."
+    );
+    for &(name, description, fields, required, _) in DESKTOP_TOOLS {
+        if requested.iter().any(|requested| requested == name) {
+            let mut properties: serde_json::Map<String, Value> = fields
+                .iter()
+                .map(|(field, limit)| {
+                    (
+                        (*field).to_owned(),
+                        json!({"type":"string","minLength":1,"maxLength":limit}),
+                    )
+                })
+                .collect();
+            if name == "channel_send" {
+                ensure!(!channels.is_empty(), "No messaging channel is available.");
+                properties.insert("channel".into(), json!({"type":"string","enum":channels}));
+            }
+            register_app_tool(
+                registry,
+                relay,
+                emit,
+                name,
+                description,
+                json!({"type":"object","properties":properties,"required":required,"additionalProperties":false}),
+            );
+        }
+    }
+    Ok(())
+}
+
 fn register_app_tool(
     registry: &mut fritz_harness::tools::ToolSet,
     relay: &std::sync::Arc<ToolRelay>,
@@ -130,7 +255,9 @@ fn register_app_tool(
     let timeout = if name == crate::decision_client::TOOL_NAME {
         crate::decision_client::TOOL_RELAY_TIMEOUT
     } else {
-        Duration::from_secs(15)
+        desktop_tool_timeout(name).map_or(Duration::from_secs(15), |timeout| {
+            timeout + Duration::from_secs(5)
+        })
     };
     registry.add_dynamic_tool(DynamicTool::new(
         ToolName::new(name).expect("Fritz tool names are nonempty"),

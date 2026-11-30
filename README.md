@@ -204,8 +204,9 @@ messages may still contain information discussed before the edit or deletion.
 
 ## Calendar on Mac
 
-Use **Settings → Calendar** to manage the calendars Fritz can read when
-opening event source links from earlier replies. **Disconnect Calendar** disables
+Use **Settings → Calendar** to select calendars that Fritz can read when
+you ask about your schedule in a desktop chat. Replies can link to the events
+they use. **Disconnect Calendar** disables
 those links.
 You can also revoke macOS permission in **System Settings → Privacy & Security
 → Calendars**. macOS requires full events permission for Calendar reads.
@@ -224,6 +225,29 @@ default API-based model configured in Fritz. The selected model receives the
 message and its reply is visible to the group. Chat history, personal memory,
 and app tools are unavailable over WhatsApp. Send `/fritz cancel` to stop
 pending work, or turn off **Remote control** to revoke command access.
+
+## Telegram on Mac
+
+Create a dedicated Telegram bot with BotFather. In **Settings → Telegram**,
+enter the bot token, then send the displayed pairing command in a private chat
+with the bot. Fritz stores the connection in Keychain. Use **Send
+Test Notification** to check delivery. Enable **Remote control** to use
+`/fritz <message>` from that chat while Fritz is open. Use a dedicated bot
+without a webhook or another app polling its updates.
+
+## Connected apps and chat tools on Mac
+
+In desktop chat, ask Fritz to send a message to the WhatsApp group or
+Telegram chat selected in Settings. Review the destination and message in
+the chat before sending. Integrated sends do not require remote control.
+
+Use **Settings → Connected Apps** to enable Apple Contacts, Apple Reminders,
+or Apple Mail. Fritz can find contact names and email addresses, read incomplete
+reminders, and search the last 30 days of the Mail inbox by sender or subject.
+Fritz asks before creating a reminder or opening an unsent draft in Mail.
+Mail search requires macOS Automation permission. The selected model sees
+results used in the current chat. WhatsApp and Telegram remote turns use the
+default API-based model for standalone messages.
 
 ## Browser
 

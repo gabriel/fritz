@@ -12,7 +12,7 @@ import SwiftUI
     let localModels: LocalModelRuntimeStore
     let settings: AppSettings
     let calendar: CalendarAccess
-    let whatsApp: WhatsAppRemoteWorker
+    let integrations: DesktopIntegrations
     var settingsTab: FritzSettingsTab {
         FritzSettingsTab(rawValue: settings.selectedTab) ?? .general
     }
@@ -22,15 +22,13 @@ import SwiftUI
     init() {
         let agent = AgentClient()
         self.agent = agent
-        whatsApp = WhatsAppRemoteWorker(
-            client: IntegrationClient(transport: agent), invalidate: {}, formatReply: { $0 }
-        )
         let modelSlot = LocalModelSlot()
         localChat = LocalChatRuntime(agent: agent, slot: modelSlot)
         workspace = WorkspaceStore(agent: agent, localChat: localChat)
         providers = ProviderStore(agent: agent, database: workspace.database, modelCatalog: workspace.modelCatalog)
         settings = workspace.appSettings
         calendar = CalendarAccess(database: workspace.database)
+        integrations = DesktopIntegrations(database: workspace.database, agent: agent)
         localModels = LocalModelRuntimeStore(agent: agent, modelSlot: modelSlot)
     }
     func newThread() {
@@ -50,16 +48,7 @@ import SwiftUI
         let state = FritzState.shared
         let agent = state.agent
         agent.start()
-        state.whatsApp.start { text in
-            struct Reply: Decodable { let text: String }
-            switch text {
-            case "", "help": return "Send /fritz followed by a message. Send /fritz cancel to cancel pending work."
-            case "cancel": return "Cancelled pending WhatsApp requests."
-            default:
-                let reply = try await agent.request("whatsapp.chat", params: ["text": text], as: Reply.self)
-                return reply.text
-            }
-        }
+        state.integrations.start(agent: agent)
         // Use the original silhouette where AppKit lets the running app set its own icon.
         if #available(macOS 26.0, *),
            let iconURL = Bundle.main.url(forResource: "FritzRaven", withExtension: "icns"),
@@ -119,7 +108,7 @@ import SwiftUI
         case .shuttingDown: return .terminateCancel
         case .idle: termination = .shuttingDown
         }
-        FritzState.shared.whatsApp.stop()
+        FritzState.shared.integrations.stop()
         NotificationCenter.default.post(name: .closeFritzBrowser, object: nil)
         Task {
             await FritzState.shared.workspace.shutdown()
@@ -321,7 +310,7 @@ private struct FritzWorkspaceView: View {
                                             isProjectFolderAvailable: state.workspace.isAvailable(project),
                                             isArchived: thread.isArchived,
                                             browserTabs: browserTabs,
-                                            calendar: state.calendar,
+                                            calendar: state.calendar, integrations: state.integrations,
                                             openPastChat: { source in
                                                 Task { await state.workspace.openPastChat(source, from: thread.id) }
                                             })

@@ -59,7 +59,7 @@ pub async fn chat(params: &Value, sessions: &LocalSessions) -> Result<Value> {
     let connection = config::find(None).context("Choose a default chat provider in Fritz.")?;
     ensure!(
         !connection.provider.is_native() && !connection.model_id.trim().is_empty(),
-        "Choose an API-based default chat model in Fritz to reply from WhatsApp."
+        "Choose an API-based default chat model in Fritz to reply on this channel."
     );
     let request = provider::ChatRequest {
         connection_id: connection.id.to_string(),
@@ -99,8 +99,7 @@ pub async fn chat(params: &Value, sessions: &LocalSessions) -> Result<Value> {
     );
     let (mut reply, remaining) = reply.into_inner().unwrap();
     if remaining == 0 {
-        reply =
-            reply.chars().take(4000).collect::<String>() + "\n[Response shortened for WhatsApp.]";
+        reply = reply.chars().take(4000).collect::<String>() + "\n[Response shortened.]";
     }
     ensure!(
         !reply.trim().is_empty(),

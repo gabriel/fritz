@@ -159,7 +159,7 @@ async fn dispatch(
     #[cfg(target_os = "macos")]
     match request.method.as_str() {
         "whatsapp.request" => return whatsapp::request(params.clone()).await,
-        "whatsapp.chat" => return whatsapp::chat(params, sessions).await,
+        "channel.chat" => return whatsapp::chat(params, sessions).await,
         _ => {}
     }
     let _storage_read = if matches!(
@@ -325,6 +325,9 @@ async fn agent() -> Result<()> {
             let host = (request.method == "chat"
                 && (request.params["recallPastChats"].as_bool() == Some(true)
                     || request.params["includeCalendar"].as_bool() == Some(true)
+                    || request.params["desktopTools"]
+                        .as_array()
+                        .is_some_and(|tools| !tools.is_empty())
                     || request.params["browserTabs"]
                         .as_array()
                         .is_some_and(|tabs| !tabs.is_empty())))

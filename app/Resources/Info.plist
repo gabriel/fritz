@@ -22,11 +22,17 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Fritz searches Apple Mail when you enable Mail and ask about your inbox.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Fritz reads events from the calendars you select to answer messages for which you enable Calendar. Fritz does not modify events.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>Fritz looks up contact names and email addresses when you enable Contacts.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>Fritz reads your reminders when you enable Reminders and creates reminders after you approve them.</string>
 </dict>
 </plist>
