@@ -199,7 +199,7 @@ private struct CompactionReceipt: Decodable {
     }
 
     func select(_ model: ChatModelOption, restoring: Bool = false) {
-        guard !isResponding else { return }
+        guard model.category == .llm, !isResponding else { return }
         let initial = loadedPreferences.modelID == nil && !restoring
         selectedModel = model
         loadedPreferences.connectionID = model.connectionID
@@ -249,6 +249,7 @@ private struct CompactionReceipt: Decodable {
         pendingText = ""
         stopReason = nil
         let harness = appSettings?.harness ?? HarnessSettings()
+        let decisionModel = appSettings?.decisionModel ?? AppSettings.automaticDecisionModel
         let originalDraft = mentionDraft
         let browserScope = resolveMentions?(originalDraft)
         var committedPreferences = preferences
@@ -312,7 +313,7 @@ private struct CompactionReceipt: Decodable {
                     var params: [String: Any] = [
                         "connectionId": connectionID.uuidString, "model": model.modelID,
                         "messages": try JSONSerialization.jsonObject(with: history),
-                        "context": contextParams,
+                        "context": contextParams, "decisionToolModel": decisionModel,
                     ]
                     if let projectPath { params["projectPath"] = projectPath }
                     if let browserScope, !browserScope.tabs.isEmpty { params["browserTabs"] = browserScope.descriptors }

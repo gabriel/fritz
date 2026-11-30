@@ -2,34 +2,57 @@
 
 [Back to README](../README.md)
 
+## Decisions in chat
+
+Chat uses an LLM to reply. When a decision model is installed or a remote
+decision provider is configured with a key, tool-capable chat models can call
+`evaluate_decision` for a probability, a choice among named options, or a score
+over ordered levels.
+
+In **Settings → Decision**, leave **Automatic** selected to use the running
+local decision model first, then the smallest installed local decision model,
+then the first configured remote decision provider. You can also select a specific model. If that model
+becomes unavailable, choose another model or switch back to Automatic. Remote
+decision providers receive the evidence supplied to the tool.
+
+Download a decision model from **Local Models** or add a decision provider in
+**Remote Models**. Both windows can filter by model type. Decision models are
+available to the decision tool after setup.
+
+To keep local weights loaded, open the installed decision model in **Local
+Models** and click **Start**. A local chat model and one local decision model can
+run side by side. Stop the decision model before starting another one. A
+different explicit remote selection can still be used while local decision
+weights are loaded. With no local decision model running, a selected local
+model loads for the duration of each judgment.
+
 ## OpenAI Decisions
 
-Under **Settings → Models**, click **+** and choose **OpenAI Decisions** (also available
+In **Remote Models**, click **+** and choose **OpenAI Decisions** (also available
 under **System1**). Add an OpenAI API key to use **GPT-6 Luna** (`gpt-6-luna`) through
 the beta Decisions API. Fritz stores the key in Keychain. This connection is separate
 from OpenAI chat and cannot become the default chat provider. `decisions.evaluate` and
 `fritz decide --connection <name-or-id>` use the existing typed state/questions
 contract: Noul maps to a predicate probability, Choice to named options, and Score to
-ordered levels. A refused question fails the request explicitly. Chat does not invoke
-decisions automatically. Fritz supplies JSON state as text evidence; this adapter does
+ordered levels. A refused question fails the request explicitly.
+Fritz supplies JSON state as text evidence; this adapter does
 not accept image attachments. See the [decision-harness guide](decision-harness.md) for
 mappings and limits.
 
-## TypeSafe and local decisions
+## TypeSafe
 
-Under **Settings → Models**, click **+**, filter **Provider** by **System1**, and add
+In **Remote Models**, click **+**, filter **Provider** by **System1**, and add
 **TypeSafe** with a TypeSafe API key. **Jev** (`jev-latest`) is its decision model.
 Fritz stores the key in Keychain and shows TypeSafe alongside LLM providers; Jev never
 appears in the chat model picker or becomes the default chat provider. Its separate
 private-pipe harness accepts Choice, Score, and Noul questions and returns validated
-answers with probabilities. The agent exposes this runtime through `decisions.evaluate`;
-chat does not invoke it automatically.
+answers with probabilities. The agent exposes this runtime through `decisions.evaluate`.
 
 ## Experimental local models
 
-For offline decisions, choose **Ollaya**, download **Laya English (Experimental)**
-(about 850 MB) or **Kev 1.0 4B (Experimental)** (9.49 GB, 32 GB RAM recommended), and
-add the provider. Fritz bundles the Ollaya Rust runtime and runs Laya and Kev on CPU
+For offline decisions, open **Local Models**, filter **Model Type** to **Decision Models**,
+and download **Laya English (Experimental)** (about 850 MB) or
+**Kev 1.0 4B (Experimental)** (9.49 GB, 32 GB RAM recommended). Fritz bundles the Ollaya Rust runtime and runs Laya and Kev on CPU
 inside its decision harness; no Ollaya installation or server is needed. The same local
 provider also includes **Bosun 3.1 0.6B F16 (Experimental)**, a 1.21 GB download using
 Fritz's bundled llama.cpp Metal runtime. Bosun returns learned decision-slot
@@ -71,8 +94,9 @@ assistant plan](personal-assistant-plan.md).
 Hosts can explicitly start the bundled `fritz-decision-harness resident` for serial
 Laya/Kev decisions using a versioned private pipe. It reuses weights with fresh request
 state, has bounded lifetime and requires host-owned process-group cleanup. It does not
-change `fritz decide`, chat, or app decision calls. Bosun and Jev residency are
-unsupported. See [messages and
+change the standalone `fritz decide` command. The app manages its own resident
+worker and loads weights before reporting readiness. The standalone worker accepts
+Laya and Kev. See [messages and
 lifecycle](decision-harness.md#explicit-resident-local-worker).
 
 To install the compact experimental engine explicitly, use `fritz decision-models

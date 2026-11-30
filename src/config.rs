@@ -403,6 +403,25 @@ impl CredentialStore {
             Err(e) => Err(e).context("Could not read the provider key from Keychain."),
         }
     }
+    /// Check setup without reading a password or requesting access to its data.
+    pub(crate) fn has_key(&self, id: Uuid) -> Result<bool> {
+        use security_framework::item::{ItemClass, ItemSearchOptions};
+
+        let result = ItemSearchOptions::new()
+            .class(ItemClass::generic_password())
+            .service(&self.service)
+            .account(&id.to_string())
+            .load_attributes(true)
+            .search();
+        match result {
+            Ok(items) => Ok(!items.is_empty()),
+            Err(error) if error.code() == -25300 => Ok(false),
+            Err(error) => {
+                Err(error).context("Could not check decision provider setup in Keychain.")
+            }
+        }
+    }
+
     pub fn set_key(&self, id: Uuid, value: &str) -> Result<()> {
         if value.is_empty() {
             return Ok(());

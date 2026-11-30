@@ -30,6 +30,14 @@ pub struct ResidentOllaya {
 
 impl ResidentOllaya {
     pub async fn open(store: ModelStore, model: &str) -> Result<Self> {
+        Self::open_with_preload(store, model, false).await
+    }
+
+    pub(super) async fn open_with_preload(
+        store: ModelStore,
+        model: &str,
+        preload: bool,
+    ) -> Result<Self> {
         let pin = manifest(model)?;
         ensure!(
             pin.engine == Engine::Ollaya,
@@ -46,11 +54,25 @@ impl ResidentOllaya {
         let busy = Arc::new(AtomicBool::new(false));
         let worker_busy = Arc::clone(&busy);
         let worker_directory = directory.clone();
+        let (ready, opened) = tokio::sync::oneshot::channel();
         std::thread::Builder::new()
             .name("resident-ollaya-decision".into())
             .spawn(move || {
                 let _storage_use = storage_use;
-                let mut loaded: Option<LoadedModel> = None;
+                let mut loaded = if preload {
+                    match LoadedModel::load(pin, &worker_directory) {
+                        Ok(loaded) => Some(loaded),
+                        Err(error) => {
+                            let _ = ready.send(Err(error));
+                            return;
+                        }
+                    }
+                } else {
+                    None
+                };
+                if ready.send(Ok(())).is_err() {
+                    return;
+                }
                 let mut failure: Option<String> = None;
                 while let Ok(job) = receiver.recv() {
                     let result: Result<DecisionResponse> = (|| {
@@ -81,6 +103,9 @@ impl ResidentOllaya {
                     let _ = job.reply.send(result);
                 }
             })?;
+        opened
+            .await
+            .context("The local decision model stopped during startup.")??;
         Ok(Self {
             model: model.into(),
             resolved_model: format!("{}@{}", pin.id, pin.revision),

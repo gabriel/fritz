@@ -190,6 +190,7 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
                     memoryGB: LocalModelHardware.current.memoryGB, storage: store.modelStorage,
                     installedDirectory: nativeModel.downloadDirectory,
                     quantizedKVCache: quantizedKVCache,
+                    decisionSession: showsDecisionControls ? localSession : nil,
                     primaryActionTitle: primaryActionTitle, canSubmit: canSubmit && !store.modelStorage.isBusy,
                     isSaving: isSaving, isDownloading: nativeModel.isDownloading,
                     close: { useAfterInstall = nil; dismiss() },
@@ -320,7 +321,7 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
                     }
                     if let error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
                 }
-                if managesLocalAPI && (nativeModel.state == .installed || localSession.status != .stopped) {
+                if nativeModel.state == .installed || localSession.status != .stopped {
                     localRuntimeSection
                 }
             } else {
@@ -335,6 +336,14 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
 
     private var localSession: ModelsRuntimeSession {
         localModels.sessions[nativeModel.selectedModelID] ?? .init()
+    }
+
+    private var showsDecisionControls: Bool {
+        initialModel != nil && preset.provider == .ollaya && nativeModel.state == .installed
+    }
+
+    private var canStopDecision: Bool {
+        localSession.status == .running || localSession.status == .starting
     }
 
     private var managesLocalAPI: Bool {
@@ -376,21 +385,22 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
                             .disabled(status == .stopping)
                     } else {
                         Button("Start") { localModels.start(nativeModel.selectedModelID) }
-                            .disabled(nativeModel.state != .installed || localModels.isLoading
-                                      || !localModels.installedIDs.contains(nativeModel.selectedModelID))
+                            .disabled(nativeModel.state != .installed || (managesLocalAPI && (
+                                localModels.isLoading || !localModels.installedIDs.contains(nativeModel.selectedModelID)
+                            )))
                     }
                 }
             }
-            if let address = localModels.service.address {
+            if managesLocalAPI, let address = localModels.service.address {
                 LabeledContent("Address") { Text(address).lineLimit(1).textSelection(.enabled) }
             }
             if let processID = localSession.processID {
                 LabeledContent("Process ID") { Text(String(processID)).monospacedDigit() }
             }
         } header: {
-            Text("Local API")
+            Text(managesLocalAPI ? "Local API" : "Decision Model")
         } footer: {
-            if let error = localSession.error ?? localModels.service.error ?? localModels.error {
+            if let error = localSession.error ?? (managesLocalAPI ? localModels.service.error ?? localModels.error : nil) {
                 Text(error).foregroundStyle(.red).textSelection(.enabled)
             }
         }
@@ -492,7 +502,7 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
         let base: CGFloat
         if managesLocalModels {
             base = 340
-                + (managesLocalAPI ? 65 : 0)
+                + (managesLocalAPI || nativeModel.state == .installed ? 65 : 0)
                 + (nativeModel.installedURL == nil ? 44 : 50)
         } else if category == .decision {
             base = 350 + (showsAdvanced ? 100 : 0)
@@ -503,12 +513,16 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
         return base - (existing == nil ? 32 : 0) + (duplicateConnection == nil ? 0 : 44)
     }
     private var canSubmit: Bool {
+        if showsDecisionControls { return localSession.status != .stopping }
         if initialModel != nil && managesLocalModels && nativeModel.state != .installed {
             return !isSaving && !nativeModel.state.isBusy
         }
         return canSave
     }
     private var primaryActionTitle: String {
+        if showsDecisionControls {
+            return canStopDecision || localSession.status == .stopping ? "Stop" : "Start"
+        }
         if initialModel != nil {
             if managesLocalModels && nativeModel.state != .installed {
                 if case .failed = nativeModel.state { return "Retry Download" }
@@ -519,8 +533,12 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
         return existing == nil ? "Add" : "Save"
     }
     private func submit() {
-        if initialModel != nil && managesLocalModels && nativeModel.state != .installed {
-            useAfterInstall = nativeModel.install()
+        if showsDecisionControls {
+            if canStopDecision { localModels.stop(nativeModel.selectedModelID) }
+            else if localSession.status != .stopping { localModels.start(nativeModel.selectedModelID) }
+        } else if initialModel != nil && managesLocalModels && nativeModel.state != .installed {
+            let download = nativeModel.install()
+            if category == .llm { useAfterInstall = download }
         } else { save() }
     }
     private var apiKeyTitle: String { preset.requiresAPIKey ? "API Key" : "API Key (Optional)" }

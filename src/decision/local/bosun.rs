@@ -521,32 +521,75 @@ async fn slot_logits(
 
 #[cfg(target_os = "macos")]
 async fn infer(pin: &Manifest, directory: PathBuf, rows: Vec<Row>) -> Result<DecisionResponse> {
-    let model = load(pin, &directory).await?;
-    let mut encoded = Vec::with_capacity(rows.len());
-    // Admit every head before inference: one oversized head rejects the complete request.
-    for row in &rows {
-        encoded.push(row_tokens(&model, row).await?);
+    let session = Resident::open(pin, &directory).await?;
+    session.infer(rows).await
+}
+
+#[cfg(target_os = "macos")]
+pub(super) struct Resident<'a> {
+    pin: &'a Manifest,
+    model: std::sync::Arc<crate::local::native::Model>,
+    _storage_use: Vec<std::fs::File>,
+}
+
+#[cfg(target_os = "macos")]
+impl<'a> Resident<'a> {
+    pub(super) async fn open(pin: &'a Manifest, directory: &std::path::Path) -> Result<Self> {
+        let storage_use = pin
+            .files
+            .iter()
+            .map(|file| crate::model_storage::use_file(&directory.join(&file.file)))
+            .collect::<Result<Vec<_>>>()?;
+        let model = load(pin, directory).await?;
+        Ok(Self {
+            pin,
+            model,
+            _storage_use: storage_use,
+        })
     }
-    let mut answers = BTreeMap::new();
-    let mut input_tokens = 0;
-    for (row, tokens) in rows.iter().zip(&encoded) {
-        answers.insert(
-            row.id.clone(),
-            answer(
-                row,
-                &slot_logits(&model, tokens, row.candidates.len()).await?,
-            )?,
-        );
-        input_tokens += tokens.len() as u64;
+
+    async fn infer(&self, rows: Vec<Row>) -> Result<DecisionResponse> {
+        let model = &self.model;
+        let pin = self.pin;
+        let mut encoded = Vec::with_capacity(rows.len());
+        // Admit every head before inference: one oversized head rejects the complete request.
+        for row in &rows {
+            encoded.push(row_tokens(model, row).await?);
+        }
+        let mut answers = BTreeMap::new();
+        let mut input_tokens = 0;
+        for (row, tokens) in rows.iter().zip(&encoded) {
+            answers.insert(
+                row.id.clone(),
+                answer(
+                    row,
+                    &slot_logits(model, tokens, row.candidates.len()).await?,
+                )?,
+            );
+            input_tokens += tokens.len() as u64;
+        }
+        Ok(DecisionResponse {
+            model: format!("{}@{}", pin.id, pin.revision),
+            answers,
+            usage: Some(Usage {
+                input_tokens,
+                output_tokens: 0,
+            }),
+        })
     }
-    Ok(DecisionResponse {
-        model: format!("{}@{}", pin.id, pin.revision),
-        answers,
-        usage: Some(Usage {
-            input_tokens,
-            output_tokens: 0,
-        }),
-    })
+}
+
+#[cfg(target_os = "macos")]
+impl crate::decision::DecisionModel for Resident<'_> {
+    fn evaluate<'a>(&'a self, request: &'a DecisionRequest) -> crate::decision::DecisionFuture<'a> {
+        Box::pin(async move {
+            ensure!(
+                request.model == self.pin.id,
+                "Resident decisions cannot change the session model."
+            );
+            self.infer(compile(request)?).await
+        })
+    }
 }
 
 #[cfg(test)]

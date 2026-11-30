@@ -9,6 +9,7 @@ struct LocalModelSetupSheet<Feedback: View>: View {
     let storage: ModelStorage
     let installedDirectory: URL?
     let quantizedKVCache: Binding<Bool>?
+    var decisionSession: ModelsRuntimeSession? = nil
     let primaryActionTitle: String
     let canSubmit: Bool
     let isSaving: Bool
@@ -19,7 +20,7 @@ struct LocalModelSetupSheet<Feedback: View>: View {
     @ViewBuilder let feedback: Feedback
 
     var body: some View {
-        FritzDialog(state == .installed ? "Use Model" : "Download Model", separatesActions: true) {
+        FritzDialog(title, separatesActions: true) {
             VStack(alignment: .leading, spacing: 12) {
                 Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 8) {
                     GridRow {
@@ -53,6 +54,24 @@ struct LocalModelSetupSheet<Feedback: View>: View {
                                 .lineLimit(1).truncationMode(.middle).help(installedDirectory.path)
                         }
                     }
+                    if let decisionSession {
+                        GridRow {
+                            Text("Status").foregroundStyle(.secondary)
+                            HStack(spacing: 8) {
+                                if decisionSession.status == .starting {
+                                    ProgressView().controlSize(.small).accessibilityHidden(true)
+                                }
+                                Text(decisionSession.status.title)
+                                    .foregroundStyle(decisionSession.status == .running ? .green : .secondary)
+                            }
+                        }
+                        if let pid = decisionSession.processID {
+                            GridRow {
+                                Text("Process ID").foregroundStyle(.secondary)
+                                Text(String(pid)).monospacedDigit()
+                            }
+                        }
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .contain)
@@ -62,6 +81,10 @@ struct LocalModelSetupSheet<Feedback: View>: View {
                         .help("Uses an 8-bit cache the next time this model starts in chat.")
                 }
                 installationFeedback
+                if let error = decisionSession?.error {
+                    Text(error).foregroundStyle(.red)
+                        .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+                }
                 feedback
                 if isSaving {
                     ProgressView().controlSize(.small).accessibilityLabel("Saving model")
@@ -85,6 +108,11 @@ struct LocalModelSetupSheet<Feedback: View>: View {
         .padding(.top, 12)
         .frame(width: 460)
         .fritzFittedSheet()
+    }
+
+    private var title: String {
+        if state != .installed { return "Download Model" }
+        return decisionSession == nil ? "Use Model" : "Decision Model"
     }
 
     @ViewBuilder private var installationFeedback: some View {

@@ -20,6 +20,7 @@ struct HarnessSettings: Codable, Equatable, Sendable {
 
 @MainActor @Observable final class AppSettings {
     nonisolated static let builtInInstructions = "You are Fritz, a helpful assistant."
+    nonisolated static let automaticDecisionModel = "automatic"
     nonisolated static let instructionByteLimit = 16 * 1024
 
     private(set) var defaultInstructions = AppSettings.builtInInstructions
@@ -27,6 +28,7 @@ struct HarnessSettings: Codable, Equatable, Sendable {
     var updateChannel = AppUpdateChannel.release.rawValue { didSet { save(updateChannel, key: "updateChannel") } }
     var selectedTab = FritzSettingsTab.general.rawValue { didSet { save(selectedTab, key: "settingsTab") } }
     var showsStatusBar = true { didSet { save(showsStatusBar, key: "showsStatusBar") } }
+    var decisionModel = AppSettings.automaticDecisionModel { didSet { save(decisionModel, key: "decisionModel") } }
     var harness = HarnessSettings() { didSet { save(harness, key: "harness") } }
     var quantizedKVCacheModelIDs: Set<String> = [] {
         didSet { save(quantizedKVCacheModelIDs, key: "quantizedKVCacheModelIDs") }
@@ -43,6 +45,7 @@ struct HarnessSettings: Codable, Equatable, Sendable {
             updateChannel = (savedChannel.flatMap(AppUpdateChannel.init(rawValue:)) ?? .release).rawValue
             selectedTab = try database.setting("settingsTab") ?? FritzSettingsTab.general.rawValue
             showsStatusBar = try database.setting("showsStatusBar") ?? true
+            decisionModel = try database.setting("decisionModel") ?? Self.automaticDecisionModel
             harness = try database.setting("harness") ?? HarnessSettings()
             defaultInstructions = try database.setting("defaultInstructions") ?? Self.builtInInstructions
             quantizedKVCacheModelIDs = try database.setting("quantizedKVCacheModelIDs") ?? []

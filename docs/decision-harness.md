@@ -48,7 +48,7 @@ child cancellation and request deadline. Models remain cold per request.
 
 The first local release is an explicitly invoked backend. See
 [local decision evaluation](agents/local-decision-evaluation.md) for the measured
-scope and limitations; it is not automatically paired with chat.
+scope and limitations. Chat can request a judgment explicitly through its decision tool.
 
 For a local adapter, pin the weights and their license, verify new downloads before publication,
 keep inference inside the decision harness, and measure answer quality and
@@ -58,11 +58,12 @@ Follow [model evaluation](agents/model-evaluation.md) when qualifying a backend
 or comparing policy thresholds; protocol validation alone does not establish
 judgment quality.
 
-TypeSafe can be configured from **Models → + → Provider → System1**. Fritz stores
+TypeSafe can be configured from **Remote Models → + → Provider → System1**. Fritz stores
 its key in the existing Keychain namespace and keeps its Jev (`jev-latest`)
 model out of chat selection. The agent's `decisions.evaluate` method can resolve
 that saved connection by `connectionId`, fetch its key, and run the decision
-harness. Decisions are not called automatically for every chat. Ollaya belongs to the same category and uses the same typed contract.
+harness. The chat tool can use this connection or an installed local model, depending
+on Settings → Decision. Ollaya uses the same typed contract.
 
 ## OpenAI Decisions mapping
 
@@ -84,6 +85,14 @@ For example, a future reminder workflow could ask whether a message requests a r
 ## Private protocol
 
 The decision input has `request` (`state`, `model`, `questions`), `backend` (`{"kind":"jev"}` or `{"kind":"openai"}` with optional `endpoint`, or `{"kind":"ollaya"}`), optional `apiKey` (remote only), and `modelStore` (local only). A local modelStore contains an absolute `directory` and optional `modelDirectories` map of model IDs to absolute directories. The host resolves paths before starting the child; local inference never reads Fritz's registry or Keychain. Remote inputs reject modelStore, and local inputs reject any API key. The TypeSafe question and answer shapes are preserved. The harness emits exactly one of `{"type":"result","result":...}`, `{"type":"error","message":"..."}`, or `{"type":"cancelled"}`. A successful result includes the resolved model, named answers, and token usage when supplied by the backend. See [TypeSafe's API reference](https://docs.typesafe.ai/api) for Jev's current wire format.
+
+## App-managed local worker
+
+The agent uses `fritz-decision-harness resident --managed` for the model explicitly
+started in Local Models. This mode loads the selected ONNX or Bosun engine before
+sending `opened`, keeps the weights across serial requests, and closes on Stop,
+failure, or EOF. Each evaluation has its own bounded deadline. The standalone
+resident protocol below keeps lazy loading and the existing session limits.
 
 ## Explicit resident local worker
 

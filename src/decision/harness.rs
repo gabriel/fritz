@@ -109,6 +109,7 @@ enum ResidentMessage {
 struct Sequence {
     model: String,
     generation: u64,
+    managed: bool,
     ids: std::collections::HashSet<String>,
 }
 
@@ -118,6 +119,7 @@ impl Sequence {
         Ok(Self {
             model,
             generation: 0,
+            managed: false,
             ids: std::collections::HashSet::from([id.into()]),
         })
     }
@@ -131,8 +133,12 @@ impl Sequence {
     ) -> Result<()> {
         validate_resident_id(id)?;
         anyhow::ensure!(
-            version == 1 && generation == self.generation + 1 && generation <= 64,
-            "Resident requests require version 1 and the next generation, up to 64 requests."
+            version == 1 && generation == self.generation + 1,
+            "Resident requests require version 1 and the next generation."
+        );
+        anyhow::ensure!(
+            self.managed || generation <= 64,
+            "Standalone sessions allow up to 64 requests."
         );
         anyhow::ensure!(
             !self.ids.contains(id),
@@ -143,7 +149,10 @@ impl Sequence {
             "Resident decisions cannot change the session model."
         );
         request.validate()?;
-        self.ids.insert(id.into());
+        // Managed callers send one request at a time using a strictly increasing generation.
+        if !self.managed {
+            self.ids.insert(id.into());
+        }
         self.generation = generation;
         Ok(())
     }
@@ -161,7 +170,16 @@ fn validate_resident_id(id: &str) -> Result<()> {
 /// First evaluation loads the engine; later requests reuse weights with fresh state.
 /// The host owns and must reap the whole child process group on every exit.
 pub async fn run_resident_stdio() -> Result<()> {
-    let result = resident_loop().await;
+    run_resident(false).await
+}
+
+#[doc(hidden)]
+pub async fn run_managed_stdio() -> Result<()> {
+    run_resident(true).await
+}
+
+async fn run_resident(managed: bool) -> Result<()> {
+    let result = resident_loop(managed).await;
     if let Err(error) = result {
         emit(json!({"version":1,"type":"error","id":null,"message":error.to_string()}));
         unsafe { libc::_exit(1) };
@@ -170,7 +188,7 @@ pub async fn run_resident_stdio() -> Result<()> {
     unsafe { libc::_exit(0) };
 }
 
-async fn resident_loop() -> Result<()> {
+async fn resident_loop(managed: bool) -> Result<()> {
     let mut input = BufReader::new(harness_client::PrivateStdin::new()?);
     let mut interrupt = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
     let mut sigint = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::interrupt())?;
@@ -194,6 +212,7 @@ async fn resident_loop() -> Result<()> {
         "Resident decisions require protocol version 1."
     );
     let mut sequence = Sequence::new(model.clone(), &session_id)?;
+    sequence.managed = managed;
     let store = decision::local::ModelStore::from_configuration(model_store)?;
     // Metadata/canonicalization use synchronous filesystem calls. Keep them off
     // this selecting task so a slow model volume cannot hide cancellation.
@@ -201,10 +220,14 @@ async fn resident_loop() -> Result<()> {
     let opening_model = model.clone();
     let runtime = tokio::runtime::Handle::current();
     let opening = tokio::task::spawn_blocking(move || {
-        runtime.block_on(decision::local::ResidentOllaya::open(store, &opening_model))
+        runtime.block_on(decision::local::open_resident(
+            store,
+            &opening_model,
+            managed,
+        ))
     });
     let mut byte = [0u8; 1];
-    let session = tokio::select! {
+    let (session, resolved_model, model_directory) = tokio::select! {
         biased;
         _=interrupt.recv()=>{emit(json!({"version":1,"type":"cancelled","id":session_id,"sessionId":session_id,"generation":0}));return Ok(());},
         _=sigint.recv()=>{emit(json!({"version":1,"type":"cancelled","id":session_id,"sessionId":session_id,"generation":0}));return Ok(());},
@@ -218,12 +241,12 @@ async fn resident_loop() -> Result<()> {
         result=opening=>result.context("The resident admission worker stopped unexpectedly.")??,
     };
     emit(
-        json!({"version":1,"type":"opened","id":session_id,"sessionId":session_id,"generation":0,"model":session.resolved_model(),"modelDirectory":session.model_directory(),"loaded":false}),
+        json!({"version":1,"type":"opened","id":session_id,"sessionId":session_id,"generation":0,"model":resolved_model,"modelDirectory":model_directory,"loaded":managed}),
     );
     loop {
         let line = tokio::select! {
             line=harness_client::read_line(&mut input,3_000_000)=>line?,
-            _=tokio::time::sleep(std::time::Duration::from_secs(60))=>{
+            _=tokio::time::sleep(std::time::Duration::from_secs(60)), if !managed =>{
                 emit(json!({"version":1,"type":"closed","id":null,"sessionId":session_id,"generation":sequence.generation,"reason":"idle_limit"}));return Ok(());
             },
             _=interrupt.recv()=>{ emit(json!({"version":1,"type":"closed","id":null,"sessionId":session_id,"generation":sequence.generation,"reason":"cancelled"}));return Ok(()); },
@@ -258,7 +281,7 @@ async fn resident_loop() -> Result<()> {
                         (event,true)
                     },
                     _=tokio::time::sleep(std::time::Duration::from_secs(120))=>(json!({"type":"error","message":"The decision request exceeded its 120-second limit."}),true),
-                    result=decision::evaluate(&session,&request)=>match result {
+                    result=decision::evaluate(session.as_ref(),&request)=>match result {
                         Ok(response)=>(json!({"type":"result","result":response}),false),
                         Err(error)=>(json!({"type":"error","message":error.to_string()}),true),
                     },

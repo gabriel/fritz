@@ -71,11 +71,20 @@ pub struct ChatOptions {
         skip_serializing_if = "std::ops::Not::not"
     )]
     pub include_calendar: bool,
+    #[serde(
+        default,
+        rename = "decisionToolModel",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub decision_tool_model: Option<String>,
 }
 
 impl ChatOptions {
     pub fn uses_host_tools(&self) -> bool {
-        self.recall_past_chats || self.include_calendar || !self.browser_tabs.is_empty()
+        self.recall_past_chats
+            || self.include_calendar
+            || !self.browser_tabs.is_empty()
+            || self.decision_tool_model.is_some()
     }
 }
 
@@ -95,6 +104,7 @@ pub async fn run_live_chat(
         browser_tabs,
         recall_past_chats,
         include_calendar,
+        decision_tool_model,
     } = options;
     let instructions = instructions.as_deref().unwrap_or(provider::SYSTEM);
     anyhow::ensure!(
@@ -155,6 +165,10 @@ pub async fn run_live_chat(
             chrono::Local::now().format("%Y-%m-%d")
         ));
         host_tools::register_calendar(&mut registry, &relay, emit);
+    }
+    if decision_tool_model.is_some() {
+        host_tools::register_decision(&mut registry, &relay, emit);
+        system.push_str("\n\nUse evaluate_decision for relevant judgments. Send only the evidence needed for the judgment, with no credentials or unrelated personal data. If a decision model is unavailable and the user requested a decision-model judgment, relay the setup guidance.");
     }
     if !instructions.is_empty() {
         if !system.is_empty() {
@@ -1002,6 +1016,7 @@ impl Host for WorkspaceHost {
                 "fill_field" => "browser field",
                 "search_past_chats" => "past chats",
                 "read_calendar_events" => "Calendar events",
+                crate::decision_client::TOOL_NAME => "decision model",
                 _ => &call.name,
             });
         let action = match call.name.as_str() {
@@ -1015,6 +1030,7 @@ impl Host for WorkspaceHost {
             "fill_field" => "Fill",
             "search_past_chats" => "Search",
             "read_calendar_events" => "Read",
+            crate::decision_client::TOOL_NAME => "Consult",
             _ => "Call",
         };
         let summary = format!("{action} {target}");
