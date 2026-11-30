@@ -16,3 +16,6 @@ with the parent. Report the final check statuses and unrelated blockers.
 
 Continue monitoring after the parent separates the inbound channel turn into
 its own Rust module and updates Calendar settings copy.
+
+Recheck PR #218 after the startup ordering fix. Monitor the new head using
+GPT-6 Luna and report the final required checks.

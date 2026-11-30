@@ -162,6 +162,8 @@ struct FritzApp: App {
         Window("Fritz", id: "main") {
             FritzWorkspaceView(state: state)
                 .task {
+                    // The first SwiftUI task can run before the app delegate's launch callback.
+                    state.agent.start()
                     state.localModels.startService()
                     await state.providers.refresh()
                     await state.localModels.refresh()
