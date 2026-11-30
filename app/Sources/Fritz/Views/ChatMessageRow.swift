@@ -5,7 +5,7 @@ import SwiftUI
 struct ChatMessageRow: View {
     let message: ChatMessage
     let isActive: Bool
-    let activity: String?
+    let activity: ChatTurnActivity?
     let activeTools: [ChatToolActivity]
     let repository: ProjectRepository
     let openBody: () -> Void
@@ -21,7 +21,10 @@ struct ChatMessageRow: View {
                     .foregroundStyle(.secondary)
             } else {
                 if isActive {
-                    ChatActivityRow(activities: activeTools, activity: activity, entryID: message.id, repository: repository)
+                    if let activity { ChatTurnStatus(activity: activity) }
+                    if !activeTools.isEmpty {
+                        ChatActivityRow(activities: activeTools, entryID: message.id, repository: repository)
+                    }
                 } else if message.elapsedTime != nil || message.toolCount > 0 {
                     ChatCompletedWorkDisclosure(message: message, repository: repository)
                 }
@@ -41,52 +44,56 @@ struct ChatMessageRow: View {
     }
 }
 
+struct ChatTurnStatus: View {
+    let activity: ChatTurnActivity
+
+    var body: some View {
+        switch activity {
+        case .status(let label):
+            ChatActivityIndicator(label: label)
+        case .waiting(let start):
+            TimelineView(.periodic(from: .now, by: 1)) { _ in
+                let elapsed = start.duration(to: .now).formatted(.units(allowed: [.minutes, .seconds], width: .narrow))
+                ChatActivityIndicator(label: "Waiting for response… · \(elapsed)")
+            }
+        }
+    }
+}
+
 struct ChatActivityRow: View {
     let activities: [ChatToolActivity]
     let maximumActivityCount: Int?
-    let showsHeading: Bool
     let isActive: Bool
-    let activity: String?
     let entryID: UUID
     let repository: ProjectRepository
 
     init(
         activities: [ChatToolActivity],
         maximumActivityCount: Int? = 6,
-        showsHeading: Bool = true,
         isActive: Bool = true,
-        activity: String? = nil,
         entryID: UUID,
         repository: ProjectRepository
     ) {
         self.activities = activities
         self.maximumActivityCount = maximumActivityCount
-        self.showsHeading = showsHeading
         self.isActive = isActive
-        self.activity = activity
         self.entryID = entryID
         self.repository = repository
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            FritzUI.ChatActivityRow(
-                activities: activities.map {
-                    FritzUI.ChatActivity(id: $0.id,
-                        title: $0.name.replacingOccurrences(of: "_", with: " ").capitalized,
-                        detail: $0.summary,
-                        status: $0.status(isActive: isActive).presentation,
-                        hasDetails: true)
-                }, maximumActivityCount: maximumActivityCount, showsHeading: showsHeading,
-                headingDetail: activity.flatMap { detail in
-                    activities.contains(where: { $0.summary == detail }) ? nil : detail
-                }
-            ) { item in
-                if let tool = activities.first(where: { $0.id == item.id }) {
-                    ChatStoredToolDetails(activity: tool, isActive: isActive, entryID: entryID, repository: repository)
-                }
+        FritzUI.ChatActivityRow(
+            activities: activities.map {
+                FritzUI.ChatActivity(id: $0.id,
+                    title: $0.name.replacingOccurrences(of: "_", with: " ").capitalized,
+                    detail: $0.summary,
+                    status: $0.status(isActive: isActive).presentation,
+                    hasDetails: true)
+            }, maximumActivityCount: maximumActivityCount, showsHeading: false
+        ) { item in
+            if let tool = activities.first(where: { $0.id == item.id }) {
+                ChatStoredToolDetails(activity: tool, isActive: isActive, entryID: entryID, repository: repository)
             }
-
         }
     }
 }

@@ -21,7 +21,7 @@ private struct StoredChatActivities: View {
     var body: some View {
         Group {
             if let activities {
-                ChatActivityRow(activities: activities, maximumActivityCount: nil, showsHeading: false,
+                ChatActivityRow(activities: activities, maximumActivityCount: nil,
                                 isActive: false, entryID: id, repository: repository)
             } else if let error {
                 Text(error).foregroundStyle(.secondary)

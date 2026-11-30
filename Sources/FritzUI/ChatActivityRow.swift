@@ -21,6 +21,28 @@ public struct ChatActivity: Identifiable, Sendable {
     }
 }
 
+public struct ChatActivityIndicator: View {
+    let label: String
+
+    public init(label: String) {
+        self.label = label
+    }
+
+    public var body: some View {
+        HStack(spacing: 8) {
+            Text(label)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+
+            ProgressView()
+                .progressViewStyle(.linear)
+                .controlSize(.small)
+                .frame(width: 64)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
 public struct ChatActivityRow<Details: View>: View {
     let activities: [ChatActivity]
     let details: (ChatActivity) -> Details
@@ -45,19 +67,7 @@ public struct ChatActivityRow<Details: View>: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if showsHeading {
-                HStack(spacing: 8) {
-                    Text(headingDetail ?? (visibleActivities.isEmpty ? "Thinking" : "Working"))
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-
-                    ProgressView()
-                        .progressViewStyle(.linear)
-                        .controlSize(.small)
-                        .frame(width: 64)
-                        .accessibilityLabel(
-                            visibleActivities.isEmpty ? "Agent thinking" : "Agent working"
-                        )
-                }
+                ChatActivityIndicator(label: headingDetail ?? (visibleActivities.isEmpty ? "Thinking" : "Working"))
             }
 
             if !visibleActivities.isEmpty {

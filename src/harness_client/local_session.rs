@@ -126,7 +126,7 @@ async fn read_turn_events(
             }
             Some(
                 "delta" | "usage" | "activity" | "model_loading" | "tool_start" | "tool_end"
-                | "context_compacted" | "context_usage",
+                | "context_compacted" | "context_usage" | "model_wait",
             ) => {
                 let _ = output.send(Ok(event));
             }

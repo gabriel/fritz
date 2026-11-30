@@ -600,9 +600,9 @@ def main():
         assert unchanged["directory"] == env["FRITZ_MODELS_DIR"] and unchanged["installed"] is False
         chat = send("chat", {"connectionId": connection["id"].upper(), "model": "slow-test", "messages": [{"role": "user", "content": "Hello"}]})
         event = receive()
-        while event["type"] == "activity":
-            event = receive()
-        assert event["id"] == chat and event["type"] == "delta"
+        assert event["id"] == chat and event["type"] == "model_wait", event
+        event = receive()
+        assert event["id"] == chat and event["type"] == "delta", event
         cancel = send("cancel", {"requestId": chat})
         terminal = [receive(), receive()]
         assert any(e["id"] == chat and e["type"] == "cancelled" for e in terminal)

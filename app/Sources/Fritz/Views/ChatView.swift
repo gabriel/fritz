@@ -212,6 +212,10 @@ struct ChatView: View {
                     Button("Load Newer Messages") { loadHistory(older: false) }
                         .disabled(store.isPaging)
                 }
+                if let activity = store.startupActivity {
+                    ChatTurnStatus(activity: activity)
+                        .modifier(ChatHeaderBlur(isEnabled: !reduceTransparency, headerFrame: headerFrame))
+                }
                 if let error = store.error ?? store.agent.startupError {
                     VStack(alignment: .leading, spacing: 8) {
                         ChatErrorMessage(content: error)
@@ -254,6 +258,7 @@ struct ChatView: View {
             }
         }
         .onChange(of: store.activity) { _, _ in scrollToLatestIfFollowing() }
+        .onChange(of: store.activeTools.last?.id) { _, _ in scrollToLatestIfFollowing() }
         .onChange(of: store.error) { _, _ in scrollToLatestIfFollowing() }
         .onChange(of: store.agent.startupError) { _, _ in scrollToLatestIfFollowing() }
         .onChange(of: composerHeight) { _, _ in scrollToLatestIfFollowing() }
