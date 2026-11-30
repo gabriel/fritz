@@ -247,7 +247,7 @@ struct FritzApp: App {
         .defaultSize(width: 900, height: 580)
         .fritzWindowStyle()
 
-        MenuBarExtra("Fritz", systemImage: "bubble.left", isInserted: $settings.showsMenuBarExtra) {
+        MenuBarExtra(isInserted: $settings.showsMenuBarExtra) {
             Button("Show Fritz") { showWindow("main") }
             Button("New Chat", action: newChat)
                 .disabled(!canStartChat)
@@ -264,6 +264,12 @@ struct FritzApp: App {
             Divider()
 
             Button("Quit Fritz") { NSApp.terminate(nil) }
+        } label: {
+            if let icon = NSImage(systemSymbolName: "bubble.left", accessibilityDescription: "Fritz") {
+                Image(nsImage: icon)
+            } else {
+                Text("Fritz")
+            }
         }
         .menuBarExtraStyle(.menu)
     }
