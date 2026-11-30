@@ -30,10 +30,9 @@ struct ModelStoragePathControl: NSViewRepresentable {
         control.toolTip = directory?.path
     }
     func sizeThatFits(_ proposal: ProposedViewSize, nsView control: NSPathControl, context: Context) -> CGSize? {
-        guard choose == nil else { return nil }
         let size = control.intrinsicContentSize
         // The native pop-up's intrinsic width leaves extra space before its chevrons.
-        let width = size.width - 22
+        let width = min(size.width - 22, 300)
         return CGSize(width: min(proposal.width ?? width, width), height: proposal.height ?? size.height)
     }
     @MainActor final class Coordinator: NSObject, NSPathControlDelegate {
@@ -77,7 +76,7 @@ public struct ModelStorageLocation: View {
         VStack(alignment: .leading, spacing: 8) {
             LabeledContent("Model storage") {
                 ModelStoragePathControl(directory: storage.info.map { URL(fileURLWithPath: $0.directory) }, choose: propose)
-                    .frame(minWidth: 140, idealWidth: 220, maxWidth: 300, minHeight: 24)
+                    .frame(minHeight: 24)
                     .disabled(storage.isBusy || storage.info == nil)
             }
             if let error = storage.error {
