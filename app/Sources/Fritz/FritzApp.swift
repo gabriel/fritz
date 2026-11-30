@@ -276,6 +276,9 @@ private struct FritzWorkspaceView: View {
         .fritzWindowBackground()
         .frame(minWidth: 900, minHeight: 620)
         .onChange(of: browserTabs.session) { browserTabs.saveSession() }
+        .onChange(of: state.isBrowserPresented ? browserTabs.selectedTab?.id : nil, initial: true) {
+            if state.isBrowserPresented { browserTabs.selectedTab?.activate() }
+        }
         .onChange(of: browserTabs.mentionItems, initial: true) { _, items in
             browserTabs.updateMentionRegistry(items)
         }

@@ -220,10 +220,8 @@ struct BrowserPanel: View {
             if let fillPage { BrowserPasswordSheet(actions: dataActions, page: fillPage) }
         }
         .onChange(of: tabs.titles, initial: true) { tabs.updateTitles() }
-        .onChange(of: selectedTab?.id, initial: true) { oldID, newID in
-            guard let tab = selectedTab else { return }
-            if oldID != newID { addressFocused = tab.sessionEntry.url == nil }
-            tab.activate()
+        .onChange(of: selectedTab?.id) {
+            addressFocused = selectedTab?.sessionEntry.url == nil
         }
         .onDisappear { dataActions.cancel() }
         .onReceive(NotificationCenter.default.publisher(for: .closeFritzBrowser)) { _ in
