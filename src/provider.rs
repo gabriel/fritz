@@ -56,8 +56,6 @@ pub struct ChatRequest {
     pub connection_id: String,
     pub model: String,
     pub messages: Vec<Message>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub history_version: Option<u8>,
     #[serde(default)]
     pub effort: Option<String>,
     #[serde(default)]
@@ -253,40 +251,17 @@ pub(crate) fn payload(
     {
         bail!("A chat requires user and assistant messages (maximum 1,000).");
     }
-    if request
-        .messages
-        .iter()
-        .map(|m| m.content.len())
-        .sum::<usize>()
-        > 2_000_000
-    {
-        bail!("This conversation is too large. Start a new chat.");
-    }
-    if let Some(version) = request.history_version {
-        anyhow::ensure!(
-            matches!(version, 1 | 2),
-            "Unsupported chat history version."
-        );
-        let max = if version == 2 {
-            1_000_000
-        } else if connection.provider == ProviderKind::Fritz {
-            4_800
-        } else {
-            16_000
-        };
-        anyhow::ensure!(
-            serde_json::to_vec(&request.messages)?.len() <= max,
-            "Chat history exceeds the workspace context limit."
-        );
-    }
+    anyhow::ensure!(
+        serde_json::to_vec(&request.messages)?.len() <= 1_000_000,
+        "Chat history exceeds the workspace context limit."
+    );
     let mut tool_ids = std::collections::HashSet::new();
     for message in &request.messages {
         if message.tools.is_empty() {
             continue;
         }
         anyhow::ensure!(
-            matches!(request.history_version, Some(1 | 2))
-                && message.role == "assistant"
+            message.role == "assistant"
                 && connection.provider != ProviderKind::Gemini
                 && message.tools.len() <= 64,
             "Invalid historical tool exchange."
@@ -400,7 +375,6 @@ mod tests {
         let models = discover_with_key(&connection, None).await.unwrap();
         assert_eq!(models[0].id, "jev-latest");
         let request = ChatRequest {
-            history_version: None,
             connection_id: connection.id.to_string(),
             model: "jev-latest".into(),
             messages: vec![Message {
@@ -425,7 +399,6 @@ mod tests {
             model_id: String::new(),
         };
         let mut request = ChatRequest {
-            history_version: None,
             connection_id: connection.id.to_string(),
             model: "gpt-6.1-sol".into(),
             messages: vec![Message {
@@ -476,7 +449,6 @@ mod tests {
             model_id: String::new(),
         };
         let request = ChatRequest {
-            history_version: None,
             connection_id: connection.id.to_string(),
             model: "custom".into(),
             messages: vec![Message {

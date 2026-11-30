@@ -178,9 +178,7 @@ async fn dispatch(
         return Ok(result);
     }
     match request.method.as_str() {
-        "health" => Ok(
-            json!({"name":"fritz","version":env!("CARGO_PKG_VERSION"),"protocolVersion":2,"harness":"fritz-harness"}),
-        ),
+        "health" => Ok(json!({"name":"fritz","version":env!("CARGO_PKG_VERSION")})),
         "tools.list" => Ok(fritz::tools::catalog()),
         "chat" => {
             let mut options: fritz::harness::ChatOptions = serde_json::from_value(params.clone())?;
@@ -338,6 +336,7 @@ async fn agent() -> Result<()> {
             let is_local = request.method == "chat.startLocal";
             let host = (request.method == "chat"
                 && (request.params["recallPastChats"].as_bool() == Some(true)
+                    || request.params["includeCalendar"].as_bool() == Some(true)
                     || request.params["browserTabs"]
                         .as_array()
                         .is_some_and(|tabs| !tabs.is_empty())))
@@ -562,9 +561,8 @@ async fn run() -> Result<()> {
                 .transpose()?;
             let context = (connection.provider == config::ProviderKind::Fritz)
                 .then(fritz::harness::ContextSettings::default);
-            harness_client::chat_with_options(
+            harness_client::chat_with_host_tools(
                 provider::ChatRequest {
-                    history_version: None,
                     connection_id: connection.id.to_string(),
                     model,
                     messages: vec![provider::Message {
@@ -581,6 +579,7 @@ async fn run() -> Result<()> {
                     context,
                     ..Default::default()
                 },
+                None,
                 |event| {
                     if event["type"] == "tool_start" {
                         eprintln!(

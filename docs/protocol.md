@@ -40,10 +40,7 @@ model selection leaves the runtime available. Standalone CLI and one-shot
 private clients use `chat` without a session ID.
 
 A connection contains `id` (UUID), `name`, `provider`, `baseUrl` (optional), and `modelId`. A chat message contains `role` (`user` or `assistant`) and `content`. The
-workspace app sets `historyVersion: 2` for up to 1,000,000 encoded message
-bytes. Version 1 clients
-retain their transport bounds of 16,000 bytes for remote models and 4,800
-for bundled models. Prior assistant
+chat harness accepts up to 1,000,000 encoded message bytes. Prior assistant
 messages may include `tools` records with `id`, `name`, JSON strings
 `arguments` and `result`, and `failed`. The harness validates the records
 and reconstructs paired provider messages without dispatching those calls.
@@ -224,7 +221,7 @@ chat's saved instructions. Omission uses the built-in default, and an explicit
 empty string clears the configurable instructions. The harness retains the
 folder rules and root `AGENTS.md` when applicable. The app sets
 `includePersonalMemory: true` to load the current user-edited facts and
-preferences from the agent's ZeroClaw-backed store. The agent passes the
+preferences from the agent's FritzClaw-backed store. The agent passes the
 entries to the private harness over stdin. The harness includes them as
 background data with no authority over tools. The CLI and other hosts omit
 the flag. The private `memory.list`, `memory.save` (`{id,text}`), and
@@ -240,8 +237,7 @@ array of up to four `{id,title,url}` objects for the current message. That
 array enables `inspect_page(tab)`, `click_element(tab, element)`, and
 `fill_field(tab, element, value)` for those live tab IDs. Element IDs are
 scoped to a current inspection and document. The app rejects actions outside
-the referenced origin and treats page text as untrusted tool output. Legacy
-`mode` fields are ignored.
+the referenced origin and treats page text as untrusted tool output.
 
 `tools.list` returns `{project,browser}`, with each group containing
 `{name,description}` records derived from the harness tool definitions.
@@ -285,10 +281,11 @@ A blank line cancels the active local turn and leaves the model loaded.
 `toolCallId` is unique within the UI transcript and distinct from provider call
 IDs. Failures become native tool results so the model can correct a call or
 inspect a failed command. Incomplete provider streams never dispatch tools.
-Rig 0.47's `AgentRun` drives every chat, including chats without a folder and
-Fritz local models. Fritz supplies provider IO, preserves native reasoning and
-tool-result history, and enforces execution limits. Project and browser actions
-are registered in Rig's `ToolSet` when the corresponding attachment is available.
+FritzClaw drives every chat, including chats without a folder and Fritz local
+models. Fritz supplies provider IO, preserves native reasoning and tool-result
+history, and enforces execution limits. The host advertises tools for the
+current attachments and recall opt-in. FritzClaw dispatches authorized batches
+through the host and advances after the provider-native receipts are recorded.
 Calls run sequentially. The run returns when a complete model turn contains
 text and no tool calls, or fails on its turn/tool/context/deadline limit.
 The final permitted model turn cannot dispatch further tool calls.
@@ -344,22 +341,29 @@ The app can set `recallPastChats: true` to advertise `search_past_chats` for
 one message. The private `host_tool_call` asks the app to search other active
 chats in the current project. The app supplies the initiating thread ID and
 query to `memory.recallPastChats` as `{threadId,query}`. The agent reads a
-scoped snapshot from the transcript database and uses ZeroClaw's FTS5 search
+scoped snapshot from the transcript database and uses FritzClaw's FTS5 search
 to rank passages in a temporary in-memory index. A successful
 `chat.toolResult` supplies up to five `{title, excerpt, sourceURL}` objects
 in `matches`. Scope comes from the initiating app chat and is evaluated
 when the tool runs. The app saves the activity for inspection and omits raw
 search exchanges from later model requests.
 
-### ZeroClaw development probe
+### Calendar
 
-`fritz-harness zero-claw-probe` accepts the private chat envelope and emits
-the same newline-delimited delta and terminal events. It accepts a keyless
-OpenAI-compatible loopback connection and one prompt. An attached folder
-offers Fritz's read-only `read_file` tool. An ordinary turn has an empty tool
-registry. Closing stdin cancels the turn, including while the provider streams.
-The probe exercises ZeroClaw's embedded loop. The app and CLI use the existing
-chat command.
+The macOS app sets `includeCalendar: true` for a message that opted in with an
+active Calendar scope. The chat harness offers `read_calendar_events` for that
+turn. The app checks the current EventKit permission and the selected calendar
+IDs before and after the read. The tool accepts a local `startDate` (inclusive)
+and `endDate` (exclusive), both in `YYYY-MM-DD`, with a 1–7 day span. Each
+message gets at most one successful read, limited to 20 events.
+
+The app returns `events` and `truncated`. Each event has a title, calendar
+name, start and end timestamps, all-day flag, and an opaque
+`fritz://calendar-event/<uuid>` source link. Only the app resolves links,
+using the saved occurrence reference and current access. Chat stores the
+assistant's reply and a result count for tool activity. Raw Calendar results
+are excluded from saved tool history. Disconnecting deletes source references
+and Calendar choices for the profile.
 
 ## Embedded host storage
 

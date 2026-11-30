@@ -26,7 +26,15 @@ class AuthenticatedProvider(Provider):
         self.end_headers()
         self.wfile.write(json.dumps(value).encode())
 
+    def redirect(self):
+        self.send_response(307)
+        self.send_header("Location", self.server.redirect_destination)
+        self.end_headers()
+
     def do_GET(self):
+        if self.path == "/redirect/v1/models":
+            self.redirect()
+            return
         fixtures = {
             "/metadata/anthropic/models": {"data": [{"id": "fixture", "max_input_tokens": 200000, "max_tokens": 64000}]},
             "/metadata/gemini/models": {"models": [{"name": "models/fixture", "supportedGenerationMethods": ["generateContent"], "inputTokenLimit": 1048576, "outputTokenLimit": 65536}]},
@@ -47,6 +55,9 @@ class AuthenticatedProvider(Provider):
 
 
     def do_POST(self):
+        if self.path == "/redirect/v1/chat/completions":
+            self.redirect()
+            return
         if self.path == "/metadata/ollama/api/show":
             request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             if request["model"] == "fixture":
@@ -90,7 +101,7 @@ class AuthenticatedProvider(Provider):
         return True
 
 
-def personal_memory(send, receive, connection_id, directory, entry):
+def personal_memory(send, receive, connection_id):
     def request(method, params=None, success=True):
         request_id = send(method, params)
         while True:
@@ -113,9 +124,9 @@ def personal_memory(send, receive, connection_id, directory, entry):
         else:
             assert system["content"] == params["instructions"]
 
-    assert request("memory.list")["entries"] == [entry]
-    with sqlite3.connect(Path(directory) / "workspace.sqlite") as settings:
-        assert settings.execute("SELECT payload FROM settings WHERE key = 'personalMemory'").fetchone() is None
+    assert request("memory.list")["entries"] == []
+    entry = dict(id=str(uuid.uuid4()), text="I prefer morning appointments.")
+    assert request("memory.save", entry)["entries"] == [entry]
     chat(False, [])
     chat(True, [entry["text"]])
     updated = dict(entry, text="I prefer afternoon appointments.")
@@ -130,7 +141,7 @@ def personal_memory(send, receive, connection_id, directory, entry):
     chat(True, [updated["text"]])
     assert request("memory.delete", dict(id=entry["id"]))["entries"] == []
     chat(True, [])
-    print("PASS: ZeroClaw memory migration, editing, deletion, and per-turn chat context")
+    print("PASS: FritzClaw memory creation, editing, deletion, and per-turn chat context")
 
 
 def context_discovery(send, receive, endpoint):
@@ -157,7 +168,7 @@ def context_discovery(send, receive, endpoint):
 def context_management(send, receive, connection_id):
     def chat(model, messages, context, success=True):
         params = dict(connectionId=connection_id, model=model, messages=messages,
-                      historyVersion=2, context=context)
+                      context=context)
         request_id = send("chat", params)
         events = []
         while True:
@@ -225,6 +236,46 @@ def context_management(send, receive, connection_id):
     assert len(Provider.requests[index:]) == 1
     assert any(event.get("text") == "Already streamed." for event in events)
     assert all(event["type"] != "context_compacted" for event in events)
+
+
+def provider_redirect_boundary(send, receive, cli, endpoint, origin):
+    requests = []
+
+    class RedirectDestination(Provider):
+        def record(self):
+            requests.append(self.command)
+            self.send_error(500)
+
+        do_GET = record
+        do_POST = record
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), RedirectDestination) as destination:
+        threading.Thread(target=destination.serve_forever, daemon=True).start()
+        origin.redirect_destination = f"http://127.0.0.1:{destination.server_address[1]}/unexpected"
+        try:
+            name = "Redirect fixture"
+            base_url = endpoint.replace("/v1", "/redirect/v1")
+            registry = json.loads(cli(
+                "add-provider", "--name", name, "--provider", "openai-compatible",
+                "--base-url", base_url, "--model", "fixture",
+            ).stdout)
+            connection_id = next(c["id"] for c in registry["connections"] if c["name"] == name)
+            for method, params in [
+                ("models.list", {}),
+                ("chat", {"model": "fixture", "messages": [{"role": "user", "content": "Synthetic chat"}]}),
+            ]:
+                request = send(method, {"connectionId": connection_id, **params})
+                while True:
+                    event = receive()
+                    assert event["id"] == request, event
+                    if event["type"] in ("result", "error"):
+                        assert event["type"] == "error" and "HTTP 307" in event["message"], event
+                        break
+            assert not requests, requests
+            cli("remove-provider", name)
+        finally:
+            destination.shutdown()
+    print("PASS: discovery and chat stop at the selected provider's redirect")
 
 
 def managed_local_api():
@@ -447,11 +498,7 @@ def main():
         assert event["id"] == health and event["result"]["name"] == "fritz"
         context_discovery(send, receive, endpoint)
         context_management(send, receive, connection["id"])
-        legacy_memory = dict(id=str(uuid.uuid4()), text="I prefer morning appointments.")
-        with sqlite3.connect(Path(directory) / "workspace.sqlite") as settings:
-            settings.execute("CREATE TABLE settings (key TEXT PRIMARY KEY, payload TEXT NOT NULL)")
-            settings.execute("INSERT INTO settings VALUES ('personalMemory', ?)", (json.dumps([legacy_memory]),))
-        personal_memory(send, receive, connection["id"], directory, legacy_memory)
+        personal_memory(send, receive, connection["id"])
         # Imported configurations may omit keys, but malformed batches write nothing.
         imported = dict(id=str(uuid.uuid4()), name="TypeSafe", provider="jev", modelId="jev-latest")
         invalid = dict(imported, id=str(uuid.uuid4()), baseUrl="https://example.com")
@@ -564,7 +611,7 @@ def main():
         # private pipe. It must arrive as native history without running again.
         calls_before = len(Provider.requests)
         replay = send("chat", {
-            "connectionId": connection["id"], "model": "fritz-test", "historyVersion": 1,
+            "connectionId": connection["id"], "model": "fritz-test",
             "projectPath": directory, "instructions": "Use the name Pine for this project.", "messages": [
                 {"role": "user", "content": "Review the previous file receipt"},
                 {"role": "assistant", "content": "The file was inspected.", "tools": [{
@@ -595,6 +642,7 @@ def main():
         modified = dict(connection, baseUrl="http://localhost:1/v1")
         send("models.list", {"connection": modified})
         assert "Enter a key again" in receive()["message"]
+        provider_redirect_boundary(send, receive, cli, endpoint, server)
         # The agent stays responsive after cancellation and request errors.
         send("unknown")
         assert receive()["type"] == "error"

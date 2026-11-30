@@ -237,7 +237,9 @@ private struct CompactionReceipt: Decodable {
         localChat.stop(residentModel.status.id)
     }
 
-    func send(resolveMentions: ((ChatMentionDraft) -> BrowserToolScope)? = nil, recallPastChats: Bool = false) {
+    func send(resolveMentions: ((ChatMentionDraft) -> BrowserToolScope)? = nil, recallPastChats: Bool = false,
+              calendar: CalendarAccess? = nil) {
+        let calendarScope = calendar?.scope()
         guard canSend, let model = selectedModel, let connectionID = model.connectionID else { return }
         error = nil
         responseTokens = nil
@@ -310,11 +312,12 @@ private struct CompactionReceipt: Decodable {
                     var params: [String: Any] = [
                         "connectionId": connectionID.uuidString, "model": model.modelID,
                         "messages": try JSONSerialization.jsonObject(with: history),
-                        "historyVersion": 2, "context": contextParams,
+                        "context": contextParams,
                     ]
                     if let projectPath { params["projectPath"] = projectPath }
                     if let browserScope, !browserScope.tabs.isEmpty { params["browserTabs"] = browserScope.descriptors }
                     if recallPastChats { params["recallPastChats"] = true }
+                    if calendarScope != nil { params["includeCalendar"] = true }
                     if let instructions { params["instructions"] = instructions }
                     params["includePersonalMemory"] = true
                     if model.capabilities.supportsReasoningEffort { params["effort"] = effort.rawValue }
@@ -323,6 +326,7 @@ private struct CompactionReceipt: Decodable {
                         try run.beginTurn(turn)
                         params["localSessionId"] = run.id.uuidString
                     }
+                    var usedCalendar = false
                     for try await data in agent.stream(method: "chat", params: params, id: turn.uuidString) {
                         if stopRequested { break }
                         let event = try JSONDecoder().decode(AgentEvent.self, from: data)
@@ -331,6 +335,15 @@ private struct CompactionReceipt: Decodable {
                                 let result: [String: Any]
                                 if event.name == "search_past_chats" {
                                     result = await searchPastChats(event, allowed: recallPastChats)
+                                } else if event.name == "read_calendar_events" {
+                                    if usedCalendar {
+                                        result = ["error": "Calendar already returned the events for this message."]
+                                    } else if let calendar, let calendarScope {
+                                        result = await calendar.read(event.details, scope: calendarScope)
+                                        usedCalendar = result["events"] != nil
+                                    } else {
+                                        result = ["error": "Calendar is disabled for this message."]
+                                    }
                                 } else {
                                     result = await browserScope?.execute(event)
                                         ?? ["error": "Mention a live browser tab to use browser tools."]

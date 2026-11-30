@@ -3,6 +3,8 @@ members = [
     "crates/fritz-integrations",
     "crates/fritz-state",
     "crates/fritz-harness",
+    "crates/fritzclaw-memory",
+    "crates/fritzclaw-runtime",
     "crates/fritz-provider",
     "crates/fritz-ios",
 ]
@@ -35,12 +37,7 @@ fritz-harness = { path = "crates/fritz-harness" }
 fritz-provider = { path = "crates/fritz-provider" }
 rig-core = { version = "=0.47.0", default-features = false }
 rig-memory = { version = "=0.47.0", default-features = false }
-zeroclaw-memory = { version = "=0.9.0", default-features = false }
-zeroclaw-runtime = { version = "=0.9.0", default-features = false }
-zeroclaw-api = { version = "=0.9.0", default-features = false }
-zeroclaw-config = { version = "=0.9.0", default-features = false }
-zeroclaw-providers = { version = "=0.9.0", default-features = false }
-async-trait = "0.1"
+fritzclaw-memory = { path = "crates/fritzclaw-memory" }
 clap = { version = "4", features = ["derive"] }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 futures-util = "0.3"
@@ -48,7 +45,6 @@ reqwest = { version = "=0.13.5", default-features = false, features = ["json", "
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "io-std", "io-util", "fs", "sync", "time", "process", "signal", "net"] }
-tokio-util = { version = "0.7", features = ["rt"] }
 uuid = { version = "1", features = ["v4", "serde"] }
 fs2 = "0.4"
 libc = "0.2"

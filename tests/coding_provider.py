@@ -23,7 +23,7 @@ class CodingProvider(Provider):
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.end_headers()
-            self.wfile.write(json.dumps({"data": [{"id": name, "name": name} for name in ["coding-test", "cancel-command", "fritz-test", "live-browser", "past-chat-search"]]}).encode())
+            self.wfile.write(json.dumps({"data": [{"id": name, "name": name} for name in ["coding-test", "cancel-command", "fritz-test", "live-browser", "past-chat-search", "calendar-test"]]}).encode())
         else:
             super().do_GET()
 
@@ -54,7 +54,7 @@ class CodingProvider(Provider):
             encoded = json.dumps(history)
             if kind == "openai":
                 assert "opaque-reasoning" in encoded
-            if kind == "compatible" and not model.startswith("zeroclaw-probe"):
+            if kind == "compatible":
                 assert "opaque-router-signature" in encoded
             if kind in ("anthropic", "gemini"):
                 assert "opaque-signature" in encoded
@@ -62,14 +62,6 @@ class CodingProvider(Provider):
         if "cancel-command" in model:
             if n == 0:
                 call = ("run_command", {"command": "echo $$ > running.pid; sleep 30 & echo $! > descendant.pid; wait", "timeout_seconds": 120})
-        elif model.startswith("zeroclaw-probe"):
-            advertised = [tool["function"]["name"] for tool in payload.get("tools", [])]
-            expected = ["read_file"] if model == "zeroclaw-probe-file" else []
-            assert advertised == expected, advertised
-            if expected and n == 0:
-                call = ("read_file", {"path": "hello.txt"})
-            if n:
-                assert "ZeroClaw fixture contents" in json.dumps(results), results
         elif "live-browser" in model:
             assert kind == "compatible"
             advertised = {tool["function"]["name"] for tool in payload["tools"]}
@@ -113,6 +105,17 @@ class CodingProvider(Provider):
                 match, = json.loads(results[-1]["content"])["matches"]
                 assert "Cedar" in match["excerpt"]
                 assert match["sourceURL"].startswith("fritz://past-chat/")
+        elif model == "calendar-test":
+            assert kind == "compatible"
+            advertised = {tool["function"]["name"] for tool in payload.get("tools", [])}
+            opted_in = n > 0 or history[-1]["content"] == "Check Calendar"
+            assert ("read_calendar_events" in advertised) == opted_in
+            if opted_in and n == 0:
+                call = ("read_calendar_events", {"startDate": "2027-01-12", "endDate": "2027-01-13"})
+            if n:
+                event, = json.loads(results[-1]["content"])["events"]
+                assert event["title"] == "Fritz Calendar Verification"
+                assert event["sourceURL"].startswith("fritz://calendar-event/")
         elif "loop-test" in model:
             call = ("list_files", {"path": "."})
         elif "invalid-tool" in model:
@@ -138,13 +141,14 @@ class CodingProvider(Provider):
             elif n == 3:
                 assert "verified" in json.dumps(results)
         text = "Updated hello.txt and verified the result." if n else "Hello from Fritz."
-        if model.startswith("zeroclaw-probe"):
-            text = "ZeroClaw fixture contents verified." if n else "ZeroClaw streamed reply."
         if "live-browser" in model:
             text = "Live browser changes verified."
         if model == "past-chat-search" and n:
             match, = json.loads(results[-1]["content"])["matches"]
             text = f'The plan is Cedar. [Source chat]({match["sourceURL"]})'
+        if model == "calendar-test" and n:
+            event, = json.loads(results[-1]["content"])["events"]
+            text = f'Fritz Calendar Verification. [Event source]({event["sourceURL"]})'
         self.send_response(200)
         self.send_header("Content-Type", "application/x-ndjson" if kind == "ollama" else "text/event-stream")
         self.end_headers()
@@ -165,8 +169,6 @@ class CodingProvider(Provider):
                 else:
                     for piece in text.split(" "):
                         emit({"choices": [{"delta": {"content": piece + " "}}]})
-                        if model == "zeroclaw-probe-slow":
-                            time.sleep(1)
                     emit({"choices": [{"delta": {}, "finish_reason": "stop"}], "usage": {"total_tokens": 42}})
                 self.wfile.write(b"data: [DONE]\n\n")
             elif kind == "openai":

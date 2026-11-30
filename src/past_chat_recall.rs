@@ -1,11 +1,11 @@
 use anyhow::{Context, Result, ensure};
 use fritz::config;
 use fritz_state::rusqlite::{Connection, OpenFlags, params};
+use fritzclaw_memory::fts5_search;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{collections::HashSet, time::Duration};
 use uuid::Uuid;
-use zeroclaw_memory::SqliteMemory;
 
 const QUERY_BYTES: usize = 120;
 const PASSAGE_CHARS: usize = 420;
@@ -45,7 +45,7 @@ fn recall(search: &Search) -> Result<Vec<Match>> {
     )
     .context("Could not open Fritz chat history for recall.")?;
     db.busy_timeout(Duration::from_secs(5))?;
-    // Supply the temporary FTS corpus expected by ZeroClaw's public search API.
+    // Supply FritzClaw with a temporary index containing only authorized passages.
     // Main stays read-only and dropping the connection drops every passage.
     db.execute_batch(
         "PRAGMA temp_store = MEMORY;
@@ -101,7 +101,7 @@ fn recall(search: &Search) -> Result<Vec<Match>> {
         }
     }
 
-    let ranked = SqliteMemory::fts5_search(&transaction, query, MATCH_LIMIT * 3)?;
+    let ranked = fts5_search(&transaction, query, MATCH_LIMIT * 3)?;
     let mut lookup = transaction.prepare(
         "SELECT m.message_id, m.thread_id, m.title, f.content
          FROM temp.memories m JOIN temp.memories_fts f ON f.rowid = m.rowid
