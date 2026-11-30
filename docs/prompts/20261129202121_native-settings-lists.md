@@ -26,3 +26,7 @@
 ## Follow-up user request
 
 > that settings library is really old and bad.. don't use that
+
+## Follow-up delegated prompt
+
+> The rebuilt app showed the last license label partly hidden at the scroll endpoint. I will make a small viewport adjustment and push it; keep monitoring the latest head. I am editing FritzManagementHeader.swift for this specific fix.

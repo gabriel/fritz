@@ -47,7 +47,7 @@ extension View {
     func fritzSettingsListStyle() -> some View {
         listStyle(.plain)
             .scrollContentBackground(.hidden)
-            .contentMargins(.vertical, 8, for: .scrollContent)
+            .safeAreaPadding(.bottom, 16)
             .buttonStyle(.bordered)
     }
 }
