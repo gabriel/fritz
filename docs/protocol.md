@@ -23,6 +23,7 @@ The app launches the bundled `fritz --agent`. Each stdin line is a JSON request 
 | `chat` | `connectionId`, `model`, `messages`, optional `effort`, `speed`, `context`, `localSessionId` | Stream, then empty result |
 | `decisionModels.list` | Optional `modelId`; optional absolute `directory` requires `modelId` | Pinned local decision catalog, download `directory`, file-presence installation status, and `path` (installed ONNX graph path or null) |
 | `decisionModels.install` | `modelId`, optional absolute `directory` | Explicit verified download, progress events, and installed result; saves the selected folder after success |
+| `decisions.models` | None | Available decision models as `{models:[{id,name,modelId}],installGuidance}` in Automatic selection order |
 | `decisions.evaluate` | `connectionId` and `request` (`state`, `model`, `questions`); or explicit `backend`, `apiKey`, and `request` for host integrations | One typed decision result from the separate harness |
 | `cancel` | `requestId` | Cancels request and returns empty result |
 
@@ -155,7 +156,8 @@ Fritz local models use the shared harness tool loop when a project folder is
 attached. The pinned GGUF runs in process through llama.cpp. Catalog models
 marked to disable thinking use reasoning effort off; tool choice is automatic.
 Structured calls and tool results remain
-in model-native history for the next turn. Without a project, no tools are sent.
+in model-native history for the next turn. Folderless turns can use tools enabled
+by the app, including the decision tool.
 
 `fritz local-models serve` exposes loopback-only Ollama-shaped `/api/tags`,
 `/api/chat`, and `/api/generate` routes. CLI listeners retain one model between
@@ -239,8 +241,18 @@ array enables `inspect_page(tab)`, `click_element(tab, element)`, and
 scoped to a current inspection and document. The app rejects actions outside
 the referenced origin and treats page text as untrusted tool output.
 
-`tools.list` returns `{project,browser}`, with each group containing
+`tools.list` returns `{project,browser,decision}`, with each group containing
 `{name,description}` records derived from the harness tool definitions.
+
+The app sends `decisionToolModel` as `automatic` or an ID from
+`decisions.models`. This enables `evaluate_decision` even in chats without an
+attached folder. The agent resolves the selection at the time of the call,
+loading the smallest installed local model or using the first configured remote
+decision provider in Automatic mode. An unavailable explicit selection returns
+an actionable tool error. The agent handles the call itself and runs the decision
+harness through its private input pipe. The chat harness receives only the
+typed result or error as a tool result. The CLI and embedded chat hosts can omit
+`decisionToolModel` to preserve their existing tool policies.
 
 One-shot chat turns run in the bundled sibling executable `fritz-harness chat`.
 The service resolves the saved provider and key, then writes one configuration

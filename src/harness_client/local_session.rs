@@ -1,5 +1,5 @@
 //! The agent supervises local model workers that serve independent chat turns.
-use super::{chat_input, harness_executable, memory::Sample, read_line};
+use super::{chat_input, harness_executable, memory::Sample, read_line, resolve_host_tool};
 use crate::{config, harness, provider::ChatRequest};
 use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
@@ -37,6 +37,7 @@ async fn read_turn_events(
     stdout: &mut (impl AsyncBufRead + Unpin),
     stdin: &mut (impl AsyncWrite + Unpin),
     host: Option<&harness::ToolRelay>,
+    decision_model: Option<&str>,
     output: &mpsc::UnboundedSender<Result<Value>>,
 ) -> Result<Option<Result<()>>> {
     let mut terminal = None;
@@ -94,7 +95,6 @@ async fn read_turn_events(
                 if cancelled {
                     continue;
                 }
-                let relay = host.context("No host tools are available.")?;
                 let id = event["toolCallId"]
                     .as_str()
                     .context("Missing local host tool call ID.")?
@@ -107,9 +107,9 @@ async fn read_turn_events(
                         cancel_deadline = Some(tokio::time::Instant::now() + Duration::from_secs(3));
                         continue;
                     }
-                    result = relay.request(event, Duration::from_secs(10), |event| {
+                    result = resolve_host_tool(event, host, decision_model, |event| {
                         let _ = output.send(Ok(event));
-                    }) => result.unwrap_or_else(|error| serde_json::json!({"error":error.to_string()})),
+                    }) => result,
                 };
                 if output.is_closed() {
                     stdin.write_all(b"\n").await?;
@@ -229,9 +229,14 @@ impl LocalSessions {
                 let mut bytes = serde_json::to_vec(&turn.input)?;
                 bytes.push(b'\n');
                 stdin.write_all(&bytes).await?;
-                let terminal =
-                    read_turn_events(&mut stdout, &mut stdin, turn.host.as_deref(), &turn.output)
-                        .await?;
+                let terminal = read_turn_events(
+                    &mut stdout,
+                    &mut stdin,
+                    turn.host.as_deref(),
+                    turn.input.options.decision_tool_model.as_deref(),
+                    &turn.output,
+                )
+                .await?;
                 let result =
                     terminal.context("The local chat harness disconnected during inference.")?;
                 let _ = turn

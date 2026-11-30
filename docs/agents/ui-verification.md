@@ -115,7 +115,9 @@ the following surfaces, include these behaviors:
   selected page; shared title-free unified toolbar, native traffic lights, a
   persistent sidebar without a toggle, and a rounded detail surface that begins
   below the toolbar in light/dark appearance. General appearance,
-  update channel, and CLI install feedback. Models must not appear in Settings.
+  update channel, and CLI install feedback. In Decision, verify Automatic, setup
+  guidance when empty, local and remote choices, persistence after relaunch, and
+  feedback when a selected model is removed.
 - **Model windows and picker:** New Local Model/New Remote Model commands and
   toolbar routes open the separate lists, including unconfigured catalog choices.
   Local Models and Remote Models use visible native window titles, toolbar search

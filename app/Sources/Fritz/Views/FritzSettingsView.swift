@@ -6,6 +6,7 @@ import SwiftUI
 enum FritzSettingsTab: String, CaseIterable, Identifiable {
     case general
     case harness
+    case decision
     case memory
     case calendar
     case tools
@@ -18,6 +19,7 @@ enum FritzSettingsTab: String, CaseIterable, Identifiable {
         switch self {
         case .general: "General"
         case .harness: "Harness"
+        case .decision: "Decision"
         case .memory: "Memory"
         case .calendar: "Calendar"
         case .tools: "Tools"
@@ -30,6 +32,7 @@ enum FritzSettingsTab: String, CaseIterable, Identifiable {
         switch self {
         case .general: "gearshape"
         case .harness: "slider.horizontal.3"
+        case .decision: "checkmark.circle"
         case .memory: "text.book.closed"
         case .calendar: "calendar"
         case .tools: "wrench.and.screwdriver"
@@ -64,6 +67,8 @@ struct FritzSettingsView: View {
                         FritzGeneralSettingsView(updater: updater, settings: state.settings, modelStorage: state.providers.modelStorage)
                     case .harness:
                         FritzHarnessSettingsView(settings: state.settings)
+                    case .decision:
+                        FritzDecisionSettingsView(agent: state.agent, settings: state.settings)
                     case .memory:
                         FritzMemorySettingsView(agent: state.agent)
                     case .calendar:
@@ -110,6 +115,90 @@ struct FritzSettingsView: View {
             get: { state.settingsTab },
             set: { if let tab = $0 { state.selectSettings(tab) } }
         )
+    }
+}
+
+private struct FritzDecisionSettingsView: View {
+    private struct Inventory: Decodable {
+        struct Model: Decodable, Identifiable {
+            let id: String
+            let name: String
+            let modelId: String
+        }
+
+        let models: [Model]
+        let installGuidance: String
+    }
+
+    let agent: AgentClient
+    @Bindable var settings: AppSettings
+    @Environment(\.openWindow) private var openWindow
+    @State private var inventory: Inventory?
+    @State private var error: String?
+    @State private var refresh = UUID()
+
+    var body: some View {
+        Group {
+            if let error {
+                ContentUnavailableView {
+                    Label("Decision Models Unavailable", systemImage: "exclamationmark.triangle")
+                } description: {
+                    Text(error)
+                } actions: {
+                    Button("Retry") { refresh = UUID() }
+                }
+            } else if let inventory {
+                Form {
+                    Section {
+                        Picker("Decision Model", selection: $settings.decisionModel) {
+                            Text("Automatic").tag(AppSettings.automaticDecisionModel)
+                            if settings.decisionModel != AppSettings.automaticDecisionModel,
+                               !inventory.models.contains(where: { $0.id == settings.decisionModel }) {
+                                Text("Unavailable Model").tag(settings.decisionModel)
+                            }
+                            ForEach(inventory.models) { model in
+                                Text(model.id.hasPrefix("remote:") ? "\(model.name) (\(model.modelId))" : model.name)
+                                    .tag(model.id)
+                            }
+                        }
+                    } footer: {
+                        Text("Automatic uses the smallest installed local model, or the first configured remote decision provider. Remote models receive the evidence used for each judgment.")
+                        if let error = settings.error {
+                            Text(error).foregroundStyle(.red)
+                        }
+                    }
+                    if inventory.models.isEmpty {
+                        Section {
+                            Button("Open Local Models") { openWindow(id: "local-models") }
+                            Button("Open Remote Models") { openWindow(id: "remote-models") }
+                        } header: {
+                            Text("No Decision Models Available")
+                        } footer: {
+                            Text(inventory.installGuidance)
+                        }
+                    }
+                }
+                .fritzSettingsFormStyle(background: .clear)
+            } else {
+                ProgressView("Loading Decision Models")
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
+            refresh = UUID()
+        }
+        .task(id: agent.isRunning ? refresh : nil) {
+            do {
+                let result: Inventory = try await agent.request("decisions.models")
+                try Task.checkCancellation()
+                inventory = result
+                error = nil
+            } catch is CancellationError {
+            } catch {
+                guard !Task.isCancelled else { return }
+                self.error = error.localizedDescription
+            }
+        }
     }
 }
 
@@ -410,6 +499,7 @@ private struct FritzToolsSettingsView: View {
     private struct Catalog: Decodable {
         let project: [Tool]
         let browser: [Tool]
+        let decision: [Tool]
     }
 
     let agent: AgentClient
@@ -420,6 +510,7 @@ private struct FritzToolsSettingsView: View {
         Group {
             if let catalog {
                 Form {
+                    toolSection("Decision", tools: catalog.decision, availability: "Available to chat models that support tools.")
                     toolSection("Project", tools: catalog.project, availability: "Available in chats with an attached project folder.")
                     toolSection("Browser", tools: catalog.browser, availability: "Available when the sent message references an open tab with @.")
                 }

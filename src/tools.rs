@@ -47,6 +47,10 @@ pub fn catalog() -> Value {
     };
     json!({
         "project": entries(definitions()),
+        "decision": entries(vec![json!({
+            "name": crate::decision_client::TOOL_NAME,
+            "description": crate::decision_client::TOOL_DESCRIPTION,
+        })]),
         "browser": entries(crate::harness::browser_tool_definitions()),
     })
 }

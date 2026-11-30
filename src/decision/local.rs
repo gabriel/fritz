@@ -134,7 +134,7 @@ impl ModelStore {
             .unwrap_or(&self.directory)
     }
 
-    async fn is_installed(&self, pin: &Manifest) -> bool {
+    pub(crate) async fn is_installed(&self, pin: &Manifest) -> bool {
         for file in &pin.files {
             if !self.directory_for(&pin.id).join(&file.file).is_file() {
                 return false;

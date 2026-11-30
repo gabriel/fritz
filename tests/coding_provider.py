@@ -23,7 +23,7 @@ class CodingProvider(Provider):
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.end_headers()
-            self.wfile.write(json.dumps({"data": [{"id": name, "name": name} for name in ["coding-test", "cancel-command", "fritz-test", "live-browser", "past-chat-search", "calendar-test"]]}).encode())
+            self.wfile.write(json.dumps({"data": [{"id": name, "name": name} for name in ["coding-test", "cancel-command", "fritz-test", "live-browser", "past-chat-search", "calendar-test", "decision-test"]]}).encode())
         else:
             super().do_GET()
 
@@ -94,6 +94,15 @@ class CodingProvider(Provider):
                     call = ("read_file", {"path": "hello.txt"})
             else:
                 assert "after" in json.dumps(decoded[-1])
+        elif model == "decision-test":
+            assert kind == "compatible"
+            assert any(tool["function"]["name"] == "evaluate_decision" for tool in payload["tools"])
+            if n == 0:
+                call = ("evaluate_decision", {
+                    "state": "The meeting starts at 9 and ends at 10.",
+                    "question": "Does the meeting last one hour?",
+                    "kind": "noul",
+                })
         elif model == "past-chat-search":
             assert kind == "compatible"
             advertised = {tool["function"]["name"] for tool in payload.get("tools", [])}
@@ -143,6 +152,9 @@ class CodingProvider(Provider):
         text = "Updated hello.txt and verified the result." if n else "Hello from Fritz."
         if "live-browser" in model:
             text = "Live browser changes verified."
+        if model == "decision-test" and n:
+            outcome = json.loads(results[-1]["content"])
+            text = outcome["error"] if "error" in outcome else f'Probability: {outcome["answers"]["judgment"]["noul"]}'
         if model == "past-chat-search" and n:
             match, = json.loads(results[-1]["content"])["matches"]
             text = f'The plan is Cedar. [Source chat]({match["sourceURL"]})'

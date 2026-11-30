@@ -2,34 +2,49 @@
 
 [Back to README](../README.md)
 
+## Decisions in chat
+
+Chat uses an LLM to reply. Tool-capable chat models can call `evaluate_decision`
+to get a probability, a choice among named options, or a score over ordered
+levels from a separate decision model.
+
+In **Settings → Decision**, leave **Automatic** selected to use the smallest
+installed local model, or the first configured remote decision provider if no
+local model is installed. You can also select a specific model. If that model
+becomes unavailable, choose another model or switch back to Automatic. Remote
+decision providers receive the evidence supplied to the tool.
+
+Download a decision model from **Local Models** or add a decision provider in
+**Remote Models**. Both windows can filter by model type. Decision models are
+available to the decision tool after setup.
+
 ## OpenAI Decisions
 
-Under **Settings → Models**, click **+** and choose **OpenAI Decisions** (also available
+In **Remote Models**, click **+** and choose **OpenAI Decisions** (also available
 under **System1**). Add an OpenAI API key to use **GPT-6 Luna** (`gpt-6-luna`) through
 the beta Decisions API. Fritz stores the key in Keychain. This connection is separate
 from OpenAI chat and cannot become the default chat provider. `decisions.evaluate` and
 `fritz decide --connection <name-or-id>` use the existing typed state/questions
 contract: Noul maps to a predicate probability, Choice to named options, and Score to
-ordered levels. A refused question fails the request explicitly. Chat does not invoke
-decisions automatically. Fritz supplies JSON state as text evidence; this adapter does
+ordered levels. A refused question fails the request explicitly.
+Fritz supplies JSON state as text evidence; this adapter does
 not accept image attachments. See the [decision-harness guide](decision-harness.md) for
 mappings and limits.
 
-## TypeSafe and local decisions
+## TypeSafe
 
-Under **Settings → Models**, click **+**, filter **Provider** by **System1**, and add
+In **Remote Models**, click **+**, filter **Provider** by **System1**, and add
 **TypeSafe** with a TypeSafe API key. **Jev** (`jev-latest`) is its decision model.
 Fritz stores the key in Keychain and shows TypeSafe alongside LLM providers; Jev never
 appears in the chat model picker or becomes the default chat provider. Its separate
 private-pipe harness accepts Choice, Score, and Noul questions and returns validated
-answers with probabilities. The agent exposes this runtime through `decisions.evaluate`;
-chat does not invoke it automatically.
+answers with probabilities. The agent exposes this runtime through `decisions.evaluate`.
 
 ## Experimental local models
 
-For offline decisions, choose **Ollaya**, download **Laya English (Experimental)**
-(about 850 MB) or **Kev 1.0 4B (Experimental)** (9.49 GB, 32 GB RAM recommended), and
-add the provider. Fritz bundles the Ollaya Rust runtime and runs Laya and Kev on CPU
+For offline decisions, open **Local Models**, filter **Model Type** to **Decision Models**,
+and download **Laya English (Experimental)** (about 850 MB) or
+**Kev 1.0 4B (Experimental)** (9.49 GB, 32 GB RAM recommended). Fritz bundles the Ollaya Rust runtime and runs Laya and Kev on CPU
 inside its decision harness; no Ollaya installation or server is needed. The same local
 provider also includes **Bosun 3.1 0.6B F16 (Experimental)**, a 1.21 GB download using
 Fritz's bundled llama.cpp Metal runtime. Bosun returns learned decision-slot

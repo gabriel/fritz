@@ -182,7 +182,9 @@ Fritz currently groups conversations under projects in the sidebar. Attaching a
 folder lets models with native tool support read and change files and run local
 processes. **These actions run with your macOS user permissions; the folder is
 not an OS sandbox.** Attach only folders you trust. This workflow is planned to
-move toward narrower, permission-based personal sources. **Settings → Tools** lists the project and browser tools and when they are available. See [folder access and limits](docs/folder-actions.md).
+move toward narrower, permission-based personal sources. **Settings → Tools** lists the available tools. In **Settings → Decision**, choose
+a model for chat’s decision tool or leave it on **Automatic**. Download decision
+models in **Local Models** or add a connection in **Remote Models**. See [folder access and limits](docs/folder-actions.md).
 
 ## Chat instructions
 

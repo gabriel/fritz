@@ -99,6 +99,22 @@ pub(super) fn register_calendar(
     );
 }
 
+pub(super) fn register_decision(
+    registry: &mut fritz_harness::tools::ToolSet,
+    relay: &std::sync::Arc<ToolRelay>,
+    emit: fn(Value),
+) {
+    use crate::decision_client;
+    register_app_tool(
+        registry,
+        relay,
+        emit,
+        decision_client::TOOL_NAME,
+        decision_client::TOOL_DESCRIPTION,
+        decision_client::tool_schema(),
+    );
+}
+
 fn register_app_tool(
     registry: &mut fritz_harness::tools::ToolSet,
     relay: &std::sync::Arc<ToolRelay>,
@@ -111,6 +127,11 @@ fn register_app_tool(
     use fritz_harness::tools::{DynamicTool, ToolExecutionError, ToolOutput};
 
     let relay = relay.clone();
+    let timeout = if name == crate::decision_client::TOOL_NAME {
+        crate::decision_client::TOOL_RELAY_TIMEOUT
+    } else {
+        Duration::from_secs(15)
+    };
     registry.add_dynamic_tool(DynamicTool::new(
         ToolName::new(name).expect("Fritz tool names are nonempty"),
         description,
@@ -121,7 +142,7 @@ fn register_app_tool(
                 let result = relay
                     .request(
                         json!({"type":"host_tool_call","name":name,"details":args.to_string()}),
-                        Duration::from_secs(15),
+                        timeout,
                         emit,
                     )
                     .await

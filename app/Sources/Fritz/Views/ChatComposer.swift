@@ -247,7 +247,7 @@ struct ChatModelPickerPopover: View {
 
     var body: some View {
         FritzUI.ModelPickerPopover(
-            models: chatModels.map(Self.item), recentModels: recentModels.map(Self.item),
+            models: models.map(Self.item), recentModels: recentModels.map(Self.item),
             modelProviders: (modelProviders + AIProviderKind.allCases).map(\.rawValue),
             selectedModelID: selectedModelID,
             selectModel: { selectModel($0.value) }, configureModels: configureModels,
@@ -256,10 +256,6 @@ struct ChatModelPickerPopover: View {
             configureLocalModels: configureLocalModels
         )
         .fritzPickerStyle(PickerStyle(background: Color(nsColor: .textBackgroundColor)))
-    }
-
-    private var chatModels: [ChatModelOption] {
-        models.filter { $0.category == .llm }
     }
 
     static func item(_ model: ChatModelOption) -> ModelPickerItem<ChatModelOption> {

@@ -195,51 +195,16 @@ async fn dispatch(
             }
             Ok(json!({}))
         }
+        "decisions.models" => decision_client::list_models().await,
         "decisions.evaluate" => {
-            let executable = std::env::current_exe()?
-                .parent()
-                .context("Missing executable directory")?
-                .join("fritz-decision-harness");
-            let input: decision::HarnessInput = if let Some(id) = params["connectionId"].as_str() {
+            let response = if let Some(id) = params["connectionId"].as_str() {
                 let connection = config::find(Some(id))?;
-                let request: decision::DecisionRequest =
-                    serde_json::from_value(params["request"].clone())?;
-                connection
-                    .provider
-                    .validate_decision_model(&request.model)?;
-                let (backend, api_key) = match connection.provider {
-                    ProviderKind::Jev => (
-                        decision::HarnessBackend::Jev { endpoint: None },
-                        config::key(connection.id)?,
-                    ),
-                    ProviderKind::OpenaiDecisions => (
-                        decision::HarnessBackend::Openai {
-                            endpoint: Some(format!("{}/decisions", connection.base_url())),
-                        },
-                        config::key(connection.id)?,
-                    ),
-                    ProviderKind::Ollaya => {
-                        decision::local::manifest(&request.model)?;
-                        (decision::HarnessBackend::Ollaya, None)
-                    }
-                    _ => bail!("Choose a decision-model connection."),
-                };
-                decision::HarnessInput {
-                    request,
-                    model_store: if matches!(backend, decision::HarnessBackend::Ollaya) {
-                        Some(decision::local::ModelStore::configured()?.configuration())
-                    } else {
-                        None
-                    },
-                    backend,
-                    api_key,
-                }
+                let request = serde_json::from_value(params["request"].clone())?;
+                decision_client::evaluate_connection(connection, request).await?
             } else {
-                serde_json::from_value(params.clone())?
+                decision_client::evaluate(serde_json::from_value(params.clone())?).await?
             };
-            Ok(serde_json::to_value(
-                decision_client::evaluate_with_input(&executable, input).await?,
-            )?)
+            Ok(serde_json::to_value(response)?)
         }
         _ => bail!("Unknown agent method: {}", request.method),
     }

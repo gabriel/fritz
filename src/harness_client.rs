@@ -5,7 +5,7 @@ mod memory;
 pub use local_session::{LocalSessions, LocalStart};
 
 use crate::{
-    config, harness,
+    config, decision_client, harness,
     provider::{self, ChatRequest},
 };
 use anyhow::{Context, Result, bail};
@@ -211,7 +211,11 @@ async fn supervise_harness(
         stdin.flush().await?;
         read_events(
             BufReader::new(stdout),
-            host.as_deref().map(|host| (host, &mut stdin)),
+            Some(ToolChannel {
+                stdin: &mut stdin,
+                app_relay: host.as_deref(),
+                decision_model: input.options.decision_tool_model.as_deref(),
+            }),
             emit,
         )
         .await
@@ -238,9 +242,15 @@ async fn supervise_harness(
     })
 }
 
+struct ToolChannel<'a> {
+    stdin: &'a mut tokio::process::ChildStdin,
+    app_relay: Option<&'a harness::ToolRelay>,
+    decision_model: Option<&'a str>,
+}
+
 async fn read_events(
     mut reader: impl AsyncBufRead + Unpin,
-    mut host: Option<(&harness::ToolRelay, &mut tokio::process::ChildStdin)>,
+    mut host: Option<ToolChannel<'_>>,
     emit: impl Fn(Value),
 ) -> Result<Option<Result<()>>> {
     let mut terminal = None;
@@ -265,20 +275,19 @@ async fn read_events(
                 break;
             }
             Some("host_tool_call") => {
-                let (relay, stdin) = host.as_mut().context("No host tools are available.")?;
+                let channel = host.as_mut().context("No host tools are available.")?;
                 let id = event["toolCallId"]
                     .as_str()
                     .context("Missing harness tool call ID.")?
                     .to_owned();
-                let result = relay
-                    .request(event, Duration::from_secs(10), &emit)
-                    .await
-                    .unwrap_or_else(|error| json!({"error":error.to_string()}));
+                let result =
+                    resolve_host_tool(event, channel.app_relay, channel.decision_model, &emit)
+                        .await;
                 let mut bytes = serde_json::to_vec(
                     &json!({"type":"host_tool_result","toolCallId":id,"result":result}),
                 )?;
                 bytes.push(b'\n');
-                stdin.write_all(&bytes).await?;
+                channel.stdin.write_all(&bytes).await?;
             }
             Some(
                 "delta" | "usage" | "activity" | "model_loading" | "tool_start" | "tool_end"
@@ -288,6 +297,37 @@ async fn read_events(
         }
     }
     Ok(terminal)
+}
+
+async fn resolve_host_tool(
+    event: Value,
+    relay: Option<&harness::ToolRelay>,
+    decision_model: Option<&str>,
+    emit: impl FnOnce(Value),
+) -> Value {
+    let result = async {
+        if event["name"].as_str() == Some(decision_client::TOOL_NAME) {
+            let preference =
+                decision_model.context("Decision tools are unavailable for this chat.")?;
+            let details = event["details"]
+                .as_str()
+                .context("Missing decision tool arguments.")?;
+            let args = serde_json::from_str(details)?;
+            tokio::time::timeout(
+                Duration::from_secs(125),
+                decision_client::run_tool(preference, args),
+            )
+            .await
+            .context("The decision tool timed out.")?
+        } else {
+            relay
+                .context("No host tools are available.")?
+                .request(event, Duration::from_secs(10), emit)
+                .await
+        }
+    }
+    .await;
+    result.unwrap_or_else(|error| json!({"error":error.to_string()}))
 }
 
 pub fn terminal(result: Result<()>) -> Value {

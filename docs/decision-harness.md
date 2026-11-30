@@ -48,7 +48,7 @@ child cancellation and request deadline. Models remain cold per request.
 
 The first local release is an explicitly invoked backend. See
 [local decision evaluation](agents/local-decision-evaluation.md) for the measured
-scope and limitations; it is not automatically paired with chat.
+scope and limitations. Chat can request a judgment explicitly through its decision tool.
 
 For a local adapter, pin the weights and their license, verify new downloads before publication,
 keep inference inside the decision harness, and measure answer quality and
@@ -58,11 +58,12 @@ Follow [model evaluation](agents/model-evaluation.md) when qualifying a backend
 or comparing policy thresholds; protocol validation alone does not establish
 judgment quality.
 
-TypeSafe can be configured from **Models → + → Provider → System1**. Fritz stores
+TypeSafe can be configured from **Remote Models → + → Provider → System1**. Fritz stores
 its key in the existing Keychain namespace and keeps its Jev (`jev-latest`)
 model out of chat selection. The agent's `decisions.evaluate` method can resolve
 that saved connection by `connectionId`, fetch its key, and run the decision
-harness. Decisions are not called automatically for every chat. Ollaya belongs to the same category and uses the same typed contract.
+harness. The chat tool can use this connection or an installed local model, depending
+on Settings → Decision. Ollaya uses the same typed contract.
 
 ## OpenAI Decisions mapping
 
