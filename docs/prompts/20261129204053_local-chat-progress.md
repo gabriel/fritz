@@ -29,3 +29,7 @@
 ## Delegated follow-up prompt
 
 > Monitor PR #219 after the completed and stopped activity disclosure update. Verify checks for the current head and report the head SHA and final results. Diagnose failures tied to this change, coordinate with root before editing, then commit and push any necessary fixes to the same branch and verify the new head. Report unrelated blockers. Do not merge.
+
+## Follow-up delegated prompt
+
+> PR #219 CI failed on the chat transcript light/dark snapshots. Use the repository test-audit skill and UI verification docs to review the image diffs, then update only those snapshot references for the removed divider. Keep test code and tolerances unchanged. Run snapshot comparison, commit/push and monitor the new head. Keep me updated when the updated images are on disk for independent review.
