@@ -221,7 +221,7 @@ chat's saved instructions. Omission uses the built-in default, and an explicit
 empty string clears the configurable instructions. The harness retains the
 folder rules and root `AGENTS.md` when applicable. The app sets
 `includePersonalMemory: true` to load the current user-edited facts and
-preferences from the agent's ZeroClaw-backed store. The agent passes the
+preferences from the agent's FritzClaw-backed store. The agent passes the
 entries to the private harness over stdin. The harness includes them as
 background data with no authority over tools. The CLI and other hosts omit
 the flag. The private `memory.list`, `memory.save` (`{id,text}`), and
@@ -281,10 +281,10 @@ A blank line cancels the active local turn and leaves the model loaded.
 `toolCallId` is unique within the UI transcript and distinct from provider call
 IDs. Failures become native tool results so the model can correct a call or
 inspect a failed command. Incomplete provider streams never dispatch tools.
-ZeroClaw drives every chat, including chats without a folder and Fritz local
+FritzClaw drives every chat, including chats without a folder and Fritz local
 models. Fritz supplies provider IO, preserves native reasoning and tool-result
 history, and enforces execution limits. The host advertises tools for the
-current attachments and recall opt-in. ZeroClaw dispatches authorized batches
+current attachments and recall opt-in. FritzClaw dispatches authorized batches
 through the host and advances after the provider-native receipts are recorded.
 Calls run sequentially. The run returns when a complete model turn contains
 text and no tool calls, or fails on its turn/tool/context/deadline limit.
@@ -341,7 +341,7 @@ The app can set `recallPastChats: true` to advertise `search_past_chats` for
 one message. The private `host_tool_call` asks the app to search other active
 chats in the current project. The app supplies the initiating thread ID and
 query to `memory.recallPastChats` as `{threadId,query}`. The agent reads a
-scoped snapshot from the transcript database and uses ZeroClaw's FTS5 search
+scoped snapshot from the transcript database and uses FritzClaw's FTS5 search
 to rank passages in a temporary in-memory index. A successful
 `chat.toolResult` supplies up to five `{title, excerpt, sourceURL}` objects
 in `matches`. Scope comes from the initiating app chat and is evaluated
