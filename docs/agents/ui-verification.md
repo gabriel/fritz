@@ -62,7 +62,10 @@ the following surfaces, include these behaviors:
   reopening the sidebar. Open a new tab with New Tab, switch back
   to a populated tab, and check focus and
   shortcuts with chat and the browser sidebar focused. Hide and reopen the sidebar,
-  confirming tabs, page history, and the selected conversation survive. Check a refused
+  confirming tabs, page history, and the selected conversation survive. Quit with
+  several tabs open, then relaunch and open the sidebar. Verify the tab order and
+  selection, and use a local HTTP fixture to confirm each page loads only when
+  first shown. Close a tab and repeat the restart to verify it stays closed. Check a refused
   connection, light and dark appearance, resize, and app quit with pages open.
   For Chromium, verify nested signatures and confirm that its helpers exit with
   the app. Check that a fresh Chromium launch can browse without a Keychain

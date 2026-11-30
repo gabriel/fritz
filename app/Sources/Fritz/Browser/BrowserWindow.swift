@@ -15,15 +15,19 @@ final class BrowserTabs: @preconcurrency BonsplitDelegate {
         appearance: .init(tabBarBackground: .clear, showSplitButtons: false)
     ))
     private var pages: [TabID: BrowserTab] = [:]
+    private let database: AppDatabase
+    private var savedSession = BrowserSession(tabs: [], selectedIndex: nil)
+    private var isShuttingDown = false
+    private(set) var sessionError: String?
 
     let mentionRegistry = ChatMentionRegistry()
     private static let mentionSource = "Browser"
 
     var mentionItems: [ChatMentionItem] {
         controller.allTabIds.compactMap { id in
-            guard let tab = pages[id], let url = tab.page.state.url, isBrowserURL(url),
-                  url.user == nil, url.password == nil, tab.page.state.error == nil else { return nil }
-            let title = tab.page.state.title.split(whereSeparator: \.isNewline).joined(separator: " ")
+            guard let tab = pages[id], let page = tab.page, let url = page.state.url, isBrowserURL(url),
+                  url.user == nil, url.password == nil, page.state.error == nil else { return nil }
+            let title = page.state.title.split(whereSeparator: \.isNewline).joined(separator: " ")
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             return ChatMentionItem(id: .init(source: Self.mentionSource, value: tab.referenceID.uuidString),
                                    name: title.isEmpty ? url.host ?? url.absoluteString : String(title.prefix(200)),
@@ -52,7 +56,7 @@ final class BrowserTabs: @preconcurrency BonsplitDelegate {
         let tabs = references.reversed().compactMap { item -> BrowserToolScope.Tab? in
             guard let url = URL(string: item.detail), isBrowserURL(url), url.user == nil, url.password == nil,
                   let tab = pages.values.first(where: { $0.referenceID.uuidString == item.id.value }),
-                  tab.page.state.url == url, seen.insert(item.id).inserted else { return nil }
+                  tab.page?.state.url == url, seen.insert(item.id).inserted else { return nil }
             return .init(id: tab.referenceID.uuidString, title: item.name, url: url)
         }
         return BrowserToolScope(prompt: text as String, tabs: Array(tabs.prefix(4))) { [weak self] id in
@@ -60,9 +64,43 @@ final class BrowserTabs: @preconcurrency BonsplitDelegate {
         }
     }
 
-    init() {
+    init(database: AppDatabase) {
+        self.database = database
         for id in controller.allTabIds { controller.closeTab(id) }
+        do {
+            savedSession = try database.setting("browserSession") ?? savedSession
+            let ids = savedSession.tabs.compactMap { entry -> TabID? in
+                guard let id = controller.createTab(title: "New Tab", icon: "globe") else { return nil }
+                pages[id] = BrowserTab(id: id, restoring: entry)
+                return id
+            }
+            if let index = savedSession.selectedIndex, ids.indices.contains(index) {
+                controller.selectTab(ids[index])
+            }
+            updateTitles()
+        } catch {
+            sessionError = "Could not restore browser tabs: \(error.localizedDescription)"
+        }
         controller.delegate = self
+    }
+
+    var session: BrowserSession {
+        let ids = controller.allTabIds
+        return BrowserSession(tabs: ids.compactMap { pages[$0]?.sessionEntry },
+                              selectedIndex: selectedTab.flatMap { ids.firstIndex(of: $0.id) })
+    }
+
+    func saveSession() {
+        guard !isShuttingDown else { return }
+        let session = session
+        guard session != savedSession else { return }
+        do {
+            try database.set(session, for: "browserSession")
+            savedSession = session
+            sessionError = nil
+        } catch {
+            sessionError = "Could not save browser tabs: \(error.localizedDescription)"
+        }
     }
 
     var selectedTab: BrowserTab? {
@@ -83,13 +121,15 @@ final class BrowserTabs: @preconcurrency BonsplitDelegate {
     }
 
     private func title(for id: TabID) -> String {
-        guard let title = pages[id]?.page.state.title, !title.isEmpty else { return "New Tab" }
-        return title
+        guard let entry = pages[id]?.sessionEntry else { return "New Tab" }
+        return entry.title.isEmpty ? entry.url?.host ?? "New Tab" : entry.title
     }
 
     func newTab() {
-        guard let id = controller.createTab(title: "New Tab", icon: "globe") else { return }
-        pages[id] = BrowserTab(id: id)
+        guard !isShuttingDown, let id = controller.createTab(title: "New Tab", icon: "globe") else { return }
+        let tab = BrowserTab(id: id, restoring: .init())
+        tab.activate()
+        pages[id] = tab
     }
 
     func closeTab(_ id: TabID) {
@@ -112,12 +152,14 @@ final class BrowserTabs: @preconcurrency BonsplitDelegate {
         return index + 1 < controller.allTabIds.count
     }
 
-    func closeAllTabs() {
+    func shutDown() {
+        saveSession()
+        isShuttingDown = true
         for id in controller.allTabIds { controller.closeTab(id) }
     }
 
     func splitTabBar(_ controller: BonsplitController, didCloseTab id: TabID, fromPane pane: PaneID) {
-        pages.removeValue(forKey: id)?.page.close()
+        pages.removeValue(forKey: id)?.page?.close()
     }
 }
 
@@ -136,29 +178,17 @@ struct BrowserPanel: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            if let error = tabs.sessionError {
+                Label(error, systemImage: "exclamationmark.triangle")
+                    .font(.callout)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(10)
+            }
             if let tab = selectedTab {
                 tabBar
-                VStack(spacing: 0) {
-                    navigationBar(tab)
-                    if let error = tab.page.state.error {
-                        Label(error, systemImage: "exclamationmark.triangle")
-                            .font(.callout)
-                            .foregroundStyle(.primary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(10)
-                    }
-                    BrowserSurface(page: tab.page).id(tab.id)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .overlay {
-                            if tab.page.state.url == nil {
-                                Color(nsColor: BonsplitTabStyle.selectedBackground)
-                                    .allowsHitTesting(false)
-                            }
-                        }
+                if let page = tab.page {
+                    pageContent(tab, page: page)
                 }
-                .background(Color(nsColor: BonsplitTabStyle.selectedBackground))
-                .clipShape(.rect(bottomLeadingRadius: FritzWindowStyle.cornerRadius,
-                                 bottomTrailingRadius: FritzWindowStyle.cornerRadius))
             } else {
                 Button("New Tab", action: newTab)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -168,7 +198,7 @@ struct BrowserPanel: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .focusedSceneValue(\.browserActions, BrowserActions(
             newTab: newTab, closeTab: closeSelectedTab, focusAddress: { addressFocused = true },
-            reload: { selectedTab?.page.reload() },
+            reload: { selectedTab?.page?.reload() },
             previousTab: tabs.controller.selectPreviousTab,
             nextTab: tabs.controller.selectNextTab,
             importData: {
@@ -191,13 +221,36 @@ struct BrowserPanel: View {
         }
         .onChange(of: tabs.titles, initial: true) { tabs.updateTitles() }
         .onChange(of: selectedTab?.id) {
-            addressFocused = selectedTab?.page.state.url == nil
+            addressFocused = selectedTab?.sessionEntry.url == nil
         }
         .onDisappear { dataActions.cancel() }
         .onReceive(NotificationCenter.default.publisher(for: .closeFritzBrowser)) { _ in
             dataActions.cancel()
-            tabs.closeAllTabs()
         }
+    }
+
+    private func pageContent(_ tab: BrowserTab, page: BrowserPage) -> some View {
+        VStack(spacing: 0) {
+            navigationBar(tab, page: page)
+            if let error = page.state.error {
+                Label(error, systemImage: "exclamationmark.triangle")
+                    .font(.callout)
+                    .foregroundStyle(.primary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(10)
+            }
+            BrowserSurface(page: page).id(tab.id)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .overlay {
+                    if page.state.url == nil {
+                        Color(nsColor: BonsplitTabStyle.selectedBackground)
+                            .allowsHitTesting(false)
+                    }
+                }
+        }
+        .background(Color(nsColor: BonsplitTabStyle.selectedBackground))
+        .clipShape(.rect(bottomLeadingRadius: FritzWindowStyle.cornerRadius,
+                         bottomTrailingRadius: FritzWindowStyle.cornerRadius))
     }
 
     private var tabBar: some View {
@@ -210,33 +263,33 @@ struct BrowserPanel: View {
         }
     }
 
-    private func navigationBar(_ tab: BrowserTab) -> some View {
+    private func navigationBar(_ tab: BrowserTab, page: BrowserPage) -> some View {
         @Bindable var tab = tab
         return HStack(spacing: 8) {
             HStack(spacing: 8) {
                 HStack(spacing: 0) {
-                    navigationButton("Back", "chevron.left", action: tab.page.goBack)
-                        .disabled(!tab.page.state.canGoBack)
-                    navigationButton("Forward", "chevron.right", action: tab.page.goForward)
-                        .disabled(!tab.page.state.canGoForward)
+                    navigationButton("Back", "chevron.left", action: page.goBack)
+                        .disabled(!page.state.canGoBack)
+                    navigationButton("Forward", "chevron.right", action: page.goForward)
+                        .disabled(!page.state.canGoForward)
                 }
                 .frame(height: 30)
                 .modifier(BrowserControlSurface())
 
                 Button {
-                    if tab.page.state.isLoading { tab.page.stop() }
-                    else { tab.page.reload() }
+                    if page.state.isLoading { page.stop() }
+                    else { page.reload() }
                 } label: {
-                    Image(systemName: tab.page.state.isLoading ? "xmark" : "arrow.clockwise")
+                    Image(systemName: page.state.isLoading ? "xmark" : "arrow.clockwise")
                         .font(.caption.weight(.semibold))
                         .frame(width: 30, height: 30)
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
                 .modifier(BrowserControlSurface())
-                .disabled(!tab.page.state.isLoading && tab.page.state.url == nil)
-                .accessibilityLabel(tab.page.state.isLoading ? "Stop Loading" : "Reload Page")
-                .help(tab.page.state.isLoading ? "Stop Loading" : "Reload Page")
+                .disabled(!page.state.isLoading && page.state.url == nil)
+                .accessibilityLabel(page.state.isLoading ? "Stop Loading" : "Reload Page")
+                .help(page.state.isLoading ? "Stop Loading" : "Reload Page")
             }
             .foregroundStyle(.primary)
             .modifier(FritzGlassControlGroup())
@@ -256,7 +309,7 @@ struct BrowserPanel: View {
                         .allowsHitTesting(false)
                 }
                 .overlay(alignment: .bottom) {
-                    if tab.page.state.isLoading && tab.page.state.error == nil {
+                    if page.state.isLoading && page.state.error == nil {
                         Group {
                             if reduceMotion {
                                 Capsule().fill(Color.accentColor.opacity(0.5))
@@ -281,14 +334,14 @@ struct BrowserPanel: View {
                 }
         }
         .padding(6)
-        .onChange(of: tab.page.state.url, initial: true) {
-            if !addressFocused, let url = tab.page.state.url { tab.address = url.absoluteString }
+        .onChange(of: page.state.url, initial: true) {
+            if !addressFocused, let url = page.state.url { tab.address = url.absoluteString }
         }
         .onChange(of: addressFocused) {
-            if !addressFocused, let url = tab.page.state.url { tab.address = url.absoluteString }
+            if !addressFocused, let url = page.state.url { tab.address = url.absoluteString }
         }
         .onChange(of: tab.id) {
-            if !addressFocused, let url = tab.page.state.url { tab.address = url.absoluteString }
+            if !addressFocused, let url = page.state.url { tab.address = url.absoluteString }
         }
     }
 

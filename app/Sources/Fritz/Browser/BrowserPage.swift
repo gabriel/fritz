@@ -15,19 +15,50 @@ struct BrowserPageState: Equatable {
     var error: String?
 }
 
+struct BrowserSession: Codable, Equatable {
+    struct Tab: Codable, Equatable {
+        var url: URL?
+        var title = ""
+    }
+
+    var tabs: [Tab]
+    var selectedIndex: Int?
+}
+
 @MainActor @Observable
 final class BrowserTab: Identifiable {
     let id: TabID
     let referenceID = UUID()
-    let page: BrowserPage
-    var address = ""
+    private let restored: BrowserSession.Tab
+    private(set) var page: BrowserPage?
+    var address: String
 
-    init(id: TabID) {
+    init(id: TabID, restoring entry: BrowserSession.Tab) {
         self.id = id
-        page = BrowserPage()
+        if let url = entry.url, isBrowserURL(url), url.user == nil, url.password == nil {
+            restored = entry
+        } else {
+            restored = .init()
+        }
+        address = restored.url?.absoluteString ?? ""
+    }
+
+    var sessionEntry: BrowserSession.Tab {
+        guard let url = page?.state.url else { return restored }
+        guard isBrowserURL(url), url.user == nil, url.password == nil else { return .init() }
+        let title = page?.state.title ?? ""
+        return .init(url: url, title: title.isEmpty && url == restored.url ? restored.title : title)
+    }
+
+    func activate() {
+        guard page == nil else { return }
+        let page = BrowserPage()
+        if let url = restored.url { page.load(url) }
+        self.page = page
     }
 
     func openAddress() -> Bool {
+        guard let page else { return false }
         let input = address.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !input.isEmpty else { return false }
         let candidate = input.contains("://") ? input : "https://" + input
