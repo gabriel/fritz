@@ -30,3 +30,15 @@
 ## Follow-up delegated prompt
 
 > The rebuilt app showed the last license label partly hidden at the scroll endpoint. I will make a small viewport adjustment and push it; keep monitoring the latest head. I am editing FritzManagementHeader.swift for this specific fix.
+
+## Follow-up user request
+
+> View and evaluate the UI before stopping
+
+## Visual review
+
+The staged native lists truncated the explanatory footers in Harness and Decision. The populated Memory table drew alternating rounded bands below the saved rows. The revised panes wrap the explanatory text and let the native selection highlight identify saved memories.
+
+## Follow-up delegated prompt
+
+> Monitor PR #217 again on its new Settings visual review commit. Verify the exact head and wait for its required checks. Diagnose and fix failures introduced by the change, then commit, push, and monitor the replacement head. Coordinate with me before editing if the failure is unrelated or its cause is unclear. Do not merge. Report the checked head, results, and exact blockers.

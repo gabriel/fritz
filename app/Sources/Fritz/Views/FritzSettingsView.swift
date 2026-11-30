@@ -153,23 +153,27 @@ private struct FritzDecisionSettingsView: View {
                     Button("Retry") { refresh = UUID() }
                 }
             } else if let inventory {
-                List {
+                FritzSettingsControls {
                     Section {
-                        Picker("Decision Model", selection: $settings.decisionModel) {
-                            Text("Automatic").tag(AppSettings.automaticDecisionModel)
-                            if settings.decisionModel != AppSettings.automaticDecisionModel,
-                               !inventory.models.contains(where: { $0.id == settings.decisionModel }) {
-                                Text("Unavailable Model").tag(settings.decisionModel)
+                        LabeledContent("Decision Model") {
+                            Picker("Decision Model", selection: $settings.decisionModel) {
+                                Text("Automatic").tag(AppSettings.automaticDecisionModel)
+                                if settings.decisionModel != AppSettings.automaticDecisionModel,
+                                   !inventory.models.contains(where: { $0.id == settings.decisionModel }) {
+                                    Text("Unavailable Model").tag(settings.decisionModel)
+                                }
+                                ForEach(inventory.models) { model in
+                                    Text(model.id.hasPrefix("remote:") ? "\(model.name) (\(model.modelId))" : model.name)
+                                        .tag(model.id)
+                                }
                             }
-                            ForEach(inventory.models) { model in
-                                Text(model.id.hasPrefix("remote:") ? "\(model.name) (\(model.modelId))" : model.name)
-                                    .tag(model.id)
-                            }
+                            .labelsHidden()
                         }
                     } footer: {
                         Text("Automatic uses the running local decision model first, then the smallest installed local model, then the first configured remote decision provider. Remote models receive the evidence used for each judgment.")
+                            .settingsFootnoteStyle()
                         if let error = settings.error {
-                            Text(error).foregroundStyle(.red)
+                            Text(error).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     if inventory.models.isEmpty {
@@ -180,10 +184,10 @@ private struct FritzDecisionSettingsView: View {
                             Text("No Decision Models Available")
                         } footer: {
                             Text(inventory.installGuidance)
+                                .settingsFootnoteStyle()
                         }
                     }
                 }
-                .fritzSettingsListStyle()
             } else {
                 ProgressView("Loading Decision Models")
             }
@@ -239,7 +243,7 @@ private struct FritzMemorySettingsView: View {
             }
             .scrollContentBackground(.hidden)
             .scrollIndicators(.never, axes: .horizontal)
-            .alternatingRowBackgrounds(entries?.isEmpty == false ? .automatic : .disabled)
+            .alternatingRowBackgrounds(.disabled)
             .accessibilityLabel("Saved Memories")
             .disabled(!canEdit)
             .contextMenu(forSelectionType: UUID.self) { ids in
@@ -345,7 +349,7 @@ private struct FritzHarnessSettingsView: View {
     @State private var editingInstructions = false
 
     var body: some View {
-        List {
+        FritzSettingsControls {
             Section {
                 LabeledContent("Default Chat Instructions") {
                     Button("Edit…") { editingInstructions = true }
@@ -361,6 +365,7 @@ private struct FritzHarnessSettingsView: View {
                             options: [512, 1_024, 2_048, 4_096, 8_192, 16_384, 32_768])
             } footer: {
                 Text("For local chat, Automatic leaves Metal memory available for macOS and other apps when sizing the window. A fixed budget requests a specific window. For remote chat, Automatic uses the reported limit or the catalog. The reply reserve leaves room for generated text.")
+                    .settingsFootnoteStyle()
             }
             Section {
                 Toggle("Automatically Compact History", isOn: $settings.harness.automaticCompaction)
@@ -369,9 +374,9 @@ private struct FritzHarnessSettingsView: View {
                     .disabled(!settings.harness.automaticCompaction)
             } footer: {
                 Text("Compaction uses the selected model to summarize older messages. Remote models can incur an additional request charge. Your full transcript stays in Fritz.")
+                    .settingsFootnoteStyle()
             }
         }
-        .fritzSettingsListStyle()
         .sheet(isPresented: $editingInstructions) {
             ChatInstructionsSheet(title: "Default Chat Instructions", instructions: settings.defaultInstructions,
                                   resetValue: AppSettings.builtInInstructions, footer: "New chats start with these instructions.") {
@@ -386,11 +391,14 @@ private struct FritzHarnessSettingsView: View {
     }
 
     private func tokenPicker(_ title: String, selection: Binding<Int>, options: [Int]) -> some View {
-        Picker(title, selection: selection) {
-            Text("Automatic").tag(0)
-            ForEach(options, id: \.self) { value in
-                Text(value, format: .number).tag(value)
+        LabeledContent(title) {
+            Picker(title, selection: selection) {
+                Text("Automatic").tag(0)
+                ForEach(options, id: \.self) { value in
+                    Text(value, format: .number).tag(value)
+                }
             }
+            .labelsHidden()
         }
     }
 }
@@ -719,6 +727,42 @@ private struct FritzArchivedChatsView: View {
             guard revision == workspace.archiveRevision, !Task.isCancelled else { return }
             loadError = error.localizedDescription
         }
+    }
+}
+
+// Use a scrolling stack for settings whose section descriptions can span several lines.
+private struct FritzSettingsControls<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 10) {
+                content
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .contentMargins(.horizontal, 16, for: .scrollContent)
+        .contentMargins(.vertical, 12, for: .scrollContent)
+        .buttonStyle(.bordered)
+        .labeledContentStyle(SettingsControlRow())
+    }
+
+    private struct SettingsControlRow: LabeledContentStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            HStack {
+                configuration.label
+                Spacer()
+                configuration.content
+            }
+        }
+    }
+}
+
+private extension View {
+    func settingsFootnoteStyle() -> some View {
+        font(.callout)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 

@@ -120,8 +120,11 @@ the following surfaces, include these behaviors:
   bottom with both overlay and always-visible scrollbars. The indicator should
   stay on the detail pane's right edge through the full scroll range. In Memory,
   check the table and its toolbar with no selection and with a saved memory selected.
-  Add, edit by double-clicking, and delete a synthetic memory. In Decision, verify
-  Automatic, setup guidance when empty, local and remote choices, persistence after relaunch, and
+  Blank space below the records should have no alternating row backgrounds.
+  Add, edit by double-clicking, and delete a synthetic memory. Read the full
+  explanations below the Harness and Decision controls at the standard window size.
+  In Decision, verify Automatic, setup guidance when empty, local and remote
+  choices, persistence after relaunch, and
   feedback when a selected model is removed. In Local Models, start an installed
   decision model while a local chat model is running. Verify both statuses, reject
   a second decision start, and verify that Stop and Quit release the decision worker.
