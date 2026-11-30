@@ -10,7 +10,10 @@ struct ProjectsSidebar: View {
     @State private var deletingProject: FritzProject?
 
     var body: some View {
-        List(selection: Binding(get: { workspace.sidebarSelectionID }, set: workspace.selectFromSidebar)) {
+        List(selection: Binding(
+            get: { workspace.sidebarSelectionID },
+            set: { id in workspace.selectFromSidebar(id) }
+        )) {
             if !workspace.projects.isEmpty {
                 Section("Projects") {
                     ForEach(workspace.sidebarProjects) { project in
