@@ -309,6 +309,16 @@ actor ProjectRepository {
             """, [.id(id), .integer(chunk)]).map { try $0.text("text") }
     }
 
+    func canOpenPastChat(_ source: UUID, from thread: UUID) throws -> Bool {
+        guard source != thread, let project = try recallProject(for: thread) else { return false }
+        return try recallProject(for: source) == project
+    }
+
+    private func recallProject(for thread: UUID) throws -> UUID? {
+        try db().query("SELECT project_id FROM threads WHERE id = ? AND archived = 0", [.id(thread)])
+            .first.map { try $0.id("project_id") }
+    }
+
     func tools(_ id: UUID) throws -> [ChatToolActivity] {
         try db().query("""
             SELECT call_id, name, summary, success FROM tools WHERE entry_id = ? ORDER BY position
@@ -447,7 +457,10 @@ actor ProjectRepository {
         }
         var selected: [[ContextMessage]] = []
         let rows = try db().query("""
-            SELECT id, sequence, status, body_bytes, tool_count, metadata
+            SELECT id, sequence, status, body_bytes, metadata,
+                CASE WHEN tool_count = 0 THEN 0 ELSE
+                    (SELECT count(*) FROM tools WHERE entry_id = entries.id AND name NOT IN ('search_past_chats', 'read_calendar_events'))
+                END AS replayable_tools
             FROM entries WHERE thread_id = ? AND sequence > ? ORDER BY sequence DESC LIMIT ?
             """, [.id(thread), .integer(covered), .integer(Int64(Self.contextTurns * 2))])
         var cutoff = nextSequence - 1
@@ -455,7 +468,7 @@ actor ProjectRepository {
             let reply = rows[pair]
             let user = rows[pair + 1]
             let complete = try reply.number("status") == 1
-            let count = try reply.number("tool_count")
+            let count = try reply.number("replayable_tools")
             let replyBytes = complete ? try reply.number("body_bytes") : 0
             let bytes = try Int(replyBytes + user.number("body_bytes"))
             guard bytes + 128 <= remaining else {
@@ -473,7 +486,8 @@ actor ProjectRepository {
                 let native = meta?.provider == model.provider && meta?.modelID == model.modelID && model.provider != .gemini
                 let toolRows = try db().query("""
                     SELECT call_id, name, summary, length(CAST(arguments AS BLOB)) AS args_bytes,
-                    length(CAST(result AS BLOB)) AS result_bytes FROM tools WHERE entry_id = ? ORDER BY position LIMIT 64
+                    length(CAST(result AS BLOB)) AS result_bytes FROM tools
+                    WHERE entry_id = ? AND name NOT IN ('search_past_chats', 'read_calendar_events') ORDER BY position LIMIT 64
                     """, [.id(replyID)])
                 let payloadBytes = toolRows.reduce(0) { $0 + Int(($1["args_bytes"]?.integer ?? 0) + ($1["result_bytes"]?.integer ?? 0)) + 128 }
                 guard toolRows.count == Int(count), bytes + payloadBytes + 128 <= remaining else {

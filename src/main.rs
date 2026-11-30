@@ -2,6 +2,8 @@
 mod chat_entrypoint;
 #[path = "entrypoints/decision.rs"]
 mod decision_entrypoint;
+mod past_chat_recall;
+mod personal_memory;
 
 use fritz::{config, decision, decision_client, harness_client, local, provider};
 
@@ -163,6 +165,12 @@ async fn dispatch(
     if request.method.starts_with("modelStorage.") {
         return fritz::model_storage::dispatch(&request.method, params, &emit).await;
     }
+    if request.method == "memory.recallPastChats" {
+        return past_chat_recall::dispatch(params.clone()).await;
+    }
+    if request.method.starts_with("memory.") {
+        return personal_memory::dispatch(request.method.clone(), params.clone()).await;
+    }
     if let Some(result) = models_service()?
         .dispatch(&request.method, params, &emit)
         .await?
@@ -170,12 +178,15 @@ async fn dispatch(
         return Ok(result);
     }
     match request.method.as_str() {
-        "health" => Ok(
-            json!({"name":"fritz","version":env!("CARGO_PKG_VERSION"),"protocolVersion":2,"harness":"fritz-harness"}),
-        ),
+        "health" => Ok(json!({"name":"fritz","version":env!("CARGO_PKG_VERSION")})),
         "tools.list" => Ok(fritz::tools::catalog()),
         "chat" => {
-            let options = serde_json::from_value(params.clone())?;
+            let mut options: fritz::harness::ChatOptions = serde_json::from_value(params.clone())?;
+            options.personal_memory = if params["includePersonalMemory"].as_bool() == Some(true) {
+                personal_memory::snapshot().await?
+            } else {
+                Vec::new()
+            };
             let chat = serde_json::from_value(params.clone())?;
             if let Some(id) = params["localSessionId"].as_str() {
                 sessions.send(id, chat, options, host, emit).await?;
@@ -324,9 +335,11 @@ async fn agent() -> Result<()> {
             let id = request.id.clone();
             let is_local = request.method == "chat.startLocal";
             let host = (request.method == "chat"
-                && request.params["browserTabs"]
-                    .as_array()
-                    .is_some_and(|tabs| !tabs.is_empty()))
+                && (request.params["recallPastChats"].as_bool() == Some(true)
+                    || request.params["includeCalendar"].as_bool() == Some(true)
+                    || request.params["browserTabs"]
+                        .as_array()
+                        .is_some_and(|tabs| !tabs.is_empty())))
             .then(|| Arc::new(fritz::harness::ToolRelay::default()));
             let relay = host.clone();
             let (stop_local, stopped) = is_local.then(tokio::sync::oneshot::channel).unzip();
@@ -548,9 +561,8 @@ async fn run() -> Result<()> {
                 .transpose()?;
             let context = (connection.provider == config::ProviderKind::Fritz)
                 .then(fritz::harness::ContextSettings::default);
-            harness_client::chat_with_options(
+            harness_client::chat_with_host_tools(
                 provider::ChatRequest {
-                    history_version: None,
                     connection_id: connection.id.to_string(),
                     model,
                     messages: vec![provider::Message {
@@ -567,6 +579,7 @@ async fn run() -> Result<()> {
                     context,
                     ..Default::default()
                 },
+                None,
                 |event| {
                     if event["type"] == "tool_start" {
                         eprintln!(

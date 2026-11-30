@@ -237,7 +237,9 @@ private struct CompactionReceipt: Decodable {
         localChat.stop(residentModel.status.id)
     }
 
-    func send(resolveMentions: ((ChatMentionDraft) -> BrowserToolScope)? = nil) {
+    func send(resolveMentions: ((ChatMentionDraft) -> BrowserToolScope)? = nil, recallPastChats: Bool = false,
+              calendar: CalendarAccess? = nil) {
+        let calendarScope = calendar?.scope()
         guard canSend, let model = selectedModel, let connectionID = model.connectionID else { return }
         error = nil
         responseTokens = nil
@@ -310,29 +312,47 @@ private struct CompactionReceipt: Decodable {
                     var params: [String: Any] = [
                         "connectionId": connectionID.uuidString, "model": model.modelID,
                         "messages": try JSONSerialization.jsonObject(with: history),
-                        "historyVersion": 2, "context": contextParams,
+                        "context": contextParams,
                     ]
                     if let projectPath { params["projectPath"] = projectPath }
                     if let browserScope, !browserScope.tabs.isEmpty { params["browserTabs"] = browserScope.descriptors }
+                    if recallPastChats { params["recallPastChats"] = true }
+                    if calendarScope != nil { params["includeCalendar"] = true }
                     if let instructions { params["instructions"] = instructions }
+                    params["includePersonalMemory"] = true
                     if model.capabilities.supportsReasoningEffort { params["effort"] = effort.rawValue }
                     if model.capabilities.supportsSpeed { params["speed"] = speed.rawValue }
                     if let run {
                         try run.beginTurn(turn)
                         params["localSessionId"] = run.id.uuidString
                     }
+                    var usedCalendar = false
                     for try await data in agent.stream(method: "chat", params: params, id: turn.uuidString) {
                         if stopRequested { break }
                         let event = try JSONDecoder().decode(AgentEvent.self, from: data)
                         if event.type == "host_tool_call", let callID = event.toolCallId {
                             let task = Task {
-                                let result = await browserScope?.execute(event)
-                                    ?? ["error": "Mention a live browser tab to use browser tools."]
+                                let result: [String: Any]
+                                if event.name == "search_past_chats" {
+                                    result = await searchPastChats(event, allowed: recallPastChats)
+                                } else if event.name == "read_calendar_events" {
+                                    if usedCalendar {
+                                        result = ["error": "Calendar already returned the events for this message."]
+                                    } else if let calendar, let calendarScope {
+                                        result = await calendar.read(event.details, scope: calendarScope)
+                                        usedCalendar = result["events"] != nil
+                                    } else {
+                                        result = ["error": "Calendar is disabled for this message."]
+                                    }
+                                } else {
+                                    result = await browserScope?.execute(event)
+                                        ?? ["error": "Mention a live browser tab to use browser tools."]
+                                }
                                 try Task.checkCancellation()
                                 try agent.replyToHostTool(requestID: turn.uuidString, callID: callID, result: result)
                             }
-                            browserToolTask = task
-                            defer { browserToolTask = nil }
+                            hostToolTask = task
+                            defer { hostToolTask = nil }
                             try await task.value
                         } else if event.type == "context_compacted", let contextKey, let summary = event.summary {
                             let receipt = try JSONDecoder().decode(CompactionReceipt.self, from: data)
@@ -398,7 +418,25 @@ private struct CompactionReceipt: Decodable {
         }
     }
 
-    @ObservationIgnored private var browserToolTask: Task<Void, Error>?
+    private func searchPastChats(_ event: AgentEvent, allowed: Bool) async -> [String: Any] {
+        guard allowed else { return ["error": "Past-chat search is disabled for this message."] }
+        struct Arguments: Decodable { let query: String }
+        guard let details = event.details,
+              let arguments = try? JSONDecoder().decode(Arguments.self, from: Data(details.utf8)) else {
+            return ["error": "Supply a search word or phrase."]
+        }
+        struct Result: Decodable { let matches: [[String: String]] }
+        do {
+            let result: Result = try await agent.request("memory.recallPastChats", params: [
+                "threadId": threadID.uuidString, "query": arguments.query,
+            ])
+            return ["matches": result.matches]
+        } catch {
+            return ["error": error.localizedDescription]
+        }
+    }
+
+    @ObservationIgnored private var hostToolTask: Task<Void, Error>?
 
     func stopByUser() { stop(reason: .user) }
     func stop() { stop(reason: .automatic) }
@@ -406,7 +444,7 @@ private struct CompactionReceipt: Decodable {
     private func stop(reason: StopReason) {
         guard let requestID, stopReason == nil else { return }
         stopReason = reason
-        browserToolTask?.cancel()
+        hostToolTask?.cancel()
         responseModel?.cancelWait(requestID)
         agent.cancel(requestID.uuidString)
     }

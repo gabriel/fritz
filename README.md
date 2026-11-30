@@ -139,8 +139,8 @@ transcripts, drafts, selected models, and model settings across launches.
 
 Chat supports OpenAI, Anthropic, Google Gemini, OpenRouter, Ollama, and
 OpenAI-compatible services. Native local models run through llama.cpp with
-Metal acceleration, without an Ollama installation or API key. Each conversation
-uses Rig's agent runtime inside a separate bundled `fritz-harness` process.
+Metal acceleration, without an Ollama installation or API key. Each chat turn
+uses [FritzClaw](docs/fritzclaw.md) inside a bundled `fritz-harness` process.
 Decision models provide separately invoked typed judgments and are not chat models.
 
 The local download catalog includes Dolphin 3.0 (Llama 3.2 3B and Llama 3.1
@@ -184,6 +184,15 @@ processes. **These actions run with your macOS user permissions; the folder is
 not an OS sandbox.** Attach only folders you trust. This workflow is planned to
 move toward narrower, permission-based personal sources. **Settings → Tools** lists the project and browser tools and when they are available. See [folder access and limits](docs/folder-actions.md).
 
+## Search past chats
+
+Turn on **Search Past Chats** in the composer for a message that needs
+something from an earlier conversation. FritzClaw ranks keyword matches in
+completed messages from other active chats in the same project.
+Only matching excerpts and source labels are shared with the selected model,
+including remote providers. Open a source link in the reply to revisit its
+chat. The control turns off after sending.
+
 ## Chat instructions
 
 The built-in instructions are “You are Fritz, a helpful assistant.” Edit them
@@ -191,6 +200,27 @@ in **Settings → Harness → Default Chat Instructions**. To add guidance for o
 project, open its sidebar context menu and choose **Project Instructions…**.
 Each new chat keeps the instructions it started with. Folder tool rules and
 the folder’s `AGENTS.md` also apply when a folder is attached.
+
+## Personal memory
+
+Use the table in **Settings → Memory** to add, edit, or delete facts and preferences Fritz
+can use across chats. FritzClaw stores these entries on your Mac. The app includes
+the current entries in each chat turn sent to the selected model, including
+remote providers. Edits and deletions apply to subsequent turns. Earlier
+messages may still contain information discussed before the edit or deletion.
+
+## Calendar on Mac
+
+Open **Settings → Calendar**, connect Calendar, and select the calendars Fritz
+can read. Turn on **Use Calendar** in the composer for the message that needs
+it. Fritz can read up to seven days and shares matching titles, dates, times,
+and calendar names with the selected model. Replies are saved in the chat.
+Click an event source in a reply to see its current details in Fritz.
+
+**Disconnect Calendar** stops future reads and disables the source links.
+You can also revoke macOS permission in **System Settings → Privacy & Security
+→ Calendars**. macOS requires full events permission for Calendar reads.
+Fritz uses EventKit for read access only.
 
 ## Browser
 

@@ -23,7 +23,7 @@ class CodingProvider(Provider):
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.end_headers()
-            self.wfile.write(json.dumps({"data": [{"id": name, "name": name} for name in ["coding-test", "cancel-command", "fritz-test", "live-browser"]]}).encode())
+            self.wfile.write(json.dumps({"data": [{"id": name, "name": name} for name in ["coding-test", "cancel-command", "fritz-test", "live-browser", "past-chat-search", "calendar-test"]]}).encode())
         else:
             super().do_GET()
 
@@ -94,6 +94,28 @@ class CodingProvider(Provider):
                     call = ("read_file", {"path": "hello.txt"})
             else:
                 assert "after" in json.dumps(decoded[-1])
+        elif model == "past-chat-search":
+            assert kind == "compatible"
+            advertised = {tool["function"]["name"] for tool in payload.get("tools", [])}
+            needed = history[-1]["content"] == "Recall Cedar" if n == 0 else True
+            assert ("search_past_chats" in advertised) == needed
+            if needed and n == 0:
+                call = ("search_past_chats", {"query": "Cedar"})
+            if n:
+                match, = json.loads(results[-1]["content"])["matches"]
+                assert "Cedar" in match["excerpt"]
+                assert match["sourceURL"].startswith("fritz://past-chat/")
+        elif model == "calendar-test":
+            assert kind == "compatible"
+            advertised = {tool["function"]["name"] for tool in payload.get("tools", [])}
+            opted_in = n > 0 or history[-1]["content"] == "Check Calendar"
+            assert ("read_calendar_events" in advertised) == opted_in
+            if opted_in and n == 0:
+                call = ("read_calendar_events", {"startDate": "2027-01-12", "endDate": "2027-01-13"})
+            if n:
+                event, = json.loads(results[-1]["content"])["events"]
+                assert event["title"] == "Fritz Calendar Verification"
+                assert event["sourceURL"].startswith("fritz://calendar-event/")
         elif "loop-test" in model:
             call = ("list_files", {"path": "."})
         elif "invalid-tool" in model:
@@ -121,6 +143,12 @@ class CodingProvider(Provider):
         text = "Updated hello.txt and verified the result." if n else "Hello from Fritz."
         if "live-browser" in model:
             text = "Live browser changes verified."
+        if model == "past-chat-search" and n:
+            match, = json.loads(results[-1]["content"])["matches"]
+            text = f'The plan is Cedar. [Source chat]({match["sourceURL"]})'
+        if model == "calendar-test" and n:
+            event, = json.loads(results[-1]["content"])["events"]
+            text = f'Fritz Calendar Verification. [Event source]({event["sourceURL"]})'
         self.send_response(200)
         self.send_header("Content-Type", "application/x-ndjson" if kind == "ollama" else "text/event-stream")
         self.end_headers()
