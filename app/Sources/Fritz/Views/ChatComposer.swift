@@ -28,7 +28,6 @@ struct ChatComposer: View {
     let configureLocalModels: () -> Void
     let send: () -> Void
     let stop: () -> Void
-    @Binding var recallPastChats: Bool
     let useCalendar: Binding<Bool>?
 
     var body: some View {
@@ -41,13 +40,6 @@ struct ChatComposer: View {
         ) {
             HStack(spacing: 6) {
                 if isPreparingModel { ProgressView().controlSize(.small).accessibilityLabel("Setting up model") }
-                Toggle(isOn: $recallPastChats) {
-                    Label("Search Past Chats", systemImage: "text.magnifyingglass")
-                        .labelStyle(.iconOnly)
-                }
-                .toggleStyle(.button)
-                .help("Allow this message to search other chats in this project and share matches with the selected model")
-                .disabled(isResponding || isPreparingModel)
                 if let useCalendar {
                     Toggle(isOn: useCalendar) {
                         Label("Use Calendar", systemImage: "calendar").labelStyle(.iconOnly)
