@@ -1,0 +1,17 @@
+[package]
+name = "fritzclaw-memory"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97.1"
+description = "SQLite personal memory and ranked keyword retrieval for Fritz"
+license = "AGPL-3.0-only"
+publish = false
+
+[dependencies]
+anyhow = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+fritz-state = { path = "../fritz-state" }
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+tempfile = "3"

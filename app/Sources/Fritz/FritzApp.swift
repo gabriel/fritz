@@ -11,6 +11,7 @@ import SwiftUI
     let localChat: LocalChatRuntime
     let localModels: LocalModelRuntimeStore
     let settings: AppSettings
+    let calendar: CalendarAccess
     var settingsTab: FritzSettingsTab {
         FritzSettingsTab(rawValue: settings.selectedTab) ?? .general
     }
@@ -25,6 +26,7 @@ import SwiftUI
         workspace = WorkspaceStore(agent: agent, localChat: localChat)
         providers = ProviderStore(agent: agent, database: workspace.database, modelCatalog: workspace.modelCatalog)
         settings = workspace.appSettings
+        calendar = CalendarAccess(database: workspace.database)
         localModels = LocalModelRuntimeStore(agent: agent, modelSlot: modelSlot)
     }
     func newThread() {
@@ -302,9 +304,14 @@ private struct FritzWorkspaceView: View {
                                             isProjectFolderAvailable: state.workspace.isAvailable(project),
                                             isArchived: thread.isArchived,
                                             browserTabs: browserTabs,
+                                            calendar: state.calendar,
                                             openPastChat: { source in
                                                 Task { await state.workspace.openPastChat(source, from: thread.id) }
                                             })
+                        .task { await state.calendar.refresh() }
+                        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                            Task { await state.calendar.refresh() }
+                        }
                         .id(thread.id)
                     Group {
                         if #available(macOS 26.0, *) {

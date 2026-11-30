@@ -23,7 +23,7 @@ class CodingProvider(Provider):
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.end_headers()
-            self.wfile.write(json.dumps({"data": [{"id": name, "name": name} for name in ["coding-test", "cancel-command", "fritz-test", "live-browser", "past-chat-search"]]}).encode())
+            self.wfile.write(json.dumps({"data": [{"id": name, "name": name} for name in ["coding-test", "cancel-command", "fritz-test", "live-browser", "past-chat-search", "calendar-test"]]}).encode())
         else:
             super().do_GET()
 
@@ -105,6 +105,17 @@ class CodingProvider(Provider):
                 match, = json.loads(results[-1]["content"])["matches"]
                 assert "Cedar" in match["excerpt"]
                 assert match["sourceURL"].startswith("fritz://past-chat/")
+        elif model == "calendar-test":
+            assert kind == "compatible"
+            advertised = {tool["function"]["name"] for tool in payload.get("tools", [])}
+            opted_in = n > 0 or history[-1]["content"] == "Check Calendar"
+            assert ("read_calendar_events" in advertised) == opted_in
+            if opted_in and n == 0:
+                call = ("read_calendar_events", {"startDate": "2027-01-12", "endDate": "2027-01-13"})
+            if n:
+                event, = json.loads(results[-1]["content"])["events"]
+                assert event["title"] == "Fritz Calendar Verification"
+                assert event["sourceURL"].startswith("fritz://calendar-event/")
         elif "loop-test" in model:
             call = ("list_files", {"path": "."})
         elif "invalid-tool" in model:
@@ -135,6 +146,9 @@ class CodingProvider(Provider):
         if model == "past-chat-search" and n:
             match, = json.loads(results[-1]["content"])["matches"]
             text = f'The plan is Cedar. [Source chat]({match["sourceURL"]})'
+        if model == "calendar-test" and n:
+            event, = json.loads(results[-1]["content"])["events"]
+            text = f'Fritz Calendar Verification. [Event source]({event["sourceURL"]})'
         self.send_response(200)
         self.send_header("Content-Type", "application/x-ndjson" if kind == "ollama" else "text/event-stream")
         self.end_headers()

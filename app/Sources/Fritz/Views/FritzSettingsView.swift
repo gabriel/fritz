@@ -7,6 +7,7 @@ enum FritzSettingsTab: String, CaseIterable, Identifiable {
     case general
     case harness
     case memory
+    case calendar
     case tools
     case service
     case archivedChats
@@ -18,6 +19,7 @@ enum FritzSettingsTab: String, CaseIterable, Identifiable {
         case .general: "General"
         case .harness: "Harness"
         case .memory: "Memory"
+        case .calendar: "Calendar"
         case .tools: "Tools"
         case .service: "Service"
         case .archivedChats: "Archived Chats"
@@ -29,6 +31,7 @@ enum FritzSettingsTab: String, CaseIterable, Identifiable {
         case .general: "gearshape"
         case .harness: "slider.horizontal.3"
         case .memory: "text.book.closed"
+        case .calendar: "calendar"
         case .tools: "wrench.and.screwdriver"
         case .service: "gearshape.2"
         case .archivedChats: "archivebox"
@@ -63,6 +66,8 @@ struct FritzSettingsView: View {
                         FritzHarnessSettingsView(settings: state.settings)
                     case .memory:
                         FritzMemorySettingsView(agent: state.agent)
+                    case .calendar:
+                        CalendarSettingsView(calendar: state.calendar)
                     case .tools:
                         FritzToolsSettingsView(agent: state.agent)
                     case .service:
