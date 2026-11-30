@@ -106,7 +106,7 @@ the following surfaces, include these behaviors:
   composer retain their insets. Check both overlay and always-visible scrollbars.
   Verify messages remain visible, the latest message stays above the composer
   when following, and scrolling reaches both ends without blank overscroll.
-- **Model storage:** native pop-up path control exclusively in General Settings; download setup
+- **Model storage:** native pop-up path control aligned at the trailing edge in General Settings; download setup
   shows the destination and Change opens General directly at Model Storage,
   shared persisted default across windows/relaunch, chooser cancellation, empty storage,
   Move Models/Keep Existing/Cancel with existing files, actual installed folder display,
@@ -115,8 +115,15 @@ the following surfaces, include these behaviors:
   selected page; shared title-free unified toolbar, native traffic lights, a
   persistent sidebar without a toggle, and a rounded detail surface that begins
   below the toolbar in light/dark appearance. General appearance,
-  update channel, and CLI install feedback. In Decision, verify Automatic, setup
-  guidance when empty, local and remote choices, persistence after relaunch, and
+  update channel, and CLI install feedback. Click the label, blank space, and
+  chevron in General’s Licenses row. Verify the sheet scrolls through the local
+  model licenses and Ollama link and closes with Done. In Memory, verify the
+  native table and toolbar in empty and populated states, and exercise adding,
+  editing by double-click, and deleting a selected memory. In long Settings
+  pages, check that overlay and always-visible scrollbars stay on the right
+  edge of the detail surface and clear its rounded corners at both ends.
+  In Decision, verify Automatic, setup guidance when empty, local and remote
+  choices, persistence after relaunch, and
   feedback when a selected model is removed. In Local Models, start an installed
   decision model while a local chat model is running. Verify both statuses, reject
   a second decision start, and verify that Stop and Quit release the decision worker.

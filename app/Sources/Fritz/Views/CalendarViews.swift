@@ -34,7 +34,7 @@ struct CalendarSettingsView: View {
                 Text(error).foregroundStyle(.red).textSelection(.enabled)
             }
         }
-        .formStyle(.grouped)
+        .fritzSettingsFormStyle()
         .task(id: phase) { if phase == .active { await calendar.refresh() } }
     }
 
