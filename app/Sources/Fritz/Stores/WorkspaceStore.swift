@@ -31,6 +31,7 @@ import Observation
     @ObservationIgnored private var projectRevision = 0
     @ObservationIgnored private var threadRevision = 0
     @ObservationIgnored private var pendingSelection: UUID?
+    private var requestedSidebarThreadID: UUID?
     private var unavailableProjects: Set<UUID> = []
     private var projectPageEnd: Int64?
     private var threadPageEnd: Int64?
@@ -63,6 +64,7 @@ import Observation
     }
 
     var selectedThreadID: UUID? { selectedThread?.id }
+    var sidebarSelectionID: UUID? { requestedSidebarThreadID ?? selectedThreadID }
     var canCreateThread: Bool {
         canSave && !isEditing && (selectedProject.map { isAvailable($0) } ?? projects.contains { isAvailable($0) })
     }
@@ -118,11 +120,24 @@ import Observation
         await run { try await self.loadThreads(cursors: cursors) }
     }
 
+    func selectFromSidebar(_ id: UUID?) {
+        guard let id, canSave, id != sidebarSelectionID else { return }
+        // AppKit reads the selection again before the asynchronous switch completes.
+        requestedSidebarThreadID = id
+        Task {
+            guard requestedSidebarThreadID == id else { return }
+            await select(id)
+        }
+    }
+
     func select(_ id: UUID?) async {
         guard let id, canSave else { return }
         if isEditing {
             pendingSelection = id
             return
+        }
+        defer {
+            if requestedSidebarThreadID == id { requestedSidebarThreadID = nil }
         }
         guard id != selectedThreadID else { return }
         await run {
