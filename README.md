@@ -142,6 +142,10 @@ transcripts, drafts, selected models, and model settings across launches.
 If you stop a reply while it is streaming, the conversation keeps the text
 received so far.
 
+Turn on **Show Fritz in Menu Bar** in **Settings → General** to open Fritz,
+start a new chat, or jump to the browser, model windows, and Settings from
+the macOS menu bar while Fritz is running.
+
 Chat supports OpenAI, Anthropic, Google Gemini, OpenRouter, Ollama, and
 OpenAI-compatible services. Native local models run through llama.cpp with
 Metal acceleration, without an Ollama installation or API key. Each chat turn
