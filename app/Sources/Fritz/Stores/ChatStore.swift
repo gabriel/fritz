@@ -312,7 +312,7 @@ private struct CompactionReceipt: Decodable {
                     var params: [String: Any] = [
                         "connectionId": connectionID.uuidString, "model": model.modelID,
                         "messages": try JSONSerialization.jsonObject(with: history),
-                        "historyVersion": 2, "context": contextParams,
+                        "context": contextParams,
                     ]
                     if let projectPath { params["projectPath"] = projectPath }
                     if let browserScope, !browserScope.tabs.isEmpty { params["browserTabs"] = browserScope.descriptors }

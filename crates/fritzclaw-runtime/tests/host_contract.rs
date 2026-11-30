@@ -1,7 +1,13 @@
 use anyhow::Result;
-use fritz_harness::{Host, Limits, Model, ToolCall, ToolDefinition, ToolResult, Turn, run};
+use fritzclaw_runtime::{Host, Limits, Model, ToolCall, ToolDefinition, ToolResult, Turn, run};
 use serde_json::json;
-use std::{cell::RefCell, collections::VecDeque, future::pending, time::Duration};
+use std::{
+    cell::RefCell,
+    collections::VecDeque,
+    future::{pending, poll_fn},
+    task::Poll,
+    time::Duration,
+};
 
 fn call(id: &str, name: &str) -> ToolCall {
     ToolCall {
@@ -36,8 +42,8 @@ impl FixtureModel {
 }
 
 impl Model for FixtureModel {
-    fn conversation(&self) -> Vec<fritz_harness::message::Message> {
-        vec![fritz_harness::message::Message::user(
+    fn conversation(&self) -> Vec<fritzclaw_runtime::message::Message> {
+        vec![fritzclaw_runtime::message::Message::user(
             "Complete the host task",
         )]
     }
@@ -70,7 +76,7 @@ impl Host for FixtureHost {
             "finish"
         };
         Ok(vec![ToolDefinition::new(
-            fritz_harness::message::ToolName::new(name)?,
+            fritzclaw_runtime::message::ToolName::new(name)?,
             "Host-owned action",
             json!({"type":"object","properties":{}}),
         )])
@@ -217,31 +223,53 @@ async fn deadline_drops_in_flight_tool_without_committing_a_result() {
     assert!(model.results.is_empty());
 }
 
+// Adapted from ZeroClaw's wrapper cancellation case. An embedder dropping its
+// run must drop active dispatch immediately without letting the batch advance.
+#[tokio::test]
+async fn dropping_the_run_cancels_the_active_tool() {
+    let host = PendingHost {
+        state: RefCell::new("idle"),
+    };
+    let mut model = FixtureModel::new(vec![vec![call("a", "prepare"), call("b", "prepare")]]);
+    let mut run = Box::pin(run(&mut model, &host, limits(2, 2)));
+    poll_fn(|context| {
+        assert!(run.as_mut().poll(context).is_pending());
+        Poll::Ready(())
+    })
+    .await;
+    assert_eq!(*host.state.borrow(), "running");
+    drop(run);
+    assert_eq!(*host.state.borrow(), "dropped");
+    assert!(model.results.is_empty());
+}
+
 #[tokio::test]
 async fn preparation_sees_compacted_history_and_can_stop_before_io() {
     struct PolicyModel;
     impl Model for PolicyModel {
-        fn conversation(&self) -> Vec<fritz_harness::message::Message> {
+        fn conversation(&self) -> Vec<fritzclaw_runtime::message::Message> {
             vec![
-                fritz_harness::message::Message::user("Old transcript"),
-                fritz_harness::message::Message::user("Request"),
+                fritzclaw_runtime::message::Message::user("Old transcript"),
+                fritzclaw_runtime::message::Message::user("Request"),
             ]
         }
-        fn compact_conversation(&mut self) -> Result<Option<Vec<fritz_harness::message::Message>>> {
+        fn compact_conversation(
+            &mut self,
+        ) -> Result<Option<Vec<fritzclaw_runtime::message::Message>>> {
             Ok(Some(vec![
-                fritz_harness::message::Message::user("Bounded historical summary"),
-                fritz_harness::message::Message::user("Request"),
+                fritzclaw_runtime::message::Message::user("Bounded historical summary"),
+                fritzclaw_runtime::message::Message::user("Request"),
             ]))
         }
         fn prepare(
             &mut self,
-            history: &[fritz_harness::message::Message],
-            _prompt: &fritz_harness::message::Message,
+            history: &[fritzclaw_runtime::message::Message],
+            _prompt: &fritzclaw_runtime::message::Message,
             turn: usize,
         ) -> Result<()> {
             assert_eq!(
                 history,
-                &[fritz_harness::message::Message::user(
+                &[fritzclaw_runtime::message::Message::user(
                     "Bounded historical summary"
                 )]
             );

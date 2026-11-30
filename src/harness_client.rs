@@ -87,19 +87,6 @@ pub async fn read_line(
     }
 }
 
-pub async fn chat(request: ChatRequest, emit: impl Fn(Value)) -> Result<()> {
-    chat_with_options(request, harness::ChatOptions::default(), emit).await
-}
-
-#[doc(hidden)]
-pub async fn chat_with_options(
-    request: ChatRequest,
-    options: harness::ChatOptions,
-    emit: impl Fn(Value),
-) -> Result<()> {
-    chat_with_host_tools(request, options, None, emit).await
-}
-
 #[doc(hidden)]
 pub async fn chat_with_host_tools(
     request: ChatRequest,
