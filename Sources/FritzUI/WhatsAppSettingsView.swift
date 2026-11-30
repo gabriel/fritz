@@ -17,17 +17,19 @@ public struct WhatsAppSettingsView: View {
   private let appName: String
   private let capabilities: String
   private let contentBackground: Color
+  private let testNotification: String?
 
   public init(
     client: IntegrationClient, appName: String, capabilities: String,
     contentBackground: Color = Color(nsColor: .windowBackgroundColor),
     connection: WhatsAppConnection = .init(), groups: [WhatsAppGroup] = [],
-    refreshesOnAppear: Bool = true
+    refreshesOnAppear: Bool = true, testNotification: String? = nil
   ) {
     self.client = client
     self.appName = appName
     self.capabilities = capabilities
     self.contentBackground = contentBackground
+    self.testNotification = testNotification
     _connection = State(initialValue: connection)
     _groups = State(initialValue: groups)
     _selectedGroupID = State(initialValue: connection.destination?.id ?? "")
@@ -149,13 +151,20 @@ public struct WhatsAppSettingsView: View {
             .accessibilityLabel("Refresh groups")
           }
           .disabled(isWorking || !connection.isConnected)
+          if let testNotification, connection.isConnected, connection.destination != nil {
+            Button("Send Test Notification") {
+              perform {
+                try await client.sendWhatsApp(text: testNotification)
+                feedback = "Test notification sent."
+              }
+            }
+            .disabled(isWorking)
+          }
         } header: {
           Text("Notification group")
         } footer: {
           VStack(alignment: .leading, spacing: 8) {
-            Text(
-              "Group changes save automatically. Choosing a group does not send a message or enable an Action."
-            )
+            Text("Group changes save automatically.")
             if connection.isConnected && groups.isEmpty {
               Text("No groups loaded. Refresh to find your WhatsApp groups.")
             }

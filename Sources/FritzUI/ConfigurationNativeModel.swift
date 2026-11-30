@@ -23,7 +23,7 @@ import Observation
                                   "file": file.path], id: id)
         }) { [weak self, weak store] in
             self?.completedDownloads += 1
-            Task { await store?.refreshImportedModels() }
+            Task { await store?.refreshLocalInventory() }
         }
         transfers[file.id] = transfer
         return transfer

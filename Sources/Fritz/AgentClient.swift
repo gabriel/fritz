@@ -121,6 +121,10 @@ public struct AgentEvent: Decodable, Sendable {
     }
 
     public func request<T: Decodable>(_ method: String, params: [String: Any] = [:], as: T.Type = T.self) async throws -> T {
+        try JSONDecoder().decode(T.self, from: await requestData(method, params: params))
+    }
+
+    private func requestData(_ method: String, params: [String: Any]) async throws -> Data {
         let id = UUID().uuidString
         return try await withTaskCancellationHandler {
             try Task.checkCancellation()
@@ -129,7 +133,7 @@ public struct AgentEvent: Decodable, Sendable {
                 let event = try JSONDecoder().decode(AgentEvent.self, from: data)
                 if event.type == "result",
                    let object = try JSONSerialization.jsonObject(with: data) as? [String: Any], let result = object["result"] {
-                    return try JSONDecoder().decode(T.self, from: JSONSerialization.data(withJSONObject: result))
+                    return try JSONSerialization.data(withJSONObject: result)
                 }
             }
             throw AgentFailure(message: "The agent returned no result.")
@@ -186,5 +190,13 @@ public struct AgentEvent: Decodable, Sendable {
         let continuations = pending.values
         pending.removeAll()
         for continuation in continuations { continuation.finish(throwing: AgentFailure(message: message)) }
+    }
+}
+
+extension AgentClient: IntegrationTransport {
+    public func integrationRequest(path: String, method: String, body: Data?) async throws -> Data {
+        var params: [String: Any] = ["path": path, "method": method]
+        if let body { params["body"] = try JSONSerialization.jsonObject(with: body) }
+        return try await requestData("whatsapp.request", params: params)
     }
 }

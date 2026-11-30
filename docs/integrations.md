@@ -5,6 +5,29 @@ create a listener in Fritz's desktop app. Hosts choose which settings pages and
 services to expose, provide their own command policy, and retain their runtime
 and credential identity. See [library APIs](libraries.md#shared-integrations).
 
+Fritz for Mac and REL both render the WhatsApp settings page from
+`FritzUI.WhatsAppSettingsView`. Each app supplies its own transport and command
+policy. Fritz for Mac calls the shared service over the bundled agent's private
+pipes and submits each chat message to its FritzClaw-backed harness. The
+Keychain service uses the Fritz build's credential namespace with a `.whatsapp`
+suffix.
+
+## Messaging channels and desktop tools
+
+The Mac host adapts WhatsApp and Telegram to a common channel interface for
+configured destinations, sends, and authorized inbound messages. Telegram
+polls the Bot API for `/fritz` commands from the configured private chat. Polling
+begins when Remote control is enabled, ignores older messages, and handles one
+inbound reply at a time. Telegram settings and the bot token are stored in
+the Fritz Telegram Keychain record.
+
+Both channels send inbound questions through the same restricted FritzClaw
+turn. Desktop chats can instead request outbound sends through host tools.
+The app shows the exact destination and text and checks the destination again
+before committing delivery. The same approval flow handles reminders and mail
+drafts. Calendar, Contacts, Reminders, and Apple Mail expose separate tools
+through the app's host relay.
+
 ## Local control contract
 
 The shared client uses these relative paths under a host's versioned API. The
@@ -23,7 +46,7 @@ success JSON value or an error preserving input, service, I/O and JSON failures.
 | Remote commands | `POST whatsapp/remote/enabled` | `{enabled: boolean}` / `{connection: ...}` |
 | Claim command | `POST whatsapp/remote/claim` | `{}` / `{command: {id, text} or null, epoch}` |
 | Reply | `POST whatsapp/remote/reply` | `{id, epoch, text}` |
-| Send notification | `POST whatsapp/send` | `{text}` |
+| Send notification | `POST whatsapp/send` | `{text, expectedDestinationId?, expectedEpoch?}` |
 | Remote access status | `GET remote-access` | `{enabled, origin?, devices: [{id, name}]}` |
 | Enable HTTPS | `POST remote-access/enable` | `{bind, origin, certificate, private_key}` |
 | Disable HTTPS | `POST remote-access/disable` | `{}` |

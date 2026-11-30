@@ -14,6 +14,7 @@ struct ChatView: View {
     let isArchived: Bool
     let browserTabs: BrowserTabs
     let calendar: CalendarAccess
+    let integrations: DesktopIntegrations
     let openPastChat: (UUID) -> Void
     @State private var calendarLink: CalendarLink?
 
@@ -69,10 +70,17 @@ struct ChatView: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            transcript
+            // Mount the scroll view with its restored rows so the initial bottom
+            // anchor positions the Markdown text and its selection views together.
+            if store.isReady || store.error != nil {
+                transcript
+            }
 
             VStack(alignment: .trailing, spacing: 8) {
                 if canCompose {
+                    if let approval = store.integrationApproval {
+                        IntegrationApprovalView(approval: approval) { store.resolveIntegration(approval.id, approved: $0) }
+                    }
                     composer.disabled(!store.isReady)
                 } else {
                     Label(isArchived ? "Archived chat. Restore it in Settings to continue chatting."
@@ -162,6 +170,7 @@ struct ChatView: View {
             isFocused: $isFocused,
             models: providers.pickerModels,
             recentModels: providers.recentModels,
+            installedLocalIDs: providers.installedLocalModelIDs,
             modelProviders: providers.providerOrder,
             selectedModel: store.selectedModel,
             selectedEffort: store.effort,
@@ -174,7 +183,7 @@ struct ChatView: View {
             send: {
                 guard !isPreparingModel, store.canSend else { return }
                 if let model = store.selectedModel { providers.record(model) }
-                store.send(resolveMentions: browserTabs.chatScope)
+                store.send(resolveMentions: browserTabs.chatScope, calendar: calendar, integrations: integrations)
             },
             stop: store.stopByUser
         )

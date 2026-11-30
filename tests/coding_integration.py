@@ -291,6 +291,38 @@ def main():
                     break
             assert invoked == enabled
             assert (f"[Event source]({event_url})" in reply) == enabled, reply
+        # A desktop turn can use a read tool followed by an outbound proposal.
+        # The host's decline is returned to the model and message text is absent from activity.
+        service.send({"id": "integrations", "method": "chat", "params": request(
+            model="integration-tools", projectPath=None, includeCalendar=True,
+            desktopTools=["channel_send"], desktopChannels=["whatsapp"], messages=[
+                {"role": "user", "content": "Send tomorrow's calendar summary to WhatsApp."}
+            ],
+        )})
+        calls = []
+        while True:
+            event = service.receive()
+            if event["id"] != "integrations":
+                assert event["id"] == "integration-reply" and event["type"] == "result", event
+                continue
+            if event["type"] == "host_tool_call":
+                calls.append(event["name"])
+                if event["name"] == "read_calendar_events":
+                    result = {"events": [{"title": "Synthetic Private Appointment", "sourceURL": event_url}]}
+                else:
+                    assert event["name"] == "channel_send", event
+                    assert json.loads(event["details"]) == {"channel": "whatsapp", "text": "Tomorrow: Synthetic Private Appointment"}
+                    result = {"error": "The message was not approved. Do not retry."}
+                service.send({"id": "integration-reply", "method": "chat.toolResult", "params": {
+                    "requestId": "integrations", "toolCallId": event["toolCallId"], "result": result,
+                }})
+            elif event["type"] in ("tool_start", "tool_end"):
+                assert "Synthetic Private Appointment" not in json.dumps(event), event
+            elif event["type"] in ("result", "error"):
+                assert event["type"] == "result", event
+                break
+        assert calls == ["read_calendar_events", "channel_send"], calls
+        print("PASS: desktop integration admission, proposed send relay and redacted tool activity")
         service.finish()
         print("PASS: Calendar read is per-message, with a source link and redacted tool activity")
         for termination in ("cancel", "eof", "sigterm"):

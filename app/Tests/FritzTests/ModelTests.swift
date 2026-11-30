@@ -54,6 +54,43 @@ final class ModelTests: XCTestCase {
         XCTAssertEqual(store.recentModels.map(\.modelID), ["qwen3-1.7b-q4_k_m", "qwen3-0.6b-q4_k_m"])
     }
 
+    @MainActor func testPickerPrioritizesInstalledLocalChatModelsOnFirstRefresh() async throws {
+        let installedID = "qwen3-8b-abliterated-v2-q4_k_m"
+        let script = #"""
+        import json,sys
+        for line in sys.stdin:
+            request = json.loads(line)
+            method = request['method']
+            if method == 'providers.list':
+                result = {'version':1,'connections':[]}
+            elif method == 'localModels.list':
+                result = {'models': [
+                    {'id':'qwen3-0.6b-q4_k_m','installed':False},
+                    {'id':sys.argv[1],'installed':True}
+                ]}
+            else:
+                print(json.dumps({'id':request['id'],'type':'error','message':'Unexpected request'}),flush=True)
+                continue
+            print(json.dumps({'id':request['id'],'type':'result','result':result}),flush=True)
+        """#
+        let agent = AgentClient(executableURL: URL(fileURLWithPath: "/usr/bin/python3"),
+                                arguments: ["-u", "-c", script, installedID], environment: ["PATH":"/usr/bin:/bin"])
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [OfflineCatalogProtocol.self]
+        let session = URLSession(configuration: configuration)
+        defer { agent.stop(); session.invalidateAndCancel(); try? FileManager.default.removeItem(at: directory) }
+        let store = ProviderStore(agent: agent, database: AppDatabase(directory: directory),
+                                  modelCatalog: RemoteModelCatalog(session: session))
+        agent.start()
+        await store.refresh()
+
+        XCTAssertEqual(store.pickerModels.first?.modelID, installedID)
+        XCTAssertNil(store.pickerModels.first?.connectionID)
+        XCTAssertTrue(store.pickerModels.contains { $0.modelID == "qwen3-0.6b-q4_k_m" })
+        XCTAssertTrue(store.connections.isEmpty)
+    }
+
     @MainActor func testLocalSelectionRegistersOnlyAfterInstallationAndReturnsTheChosenConnection() async throws {
         let script = #"""
         import json,sys

@@ -18,7 +18,8 @@ import Security
     public let agent: AgentClient
     public let modelCatalog: RemoteModelCatalog
     let huggingFaceImport = HuggingFaceImport()
-    private var importedModels: [NativeModelDescriptor] = []
+    private var localInventory: LocalModelInventory?
+    @ObservationIgnored private var localInventoryRefreshID = UUID()
     private let keychainService: String
     @ObservationIgnored private var refreshID = UUID()
 
@@ -78,12 +79,17 @@ import Security
             !configuredKeys.contains("\($0.displayProvider.id):\($0.modelID)")
         }
     }
+    public var installedLocalModelIDs: Set<String> { localInventory?.installedIDs ?? [] }
+
     public var pickerModels: [ChatModelOption] {
         let knownChat = Set(modelCatalog.chatModels.map(\.usageKey))
-        return availableModels.filter {
+        let choices = availableModels.filter {
             $0.category == .llm && ($0.provider == .fritz || knownChat.contains($0.usageKey)
                 || $0.capabilities.isRecommendedInChatPicker || $0.status == .deprecated)
         }
+        let installedIDs = installedLocalModelIDs
+        let isInstalled: (ChatModelOption) -> Bool = { $0.provider == .fritz && installedIDs.contains($0.modelID) }
+        return choices.filter(isInstalled) + choices.filter { !isInstalled($0) }
     }
 
     public func setupConnection(for model: ChatModelOption) -> ProviderConnection? {
@@ -137,7 +143,7 @@ import Security
 
     public func refresh() async {
         async let catalogRefresh: Void = modelCatalog.refresh()
-        async let importedRefresh: Void = refreshImportedModels()
+        async let localRefresh: Void = refreshLocalInventory()
         let revision = UUID()
         refreshID = revision
         isLoading = true; error = nil
@@ -176,7 +182,7 @@ import Security
             models = nextModels; catalog = nextCatalog; discoveryErrors = nextErrors
             hasLoadedModels = true
             await catalogRefresh
-            await importedRefresh
+            await localRefresh
         } catch { if refreshID == revision { self.error = error.localizedDescription } }
     }
 
@@ -255,13 +261,15 @@ import Security
 
 extension ModelsStore {
     public var nativeModelCatalog: [NativeModelDescriptor] {
-        NativeModelDescriptor.catalog + importedModels + NativeModelDescriptor.decisionCatalog
+        NativeModelDescriptor.catalog + (localInventory?.importedModels ?? []) + NativeModelDescriptor.decisionCatalog
     }
 
-    func refreshImportedModels() async {
-        if let inventory: LocalModelInventory = try? await agent.request("localModels.list") {
-            importedModels = inventory.importedModels ?? []
-        }
+    func refreshLocalInventory() async {
+        let revision = UUID()
+        localInventoryRefreshID = revision
+        guard let inventory = try? await LocalModelInventory.load("localModels.list", from: agent),
+              !Task.isCancelled, localInventoryRefreshID == revision else { return }
+        localInventory = inventory
     }
     public func discoverModels(_ connection: ProviderConnection, key: String) async throws -> [DiscoveredAIModel] {
         var params: [String: Any] = ["connection": try connection.jsonObject()]
