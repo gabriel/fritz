@@ -124,7 +124,7 @@ public struct AgentEvent: Decodable, Sendable {
         try JSONDecoder().decode(T.self, from: await requestData(method, params: params))
     }
 
-    func requestData(_ method: String, params: [String: Any]) async throws -> Data {
+    private func requestData(_ method: String, params: [String: Any]) async throws -> Data {
         let id = UUID().uuidString
         return try await withTaskCancellationHandler {
             try Task.checkCancellation()
@@ -190,5 +190,13 @@ public struct AgentEvent: Decodable, Sendable {
         let continuations = pending.values
         pending.removeAll()
         for continuation in continuations { continuation.finish(throwing: AgentFailure(message: message)) }
+    }
+}
+
+extension AgentClient: IntegrationTransport {
+    public func integrationRequest(path: String, method: String, body: Data?) async throws -> Data {
+        var params: [String: Any] = ["path": path, "method": method]
+        if let body { params["body"] = try JSONSerialization.jsonObject(with: body) }
+        return try await requestData("whatsapp.request", params: params)
     }
 }
