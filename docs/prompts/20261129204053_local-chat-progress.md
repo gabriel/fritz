@@ -33,3 +33,14 @@
 ## Follow-up delegated prompt
 
 > PR #219 CI failed on the chat transcript light/dark snapshots. Use the repository test-audit skill and UI verification docs to review the image diffs, then update only those snapshot references for the removed divider. Keep test code and tolerances unchanged. Run snapshot comparison, commit/push and monitor the new head. Keep me updated when the updated images are on disk for independent review.
+
+## Follow-up request
+
+> Improve the tool calling UI (progress events)  in the chat content view\... Make the tool call be a single line of text with an icon denoting the tool  (or generic icon if not specific tool icon available).
+>
+> Don't show time spent thinking.. just show the indeterminate progress indicator.
+> If the thinking is over a minute then show\.. "Thinking 1m..."  so the time is granular only by the minute.
+
+## Delegated follow-up prompt
+
+> Monitor PR #219 after the one-line tool activity and minute-based thinking update. Verify checks for the current head and report the head SHA and final results. Diagnose failures caused by the change, coordinate with root before editing, then commit and push any necessary fixes to the same branch and verify the new head. Record substantive follow-up prompts in this file. Report unrelated blockers. Do not merge.

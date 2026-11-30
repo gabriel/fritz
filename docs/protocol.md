@@ -285,7 +285,7 @@ one terminal `result`/`error`. New events are:
 | Event | Fields | Meaning |
 | --- | --- | --- |
 | `activity` | `message` | Status such as sizing local context or compacting a conversation |
-| `model_wait` | None | A model call is starting, including after a tool or on a context retry. The app shows elapsed wait until visible reply text or a tool starts. |
+| `model_wait` | None | A model call is starting, including after a tool or on a context retry. The app shows indeterminate progress until visible reply text or a tool starts and adds whole minutes after the first minute. |
 | `tool_start` | `toolCallId`, `name`, `summary`, `details` | A tool is about to execute; `details` is bounded argument JSON |
 | `tool_end` | `toolCallId`, `name`, `success`, `details` | The tool finished; `details` is bounded result JSON |
 | `host_tool_call` | `toolCallId`, `name`, `details` | The app should execute the tool; `details` is argument JSON |

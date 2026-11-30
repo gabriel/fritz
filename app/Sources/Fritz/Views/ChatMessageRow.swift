@@ -49,8 +49,8 @@ struct ChatTurnStatus: View {
             ChatActivityIndicator(label: label)
         case .waiting(let start):
             TimelineView(.periodic(from: .now, by: 1)) { _ in
-                let elapsed = start.duration(to: .now).formatted(.units(allowed: [.minutes, .seconds], width: .narrow))
-                ChatActivityIndicator(label: "Waiting for response… · \(elapsed)")
+                let minutes = start.duration(to: .now).components.seconds / 60
+                ChatActivityIndicator(label: minutes > 0 ? "Thinking \(minutes)m…" : nil)
             }
         }
     }
@@ -81,10 +81,9 @@ struct ChatActivityRow: View {
         FritzUI.ChatActivityRow(
             activities: activities.map {
                 FritzUI.ChatActivity(id: $0.id,
-                    title: $0.name.replacingOccurrences(of: "_", with: " ").capitalized,
-                    detail: $0.summary,
+                    title: $0.progressTitle,
                     status: $0.status(isActive: isActive).presentation,
-                    hasDetails: true)
+                    hasDetails: true, systemImage: $0.systemImage)
             }, maximumActivityCount: maximumActivityCount, showsHeading: false
         ) { item in
             if let tool = activities.first(where: { $0.id == item.id }) {
