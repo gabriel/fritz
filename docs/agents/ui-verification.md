@@ -85,6 +85,11 @@ the following surfaces, include these behaviors:
   Shift-Return for a newline, Escape to stop, Markdown rendering, scrolling,
   error feedback, and switching threads while a response streams. A new thread
   shows only the composer, without an empty conversation message.
+  Use the paperclip to open the project folder, cancel the picker, then attach
+  a photo, PDF and text file. Check removal, attachment-only sending, filename
+  display in the transcript, and independent attachment drafts after switching
+  chats and relaunching. Verify an unreadable file leaves the valid attachments
+  in place and that a text-only Fritz model leaves photos in the draft.
   On macOS 26, verify that the chat header's Inferno variable Gaussian blur
   (up to 24 points at 30% opacity) affects only
   transcript content beneath it, with a gradual transition from the window top

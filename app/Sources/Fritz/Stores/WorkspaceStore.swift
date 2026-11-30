@@ -342,10 +342,10 @@ import Observation
     }
 
     private func pruneChats() {
-        // Retain only the selected view and in-flight requests. SQLite is the
+        // Retain only the selected view and chats with in-flight work. SQLite is the
         // inactive cache, so visits to thousands of threads cannot accumulate.
         chats = chats.filter { id, pair in
-            id == selectedChat?.threadID || pair.1.isResponding
+            id == selectedChat?.threadID || pair.1.hasPendingWork
         }
     }
 

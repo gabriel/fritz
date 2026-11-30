@@ -27,6 +27,7 @@ pub async fn chat(params: &Value, sessions: &LocalSessions) -> Result<Value> {
             role: "user".into(),
             content: prompt.into(),
             tools: vec![],
+            images: vec![],
         }],
         effort: None,
         speed: None,

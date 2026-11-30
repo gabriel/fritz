@@ -185,7 +185,12 @@ struct ChatView: View {
                 if let model = store.selectedModel { providers.record(model) }
                 store.send(resolveMentions: browserTabs.chatScope, calendar: calendar, integrations: integrations)
             },
-            stop: store.stopByUser
+            stop: store.stopByUser,
+            attachments: store.attachments,
+            isImportingAttachments: store.isImportingAttachments,
+            projectPath: store.projectPath,
+            addAttachments: store.addAttachments,
+            removeAttachment: store.removeAttachment
         )
     }
 

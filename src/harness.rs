@@ -261,7 +261,9 @@ async fn run_with_policy(
             .request
             .messages
             .first()
-            .filter(|message| message.role == "user" && message.tools.is_empty())
+            .filter(|message| {
+                message.role == "user" && message.tools.is_empty() && message.images.is_empty()
+            })
             .context("Missing previous context summary.")?;
         anyhow::ensure!(
             first.content.len() <= 17_000 && input.request.messages.len() > 1,
@@ -451,10 +453,19 @@ impl Session {
             .iter()
             .map(|message| {
                 use fritz_harness::message::{
-                    AssistantContent, AssistantMessage, Message, ToolName,
+                    AssistantContent, AssistantMessage, DocumentSourceKind, Image, ImageMediaType,
+                    Message, ToolName, UserContent,
                 };
                 if message.role != "assistant" {
-                    return Ok(Message::user(&message.content));
+                    let mut content = vec![UserContent::text(&message.content)];
+                    content.extend(message.images.iter().map(|image| {
+                        UserContent::Image(Image {
+                            data: DocumentSourceKind::base64(&image.base64),
+                            media_type: Some(ImageMediaType::JPEG),
+                            ..Image::default()
+                        })
+                    }));
+                    return Ok(Message::User { content });
                 }
                 if message.tools.is_empty() {
                     return Ok(Message::assistant(&message.content));
@@ -657,6 +668,7 @@ impl Session {
                 role: "user".into(),
                 content: prompt.into(),
                 tools: Vec::new(),
+                images: Vec::new(),
             }],
             connection_id: self.input.request.connection_id.clone(),
             model: self.input.request.model.clone(),

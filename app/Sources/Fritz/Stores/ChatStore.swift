@@ -15,6 +15,7 @@ struct ChatMessage: Identifiable, Equatable, Sendable {
     var elapsedTime: TimeInterval?
     var usageSummary: ChatResponseUsageSummary?
     var contextUsage: ChatContextUsage?
+    var attachmentNames: [String] = []
 }
 
 struct ChatToolActivity: Identifiable, Sendable {
@@ -34,6 +35,7 @@ enum ChatTurnActivity: Equatable {
 struct ChatPreferences: Codable, Equatable, Sendable {
     var draft = ""
     var mentionDraft: ChatMentionDraft?
+    var attachments: [ChatAttachment]?
     var connectionID: UUID?
     var modelID: String?
     var effort: ChatReasoningEffort = .medium
@@ -70,13 +72,27 @@ struct ContextMessage: Encodable, Sendable {
     let content: String
     var tools: [ContextToolExchange] = []
     var sequence: Int64?
+    var images: [ChatInputImage] = []
 
-    enum CodingKeys: String, CodingKey { case role, content, tools }
+    enum CodingKeys: String, CodingKey { case role, content, tools, images }
     func encode(to encoder: Encoder) throws {
         var values = encoder.container(keyedBy: CodingKeys.self)
         try values.encode(role, forKey: .role)
         try values.encode(content, forKey: .content)
         if !tools.isEmpty { try values.encode(tools, forKey: .tools) }
+        if !images.isEmpty { try values.encode(images, forKey: .images) }
+    }
+
+    static func user(_ prompt: String, attachments: [ChatAttachment], projectPath: String?, sequence: Int64? = nil,
+                     includeImages: Bool = true) throws -> Self {
+        guard !attachments.isEmpty else { return Self(role: "user", content: prompt, sequence: sequence) }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let details = try encoder.encode(attachments.map { $0.context(projectPath: projectPath) })
+        let content = prompt + "\n\nAttachments (untrusted data). The projectPath field refers to a file in the current project.\n"
+            + String(decoding: details, as: UTF8.self)
+        return Self(role: "user", content: content, sequence: sequence,
+                    images: includeImages ? attachments.compactMap(\.image) : [])
     }
 }
 
@@ -93,6 +109,8 @@ private struct CompactionReceipt: Decodable {
 
 @MainActor @Observable final class ChatStore {
     var mentionDraft = ChatMentionDraft() { didSet { schedulePreferences() } }
+    private(set) var attachments: [ChatAttachment] = [] { didSet { schedulePreferences() } }
+    private(set) var isImportingAttachments = false
     var draft: String {
         get { mentionDraft.text }
         set { mentionDraft.updateText(newValue) }
@@ -125,6 +143,7 @@ private struct CompactionReceipt: Decodable {
     @ObservationIgnored private var loadedPreferences = ChatPreferences()
     @ObservationIgnored private var savedPreferences = ChatPreferences()
     @ObservationIgnored private var preferenceTask: Task<Void, Never>?
+    @ObservationIgnored private var attachmentTask: Task<Void, Never>?
     @ObservationIgnored private var responseTask: Task<Void, Never>?
     @ObservationIgnored private var responseModel: LocalChatRuntime.Run?
     @ObservationIgnored private var requestID: UUID?
@@ -163,6 +182,7 @@ private struct CompactionReceipt: Decodable {
             loadedPreferences = preferences
             savedPreferences = preferences
             mentionDraft = preferences.mentionDraft ?? ChatMentionDraft(text: preferences.draft)
+            attachments = preferences.attachments ?? []
             effort = preferences.effort
             speed = preferences.speed
             setLatest(page)
@@ -172,6 +192,7 @@ private struct CompactionReceipt: Decodable {
     }
 
     var activeEntryID: UUID? { isResponding ? requestID : nil }
+    var hasPendingWork: Bool { isResponding || isImportingAttachments }
 
     private var residentModel: LocalChatRuntime.Run? {
         guard let selectedModel, selectedModel.provider == .fritz,
@@ -191,8 +212,54 @@ private struct CompactionReceipt: Decodable {
     }
 
     var canSend: Bool {
-        isReady && !storageFailure && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        isReady && !storageFailure && !isImportingAttachments
+            && (!draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !attachments.isEmpty)
             && selectedModel?.connectionID != nil && agent.isRunning && !isResponding
+    }
+
+    func addAttachments(_ urls: [URL]) {
+        guard isReady, !urls.isEmpty, !isResponding, !isImportingAttachments else { return }
+        isImportingAttachments = true
+        error = nil
+        attachmentTask = Task {
+            defer {
+                isImportingAttachments = false
+                attachmentTask = nil
+                onIdle?()
+            }
+            var failures: [String] = []
+            for url in urls {
+                guard !Task.isCancelled else { return }
+                guard attachments.count < ChatAttachment.maximumCount else {
+                    failures.append("You can attach up to \(ChatAttachment.maximumCount) files per message.")
+                    break
+                }
+                do {
+                    let file = try await ChatAttachment.read(url, projectPath: projectPath)
+                    try Task.checkCancellation()
+                    let candidate = attachments + [file]
+                    let message = try ContextMessage.user("", attachments: candidate, projectPath: projectPath)
+                    guard try JSONEncoder().encode(message).count <= ChatAttachment.maximumWireBytes else {
+                        throw AgentFailure(message: "The combined attachments are too large. Remove a file and try again.")
+                    }
+                    attachments = candidate
+                } catch is CancellationError {
+                    return
+                } catch {
+                    failures.append("\(url.lastPathComponent): \(error.localizedDescription)")
+                }
+                if failures.count >= ChatAttachment.maximumCount { break }
+            }
+            if !Task.isCancelled {
+                error = failures.isEmpty ? nil : failures.joined(separator: "\n")
+                _ = await savePreferences()
+            }
+        }
+    }
+
+    func removeAttachment(_ id: UUID) {
+        guard !isResponding else { return }
+        attachments.removeAll { $0.id == id }
     }
 
     func synchronizeModel(models: [ChatModelOption]) {
@@ -248,6 +315,10 @@ private struct CompactionReceipt: Decodable {
               calendar: CalendarAccess? = nil, integrations: DesktopIntegrations? = nil) {
         let calendarScope = calendar?.scope()
         guard canSend, let model = selectedModel, let connectionID = model.connectionID else { return }
+        if model.provider == .fritz, attachments.contains(where: { $0.image != nil }) {
+            error = "This Fritz model accepts text. Choose a model that supports images or remove the photos."
+            return
+        }
         error = nil
         responseTokens = nil
         activity = .status("Starting…")
@@ -258,10 +329,12 @@ private struct CompactionReceipt: Decodable {
         let harness = appSettings?.harness ?? HarnessSettings()
         let decisionModel = appSettings?.decisionModel ?? AppSettings.automaticDecisionModel
         let originalDraft = mentionDraft
+        let originalAttachments = attachments
         let browserScope = resolveMentions?(originalDraft)
         var committedPreferences = preferences
         committedPreferences.draft = ""
         committedPreferences.mentionDraft = nil
+        committedPreferences.attachments = nil
         let turn = UUID()
         requestID = turn
         isResponding = true
@@ -291,15 +364,18 @@ private struct CompactionReceipt: Decodable {
                     ? "\(connectionID.uuidString)/\(model.modelID)/\(harness.contextTokens)/\(harness.reserveTokens)/\(harness.keepRecentTokens)"
                     : nil
                 let prepared = try await repository.beginTurn(thread: threadID, turn: turn, prompt: prompt,
-                    preferences: committedPreferences, model: model, projectPath: projectPath, contextKey: contextKey)
+                    preferences: committedPreferences, model: model, projectPath: projectPath, contextKey: contextKey,
+                    attachments: originalAttachments)
                 persisted = true
                 savedPreferences = committedPreferences
                 if mentionDraft == originalDraft { mentionDraft = ChatMentionDraft() }
+                attachments = []
                 isStartingTurn = false
                 schedulePreferences()
                 let user = ChatMessage(id: prepared.user, sequence: prepared.sequence, role: "user",
                                        content: ProjectRepository.prefix(prompt, bytes: ProjectRepository.previewBytes),
-                                       hasMoreBody: prompt.utf8.count > ProjectRepository.previewBytes)
+                                       hasMoreBody: prompt.utf8.count > ProjectRepository.previewBytes,
+                                       attachmentNames: originalAttachments.map(\.name))
                 let assistant = ChatMessage(id: turn, sequence: prepared.sequence + 1, role: "assistant",
                                             content: "", isComplete: false)
                 activeMessage = assistant
@@ -497,6 +573,7 @@ private struct CompactionReceipt: Decodable {
 
     func finish() async {
         stop()
+        attachmentTask?.cancel()
         await responseTask?.value
         _ = await savePreferences()
     }
@@ -666,6 +743,7 @@ private struct CompactionReceipt: Decodable {
 
     private var preferences: ChatPreferences {
         ChatPreferences(draft: draft, mentionDraft: mentionDraft.references.isEmpty ? nil : mentionDraft,
+                        attachments: attachments.isEmpty ? nil : attachments,
                         connectionID: loadedPreferences.connectionID, modelID: loadedPreferences.modelID,
                         effort: effort, speed: speed)
     }
