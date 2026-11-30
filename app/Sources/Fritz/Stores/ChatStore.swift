@@ -192,6 +192,7 @@ private struct CompactionReceipt: Decodable {
     }
 
     var activeEntryID: UUID? { isResponding ? requestID : nil }
+    var hasPendingWork: Bool { isResponding || isImportingAttachments }
 
     private var residentModel: LocalChatRuntime.Run? {
         guard let selectedModel, selectedModel.provider == .fritz,
@@ -224,6 +225,7 @@ private struct CompactionReceipt: Decodable {
             defer {
                 isImportingAttachments = false
                 attachmentTask = nil
+                onIdle?()
             }
             var failures: [String] = []
             for url in urls {
@@ -248,7 +250,10 @@ private struct CompactionReceipt: Decodable {
                 }
                 if failures.count >= ChatAttachment.maximumCount { break }
             }
-            if !Task.isCancelled { error = failures.isEmpty ? nil : failures.joined(separator: "\n") }
+            if !Task.isCancelled {
+                error = failures.isEmpty ? nil : failures.joined(separator: "\n")
+                _ = await savePreferences()
+            }
         }
     }
 

@@ -7,3 +7,5 @@
 ## Delegated prompt
 
 > Monitor the ready pull request for branch codex/chat-attachments in rel-me/fritz through completed CI on its latest head. The PR adds Mac chat attachments, local PDF text extraction and OCR, photo inputs for image-capable providers, and persistent draft and transcript attachments. Use the checkout at /Users/gabe/.codex/worktrees/5ff0/Fritz. Diagnose failures and fix any caused by this change with a focused commit and push, preserving unrelated work. Before editing, coordinate with me if local verification is running. Keep monitoring after a new push until the latest head passes. Report the PR number, head SHA, checks, and any external blockers. Do not merge the PR or change runner configuration.
+
+> Staged UI verification found a draft-eviction race on switching chats during attachment import. I've applied the correction locally and started build/test/check. I will push the follow-up shortly. Continue watching the PR and include the replacement head in your result.
