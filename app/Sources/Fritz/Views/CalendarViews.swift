@@ -17,7 +17,7 @@ struct CalendarSettingsView: View {
             } header: {
                 Text("Calendar")
             } footer: {
-                Text("Enable Calendar on a message to share matching event titles, times, and calendar names with its selected model. Replies are saved in the chat.")
+                Text("Calendar access lets you open event source links from earlier replies.")
             }
             if calendar.connected, calendar.authorized, !calendar.calendars.isEmpty {
                 Section("Allowed Calendars") {
