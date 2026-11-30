@@ -50,7 +50,7 @@ struct ChatTurnStatus: View {
         case .waiting(let start):
             TimelineView(.periodic(from: .now, by: 1)) { _ in
                 let minutes = start.duration(to: .now).components.seconds / 60
-                ChatActivityIndicator(label: minutes > 0 ? "Thinking \(minutes)m…" : nil)
+                ChatActivityIndicator(label: minutes > 0 ? "Thinking \(minutes)m" : "Thinking")
             }
         }
     }
