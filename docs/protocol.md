@@ -13,6 +13,7 @@ The app launches the bundled `fritz --agent`. Each stdin line is a JSON request 
 | `providers.remove` | `id` | Updated registry |
 | `providers.default` | `id` | Updated registry |
 | `models.list` | `connectionId`, or draft `connection` and optional `apiKey` | `models` array |
+| `ollamaModels.install` | `modelId` including the Ollama tag | Pulls to Ollama at `http://localhost:11434`; emits progress with `message` and optional per-layer `progress`, then `modelId` and `installed: true` |
 | `modelStorage.info` | `{}` | `directory`, `modelCount`, `bytes`, optional `warning` for the current default folder |
 | `modelStorage.change` | `directory`, `previousDirectory`, `moveModels` boolean | Updated storage info; progress events carry `completed`, `total`, `file` |
 | `localModels.list` | Optional `modelId`; optional absolute `directory` requires `modelId` | Pinned catalog entries with `id`, `name`, `size`, download `directory`, file-presence `installed` status, and `path` (installed GGUF path or null) |

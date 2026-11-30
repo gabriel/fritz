@@ -334,6 +334,90 @@ impl StreamDecoder {
     }
 }
 
+pub async fn pull_ollama_model(
+    endpoint: reqwest::Url,
+    model: &str,
+    emit: impl Fn(Value),
+) -> Result<()> {
+    // Model pulls can take far longer than a chat request. Limit inactivity
+    // and keep the local download request off configured HTTP proxies.
+    let client = Client::builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .connect_timeout(Duration::from_secs(5))
+        .read_timeout(Duration::from_secs(120))
+        .build()?;
+    let mut response = client
+        .post(endpoint)
+        .json(&json!({"model": model, "stream": true}))
+        .send()
+        .await
+        .context("Could not connect to Ollama. Open Ollama on this Mac and try again.")?;
+    let http_status = response.status();
+    let mut decoder = StreamDecoder::default();
+    let mut previous = None;
+    loop {
+        let chunk = response
+            .chunk()
+            .await
+            .context("The connection to Ollama timed out or was interrupted.")?;
+        let bytes = chunk.as_deref().unwrap_or(b"\n");
+        for line in decoder
+            .push(bytes)?
+            .into_iter()
+            .filter(|line| !line.is_empty())
+        {
+            let event = serde_json::from_str::<Value>(&line);
+            if let Some(message) = event
+                .as_ref()
+                .ok()
+                .and_then(|value| value["error"].as_str())
+            {
+                bail!("Ollama could not install {model}: {message}");
+            }
+            anyhow::ensure!(
+                http_status.is_success(),
+                "Ollama rejected the download (HTTP {http_status}). Check that Ollama is running on port 11434."
+            );
+            let event = event.context("Ollama returned an invalid download update.")?;
+            let status = event["status"]
+                .as_str()
+                .context("Ollama omitted the download status.")?;
+            if status == "success" {
+                return Ok(());
+            }
+            let percent = event["total"]
+                .as_u64()
+                .filter(|total| *total > 0)
+                .map(|total| {
+                    let completed = event["completed"].as_u64().unwrap_or(0).min(total);
+                    (u128::from(completed) * 100 / u128::from(total)) as u8
+                });
+            let message = if percent.is_some() {
+                "Downloading layer…"
+            } else {
+                status
+            };
+            let update = (message.to_owned(), percent);
+            if previous.as_ref() != Some(&update) {
+                emit(json!({
+                    "type": "progress",
+                    "message": message,
+                    "progress": percent.map(|value| f64::from(value) / 100.0),
+                }));
+                previous = Some(update);
+            }
+        }
+        if chunk.is_none() {
+            anyhow::ensure!(
+                http_status.is_success(),
+                "Ollama rejected the download (HTTP {http_status}). Check that Ollama is running on port 11434."
+            );
+            bail!("Ollama disconnected before confirming the installation. Try again.");
+        }
+    }
+}
+
 #[derive(Debug)]
 pub struct ContextOverflow;
 
@@ -703,6 +787,72 @@ pub async fn stream_body(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn ollama_pull_requires_success_and_reports_download_progress_and_errors() {
+        use std::io::{BufRead, BufReader, Read, Write};
+
+        let progress = "{\"status\":\"pulling sha256:digest\",\"total\":100,\"completed\":42}\n";
+        for (status, tail, failure) in [
+            (200, "{\"status\":\"success\"}", None),
+            (200, "", Some("disconnected before confirming")),
+            (200, "{\"error\":\"disk full\"}\n", Some("disk full")),
+            (404, "{\"error\":\"model missing\"}", Some("model missing")),
+        ] {
+            let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            let url = format!("http://{}/api/pull", listener.local_addr().unwrap())
+                .parse()
+                .unwrap();
+            let server = std::thread::spawn(move || {
+                let (mut socket, _) = listener.accept().unwrap();
+                socket
+                    .set_read_timeout(Some(Duration::from_secs(2)))
+                    .unwrap();
+                let mut request = BufReader::new(&socket);
+                let mut line = String::new();
+                request.read_line(&mut line).unwrap();
+                assert_eq!(line, "POST /api/pull HTTP/1.1\r\n");
+                let mut length = None;
+                loop {
+                    line.clear();
+                    assert_ne!(request.read_line(&mut line).unwrap(), 0);
+                    if line == "\r\n" {
+                        break;
+                    }
+                    if let Some(value) = line.to_ascii_lowercase().strip_prefix("content-length:") {
+                        length = Some(value.trim().parse().unwrap());
+                    }
+                }
+                let mut body = vec![0; length.unwrap()];
+                request.read_exact(&mut body).unwrap();
+                let payload: Value = serde_json::from_slice(&body).unwrap();
+                assert_eq!(payload["model"], "tiny:2b");
+                assert_eq!(payload["stream"], true);
+                let updates = if status == 200 { progress } else { "" };
+                write!(
+                    socket,
+                    "HTTP/1.1 {status} Test\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{updates}{tail}",
+                    updates.len() + tail.len()
+                ).unwrap();
+            });
+            let updates = std::cell::RefCell::new(Vec::new());
+            let result =
+                pull_ollama_model(url, "tiny:2b", |event| updates.borrow_mut().push(event)).await;
+            server.join().unwrap();
+            if let Some(failure) = failure {
+                assert!(result.unwrap_err().to_string().contains(failure));
+            } else {
+                result.unwrap();
+            }
+            if status == 200 {
+                let updates = updates.into_inner();
+                assert_eq!(updates.len(), 1);
+                assert_eq!(updates[0]["type"], "progress");
+                assert_eq!(updates[0]["progress"], 0.42);
+            }
+        }
+    }
+
     #[tokio::test]
     async fn initial_rate_limits_retry_the_same_request_once_and_respect_long_waits() {
         use std::io::{Read, Write};

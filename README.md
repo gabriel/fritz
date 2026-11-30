@@ -26,8 +26,10 @@ Automatic target and the model maximum, such as `16k/1M` for Inkling 2 Mini.
 
 **Local Models** includes the Ollama Local library and its capability tags,
 including Vision, Tools, and Thinking. Double-click an Ollama Library listing
-to open its source page. Fritz can download Inkling 2 Mini IQ4_NL and
-Qwen3 0.6B directly from Ollama for native chat.
+and choose **Install in Ollama** to download the displayed variant to Ollama on
+this Mac. Open Ollama before starting the download. To use an Ollama chat model
+in Fritz, connect Ollama in **Remote Models**. Fritz can also download
+Inkling 2 Mini IQ4_NL and Qwen3 0.6B directly from Ollama for native chat.
 
 In **Local Models**, choose **Import from Hugging Face**, paste a public model
 repository URL or `owner/model`, and choose a single-file GGUF chat model.
