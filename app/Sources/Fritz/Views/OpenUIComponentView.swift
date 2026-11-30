@@ -37,12 +37,15 @@ struct OpenUIComponentView: View {
         case .barChart(let title, let points):
             GroupBox {
                 Chart(points.indices, id: \.self) { index in
+                    let point = points[index]
                     BarMark(
-                        x: .value(title, points[index].value),
-                        y: .value("Category", points[index].label)
+                        xStart: .value(title, min(0, point.value)),
+                        xEnd: .value(title, max(0, point.value)),
+                        y: .value("Category", Double(points.count - index - 1)),
+                        height: .fixed(14)
                     )
-                    .accessibilityLabel(Text(points[index].label))
-                    .accessibilityValue(Text(points[index].value.formatted()))
+                    .accessibilityLabel(Text(point.label))
+                    .accessibilityValue(Text(point.value.formatted()))
                 }
                 .chartXAxis {
                     AxisMarks(preset: .aligned, position: .bottom) {
@@ -51,9 +54,17 @@ struct OpenUIComponentView: View {
                         AxisValueLabel()
                     }
                 }
+                .chartYScale(domain: -0.5...(Double(points.count) - 0.5))
                 .chartYAxis {
-                    AxisMarks(preset: .aligned, position: .leading) {
-                        AxisValueLabel()
+                    AxisMarks(position: .leading, values: points.indices.map(Double.init)) { tick in
+                        if let position = tick.as(Double.self) {
+                            let index = points.count - Int(position) - 1
+                            AxisValueLabel {
+                                Text(points[index].label)
+                                    .lineLimit(1)
+                                    .frame(maxWidth: 100, alignment: .trailing)
+                            }
+                        }
                     }
                 }
                 .frame(height: max(100, CGFloat(points.count) * 23 + 28))
