@@ -89,6 +89,9 @@ conversation databases remain separate. Fritz reports a storage error if it cann
 create or write the selected folder. `FRITZ_MODELS_DIR` overrides the default model
 folder for tests or CLI use. A model's saved download folder takes precedence over that
 default. Folder choices are stored in the profile's `model_locations.sqlite` database.
+The resident chat model can reuse an exact token prefix on a follow-up. The
+cache is in memory and is released when the chat model stops.
+
 Chat GGUFs and decision artifacts are flat files in their selected folder. A model is
 installed when its required files are present, regardless of size, checksum, or optional
 metadata. Decision configuration uses the matching model filename with a `.json`

@@ -5,9 +5,8 @@
 #include "fit.h"
 #include "sampling.h"
 #include "src/llama-arch.h"
-#include "src/llama-memory-hybrid.h"
-#include "src/llama-memory-hybrid-iswa.h"
 #include "unicode.h"
+#include <algorithm>
 #include <atomic>
 #include <cstring>
 #include <memory>
@@ -56,20 +55,55 @@ struct Model {
     std::unique_ptr<llama_context, decltype(&llama_free)> context{nullptr, llama_free};
     common_chat_templates_ptr templates;
     int capacity;
-    size_t kv_cache_bytes;
-    void decode(std::vector<llama_token> & tokens, Control & control) {
-        for (size_t start = 0; start < tokens.size(); start += 512) {
+    std::vector<llama_token> cached_prompt;
+    std::vector<uint8_t> checkpoint;
+
+    void decode(llama_token * tokens, size_t count, Control & control) {
+        for (size_t start = 0; start < count; start += 512) {
             control.check();
-            const int n = std::min<size_t>(512, tokens.size()-start);
-            require(llama_decode(context.get(), llama_batch_get_one(tokens.data()+start,n)) == 0,
+            const int n = std::min<size_t>(512, count-start);
+            require(llama_decode(context.get(), llama_batch_get_one(tokens+start,n)) == 0,
                     "llama.cpp could not decode the local request");
             llama_synchronize(context.get());
         }
         control.check();
     }
-    void reset(Control & control) {
-        llama_set_abort_callback(context.get(), abort_decode, &control);
-        llama_memory_clear(llama_get_memory(context.get()), true);
+
+    size_t prefill_chat(std::vector<llama_token> & tokens, size_t checkpoint_at, Control & control) {
+        const auto mem = llama_get_memory(context.get());
+        constexpr auto flags = LLAMA_STATE_SEQ_FLAGS_PARTIAL_ONLY;
+        size_t reused = 0;
+        // The suffix must produce fresh logits before sampling.
+        if (checkpoint_at && !cached_prompt.empty() && cached_prompt.size() < tokens.size() &&
+            std::equal(cached_prompt.begin(), cached_prompt.end(), tokens.begin())) {
+            const auto end = static_cast<llama_pos>(cached_prompt.size());
+            // Restore recurrent and sliding-window state before trimming the attention suffix.
+            if (llama_state_seq_set_data_ext(context.get(), checkpoint.data(), checkpoint.size(), 0, flags) == checkpoint.size() &&
+                llama_memory_seq_rm(mem, 0, end, -1) && llama_memory_seq_pos_max(mem, 0) == end - 1) {
+                reused = cached_prompt.size();
+            }
+        }
+        if (!reused) {
+            cached_prompt.clear();
+            llama_memory_clear(mem, true);
+        }
+
+        if (checkpoint_at > reused) {
+            constexpr size_t checkpoint_limit = 256 * 1024 * 1024;
+            decode(tokens.data()+reused, checkpoint_at-reused, control);
+            const auto size = llama_state_seq_get_size_ext(context.get(), 0, flags);
+            if (size && size <= checkpoint_limit) {
+                cached_prompt.clear();
+                checkpoint.resize(size);
+                if (llama_state_seq_get_data_ext(context.get(), checkpoint.data(), size, 0, flags) == size) {
+                    cached_prompt.assign(tokens.begin(), tokens.begin()+checkpoint_at);
+                }
+            }
+            decode(tokens.data()+checkpoint_at, tokens.size()-checkpoint_at, control);
+        } else {
+            decode(tokens.data()+reused, tokens.size()-reused, control);
+        }
+        return reused;
     }
 };
 // Clear callbacks before their stack-owned control object leaves scope.
@@ -98,7 +132,6 @@ static bool fits_context(const char * path, const llama_model_params & model,
 extern "C" void fl_string_free(char * value) { delete[] value; }
 extern "C" void fl_model_free(Model * model) { delete model; }
 extern "C" int fl_model_context_size(const Model * model) { return model->capacity; }
-extern "C" size_t fl_model_kv_cache_bytes(const Model * model) { return model->kv_cache_bytes; }
 
 extern "C" char * fl_gguf_metadata(const char * path) {
     try {
@@ -127,25 +160,6 @@ extern "C" char * fl_gguf_metadata(const char * path) {
     }
 }
 
-static size_t allocated_kv_cache_bytes(const llama_context * context) {
-    const auto * memory = llama_get_memory(context);
-    if (!memory || dynamic_cast<const llama_memory_recurrent *>(memory)) return 0;
-
-    const llama_memory_i * recurrent = nullptr;
-    if (const auto * hybrid = dynamic_cast<const llama_memory_hybrid *>(memory)) {
-        recurrent = hybrid->get_mem_recr();
-    } else if (const auto * hybrid = dynamic_cast<const llama_memory_hybrid_iswa *>(memory)) {
-        recurrent = hybrid->get_mem_recr();
-    }
-
-    // Include attention side buffers, such as the index cache on hybrid models.
-    size_t bytes = 0;
-    for (const auto & entry : memory->memory_breakdown()) bytes += entry.second;
-    if (recurrent) {
-        for (const auto & entry : recurrent->memory_breakdown()) bytes -= entry.second;
-    }
-    return bytes;
-}
 extern "C" Model * fl_model_load(const char * path, int context, int minimum_context, bool automatic, bool chat, bool inkling_loop,
                                  bool quantize_kv_cache, Cancel cancel, void * data,
                                  ReportLoadProgress report, void * output, char ** error) {
@@ -249,7 +263,6 @@ extern "C" Model * fl_model_load(const char * path, int context, int minimum_con
         control.check();
         require(bool(result->context), "llama.cpp could not allocate the local context. Close other models or reduce context size.");
         result->capacity = std::min(config.n_ctx, llama_n_ctx_seq(result->context.get()));
-        result->kv_cache_bytes = allocated_kv_cache_bytes(result->context.get());
         llama_set_abort_callback(result->context.get(), nullptr, nullptr);
         if (chat) {
             const auto * tmpl = llama_model_chat_template(result->weights.get(), nullptr);
@@ -275,10 +288,12 @@ extern "C" char * fl_logits(Model * model, const unsigned * ids, size_t n, unsig
         require(vocab == 151925, "Bosun vocabulary differs from the pinned contract");
         require(first<=unsigned(vocab) && count<=size_t(vocab-first), "Bosun decision slots exceed the model vocabulary");
         Control control{cancel,data};
-        model->reset(control);
+        llama_set_abort_callback(model->context.get(), abort_decode, &control);
         CallbackScope scope{*model};
+        model->cached_prompt.clear();
+        llama_memory_clear(llama_get_memory(model->context.get()), true);
         std::vector<llama_token> tokens(ids,ids+n);
-        model->decode(tokens,control);
+        model->decode(tokens.data(),tokens.size(),control);
         const float * scores = llama_get_logits_ith(model->context.get(),-1);
         require(scores, "Bosun returned no final-position logits");
         std::vector<float> result(scores+first,scores+first+count);
@@ -289,7 +304,7 @@ extern "C" char * fl_chat(Model * model, const char * input, Cancel cancel, void
                           Emit emit, void * emit_data) {
     try {
         Control control{cancel,cancel_data};
-        model->reset(control);
+        llama_set_abort_callback(model->context.get(), abort_decode, &control);
         CallbackScope scope{*model};
         const auto request = json::parse(input);
         common_chat_templates_inputs inputs;
@@ -301,7 +316,8 @@ extern "C" char * fl_chat(Model * model, const char * input, Cancel cancel, void
         if (request.value("json_format",false)) inputs.json_schema = "{}";
         const auto * vocab = llama_model_get_vocab(model->weights.get());
         common_chat_session session(model->templates.get(),vocab,inputs);
-        auto tokens = common_tokenize(model->context.get(),session.prompt().str(),true,true);
+        const auto prompt = session.prompt().str();
+        auto tokens = common_tokenize(model->context.get(), prompt, true, true);
         const auto prompt_tokens = tokens.size();
         const int limit = request.at("limit").get<int>();
         require(limit>0 && limit<=32768, "Invalid local output limit");
@@ -314,7 +330,21 @@ extern "C" char * fl_chat(Model * model, const char * input, Cancel cancel, void
         auto sampler = std::unique_ptr<common_sampler,decltype(&common_sampler_free)>(
             common_sampler_init(model->weights.get(),sampling), common_sampler_free);
         require(bool(sampler), "Could not initialize local sampling");
-        model->decode(tokens,control);
+        size_t checkpoint_at = 0;
+        if (request.value("reuse_prompt",false)) {
+            // Some templates append a generation cue that changes when
+            // the prompt is replayed as conversation history.
+            checkpoint_at = tokens.size();
+            const auto & cue = session.generation_prompt();
+            if (!cue.empty() && cue.size() <= prompt.size() &&
+                prompt.compare(prompt.size()-cue.size(), cue.size(), cue) == 0) {
+                const auto prefix = common_tokenize(model->context.get(),
+                    prompt.substr(0, prompt.size()-cue.size()), true, true);
+                const auto same = std::mismatch(tokens.begin(), tokens.end(), prefix.begin(), prefix.end());
+                checkpoint_at = std::min(checkpoint_at, size_t(same.first-tokens.begin()));
+            }
+        }
+        const size_t reused = model->prefill_chat(tokens, checkpoint_at, control);
         common_chat_input pending;
         std::string sent;
         auto publish = [&](const common_chat_msg & message) {
@@ -360,8 +390,7 @@ extern "C" char * fl_chat(Model * model, const char * input, Cancel cancel, void
             }
             if (complete) { pending={}; break; }
             if (generated<limit) {
-                std::vector<llama_token> next{token};
-                model->decode(next,control);
+                model->decode(&token,1,control);
             }
         }
         auto final = complete ? session.finish(pending) : session.msg();
@@ -369,9 +398,15 @@ extern "C" char * fl_chat(Model * model, const char * input, Cancel cancel, void
         if (complete) publish(final);
         auto result=final.to_json_oaicompat();
         if (!complete) result.erase("tool_calls");
+        control.check();
+        if (!complete) model->cached_prompt.clear();
         result["input_tokens"]=prompt_tokens;
+        result["cached_input_tokens"]=reused;
         result["output_tokens"]=generated;
         result["truncated"]=!complete;
         return copy(result.dump());
-    } catch (const std::exception & e) { return copy(json({{"error",e.what()}}).dump()); }
+    } catch (const std::exception & e) {
+        model->cached_prompt.clear();
+        return copy(json({{"error",e.what()}}).dump());
+    }
 }

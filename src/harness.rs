@@ -250,14 +250,14 @@ async fn run_with_policy(
                 if prepares_model {
                     emit(json!({"type":"activity","message":"Sizing local context…"}));
                 }
-                let (size, kv_cache_bytes) = local
-                    .context_allocation(|fraction| {
+                let size = local
+                    .context_size(|fraction| {
                         emit(json!({"type":"model_loading","progress":fraction}));
                     })
                     .await?;
                 emit(
                     json!({"type":"activity","message":format!("Local context · {size} tokens"),
-                           "contextTokens":size,"kvCacheBytes":kv_cache_bytes}),
+                           "contextTokens":size}),
                 );
                 Some(size)
             } else {
@@ -363,6 +363,7 @@ impl Session {
                 &input.request,
                 system,
                 engine,
+                true,
             )?)
         } else if input.connection.provider == ProviderKind::Fritz {
             let store = match options.models {

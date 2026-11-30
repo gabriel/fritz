@@ -24,18 +24,18 @@ the following surfaces, include these behaviors:
   model starts, runs, and stops. Verify memory updates, idle and remote-only chats,
   the View menu toggle, and preference restoration after relaunch. The resident
   model should remain visible when switching chats and projects.
-  With fresh settings, verify that the bar is visible and shows Free, Model,
-  and Total memory in GiB at the trailing edge. Model reads zero while idle,
-  shows a dash while allocation is unknown, and estimates weights plus KV
-  cache across local model instances once they are loaded. The bar should keep
+  With fresh settings, verify that the bar is visible and shows Free, Weights,
+  and Total memory in GiB at the trailing edge. Weights reads zero while idle,
+  shows a dash while the estimate is unavailable, and sums the catalog weight
+  sizes across loaded model instances. The bar should keep
   the same height when model status appears or disappears, leaving the composer in place.
   Check that showing the bar leaves the composer and sidebar above it at the
   minimum window size and with the browser inspector open.
   Start a local model without sending a message. Verify the bar shows it as
-  Loaded with its allocated KV cache size. Check that the chat harness reports
-  its cache size once ready and that the allocation clears when the model stops.
+  Loaded and shows its weight estimate once ready. Check that the estimate
+  clears when the model stops.
   Click each model's status to open its Model Status sheet. Check live startup
-  progress as a whole percentage, cache and Local API details, and the installed
+  progress as a whole percentage, Local API details, and the installed
   file action. Stop a model from the sheet and start it again while the sheet stays
   open. Verify Stop cancels chats using that model,
   including in another thread. Check Escape and Command-Q with the sheet open.

@@ -348,6 +348,9 @@ This uses an existing Fritz provider in the selected test directory; it never
 downloads weights or contacts a remote provider. It checks streamed text,
 cancellation, continued agent health, and clean Metal teardown when stdin closes
 during generation. It is deliberately separate from `make test`.
+With a local instruction-following model, run the same script with
+`--resident-cache` to check cache hits on follow-ups and invalidation after a
+transcript edit.
 
 When debugging, verify a PID's executable path belongs to the staged bundle
 before attaching or terminating it. Do not use `killall`/`pkill` by app name.

@@ -19,16 +19,17 @@ pub(crate) async fn start_model_in(
     model_id: &str,
     store: &models::ModelStore,
     progress: impl FnMut(f32),
-) -> Result<usize> {
+) -> Result<()> {
     let mut engines = API_ENGINES.lock().await;
     let engines = engines.get_or_insert_with(HashMap::new);
     if let Some(engine) = engines.get(model_id) {
-        return Ok(engine.model_with_progress(progress).await?.kv_cache_bytes);
+        engine.model_with_progress(progress).await?;
+        return Ok(());
     }
     let engine = inference::Engine::installed_in(store, model_id).await?;
-    let bytes = engine.model_with_progress(progress).await?.kv_cache_bytes;
+    engine.model_with_progress(progress).await?;
     engines.insert(model_id.to_owned(), engine);
-    Ok(bytes)
+    Ok(())
 }
 
 pub(crate) async fn model_is_started(model_id: &str) -> bool {
@@ -149,6 +150,7 @@ enum Record {
 }
 
 pub(crate) struct Session {
+    reuse_prompt: bool,
     engine: std::sync::Arc<inference::Engine>,
     messages: Vec<Value>,
     pending: Vec<NativeCall>,
@@ -173,13 +175,14 @@ impl Session {
             }
             None => inference::Engine::installed_in(store, &request.model).await?,
         };
-        Self::with_engine(request, system, std::sync::Arc::new(engine))
+        Self::with_engine(request, system, std::sync::Arc::new(engine), false)
     }
 
     pub(crate) fn with_engine(
         request: &ChatRequest,
         system: &str,
         engine: std::sync::Arc<inference::Engine>,
+        reuse_prompt: bool,
     ) -> Result<Self> {
         let mut messages = literal_message(Vec::new(), "system", system);
         for message in &request.messages {
@@ -191,6 +194,7 @@ impl Session {
             messages = literal_history(messages, role, message)?;
         }
         Ok(Self {
+            reuse_prompt,
             engine,
             messages,
             pending: Vec::new(),
@@ -202,12 +206,12 @@ impl Session {
         })
     }
 
-    pub(crate) async fn context_allocation(
-        &self,
-        progress: impl FnMut(f32),
-    ) -> Result<(usize, usize)> {
-        let model = self.engine.model_with_progress(progress).await?;
-        Ok((model.context_size, model.kv_cache_bytes))
+    pub(crate) async fn context_size(&self, progress: impl FnMut(f32)) -> Result<usize> {
+        Ok(self
+            .engine
+            .model_with_progress(progress)
+            .await?
+            .context_size)
     }
 
     pub(crate) fn compact_prefix(&mut self, cut: usize, summary: &str) -> Result<()> {
@@ -347,6 +351,7 @@ impl Session {
             .chat(
                 json!({
                     "messages":self.messages,"tools":tools,"limit":self.output_limit,
+                    "reuse_prompt":self.reuse_prompt,
                     "disable_thinking":models::manifest(self.engine.model_id())?.disable_thinking
                 }),
                 emit,
@@ -363,6 +368,7 @@ impl Session {
             })?;
         emit(json!({"type":"usage","usage":{
             "input_tokens":result["input_tokens"],"output_tokens":result["output_tokens"],
+            "cached_input_tokens":result["cached_input_tokens"],
             "total_tokens":result["input_tokens"].as_u64().unwrap_or(0)+result["output_tokens"].as_u64().unwrap_or(0)
         }}));
         if result["truncated"] == true {

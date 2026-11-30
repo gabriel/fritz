@@ -6,13 +6,13 @@ public struct LocalModelStatusSheet: View {
     let runtime: ModelsLocalRuntime
     let modelID: String
     let name: String
-    let activeStatus: () -> (title: String, kvCacheBytes: UInt64?)?
+    let activeStatus: () -> String?
     let canStopChats: () -> Bool
     let stopChats: () -> Void
     @Environment(\.dismiss) private var dismiss
 
     public init(store: ModelsStore, runtime: ModelsLocalRuntime, modelID: String, name: String,
-                activeStatus: @escaping () -> (title: String, kvCacheBytes: UInt64?)?,
+                activeStatus: @escaping () -> String?,
                 canStopChats: @escaping () -> Bool, stopChats: @escaping () -> Void) {
         self.store = store
         self.runtime = runtime
@@ -39,13 +39,7 @@ public struct LocalModelStatusSheet: View {
                     }
                     GridRow {
                         Text("Status").foregroundStyle(.secondary)
-                        Text(status?.title ?? session.status.title)
-                    }
-                    if let bytes = status?.kvCacheBytes {
-                        GridRow {
-                            Text("KV Cache").foregroundStyle(.secondary)
-                            Text(ByteCountFormatter.string(fromByteCount: Int64(clamping: bytes), countStyle: .binary))
-                        }
+                        Text(status ?? session.status.title)
                     }
                     if let processID = session.processID {
                         GridRow {
