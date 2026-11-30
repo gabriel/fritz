@@ -19,3 +19,13 @@
 ## Follow-up debugging prompt
 
 > Focused compile exited. New diagnostic is ChatView.swift:228 on the `.overlay(alignment: .bottom)` closure: unable to type-check. Please split the remaining modifier chain into separate statements or opaque properties as well (e.g. `let scroller = ScrollView...` with layout/position, `let observed = scroller...` with .onChange hooks, then `return observed...` with onScroll and overlay). Extract overlay content into a small `@ViewBuilder` property if useful. This keeps the same modifiers and removes a long single type inference expression. Local test has exited, so edit now and tell me once ready. Hold push until focused Swift check confirms.
+
+## Follow-up request
+
+> Show a "Worked for {duration}" in secondary text with a show/hide carrot... this shows all the activity that occured to generate the response.. remove the line border thing too.
+>
+> Or if stopped "Stopped after {duration}" with same show/hide carrot of stuff performed until then
+
+## Delegated follow-up prompt
+
+> Monitor PR #219 after the completed and stopped activity disclosure update. Verify checks for the current head and report the head SHA and final results. Diagnose failures tied to this change, coordinate with root before editing, then commit and push any necessary fixes to the same branch and verify the new head. Report unrelated blockers. Do not merge.

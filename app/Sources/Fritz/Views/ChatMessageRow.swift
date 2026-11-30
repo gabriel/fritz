@@ -11,31 +11,27 @@ struct ChatMessageRow: View {
     let openBody: () -> Void
 
     var body: some View {
-        let showsStopOnly = !isActive && message.wasStoppedByUser
+        let wasStopped = !isActive && message.wasStoppedByUser
         VStack(alignment: .leading, spacing: ChatVisualStyle.transcriptSpacing) {
             if message.role == "user" {
                 ChatUserMessage(content: message.content)
-            } else if showsStopOnly {
-                Text(message.workSummary)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
             } else {
                 if isActive {
                     if let activity { ChatTurnStatus(activity: activity) }
                     if !activeTools.isEmpty {
                         ChatActivityRow(activities: activeTools, entryID: message.id, repository: repository)
                     }
-                } else if message.elapsedTime != nil || message.toolCount > 0 {
+                } else if wasStopped || message.elapsedTime != nil || message.toolCount > 0 {
                     ChatCompletedWorkDisclosure(message: message, repository: repository)
                 }
-                if !message.content.isEmpty {
+                if !wasStopped && !message.content.isEmpty {
                     ChatAssistantMessage(content: message.content, usage: isActive ? nil : message.usageSummary)
                 }
-                if !message.isComplete && !isActive && message.elapsedTime == nil {
+                if !wasStopped && !message.isComplete && !isActive && message.elapsedTime == nil {
                     ChatStatusMessage(content: "Response interrupted")
                 }
             }
-            if message.hasMoreBody && !showsStopOnly {
+            if message.hasMoreBody && !wasStopped {
                 Button("Read Full Message", action: openBody)
                     .buttonStyle(.link)
             }
