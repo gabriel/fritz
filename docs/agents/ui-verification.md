@@ -152,15 +152,18 @@ the following surfaces, include these behaviors:
   and sorting by score, and opening setup from a child row. Search opens matching
   families by default. Check the toolbar’s Expand All and Collapse All actions
   with mixed disclosure states, filtered results, and a selected model row.
-  Folder rows have no model actions. Check that model rows
-  show rounded file sizes such as `16G` and family rows have an empty Size cell.
-  Verify that RAM shows the catalog recommendation in GB for model rows, a
-  dash for models without a recommendation, and an empty cell for families.
-  Check that the RAM column fits at the Local Models window's minimum width.
+  Folder rows have no model actions and show only the family name.
+  At the Local Models window's minimum width, verify all four columns fit
+  without horizontal scrolling. Check that Model shows the model name and type
+  and Download / RAM pairs the rounded file size (such as `16G`) with the
+  catalog memory recommendation in GB or a dash when unavailable.
+  Double-click an Ollama Library row to verify its description and capability
+  list are available in Model Details.
   In both model windows, activate a filter and verify Clear appears first in the
   filter menu. Choose it and check that the filters and toolbar indicator reset
   and Clear disappears.
-  Check compact Context values and their exact token counts in help.
+  Check compact Context values, exact token counts in help, and the selected
+  cache mode or 8-bit recommendation alongside the count.
   Check the Context column uses the latest measured Automatic fit for the
   selected KV cache setting. It shows one count when Automatic equals the model
   maximum and Automatic/maximum when the counts differ.

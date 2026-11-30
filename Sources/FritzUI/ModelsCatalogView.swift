@@ -300,102 +300,73 @@ public struct ModelsCatalogView: View {
         let listings = ollamaRows
         let families = localTableRows(rows.map(LocalModelTableRow.model) + listings)
         return Table(of: LocalModelTableRow.self, selection: $selection) {
-            TableColumn("Name") { row in
+            TableColumn("Model") { row in
                 switch row {
                 case .model(let model):
-                    Text(model.model.displayName).lineLimit(1).truncationMode(.tail).help(model.model.modelID)
+                    modelName(model.model.displayName, type: model.model.category == .llm ? "LLM" : "Decision")
+                        .help(model.model.modelID)
                 case .family(let name, _):
-                    Label(name, systemImage: "folder").lineLimit(1)
+                    Label(name, systemImage: "folder").lineLimit(1).help(name)
                 case .ollama(let listing):
-                    Text(listing.name).lineLimit(1).help(listing.id)
+                    modelName(listing.name, type: listing.kind.rawValue)
+                        .help(listing.id)
                 }
-            }.width(min: 170, ideal: 180)
-            TableColumn("Type") { row in
-                if let model = row.modelRow?.model {
-                    Text(model.category == .llm ? "LLM" : "Decision")
-                } else if case .ollama(let listing) = row {
-                    Text(listing.kind == .embedding ? "Embed" : listing.kind.rawValue)
-                        .help(listing.kind.rawValue)
-                }
-            }.width(55)
-            TableColumn("Description") { row in
-                if case .ollama(let listing) = row {
-                    Text(listing.description ?? "—").lineLimit(1)
-                        .help(listing.description ?? "Ollama did not publish a description.")
-                }
-            }.width(min: 125, ideal: 145)
-            TableColumn("Capabilities") { row in
-                if let listing = row.ollamaListing, !listing.capabilities.isEmpty {
-                    Text(listing.capabilitySummary)
-                        .lineLimit(1)
-                        .help("Capabilities listed by Ollama: \(listing.capabilitySummary)")
-                } else if case .ollama = row {
-                    Text("—").foregroundStyle(.secondary)
-                        .help("Ollama did not list capabilities for this model.")
-                }
-            }.width(min: 95, ideal: 102)
+            }.width(min: 220, max: .infinity)
             TableColumn("Status") { row in
                 if let model = row.modelRow {
                     Text(model.status)
                         .foregroundStyle(model.isRunning ? .green : .secondary)
+                        .lineLimit(1)
+                        .help(model.status)
                 } else if case .ollama = row {
                     Text("Ollama Library").foregroundStyle(.secondary)
                 }
-            }
-            .width(min: 100, ideal: 106)
-            TableColumn("Size") { row in
-                if let size = row.modelRow?.descriptor?.size {
-                    Text(compactSize(size))
+            }.width(148)
+            TableColumn("Download / RAM") { row in
+                if let model = row.modelRow {
+                    let size = model.descriptor.map { compactSize($0.size) }
+                    let memory = model.descriptor?.memoryGB ?? 0
+                    let ram = memory > 0 ? "\(memory.formatted()) GB" : "—"
+                    let downloadDetails = size.map { "Download size: \($0)" } ?? "Download size unavailable"
+                    let ramDetails = memory > 0 ? "\(ram) RAM recommended" : "RAM recommendation unavailable"
+                    let details = "\(downloadDetails). \(ramDetails)."
+                    Text("\(size ?? "—") / \(ram)")
+                        .help(details)
+                        .accessibilityLabel(details)
                         .monospacedDigit()
                 } else if case .ollama(let listing) = row {
-                    Text(listing.libraryDownloadSize).lineLimit(1).monospacedDigit()
-                        .help(listing.libraryDownloadDetails)
+                    let details = "\(listing.libraryDownloadDetails) RAM: \(listing.libraryMemoryDetails)"
+                    Text("\(listing.libraryDownloadSize) / \(listing.libraryMemoryEstimate)")
+                        .help(details)
+                        .accessibilityLabel(details)
+                        .monospacedDigit()
+                        .lineLimit(1)
                 }
-            }
-            .width(66)
-            TableColumn("RAM") { row in
-                if case .ollama(let listing) = row {
-                    Text(listing.libraryMemoryEstimate).lineLimit(1).monospacedDigit()
-                        .help(listing.libraryMemoryDetails)
-                } else if let model = row.modelRow {
-                    if let memory = model.descriptor?.memoryGB, memory > 0 {
-                        let amount = "\(memory.formatted()) GB"
-                        Text(amount)
-                            .monospacedDigit()
-                            .help("\(amount) RAM recommended to run this model")
-                    } else {
-                        Text("—")
-                            .foregroundStyle(.secondary)
-                            .help("RAM recommendation unavailable")
-                            .accessibilityLabel("RAM recommendation unavailable")
-                    }
-                }
-            }
-            .width(76)
+            }.width(150)
             TableColumn("Context") { row in
                 if let model = row.modelRow {
                     let context = localContext(for: model)
-                    Text(context.title)
-                        .lineLimit(1)
-                        .help(context.details)
-                        .accessibilityLabel(context.details)
+                    HStack(spacing: 6) {
+                        Text(context.title)
+                            .help(context.details)
+                            .accessibilityLabel(context.details)
+                        if model.model.provider == .fritz {
+                            let quantized = isKVCacheQuantized(model.model.modelID)
+                            let advised = model.descriptor?.recommendsQuantizedKVCache(on: hardware) == true
+                            let cache = quantized ? "8-bit" : advised ? "8-bit advised" : "Standard"
+                            Text(cache)
+                                .font(.caption)
+                                .foregroundStyle(!quantized && advised ? .orange : .secondary)
+                                .help(kvCacheDetails(for: model, advised: advised))
+                                .accessibilityLabel("KV cache: \(cache)")
+                        }
+                    }
+                    .lineLimit(1)
                 } else if case .ollama(let listing) = row {
                     Text(listing.libraryContextWindow).lineLimit(1)
                         .help(listing.libraryContextDetails)
                 }
-            }.width(96)
-            TableColumn("KV Cache") { row in
-                if let model = row.modelRow, model.model.provider == .fritz {
-                    let quantized = isKVCacheQuantized(model.model.modelID)
-                    let advised = model.descriptor?.recommendsQuantizedKVCache(on: hardware) == true
-                    Text(quantized ? "8-bit" : advised ? "8-bit advised" : "Standard")
-                        .foregroundStyle(!quantized && advised ? .orange : .secondary)
-                        .help(kvCacheDetails(for: model, advised: advised))
-                } else if case .ollama(let listing) = row {
-                    Text(listing.kind == .embedding ? "N/A" : "Ollama")
-                        .help(listing.libraryCacheDetails)
-                }
-            }.width(100)
+            }.width(168)
         } rows: {
             ForEach(families) { row in
                 if case .family(let name, let models) = row {
@@ -438,6 +409,18 @@ public struct ModelsCatalogView: View {
                 ollamaDetails = listing
             }
         }
+    }
+
+    private func modelName(_ name: String, type: String) -> some View {
+        HStack(spacing: 6) {
+            Text(name)
+            Text(type)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: true, vertical: false)
+        }
+        .lineLimit(1)
+        .accessibilityElement(children: .combine)
     }
 
     private func isKVCacheQuantized(_ modelID: String) -> Bool {
