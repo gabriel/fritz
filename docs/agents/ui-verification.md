@@ -115,8 +115,13 @@ the following surfaces, include these behaviors:
   selected page; shared title-free unified toolbar, native traffic lights, a
   persistent sidebar without a toggle, and a rounded detail surface that begins
   below the toolbar in light/dark appearance. General appearance,
-  update channel, and CLI install feedback. In Decision, verify Automatic, setup
-  guidance when empty, local and remote choices, persistence after relaunch, and
+  update channel, and CLI install feedback. In General, expand and collapse Licenses
+  by clicking anywhere in its row, follow a model license link, and scroll to the
+  bottom with both overlay and always-visible scrollbars. The indicator should
+  stay on the detail pane's right edge through the full scroll range. In Memory,
+  check the table and its toolbar with no selection and with a saved memory selected.
+  Add, edit by double-clicking, and delete a synthetic memory. In Decision, verify
+  Automatic, setup guidance when empty, local and remote choices, persistence after relaunch, and
   feedback when a selected model is removed. In Local Models, start an installed
   decision model while a local chat model is running. Verify both statuses, reject
   a second decision start, and verify that Stop and Quit release the decision worker.

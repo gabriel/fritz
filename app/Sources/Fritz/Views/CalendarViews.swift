@@ -5,7 +5,7 @@ struct CalendarSettingsView: View {
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
-        Form {
+        List {
             Section {
                 if calendar.connected {
                     LabeledContent("Calendar Access", value: calendar.authorized ? "Connected" : "Permission Required")
@@ -30,11 +30,13 @@ struct CalendarSettingsView: View {
                     }
                 }
             }
+        }
+        .fritzSettingsListStyle()
+        .safeAreaInset(edge: .bottom) {
             if let error = calendar.error {
-                Text(error).foregroundStyle(.red).textSelection(.enabled)
+                Text(error).foregroundStyle(.red).textSelection(.enabled).padding()
             }
         }
-        .formStyle(.grouped)
         .task(id: phase) { if phase == .active { await calendar.refresh() } }
     }
 

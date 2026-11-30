@@ -82,8 +82,13 @@ struct FritzSettingsView: View {
                     }
                 }
                 // Bound list-based pages to the window while reserving the bottom inset.
+                .contentMargins(.vertical, 10, for: .scrollIndicators)
                 .frame(height: max(0, geometry.size.height - 8), alignment: .top)
-                .clipShape(RoundedRectangle(cornerRadius: FritzWindowStyle.cornerRadius, style: .continuous))
+                .clipped()
+                .background {
+                    RoundedRectangle(cornerRadius: FritzWindowStyle.cornerRadius, style: .continuous)
+                        .fill(FritzWindowStyle.contentBackground)
+                }
                 .padding(.leading, 4).padding(.trailing, 8).padding(.bottom, 8)
             }
             .navigationSplitViewStyle(.prominentDetail)
@@ -148,7 +153,7 @@ private struct FritzDecisionSettingsView: View {
                     Button("Retry") { refresh = UUID() }
                 }
             } else if let inventory {
-                Form {
+                List {
                     Section {
                         Picker("Decision Model", selection: $settings.decisionModel) {
                             Text("Automatic").tag(AppSettings.automaticDecisionModel)
@@ -178,7 +183,7 @@ private struct FritzDecisionSettingsView: View {
                         }
                     }
                 }
-                .fritzSettingsFormStyle(background: .clear)
+                .fritzSettingsListStyle()
             } else {
                 ProgressView("Loading Decision Models")
             }
@@ -226,31 +231,15 @@ private struct FritzMemorySettingsView: View {
     private var selectedEntry: Entry? { entries?.first { $0.id == selection } }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                settingsTitle("Memory")
-                Spacer()
-                if agent.isRunning, entries == nil, error != nil {
-                    Button("Retry") { Task { await load() } }
-                        .disabled(loading)
-                }
-                Button("Add Memory…") { editing = Entry(text: "") }
-                    .disabled(!canEdit)
-                Button("Edit…") { editing = selectedEntry }
-                    .accessibilityLabel("Edit Selected Memory")
-                    .disabled(!canEdit || selectedEntry == nil)
-                Button(role: .destructive) { deleting = selectedEntry } label: {
-                    Label("Delete Selected Memory", systemImage: "trash").labelStyle(.iconOnly)
-                }
-                .help("Delete Selected Memory")
-                .disabled(!canEdit || selectedEntry == nil)
-            }
-
+        VStack(spacing: 0) {
             Table(entries ?? [], selection: $selection) {
                 TableColumn("Saved Memory") { entry in
                     Text(entry.text).lineLimit(1)
                 }
             }
+            .scrollContentBackground(.hidden)
+            .scrollIndicators(.never, axes: .horizontal)
+            .alternatingRowBackgrounds(entries?.isEmpty == false ? .automatic : .disabled)
             .accessibilityLabel("Saved Memories")
             .disabled(!canEdit)
             .contextMenu(forSelectionType: UUID.self) { ids in
@@ -262,11 +251,41 @@ private struct FritzMemorySettingsView: View {
                 if let id = ids.first { editing = entries?.first { $0.id == id } }
             }
 
+            if !agent.isRunning {
+                Text(agent.startupError ?? "Memory is unavailable while the Fritz agent is stopped.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .padding(12)
+            } else if loading {
+                ProgressView().controlSize(.small).accessibilityLabel("Loading Memory").padding(12)
+            } else if let error {
+                Text(error).foregroundStyle(.orange).textSelection(.enabled).padding(12)
+            }
             Text("Fritz shares saved memories with the model selected for each chat, including remote providers.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
         }
-        .padding()
+        .toolbar {
+            ToolbarItemGroup(placement: .primaryAction) {
+                if agent.isRunning, entries == nil, error != nil {
+                    Button("Retry Loading Memory", systemImage: "arrow.clockwise") { Task { await load() } }
+                        .help("Retry Loading Memory")
+                        .disabled(loading)
+                }
+                Button("Add Memory…", systemImage: "plus") { editing = Entry(text: "") }
+                    .help("Add Memory…")
+                    .disabled(!canEdit)
+                Button("Edit Selected Memory…", systemImage: "pencil") { editing = selectedEntry }
+                    .help("Edit Selected Memory…")
+                    .disabled(!canEdit || selectedEntry == nil)
+                Button("Delete Selected Memory…", systemImage: "trash") { deleting = selectedEntry }
+                    .help("Delete Selected Memory…")
+                    .disabled(!canEdit || selectedEntry == nil)
+            }
+        }
         .task(id: agent.isRunning) {
             if agent.isRunning { await load() }
             else { entries = nil }
@@ -291,16 +310,6 @@ private struct FritzMemorySettingsView: View {
                 Task { await delete(entry.id) }
             }
             Button("Cancel", role: .cancel) {}
-        }
-        .safeAreaInset(edge: .bottom) {
-            if !agent.isRunning {
-                Text(agent.startupError ?? "Memory is unavailable while the Fritz agent is stopped.")
-                    .foregroundStyle(.secondary).padding()
-            } else if loading {
-                ProgressView().controlSize(.small).accessibilityLabel("Loading memory").padding()
-            } else if let error {
-                Text(error).foregroundStyle(.orange).textSelection(.enabled).padding()
-            }
         }
     }
 
@@ -336,7 +345,7 @@ private struct FritzHarnessSettingsView: View {
     @State private var editingInstructions = false
 
     var body: some View {
-        Form {
+        List {
             Section {
                 LabeledContent("Default Chat Instructions") {
                     Button("Edit…") { editingInstructions = true }
@@ -362,7 +371,7 @@ private struct FritzHarnessSettingsView: View {
                 Text("Compaction uses the selected model to summarize older messages. Remote models can incur an additional request charge. Your full transcript stays in Fritz.")
             }
         }
-        .fritzSettingsFormStyle(background: .clear)
+        .fritzSettingsListStyle()
         .sheet(isPresented: $editingInstructions) {
             ChatInstructionsSheet(title: "Default Chat Instructions", instructions: settings.defaultInstructions,
                                   resetValue: AppSettings.builtInInstructions, footer: "New chats start with these instructions.") {
@@ -391,10 +400,11 @@ private struct FritzGeneralSettingsView: View {
     @Bindable var settings: AppSettings
     let modelStorage: ModelStorage
     @State private var installResult: CommandLineInstaller.InstallResult?
+    @State private var showsLicenses = false
 
     var body: some View {
         ScrollViewReader { proxy in
-            Form {
+            List {
                 Section {
                     LabeledContent("Appearance") {
                         Picker("Appearance", selection: $settings.appearance) {
@@ -434,23 +444,23 @@ private struct FritzGeneralSettingsView: View {
                         .id("model-storage")
                 }
                 Section {
-                    DisclosureGroup("Licenses") {
-                        VStack(alignment: .leading, spacing: 4) {
-                            DisclosureGroup("Local Model Licenses") {
-                                VStack(alignment: .leading, spacing: 0) {
-                                    ForEach(NativeModelDescriptor.catalog + NativeModelDescriptor.decisionCatalog) { model in
-                                        licenseLink(model.name, destination: model.licenseURL)
-                                    }
-                                }
-                                .padding(.leading, 12)
-                            }
-                            licenseLink("Ollama Model Library", destination: URL(string: "https://ollama.com/library")!)
+                    Button {
+                        withAnimation { showsLicenses.toggle() }
+                    } label: {
+                        licenseRow("Licenses", symbol: showsLicenses ? "chevron.down" : "chevron.right")
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityValue(showsLicenses ? "Expanded" : "Collapsed")
+
+                    if showsLicenses {
+                        ForEach(NativeModelDescriptor.catalog + NativeModelDescriptor.decisionCatalog) { model in
+                            licenseLink(model.name, destination: model.licenseURL)
                         }
-                        .padding(.leading, 12)
+                        licenseLink("Ollama Model Library", destination: URL(string: "https://ollama.com/library")!)
                     }
                 }
             }
-            .fritzSettingsFormStyle(background: .clear)
+            .fritzSettingsListStyle()
             .safeAreaInset(edge: .bottom) {
                 if let error = settings.error { Text(error).foregroundStyle(.orange).textSelection(.enabled).padding() }
             }
@@ -473,19 +483,25 @@ private struct FritzGeneralSettingsView: View {
 
     private func licenseLink(_ title: String, destination: URL) -> some View {
         Link(destination: destination) {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text(title)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "arrow.up.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Color.accentColor)
-                    .accessibilityHidden(true)
-            }
-            .padding(.vertical, 4)
-            .contentShape(Rectangle())
+            licenseRow(title, symbol: "arrow.up.right")
+                .padding(.leading, 12)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+
+    private func licenseRow(_ title: String, symbol: String) -> some View {
+        HStack(spacing: 12) {
+            Text(title)
+                .foregroundStyle(.primary)
+            Spacer(minLength: 0)
+            Image(systemName: symbol)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+        }
+        .padding(.vertical, 8)
+        .contentShape(Rectangle())
     }
 }
 
@@ -509,12 +525,12 @@ private struct FritzToolsSettingsView: View {
     var body: some View {
         Group {
             if let catalog {
-                Form {
+                List {
                     toolSection("Decision", tools: catalog.decision, availability: "Available to tool-capable chat models when a decision model is installed or configured.")
                     toolSection("Project", tools: catalog.project, availability: "Available in chats with an attached project folder.")
                     toolSection("Browser", tools: catalog.browser, availability: "Available when the sent message references an open tab with @.")
                 }
-                .fritzSettingsFormStyle(background: .clear)
+                .fritzSettingsListStyle()
             } else if let error {
                 ContentUnavailableView("Tools Unavailable", systemImage: "wrench.and.screwdriver",
                                        description: Text(error))
@@ -557,7 +573,7 @@ private struct FritzServiceSettingsView: View {
     let localModels: LocalModelRuntimeStore
 
     var body: some View {
-        Form {
+        List {
             Section {
                 LabeledContent("Status") {
                     Label(agent.isRunning ? "Connected" : "Stopped",
@@ -608,7 +624,7 @@ private struct FritzServiceSettingsView: View {
                 if let error = localModels.service.error { Text(error).foregroundStyle(.orange).textSelection(.enabled) }
             }
         }
-        .fritzSettingsFormStyle(background: .clear)
+        .fritzSettingsListStyle()
     }
 }
 
@@ -628,7 +644,7 @@ private struct FritzArchivedChatsView: View {
                 if isLoading { ProgressView() }
                 else if loadError == nil { ContentUnavailableView("No Archived Chats", systemImage: "archivebox") }
             } else {
-                Form {
+                List {
                     Section {
                         ForEach(chats) { chat in
                             HStack {
@@ -665,7 +681,7 @@ private struct FritzArchivedChatsView: View {
                         }
                     }
                 }
-                .fritzSettingsFormStyle(background: .clear)
+                .fritzSettingsListStyle()
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -711,7 +727,6 @@ private func settingsTitle(_ title: String) -> some View {
         .font(.headline)
         .foregroundStyle(.primary)
         .accessibilityAddTraits(.isHeader)
-        .listRowBackground(Color.clear)
 }
 
 private extension CommandLineInstaller.InstallResult {

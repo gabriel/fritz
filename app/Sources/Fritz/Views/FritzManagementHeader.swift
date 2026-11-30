@@ -43,12 +43,11 @@ extension FritzManagementHeader where Actions == EmptyView {
     }
 }
 
-// Apply at the Form itself so standalone settings and embedded pages agree.
 extension View {
-    func fritzSettingsFormStyle(background: Color = FritzWindowStyle.contentBackground) -> some View {
-        formStyle(.grouped)
-            .contentMargins(.vertical, 0, for: .scrollContent)
+    func fritzSettingsListStyle() -> some View {
+        listStyle(.plain)
             .scrollContentBackground(.hidden)
-            .background(background)
+            .contentMargins(.vertical, 8, for: .scrollContent)
+            .buttonStyle(.bordered)
     }
 }
