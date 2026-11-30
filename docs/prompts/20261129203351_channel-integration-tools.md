@@ -13,3 +13,6 @@ Monitor the ready Fritz channel integrations PR from the current branch using
 GPT-6 Luna. Diagnose failed checks, fix regressions caused by this PR, then
 commit, push and continue monitoring the exact updated head. Coordinate edits
 with the parent. Report the final check statuses and unrelated blockers.
+
+Continue monitoring after the parent separates the inbound channel turn into
+its own Rust module and updates Calendar settings copy.

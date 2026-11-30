@@ -4,7 +4,7 @@ Fritz should help one person keep track of their life, understand their informat
 
 ## Where Fritz is today
 
-Fritz has persistent conversations, provider and model selection, local model downloads, streaming responses, cancellation, and an app-wide resident local chat model. Each turn receives its own conversation and project context. Conversations can be grouped under folders. A folder currently gives capable models direct file and local process access. Settings → Memory lets people manage facts and preferences shared across app chats. On Mac, Fritz can open event source links from earlier replies using access to selected calendars. Mail, contacts, notes, reminders, and proactive routines remain future product work. Those are product work, not features to imply in onboarding or documentation today.
+Fritz has persistent conversations, provider and model selection, local model downloads, streaming responses, cancellation, and an app-wide resident local chat model. Each turn receives its own conversation and project context. Conversations can be grouped under folders. A folder currently gives capable models direct file and local process access. Settings → Memory lets people manage facts and preferences shared across app chats. On Mac, desktop chat can read selected calendars and look up contacts, reminders, and Apple Mail when enabled. Creating reminders, opening Mail drafts, and sending an outbound WhatsApp or Telegram message require approval in chat. Notes and proactive routines remain future product work. Those are product work, not features to imply in onboarding or documentation today.
 
 ## Product principles
 

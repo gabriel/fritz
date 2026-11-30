@@ -17,7 +17,7 @@ struct CalendarSettingsView: View {
             } header: {
                 Text("Calendar")
             } footer: {
-                Text("Calendar access lets you open event source links from earlier replies.")
+                Text("Fritz reads events from the calendars you select when you ask about your schedule in desktop chat.")
             }
             if calendar.connected, calendar.authorized, !calendar.calendars.isEmpty {
                 Section("Allowed Calendars") {

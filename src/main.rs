@@ -1,3 +1,5 @@
+#[cfg(target_os = "macos")]
+mod channel_chat;
 #[path = "entrypoints/chat.rs"]
 mod chat_entrypoint;
 #[path = "entrypoints/decision.rs"]
@@ -159,7 +161,7 @@ async fn dispatch(
     #[cfg(target_os = "macos")]
     match request.method.as_str() {
         "whatsapp.request" => return whatsapp::request(params.clone()).await,
-        "channel.chat" => return whatsapp::chat(params, sessions).await,
+        "channel.chat" => return channel_chat::chat(params, sessions).await,
         _ => {}
     }
     let _storage_read = if matches!(

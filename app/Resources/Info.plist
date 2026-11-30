@@ -25,7 +25,7 @@
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Fritz searches Apple Mail when you enable Mail and ask about your inbox.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>Fritz reads events from the calendars you select to answer messages for which you enable Calendar. Fritz does not modify events.</string>
+	<string>Fritz reads events from the calendars you select when you ask about your schedule.</string>
 	<key>NSContactsUsageDescription</key>
 	<string>Fritz looks up contact names and email addresses when you enable Contacts.</string>
 	<key>NSHighResolutionCapable</key>

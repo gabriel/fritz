@@ -64,7 +64,7 @@ targets:
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         NSHighResolutionCapable: true
-        NSCalendarsFullAccessUsageDescription: Fritz reads events from the calendars you select to answer messages for which you enable Calendar. Fritz does not modify events.
+        NSCalendarsFullAccessUsageDescription: Fritz reads events from the calendars you select when you ask about your schedule.
         NSContactsUsageDescription: Fritz looks up contact names and email addresses when you enable Contacts.
         NSRemindersFullAccessUsageDescription: Fritz reads your reminders when you enable Reminders and creates reminders after you approve them.
         NSAppleEventsUsageDescription: Fritz searches Apple Mail when you enable Mail and ask about your inbox.
