@@ -15,7 +15,6 @@ struct ChatView: View {
     let browserTabs: BrowserTabs
     let calendar: CalendarAccess
     let openPastChat: (UUID) -> Void
-    @State private var calendarScope: CalendarAccess.Scope?
     @State private var calendarLink: CalendarLink?
 
     private struct CalendarLink: Identifiable { let id: UUID }
@@ -175,15 +174,9 @@ struct ChatView: View {
             send: {
                 guard !isPreparingModel, store.canSend else { return }
                 if let model = store.selectedModel { providers.record(model) }
-                store.send(resolveMentions: browserTabs.chatScope,
-                           calendar: calendarScope != nil && calendarScope == calendar.scope() ? calendar : nil)
-                calendarScope = nil
+                store.send(resolveMentions: browserTabs.chatScope)
             },
-            stop: store.stopByUser,
-            useCalendar: calendar.canRead ? Binding(
-                get: { calendarScope != nil && calendarScope == calendar.scope() },
-                set: { calendarScope = $0 ? calendar.scope() : nil }
-            ) : nil
+            stop: store.stopByUser
         )
     }
 
