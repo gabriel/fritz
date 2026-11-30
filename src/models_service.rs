@@ -254,6 +254,16 @@ impl ModelsService {
         emit: impl Fn(Value) + Sync,
     ) -> Result<Option<Value>> {
         let result: Result<Value> = match method {
+            "ollamaModels.install" => {
+                let model = params["modelId"]
+                    .as_str()
+                    .filter(|model| !model.is_empty())
+                    .context("Choose an Ollama model.")?;
+                let endpoint =
+                    format!("{}/api/pull", ProviderKind::Ollama.default_url()).parse()?;
+                fritz_provider::pull_ollama_model(endpoint, model, &emit).await?;
+                Ok(json!({"modelId": model, "installed": true}))
+            }
             "localModels.huggingFaceLookup" => {
                 local::models::hugging_face::lookup(
                     params["repository"]

@@ -192,6 +192,11 @@ public struct ModelsCatalogView: View {
         return localRows.first { $0.id == selection && isFamilyExpanded($0.family) }?.model
     }
 
+    private var selectedOllamaListing: OllamaModelListing? {
+        guard let selection else { return nil }
+        return ollamaRows.first { $0.id == selection && isFamilyExpanded($0.family) }?.ollamaListing
+    }
+
     private func isFamilyExpanded(_ family: String) -> Bool {
         query.isEmpty ? expandedLocalFamilies.contains(family) : !collapsedSearchFamilies.contains(family)
     }
@@ -513,13 +518,18 @@ public struct ModelsCatalogView: View {
                     }
                     .help("Import from Hugging Face…")
                 }
-                Button(location == .local ? "Set Up Model…" : "Set Up Provider…", systemImage: "pencil") {
+                let listing = location == .local ? selectedOllamaListing : nil
+                let setupTitle = if listing != nil { "Model Details…" }
+                    else if location == .local { "Set Up Model…" }
+                    else { "Set Up Provider…" }
+                Button(setupTitle, systemImage: listing == nil ? "pencil" : "info.circle") {
                     if location == .local {
-                        if let selected { presentSetup(for: selected) }
+                        if let listing { ollamaDetails = listing }
+                        else if let selected { presentSetup(for: selected) }
                     } else { providerSetup = selectedProvider }
                 }
-                .disabled(location == .local ? selected == nil : selectedProvider == nil)
-                .help(location == .local ? "Set Up Model…" : "Set Up Provider…")
+                .disabled(location == .local ? selected == nil && listing == nil : selectedProvider == nil)
+                .help(setupTitle)
                 if location == .remote {
                     Menu {
                         Button("Import…") { showsImport = true }
@@ -546,7 +556,7 @@ public struct ModelsCatalogView: View {
             if location == .local { inventoryRevision += 1 }
         }
         .sheet(item: $ollamaDetails) { listing in
-            OllamaListingDetails(listing: listing) { ollamaDetails = nil }
+            OllamaListingDetails(listing: listing, store: store) { ollamaDetails = nil }
         }
         .sheet(item: $providerSetup) { row in
             ModelsProviderEditor(store: store, localModels: runtime, existing: row.connection,
@@ -667,7 +677,14 @@ public struct ModelsCatalogView: View {
 
 private struct OllamaListingDetails: View {
     let listing: OllamaModelListing
+    let store: ModelsStore
     let close: () -> Void
+    @State private var requestID: String?
+    @State private var status: String?
+    @State private var progress: Double?
+    @State private var error: String?
+    @State private var installed = false
+    @State private var cancelling = false
 
     var body: some View {
         FritzDialog(listing.name, separatesActions: true) {
@@ -691,18 +708,82 @@ private struct OllamaListingDetails: View {
                     detail("KV cache", listing.libraryCacheDetails)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                if requestID != nil, !installed {
+                    ProgressView(value: progress)
+                        .progressViewStyle(.linear)
+                        .accessibilityLabel("Ollama download progress")
+                }
+                if let status { Text(status).foregroundStyle(.secondary) }
+                if let error { Text(error).foregroundStyle(.red) }
             }
             .textSelection(.enabled)
             .padding(.horizontal, 24)
         } actions: {
             Link("Open on Ollama", destination: listing.url)
                 .buttonStyle(FritzButtonStyle())
-            Button("Close", action: close)
+            if let requestID, !installed {
+                Button("Cancel Download") {
+                    cancelling = true
+                    status = "Cancelling…"
+                    store.agent.cancel(requestID, waitForCompletion: true)
+                }
+                .disabled(cancelling)
                 .keyboardShortcut(.cancelAction)
+            } else {
+                Button("Close", action: close)
+                    .keyboardShortcut(.cancelAction)
+                Button("Install in Ollama") {
+                    error = nil
+                    progress = nil
+                    status = "Connecting to Ollama on this Mac…"
+                    requestID = UUID().uuidString
+                }
+                .buttonStyle(FritzButtonStyle(.primary))
+                .disabled(installed)
+            }
         }
         .padding(.top, 12)
         .frame(width: 500)
         .fritzFittedSheet()
+        .task(id: requestID) {
+            if let requestID { await install(requestID) }
+        }
+    }
+
+    private func install(_ id: String) async {
+        let agent = store.agent
+        let model = "\(listing.id):\(listing.referenceVariant?.tag ?? "latest")"
+        defer {
+            requestID = nil
+            cancelling = false
+        }
+        do {
+            if cancelling { throw CancellationError() }
+            try await withTaskCancellationHandler {
+                try Task.checkCancellation()
+                for try await data in agent.stream(method: "ollamaModels.install", params: ["modelId": model], id: id) {
+                    try Task.checkCancellation()
+                    let event = try JSONDecoder().decode(AgentEvent.self, from: data)
+                    if event.type == "result" { return }
+                    if event.type == "progress", !cancelling {
+                        status = event.message
+                        progress = event.progress
+                    }
+                }
+                try Task.checkCancellation()
+                throw AgentFailure(message: "Ollama did not confirm the installation. Try again.")
+            } onCancel: {
+                Task { @MainActor in agent.cancel(id) }
+            }
+            installed = true
+            status = "Installed in Ollama."
+        } catch is CancellationError {
+            status = "Download cancelled."
+        } catch {
+            status = nil
+            self.error = error.localizedDescription
+        }
+        if installed { await store.refresh() }
     }
 
     private func detail(_ label: String, _ value: String) -> some View {
