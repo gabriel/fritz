@@ -44,6 +44,18 @@ struct OpenUIComponentView: View {
                     .accessibilityLabel(Text(points[index].label))
                     .accessibilityValue(Text(points[index].value.formatted()))
                 }
+                .chartXAxis {
+                    AxisMarks(preset: .aligned, position: .bottom) {
+                        AxisGridLine()
+                        AxisTick()
+                        AxisValueLabel()
+                    }
+                }
+                .chartYAxis {
+                    AxisMarks(preset: .aligned, position: .leading) {
+                        AxisValueLabel()
+                    }
+                }
                 .frame(height: max(100, CGFloat(points.count) * 23 + 28))
             } label: {
                 Text(title)
