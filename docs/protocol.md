@@ -337,8 +337,8 @@ without truncating state. Confidence formulas remain engine-specific; see the
 including objects. All decision requests have a 120-second harness deadline;
 closing stdin or sending SIGTERM/SIGINT cancels native loading/inference too.
 
-The app can set `recallPastChats: true` to advertise `search_past_chats` for
-one message. The private `host_tool_call` asks the app to search other active
+The chat protocol accepts `recallPastChats: true` to advertise
+`search_past_chats` for one message. The macOS composer leaves it unset. The private `host_tool_call` asks the app to search other active
 chats in the current project. The app supplies the initiating thread ID and
 query to `memory.recallPastChats` as `{threadId,query}`. The agent reads a
 scoped snapshot from the transcript database and uses FritzClaw's FTS5 search
@@ -350,9 +350,9 @@ search exchanges from later model requests.
 
 ### Calendar
 
-The macOS app sets `includeCalendar: true` for a message that opted in with an
-active Calendar scope. The chat harness offers `read_calendar_events` for that
-turn. The app checks the current EventKit permission and the selected calendar
+The chat protocol accepts `includeCalendar: true` to advertise
+`read_calendar_events` for one turn. The macOS composer leaves it unset. For
+Calendar reads, the host checks the current EventKit permission and the selected calendar
 IDs before and after the read. The tool accepts a local `startDate` (inclusive)
 and `endDate` (exclusive), both in `YYYY-MM-DD`, with a 1–7 day span. Each
 message gets at most one successful read, limited to 20 events.
