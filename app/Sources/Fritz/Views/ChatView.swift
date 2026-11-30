@@ -69,7 +69,11 @@ struct ChatView: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            transcript
+            // Mount the scroll view with its restored rows so the initial bottom
+            // anchor positions the Markdown text and its selection views together.
+            if store.isReady || store.error != nil {
+                transcript
+            }
 
             VStack(alignment: .trailing, spacing: 8) {
                 if canCompose {
