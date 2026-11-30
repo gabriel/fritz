@@ -37,8 +37,6 @@ public struct ChatCompletedWorkDisclosure<Activities: View>: View {
                 .help(isExpanded ? "Hide work" : "Show work")
             }
 
-            Divider()
-
             if isExpanded {
                 activities()
             }

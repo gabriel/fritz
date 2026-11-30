@@ -296,7 +296,6 @@ async fn run_with_policy(
         let mut model = NativeModel {
             session,
             emit,
-            turn: 0,
             calls: 0,
             system,
             budget,
@@ -755,7 +754,6 @@ impl Session {
 struct NativeModel<'a, E> {
     session: Session,
     emit: &'a E,
-    turn: usize,
     calls: usize,
     system: &'a str,
     budget: Option<context::Budget>,
@@ -895,6 +893,7 @@ impl<E: Fn(Value) + Sync> NativeModel<'_, E> {
         tools: &[ToolDefinition],
         definitions: &str,
     ) -> (Result<Turn>, bool) {
+        (self.emit)(json!({"type":"model_wait"}));
         self.publish_context_usage(definitions, None);
         let usage = Mutex::new(serde_json::Map::new());
         let emitted_delta = std::sync::atomic::AtomicBool::new(false);
@@ -936,7 +935,6 @@ impl<E: Fn(Value) + Sync> Model for NativeModel<'_, E> {
     }
 
     async fn turn(&mut self, tools: &[ToolDefinition]) -> Result<Turn> {
-        self.turn += 1;
         let definitions = if tools.is_empty() {
             String::new()
         } else {
@@ -948,9 +946,6 @@ impl<E: Fn(Value) + Sync> Model for NativeModel<'_, E> {
             self.session.compact_conversation()?;
         }
         self.check_input_budget(&definitions)?;
-        let thinking =
-            json!({"type":"activity","message":format!("Thinking · step {}", self.turn)});
-        (self.emit)(thinking.clone());
         let (result, emitted_delta) = self.run_turn(tools, &definitions).await;
         if !emitted_delta
             && result
@@ -959,7 +954,6 @@ impl<E: Fn(Value) + Sync> Model for NativeModel<'_, E> {
             && self.compact(&definitions, true).await?
         {
             self.check_input_budget(&definitions)?;
-            (self.emit)(thinking);
             return self.run_turn(tools, &definitions).await.0;
         }
         result

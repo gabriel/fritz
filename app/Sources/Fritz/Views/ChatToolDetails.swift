@@ -54,6 +54,29 @@ extension ChatActivityStatus {
 }
 
 extension ChatToolActivity {
+    var progressTitle: String {
+        let title = summary.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        if !title.isEmpty, title != name { return title }
+        return name.replacingOccurrences(of: "_", with: " ").capitalized
+    }
+
+    var systemImage: String {
+        switch name {
+        case "list_files": "folder"
+        case "read_file": "doc.text"
+        case "create_file": "doc.badge.plus"
+        case "edit_file": "square.and.pencil"
+        case "run_command": "terminal"
+        case "inspect_page": "globe"
+        case "click_element": "cursorarrow"
+        case "fill_field": "keyboard"
+        case "search_past_chats": "magnifyingglass"
+        case "read_calendar_events": "calendar"
+        case "evaluate_decision": "checkmark.diamond"
+        default: "wrench"
+        }
+    }
+
     func status(isActive: Bool) -> ChatActivityStatus {
         if let success { return success ? .completed : .failed }
         return isActive ? .running : .interrupted

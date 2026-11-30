@@ -76,10 +76,10 @@ final class SharedControlSnapshots: XCTestCase {
                 EmptyView()
             }
             ChatActivityRow(activities: [
-                .init(id: "1", title: "Read notes", detail: "notes.txt", status: .completed),
-                .init(id: "2", title: "Compare dates", status: .running),
+                .init(id: "1", title: "Read notes.txt", status: .completed, systemImage: "doc.text"),
+                .init(id: "2", title: "Compare dates", status: .running, systemImage: "calendar"),
                 .init(id: "3", title: "Check attachment", status: .failed),
-                .init(id: "4", title: "Save summary", status: .interrupted)
+                .init(id: "4", title: "Save summary", status: .interrupted, systemImage: "square.and.pencil")
             ], showsHeading: false) { _ in EmptyView() }
             ChatErrorMessage(content: "The provider is unavailable. Try again.")
             ChatStatusMessage(content: "Response interrupted")

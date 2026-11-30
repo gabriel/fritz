@@ -5,34 +5,33 @@ import SwiftUI
 struct ChatMessageRow: View {
     let message: ChatMessage
     let isActive: Bool
-    let activity: String?
+    let activity: ChatTurnActivity?
     let activeTools: [ChatToolActivity]
     let repository: ProjectRepository
     let openBody: () -> Void
 
     var body: some View {
-        let showsStopOnly = !isActive && message.wasStoppedByUser
+        let wasStopped = !isActive && message.wasStoppedByUser
         VStack(alignment: .leading, spacing: ChatVisualStyle.transcriptSpacing) {
             if message.role == "user" {
                 ChatUserMessage(content: message.content)
-            } else if showsStopOnly {
-                Text(message.workSummary)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
             } else {
                 if isActive {
-                    ChatActivityRow(activities: activeTools, activity: activity, entryID: message.id, repository: repository)
-                } else if message.elapsedTime != nil || message.toolCount > 0 {
+                    if let activity { ChatTurnStatus(activity: activity) }
+                    if !activeTools.isEmpty {
+                        ChatActivityRow(activities: activeTools, entryID: message.id, repository: repository)
+                    }
+                } else if wasStopped || message.elapsedTime != nil || message.toolCount > 0 {
                     ChatCompletedWorkDisclosure(message: message, repository: repository)
                 }
-                if !message.content.isEmpty {
+                if !wasStopped && !message.content.isEmpty {
                     ChatAssistantMessage(content: message.content, usage: isActive ? nil : message.usageSummary)
                 }
-                if !message.isComplete && !isActive && message.elapsedTime == nil {
+                if !wasStopped && !message.isComplete && !isActive && message.elapsedTime == nil {
                     ChatStatusMessage(content: "Response interrupted")
                 }
             }
-            if message.hasMoreBody && !showsStopOnly {
+            if message.hasMoreBody && !wasStopped {
                 Button("Read Full Message", action: openBody)
                     .buttonStyle(.link)
             }
@@ -41,52 +40,55 @@ struct ChatMessageRow: View {
     }
 }
 
+struct ChatTurnStatus: View {
+    let activity: ChatTurnActivity
+
+    var body: some View {
+        switch activity {
+        case .status(let label):
+            ChatActivityIndicator(label: label)
+        case .waiting(let start):
+            TimelineView(.periodic(from: .now, by: 1)) { _ in
+                let minutes = start.duration(to: .now).components.seconds / 60
+                ChatActivityIndicator(label: minutes > 0 ? "Thinking \(minutes)m…" : nil)
+            }
+        }
+    }
+}
+
 struct ChatActivityRow: View {
     let activities: [ChatToolActivity]
     let maximumActivityCount: Int?
-    let showsHeading: Bool
     let isActive: Bool
-    let activity: String?
     let entryID: UUID
     let repository: ProjectRepository
 
     init(
         activities: [ChatToolActivity],
         maximumActivityCount: Int? = 6,
-        showsHeading: Bool = true,
         isActive: Bool = true,
-        activity: String? = nil,
         entryID: UUID,
         repository: ProjectRepository
     ) {
         self.activities = activities
         self.maximumActivityCount = maximumActivityCount
-        self.showsHeading = showsHeading
         self.isActive = isActive
-        self.activity = activity
         self.entryID = entryID
         self.repository = repository
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            FritzUI.ChatActivityRow(
-                activities: activities.map {
-                    FritzUI.ChatActivity(id: $0.id,
-                        title: $0.name.replacingOccurrences(of: "_", with: " ").capitalized,
-                        detail: $0.summary,
-                        status: $0.status(isActive: isActive).presentation,
-                        hasDetails: true)
-                }, maximumActivityCount: maximumActivityCount, showsHeading: showsHeading,
-                headingDetail: activity.flatMap { detail in
-                    activities.contains(where: { $0.summary == detail }) ? nil : detail
-                }
-            ) { item in
-                if let tool = activities.first(where: { $0.id == item.id }) {
-                    ChatStoredToolDetails(activity: tool, isActive: isActive, entryID: entryID, repository: repository)
-                }
+        FritzUI.ChatActivityRow(
+            activities: activities.map {
+                FritzUI.ChatActivity(id: $0.id,
+                    title: $0.progressTitle,
+                    status: $0.status(isActive: isActive).presentation,
+                    hasDetails: true, systemImage: $0.systemImage)
+            }, maximumActivityCount: maximumActivityCount, showsHeading: false
+        ) { item in
+            if let tool = activities.first(where: { $0.id == item.id }) {
+                ChatStoredToolDetails(activity: tool, isActive: isActive, entryID: entryID, repository: repository)
             }
-
         }
     }
 }

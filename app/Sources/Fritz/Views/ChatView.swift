@@ -181,57 +181,8 @@ struct ChatView: View {
     }
 
     private var transcript: some View {
-        ScrollView {
-            // ChatStore bounds this window. Measure Markdown rows so paging can
-            // restore the reading position using their actual heights.
-            VStack(alignment: .leading, spacing: ChatVisualStyle.transcriptSpacing) {
-                if store.hasOlder {
-                    Button("Load Older Messages") { loadHistory(older: true) }
-                        .disabled(store.isPaging)
-                }
-                ForEach(store.messages) { message in
-                    let isActive = store.activeEntryID == message.id
-                    let isEdge = message.id == store.messages.first?.id || message.id == store.messages.last?.id
-                    ChatMessageRow(
-                        message: message,
-                        isActive: isActive,
-                        activity: isActive ? store.activity : nil,
-                        activeTools: isActive ? store.activeTools : [],
-                        repository: store.repository,
-                        openBody: { bodyEntry = message }
-                    )
-                    .modifier(ChatHeaderBlur(isEnabled: !reduceTransparency, headerFrame: headerFrame))
-                    .onGeometryChange(for: CGRect?.self) { proxy in
-                        isEdge ? proxy.frame(in: .scrollView) : nil
-                    } action: { frame in
-                        rowFrames[message.id] = frame
-                    }
-                    .onDisappear { rowFrames.removeValue(forKey: message.id) }
-                }
-                if store.hasNewer {
-                    Button("Load Newer Messages") { loadHistory(older: false) }
-                        .disabled(store.isPaging)
-                }
-                if let error = store.error ?? store.agent.startupError {
-                    VStack(alignment: .leading, spacing: 8) {
-                        ChatErrorMessage(content: error)
-                        if !store.agent.isRunning {
-                            Button("Restart") { store.agent.restart(); Task { await providers.refresh() } }
-                        } else {
-                            Button("Dismiss") { store.error = nil }
-                        }
-                    }
-                    .modifier(ChatHeaderBlur(isEnabled: !reduceTransparency, headerFrame: headerFrame))
-                }
-                Color.clear
-                    .frame(height: max(1, composerHeight + 8))
-            }
-            .scrollTargetLayout()
-            .frame(maxWidth: ChatVisualStyle.contentMaxWidth)
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, ChatVisualStyle.horizontalPadding)
-            .padding(.trailing, contentTrailingInset)
-            .padding(.top, 28)
+        let scroller = ScrollView {
+            transcriptContent
         }
         // AppKit draws the scrollbar thumb 3 points inside its trailing edge.
         .contentMargins(.trailing, -3, for: .scrollIndicators)
@@ -241,10 +192,11 @@ struct ChatView: View {
         .scrollClipDisabled(extendsTranscriptBehindToolbar)
         .defaultScrollAnchor(scrollState.followsLatest ? .bottom : nil, for: .sizeChanges)
         .scrollPosition($scrollPosition)
-        .onChange(of: store.messages.last?.content) { _, _ in scrollToLatestIfFollowing() }
-        .onChange(of: store.messages.last?.id) { _, _ in scrollToLatestIfFollowing() }
-        .onChange(of: store.windowRevision) { _, _ in scrollToLatestIfFollowing() }
-        .onChange(of: historyAnchor) { _, anchor in
+        let messageObserved = scroller
+            .onChange(of: store.messages.last?.content) { _, _ in scrollToLatestIfFollowing() }
+            .onChange(of: store.messages.last?.id) { _, _ in scrollToLatestIfFollowing() }
+            .onChange(of: store.windowRevision) { _, _ in scrollToLatestIfFollowing() }
+        let historyObserved = messageObserved.onChange(of: historyAnchor) { _, anchor in
             guard let anchor else { return }
             // The updated scroll targets are registered after this view update.
             DispatchQueue.main.async {
@@ -253,54 +205,111 @@ struct ChatView: View {
                 historyAnchor = nil
             }
         }
-        .onChange(of: store.activity) { _, _ in scrollToLatestIfFollowing() }
-        .onChange(of: store.error) { _, _ in scrollToLatestIfFollowing() }
-        .onChange(of: store.agent.startupError) { _, _ in scrollToLatestIfFollowing() }
-        .onChange(of: composerHeight) { _, _ in scrollToLatestIfFollowing() }
-        .onChange(of: store.isResponding) { _, responding in
+        let activityObserved = historyObserved
+            .onChange(of: store.activity) { _, _ in scrollToLatestIfFollowing() }
+            .onChange(of: store.activeTools.last?.id) { _, _ in scrollToLatestIfFollowing() }
+            .onChange(of: store.error) { _, _ in scrollToLatestIfFollowing() }
+            .onChange(of: store.agent.startupError) { _, _ in scrollToLatestIfFollowing() }
+            .onChange(of: composerHeight) { _, _ in scrollToLatestIfFollowing() }
+        let responseObserved = activityObserved.onChange(of: store.isResponding) { _, responding in
             if responding { scrollState = ChatScrollState() }
             scrollToLatestIfFollowing()
         }
-        .onScrollPhaseChange { _, phase in
+        let phaseObserved = responseObserved.onScrollPhaseChange { _, phase in
             isScrollingTranscript = phase == .interacting || phase == .decelerating
         }
-        .onScrollGeometryChange(for: ChatScrollState.Geometry.self) { geometry in
+        let geometryObserved = phaseObserved.onScrollGeometryChange(for: ChatScrollState.Geometry.self) { geometry in
             ChatScrollState.Geometry(
                 contentHeight: geometry.contentSize.height,
                 viewportHeight: geometry.containerSize.height,
                 visibleBottom: geometry.visibleRect.maxY
             )
         } action: { old, new in
-            viewportHeight = new.viewportHeight
-            if !store.hasNewer { scrollState.update(to: new, isUserScrolling: isScrollingTranscript) }
-            if isScrollingTranscript && new.visibleBottom < new.viewportHeight + 96 && store.hasOlder {
-                loadHistory(older: true)
-            }
-            if old.contentHeight != new.contentHeight || old.viewportHeight != new.viewportHeight {
-                scrollToLatestIfFollowing()
-            }
+            handleTranscriptGeometryChange(old: old, new: new)
         }
-        .overlay(alignment: .bottom) {
-            if !scrollState.followsLatest {
-                Button {
-                    historyAnchor = nil
-                    Task {
-                        await store.latest()
-                        scrollState = ChatScrollState()
-                        scrollPosition.scrollTo(edge: .bottom)
-                    }
-                } label: {
-                    Label("Jump", systemImage: "arrow.down")
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .foregroundStyle(.primary)
-                        .contentShape(Capsule())
+        return geometryObserved.overlay(alignment: .bottom) { jumpToLatestButton }
+    }
+
+    @ViewBuilder
+    private var jumpToLatestButton: some View {
+        if !scrollState.followsLatest {
+            Button {
+                historyAnchor = nil
+                Task {
+                    await store.latest()
+                    scrollState = ChatScrollState()
+                    scrollPosition.scrollTo(edge: .bottom)
                 }
-                .buttonStyle(FritzButtonStyle(.floating))
-                .padding(.trailing, contentTrailingInset)
-                .padding(.bottom, composerHeight + 24)
+            } label: {
+                Label("Jump", systemImage: "arrow.down")
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .foregroundStyle(.primary)
+                    .contentShape(Capsule())
             }
+            .buttonStyle(FritzButtonStyle(.floating))
+            .padding(.trailing, contentTrailingInset)
+            .padding(.bottom, composerHeight + 24)
         }
+    }
+
+    private var transcriptContent: some View {
+        // ChatStore bounds this window. Measure Markdown rows so paging can
+        // restore the reading position using their actual heights.
+        let firstMessageID = store.messages.first?.id
+        let lastMessageID = store.messages.last?.id
+        return VStack(alignment: .leading, spacing: ChatVisualStyle.transcriptSpacing) {
+            if store.hasOlder {
+                Button("Load Older Messages") { loadHistory(older: true) }
+                    .disabled(store.isPaging)
+            }
+            ForEach(store.messages) { message in
+                let isActive = store.activeEntryID == message.id
+                let isEdge = message.id == firstMessageID || message.id == lastMessageID
+                ChatMessageRow(
+                    message: message,
+                    isActive: isActive,
+                    activity: isActive ? store.activity : nil,
+                    activeTools: isActive ? store.activeTools : [],
+                    repository: store.repository,
+                    openBody: { bodyEntry = message }
+                )
+                .modifier(ChatHeaderBlur(isEnabled: !reduceTransparency, headerFrame: headerFrame))
+                .onGeometryChange(for: CGRect?.self) { proxy in
+                    isEdge ? proxy.frame(in: .scrollView) : nil
+                } action: { frame in
+                    rowFrames[message.id] = frame
+                }
+                .onDisappear { rowFrames.removeValue(forKey: message.id) }
+            }
+            if store.hasNewer {
+                Button("Load Newer Messages") { loadHistory(older: false) }
+                    .disabled(store.isPaging)
+            }
+            if let activity = store.startupActivity {
+                ChatTurnStatus(activity: activity)
+                    .modifier(ChatHeaderBlur(isEnabled: !reduceTransparency, headerFrame: headerFrame))
+            }
+            if let error = store.error ?? store.agent.startupError {
+                VStack(alignment: .leading, spacing: 8) {
+                    ChatErrorMessage(content: error)
+                    if !store.agent.isRunning {
+                        Button("Restart") { store.agent.restart(); Task { await providers.refresh() } }
+                    } else {
+                        Button("Dismiss") { store.error = nil }
+                    }
+                }
+                .modifier(ChatHeaderBlur(isEnabled: !reduceTransparency, headerFrame: headerFrame))
+            }
+            Color.clear
+                .frame(height: max(1, composerHeight + 8))
+        }
+        .scrollTargetLayout()
+        .frame(maxWidth: ChatVisualStyle.contentMaxWidth)
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, ChatVisualStyle.horizontalPadding)
+        .padding(.trailing, contentTrailingInset)
+        .padding(.top, 28)
     }
 
     private var extendsTranscriptBehindToolbar: Bool {
@@ -311,6 +320,17 @@ struct ChatView: View {
     private func scrollToLatestIfFollowing() {
         guard scrollState.followsLatest, !isScrollingTranscript, !store.hasNewer else { return }
         scrollPosition.scrollTo(edge: .bottom)
+    }
+
+    private func handleTranscriptGeometryChange(old: ChatScrollState.Geometry, new: ChatScrollState.Geometry) {
+        viewportHeight = new.viewportHeight
+        if !store.hasNewer { scrollState.update(to: new, isUserScrolling: isScrollingTranscript) }
+        if isScrollingTranscript && new.visibleBottom < new.viewportHeight + 96 && store.hasOlder {
+            loadHistory(older: true)
+        }
+        if old.contentHeight != new.contentHeight || old.viewportHeight != new.viewportHeight {
+            scrollToLatestIfFollowing()
+        }
     }
 
     private func chooseModel(_ model: ChatModelOption) {

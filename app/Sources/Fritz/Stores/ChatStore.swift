@@ -26,6 +26,11 @@ struct ChatToolActivity: Identifiable, Sendable {
     var success: Bool?
 }
 
+enum ChatTurnActivity: Equatable {
+    case status(String)
+    case waiting(since: ContinuousClock.Instant)
+}
+
 struct ChatPreferences: Codable, Equatable, Sendable {
     var draft = ""
     var mentionDraft: ChatMentionDraft?
@@ -104,7 +109,8 @@ private struct CompactionReceipt: Decodable {
     var effort: ChatReasoningEffort = .medium { didSet { schedulePreferences() } }
     var speed: ChatSpeed = .standard { didSet { schedulePreferences() } }
     var responseTokens: Int?
-    private(set) var activity: String?
+    private(set) var activity: ChatTurnActivity?
+    var startupActivity: ChatTurnActivity? { isStartingTurn ? activity : nil }
     private var lastContextUsage: ChatContextUsage?
     private(set) var activeTools: [ChatToolActivity] = []
     let projectPath: String?
@@ -124,7 +130,7 @@ private struct CompactionReceipt: Decodable {
     private enum StopReason { case user, automatic }
     @ObservationIgnored private var stopReason: StopReason?
     private var stopRequested: Bool { stopReason != nil }
-    @ObservationIgnored private var isStartingTurn = false
+    private var isStartingTurn = false
     @ObservationIgnored private var pendingText = ""
     @ObservationIgnored private var flushTask: Task<Void, Never>?
     @ObservationIgnored private var activeMessage: ChatMessage?
@@ -243,7 +249,7 @@ private struct CompactionReceipt: Decodable {
         guard canSend, let model = selectedModel, let connectionID = model.connectionID else { return }
         error = nil
         responseTokens = nil
-        activity = "Starting…"
+        activity = .status("Starting…")
         responseUsage = ChatUsage()
         activeTools = []
         pendingText = ""
@@ -262,7 +268,7 @@ private struct CompactionReceipt: Decodable {
         preferenceTask?.cancel()
         let run = model.provider == .fritz ? loadLocalModel(model, connectionID: connectionID, harness: harness) : nil
         responseModel = run
-        if run?.status.phase == .starting { activity = "Loading model…" }
+        if run?.status.phase == .starting { activity = .status("Loading model…") }
         responseTask = Task {
             let started = Date()
             var complete = false
@@ -272,7 +278,7 @@ private struct CompactionReceipt: Decodable {
                 if let run {
                     if stopRequested { throw CancellationError() }
                     try await run.waitUntilLoaded(turn)
-                    activity = "Starting…"
+                    activity = .status("Starting…")
                 }
                 if let preferenceTask { await preferenceTask.value }
                 if let run {
@@ -537,6 +543,7 @@ private struct CompactionReceipt: Decodable {
         switch event.type {
         case "delta":
             guard let text = event.text else { return }
+            if activity != nil, text.contains(where: { !$0.isWhitespace }) { activity = nil }
             pendingText += text
             if let current = activeMessage, !current.hasMoreBody {
                 let room = ProjectRepository.previewBytes - current.content.utf8.count
@@ -561,7 +568,9 @@ private struct CompactionReceipt: Decodable {
                 }
             }
         case "activity":
-            activity = event.message
+            activity = event.message.map(ChatTurnActivity.status)
+        case "model_wait":
+            activity = .waiting(since: .now)
         case "tool_start", "tool_end":
             guard let id = event.toolCallId, let name = event.name else { return }
             let current = activeTools.first { $0.id == id }
@@ -569,7 +578,6 @@ private struct CompactionReceipt: Decodable {
             if event.type == "tool_start" {
                 tool = ChatToolActivity(id: id, name: name, summary: event.summary ?? name,
                                         arguments: event.historyDetails ?? event.details ?? "")
-                activity = tool.summary
             } else {
                 var record = try await repository.tool(turn, callID: id)
                     ?? ChatToolActivity(id: id, name: name, summary: current?.summary ?? name)
@@ -580,6 +588,7 @@ private struct CompactionReceipt: Decodable {
             try await drainScheduledFlush(turn: turn, tool: tool)
             activeTools.removeAll { $0.id == id }
             activeTools.append(ChatToolActivity(id: id, name: tool.name, summary: tool.summary, success: tool.success))
+            if event.type == "tool_start" { activity = nil }
             if activeTools.count > 6 { activeTools.removeFirst() }
             activeMessage?.toolCount += event.type == "tool_start" ? 1 : 0
             publishActive()

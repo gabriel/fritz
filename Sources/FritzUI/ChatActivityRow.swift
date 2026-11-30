@@ -2,6 +2,15 @@ import SwiftUI
 
 public enum ChatActivityStatus: String, Sendable {
     case running, completed, interrupted, failed
+
+    fileprivate var label: String {
+        switch self {
+        case .running: "In progress"
+        case .completed: "Completed"
+        case .interrupted: "Interrupted"
+        case .failed: "Failed"
+        }
+    }
 }
 
 public struct ChatActivity: Identifiable, Sendable {
@@ -10,14 +19,41 @@ public struct ChatActivity: Identifiable, Sendable {
     public let detail: String?
     public let status: ChatActivityStatus
     public let hasDetails: Bool
+    public let systemImage: String
 
     public init(id: String, title: String, detail: String? = nil,
-                status: ChatActivityStatus, hasDetails: Bool = false) {
+                status: ChatActivityStatus, hasDetails: Bool = false, systemImage: String = "wrench") {
         self.id = id
         self.title = title
         self.detail = detail
         self.status = status
         self.hasDetails = hasDetails
+        self.systemImage = systemImage
+    }
+}
+
+public struct ChatActivityIndicator: View {
+    let label: String?
+
+    public init(label: String? = nil) {
+        self.label = label
+    }
+
+    public var body: some View {
+        HStack(spacing: 8) {
+            if let label {
+                Text(label)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+
+            ProgressView()
+                .progressViewStyle(.linear)
+                .controlSize(.small)
+                .frame(width: 64)
+                .accessibilityLabel("Thinking")
+                .accessibilityHidden(label != nil)
+        }
     }
 }
 
@@ -45,19 +81,7 @@ public struct ChatActivityRow<Details: View>: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if showsHeading {
-                HStack(spacing: 8) {
-                    Text(headingDetail ?? (visibleActivities.isEmpty ? "Thinking" : "Working"))
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-
-                    ProgressView()
-                        .progressViewStyle(.linear)
-                        .controlSize(.small)
-                        .frame(width: 64)
-                        .accessibilityLabel(
-                            visibleActivities.isEmpty ? "Agent thinking" : "Agent working"
-                        )
-                }
+                ChatActivityIndicator(label: headingDetail ?? (visibleActivities.isEmpty ? "Thinking" : "Working"))
             }
 
             if !visibleActivities.isEmpty {
@@ -87,70 +111,53 @@ private struct ChatActivityItem<Details: View>: View {
     @State private var showsDetails = false
 
     var body: some View {
-        if activity.hasDetails {
-            Button { showsDetails = true } label: { label }
-                .buttonStyle(FritzButtonStyle(.inline))
-                .help("Show tool arguments and result")
-                .popover(isPresented: $showsDetails) {
-                    details()
-                }
-        } else {
-            label
-                .chatTextSelection()
+        Group {
+            if activity.hasDetails {
+                Button { showsDetails = true } label: { label }
+                    .buttonStyle(FritzButtonStyle(.inline))
+                    .help("Show tool arguments and result")
+                    .popover(isPresented: $showsDetails) {
+                        details()
+                    }
+            } else {
+                label
+                    .chatTextSelection()
+            }
         }
+        .accessibilityValue(activity.status.label)
     }
 
     private var label: some View {
-        HStack(alignment: .top, spacing: 7) {
-            ChatActivityStatusMark(status: activity.status)
+        HStack(spacing: 7) {
+            Image(systemName: activity.systemImage)
+                .foregroundStyle(iconColor)
+                .frame(width: 16)
+                .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(activity.title)
-                    .font(.callout)
-                    .foregroundStyle(activity.status == .failed ? .secondary : .primary)
+            Text(activity.detail.map { "\(activity.title) · \($0)" } ?? activity.title)
+                .foregroundStyle(activity.status == .running ? Color.primary : .secondary)
+                .truncationMode(.middle)
 
-                if let detail = activity.detail {
-                    Text(detail)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                }
+            if activity.status == .interrupted || activity.status == .failed {
+                Text(activity.status.label)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize()
+                    .accessibilityHidden(true)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .font(.callout)
+        .lineLimit(1)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
     }
-}
 
-private struct ChatActivityStatusMark: View {
-    let status: ChatActivityStatus
-
-    @ViewBuilder
-    var body: some View {
-        switch status {
-        case .running:
-            Image(systemName: "circle.fill")
-                .font(.caption2)
-                .foregroundStyle(.primary)
-                .accessibilityLabel("In progress")
-        case .completed:
-            Image(systemName: "checkmark")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .accessibilityLabel("Completed")
-        case .interrupted:
-            Image(systemName: "stop.circle")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .accessibilityLabel("Interrupted")
-        case .failed:
-            Image(systemName: "exclamationmark.triangle.fill")
-                .font(.caption)
-                .foregroundStyle(.orange)
-                .accessibilityLabel("Failed")
+    private var iconColor: Color {
+        switch activity.status {
+        case .running: .primary
+        case .completed, .interrupted: .secondary
+        case .failed: .orange
         }
     }
 }
-
