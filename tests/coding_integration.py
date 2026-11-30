@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import queue
 import signal
+import sqlite3
 import subprocess
 import tempfile
 import threading
@@ -189,8 +190,109 @@ def main():
                 assert event["type"] == "result", event
                 break
         assert host_actions == ["inspect_page", "fill_field", "inspect_page", "click_element", "inspect_page"]
-        service.finish()
         print("PASS: scoped live browser calls and replies alongside project tools")
+        transcript_path = data / "projects.sqlite"
+        project_id, another_project, current, source, other, archived = (str(uuid.uuid4()).upper() for _ in range(6))
+        source_url = f"fritz://past-chat/{source.lower()}"
+        with sqlite3.connect(transcript_path) as db:
+            db.executescript("""
+                CREATE TABLE threads(id TEXT PRIMARY KEY, project_id TEXT, title TEXT, archived INTEGER);
+                CREATE TABLE entries(id TEXT PRIMARY KEY, thread_id TEXT, status INTEGER, preview TEXT, body_bytes INTEGER);
+                CREATE TABLE bodies(entry_id TEXT, chunk INTEGER, text TEXT);
+            """)
+            for thread, scope, title, is_archived in [
+                (current, project_id, "Current", 0), (source, project_id, "Earlier plans", 0),
+                (other, another_project, "Outside project", 0), (archived, project_id, "Archived", 1),
+            ]:
+                db.execute("INSERT INTO threads VALUES (?, ?, ?, ?)", (thread, scope, title, is_archived))
+                message = str(uuid.uuid4()).upper()
+                body = "background " * 600 + "The plan is Cedar."
+                db.execute("INSERT INTO entries VALUES (?, ?, 1, ?, ?)", (message, thread, body[:5000], len(body)))
+                db.executemany("INSERT INTO bodies VALUES (?, ?, ?)", [(message, 0, body[:-4]), (message, 1, body[-4:])])
+            db.execute("INSERT INTO entries VALUES (?, ?, 0, 'Cedar unfinished', 16)", (str(uuid.uuid4()), source))
+
+        def lookup_recall(query):
+            service.send({"id": "recall-lookup", "method": "memory.recallPastChats",
+                          "params": {"threadId": current, "query": query}})
+            while True:
+                event = service.receive()
+                assert event["type"] == "result", event
+                if event["id"] == "recall-lookup":
+                    return event["result"]
+
+        match, = lookup_recall("CEDAR resolution")["matches"]
+        assert match["title"] == "Earlier plans" and match["sourceURL"] == source_url, match
+        assert "The plan is Cedar." in match["excerpt"], match
+        for recall in (False, True, False):
+            params = request(model="past-chat-search", projectPath=None,
+                             messages=[{"role": "user", "content": "Recall Cedar" if recall else "Say hello"}])
+            if recall:
+                params["recallPastChats"] = True
+            service.send({"id": "recall", "method": "chat", "params": params})
+            searches = 0
+            reply = ""
+            while True:
+                event = service.receive()
+                if event["id"] != "recall":
+                    assert event["type"] == "result", event
+                    continue
+                if event["type"] == "host_tool_call":
+                    assert recall and event["name"] == "search_past_chats", event
+                    assert json.loads(event["details"]) == {"query": "Cedar"}
+                    searches += 1
+                    result = lookup_recall("Cedar")
+                    match, = result["matches"]
+                    assert match["sourceURL"] == source_url, match
+                    service.send({"id": "recall-reply", "method": "chat.toolResult", "params": {
+                        "requestId": "recall", "toolCallId": event["toolCallId"], "result": result,
+                    }})
+                elif event["type"] == "delta":
+                    reply += event["text"]
+                elif event["type"] in ("result", "error"):
+                    assert event["type"] == "result", event
+                    break
+            assert searches == int(recall)
+            assert (f"[Source chat]({source_url})" in reply) == recall, reply
+        with sqlite3.connect(transcript_path) as db:
+            db.execute("DELETE FROM threads WHERE id = ?", (source,))
+        assert lookup_recall("Cedar") == {"matches": []}
+        print("PASS: FritzClaw recall is opt-in, project-scoped, and excludes deleted sources")
+        event_url = f"fritz://calendar-event/{uuid.uuid4()}"
+        for enabled in (False, True, False):
+            params = request(model="calendar-test", projectPath=None, messages=[
+                {"role": "user", "content": "Check Calendar" if enabled else "Say hello"}
+            ])
+            if enabled:
+                params["includeCalendar"] = True
+            service.send({"id": "calendar", "method": "chat", "params": params})
+            invoked = False
+            reply = ""
+            while True:
+                event = service.receive()
+                if event["id"] != "calendar":
+                    assert event["id"] == "calendar-reply" and event["type"] == "result", event
+                    continue
+                if event["type"] == "host_tool_call":
+                    assert enabled and not invoked and event["name"] == "read_calendar_events", event
+                    assert json.loads(event["details"]) == {"startDate": "2027-01-12", "endDate": "2027-01-13"}
+                    invoked = True
+                    service.send({"id": "calendar-reply", "method": "chat.toolResult", "params": {
+                        "requestId": "calendar", "toolCallId": event["toolCallId"], "result": {"events": [
+                            {"title": "Fritz Calendar Verification", "sourceURL": event_url}
+                        ], "truncated": False},
+                    }})
+                elif event["type"] == "tool_end":
+                    assert event_url not in json.dumps(event), event
+                    assert "Fritz Calendar Verification" not in json.dumps(event), event
+                elif event["type"] == "delta":
+                    reply += event["text"]
+                elif event["type"] in ("result", "error"):
+                    assert event["type"] == "result", event
+                    break
+            assert invoked == enabled
+            assert (f"[Event source]({event_url})" in reply) == enabled, reply
+        service.finish()
+        print("PASS: Calendar read is per-message, with a source link and redacted tool activity")
         for termination in ("cancel", "eof", "sigterm"):
             service = Process(["fritz", "--agent"], env)
             service.send({"id": "run", "method": "chat", "params": request(model="cancel-command")})

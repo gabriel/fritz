@@ -1,0 +1,17 @@
+[package]
+name = "fritzclaw-runtime"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97.1"
+description = "Bounded model and tool loop for host-owned provider sessions"
+license = "AGPL-3.0-only"
+publish = false
+
+[dependencies]
+anyhow = "1"
+serde_json = "1"
+tokio = { version = "1", features = ["time"] }
+rig-core = { version = "=0.47.0", default-features = false }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt", "test-util"] }

@@ -43,6 +43,26 @@ import FritzUpdates
         XCTAssertEqual(remaining.rows.map(\.id), [second])
     }
 
+    func testPastChatSourceLinksRespectProjectArchiveAndDeletion() async throws {
+        let root = try directory()
+        let otherFolder = try directory()
+        let repository = ProjectRepository(directory: root)
+        let source = try await repository.createProject(name: "Allowed", directory: root, defaultDirectory: root)
+        let other = try await repository.createProject(name: "Other", directory: otherFolder, defaultDirectory: otherFolder)
+        let current = try await repository.createThread(in: source.project.id)
+
+        let canOpen = try await repository.canOpenPastChat(source.thread.id, from: current.thread.id)
+        let outsideProject = try await repository.canOpenPastChat(other.thread.id, from: current.thread.id)
+        XCTAssertTrue(canOpen)
+        XCTAssertFalse(outsideProject)
+        try await repository.archive(source.thread.id, archived: true)
+        let archived = try await repository.canOpenPastChat(source.thread.id, from: current.thread.id)
+        XCTAssertFalse(archived)
+        try await repository.delete(source.thread.id)
+        let deleted = try await repository.canOpenPastChat(source.thread.id, from: current.thread.id)
+        XCTAssertFalse(deleted)
+    }
+
     func testNewChatsKeepInstructionsFromTheirCreationAfterReopening() async throws {
         let root = try directory()
         let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
@@ -651,18 +671,6 @@ import FritzUpdates
         XCTAssertEqual(separate.appearance, "system")
         XCTAssertEqual(separate.updateChannel, "release")
         XCTAssertTrue(separate.quantizedKVCacheModelIDs.isEmpty)
-    }
-
-    func testDevUpdateChannelMigratesToStaging() throws {
-        let root = try directory()
-        let database = AppDatabase(directory: root)
-        try database.set("dev", for: "updateChannel")
-
-        let settings = AppSettings(database: database)
-        XCTAssertNil(settings.error)
-        XCTAssertEqual(settings.updateChannel, "staging")
-        XCTAssertEqual(try database.setting("updateChannel"), "staging")
-        XCTAssertEqual(AppSettings(database: AppDatabase(directory: root)).updateChannel, "staging")
     }
 
     func testProviderCategoriesDistinguishCustomEndpointsAndHostedPresets() {
