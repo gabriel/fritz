@@ -190,6 +190,7 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
                     memoryGB: LocalModelHardware.current.memoryGB, storage: store.modelStorage,
                     installedDirectory: nativeModel.downloadDirectory,
                     quantizedKVCache: quantizedKVCache,
+                    decisionSession: showsDecisionControls ? localSession : nil,
                     primaryActionTitle: primaryActionTitle, canSubmit: canSubmit && !store.modelStorage.isBusy,
                     isSaving: isSaving, isDownloading: nativeModel.isDownloading,
                     close: { useAfterInstall = nil; dismiss() },
@@ -335,6 +336,14 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
 
     private var localSession: ModelsRuntimeSession {
         localModels.sessions[nativeModel.selectedModelID] ?? .init()
+    }
+
+    private var showsDecisionControls: Bool {
+        initialModel != nil && preset.provider == .ollaya && nativeModel.state == .installed
+    }
+
+    private var canStopDecision: Bool {
+        localSession.status == .running || localSession.status == .starting
     }
 
     private var managesLocalAPI: Bool {
@@ -504,12 +513,16 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
         return base - (existing == nil ? 32 : 0) + (duplicateConnection == nil ? 0 : 44)
     }
     private var canSubmit: Bool {
+        if showsDecisionControls { return localSession.status != .stopping }
         if initialModel != nil && managesLocalModels && nativeModel.state != .installed {
             return !isSaving && !nativeModel.state.isBusy
         }
         return canSave
     }
     private var primaryActionTitle: String {
+        if showsDecisionControls {
+            return canStopDecision || localSession.status == .stopping ? "Stop" : "Start"
+        }
         if initialModel != nil {
             if managesLocalModels && nativeModel.state != .installed {
                 if case .failed = nativeModel.state { return "Retry Download" }
@@ -520,8 +533,12 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
         return existing == nil ? "Add" : "Save"
     }
     private func submit() {
-        if initialModel != nil && managesLocalModels && nativeModel.state != .installed {
-            useAfterInstall = nativeModel.install()
+        if showsDecisionControls {
+            if canStopDecision { localModels.stop(nativeModel.selectedModelID) }
+            else if localSession.status != .stopping { localModels.start(nativeModel.selectedModelID) }
+        } else if initialModel != nil && managesLocalModels && nativeModel.state != .installed {
+            let download = nativeModel.install()
+            if category == .llm { useAfterInstall = download }
         } else { save() }
     }
     private var apiKeyTitle: String { preset.requiresAPIKey ? "API Key" : "API Key (Optional)" }

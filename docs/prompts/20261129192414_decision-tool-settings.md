@@ -15,3 +15,7 @@
 ## Delegated follow-up prompt
 
 > Reverify PR #215 on branch codex/decision-tool-settings after the local decision residency and tool availability changes. Monitor the current head through completion. If checks fail because of this change, diagnose, fix, commit, and push on the same branch and monitor the new head. Report the head SHA, check results, and any unrelated blockers. Do not merge.
+
+## Delegated verification after the Local Models sheet fix
+
+> Monitor PR #215 on branch codex/decision-tool-settings through completion for the updated head that adds Start and Stop to the Local Models setup sheet. Fix any failures caused by the change, commit and push on the same branch, and monitor the new head. Report the head SHA, check results, and any unrelated blockers. Do not merge.
