@@ -15,3 +15,7 @@
 ## Follow-up delegated prompt
 
 > Please fix the Swift type-check timeout as explicitly requested and push, then monitor the new head. Prepare now, but do not edit this checkout until I confirm the local test process has ended. A clean option is moving the startup status into a small computed view or splitting the scroll content from its long modifier chain; the live tool-specific scroll hook may also be redundant with the existing bottom size anchor. Keep startup/stream/tool behavior. Log this follow-up delegated prompt.
+
+## Follow-up debugging prompt
+
+> Focused compile exited. New diagnostic is ChatView.swift:228 on the `.overlay(alignment: .bottom)` closure: unable to type-check. Please split the remaining modifier chain into separate statements or opaque properties as well (e.g. `let scroller = ScrollView...` with layout/position, `let observed = scroller...` with .onChange hooks, then `return observed...` with onScroll and overlay). Extract overlay content into a small `@ViewBuilder` property if useful. This keeps the same modifiers and removes a long single type inference expression. Local test has exited, so edit now and tell me once ready. Hold push until focused Swift check confirms.
