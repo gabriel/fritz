@@ -448,6 +448,7 @@ private struct FritzGeneralSettingsView: View {
                         .pickerStyle(.segmented)
                         .fixedSize()
                     }
+                    Toggle("Show Fritz in Menu Bar", isOn: $settings.showsMenuBarExtra)
                     LabeledContent("Update Channel") {
                         Picker("Update Channel", selection: $settings.updateChannel) {
                             ForEach(AppUpdateChannel.allCases) { option in
