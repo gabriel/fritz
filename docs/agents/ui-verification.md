@@ -95,6 +95,9 @@ the following surfaces, include these behaviors:
   empty chats, thread switching, and inspector reflow in light and dark appearance.
   The blur copy disables text selection so Inferno can render it as a SwiftUI
   layer; verify text and code selection still work in the original transcript.
+  Relaunch with a saved Markdown transcript taller than the viewport. Before
+  scrolling, drag to select part of a visible response paragraph and copy it
+  with Command-C. Repeat for a user message and a code block.
   Check paragraphs and code blocks for shader placeholders while scrolling.
   Blur must spread past the text column's left and right edges without a hard
   cutoff, while message wrapping and alignment stay unchanged.
