@@ -1,8 +1,8 @@
 import FritzUI
 import Fritz
 // Adapted from REL’s native composer and model picker.
+import AppKit
 import SwiftUI
-import UniformTypeIdentifiers
 
 struct ChatComposer: View {
     @Binding var draft: ChatMentionDraft
@@ -33,9 +33,9 @@ struct ChatComposer: View {
     let attachments: [ChatAttachment]
     let isImportingAttachments: Bool
     let projectPath: String?
-    let addAttachments: (Result<[URL], Error>) -> Void
+    let addAttachments: ([URL]) -> Void
     let removeAttachment: (UUID) -> Void
-    @State private var showsFilePicker = false
+    @State private var attachmentPicker: NSOpenPanel?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -44,10 +44,28 @@ struct ChatComposer: View {
             }
             editor
         }
-        .fileImporter(isPresented: $showsFilePicker, allowedContentTypes: [.item],
-                      allowsMultipleSelection: true, onCompletion: addAttachments)
-        .fileDialogDefaultDirectory(projectPath.map { URL(fileURLWithPath: $0, isDirectory: true) })
-        .fileDialogConfirmationLabel("Attach")
+        .onDisappear { attachmentPicker?.cancel(nil) }
+    }
+
+    private func chooseAttachments() {
+        if let attachmentPicker {
+            attachmentPicker.makeKeyAndOrderFront(nil)
+            return
+        }
+        let panel = NSOpenPanel()
+        panel.title = "Attach Files"
+        panel.prompt = "Attach"
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = true
+        panel.directoryURL = projectPath.map { URL(fileURLWithPath: $0, isDirectory: true) }
+        panel.preventsApplicationTerminationWhenModal = false
+        attachmentPicker = panel
+        panel.begin { [weak panel] response in
+            let urls = response == .OK ? panel?.urls : nil
+            attachmentPicker = nil
+            if let urls { addAttachments(urls) }
+        }
     }
 
     private var attachmentStrip: some View {
@@ -89,7 +107,7 @@ struct ChatComposer: View {
             isResponding: isResponding, isFocused: isFocused,
             background: FritzWindowStyle.chatInputBackground,
             cornerRadius: ChatVisualStyle.composerCornerRadius,
-            send: send, stop: stop, attach: { showsFilePicker = true },
+            send: send, stop: stop, attach: chooseAttachments,
             canAttach: !isResponding && !isImportingAttachments
         ) {
             HStack(spacing: 6) {

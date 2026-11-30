@@ -189,12 +189,7 @@ struct ChatView: View {
             attachments: store.attachments,
             isImportingAttachments: store.isImportingAttachments,
             projectPath: store.projectPath,
-            addAttachments: { result in
-                switch result {
-                case .success(let urls): store.addAttachments(urls)
-                case .failure(let error): store.error = error.localizedDescription
-                }
-            },
+            addAttachments: store.addAttachments,
             removeAttachment: store.removeAttachment
         )
     }
