@@ -64,6 +64,7 @@ targets:
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         NSHighResolutionCapable: true
+        NSCalendarsFullAccessUsageDescription: Fritz reads events from the calendars you select to answer messages for which you enable Calendar. Fritz does not modify events.
         NSPrincipalClass: NSApplication
   FritzIOS:
     type: application

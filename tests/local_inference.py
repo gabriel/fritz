@@ -37,8 +37,11 @@ def main():
             agent.stdin.flush()
             return request_id
 
-        def chat(prompt):
-            return send("chat", dict(params, messages=[{"role": "user", "content": prompt}]))
+        def chat(prompt, session=None):
+            request = dict(params, messages=[{"role": "user", "content": prompt}])
+            if session is not None:
+                request["localSessionId"] = session
+            return send("chat", request)
 
         def first_delta(request_id):
             while True:
@@ -49,15 +52,25 @@ def main():
                     assert event["text"]
                     return
 
+        def finish(request_id):
+            while True:
+                event = events.get(timeout=120)
+                assert event["id"] == request_id and event["type"] not in ("error", "cancelled"), event
+                if event["type"] == "result":
+                    return
+
         try:
             request_id = chat("Reply with exactly: Fritz is ready.")
             first_delta(request_id)
+            finish(request_id)
+
+            session = send("chat.startLocal", params)
             while True:
                 event = events.get(timeout=120)
-                assert event["id"] == request_id and event["type"] != "error", event
-                if event["type"] == "result":
+                assert event["id"] == session and event["type"] not in ("error", "result", "cancelled"), event
+                if event.get("contextTokens"):
                     break
-            request_id = chat("List every integer from 1 to 500, separated by commas.")
+            request_id = chat("List every integer from 1 to 500, separated by commas.", session)
             first_delta(request_id)
             cancel = send("cancel", {"requestId": request_id})
             cancelled = acknowledged = False
@@ -69,13 +82,16 @@ def main():
             health = send("health")
             event = events.get(timeout=15)
             assert event["id"] == health and event["type"] == "result", event
+            request_id = chat("Reply with exactly: Fritz is still ready.", session)
+            first_delta(request_id)
+            finish(request_id)
             # EOF during a live request must stop the worker and release Metal weights.
-            first_delta(chat("List every integer from 1 to 500, separated by commas."))
+            first_delta(chat("List every integer from 1 to 500, separated by commas.", session))
             agent.stdin.close()
             code = agent.wait(timeout=30)
             errors.seek(0)
             assert code == 0, errors.read()
-            print("PASS: native streaming, cancellation, health after cancellation, and clean Metal shutdown on EOF")
+            print("PASS: one-shot and resident native streaming, resident reuse after cancellation, and clean Metal shutdown on EOF")
         finally:
             if agent.poll() is None:
                 agent.kill()

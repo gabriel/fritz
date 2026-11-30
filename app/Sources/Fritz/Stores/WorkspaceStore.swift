@@ -138,6 +138,18 @@ import Observation
         }
     }
 
+    func openPastChat(_ source: UUID, from thread: UUID) async {
+        do {
+            guard try await repository.canOpenPastChat(source, from: thread) else {
+                throw AgentFailure(message: "The source chat is unavailable in this project.")
+            }
+            guard selectedThreadID == thread else { return }
+            await select(source)
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
     private func flushSelectedPreferences() async throws {
         if let selectedChat, !(await selectedChat.savePreferences()) {
             throw AgentFailure(message: "Could not save the current draft. Resolve the storage error and try again.")

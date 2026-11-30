@@ -13,6 +13,13 @@ struct ChatView: View {
     let isProjectFolderAvailable: Bool
     let isArchived: Bool
     let browserTabs: BrowserTabs
+    let calendar: CalendarAccess
+    let openPastChat: (UUID) -> Void
+    @State private var recallPastChats = false
+    @State private var calendarScope: CalendarAccess.Scope?
+    @State private var calendarLink: CalendarLink?
+
+    private struct CalendarLink: Identifiable { let id: UUID }
     @State private var setupModel: ChatModelOption?
     @State private var selectionTask: Task<Void, Never>?
     @State private var isPreparingModel = false
@@ -88,6 +95,17 @@ struct ChatView: View {
             .padding(.bottom, 6)
         }
         .background(ChatVisualStyle.pageBackground)
+        .environment(\.openURL, OpenURLAction { url in
+            guard url.scheme == "fritz" else { return .systemAction }
+            guard url.pathComponents.count == 2,
+                  let source = UUID(uuidString: url.lastPathComponent) else { return .discarded }
+            switch url.host {
+            case "past-chat": openPastChat(source)
+            case "calendar-event": calendarLink = CalendarLink(id: source)
+            default: return .discarded
+            }
+            return .handled
+        })
         .onExitCommand(perform: store.stopByUser)
         .defaultFocus($isFocused, true)
         .task {
@@ -95,6 +113,9 @@ struct ChatView: View {
             await Task.yield()
             guard !Task.isCancelled, store.isReady else { return }
             isFocused = true
+        }
+        .sheet(item: $calendarLink) { link in
+            CalendarSourceView(calendar: calendar, source: link.id)
         }
         .sheet(item: $setupModel) { model in
             ModelsProviderEditor(store: providers, localModels: localModels,
@@ -154,9 +175,17 @@ struct ChatView: View {
             send: {
                 guard !isPreparingModel, store.canSend else { return }
                 if let model = store.selectedModel { providers.record(model) }
-                store.send(resolveMentions: browserTabs.chatScope)
+                store.send(resolveMentions: browserTabs.chatScope, recallPastChats: recallPastChats,
+                           calendar: calendarScope != nil && calendarScope == calendar.scope() ? calendar : nil)
+                recallPastChats = false
+                calendarScope = nil
             },
-            stop: store.stopByUser
+            stop: store.stopByUser,
+            recallPastChats: $recallPastChats,
+            useCalendar: calendar.canRead ? Binding(
+                get: { calendarScope != nil && calendarScope == calendar.scope() },
+                set: { calendarScope = $0 ? calendar.scope() : nil }
+            ) : nil
         )
     }
 
