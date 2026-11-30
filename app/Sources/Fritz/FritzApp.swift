@@ -12,6 +12,7 @@ import SwiftUI
     let localModels: LocalModelRuntimeStore
     let settings: AppSettings
     let calendar: CalendarAccess
+    let browserTabs: BrowserTabs
     var settingsTab: FritzSettingsTab {
         FritzSettingsTab(rawValue: settings.selectedTab) ?? .general
     }
@@ -26,6 +27,7 @@ import SwiftUI
         workspace = WorkspaceStore(agent: agent, localChat: localChat)
         providers = ProviderStore(agent: agent, database: workspace.database, modelCatalog: workspace.modelCatalog)
         settings = workspace.appSettings
+        browserTabs = BrowserTabs(database: workspace.database)
         calendar = CalendarAccess(database: workspace.database)
         localModels = LocalModelRuntimeStore(agent: agent, modelSlot: modelSlot)
     }
@@ -103,6 +105,7 @@ import SwiftUI
         case .idle: termination = .shuttingDown
         }
         NotificationCenter.default.post(name: .closeFritzBrowser, object: nil)
+        FritzState.shared.browserTabs.shutDown()
         Task {
             await FritzState.shared.workspace.shutdown()
             #if FRITZ_CHROMIUM
@@ -245,7 +248,7 @@ struct FritzApp: App {
 private struct FritzWorkspaceView: View {
     @Bindable var state: FritzState
     @Environment(\.openWindow) private var openWindow
-    @State private var browserTabs = BrowserTabs()
+    private var browserTabs: BrowserTabs { state.browserTabs }
     @State private var browserOpeningID = 0
     @State private var workspaceWidth: CGFloat = 900
     @State private var chatHeaderFrame: CGRect = .zero
@@ -264,6 +267,7 @@ private struct FritzWorkspaceView: View {
         }
         .fritzWindowBackground()
         .frame(minWidth: 900, minHeight: 620)
+        .onChange(of: browserTabs.session) { browserTabs.saveSession() }
         .onChange(of: browserTabs.mentionItems, initial: true) { _, items in
             browserTabs.updateMentionRegistry(items)
         }
@@ -351,10 +355,6 @@ private struct FritzWorkspaceView: View {
             .padding(.trailing, state.isBrowserPresented ? trailingInset : 0)
             .padding(.bottom, 8)
             .background { FritzWorkspaceBackground().ignoresSafeArea() }
-        }
-        .onDisappear { browserTabs.closeAllTabs() }
-        .onReceive(NotificationCenter.default.publisher(for: .closeFritzBrowser)) { _ in
-            browserTabs.closeAllTabs()
         }
         .navigationSplitViewStyle(.prominentDetail)
         .onChange(of: state.isBrowserPresented, initial: true) { _, isPresented in

@@ -223,8 +223,10 @@ reordering and a More tabs menu when space is limited. Right-click a tab for
 close actions. Closing the last tab leaves a centered New Tab button
 for opening another tab. Use Control-Tab and Control-Shift-Tab to cycle tabs, ⌘T for a new tab, ⇧⌘W to
 close a tab, ⌘L to focus the address field, and ⌘R to reload. Tabs stay open when
-the sidebar is hidden and reset when the workspace window closes or Fritz quits. Website data persists within the app's browser
-profile. Type `@` in the chat composer and select an open Fritz tab by title
+the sidebar is hidden or the workspace window is closed. After restarting Fritz,
+open the browser sidebar to recover the previous tabs in order with the previous
+tab selected. Each page loads when you first select it. Website data persists
+within the app's browser profile. Type `@` in the chat composer and select an open Fritz tab by title
 or URL. Each selected tab appears as a capsule in the draft. Sending the message
 gives a tool-capable model access to up to four referenced tabs for the current response. Fritz can inspect visible text and controls,
 click a control, or fill a text field in the live page in either browser build.
