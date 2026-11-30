@@ -117,7 +117,9 @@ the following surfaces, include these behaviors:
   below the toolbar in light/dark appearance. General appearance,
   update channel, and CLI install feedback. In Decision, verify Automatic, setup
   guidance when empty, local and remote choices, persistence after relaunch, and
-  feedback when a selected model is removed.
+  feedback when a selected model is removed. In Local Models, start an installed
+  decision model while a local chat model is running. Verify both statuses, reject
+  a second decision start, and verify that Stop and Quit release the decision worker.
 - **Model windows and picker:** New Local Model/New Remote Model commands and
   toolbar routes open the separate lists, including unconfigured catalog choices.
   Local Models and Remote Models use visible native window titles, toolbar search

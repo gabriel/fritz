@@ -96,8 +96,8 @@ class CodingProvider(Provider):
                 assert "after" in json.dumps(decoded[-1])
         elif model == "decision-test":
             assert kind == "compatible"
-            assert any(tool["function"]["name"] == "evaluate_decision" for tool in payload["tools"])
-            if n == 0:
+            advertised = {tool["function"]["name"] for tool in payload.get("tools", [])}
+            if n == 0 and "evaluate_decision" in advertised:
                 call = ("evaluate_decision", {
                     "state": "The meeting starts at 9 and ends at 10.",
                     "question": "Does the meeting last one hour?",

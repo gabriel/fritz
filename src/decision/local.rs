@@ -11,6 +11,28 @@ mod bosun;
 mod resident;
 pub use resident::ResidentOllaya;
 
+pub(super) async fn open_resident(
+    store: ModelStore,
+    model: &str,
+    managed: bool,
+) -> Result<(Box<dyn DecisionModel>, String, PathBuf)> {
+    #[cfg(target_os = "macos")]
+    if managed && manifest(model)?.engine == Engine::Bosun {
+        let pin = manifest(model)?;
+        let directory = std::fs::canonicalize(store.installed_path(model).await?)?;
+        let session = bosun::Resident::open(pin, &directory).await?;
+        return Ok((
+            Box::new(session),
+            format!("{}@{}", pin.id, pin.revision),
+            directory,
+        ));
+    }
+    let session = ResidentOllaya::open_with_preload(store, model, managed).await?;
+    let resolved = session.resolved_model().to_owned();
+    let directory = session.model_directory().to_owned();
+    Ok((Box::new(session), resolved, directory))
+}
+
 #[derive(Clone, Copy, Default, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 enum Engine {

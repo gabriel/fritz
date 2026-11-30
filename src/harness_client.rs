@@ -5,7 +5,9 @@ mod memory;
 pub use local_session::{LocalSessions, LocalStart};
 
 use crate::{
-    config, decision_client, harness,
+    config,
+    decision_client::{self, DecisionSessions},
+    harness,
     provider::{self, ChatRequest},
 };
 use anyhow::{Context, Result, bail};
@@ -94,8 +96,22 @@ pub async fn chat_with_host_tools(
     host: Option<Arc<harness::ToolRelay>>,
     emit: impl Fn(Value),
 ) -> Result<()> {
-    let input = chat_input(request, options)?;
-    chat_process(&harness_executable()?, input, host, emit).await
+    LocalSessions::default()
+        .send_remote(request, options, host, emit)
+        .await
+}
+
+impl LocalSessions {
+    pub async fn send_remote(
+        &self,
+        request: ChatRequest,
+        options: harness::ChatOptions,
+        host: Option<Arc<harness::ToolRelay>>,
+        emit: impl Fn(Value),
+    ) -> Result<()> {
+        let input = chat_input(request, options)?;
+        chat_process(&harness_executable()?, input, host, &self.decisions, emit).await
+    }
 }
 
 fn chat_input(
@@ -140,6 +156,7 @@ pub async fn chat_with_input(
             options: harness::ChatOptions::default(),
         },
         None,
+        &DecisionSessions::default(),
         emit,
     )
     .await
@@ -149,6 +166,7 @@ async fn chat_process(
     executable: &std::path::Path,
     input: harness::ContextInput,
     host: Option<Arc<harness::ToolRelay>>,
+    decisions: &DecisionSessions,
     emit: impl Fn(Value),
 ) -> Result<()> {
     let initial = if input.input.connection.provider == config::ProviderKind::Fritz {
@@ -162,6 +180,7 @@ async fn chat_process(
         executable,
         input,
         host,
+        decisions,
         emit,
         memory::Sample::watch(initial),
     )
@@ -172,6 +191,7 @@ async fn supervise_harness(
     executable: &std::path::Path,
     input: harness::ContextInput,
     host: Option<Arc<harness::ToolRelay>>,
+    decisions: &DecisionSessions,
     emit: impl Fn(Value),
     memory_alarm: impl Future<Output = anyhow::Error>,
 ) -> Result<()> {
@@ -215,6 +235,7 @@ async fn supervise_harness(
                 stdin: &mut stdin,
                 app_relay: host.as_deref(),
                 decision_model: input.options.decision_tool_model.as_deref(),
+                decisions,
             }),
             emit,
         )
@@ -246,6 +267,7 @@ struct ToolChannel<'a> {
     stdin: &'a mut tokio::process::ChildStdin,
     app_relay: Option<&'a harness::ToolRelay>,
     decision_model: Option<&'a str>,
+    decisions: &'a DecisionSessions,
 }
 
 async fn read_events(
@@ -280,9 +302,14 @@ async fn read_events(
                     .as_str()
                     .context("Missing harness tool call ID.")?
                     .to_owned();
-                let result =
-                    resolve_host_tool(event, channel.app_relay, channel.decision_model, &emit)
-                        .await;
+                let result = resolve_host_tool(
+                    event,
+                    channel.app_relay,
+                    channel.decision_model,
+                    channel.decisions,
+                    &emit,
+                )
+                .await;
                 let mut bytes = serde_json::to_vec(
                     &json!({"type":"host_tool_result","toolCallId":id,"result":result}),
                 )?;
@@ -303,6 +330,7 @@ async fn resolve_host_tool(
     event: Value,
     relay: Option<&harness::ToolRelay>,
     decision_model: Option<&str>,
+    decisions: &DecisionSessions,
     emit: impl FnOnce(Value),
 ) -> Value {
     let result = async {
@@ -315,7 +343,7 @@ async fn resolve_host_tool(
             let args = serde_json::from_str(details)?;
             tokio::time::timeout(
                 Duration::from_secs(125),
-                decision_client::run_tool(preference, args),
+                decision_client::run_tool(decisions, preference, args),
             )
             .await
             .context("The decision tool timed out.")?
@@ -392,6 +420,7 @@ touch "$0.closed"
                 &executable,
                 input,
                 None,
+                &DecisionSessions::default(),
                 |event| {
                     assert_eq!(event["text"], "Partial answer");
                     alarm.take().unwrap().send(()).unwrap();

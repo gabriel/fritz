@@ -11,6 +11,9 @@ use serde_json::{Value, json};
 use std::{collections::BTreeMap, path::Path, process::Stdio, time::Duration};
 use tokio::io::{AsyncWriteExt, BufReader};
 
+mod resident;
+pub use resident::DecisionSessions;
+
 pub(crate) const TOOL_NAME: &str = "evaluate_decision";
 pub(crate) const TOOL_RELAY_TIMEOUT: Duration = Duration::from_secs(130);
 const INSTALL_GUIDANCE: &str =
@@ -31,18 +34,18 @@ pub(crate) fn tool_schema() -> Value {
     })
 }
 
-pub async fn evaluate(input: HarnessInput) -> Result<DecisionResponse> {
-    let executable = std::env::current_exe()?
+fn decision_executable() -> Result<std::path::PathBuf> {
+    Ok(std::env::current_exe()?
         .parent()
         .context("Missing executable directory")?
-        .join("fritz-decision-harness");
-    evaluate_with_input(&executable, input).await
+        .join("fritz-decision-harness"))
 }
 
-pub async fn evaluate_connection(
-    connection: Connection,
-    request: DecisionRequest,
-) -> Result<DecisionResponse> {
+pub async fn evaluate(input: HarnessInput) -> Result<DecisionResponse> {
+    evaluate_with_input(&decision_executable()?, input).await
+}
+
+pub fn connection_input(connection: Connection, request: DecisionRequest) -> Result<HarnessInput> {
     connection
         .provider
         .validate_decision_model(&request.model)?;
@@ -69,13 +72,12 @@ pub async fn evaluate_connection(
         }
         _ => bail!("Choose a decision-model connection."),
     };
-    evaluate(HarnessInput {
+    Ok(HarnessInput {
         request,
         backend,
         api_key,
         model_store,
     })
-    .await
 }
 
 #[derive(Serialize)]
@@ -119,6 +121,12 @@ async fn available_models(store: &local::ModelStore) -> Result<Vec<ModelOption>>
     Ok(options)
 }
 
+pub async fn has_models() -> Result<bool> {
+    Ok(!available_models(&local::ModelStore::configured()?)
+        .await?
+        .is_empty())
+}
+
 pub async fn list_models() -> Result<Value> {
     let models = available_models(&local::ModelStore::configured()?).await?;
     Ok(json!({"models":models,"installGuidance":INSTALL_GUIDANCE}))
@@ -132,7 +140,11 @@ enum QuestionKind {
     Score,
 }
 
-pub(crate) async fn run_tool(preference: &str, args: Value) -> Result<Value> {
+pub(crate) async fn run_tool(
+    sessions: &DecisionSessions,
+    preference: &str,
+    args: Value,
+) -> Result<Value> {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct Arguments {
@@ -191,23 +203,33 @@ pub(crate) async fn run_tool(preference: &str, args: Value) -> Result<Value> {
         !models.is_empty(),
         "No decision models are available. {INSTALL_GUIDANCE}"
     );
-    let model = models.into_iter().find(|model| preference == "automatic" || model.id == preference)
-        .context("The selected decision model is unavailable. Choose another model or Automatic in Settings → Decision.")?;
+    let model = if preference == "automatic" {
+        let running = sessions.running_model().map(|model| format!("local:{model}"));
+        models.iter().find(|model| running.as_ref() == Some(&model.id))
+            .or_else(|| models.first())
+    } else {
+        models.iter().find(|model| model.id == preference)
+    }.context("The selected decision model is unavailable. Choose another model or Automatic in Settings → Decision.")?;
     let request = DecisionRequest {
         state: json!(args.state),
-        model: model.model_id,
+        model: model.model_id.clone(),
         questions: BTreeMap::from([("judgment".into(), question)]),
     };
-    let response = if let Some(connection) = model.connection {
-        evaluate_connection(connection, request).await?
+    request.validate()?;
+    let response = if let Some(connection) = &model.connection {
+        evaluate(connection_input(connection.clone(), request)?).await?
     } else {
-        evaluate(HarnessInput {
-            request,
-            backend: HarnessBackend::Ollaya,
-            api_key: None,
-            model_store: Some(store.configuration()),
-        })
-        .await?
+        sessions
+            .evaluate_local(
+                HarnessInput {
+                    request,
+                    backend: HarnessBackend::Ollaya,
+                    api_key: None,
+                    model_store: Some(store.configuration()),
+                },
+                true,
+            )
+            .await?
     };
     Ok(serde_json::to_value(response)?)
 }
@@ -215,6 +237,14 @@ pub(crate) async fn run_tool(preference: &str, args: Value) -> Result<Value> {
 pub async fn evaluate_with_input(
     executable: &Path,
     input: HarnessInput,
+) -> Result<DecisionResponse> {
+    evaluate_in_slot(executable, input, None).await
+}
+
+async fn evaluate_in_slot(
+    executable: &Path,
+    input: HarnessInput,
+    slot: Option<tokio::sync::OwnedMutexGuard<()>>,
 ) -> Result<DecisionResponse> {
     input.validate()?;
     let request = input.request.clone();
@@ -227,7 +257,10 @@ pub async fn evaluate_with_input(
         .context("Could not start fritz-decision-harness.")?;
     let mut stdin = child.stdin.take().unwrap();
     let stdout = child.stdout.take().unwrap();
-    let reaper = tokio::spawn(async move { child.wait().await });
+    let reaper = tokio::spawn(async move {
+        let _slot = slot;
+        child.wait().await
+    });
     let mut bytes = serde_json::to_vec(&input)?;
     bytes.push(b'\n');
     stdin.write_all(&bytes).await?;

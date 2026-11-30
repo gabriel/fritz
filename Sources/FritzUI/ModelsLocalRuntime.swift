@@ -47,6 +47,7 @@ import Security
     public private(set) var isLoading = false
     public var error: String?
     @ObservationIgnored private var isShuttingDown = false
+    @ObservationIgnored private var decisionRequest: (model: String, id: String)?
     @ObservationIgnored private var modelTasks: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private var modelCompletions: [String: CheckedContinuation<Void, Never>] = [:]
     private let modelSlot: LocalModelSlot
@@ -102,6 +103,10 @@ import Security
 
     public func start(_ modelID: String) {
         guard !isShuttingDown else { return }
+        if NativeModelDescriptor.decisionCatalog.contains(where: { $0.id == modelID }) {
+            startDecision(modelID)
+            return
+        }
         guard installedIDs.contains(modelID) else {
             sessions[modelID] = Session(status: .failed, error: "Model is not installed.")
             return
@@ -129,6 +134,39 @@ import Security
                 await withCheckedContinuation { modelCompletions[modelID] = $0 }
             } catch {
                 sessions[modelID] = Session()
+            }
+        }
+    }
+
+    private func startDecision(_ modelID: String) {
+        if let decisionRequest {
+            if decisionRequest.model != modelID {
+                sessions[modelID] = Session(status: .failed, error: "Stop the running local decision model before starting another.")
+            }
+            return
+        }
+        let id = UUID().uuidString
+        decisionRequest = (modelID, id)
+        sessions[modelID] = Session(status: .starting)
+        let events = agent.stream(method: "decisions.startLocal", params: ["modelId": modelID], id: id)
+        modelTasks[modelID] = Task { [self] in
+            defer {
+                decisionRequest = nil
+                modelTasks[modelID] = nil
+            }
+            do {
+                for try await data in events {
+                    guard !isShuttingDown, sessions[modelID]?.status != .stopping else { continue }
+                    let event = try JSONDecoder().decode(AgentEvent.self, from: data)
+                    if event.type == "decision_ready" {
+                        sessions[modelID] = Session(status: .running, processID: event.processId)
+                    }
+                }
+                if !isShuttingDown { sessions[modelID] = Session() }
+            } catch is CancellationError {
+                if !isShuttingDown { sessions[modelID] = Session() }
+            } catch {
+                if !isShuttingDown { sessions[modelID] = Session(status: .failed, error: error.localizedDescription) }
             }
         }
     }
@@ -263,6 +301,10 @@ import Security
     public func stop(_ modelID: String) {
         guard let task = modelTasks[modelID], sessions[modelID]?.status != .stopping else { return }
         sessions[modelID]?.status = .stopping
+        if let decisionRequest, decisionRequest.model == modelID {
+            agent.cancel(decisionRequest.id, waitForCompletion: true)
+            return
+        }
         guard modelCompletions[modelID] != nil else {
             task.cancel()
             return
@@ -274,6 +316,7 @@ import Security
 
     public func stopAll() {
         isShuttingDown = true
+        if let decisionRequest { agent.cancel(decisionRequest.id, waitForCompletion: true) }
         for task in modelTasks.values { task.cancel() }
         disposeService()
         finishModels()

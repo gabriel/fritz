@@ -162,7 +162,7 @@ private struct FritzDecisionSettingsView: View {
                             }
                         }
                     } footer: {
-                        Text("Automatic uses the smallest installed local model, or the first configured remote decision provider. Remote models receive the evidence used for each judgment.")
+                        Text("Automatic uses the running local decision model first, then the smallest installed local model, then the first configured remote decision provider. Remote models receive the evidence used for each judgment.")
                         if let error = settings.error {
                             Text(error).foregroundStyle(.red)
                         }
@@ -510,7 +510,7 @@ private struct FritzToolsSettingsView: View {
         Group {
             if let catalog {
                 Form {
-                    toolSection("Decision", tools: catalog.decision, availability: "Available to chat models that support tools.")
+                    toolSection("Decision", tools: catalog.decision, availability: "Available to tool-capable chat models when a decision model is installed or configured.")
                     toolSection("Project", tools: catalog.project, availability: "Available in chats with an attached project folder.")
                     toolSection("Browser", tools: catalog.browser, availability: "Available when the sent message references an open tab with @.")
                 }

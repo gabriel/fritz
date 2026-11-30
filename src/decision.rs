@@ -306,7 +306,7 @@ impl DecisionModel for Jev {
 }
 
 pub async fn evaluate(
-    model: &impl DecisionModel,
+    model: &(impl DecisionModel + ?Sized),
     request: &DecisionRequest,
 ) -> Result<DecisionResponse> {
     request.validate()?;

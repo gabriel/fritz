@@ -1,6 +1,6 @@
 //! The agent supervises local model workers that serve independent chat turns.
 use super::{chat_input, harness_executable, memory::Sample, read_line, resolve_host_tool};
-use crate::{config, harness, provider::ChatRequest};
+use crate::{config, decision_client::DecisionSessions, harness, provider::ChatRequest};
 use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -38,6 +38,7 @@ async fn read_turn_events(
     stdin: &mut (impl AsyncWrite + Unpin),
     host: Option<&harness::ToolRelay>,
     decision_model: Option<&str>,
+    decisions: &DecisionSessions,
     output: &mpsc::UnboundedSender<Result<Value>>,
 ) -> Result<Option<Result<()>>> {
     let mut terminal = None;
@@ -107,7 +108,7 @@ async fn read_turn_events(
                         cancel_deadline = Some(tokio::time::Instant::now() + Duration::from_secs(3));
                         continue;
                     }
-                    result = resolve_host_tool(event, host, decision_model, |event| {
+                    result = resolve_host_tool(event, host, decision_model, decisions, |event| {
                         let _ = output.send(Ok(event));
                     }) => result,
                 };
@@ -139,6 +140,7 @@ async fn read_turn_events(
 #[derive(Default)]
 pub struct LocalSessions {
     sessions: Mutex<HashMap<String, mpsc::Sender<Turn>>>,
+    pub decisions: DecisionSessions,
 }
 
 struct Registration<'a> {
@@ -234,6 +236,7 @@ impl LocalSessions {
                     &mut stdin,
                     turn.host.as_deref(),
                     turn.input.options.decision_tool_model.as_deref(),
+                    &self.decisions,
                     &turn.output,
                 )
                 .await?;

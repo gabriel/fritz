@@ -23,7 +23,8 @@ The app launches the bundled `fritz --agent`. Each stdin line is a JSON request 
 | `chat` | `connectionId`, `model`, `messages`, optional `effort`, `speed`, `context`, `localSessionId` | Stream, then empty result |
 | `decisionModels.list` | Optional `modelId`; optional absolute `directory` requires `modelId` | Pinned local decision catalog, download `directory`, file-presence installation status, and `path` (installed ONNX graph path or null) |
 | `decisionModels.install` | `modelId`, optional absolute `directory` | Explicit verified download, progress events, and installed result; saves the selected folder after success |
-| `decisions.models` | None | Available decision models as `{models:[{id,name,modelId}],installGuidance}` in Automatic selection order |
+| `decisions.models` | None | Available decision models as `{models:[{id,name,modelId}],installGuidance}` ordered by installed local size, then configured remote provider order |
+| `decisions.startLocal` | `modelId` | Start one local decision model, emit `decision_ready` with `processId` after loading, and keep this request active until cancelled or the worker exits |
 | `decisions.evaluate` | `connectionId` and `request` (`state`, `model`, `questions`); or explicit `backend`, `apiKey`, and `request` for host integrations | One typed decision result from the separate harness |
 | `cancel` | `requestId` | Cancels request and returns empty result |
 
@@ -245,14 +246,20 @@ the referenced origin and treats page text as untrusted tool output.
 `{name,description}` records derived from the harness tool definitions.
 
 The app sends `decisionToolModel` as `automatic` or an ID from
-`decisions.models`. This enables `evaluate_decision` even in chats without an
-attached folder. The agent resolves the selection at the time of the call,
-loading the smallest installed local model or using the first configured remote
-decision provider in Automatic mode. An unavailable explicit selection returns
-an actionable tool error. The agent handles the call itself and runs the decision
-harness through its private input pipe. The chat harness receives only the
-typed result or error as a tool result. The CLI and embedded chat hosts can omit
+`decisions.models`. The agent exposes `evaluate_decision` when at least one
+local decision model is installed or a remote decision provider has a key.
+In Automatic mode the agent uses the resident decision model first, then the
+smallest installed local model, then the first configured remote decision
+provider. An unavailable explicit selection returns an actionable tool error
+when the tool is available. The chat harness receives the typed result or
+error over the private pipe. The CLI and embedded chat hosts may omit
 `decisionToolModel` to preserve their existing tool policies.
+
+`decisions.startLocal` owns a separate local worker slot. Stop it using
+`cancel` with the start request ID. The agent reaps the worker before acknowledging
+cancellation. A running local decision model can answer serial queries while
+a local chat model remains loaded. A conflicting local model request returns
+an error. Agent shutdown also closes and reaps its explicitly started worker.
 
 One-shot chat turns run in the bundled sibling executable `fritz-harness chat`.
 The service resolves the saved provider and key, then writes one configuration

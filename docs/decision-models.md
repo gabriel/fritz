@@ -4,19 +4,27 @@
 
 ## Decisions in chat
 
-Chat uses an LLM to reply. Tool-capable chat models can call `evaluate_decision`
-to get a probability, a choice among named options, or a score over ordered
-levels from a separate decision model.
+Chat uses an LLM to reply. When a decision model is installed or a remote
+decision provider is configured with a key, tool-capable chat models can call
+`evaluate_decision` for a probability, a choice among named options, or a score
+over ordered levels.
 
-In **Settings → Decision**, leave **Automatic** selected to use the smallest
-installed local model, or the first configured remote decision provider if no
-local model is installed. You can also select a specific model. If that model
+In **Settings → Decision**, leave **Automatic** selected to use the running
+local decision model first, then the smallest installed local decision model,
+then the first configured remote decision provider. You can also select a specific model. If that model
 becomes unavailable, choose another model or switch back to Automatic. Remote
 decision providers receive the evidence supplied to the tool.
 
 Download a decision model from **Local Models** or add a decision provider in
 **Remote Models**. Both windows can filter by model type. Decision models are
 available to the decision tool after setup.
+
+To keep local weights loaded, open the installed decision model in **Local
+Models** and click **Start**. A local chat model and one local decision model can
+run side by side. Stop the decision model before starting another one. A
+different explicit remote selection can still be used while local decision
+weights are loaded. With no local decision model running, a selected local
+model loads for the duration of each judgment.
 
 ## OpenAI Decisions
 
@@ -86,8 +94,9 @@ assistant plan](personal-assistant-plan.md).
 Hosts can explicitly start the bundled `fritz-decision-harness resident` for serial
 Laya/Kev decisions using a versioned private pipe. It reuses weights with fresh request
 state, has bounded lifetime and requires host-owned process-group cleanup. It does not
-change `fritz decide`, chat, or app decision calls. Bosun and Jev residency are
-unsupported. See [messages and
+change the standalone `fritz decide` command. The app manages its own resident
+worker and loads weights before reporting readiness. The standalone worker accepts
+Laya and Kev. See [messages and
 lifecycle](decision-harness.md#explicit-resident-local-worker).
 
 To install the compact experimental engine explicitly, use `fritz decision-models

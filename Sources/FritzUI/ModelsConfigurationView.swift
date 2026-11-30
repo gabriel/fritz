@@ -320,7 +320,7 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
                     }
                     if let error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
                 }
-                if managesLocalAPI && (nativeModel.state == .installed || localSession.status != .stopped) {
+                if nativeModel.state == .installed || localSession.status != .stopped {
                     localRuntimeSection
                 }
             } else {
@@ -376,21 +376,22 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
                             .disabled(status == .stopping)
                     } else {
                         Button("Start") { localModels.start(nativeModel.selectedModelID) }
-                            .disabled(nativeModel.state != .installed || localModels.isLoading
-                                      || !localModels.installedIDs.contains(nativeModel.selectedModelID))
+                            .disabled(nativeModel.state != .installed || (managesLocalAPI && (
+                                localModels.isLoading || !localModels.installedIDs.contains(nativeModel.selectedModelID)
+                            )))
                     }
                 }
             }
-            if let address = localModels.service.address {
+            if managesLocalAPI, let address = localModels.service.address {
                 LabeledContent("Address") { Text(address).lineLimit(1).textSelection(.enabled) }
             }
             if let processID = localSession.processID {
                 LabeledContent("Process ID") { Text(String(processID)).monospacedDigit() }
             }
         } header: {
-            Text("Local API")
+            Text(managesLocalAPI ? "Local API" : "Decision Model")
         } footer: {
-            if let error = localSession.error ?? localModels.service.error ?? localModels.error {
+            if let error = localSession.error ?? (managesLocalAPI ? localModels.service.error ?? localModels.error : nil) {
                 Text(error).foregroundStyle(.red).textSelection(.enabled)
             }
         }
@@ -492,7 +493,7 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
         let base: CGFloat
         if managesLocalModels {
             base = 340
-                + (managesLocalAPI ? 65 : 0)
+                + (managesLocalAPI || nativeModel.state == .installed ? 65 : 0)
                 + (nativeModel.installedURL == nil ? 44 : 50)
         } else if category == .decision {
             base = 350 + (showsAdvanced ? 100 : 0)

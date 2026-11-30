@@ -1,4 +1,5 @@
 import AppKit
+import Fritz
 import SwiftUI
 
 public struct LocalModelStatusSheet: View {
@@ -25,11 +26,12 @@ public struct LocalModelStatusSheet: View {
 
     private var session: ModelsRuntimeSession { runtime.sessions[modelID] ?? .init() }
     private var transfer: ModelTransfer? { store.modelDownloads[modelID] }
-    private var canStopLocalAPI: Bool { session.status == .running || session.status == .starting }
+    private var isDecision: Bool { NativeModelDescriptor.decisionCatalog.contains { $0.id == modelID } }
+    private var canStopModel: Bool { session.status == .running || session.status == .starting }
 
     public var body: some View {
         let status = activeStatus()
-        let canStop = canStopLocalAPI || canStopChats()
+        let canStop = canStopModel || canStopChats()
         FritzDialog("Model Status", separatesActions: true) {
             VStack(alignment: .leading, spacing: 12) {
                 Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 8) {
@@ -43,11 +45,11 @@ public struct LocalModelStatusSheet: View {
                     }
                     if let processID = session.processID {
                         GridRow {
-                            Text("Local API PID").foregroundStyle(.secondary)
+                            Text(isDecision ? "Process ID" : "Local API PID").foregroundStyle(.secondary)
                             Text(String(processID)).monospacedDigit()
                         }
                     }
-                    if canStopLocalAPI, let address = runtime.service.address {
+                    if !isDecision, canStopModel, let address = runtime.service.address {
                         GridRow {
                             Text("Local API Address").foregroundStyle(.secondary)
                             Text(address).textSelection(.enabled)
@@ -63,7 +65,7 @@ public struct LocalModelStatusSheet: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-                if let error = session.error ?? runtime.error {
+                if let error = session.error ?? (isDecision ? nil : runtime.error) {
                     Text(error).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
                 }
@@ -75,13 +77,13 @@ public struct LocalModelStatusSheet: View {
             }
             if status != nil || canStop || session.status == .stopping {
                 Button("Stop") {
-                    if canStopLocalAPI { runtime.stop(modelID) }
+                    if canStopModel { runtime.stop(modelID) }
                     stopChats()
                 }
                 .disabled(!canStop)
             } else {
                 Button("Start") { runtime.start(modelID) }
-                    .disabled(runtime.isLoading || !runtime.installedIDs.contains(modelID))
+                    .disabled(isDecision ? transfer?.installedURL == nil : runtime.isLoading || !runtime.installedIDs.contains(modelID))
             }
             Button("Close") { dismiss() }
                 .keyboardShortcut(.cancelAction)

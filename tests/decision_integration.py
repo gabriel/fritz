@@ -1,6 +1,8 @@
 """Exercise decision transports and provider boundaries without remote credentials."""
 import json
 import os
+import shutil
+import sys
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 import subprocess
@@ -8,7 +10,7 @@ import tempfile
 from threading import Thread
 from uuid import uuid4
 
-from coding_integration import Process
+from coding_integration import Process, assert_gone
 from coding_provider import CodingProvider
 
 
@@ -204,24 +206,29 @@ def chat_decision_tool(url):
         try:
             chat_id = save("Chat", "openai-compatible", f"{url}/v1", "decision-test")
 
-            def chat(selection):
+            def chat(selection, available=True):
                 events = request("chat", {
                     "connectionId": chat_id, "model": "decision-test", "decisionToolModel": selection,
                     "messages": [{"role": "user", "content": "Use the decision model about this meeting."}],
                 })
+                if not available:
+                    assert not any(event["type"].startswith("tool_") for event in events), events
+                    assert not any(tool["function"]["name"] == "evaluate_decision"
+                                   for tool in DecisionEndpoint.requests[-1].get("tools", []))
+                    return
                 finished, = (event for event in events if event["type"] == "tool_end")
                 assert finished["name"] == "evaluate_decision", events
                 assert not any(event["type"] == "host_tool_call" for event in events), events
                 return finished, "".join(event.get("text", "") for event in events)
 
             assert request("decisions.models")[-1]["result"]["models"] == []
-            finished, text = chat("automatic")
-            assert not finished["success"] and "Local Models" in text and "Remote Models" in text, text
+            chat("automatic", available=False)
 
             request("providers.import", {"providers": [{"connection": {
                 "id": str(uuid4()), "name": "Needs a Key", "provider": "openai-decisions",
                 "baseUrl": f"{url}/missing-key", "modelId": "gpt-6-luna",
             }}]})
+            chat("automatic", available=False)
             for name, path in [("First Decision", "/v1"), ("Second Decision", "/second")]:
                 decision_ids.append(save(name, "openai-decisions", f"{url}{path}", "gpt-6-luna", "test-key"))
             options = request("decisions.models")[-1]["result"]["models"]
@@ -235,11 +242,96 @@ def chat_decision_tool(url):
             finished, text = chat(options[1]["id"])
             assert not finished["success"] and "Settings → Decision" in text, text
             assert DecisionEndpoint.decision_paths[-2:] == ["/v1/decisions", "/second/decisions"]
+            request("providers.remove", {"id": decision_ids.pop()})
+            chat("automatic", available=False)
         finally:
             for connection_id in decision_ids:
                 request("providers.remove", {"id": connection_id})
             agent.finish()
-    print("PASS: folderless chat decision tool, empty setup guidance, automatic and explicit selection, removed selection")
+    print("PASS: decision tool availability, automatic and explicit selection, and removal")
+
+
+def resident_slot_lifecycle():
+    with tempfile.TemporaryDirectory(prefix="fritz-resident-slot-") as data:
+        root = Path(data)
+        shutil.copy2(BIN.with_name("fritz"), root / "fritz")
+        # Stand-in native engines exercise the real agent process controls without model weights.
+        (root / "fritz-decision-harness").write_text(f"""#!{sys.executable}
+import json, sys
+assert sys.argv[1:] == ["resident", "--managed"]
+opened = json.loads(sys.stdin.readline())
+session = opened["id"]
+print(json.dumps(dict(type="opened", version=1, id=session, sessionId=session,
+                      generation=0, loaded=True)), flush=True)
+for line in sys.stdin:
+    turn = json.loads(line)
+    result = dict(model=opened["model"], answers={{
+        "judgment": dict(type="noul", noul=turn["request"]["state"]["probability"]),
+    }})
+    print(json.dumps(dict(type="result", version=1, id=turn["id"], sessionId=session,
+                          generation=turn["generation"], result=result)), flush=True)
+""")
+        (root / "fritz-harness").write_text(f"""#!{sys.executable}
+import json, sys
+assert sys.argv[1:] == ["local-session"]
+json.loads(sys.stdin.readline())
+print(json.dumps(dict(type="activity", contextTokens=2048)), flush=True)
+sys.stdin.read()
+""")
+        for binary in ("fritz-harness", "fritz-decision-harness"):
+            (root / binary).chmod(0o755)
+
+        env = dict(os.environ, FRITZ_DATA_DIR=str(root / "data"), FRITZ_MODELS_DIR=str(root / "Models"))
+        agent = Process([root / "fritz", "--agent"], env)
+
+        def send(id, method, **params):
+            agent.send(dict(id=id, method=method, params=params))
+
+        def receive(id, kind):
+            event = agent.receive()
+            assert (event["id"], event["type"]) == (id, kind), event
+            return event
+
+        def setup(id, provider, model):
+            connection_id = str(uuid4())
+            send(id, "providers.save", connection=dict(id=connection_id, name=id, provider=provider, modelId=model))
+            receive(id, "result")
+            return connection_id
+
+        def stop(id):
+            cancel = f"stop-{id}"
+            send(cancel, "cancel", requestId=id)
+            received = {event["id"]: event["type"] for event in (agent.receive(), agent.receive())}
+            assert received == {cancel: "result", id: "cancelled"}, received
+
+        try:
+            chat = setup("chat", "fritz", "qwen3-0.6b-q4_k_m")
+            decision = setup("decision", "ollaya", "laya-en")
+            send("llm", "chat.startLocal", model="qwen3-0.6b-q4_k_m", connectionId=chat)
+            receive("llm", "activity")
+            send("first", "decisions.startLocal", modelId="laya-en")
+            first = receive("first", "decision_ready")["processId"]
+            send("blocked", "decisions.startLocal", modelId="kev-4b")
+            assert "Another local decision model" in receive("blocked", "error")["message"]
+            for index, probability in enumerate((0.8, 0.2)):
+                id = f"turn-{index}"
+                send(id, "decisions.evaluate", connectionId=decision, request={
+                    "model": "laya-en", "state": {"probability": probability},
+                    "questions": {"judgment": {"type": "noul", "instructions": "Is this likely?"}},
+                })
+                assert receive(id, "result")["result"]["answers"]["judgment"]["noul"] == probability
+            stop("first")
+            assert_gone(first)
+            send("second", "decisions.startLocal", modelId="kev-4b")
+            second = receive("second", "decision_ready")["processId"]
+            assert second != first
+            stop("llm")
+            # The decision worker remains resident after local chat exits.
+            os.kill(second, 0)
+        finally:
+            agent.finish()
+        assert_gone(second)
+    print("PASS: independent local chat and resident decision slots, evaluation reuse, and process cleanup")
 
 
 def decision_input(endpoint, state=None, key="test-key"):
@@ -365,6 +457,7 @@ def local_private_input():
 
 def main():
     local_provider_boundaries()
+    resident_slot_lifecycle()
     local_private_input()
     server = ThreadingHTTPServer(("127.0.0.1", 0), DecisionEndpoint)
     thread = Thread(target=server.serve_forever, daemon=True)

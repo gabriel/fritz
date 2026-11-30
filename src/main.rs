@@ -187,22 +187,34 @@ async fn dispatch(
             } else {
                 Vec::new()
             };
+            if options.decision_tool_model.is_some() && !decision_client::has_models().await? {
+                options.decision_tool_model = None;
+            }
             let chat = serde_json::from_value(params.clone())?;
             if let Some(id) = params["localSessionId"].as_str() {
                 sessions.send(id, chat, options, host, emit).await?;
             } else {
-                harness_client::chat_with_host_tools(chat, options, host, emit).await?;
+                sessions.send_remote(chat, options, host, emit).await?;
             }
             Ok(json!({}))
         }
         "decisions.models" => decision_client::list_models().await,
         "decisions.evaluate" => {
-            let response = if let Some(id) = params["connectionId"].as_str() {
+            let connection_id = params["connectionId"].as_str();
+            let input: decision::HarnessInput = if let Some(id) = connection_id {
                 let connection = config::find(Some(id))?;
                 let request = serde_json::from_value(params["request"].clone())?;
-                decision_client::evaluate_connection(connection, request).await?
+                decision_client::connection_input(connection, request)?
             } else {
-                decision_client::evaluate(serde_json::from_value(params.clone())?).await?
+                serde_json::from_value(params.clone())?
+            };
+            let response = if matches!(input.backend, decision::HarnessBackend::Ollaya) {
+                sessions
+                    .decisions
+                    .evaluate_local(input, connection_id.is_some())
+                    .await?
+            } else {
+                decision_client::evaluate(input).await?
             };
             Ok(serde_json::to_value(response)?)
         }
@@ -298,7 +310,10 @@ async fn agent() -> Result<()> {
         } else {
             let sessions = sessions.clone();
             let id = request.id.clone();
-            let is_local = request.method == "chat.startLocal";
+            let is_local = matches!(
+                request.method.as_str(),
+                "chat.startLocal" | "decisions.startLocal"
+            );
             let host = (request.method == "chat"
                 && (request.params["recallPastChats"].as_bool() == Some(true)
                     || request.params["includeCalendar"].as_bool() == Some(true)
@@ -315,6 +330,15 @@ async fn agent() -> Result<()> {
                 };
                 let response = if let Some(stop) = stopped {
                     let outcome = async {
+                        if request.method == "decisions.startLocal" {
+                            let model = request.params["modelId"]
+                                .as_str()
+                                .context("Choose a local decision model.")?;
+                            return sessions
+                                .decisions
+                                .start(&request.id, model.to_owned(), stop, emit)
+                                .await;
+                        }
                         let start = serde_json::from_value(request.params)?;
                         sessions.start(&request.id, start, stop, emit).await
                     }
