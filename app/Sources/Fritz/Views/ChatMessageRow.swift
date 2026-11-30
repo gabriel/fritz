@@ -24,14 +24,14 @@ struct ChatMessageRow: View {
                 } else if wasStopped || message.elapsedTime != nil || message.toolCount > 0 {
                     ChatCompletedWorkDisclosure(message: message, repository: repository)
                 }
-                if !wasStopped && !message.content.isEmpty {
+                if !message.content.isEmpty {
                     ChatAssistantMessage(content: message.content, usage: isActive ? nil : message.usageSummary)
                 }
                 if !wasStopped && !message.isComplete && !isActive && message.elapsedTime == nil {
                     ChatStatusMessage(content: "Response interrupted")
                 }
             }
-            if message.hasMoreBody && !wasStopped {
+            if message.hasMoreBody {
                 Button("Read Full Message", action: openBody)
                     .buttonStyle(.link)
             }
