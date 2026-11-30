@@ -199,6 +199,22 @@ project, open its sidebar context menu and choose **Project Instructions…**.
 Each new chat keeps the instructions it started with. Folder tool rules and
 the folder’s `AGENTS.md` also apply when a folder is attached.
 
+## Chat attachments on Mac
+
+Use the composer’s paperclip button to attach up to eight files. The picker
+starts in the project folder when one is connected. You can send files with a
+message or on their own. Remove a file with its × button before sending.
+
+Fritz uses selectable text from PDFs and recognizes text in scanned pages on
+your Mac. It also reads UTF-8 and UTF-16 text files, including source code.
+Photos are resized for models that accept image input. Built-in Fritz chat
+models accept text. Other files in the project can be attached as paths for
+models that can use the project’s file and command tools.
+
+Fritz saves attachments with the draft and conversation. Sending with a remote
+model shares extracted text, processed photos, and selected project-relative
+paths with the provider as part of the conversation context.
+
 ## Personal memory
 
 Use the table in **Settings → Memory** to add, edit, or delete facts and preferences Fritz

@@ -220,6 +220,14 @@ Neither path returns the key.
 
 ## Chat harness (protocol version 2)
 
+Each user message can include an optional `images` array of up to eight
+`{mediaType:"image/jpeg",base64:"..."}` objects. Each JPEG can be up to 240 KiB
+before encoding. Images count toward the existing message byte and context
+budgets. Remote adapters and Ollama pass images in the provider's native input
+format. The bundled Fritz text runtime rejects image inputs. The Mac app includes
+extracted document text and project-relative file references in message
+`content` as labeled attachment data.
+
 `chat` additionally accepts `projectPath` (an absolute existing directory) and
 `maxTurns` (1–40, default 24). The optional `instructions` string supplies the
 chat's saved instructions. Omission uses the built-in default, and an explicit

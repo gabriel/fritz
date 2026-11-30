@@ -571,6 +571,7 @@ async fn run() -> Result<()> {
                         role: "user".into(),
                         content: prompt,
                         tools: vec![],
+                        images: vec![],
                     }],
                     effort,
                     speed,

@@ -1,0 +1,9 @@
+# Chat attachments
+
+## User request
+
+> Add ability to add attachments like photos and pdfs or text files or whatever is in the project dir
+
+## Delegated prompt
+
+> Monitor the ready pull request for branch codex/chat-attachments in rel-me/fritz through completed CI on its latest head. The PR adds Mac chat attachments, local PDF text extraction and OCR, photo inputs for image-capable providers, and persistent draft and transcript attachments. Use the checkout at /Users/gabe/.codex/worktrees/5ff0/Fritz. Diagnose failures and fix any caused by this change with a focused commit and push, preserving unrelated work. Before editing, coordinate with me if local verification is running. Keep monitoring after a new push until the latest head passes. Report the PR number, head SHA, checks, and any external blockers. Do not merge the PR or change runner configuration.

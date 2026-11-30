@@ -19,6 +19,62 @@ pub struct Message {
     pub content: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tools: Vec<HistoricalTool>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub images: Vec<InputImage>,
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct InputImage {
+    pub media_type: String,
+    pub base64: String,
+}
+
+impl InputImage {
+    fn data_url(&self) -> String {
+        format!("data:{};base64,{}", self.media_type, self.base64)
+    }
+}
+
+impl Message {
+    fn provider_input(&self, kind: ProviderKind) -> Value {
+        if kind == ProviderKind::Gemini {
+            let mut parts = vec![json!({"text":self.content})];
+            parts.extend(self.images.iter().map(
+                |image| json!({"inlineData":{"mimeType":image.media_type,"data":image.base64}}),
+            ));
+            let role = if self.role == "assistant" {
+                "model"
+            } else {
+                "user"
+            };
+            return json!({"role":role,"parts":parts});
+        }
+        if self.images.is_empty() {
+            return json!({"role":self.role,"content":self.content});
+        }
+        if kind == ProviderKind::Ollama {
+            let images: Vec<_> = self.images.iter().map(|image| &image.base64).collect();
+            return json!({"role":self.role,"content":self.content,"images":images});
+        }
+        let text_type = if kind == ProviderKind::Openai {
+            "input_text"
+        } else {
+            "text"
+        };
+        let mut content = Vec::with_capacity(self.images.len() + 1);
+        if !self.content.is_empty() {
+            content.push(json!({"type":text_type,"text":self.content}));
+        }
+        content.extend(self.images.iter().map(|image| match kind {
+            ProviderKind::Openai => json!({"type":"input_image","image_url":image.data_url()}),
+            ProviderKind::Anthropic => json!({"type":"image","source":{
+                "type":"base64","media_type":image.media_type,"data":image.base64
+            }}),
+            _ => json!({"type":"image_url","image_url":{"url":image.data_url()}}),
+        }));
+        json!({"role":self.role,"content":content})
+    }
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -257,6 +313,28 @@ pub(crate) fn payload(
     );
     let mut tool_ids = std::collections::HashSet::new();
     for message in &request.messages {
+        if !message.images.is_empty() {
+            anyhow::ensure!(
+                connection.provider != ProviderKind::Fritz,
+                "This Fritz model accepts text. Choose a model that supports images."
+            );
+            anyhow::ensure!(
+                message.role == "user"
+                    && message.images.len() <= 8
+                    && message
+                        .images
+                        .iter()
+                        .all(|image| image.media_type == "image/jpeg"
+                            && !image.base64.is_empty()
+                            && image.base64.len() <= 327_680
+                            && image
+                                .base64
+                                .bytes()
+                                .all(|b| b.is_ascii_alphanumeric()
+                                    || matches!(b, b'+' | b'/' | b'='))),
+                "Invalid image attachment. Use up to eight JPEG images of at most 240 KiB each."
+            );
+        }
         if message.tools.is_empty() {
             continue;
         }
@@ -289,7 +367,7 @@ pub(crate) fn payload(
     let plain_messages: Vec<_> = request
         .messages
         .iter()
-        .map(|m| json!({"role":m.role,"content":m.content}))
+        .map(|m| m.provider_input(connection.provider))
         .collect();
     let messages = || {
         let mut messages = vec![json!({"role":"system", "content":SYSTEM})];
@@ -333,7 +411,7 @@ pub(crate) fn payload(
         ),
         ProviderKind::Gemini => (
             "gemini",
-            json!({"systemInstruction":{"parts":[{"text":SYSTEM}]},"contents":request.messages.iter().map(|m| json!({"role":if m.role=="assistant" {"model"} else {"user"},"parts":[{"text":m.content}]})).collect::<Vec<_>>() }),
+            json!({"systemInstruction":{"parts":[{"text":SYSTEM}]},"contents":plain_messages}),
         ),
         ProviderKind::Ollama => (
             "api/chat",
@@ -381,6 +459,7 @@ mod tests {
                 role: "user".into(),
                 content: "Hi".into(),
                 tools: vec![],
+                images: vec![],
             }],
             effort: None,
             speed: None,
@@ -405,6 +484,7 @@ mod tests {
                 role: "user".into(),
                 content: "Hi".into(),
                 tools: vec![],
+                images: vec![],
             }],
             effort: Some("max".into()),
             speed: Some("priority".into()),
@@ -455,6 +535,7 @@ mod tests {
                 role: "user".into(),
                 content: "Hi".into(),
                 tools: vec![],
+                images: vec![],
             }],
             effort: Some("high".into()),
             speed: Some("priority".into()),

@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		0482B75354A7C7F558191547 /* ProjectsSidebar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20DCA850CBC772CA88EBED2E /* ProjectsSidebar.swift */; };
+		0CB014CFB5A65695333A30C7 /* ChatAttachment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A75B5EBDA383812FA8D2402 /* ChatAttachment.swift */; };
 		12A033895AC8BB3E499DC179 /* FritzUI in Frameworks */ = {isa = PBXBuildFile; productRef = CD984C7CD5D7BE181952065F /* FritzUI */; };
 		1318D52072F2F1637DA25D1D /* FritzRaven.icns in Resources */ = {isa = PBXBuildFile; fileRef = 8DC560381A84A305A2AD006D /* FritzRaven.icns */; };
 		16E20FCEA82F6A7848E6929B /* FritzSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31B41D0524C0C81414318C5F /* FritzSettingsView.swift */; };
@@ -101,6 +102,7 @@
 		4B07E94B391896D246239ED0 /* ChatStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatStore.swift; sourceTree = "<group>"; };
 		50410FFF06500B44E0F9CF17 /* FritzButtonStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FritzButtonStyle.swift; sourceTree = "<group>"; };
 		58FE6739A8E6B64854F3719E /* MessagingChannels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessagingChannels.swift; sourceTree = "<group>"; };
+		5A75B5EBDA383812FA8D2402 /* ChatAttachment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatAttachment.swift; sourceTree = "<group>"; };
 		5C9C59196277DCB111A0D10F /* CalendarAccess.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarAccess.swift; sourceTree = "<group>"; };
 		5D889D2A5A39ECE1194232E5 /* ChatAssistantMessage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatAssistantMessage.swift; sourceTree = "<group>"; };
 		68E2C42C88F12B1800D985E2 /* Project.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Project.swift; sourceTree = "<group>"; };
@@ -314,6 +316,7 @@
 			children = (
 				A74C73F26BCE7EB0C9D206AD /* AgentClient.swift */,
 				7316C8F4B22E505E76EAA6A1 /* AppleMail.swift */,
+				5A75B5EBDA383812FA8D2402 /* ChatAttachment.swift */,
 				F8486BEE467ADCDE588332B2 /* ChatResponseClipboard.swift */,
 				8B28E9C6CBBF8379A7819249 /* CommandLineInstaller.swift */,
 				02EA134F571522FD186E450D /* DesktopIntegrations.swift */,
@@ -542,6 +545,7 @@
 				F4B85D56E6B4DE46F1B8625F /* CalendarAccess.swift in Sources */,
 				D6ADF64B38D8E11EE66A80FB /* CalendarViews.swift in Sources */,
 				6644C10E0443F6B92425D227 /* ChatAssistantMessage.swift in Sources */,
+				0CB014CFB5A65695333A30C7 /* ChatAttachment.swift in Sources */,
 				60708F2CC8330726FF14E6EA /* ChatCompletedWorkDisclosure.swift in Sources */,
 				7DB130067F16C96A2ED867E8 /* ChatComposer.swift in Sources */,
 				7A7D36A32CBEC67C5684F50D /* ChatMessageRow.swift in Sources */,
