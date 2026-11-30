@@ -275,16 +275,7 @@ struct ChatView: View {
                 viewportHeight: geometry.containerSize.height,
                 visibleBottom: geometry.visibleRect.maxY
             )
-        } action: { old, new in
-            viewportHeight = new.viewportHeight
-            if !store.hasNewer { scrollState.update(to: new, isUserScrolling: isScrollingTranscript) }
-            if isScrollingTranscript && new.visibleBottom < new.viewportHeight + 96 && store.hasOlder {
-                loadHistory(older: true)
-            }
-            if old.contentHeight != new.contentHeight || old.viewportHeight != new.viewportHeight {
-                scrollToLatestIfFollowing()
-            }
-        }
+        } action: handleTranscriptGeometryChange
         .overlay(alignment: .bottom) {
             if !scrollState.followsLatest {
                 Button {
@@ -316,6 +307,17 @@ struct ChatView: View {
     private func scrollToLatestIfFollowing() {
         guard scrollState.followsLatest, !isScrollingTranscript, !store.hasNewer else { return }
         scrollPosition.scrollTo(edge: .bottom)
+    }
+
+    private func handleTranscriptGeometryChange(old: ChatScrollState.Geometry, new: ChatScrollState.Geometry) {
+        viewportHeight = new.viewportHeight
+        if !store.hasNewer { scrollState.update(to: new, isUserScrolling: isScrollingTranscript) }
+        if isScrollingTranscript && new.visibleBottom < new.viewportHeight + 96 && store.hasOlder {
+            loadHistory(older: true)
+        }
+        if old.contentHeight != new.contentHeight || old.viewportHeight != new.viewportHeight {
+            scrollToLatestIfFollowing()
+        }
     }
 
     private func chooseModel(_ model: ChatModelOption) {

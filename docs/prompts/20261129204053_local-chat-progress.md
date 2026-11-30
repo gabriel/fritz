@@ -11,3 +11,7 @@
 ## Delegated prompt
 
 > Monitor the ready Fritz PR for branch codex/chat-progress through completion. Verify checks for the current head and report the PR number, head SHA, and check results. If checks fail, diagnose and fix failures caused by this change, commit and push to the same branch, and verify the new head. Report unrelated blockers. Do not merge. Append any follow-up delegated prompts to the change's prompt log.
+
+## Follow-up delegated prompt
+
+> Please fix the Swift type-check timeout as explicitly requested and push, then monitor the new head. Prepare now, but do not edit this checkout until I confirm the local test process has ended. A clean option is moving the startup status into a small computed view or splitting the scroll content from its long modifier chain; the live tool-specific scroll hook may also be redundant with the existing bottom size anchor. Keep startup/stream/tool behavior. Log this follow-up delegated prompt.
