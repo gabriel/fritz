@@ -3,6 +3,7 @@ import Foundation
 public struct ModelPickerSection<Value>: Identifiable {
   public enum ID: Hashable {
     case recent
+    case installed
     case provider(String)
   }
   public let id: ID
@@ -45,11 +46,15 @@ public enum ModelPickerData<Value> {
         available.contains($0.id) && $0.id != selectedModelID
       }.prefix(max(0, recentLimit)))
     if !recent.isEmpty { sections.append(.init(id: .recent, title: "Recent", models: recent)) }
+    let installed = models.filter(\.isInstalled)
+    if !installed.isEmpty {
+      sections.append(.init(id: .installed, title: "Installed", models: installed))
+    }
     for provider in providers(
       from: models, providerOrder: providerOrder, selectedModelID: selectedModelID
     ) {
       let visible = Array(
-        models.filter { $0.displayProvider.id == provider.id }.prefix(
+        models.filter { !$0.isInstalled && $0.displayProvider.id == provider.id }.prefix(
           max(0, providerLimit)))
       if !visible.isEmpty {
         sections.append(

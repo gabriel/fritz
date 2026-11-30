@@ -17,6 +17,7 @@ struct ChatComposer: View {
     let isFocused: FocusState<Bool>.Binding
     let models: [ChatModelOption]
     let recentModels: [ChatModelOption]
+    let installedLocalIDs: Set<String>
     let modelProviders: [AIProviderKind]
     let selectedModel: ChatModelOption?
     let selectedEffort: ChatReasoningEffort
@@ -48,6 +49,7 @@ struct ChatComposer: View {
                 ChatModelPicker(
                     models: models,
                     recentModels: recentModels,
+                    installedLocalIDs: installedLocalIDs,
                     modelProviders: modelProviders,
                     selectedModel: selectedModel,
                     selectedEffort: selectedEffort,
@@ -109,6 +111,7 @@ private struct ChatLocalModelButtonSurface: ViewModifier {
 private struct ChatModelPicker: View {
     let models: [ChatModelOption]
     let recentModels: [ChatModelOption]
+    let installedLocalIDs: Set<String>
     let modelProviders: [AIProviderKind]
     let selectedModel: ChatModelOption?
     let selectedEffort: ChatReasoningEffort
@@ -174,6 +177,7 @@ private struct ChatModelPicker: View {
             ChatModelPickerPopover(
                 models: models,
                 recentModels: recentModels,
+                installedLocalIDs: installedLocalIDs,
                 modelProviders: modelProviders,
                 selectedModelID: selectedModel?.id,
                 selectModel: { model in isChoosingModel = false; selectModel(model) },
@@ -218,6 +222,7 @@ private struct ChatModelPicker: View {
 struct ChatModelPickerPopover: View {
     let models: [ChatModelOption]
     let recentModels: [ChatModelOption]
+    let installedLocalIDs: Set<String>
     let modelProviders: [AIProviderKind]
     let selectedModelID: String?
     let selectModel: (ChatModelOption) -> Void
@@ -228,6 +233,7 @@ struct ChatModelPickerPopover: View {
     init(
         models: [ChatModelOption],
         recentModels: [ChatModelOption],
+        installedLocalIDs: Set<String>,
         modelProviders: [AIProviderKind],
         selectedModelID: String?,
         selectModel: @escaping (ChatModelOption) -> Void,
@@ -237,6 +243,7 @@ struct ChatModelPickerPopover: View {
     ) {
         self.models = models
         self.recentModels = recentModels
+        self.installedLocalIDs = installedLocalIDs
         self.modelProviders = modelProviders
         self.selectedModelID = selectedModelID
         self.selectModel = selectModel
@@ -247,7 +254,8 @@ struct ChatModelPickerPopover: View {
 
     var body: some View {
         FritzUI.ModelPickerPopover(
-            models: models.map(Self.item), recentModels: recentModels.map(Self.item),
+            models: models.map { Self.item($0, installedLocalIDs: installedLocalIDs) },
+            recentModels: recentModels.map { Self.item($0, installedLocalIDs: installedLocalIDs) },
             modelProviders: (modelProviders + AIProviderKind.allCases).map(\.rawValue),
             selectedModelID: selectedModelID,
             selectModel: { selectModel($0.value) }, configureModels: configureModels,
@@ -258,16 +266,24 @@ struct ChatModelPickerPopover: View {
         .fritzPickerStyle(PickerStyle(background: Color(nsColor: .textBackgroundColor)))
     }
 
-    static func item(_ model: ChatModelOption) -> ModelPickerItem<ChatModelOption> {
-        .init(id: model.id, value: model, displayName: model.displayName, modelID: model.modelID,
+    private static func item(_ model: ChatModelOption, installedLocalIDs: Set<String>) -> ModelPickerItem<ChatModelOption> {
+        let isInstalled = model.provider == .fritz && installedLocalIDs.contains(model.modelID)
+        let badge: PickerBadge?
+        if isInstalled {
+            badge = .init(systemImage: "internaldrive", help: "Installed", accessibilityLabel: "Installed")
+        } else if model.connectionID == nil {
+            badge = .init(systemImage: "plus.circle", help: "Set up model", accessibilityLabel: "Setup required")
+        } else if model.verification == .compatible {
+            badge = .init(systemImage: "wrench.and.screwdriver",
+                          help: "Provider reports tool compatibility; not yet Fritz verified",
+                          accessibilityLabel: "Tool compatible, not Fritz verified")
+        } else {
+            badge = nil
+        }
+        return .init(id: model.id, value: model, displayName: model.displayName, modelID: model.modelID,
               provider: .init(id: model.displayProvider.id, displayName: model.displayProvider.displayName,
                               groupID: model.provider.rawValue),
               sourceName: model.connectionName, isRecommended: model.capabilities.isRecommendedInChatPicker,
-              badge: model.connectionID == nil ? .init(systemImage: "plus.circle", help: "Set up model",
-                accessibilityLabel: "Setup required") : model.verification == .compatible ? .init(
-                systemImage: "wrench.and.screwdriver",
-                help: "Provider reports tool compatibility; not yet Fritz verified",
-                accessibilityLabel: "Tool compatible, not Fritz verified"
-              ) : nil)
+              badge: badge, isInstalled: isInstalled)
     }
 }

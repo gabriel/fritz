@@ -166,6 +166,7 @@ struct ChatView: View {
             isFocused: $isFocused,
             models: providers.pickerModels,
             recentModels: providers.recentModels,
+            installedLocalIDs: providers.installedLocalModelIDs,
             modelProviders: providers.providerOrder,
             selectedModel: store.selectedModel,
             selectedEffort: store.effort,

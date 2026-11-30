@@ -4,12 +4,13 @@ import XCTest
 
 final class PickerTests: XCTestCase {
   private func model(
-    _ id: String, group: String = "rel", display: String? = nil, recommended: Bool = true
+    _ id: String, group: String = "rel", display: String? = nil, recommended: Bool = true,
+    installed: Bool = false
   ) -> ModelPickerItem<String> {
     .init(
       id: id, value: "host:\(id)", displayName: id, modelID: id,
       provider: .init(id: display ?? group, displayName: display ?? group, groupID: group),
-      sourceName: "Work account", isRecommended: recommended)
+      sourceName: "Work account", isRecommended: recommended, isInstalled: installed)
   }
 
   func testModelLocationsKeepServiceConnectionsRemote() {
@@ -23,14 +24,17 @@ final class PickerTests: XCTestCase {
     let models = [
       model("local"), model("generic", group: "compatible"),
       model("aws", group: "compatible", display: "bedrock"),
+      model("installed", group: "fritz", installed: true), model("download", group: "fritz"),
     ]
     let sections = ModelPickerData.sections(
       from: models, recentModels: [models[0], model("deleted")],
       providerOrder: ["compatible", "rel"])
-    XCTAssertEqual(sections.map(\.title), ["Recent", "compatible", "bedrock", "rel"])
+    XCTAssertEqual(sections.map(\.title), ["Recent", "Installed", "compatible", "bedrock", "rel", "fritz"])
+    XCTAssertEqual(sections.first { $0.id == .installed }?.models.map(\.id), ["installed"])
+    XCTAssertEqual(sections.last?.models.map(\.id), ["download"])
     XCTAssertEqual(sections.first?.models.map(\.id), ["local"])
-    XCTAssertEqual(sections.last?.models.first?.value, "host:local")
-    XCTAssertNotEqual(sections.first?.id, sections.last?.id)
+    XCTAssertEqual(sections.first { $0.id == .provider("rel") }?.models.first?.value, "host:local")
+    XCTAssertNotEqual(sections.first?.id, sections.first { $0.id == .provider("rel") }?.id)
   }
 
   func testProviderFiltersIncludeUnconfiguredPresetsAndKeepSelectedProviderFirst() {

@@ -49,6 +49,9 @@ startup progress, KV cache usage, and Local API process details. Use **Stop** to
 cancel startup or stop the model and its active chats. **Open in Finder**
 reveals the installed file.
 
+The chat model picker lists local models already on disk under **Installed**.
+Select one to use it in the current chat.
+
 Send loads the selected local model before submitting your message. You can
 also use the play button beside the model picker to load it ahead of time.
 The loaded model stays available across chats and projects, even if you change
