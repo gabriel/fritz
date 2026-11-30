@@ -374,12 +374,13 @@ private struct FritzWorkspaceView: View {
             workspaceWidth = $0
         }
         .toolbar {
-            ToolbarItem(placement: .navigation) {
+            ToolbarItemGroup(placement: .navigation) {
                 WindowNewItemMenu(canCreateThread: state.workspace.canCreateThread,
                                   createProject: { state.isCreatingProject = true },
                                   createThread: state.newThread,
                                   createRemoteModel: { openWindow(id: "remote-models") },
                                   createLocalModel: { openWindow(id: "local-models") })
+                newThreadToolbarButton
             }
             ToolbarItemGroup(placement: .principal) {
                 Button("Local Models", systemImage: "cpu") { openWindow(id: "local-models") }
@@ -391,8 +392,7 @@ private struct FritzWorkspaceView: View {
                     .buttonStyle(FritzButtonStyle(.toolbar))
                     .help("Remote Models")
             }
-            ToolbarItemGroup(placement: .primaryAction) {
-                newThreadToolbarButton
+            ToolbarItem(placement: .primaryAction) {
                 Button("Toggle Browser", systemImage: "safari") {
                     state.isBrowserPresented.toggle()
                 }
