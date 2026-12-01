@@ -11,7 +11,7 @@ import subprocess
 import tempfile
 
 
-REPOSITORY = "rel-me/fritz"
+REPOSITORY = "gabriel/fritz"
 VERSION_PATTERN = r"[0-9]+\.[0-9]+\.[0-9]+(?:-beta\.[1-9][0-9]*)?"
 
 

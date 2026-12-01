@@ -124,13 +124,10 @@ PRs by other authors skip every job, including the final check; rerunning one as
 `gabriel` does not change eligibility. Feature-branch pushes do not start a
 duplicate run. New commits cancel older runs for the same PR or branch.
 
-macOS checks use the organization's `Mac mini` group, restricted to `rel`,
-`rel-tools`, and `fritz`. Its five runners, `runner-mac-mini-1` through
-`runner-mac-mini-5`, carry `self-hosted`, `macOS`, `ARM64`, `runner-ci`, and
-`runner-snapshot-ci`. Each has its own installation and `_work` directory under
-`/Users/runner-ci/actions-runner-mac-mini-N`, owned by the Standard `runner-ci`
-macOS account. The previous `local` account's services are disabled; their files
-are retained for rollback and must not be started alongside the migrated runners.
+macOS checks require a runner registered with `gabriel/fritz`. The previous
+`rel-me` organization runner group serves repositories in that organization.
+Give each Fritz runner its own installation and `_work` directory under the
+Standard `runner-ci` macOS account.
 Fritz macOS CI additionally requires the `fritz-isolated-account` label, assigned
 only to runners installed and run under `runner-ci`. Do not assign this label to
 a desktop-account runner. The wrapper checks the actual account name before
@@ -170,7 +167,9 @@ termination or a machine failure can bypass cleanup; using a dedicated account
 keeps both in-progress changes and interrupted cleanup away from personal
 credentials and desktop applications. It does not unlock the login Keychain.
 The service plists live in `runner-ci`'s `~/Library/LaunchAgents` and start at
-that account's graphical login. Sign in to `runner-ci` once, then fast-switch
+that account's graphical login. Set `SessionCreate` to `false` in the Fritz
+runner's plist so the runner inherits the Quartz login session, then restart
+the service. Sign in to `runner-ci` once, then fast-switch
 back to the desktop account without logging `runner-ci` out. Running `su` alone
 creates a background user session, which does not provide the graphical session
 needed for macOS UI tests. Never enable automatic login or disable FileVault for
@@ -183,9 +182,9 @@ Tests compile the Rust and Swift code they
 exercise. After tests, CI also builds both Debug app editions and checks their
 framework contents. CI does not build, stage, or sign a release app. Verify packaging and signing separately
 with `CONFIGURATION=release make build` when needed.
-The final “Libraries, app, and runtime” check
-runs on `blacksmith-2vcpu-ubuntu-2404` and requires the macOS job to succeed.
-The repository must be enabled in the Blacksmith GitHub App for that job to run.
+The catalog and website job and the final “Libraries, app, and runtime” check
+use GitHub-hosted Ubuntu 24.04 runners. The final check requires both the
+catalog and macOS jobs to succeed.
 
 CI sets `FRITZ_BUILD_ROOT` to
 `~/Builds/Machine/Fritz/ci/runners/<runner-name-hash>/<toolchain-fingerprint>`.

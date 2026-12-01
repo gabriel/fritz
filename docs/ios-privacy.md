@@ -26,4 +26,4 @@ You can delete a chat from the Chats list and remove a saved connection and
 its key from Providers. Device-side deletion does not erase records already
 stored by your model provider.
 
-For support, contact the [Fritz maintainers](https://github.com/rel-me/fritz).
+For support, contact the [Fritz maintainers](https://github.com/gabriel/fritz).
