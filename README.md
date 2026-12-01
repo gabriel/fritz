@@ -64,18 +64,21 @@ startup releases it and keeps your draft.
 
 ## Interactive chat responses on Mac
 
-Ask Fritz for a chart, comparison table, or simple form in a chat. The selected
-model can generate [OpenUI Lang](https://www.openui.com/docs/openui-lang)
-alongside Markdown. Fritz uses [Swift OpenUI](https://github.com/rel-me/swift-openui)
+OpenUI is off by default. Turn on **Enable OpenUI** under **Settings → General → OpenUI**
+to ask Fritz for a chart, comparison table, or simple form. Use **Prompt to Include**
+to edit the instructions Fritz sends with new chat turns, or restore the built-in prompt.
+The selected model can generate [OpenUI Lang](https://www.openui.com/docs/openui-lang)
+alongside Markdown. Fritz uses [Swift OpenUI](https://github.com/gabriel/swift-openui)
 to render cards, metrics, tables, charts, disclosures, buttons, and forms as
 native controls. On macOS 26 and later, generated buttons use Liquid Glass. Saved
-responses render again when you reopen a chat, and **Copy response** copies the
-original Markdown and OpenUI source.
+responses render as interactive controls whenever OpenUI is enabled. With OpenUI
+off, Fritz shows the original Markdown and OpenUI source. **Copy response** also
+copies the original source.
 
 A follow-up button or form submission adds text to the current chat draft. You
 can edit it before you send. Form field edits are kept while the form is on
 screen. Generated links open only when clicked. Fritz supports the component
-and action signatures listed in the [Swift OpenUI component prompt](https://github.com/rel-me/swift-openui/blob/0.1.0/Sources/OpenUI/OpenUILibrary.swift).
+and action signatures listed in the [Swift OpenUI component prompt](https://github.com/gabriel/swift-openui/blob/0.1.0/Sources/OpenUI/OpenUILibrary.swift).
 
 ## Install
 
