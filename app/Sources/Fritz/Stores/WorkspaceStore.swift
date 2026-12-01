@@ -31,6 +31,7 @@ import Observation
     @ObservationIgnored private var projectRevision = 0
     @ObservationIgnored private var threadRevision = 0
     @ObservationIgnored private var pendingSelection: UUID?
+    private var requestedSidebarThreadID: UUID?
     private var unavailableProjects: Set<UUID> = []
     private var projectPageEnd: Int64?
     private var threadPageEnd: Int64?
@@ -63,6 +64,7 @@ import Observation
     }
 
     var selectedThreadID: UUID? { selectedThread?.id }
+    var sidebarSelectionID: UUID? { requestedSidebarThreadID ?? selectedThreadID }
     var canCreateThread: Bool {
         canSave && !isEditing && (selectedProject.map { isAvailable($0) } ?? projects.contains { isAvailable($0) })
     }
@@ -118,23 +120,31 @@ import Observation
         await run { try await self.loadThreads(cursors: cursors) }
     }
 
+    func selectFromSidebar(_ id: UUID?) {
+        guard let id, canSave, id != sidebarSelectionID else { return }
+        // AppKit reads the selection again before the asynchronous switch completes.
+        requestedSidebarThreadID = id
+        Task {
+            guard requestedSidebarThreadID == id else { return }
+            await select(id)
+        }
+    }
+
     func select(_ id: UUID?) async {
         guard let id, canSave else { return }
         if isEditing {
             pendingSelection = id
             return
         }
+        defer {
+            if requestedSidebarThreadID == id { requestedSidebarThreadID = nil }
+        }
         guard id != selectedThreadID else { return }
         await run {
             guard let selection = try await self.repository.lookup(id) else { return }
             try await self.flushSelectedPreferences()
             try await self.repository.select(id)
-            await self.show(selection)
-            if self.expandedProjectID != selection.project.id {
-                self.expandedProjectID = selection.project.id
-                self.threadCursors = [0]
-                try await self.loadThreads()
-            }
+            await self.show(selection, revealOnFirstPage: self.expandedProjectID != selection.project.id)
         }
     }
 
@@ -180,14 +190,11 @@ import Observation
     }
 
     private func showNew(_ selection: ProjectSelection) async {
-        await show(selection)
-        expandedProjectID = selection.project.id
-        threadCursors = [0]
         do {
             try await loadProjects()
-            try await loadThreads()
-            await refreshAvailability()
         } catch { self.error = error.localizedDescription }
+        await show(selection, revealOnFirstPage: true)
+        await refreshAvailability()
     }
 
     func renameProject(_ id: UUID, to input: String) async {
@@ -310,7 +317,7 @@ import Observation
         for chat in pending { await chat.finish() }
     }
 
-    private func show(_ selection: ProjectSelection?) async {
+    private func show(_ selection: ProjectSelection?, revealOnFirstPage: Bool = false) async {
         let priorChat = selectedChat
         let chat: ChatStore?
         if let selection {
@@ -329,16 +336,28 @@ import Observation
                     }
                 }
                 created.onIdle = { [weak self] in self?.pruneChats() }
-                chats[id] = (selection.project.id, created)
                 chat = created
             }
         } else { chat = nil }
+
+        await chat?.restore()
+        if let selection, revealOnFirstPage {
+            do {
+                let projectID = selection.project.id
+                let page = try await repository.threads(in: projectID, includeArchived: false)
+                // Discard refreshes that started against the previous sidebar page.
+                threadRevision += 1
+                expandedProjectID = projectID
+                applyThreadPage(page, cursors: [0])
+            } catch { self.error = error.localizedDescription }
+        }
+        // Publish the loaded conversation with its final sidebar row.
+        if let selection, let chat { chats[chat.threadID] = (selection.project.id, chat) }
         selectedProject = selection?.project
         selectedThread = selection?.thread
         selectedChat = chat
         if priorChat !== chat, let priorChat { _ = await priorChat.savePreferences() }
         pruneChats()
-        await chat?.restore()
     }
 
     private func pruneChats() {
@@ -379,6 +398,10 @@ import Observation
         let cursors = cursors ?? threadCursors
         let page = try await repository.threads(in: id, after: cursors.last ?? 0, includeArchived: false)
         guard revision == threadRevision else { return }
+        applyThreadPage(page, cursors: cursors)
+    }
+
+    private func applyThreadPage(_ page: SidebarPage<ProjectThread>, cursors: [Int64]) {
         threadCursors = cursors
         threadPageEnd = page.rows.last?.position
         hasMoreThreads = page.hasMore
