@@ -159,6 +159,18 @@ jobs:
           gh --version
       - name: Compile tests and check Rust outside the session lock
         run: make -j2 ci-prepare
+      - name: Report macOS graphical session
+        run: |
+          sw_vers -productVersion
+          swift -e '
+            import CoreGraphics
+            import Foundation
+
+            let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+            let onConsole = session?[kCGSessionOnConsoleKey as String] as? Bool
+            let loginDone = session?[kCGSessionLoginDoneKey as String] as? Bool
+            print("Quartz session: \(session != nil), on console: \(onConsole.map(String.init) ?? "unknown"), login complete: \(loginDone.map(String.init) ?? "unknown")")
+          '
       - name: Test Rust, runtime, libraries, application, and snapshots
         env:
           FRITZ_SNAPSHOT_MODE: compare
