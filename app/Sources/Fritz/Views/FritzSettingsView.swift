@@ -433,6 +433,7 @@ private struct FritzGeneralSettingsView: View {
     let modelStorage: ModelStorage
     @State private var installResult: CommandLineInstaller.InstallResult?
     @State private var showsLicenses = false
+    @State private var editingOpenUIInstructions = false
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -476,6 +477,14 @@ private struct FritzGeneralSettingsView: View {
                     ModelStorageLocation(storage: modelStorage)
                         .id("model-storage")
                 }
+                Section("OpenUI") {
+                    Toggle("Enable OpenUI", isOn: $settings.isOpenUIEnabled)
+                    LabeledContent("Prompt to Include") {
+                        Button("Edit…") { editingOpenUIInstructions = true }
+                            .accessibilityLabel("Edit OpenUI Prompt")
+                    }
+                    .disabled(!settings.isOpenUIEnabled)
+                }
                 Section {
                     Button {
                         showsLicenses = true
@@ -491,6 +500,12 @@ private struct FritzGeneralSettingsView: View {
             .fritzSettingsFormStyle()
             .sheet(isPresented: $showsLicenses) {
                 FritzModelLicensesView()
+            }
+            .sheet(isPresented: $editingOpenUIInstructions) {
+                ChatInstructionsSheet(title: "OpenUI Prompt", instructions: settings.openUIInstructions,
+                                      resetValue: AppSettings.builtInOpenUIInstructions, footer: nil) {
+                    try settings.setOpenUIInstructions($0)
+                }
             }
             .safeAreaInset(edge: .bottom) {
                 if let error = settings.error { Text(error).foregroundStyle(.orange).textSelection(.enabled).padding() }

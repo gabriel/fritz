@@ -9,6 +9,7 @@ struct ChatAssistantMessage: View {
     let usage: ChatResponseUsageSummary?
     let isStreaming: Bool
     let hasMoreBody: Bool
+    let isOpenUIEnabled: Bool
     let allowsActions: Bool
     let addFollowUp: (String) -> Void
     @Environment(\.chatIsVisualEffectCopy) private var isVisualEffectCopy
@@ -16,11 +17,15 @@ struct ChatAssistantMessage: View {
 
     var body: some View {
         FritzUI.ChatAssistantMessage(copy: { ChatResponseClipboard.copy(content) }, usage: usage) {
-            OpenUIResponseView(
-                content, isStreaming: isStreaming, isTruncated: hasMoreBody,
-                allowsActions: allowsActions, isDecorative: isVisualEffectCopy,
-                onAction: handleOpenUIAction, fallback: markdown
-            )
+            if isOpenUIEnabled {
+                OpenUIResponseView(
+                    content, isStreaming: isStreaming, isTruncated: hasMoreBody,
+                    allowsActions: allowsActions, isDecorative: isVisualEffectCopy,
+                    onAction: handleOpenUIAction, fallback: markdown
+                )
+            } else {
+                markdown(content)
+            }
         }
     }
 

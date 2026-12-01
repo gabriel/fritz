@@ -233,11 +233,13 @@ extracted document text and project-relative file references in message
 `maxTurns` (1–40, default 24). The optional `instructions` string supplies the
 chat's saved instructions. Omission uses the built-in default, and an explicit
 empty string clears the configurable instructions. The harness retains the
-folder rules and root `AGENTS.md` when applicable. The macOS chat supplies
-`openUIInstructions` (up to 8 KiB) from the version of Swift OpenUI it links.
+folder rules and root `AGENTS.md` when applicable. When OpenUI is enabled, the
+macOS chat supplies its configured `openUIInstructions` (up to 8 KiB) unless
+the prompt is empty. The default prompt comes from the linked Swift OpenUI
+version and includes Fritz's draft behavior.
 The harness adds these component and formatting instructions to the system
 prompt. Generated programs arrive as ordinary text deltas and are stored
-as assistant text. The macOS app renders the `openui-lang` fences. Other chat
+as assistant text. The macOS app renders the `openui-lang` fences when OpenUI is enabled. Other chat
 clients can omit this field. The app sets
 `includePersonalMemory: true` to load the current user-edited facts and
 preferences from the agent's FritzClaw-backed store. The agent passes the

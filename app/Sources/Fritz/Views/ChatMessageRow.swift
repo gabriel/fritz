@@ -5,6 +5,7 @@ import SwiftUI
 struct ChatMessageRow: View {
     let message: ChatMessage
     let isActive: Bool
+    let isOpenUIEnabled: Bool
     let activity: ChatTurnActivity?
     let activeTools: [ChatToolActivity]
     let repository: ProjectRepository
@@ -39,6 +40,7 @@ struct ChatMessageRow: View {
                 if !message.content.isEmpty {
                     ChatAssistantMessage(content: message.content, usage: isActive ? nil : message.usageSummary,
                                          isStreaming: isActive, hasMoreBody: message.hasMoreBody,
+                                         isOpenUIEnabled: isOpenUIEnabled,
                                          allowsActions: !isActive && message.isComplete, addFollowUp: addFollowUp)
                 }
                 if !wasStopped && !message.isComplete && !isActive && message.elapsedTime == nil {

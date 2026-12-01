@@ -677,6 +677,58 @@ import FritzUpdates
         XCTAssertEqual(changed.context.first?.content, history)
     }
 
+    func testOpenUIPromptIsOptInAndAppliesToExistingChats() async throws {
+        let root = try directory()
+        let script = #"""
+        import json, sys
+        for line in sys.stdin:
+            request = json.loads(line)
+            if request["method"] == "chat":
+                text = request["params"].get("openUIInstructions", "No OpenUI prompt")
+                for event in [{"type": "delta", "text": text}, {"type": "result", "result": {}}]:
+                    print(json.dumps(dict(event, id=request["id"])), flush=True)
+        """#
+        let agent = AgentClient(executableURL: URL(fileURLWithPath: "/usr/bin/python3"),
+                                arguments: ["-u", "-c", script], environment: ["PATH": "/usr/bin:/bin"])
+        agent.start()
+        defer { agent.stop() }
+        let workspace = WorkspaceStore(agent: agent, dataDirectory: root)
+        await workspace.restore()
+        _ = try await workspace.createProject(name: "Test", directory: root)
+        let chat = try XCTUnwrap(workspace.selectedChat)
+        chat.select(ChatModelOption(connection: ProviderConnection(name: "Fixture",
+                                                                   provider: .openAICompatible, modelID: "fixture")))
+
+        func sendAndExpect(_ text: String) async {
+            chat.draft = "Show a comparison"
+            let completed = expectation(description: "Chat turn completed")
+            chat.onIdle = { completed.fulfill() }
+            chat.send()
+            await fulfillment(of: [completed], timeout: 3)
+            XCTAssertNil(chat.error)
+            XCTAssertEqual(chat.messages.last?.content, text)
+        }
+
+        await sendAndExpect("No OpenUI prompt")
+        workspace.appSettings.isOpenUIEnabled = true
+        await sendAndExpect(AppSettings.builtInOpenUIInstructions)
+
+        let customPrompt = "Use OpenUI for short comparison tables."
+        try workspace.appSettings.setOpenUIInstructions(customPrompt)
+        XCTAssertThrowsError(try workspace.appSettings.setOpenUIInstructions(String(repeating: "é", count: 4097)))
+        await sendAndExpect(customPrompt)
+        let reopened = AppSettings(database: AppDatabase(directory: root))
+        XCTAssertTrue(reopened.isOpenUIEnabled)
+        XCTAssertEqual(reopened.openUIInstructions, customPrompt)
+
+        workspace.appSettings.isOpenUIEnabled = false
+        await sendAndExpect("No OpenUI prompt")
+        workspace.appSettings.isOpenUIEnabled = true
+        await sendAndExpect(customPrompt)
+        try workspace.appSettings.setOpenUIInstructions("")
+        await sendAndExpect("No OpenUI prompt")
+    }
+
     func testSettingsAndRecentsAreIsolatedAndSurviveRestart() throws {
         let root = try directory()
         let database = AppDatabase(directory: root)

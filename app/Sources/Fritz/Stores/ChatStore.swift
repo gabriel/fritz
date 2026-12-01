@@ -2,7 +2,6 @@ import Foundation
 import Fritz
 import FritzUI
 import Observation
-import OpenUI
 
 struct ChatMessage: Identifiable, Equatable, Sendable {
     var id: UUID
@@ -194,6 +193,7 @@ private struct CompactionReceipt: Decodable {
 
     var activeEntryID: UUID? { isResponding ? requestID : nil }
     var hasPendingWork: Bool { isResponding || isImportingAttachments }
+    var isOpenUIEnabled: Bool { appSettings?.isOpenUIEnabled == true }
 
     private var residentModel: LocalChatRuntime.Run? {
         guard let selectedModel, selectedModel.provider == .fritz,
@@ -329,6 +329,7 @@ private struct CompactionReceipt: Decodable {
         stopReason = nil
         let harness = appSettings?.harness ?? HarnessSettings()
         let decisionModel = appSettings?.decisionModel ?? AppSettings.automaticDecisionModel
+        let openUIInstructions = isOpenUIEnabled ? appSettings?.openUIInstructions : nil
         let originalDraft = mentionDraft
         let originalAttachments = attachments
         let browserScope = resolveMentions?(originalDraft)
@@ -398,9 +399,10 @@ private struct CompactionReceipt: Decodable {
                         "connectionId": connectionID.uuidString, "model": model.modelID,
                         "messages": try JSONSerialization.jsonObject(with: history),
                         "context": contextParams, "decisionToolModel": decisionModel,
-                        "openUIInstructions": OpenUILibrary.modelInstructions
-                            + "\nIn Fritz, follow-up buttons and forms add editable text to the chat draft. The user sends it separately.",
                     ]
+                    if let openUIInstructions, !openUIInstructions.isEmpty {
+                        params["openUIInstructions"] = openUIInstructions
+                    }
                     if let projectPath { params["projectPath"] = projectPath }
                     if let browserScope, !browserScope.tabs.isEmpty { params["browserTabs"] = browserScope.descriptors }
                     if recallPastChats { params["recallPastChats"] = true }

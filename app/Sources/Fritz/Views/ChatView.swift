@@ -283,6 +283,7 @@ struct ChatView: View {
                 ChatMessageRow(
                     message: message,
                     isActive: isActive,
+                    isOpenUIEnabled: store.isOpenUIEnabled,
                     activity: isActive ? store.activity : nil,
                     activeTools: isActive ? store.activeTools : [],
                     repository: store.repository,

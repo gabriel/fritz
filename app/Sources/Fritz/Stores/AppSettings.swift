@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import Fritz
 import FritzUpdates
+import OpenUI
 
 struct HarnessSettings: Codable, Equatable, Sendable {
     var automaticCompaction = true
@@ -22,8 +23,12 @@ struct HarnessSettings: Codable, Equatable, Sendable {
     nonisolated static let builtInInstructions = "You are Fritz, a helpful assistant."
     nonisolated static let automaticDecisionModel = "automatic"
     nonisolated static let instructionByteLimit = 16 * 1024
+    nonisolated static let builtInOpenUIInstructions = OpenUILibrary.modelInstructions
+        + "\nIn Fritz, follow-up buttons and forms add editable text to the chat draft. The user sends it separately."
 
     private(set) var defaultInstructions = AppSettings.builtInInstructions
+    private(set) var openUIInstructions = AppSettings.builtInOpenUIInstructions
+    var isOpenUIEnabled = false { didSet { save(isOpenUIEnabled, key: "openUIEnabled") } }
     var appearance = AppAppearance.system.rawValue { didSet { save(appearance, key: "appearance") } }
     var updateChannel = AppUpdateChannel.release.rawValue { didSet { save(updateChannel, key: "updateChannel") } }
     var selectedTab = FritzSettingsTab.general.rawValue { didSet { save(selectedTab, key: "settingsTab") } }
@@ -50,6 +55,8 @@ struct HarnessSettings: Codable, Equatable, Sendable {
             decisionModel = try database.setting("decisionModel") ?? Self.automaticDecisionModel
             harness = try database.setting("harness") ?? HarnessSettings()
             defaultInstructions = try database.setting("defaultInstructions") ?? Self.builtInInstructions
+            openUIInstructions = try database.setting("openUIInstructions") ?? Self.builtInOpenUIInstructions
+            isOpenUIEnabled = try database.setting("openUIEnabled") ?? false
             quantizedKVCacheModelIDs = try database.setting("quantizedKVCacheModelIDs") ?? []
         } catch {
             canSave = false
@@ -62,6 +69,16 @@ struct HarnessSettings: Codable, Equatable, Sendable {
         let instructions = try Self.validatedInstructions(input)
         try database.set(instructions, for: "defaultInstructions")
         defaultInstructions = instructions
+    }
+
+    func setOpenUIInstructions(_ input: String) throws {
+        guard canSave else { throw AgentFailure(message: "Settings could not be loaded.") }
+        let instructions = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard instructions.utf8.count <= 8 * 1024 else {
+            throw AgentFailure(message: "OpenUI instructions must fit in 8 KiB.")
+        }
+        try database.set(instructions, for: "openUIInstructions")
+        openUIInstructions = instructions
     }
 
     nonisolated static func validatedInstructions(_ input: String) throws -> String {
