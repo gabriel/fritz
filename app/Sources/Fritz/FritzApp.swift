@@ -567,11 +567,12 @@ private struct FritzStatusBar: View {
     private let totalMemory = ProcessInfo.processInfo.physicalMemory
 
     var body: some View {
-        let free = freeMemory.map(gibibytes) ?? "—"
-        let model = modelWeights.map(gibibytes) ?? "—"
+        let free = freeMemory.map { "\(gibibytes($0))G" } ?? "—"
+        let weights = modelWeights.flatMap { $0 > 0 ? gibibytes($0) : nil }
         let total = gibibytes(totalMemory)
-        let spokenFree = freeMemory == nil ? "Free memory unavailable" : "\(free) GiB free"
-        let spokenModel = modelWeights == nil ? "Model weight estimate unavailable" : "\(model) GiB estimated model weights"
+        let memorySummary = "\(free) / \(total)G (free)" + (weights.map { " · \($0)G weights" } ?? "")
+        let spokenFree = freeMemory.map { "\(gibibytes($0)) GiB free" } ?? "Free memory unavailable"
+        let spokenMemory = "\(spokenFree), \(total) GiB total" + (weights.map { ", \($0) GiB estimated model weights" } ?? "")
         VStack(spacing: 0) {
             Divider()
             HStack(spacing: 16) {
@@ -607,12 +608,12 @@ private struct FritzStatusBar: View {
                         .accessibilityLabel("Chat context")
                         .accessibilityValue(details)
                 }
-                Label("Free \(free) · Weights \(model) · Total \(total) GiB", systemImage: "memorychip")
+                Text(memorySummary)
                     .monospacedDigit()
                     .fixedSize()
-                    .help("Free system memory, estimated local model weights, and total physical memory, in GiB")
+                    .help(spokenMemory)
                     .accessibilityLabel("System memory")
-                    .accessibilityValue("\(spokenFree), \(spokenModel), \(total) GiB total")
+                    .accessibilityValue(spokenMemory)
             }
             .font(.caption)
             .foregroundStyle(.secondary)

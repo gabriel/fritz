@@ -7,6 +7,9 @@ options:
 packages:
   Fritz:
     path: ..
+  SwiftOpenUI:
+    url: https://github.com/rel-me/swift-openui.git
+    exactVersion: 0.1.0
   Textual:
     url: https://github.com/gonzalezreal/textual
     exactVersion: 0.5.0
@@ -41,6 +44,8 @@ targets:
         product: FritzState
       - package: Textual
       - package: Inferno
+      - package: SwiftOpenUI
+        product: OpenUI
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.fritz.app

@@ -1,5 +1,5 @@
 {
-  "originHash" : "29be81186d91e3a20fc49373ce7d270a2fc65cbeff3297568138ceb3388531cc",
+  "originHash" : "d096fabae9275ede0c4f162dbb4b53749428c27541da27c43fba9d755958a724",
   "pins" : [
     {
       "identity" : "inferno",
@@ -34,6 +34,15 @@
       "state" : {
         "revision" : "e9c34fd54ece006b491a0e6d23fe9a6024b9a828",
         "version" : "1.7.0"
+      }
+    },
+    {
+      "identity" : "swift-openui",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/rel-me/swift-openui.git",
+      "state" : {
+        "revision" : "3af2253b5ec9ca3540e645f4c961a130b020ffa4",
+        "version" : "0.1.0"
       }
     },
     {

@@ -1,25 +1,50 @@
 import Fritz
 import FritzUI
+import OpenUI
 import SwiftUI
 import Textual
 
 struct ChatAssistantMessage: View {
     let content: String
     let usage: ChatResponseUsageSummary?
+    let isStreaming: Bool
+    let hasMoreBody: Bool
+    let allowsActions: Bool
+    let addFollowUp: (String) -> Void
     @Environment(\.chatIsVisualEffectCopy) private var isVisualEffectCopy
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         FritzUI.ChatAssistantMessage(copy: { ChatResponseClipboard.copy(content) }, usage: usage) {
-            if isVisualEffectCopy {
-                markdown.textual.textSelection(.disabled)
-            } else {
-                markdown.textual.textSelection(.enabled)
-            }
+            OpenUIResponseView(
+                content, isStreaming: isStreaming, isTruncated: hasMoreBody,
+                allowsActions: allowsActions, isDecorative: isVisualEffectCopy,
+                onAction: handleOpenUIAction, fallback: markdown
+            )
         }
     }
 
-    private var markdown: some View {
-        StructuredText(markdown: content)
-            .textual.structuredTextStyle(.gitHub)
+    private func handleOpenUIAction(_ action: OpenUIAction) {
+        switch action {
+        case .followUp(let message, let fields):
+            let values = fields.map { field in
+                let separator = field.label.hasSuffix(":") ? " " : ": "
+                return field.label + separator + field.value
+            }
+            let draft = values.isEmpty ? message : ([message, ""] + values).joined(separator: "\n")
+            addFollowUp(draft)
+        case .openURL(let url):
+            openURL(url)
+        }
+    }
+
+    @ViewBuilder
+    private func markdown(_ text: String) -> some View {
+        let view = StructuredText(markdown: text).textual.structuredTextStyle(.gitHub)
+        if isVisualEffectCopy {
+            view.textual.textSelection(.disabled)
+        } else {
+            view.textual.textSelection(.enabled)
+        }
     }
 }
