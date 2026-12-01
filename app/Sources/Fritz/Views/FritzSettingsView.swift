@@ -5,6 +5,7 @@ import SwiftUI
 
 enum FritzSettingsTab: String, CaseIterable, Identifiable {
     case general
+    case openUI
     case harness
     case decision
     case memory
@@ -21,6 +22,7 @@ enum FritzSettingsTab: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .general: "General"
+        case .openUI: "OpenUI"
         case .harness: "Harness"
         case .decision: "Decision"
         case .memory: "Memory"
@@ -37,6 +39,7 @@ enum FritzSettingsTab: String, CaseIterable, Identifiable {
     var systemImage: String {
         switch self {
         case .general: "gearshape"
+        case .openUI: "rectangle.3.group"
         case .harness: "slider.horizontal.3"
         case .decision: "checkmark.circle"
         case .memory: "text.book.closed"
@@ -74,6 +77,8 @@ struct FritzSettingsView: View {
                     switch state.settingsTab {
                     case .general:
                         FritzGeneralSettingsView(updater: updater, settings: state.settings, modelStorage: state.providers.modelStorage)
+                    case .openUI:
+                        FritzOpenUISettingsView(settings: state.settings)
                     case .harness:
                         FritzHarnessSettingsView(settings: state.settings)
                     case .decision:
@@ -427,13 +432,44 @@ private struct FritzHarnessSettingsView: View {
     }
 }
 
+private struct FritzOpenUISettingsView: View {
+    @Bindable var settings: AppSettings
+    @State private var editingInstructions = false
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Enable OpenUI", isOn: $settings.isOpenUIEnabled)
+                LabeledContent("Prompt to Include") {
+                    Button("Edit…") { editingInstructions = true }
+                        .accessibilityLabel("Edit OpenUI Prompt")
+                }
+                .disabled(!settings.isOpenUIEnabled)
+            } header: {
+                settingsTitle("OpenUI")
+            }
+        }
+        .fritzSettingsFormStyle()
+        .sheet(isPresented: $editingInstructions) {
+            ChatInstructionsSheet(title: "OpenUI Prompt", instructions: settings.openUIInstructions,
+                                  resetValue: AppSettings.builtInOpenUIInstructions, footer: nil) {
+                try settings.setOpenUIInstructions($0)
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            if let error = settings.error {
+                Text(error).foregroundStyle(.orange).textSelection(.enabled).padding()
+            }
+        }
+    }
+}
+
 private struct FritzGeneralSettingsView: View {
     @ObservedObject var updater: AppUpdater
     @Bindable var settings: AppSettings
     let modelStorage: ModelStorage
     @State private var installResult: CommandLineInstaller.InstallResult?
     @State private var showsLicenses = false
-    @State private var editingOpenUIInstructions = false
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -477,14 +513,6 @@ private struct FritzGeneralSettingsView: View {
                     ModelStorageLocation(storage: modelStorage)
                         .id("model-storage")
                 }
-                Section("OpenUI") {
-                    Toggle("Enable OpenUI", isOn: $settings.isOpenUIEnabled)
-                    LabeledContent("Prompt to Include") {
-                        Button("Edit…") { editingOpenUIInstructions = true }
-                            .accessibilityLabel("Edit OpenUI Prompt")
-                    }
-                    .disabled(!settings.isOpenUIEnabled)
-                }
                 Section {
                     Button {
                         showsLicenses = true
@@ -500,12 +528,6 @@ private struct FritzGeneralSettingsView: View {
             .fritzSettingsFormStyle()
             .sheet(isPresented: $showsLicenses) {
                 FritzModelLicensesView()
-            }
-            .sheet(isPresented: $editingOpenUIInstructions) {
-                ChatInstructionsSheet(title: "OpenUI Prompt", instructions: settings.openUIInstructions,
-                                      resetValue: AppSettings.builtInOpenUIInstructions, footer: nil) {
-                    try settings.setOpenUIInstructions($0)
-                }
             }
             .safeAreaInset(edge: .bottom) {
                 if let error = settings.error { Text(error).foregroundStyle(.orange).textSelection(.enabled).padding() }

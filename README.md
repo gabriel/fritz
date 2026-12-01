@@ -64,7 +64,7 @@ startup releases it and keeps your draft.
 
 ## Interactive chat responses on Mac
 
-OpenUI is off by default. Turn on **Enable OpenUI** under **Settings → General → OpenUI**
+OpenUI is off by default. Turn on **Enable OpenUI** under **Settings → OpenUI**
 to ask Fritz for a chart, comparison table, or simple form. Use **Prompt to Include**
 to edit the instructions Fritz sends with new chat turns, or restore the built-in prompt.
 The selected model can generate [OpenUI Lang](https://www.openui.com/docs/openui-lang)
