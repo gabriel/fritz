@@ -469,7 +469,10 @@ mod tests {
             base_url: Some("https://bedrock-runtime.us-west-2.amazonaws.com/openai/v1/".into()),
             model_id: "us.amazon.ergo-1.0".into(),
         };
-        let missing_key = discover_with_key(&connection, None).await.unwrap_err();
+        let missing_key = discover_with_key(&connection, None)
+            .await
+            .err()
+            .expect("missing key should fail discovery");
         assert!(missing_key.to_string().contains("API key"));
 
         let models = discover_with_key(&connection, Some("fixture-key"))
@@ -482,7 +485,8 @@ mod tests {
         connection.model_id.clear();
         let missing_profile = discover_with_key(&connection, Some("fixture-key"))
             .await
-            .unwrap_err();
+            .err()
+            .expect("missing profile should fail discovery");
         assert!(missing_profile.to_string().contains("inference profile ID"));
     }
 
