@@ -167,7 +167,9 @@ termination or a machine failure can bypass cleanup; using a dedicated account
 keeps both in-progress changes and interrupted cleanup away from personal
 credentials and desktop applications. It does not unlock the login Keychain.
 The service plists live in `runner-ci`'s `~/Library/LaunchAgents` and start at
-that account's graphical login. Sign in to `runner-ci` once, then fast-switch
+that account's graphical login. Set `SessionCreate` to `false` in the Fritz
+runner's plist so the runner inherits the Quartz login session, then restart
+the service. Sign in to `runner-ci` once, then fast-switch
 back to the desktop account without logging `runner-ci` out. Running `su` alone
 creates a background user session, which does not provide the graphical session
 needed for macOS UI tests. Never enable automatic login or disable FileVault for

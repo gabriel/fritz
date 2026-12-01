@@ -162,7 +162,7 @@ jobs:
       - name: Report macOS graphical session
         run: |
           sw_vers -productVersion
-          quartz_probe='
+          swift -e '
             import CoreGraphics
             import Foundation
 
@@ -171,18 +171,6 @@ jobs:
             let loginDone = session?[kCGSessionLoginDoneKey as String] as? Bool
             print("Quartz session: \(session != nil), on console: \(onConsole.map(String.init) ?? "unknown"), login complete: \(loginDone.map(String.init) ?? "unknown")")
           '
-          swift -e "$quartz_probe"
-          runner_uid="$(id -u)"
-          if launchctl print "gui/$runner_uid" >/dev/null 2>&1; then
-            echo 'GUI launchd domain: available'
-            if launchctl asuser "$runner_uid" /usr/bin/swift -e "$quartz_probe"; then
-              echo 'Quartz probe through launchctl asuser: succeeded'
-            else
-              echo 'Quartz probe through launchctl asuser: failed'
-            fi
-          else
-            echo 'GUI launchd domain: unavailable'
-          fi
       - name: Test Rust, runtime, libraries, application, and snapshots
         env:
           FRITZ_SNAPSHOT_MODE: compare

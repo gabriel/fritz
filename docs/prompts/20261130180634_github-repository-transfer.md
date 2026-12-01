@@ -39,3 +39,11 @@ Try the typed SwiftUI `NSWindow.beginSheet(content:)` API on macOS 26 and later 
 ## Follow-up delegated prompt
 
 Restore the dialog fixture and compressed-tab references to the commit containing only the independently proven dialog-scroller normalization, while retaining the prompt log and runner diagnostic. Extend the informational CI diagnostic to report whether the current user's GUI launchd domain exists and, when it does, run the same Quartz probe through `launchctl asuser`. Validate the workflow, commit, push, and monitor the new PR head.
+
+## Follow-up user request
+
+Fix and merge all open PRs.
+
+## Follow-up delegated prompt
+
+Monitor Fritz PR #236 on the repaired repo runner through completion. Check the new Quartz session diagnostic and every job result. Diagnose remaining failures and coordinate before edits. Leave merging to the parent.
