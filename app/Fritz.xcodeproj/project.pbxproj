@@ -48,6 +48,7 @@
 		8F147A4C15E74308B8D82119 /* FritzUpdates in Frameworks */ = {isa = PBXBuildFile; productRef = 63772291272E2EF06FD92CDD /* FritzUpdates */; };
 		955EF7C684AAAAFCB7FA6A07 /* CommandLineInstaller.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B28E9C6CBBF8379A7819249 /* CommandLineInstaller.swift */; };
 		95B1765A6F0F3FFE60E1140C /* SystemConfiguration.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 818953B3A2C3F09A1DB117E7 /* SystemConfiguration.framework */; };
+		9863D8EAF30616BDE1E49DB7 /* OpenUI in Frameworks */ = {isa = PBXBuildFile; productRef = 63CD1B9A616721971985550F /* OpenUI */; };
 		9CE52D82C7FF3C4602E3CAC9 /* Bonsplit in Frameworks */ = {isa = PBXBuildFile; productRef = DF707874F5442E6BB1553D9D /* Bonsplit */; };
 		A02E7F00B4FAA0B6DFF02839 /* ProjectRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3EFB0AB4243DFD650939B5D /* ProjectRepository.swift */; };
 		A119187DC9710AD1F7984FB6 /* Workspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = B34C3C261EFEADF89CB437D3 /* Workspace.swift */; };
@@ -169,6 +170,7 @@
 				26EF816CE646BE429E794CA3 /* FritzState in Frameworks */,
 				A8BDF4E8FA544859D0934804 /* Textual in Frameworks */,
 				8DDFD3E78BC0C05278E5EBC0 /* Inferno in Frameworks */,
+				9863D8EAF30616BDE1E49DB7 /* OpenUI in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -404,6 +406,7 @@
 				C7548171F5DA5137E90765D8 /* FritzState */,
 				F8FC8A9558DA38A6831276EC /* Textual */,
 				B3FD16680C7450D449DF981B /* Inferno */,
+				63CD1B9A616721971985550F /* OpenUI */,
 			);
 			productName = FritzApp;
 			productReference = D074B702DF3BED67BF3C8EB4 /* Fritz.app */;
@@ -459,6 +462,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				95774701E0DAEBF5DE3569E8 /* XCRemoteSwiftPackageReference "Inferno" */,
+				BE3633D5EBDD709DD8D9176A /* XCRemoteSwiftPackageReference "swift-openui" */,
 				7B1FC3347CE9B6665A97E18D /* XCRemoteSwiftPackageReference "textual" */,
 				4873AF2189688B5BD73634CB /* XCLocalSwiftPackageReference ".." */,
 			);
@@ -932,12 +936,25 @@
 				revision = a40c7a0bdec03aae1bd0b96c41d6a75451bafd2c;
 			};
 		};
+		BE3633D5EBDD709DD8D9176A /* XCRemoteSwiftPackageReference "swift-openui" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/rel-me/swift-openui.git";
+			requirement = {
+				kind = exactVersion;
+				version = 0.1.0;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
 		63772291272E2EF06FD92CDD /* FritzUpdates */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = FritzUpdates;
+		};
+		63CD1B9A616721971985550F /* OpenUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = BE3633D5EBDD709DD8D9176A /* XCRemoteSwiftPackageReference "swift-openui" */;
+			productName = OpenUI;
 		};
 		9489E21B02B173A3A1F77E3B /* Textual */ = {
 			isa = XCSwiftPackageProductDependency;

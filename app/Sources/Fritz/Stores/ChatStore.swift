@@ -2,6 +2,7 @@ import Foundation
 import Fritz
 import FritzUI
 import Observation
+import OpenUI
 
 struct ChatMessage: Identifiable, Equatable, Sendable {
     var id: UUID
@@ -397,6 +398,8 @@ private struct CompactionReceipt: Decodable {
                         "connectionId": connectionID.uuidString, "model": model.modelID,
                         "messages": try JSONSerialization.jsonObject(with: history),
                         "context": contextParams, "decisionToolModel": decisionModel,
+                        "openUIInstructions": OpenUILibrary.modelInstructions
+                            + "\nIn Fritz, follow-up buttons and forms add editable text to the chat draft. The user sends it separately.",
                     ]
                     if let projectPath { params["projectPath"] = projectPath }
                     if let browserScope, !browserScope.tabs.isEmpty { params["browserTabs"] = browserScope.descriptors }

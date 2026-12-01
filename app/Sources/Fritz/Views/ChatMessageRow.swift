@@ -9,6 +9,7 @@ struct ChatMessageRow: View {
     let activeTools: [ChatToolActivity]
     let repository: ProjectRepository
     let openBody: () -> Void
+    let addFollowUp: (String) -> Void
 
     var body: some View {
         let wasStopped = !isActive && message.wasStoppedByUser
@@ -36,7 +37,9 @@ struct ChatMessageRow: View {
                     ChatCompletedWorkDisclosure(message: message, repository: repository)
                 }
                 if !message.content.isEmpty {
-                    ChatAssistantMessage(content: message.content, usage: isActive ? nil : message.usageSummary)
+                    ChatAssistantMessage(content: message.content, usage: isActive ? nil : message.usageSummary,
+                                         isStreaming: isActive, hasMoreBody: message.hasMoreBody,
+                                         allowsActions: !isActive && message.isComplete, addFollowUp: addFollowUp)
                 }
                 if !wasStopped && !message.isComplete && !isActive && message.elapsedTime == nil {
                     ChatStatusMessage(content: "Response interrupted")
