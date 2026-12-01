@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "catalog_version": 11,
+  "catalog_version": 12,
   "generated_at": "2026-08-25T22:17:10Z",
   "minimum_rel_version": "0.1.11",
   "verification_contract": "A verified model completed REL's bounded text generation and synthetic tool-call round trip through the named provider adapter.",
@@ -16151,6 +16151,48 @@
               "input": 0.25,
               "output": 0.75,
               "cache_read": 0.025
+            }
+          },
+          "amazon/ergo-1.0": {
+            "id": "amazon/ergo-1.0",
+            "name": "Amazon Ergo 1.0",
+            "description": "Open-weight reasoning model for software engineering and multi-step workflows",
+            "attachment": false,
+            "reasoning": true,
+            "reasoning_options": [
+              {
+                "type": "effort",
+                "values": [
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ]
+              }
+            ],
+            "tool_call": false,
+            "structured_output": false,
+            "temperature": false,
+            "release_date": "2026-12-01",
+            "last_updated": "2026-12-01",
+            "modalities": {
+              "input": [
+                "text"
+              ],
+              "output": [
+                "text"
+              ]
+            },
+            "open_weights": true,
+            "limit": {
+              "context": 1048568,
+              "output": 131072
+            },
+            "cost": {
+              "input": 1,
+              "output": 3,
+              "cache_read": 0.03
             }
           },
           "amazon/nova-lite-v1": {
