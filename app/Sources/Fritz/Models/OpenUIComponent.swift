@@ -69,18 +69,34 @@ indirect enum OpenUIComponent {
             guard let button = Self.button(expression) else { return nil }
             self = .button(button)
         case "Form":
-            guard let title = args.first?.label, let fields = args.dropFirst().first?.items,
-                  let submit = args.dropFirst(2).first.flatMap(Self.button),
-                  case .followUp = submit.action else { return nil }
-            let inputs: [Field] = fields.prefix(12).compactMap {
-                guard case .call("Field", let args) = $0, let label = args.first?.label else { return nil }
-                return Field(label: label, initialValue: args.dropFirst().first?.string ?? "")
-            }
-            guard !inputs.isEmpty, inputs.count == fields.count else { return nil }
-            self = .form(title, inputs, submit)
+            guard let form = Self.form(args) else { return nil }
+            self = form
         default:
             return nil
         }
+    }
+
+    private static func form(_ args: [OpenUIProgram.Expression]) -> Self? {
+        guard let title = args.first?.label, let controls = args.dropFirst().first?.items,
+              let submit = args.dropFirst(2).first else { return nil }
+
+        var fields = controls[...]
+        var button = Self.button(submit)
+        // Some models place the submit button inside the field list and repeat
+        // a follow-up action in the submit slot. Keep the visible button's action.
+        if args.count == 3, case .call("@ToAssistant", let params) = submit,
+           params.count == 1, params.first?.label != nil, let last = fields.last {
+            button = Self.button(last)
+            fields = fields.dropLast()
+        }
+        guard let button, case .followUp = button.action, (1...12).contains(fields.count) else { return nil }
+
+        let inputs: [Field] = fields.compactMap {
+            guard case .call("Field", let args) = $0, let label = args.first?.label else { return nil }
+            return Field(label: label, initialValue: args.dropFirst().first?.string ?? "")
+        }
+        guard inputs.count == fields.count else { return nil }
+        return .form(title, inputs, button)
     }
 
     private static func button(_ expression: OpenUIProgram.Expression) -> Button? {

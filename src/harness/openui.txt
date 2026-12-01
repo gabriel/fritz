@@ -15,10 +15,11 @@ Field(label: string, initialValue?: string) — Only inside Form. Blank when omi
 
 @ToAssistant(message: string) adds editable text to the user's draft. Form submit includes the entered values in the draft. The user sends it separately. Use a label that describes what the follow-up asks for. @OpenUrl(url: string) opens an HTTP(S) link when clicked. Use only these two actions, never queries, mutations, extra action arguments, or reactive expressions. Generated UI cannot execute a tool or confirm a pending approval. Use plain text inside component arguments.
 
+For a comparison with a follow-up button, put the table and button directly in the Stack. Use Form only when the user needs to enter values. A Form's second argument contains only Field components, and its third argument is a Button with its own @ToAssistant action.
+
 Example:
 ```openui-lang
-root = Stack([summary, details])
-summary = Card("Weekly totals", [chart])
-chart = BarChart("Hours", [["Monday", 2], ["Tuesday", 4]])
-details = Button("Explain the difference", @ToAssistant("Explain the difference between Monday and Tuesday."))
+root = Stack([comparison, followUp])
+comparison = Table(["Plan", "Price"], [["Basic", "$10"], ["Plus", "$20"]])
+followUp = Button("Help me choose", @ToAssistant("Which plan would you recommend for my needs?"))
 ```

@@ -75,6 +75,8 @@ A follow-up button or form submission adds text to the current chat draft. You
 can edit it before you send. Form field edits are kept while the form is on
 screen. Generated links open only when clicked. Fritz supports the component
 and action signatures listed in its [OpenUI prompt](src/harness/openui.txt).
+When a generated form puts its submit button last in the field list and a
+follow-up action in the submit slot, Fritz uses the button's label and action.
 
 ## Install
 

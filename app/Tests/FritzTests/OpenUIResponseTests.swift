@@ -66,6 +66,30 @@ final class OpenUIResponseTests: XCTestCase {
         XCTAssertEqual(status, "Latest result")
     }
 
+    func testFormRecoversTheSubmitButtonGeneratedInsideItsFields() throws {
+        let response = """
+            ```openui-lang
+            root = Stack([table, form])
+            table = Table(["Plan", "Price/Month"], [["Basic", "$10"], ["Plus", "$20"], ["Pro", "$40"]])
+            form = Form("Help me choose", [planField, submitButton], @ToAssistant("Which plan do you recommend for my needs?"))
+            planField = Field("Plan preference:")
+
+            submitButton = Button("Submit", @ToAssistant("Please recommend the best plan for my needs based on this table."))
+            ```
+            """
+        let root = try interface(in: response)
+        guard case .stack(let children) = root, children.count == 2,
+              case .table = children[0].component,
+              case .form(let title, let fields, let button) = children[1].component,
+              case .followUp(let followUp) = button.action else {
+            return XCTFail("Expected both the comparison and the interactive form")
+        }
+        XCTAssertEqual(title, "Help me choose")
+        XCTAssertEqual(fields.map(\.label), ["Plan preference:"])
+        XCTAssertEqual(button.label, "Submit")
+        XCTAssertEqual(followUp, "Please recommend the best plan for my needs based on this table.")
+    }
+
     private func interface(in response: String, streaming: Bool = false) throws -> OpenUIComponent {
         let rendererInput = OpenUIResponse.sections(in: response, isStreaming: streaming).compactMap { section -> OpenUIComponent? in
             guard case .interface(_, let program, _) = section else { return nil }
