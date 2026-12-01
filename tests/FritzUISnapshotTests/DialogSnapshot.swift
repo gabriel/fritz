@@ -31,16 +31,16 @@ enum DialogSnapshot {
         parent.animationBehavior = .none
         parent.appearance = nativeAppearance
         parent.colorSpace = .sRGB
+        let presentation = SheetPresentation()
         parent.contentView = NSHostingView(rootView:
-            Color.clear
-                .sheet(isPresented: .constant(true)) {
-                    dialog
-                        .background { Color(nsColor: .windowBackgroundColor) }
-                        .environment(\.colorScheme, appearance)
-                        .environment(\.locale, Locale(identifier: "en_US"))
-                        .environment(\.controlActiveState, .key)
-                        .scrollIndicators(.never)
-                        .tint(.blue)
+            SheetPresenter(presentation: presentation) {
+                dialog
+                    .background { Color(nsColor: .windowBackgroundColor) }
+                    .environment(\.colorScheme, appearance)
+                    .environment(\.locale, Locale(identifier: "en_US"))
+                    .environment(\.controlActiveState, .key)
+                    .scrollIndicators(.never)
+                    .tint(.blue)
                 }
                 .transaction { $0.disablesAnimations = true }
         )
@@ -49,7 +49,13 @@ enum DialogSnapshot {
             parent.contentView = nil
             parent.close()
         }
-        parent.orderBack(nil)
+        parent.orderFrontRegardless()
+        let appearanceDeadline = ProcessInfo.processInfo.systemUptime + 3
+        while !presentation.isReady, ProcessInfo.processInfo.systemUptime < appearanceDeadline {
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        guard presentation.isReady else { throw CaptureError.parentDidNotAppear }
+        presentation.isPresented = true
         let deadline = ProcessInfo.processInfo.systemUptime + 3
         while parent.attachedSheet == nil, ProcessInfo.processInfo.systemUptime < deadline {
             try await Task.sleep(for: .milliseconds(25))
@@ -136,11 +142,32 @@ enum DialogSnapshot {
         view.subviews.forEach { normalizeScrollers(in: $0) }
     }
 
-    private enum CaptureError: Error { case unsettled }
+    private enum CaptureError: Error { case parentDidNotAppear, unsettled }
 
     private final class FixtureWindow: NSWindow {
         override var backingScaleFactor: CGFloat { 2 }
         override var canBecomeKey: Bool { false }
         override var canBecomeMain: Bool { false }
+    }
+}
+
+@MainActor private final class SheetPresentation: ObservableObject {
+    @Published var isReady = false
+    @Published var isPresented = false
+}
+
+@MainActor private struct SheetPresenter<Content: View>: View {
+    @ObservedObject var presentation: SheetPresentation
+    let content: Content
+
+    init(presentation: SheetPresentation, @ViewBuilder content: () -> Content) {
+        self.presentation = presentation
+        self.content = content()
+    }
+
+    var body: some View {
+        Color.clear
+            .sheet(isPresented: $presentation.isPresented) { content }
+            .onAppear { presentation.isReady = true }
     }
 }

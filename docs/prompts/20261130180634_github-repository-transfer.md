@@ -19,3 +19,11 @@ Get the macOS check passing on #236, then merge it and pull main into this check
 ## Follow-up delegated prompt
 
 Diagnose and fix the six snapshot failures on Fritz PR #236, push the fix, and monitor the new head until all checks pass. Use the Fritz test-audit skill and UI verification guidance, inspect the CI snapshot artifacts before changing a fixture, and preserve visual coverage and the isolated runner safeguards. Check whether the failures also occur on main and whether the runner environment explains them. Work on the PR branch in the existing Codex worktree and include this prompt log in your commit. Leave merging and updating the primary checkout to the parent.
+
+## Follow-up user request
+
+Fix [Fritz PR #236](https://github.com/gabriel/fritz/pull/236).
+
+## Follow-up delegated prompt
+
+Implement and validate an explicit attached-sheet presentation lifecycle. Try ordering the offscreen parent regardless of app activation and presenting from a state binding after appearance. Use AppKit's native beginSheet only if SwiftUI attachment cannot be made reliable while preserving true content fitting. Continue monitoring the resulting PR head.
