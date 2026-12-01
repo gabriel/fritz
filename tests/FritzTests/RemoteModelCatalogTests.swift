@@ -5,6 +5,17 @@ import XCTest
 
 @MainActor
 final class RemoteModelCatalogTests: XCTestCase {
+    func testBedrockProfilesBrowseUnderRuntimeWithPublicWeights() throws {
+        let catalog = RemoteModelCatalog()
+        let profiles = catalog.chatModels.filter { $0.modelID.hasSuffix(".amazon.ergo-1.0") }
+        XCTAssertEqual(profiles.map(\.modelID), ["global.amazon.ergo-1.0", "us.amazon.ergo-1.0"])
+        for profile in profiles {
+            XCTAssertEqual(profile.displayProvider, .amazonBedrockRuntime)
+            XCTAssertNil(profile.connectionID)
+            XCTAssertEqual(catalog.huggingFaceWeightsURL(for: profile)?.absoluteString, "https://huggingface.co/Amazon-FMR/Ergo")
+        }
+    }
+
     func testBrowsableCatalogIncludesTextChatWithoutClaimingAConfiguredConnection() async throws {
         let session = makeSession()
         defer { session.invalidateAndCancel(); PricingURLProtocol.handler = nil }

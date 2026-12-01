@@ -51,6 +51,10 @@ impl ModelsService {
             .map(|key| key.trim().to_owned())
             .filter(|key| !key.is_empty());
         connection.validate()?;
+        if requires_key && connection.is_bedrock_runtime() && connection.model_id.trim().is_empty()
+        {
+            bail!("Enter an Amazon Bedrock inference profile ID in Providers.");
+        }
         if make_default && connection.provider.category() != config::ModelCategory::Llm {
             bail!("Only an LLM provider can be the default chat provider.");
         }
@@ -93,7 +97,7 @@ impl ModelsService {
                 self.credentials.set_key(connection.id, key.trim())?;
             }
             if requires_key
-                && connection.provider.requires_key()
+                && connection.requires_key()
                 && self.credentials.key(connection.id)?.is_none()
             {
                 bail!("This provider requires an API key.");
@@ -240,7 +244,7 @@ impl ModelsService {
             }
             self.credentials.key(connection.id)?
         };
-        if connection.provider.requires_key() && key.is_none() {
+        if connection.requires_key() && key.is_none() {
             bail!("Add an API key for {} in Providers.", connection.name);
         }
         provider::discover_with_key(connection, key.as_deref()).await

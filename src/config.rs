@@ -106,6 +106,28 @@ impl Connection {
                 self.base_url() == other.base_url()
             }
     }
+
+    pub(crate) fn is_bedrock_runtime(&self) -> bool {
+        if self.provider != ProviderKind::OpenaiCompatible {
+            return false;
+        }
+        let Ok(url) = reqwest::Url::parse(self.base_url()) else {
+            return false;
+        };
+        url.scheme() == "https"
+            && url.port_or_known_default() == Some(443)
+            && url.path() == "/openai/v1"
+            && url
+                .host_str()
+                .and_then(|host| host.strip_prefix("bedrock-runtime."))
+                .and_then(|host| host.strip_suffix(".amazonaws.com"))
+                .is_some_and(|region| !region.is_empty() && !region.contains('.'))
+    }
+
+    pub(crate) fn requires_key(&self) -> bool {
+        self.provider.requires_key() || self.is_bedrock_runtime()
+    }
+
     pub fn validate(&self) -> Result<()> {
         if self.name.trim().is_empty() {
             bail!("Enter a provider connection name.");

@@ -144,7 +144,7 @@ pub(crate) fn credential(
     } else {
         config::key(connection.id)?
     };
-    if connection.provider.requires_key() && key.is_none() {
+    if connection.requires_key() && key.is_none() {
         bail!("Add an API key for {} in Providers.", connection.name);
     }
     Ok(key)
@@ -248,8 +248,26 @@ pub async fn discover_with_key(connection: &Connection, key: Option<&str>) -> Re
             .collect());
     }
     let key = key.filter(|key| !key.is_empty());
-    if connection.provider.requires_key() && key.is_none() {
+    if connection.requires_key() && key.is_none() {
         bail!("Supply an API key for {}.", connection.name);
+    }
+    // AWS does not implement GET /models on the Runtime endpoint. Only a profile
+    // explicitly selected on the connection is usable without live discovery.
+    if connection.is_bedrock_runtime() {
+        let id = connection.model_id.trim();
+        if id.is_empty() {
+            bail!("Enter an Amazon Bedrock inference profile ID in Providers.");
+        }
+        return Ok(vec![Model {
+            id: id.to_owned(),
+            display_name: model_context::bedrock_runtime_model(id)["name"]
+                .as_str()
+                .unwrap_or(id)
+                .to_owned(),
+            created_at: None,
+            supports_tools: None,
+            context: model_context::bundled(connection, id),
+        }]);
     }
     let mut models =
         fritz_provider::discover(connection.provider.into(), connection.base_url(), key).await?;
@@ -441,6 +459,33 @@ pub(crate) async fn stream_body(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn bedrock_runtime_uses_the_configured_profile_without_discovery() {
+        let mut connection = Connection {
+            id: uuid::Uuid::new_v4(),
+            name: "Bedrock".into(),
+            provider: ProviderKind::OpenaiCompatible,
+            base_url: Some("https://bedrock-runtime.us-west-2.amazonaws.com/openai/v1/".into()),
+            model_id: "us.amazon.ergo-1.0".into(),
+        };
+        let missing_key = discover_with_key(&connection, None).await.unwrap_err();
+        assert!(missing_key.to_string().contains("API key"));
+
+        let models = discover_with_key(&connection, Some("fixture-key"))
+            .await
+            .unwrap();
+        assert_eq!(models.len(), 1);
+        assert_eq!(models[0].id, "us.amazon.ergo-1.0");
+        assert_eq!(models[0].context.output_tokens, Some(131_072));
+
+        connection.model_id.clear();
+        let missing_profile = discover_with_key(&connection, Some("fixture-key"))
+            .await
+            .unwrap_err();
+        assert!(missing_profile.to_string().contains("inference profile ID"));
+    }
+
     #[tokio::test]
     async fn jev_has_a_decision_catalog_and_cannot_chat() {
         let connection = Connection {

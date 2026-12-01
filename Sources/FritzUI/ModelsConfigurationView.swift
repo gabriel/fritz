@@ -171,7 +171,7 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
         _name = State(initialValue: existing?.name ?? initialName)
         _preset = State(initialValue: initialPreset)
         _endpoint = State(initialValue: existing?.baseURL ?? initialPreset.baseURL)
-        _modelID = State(initialValue: initialModel?.modelID ?? existing?.modelID ?? initialPreset.provider.decisionModelID)
+        _modelID = State(initialValue: initialModel?.modelID ?? existing?.modelID ?? initialPreset.defaultModelID)
     }
 
     private var quantizedKVCache: Binding<Bool>? {
@@ -224,7 +224,7 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
         .onChange(of: preset) { old, new in
             if existing == nil || name == old.name { name = suggestedName(new.name) }
             endpoint = new.baseURL; apiKey = ""; isAPIKeyVisible = false
-            modelID = new.provider.decisionModelID
+            modelID = new.defaultModelID
             models = []; error = nil; discoveryError = nil; discoveryFinished = false; refreshID = 0
             showsModels = false
         }
@@ -429,7 +429,10 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
                 LabeledContent("Model", value: preset.provider == .openAIDecisions ? "GPT-6 Luna · gpt-6-luna" : "Jev · jev-latest")
                 TextField("Connection name", text: $name)
             } else if initialModel == nil {
-                LabeledContent("Models") {
+                if usesBedrockProfile {
+                    TextField("Inference Profile ID", text: $modelID)
+                        .autocorrectionDisabled()
+                } else { LabeledContent("Models") {
                     HStack(spacing: 8) {
                         Text(isDiscovering ? "Loading…" : "\(models.count) available").foregroundStyle(.secondary)
                         Button("Show Models") { showsModels = true }
@@ -442,7 +445,7 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
                             .disabled(isDiscovering).opacity(isDiscovering ? 0 : 1)
                             .overlay { if isDiscovering { ProgressView().controlSize(.small) } }
                     }.frame(minHeight: 20)
-                }
+                } }
             }
         } footer: {
             if let duplicateConnection {
@@ -461,7 +464,7 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
                 if !requiresEndpoint { endpointField }
                 if category == .llm {
                     TextField("Connection name", text: $name)
-                    if initialModel == nil {
+                    if initialModel == nil && !usesBedrockProfile {
                         TextField("Manual Model ID", text: $modelID, prompt: Text("Optional")).autocorrectionDisabled()
                     }
                 }
@@ -490,6 +493,9 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
     private var category: AIModelCategory { preset.category }
     private var managesLocalModels: Bool { preset.provider.isNative }
     private var requiresEndpoint: Bool { preset == .adapter(.openAICompatible) }
+    private var usesBedrockProfile: Bool {
+        AIProviderPreset.matching(provider: preset.provider, baseURL: resolvedEndpoint) == .amazonBedrockRuntime
+    }
     private var resolvedEndpoint: String {
         let value = endpoint.trimmingCharacters(in: .whitespacesAndNewlines)
         return value.isEmpty ? preset.baseURL : value
@@ -541,7 +547,8 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
             if category == .llm { useAfterInstall = download }
         } else { save() }
     }
-    private var apiKeyTitle: String { preset.requiresAPIKey ? "API Key" : "API Key (Optional)" }
+    private var requiresAPIKey: Bool { preset.requiresAPIKey || usesBedrockProfile }
+    private var apiKeyTitle: String { requiresAPIKey ? "API Key" : "API Key (Optional)" }
     private var endpointTitle: String { requiresEndpoint ? "Gateway URL" : "Gateway URL (Optional)" }
     private var endpointPrompt: String {
         if requiresEndpoint { return "https://api.example.com/v1" }
@@ -558,8 +565,9 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
         !isSaving && duplicateConnection == nil
             && (!managesLocalModels || nativeModel.category == category && nativeModel.state == .installed)
             && !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && (!preset.requiresAPIKey || !apiKey.isEmpty || keepsSavedKey)
+            && (!requiresAPIKey || !apiKey.isEmpty || keepsSavedKey)
             && (!requiresEndpoint || !resolvedEndpoint.isEmpty)
+            && (!usesBedrockProfile || !connection.modelID.isEmpty)
     }
     private var discoveryKey: DiscoveryKey { DiscoveryKey(provider: preset, endpoint: endpoint, apiKey: apiKey, refresh: refreshID) }
     private var connection: ProviderConnection {
@@ -591,7 +599,8 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
         activeDiscoveryID = token
         showsModels = false
         isDiscovering = false; discoveryError = nil; discoveryFinished = false; models = []
-        guard !preset.requiresAPIKey || !apiKey.isEmpty || keepsSavedKey else {
+        guard !usesBedrockProfile else { return }
+        guard !requiresAPIKey || !apiKey.isEmpty || keepsSavedKey else {
             if refreshID > 0 { discoveryError = "Enter an API key, then refresh." }; return
         }
         guard !requiresEndpoint || !resolvedEndpoint.isEmpty else {

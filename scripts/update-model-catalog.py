@@ -195,8 +195,17 @@ def main():
         else:
             with urllib.request.urlopen("https://models.dev/api.json", timeout=30) as response:
                 upstream = json.load(response)
-        providers = import_info(upstream)
-        if catalog["model_info"]["providers"] == providers:
+        previous = catalog["model_info"]["providers"]
+        imported = import_info(upstream)
+        for provider, entry in imported.items():
+            old_models = previous.get(provider, {}).get("models", {})
+            for model_id, model in entry["models"].items():
+                weights_url = old_models.get(model_id, {}).get("weights_url")
+                if weights_url:
+                    model["weights_url"] = weights_url
+        # Providers outside the Models.dev import map are sourced separately.
+        providers = previous | imported
+        if previous == providers:
             return
         catalog["model_info"] = {
             "source": "https://models.dev/api.json",

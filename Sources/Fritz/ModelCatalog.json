@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "catalog_version": 12,
+  "catalog_version": 13,
   "generated_at": "2026-08-25T22:17:10Z",
   "minimum_rel_version": "0.1.11",
   "verification_contract": "A verified model completed REL's bounded text generation and synthetic tool-call round trip through the named provider adapter.",
@@ -171,6 +171,71 @@
     "currency": "USD",
     "unit": "per_million_tokens",
     "providers": {
+      "amazon-bedrock-runtime": {
+        "source": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-ergo-1-0.html",
+        "models": {
+          "global.amazon.ergo-1.0": {
+            "id": "global.amazon.ergo-1.0",
+            "name": "Amazon Ergo 1.0 (Global)",
+            "description": "Open-weight reasoning model for software engineering and multi-step workflows",
+            "creator": "Amazon",
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": true,
+            "release_date": "2026-12-01",
+            "modalities": {
+              "input": [
+                "text"
+              ],
+              "output": [
+                "text"
+              ]
+            },
+            "open_weights": true,
+            "weights_url": "https://huggingface.co/Amazon-FMR/Ergo",
+            "limit": {
+              "context": 1000000,
+              "output": 131072
+            },
+            "cost": {
+              "input": 1,
+              "output": 3,
+              "cache_read": 0.03,
+              "cache_write": 1.25
+            }
+          },
+          "us.amazon.ergo-1.0": {
+            "id": "us.amazon.ergo-1.0",
+            "name": "Amazon Ergo 1.0 (US)",
+            "description": "Open-weight reasoning model for software engineering and multi-step workflows",
+            "creator": "Amazon",
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": true,
+            "release_date": "2026-12-01",
+            "modalities": {
+              "input": [
+                "text"
+              ],
+              "output": [
+                "text"
+              ]
+            },
+            "open_weights": true,
+            "weights_url": "https://huggingface.co/Amazon-FMR/Ergo",
+            "limit": {
+              "context": 1000000,
+              "output": 131072
+            },
+            "cost": {
+              "input": 1.1,
+              "output": 3.3,
+              "cache_read": 0.033,
+              "cache_write": 1.375
+            }
+          }
+        }
+      },
       "openai": {
         "models": {
           "chatgpt-image-latest": {
@@ -16155,6 +16220,7 @@
           },
           "amazon/ergo-1.0": {
             "id": "amazon/ergo-1.0",
+            "weights_url": "https://huggingface.co/Amazon-FMR/Ergo",
             "name": "Amazon Ergo 1.0",
             "description": "Open-weight reasoning model for software engineering and multi-step workflows",
             "attachment": false,
