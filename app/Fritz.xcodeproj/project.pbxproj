@@ -15,14 +15,12 @@
 		17B9072E0D551165455CA670 /* ChatStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B07E94B391896D246239ED0 /* ChatStore.swift */; };
 		1818701700634E3925E90D01 /* TelegramChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF609FE7352628B899BDEED6 /* TelegramChannel.swift */; };
 		19C94A7B35671356FDCBD42B /* DesktopIntegrations.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02EA134F571522FD186E450D /* DesktopIntegrations.swift */; };
-		22947580F1FC311B1E57F1C2 /* OpenUIComponent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FD7808AB22FC3D3F112D9C4 /* OpenUIComponent.swift */; };
 		22DD5AE77EBAC5227AF1EB05 /* ChatVisualStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5BB802CC268F552E0A0514A /* ChatVisualStyle.swift */; };
 		26EF816CE646BE429E794CA3 /* FritzState in Frameworks */ = {isa = PBXBuildFile; productRef = C7548171F5DA5137E90765D8 /* FritzState */; };
 		2958DD483B0A1C88D3E472FB /* MessagingChannels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58FE6739A8E6B64854F3719E /* MessagingChannels.swift */; };
 		36F4A560A30974915C4101A1 /* LocalModelRuntimeStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30CE32C5162893FA5F689978 /* LocalModelRuntimeStore.swift */; };
 		37F97400029A6178A6E12E2D /* ProviderRuntime.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82087F862D08A8B5CBAD48F3 /* ProviderRuntime.swift */; };
 		3E804AEBA7D1E32F8B96441E /* FritzIOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = E86D4AC7C4F37BE5A85B2FF7 /* FritzIOSApp.swift */; };
-		4376688A947D45E3B851DE85 /* OpenUIResponse.swift in Sources */ = {isa = PBXBuildFile; fileRef = 758557C2B51FF027EC87717A /* OpenUIResponse.swift */; };
 		4414AEF0602C46E8DDF68E5B /* FritzApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 368E954ED0C803B0A5BCCA8B /* FritzApp.swift */; };
 		4FDF7586252F851E118C2E34 /* ChatFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A514B9565BF2291DA7D91E81 /* ChatFlowTests.swift */; };
 		52F6BD5AC721E3F440C4CCFB /* ChatScrollState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 719A85DBFDE6DF38AB9624B4 /* ChatScrollState.swift */; };
@@ -37,7 +35,6 @@
 		63B5F03EEED5EB17667FD289 /* FritzWindowStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 847BDB4BC6DFD2AB3E48A209 /* FritzWindowStyle.swift */; };
 		6644C10E0443F6B92425D227 /* ChatAssistantMessage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D889D2A5A39ECE1194232E5 /* ChatAssistantMessage.swift */; };
 		6B0C6BB116EB5613A10C0D60 /* WorkspaceRightPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9002B21AC5011EAB783936B4 /* WorkspaceRightPanel.swift */; };
-		702FD66C62FB9F5B6DFEB331 /* OpenUIProgram.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08B8EC60673F009D39DB815B /* OpenUIProgram.swift */; };
 		7168C2B2CF92A715B4B2061B /* LocalModelDownloadSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78D7DBE3E7DAFEF77840DCA3 /* LocalModelDownloadSheet.swift */; };
 		7246C158DCB886EDE793FF9B /* Fritz in Frameworks */ = {isa = PBXBuildFile; productRef = B6EFA99501077DBF8872E6C4 /* Fritz */; };
 		73708C3CA525811DAD5DABDE /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AB65E88BEA21E9ECFE860AE /* AppSettings.swift */; };
@@ -51,6 +48,7 @@
 		8F147A4C15E74308B8D82119 /* FritzUpdates in Frameworks */ = {isa = PBXBuildFile; productRef = 63772291272E2EF06FD92CDD /* FritzUpdates */; };
 		955EF7C684AAAAFCB7FA6A07 /* CommandLineInstaller.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B28E9C6CBBF8379A7819249 /* CommandLineInstaller.swift */; };
 		95B1765A6F0F3FFE60E1140C /* SystemConfiguration.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 818953B3A2C3F09A1DB117E7 /* SystemConfiguration.framework */; };
+		9863D8EAF30616BDE1E49DB7 /* OpenUI in Frameworks */ = {isa = PBXBuildFile; productRef = 63CD1B9A616721971985550F /* OpenUI */; };
 		9CE52D82C7FF3C4602E3CAC9 /* Bonsplit in Frameworks */ = {isa = PBXBuildFile; productRef = DF707874F5442E6BB1553D9D /* Bonsplit */; };
 		A02E7F00B4FAA0B6DFF02839 /* ProjectRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3EFB0AB4243DFD650939B5D /* ProjectRepository.swift */; };
 		A119187DC9710AD1F7984FB6 /* Workspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = B34C3C261EFEADF89CB437D3 /* Workspace.swift */; };
@@ -58,7 +56,6 @@
 		A8BDF4E8FA544859D0934804 /* Textual in Frameworks */ = {isa = PBXBuildFile; productRef = F8FC8A9558DA38A6831276EC /* Textual */; };
 		BCAAD1194A2B092EF0D33F7A /* BrowserWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B14486279C5BFB5215EA2CF /* BrowserWindow.swift */; };
 		C6844D12C15024684446D17B /* ProvidersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF39ADA66DA5656596D52643 /* ProvidersView.swift */; };
-		CA75343621DE56310AC04530 /* OpenUIComponentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BDAF17CCD16AFD1FFA411DD /* OpenUIComponentView.swift */; };
 		CDD5ED6B822EA484C1C8DF65 /* FritzListSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B3713CACF28037690000DB8 /* FritzListSurface.swift */; };
 		D639AECA5A25873C26188693 /* ProviderConfigurationTransfer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 763BFEFEDC9ED3D7920497C4 /* ProviderConfigurationTransfer.swift */; };
 		D6ADF64B38D8E11EE66A80FB /* CalendarViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8976D9D4D646214AA7D2ADF5 /* CalendarViews.swift */; };
@@ -90,11 +87,9 @@
 /* Begin PBXFileReference section */
 		02EA134F571522FD186E450D /* DesktopIntegrations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopIntegrations.swift; sourceTree = "<group>"; };
 		07D6C984CDE46507DBCE9A8E /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		08B8EC60673F009D39DB815B /* OpenUIProgram.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenUIProgram.swift; sourceTree = "<group>"; };
 		0C2B1E9029E8D6CA09B8B42B /* ChatStartScreenLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatStartScreenLayout.swift; sourceTree = "<group>"; };
 		18739264547CAB0D6256B2E5 /* ProvidersView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProvidersView.swift; sourceTree = "<group>"; };
 		1AB65E88BEA21E9ECFE860AE /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
-		1FD7808AB22FC3D3F112D9C4 /* OpenUIComponent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenUIComponent.swift; sourceTree = "<group>"; };
 		20DCA850CBC772CA88EBED2E /* ProjectsSidebar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectsSidebar.swift; sourceTree = "<group>"; };
 		2449C729E0450165B195C266 /* ChatComposer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatComposer.swift; sourceTree = "<group>"; };
 		2EA14759ABA74D8311285BC6 /* ChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatView.swift; sourceTree = "<group>"; };
@@ -112,11 +107,9 @@
 		5C9C59196277DCB111A0D10F /* CalendarAccess.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarAccess.swift; sourceTree = "<group>"; };
 		5D889D2A5A39ECE1194232E5 /* ChatAssistantMessage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatAssistantMessage.swift; sourceTree = "<group>"; };
 		68E2C42C88F12B1800D985E2 /* Project.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Project.swift; sourceTree = "<group>"; };
-		6BDAF17CCD16AFD1FFA411DD /* OpenUIComponentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenUIComponentView.swift; sourceTree = "<group>"; };
 		719A85DBFDE6DF38AB9624B4 /* ChatScrollState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatScrollState.swift; sourceTree = "<group>"; };
 		7316C8F4B22E505E76EAA6A1 /* AppleMail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleMail.swift; sourceTree = "<group>"; };
 		73835E7146A92557D60E42ED /* WorkspaceStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceStore.swift; sourceTree = "<group>"; };
-		758557C2B51FF027EC87717A /* OpenUIResponse.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenUIResponse.swift; sourceTree = "<group>"; };
 		763BFEFEDC9ED3D7920497C4 /* ProviderConfigurationTransfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProviderConfigurationTransfer.swift; sourceTree = "<group>"; };
 		765DE77A462F25AD536EEF6E /* FritzIOSBridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = FritzIOSBridge.h; sourceTree = "<group>"; };
 		78D7DBE3E7DAFEF77840DCA3 /* LocalModelDownloadSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalModelDownloadSheet.swift; sourceTree = "<group>"; };
@@ -177,6 +170,7 @@
 				26EF816CE646BE429E794CA3 /* FritzState in Frameworks */,
 				A8BDF4E8FA544859D0934804 /* Textual in Frameworks */,
 				8DDFD3E78BC0C05278E5EBC0 /* Inferno in Frameworks */,
+				9863D8EAF30616BDE1E49DB7 /* OpenUI in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -243,7 +237,6 @@
 				847BDB4BC6DFD2AB3E48A209 /* FritzWindowStyle.swift */,
 				CF105703E3167511E632E8D4 /* IntegrationSettingsViews.swift */,
 				78D7DBE3E7DAFEF77840DCA3 /* LocalModelDownloadSheet.swift */,
-				6BDAF17CCD16AFD1FFA411DD /* OpenUIComponentView.swift */,
 				20DCA850CBC772CA88EBED2E /* ProjectsSidebar.swift */,
 				18739264547CAB0D6256B2E5 /* ProvidersView.swift */,
 				9002B21AC5011EAB783936B4 /* WorkspaceRightPanel.swift */,
@@ -277,9 +270,6 @@
 		5026887945DF41050A082EC5 /* Models */ = {
 			isa = PBXGroup;
 			children = (
-				1FD7808AB22FC3D3F112D9C4 /* OpenUIComponent.swift */,
-				08B8EC60673F009D39DB815B /* OpenUIProgram.swift */,
-				758557C2B51FF027EC87717A /* OpenUIResponse.swift */,
 				68E2C42C88F12B1800D985E2 /* Project.swift */,
 				763BFEFEDC9ED3D7920497C4 /* ProviderConfigurationTransfer.swift */,
 			);
@@ -416,6 +406,7 @@
 				C7548171F5DA5137E90765D8 /* FritzState */,
 				F8FC8A9558DA38A6831276EC /* Textual */,
 				B3FD16680C7450D449DF981B /* Inferno */,
+				63CD1B9A616721971985550F /* OpenUI */,
 			);
 			productName = FritzApp;
 			productReference = D074B702DF3BED67BF3C8EB4 /* Fritz.app */;
@@ -471,6 +462,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				95774701E0DAEBF5DE3569E8 /* XCRemoteSwiftPackageReference "Inferno" */,
+				BE3633D5EBDD709DD8D9176A /* XCRemoteSwiftPackageReference "swift-openui" */,
 				7B1FC3347CE9B6665A97E18D /* XCRemoteSwiftPackageReference "textual" */,
 				4873AF2189688B5BD73634CB /* XCLocalSwiftPackageReference ".." */,
 			);
@@ -581,10 +573,6 @@
 				36F4A560A30974915C4101A1 /* LocalModelRuntimeStore.swift in Sources */,
 				5E75CE119881340387BEE491 /* MacPersonalData.swift in Sources */,
 				2958DD483B0A1C88D3E472FB /* MessagingChannels.swift in Sources */,
-				22947580F1FC311B1E57F1C2 /* OpenUIComponent.swift in Sources */,
-				CA75343621DE56310AC04530 /* OpenUIComponentView.swift in Sources */,
-				702FD66C62FB9F5B6DFEB331 /* OpenUIProgram.swift in Sources */,
-				4376688A947D45E3B851DE85 /* OpenUIResponse.swift in Sources */,
 				5CA3881D23D40ED4FDD3498F /* Project.swift in Sources */,
 				A02E7F00B4FAA0B6DFF02839 /* ProjectRepository.swift in Sources */,
 				0482B75354A7C7F558191547 /* ProjectsSidebar.swift in Sources */,
@@ -948,12 +936,25 @@
 				revision = a40c7a0bdec03aae1bd0b96c41d6a75451bafd2c;
 			};
 		};
+		BE3633D5EBDD709DD8D9176A /* XCRemoteSwiftPackageReference "swift-openui" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/rel-me/swift-openui.git";
+			requirement = {
+				kind = exactVersion;
+				version = 0.1.0;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
 		63772291272E2EF06FD92CDD /* FritzUpdates */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = FritzUpdates;
+		};
+		63CD1B9A616721971985550F /* OpenUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = BE3633D5EBDD709DD8D9176A /* XCRemoteSwiftPackageReference "swift-openui" */;
+			productName = OpenUI;
 		};
 		9489E21B02B173A3A1F77E3B /* Textual */ = {
 			isa = XCSwiftPackageProductDependency;

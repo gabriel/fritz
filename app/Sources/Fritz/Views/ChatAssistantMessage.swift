@@ -1,5 +1,6 @@
 import Fritz
 import FritzUI
+import OpenUI
 import SwiftUI
 import Textual
 
@@ -11,35 +12,35 @@ struct ChatAssistantMessage: View {
     let allowsActions: Bool
     let addFollowUp: (String) -> Void
     @Environment(\.chatIsVisualEffectCopy) private var isVisualEffectCopy
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
-        let sections = OpenUIResponse.sections(in: content, isStreaming: isStreaming || hasMoreBody)
         FritzUI.ChatAssistantMessage(copy: { ChatResponseClipboard.copy(content) }, usage: usage) {
-            VStack(alignment: .leading, spacing: 12) {
-                ForEach(sections.indices, id: \.self) { index in
-                    switch sections[index] {
-                    case .markdown(let text):
-                        markdown(text)
-                    case .interface(let source, let program, let isPending):
-                        if let root = program.root(), let component = OpenUIComponent(root) {
-                            OpenUIComponentView(component: component, allowsActions: allowsActions && !isPending,
-                                                addFollowUp: addFollowUp)
-                        } else if isPending && isStreaming {
-                            ProgressView()
-                                .controlSize(.small)
-                                .accessibilityLabel("Preparing interactive response")
-                        } else {
-                            markdown(source)
-                        }
-                    }
-                }
+            OpenUIResponseView(
+                content, isStreaming: isStreaming, isTruncated: hasMoreBody,
+                allowsActions: allowsActions, isDecorative: isVisualEffectCopy,
+                onAction: handleOpenUIAction, fallback: markdown
+            )
+        }
+    }
+
+    private func handleOpenUIAction(_ action: OpenUIAction) {
+        switch action {
+        case .followUp(let message, let fields):
+            let values = fields.map { field in
+                let separator = field.label.hasSuffix(":") ? " " : ": "
+                return field.label + separator + field.value
             }
+            let draft = values.isEmpty ? message : ([message, ""] + values).joined(separator: "\n")
+            addFollowUp(draft)
+        case .openURL(let url):
+            openURL(url)
         }
     }
 
     @ViewBuilder
-    private func markdown(_ text: Substring) -> some View {
-        let view = StructuredText(markdown: String(text)).textual.structuredTextStyle(.gitHub)
+    private func markdown(_ text: String) -> some View {
+        let view = StructuredText(markdown: text).textual.structuredTextStyle(.gitHub)
         if isVisualEffectCopy {
             view.textual.textSelection(.disabled)
         } else {
