@@ -31,3 +31,11 @@ Implement and validate an explicit attached-sheet presentation lifecycle. Try or
 ## Follow-up delegated prompt
 
 If activating the test app, prefer a normal key-capable offscreen titled parent and `makeKeyAndOrderFront`, restoring the prior app fixture state where practical. Keep the shared native-sheet fixture and dynamic size assertions working in both packages; use AppKit `beginSheet` only if the SwiftUI presentation path remains unreliable.
+
+## Follow-up delegated prompt
+
+Try the typed SwiftUI `NSWindow.beginSheet(content:)` API on macOS 26 and later while retaining the SwiftUI `.sheet` fixture for macOS 15. If the typed API fails, inspect runner session evidence rather than weakening the snapshot behavior. Hold the push until the runner diagnostic has reported.
+
+## Follow-up delegated prompt
+
+Restore the dialog fixture and compressed-tab references to the commit containing only the independently proven dialog-scroller normalization, while retaining the prompt log and runner diagnostic. Extend the informational CI diagnostic to report whether the current user's GUI launchd domain exists and, when it does, run the same Quartz probe through `launchctl asuser`. Validate the workflow, commit, push, and monitor the new PR head.

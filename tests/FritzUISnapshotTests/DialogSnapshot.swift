@@ -21,7 +21,6 @@ enum DialogSnapshot {
         try requireEnabled()
         let app = NSApplication.shared
         let priorAppearance = app.appearance
-        let priorKeyWindow = app.keyWindow
         let nativeAppearance = try XCTUnwrap(NSAppearance(named: appearance == .dark ? .darkAqua : .aqua))
         app.appearance = nativeAppearance
         defer { app.appearance = priorAppearance }
@@ -32,34 +31,25 @@ enum DialogSnapshot {
         parent.animationBehavior = .none
         parent.appearance = nativeAppearance
         parent.colorSpace = .sRGB
-        let presentation = SheetPresentation()
         parent.contentView = NSHostingView(rootView:
-            SheetPresenter(presentation: presentation) {
-                dialog
-                    .background { Color(nsColor: .windowBackgroundColor) }
-                    .environment(\.colorScheme, appearance)
-                    .environment(\.locale, Locale(identifier: "en_US"))
-                    .environment(\.controlActiveState, .key)
-                    .scrollIndicators(.never)
-                    .tint(.blue)
-            }
-            .transaction { $0.disablesAnimations = true }
+            Color.clear
+                .sheet(isPresented: .constant(true)) {
+                    dialog
+                        .background { Color(nsColor: .windowBackgroundColor) }
+                        .environment(\.colorScheme, appearance)
+                        .environment(\.locale, Locale(identifier: "en_US"))
+                        .environment(\.controlActiveState, .key)
+                        .scrollIndicators(.never)
+                        .tint(.blue)
+                }
+                .transaction { $0.disablesAnimations = true }
         )
         defer {
             if let sheet = parent.attachedSheet { parent.endSheet(sheet) }
             parent.contentView = nil
             parent.close()
-            if let priorKeyWindow, priorKeyWindow.isVisible {
-                priorKeyWindow.makeKeyAndOrderFront(nil)
-            }
         }
-        parent.makeKeyAndOrderFront(nil)
-        let appearanceDeadline = ProcessInfo.processInfo.systemUptime + 3
-        while !presentation.isReady, ProcessInfo.processInfo.systemUptime < appearanceDeadline {
-            try await Task.sleep(for: .milliseconds(25))
-        }
-        guard presentation.isReady else { throw CaptureError.parentDidNotAppear }
-        presentation.isPresented = true
+        parent.orderBack(nil)
         let deadline = ProcessInfo.processInfo.systemUptime + 3
         while parent.attachedSheet == nil, ProcessInfo.processInfo.systemUptime < deadline {
             try await Task.sleep(for: .milliseconds(25))
@@ -146,31 +136,11 @@ enum DialogSnapshot {
         view.subviews.forEach { normalizeScrollers(in: $0) }
     }
 
-    private enum CaptureError: Error { case parentDidNotAppear, unsettled }
+    private enum CaptureError: Error { case unsettled }
 
     private final class FixtureWindow: NSWindow {
         override var backingScaleFactor: CGFloat { 2 }
+        override var canBecomeKey: Bool { false }
         override var canBecomeMain: Bool { false }
-    }
-}
-
-@MainActor private final class SheetPresentation: ObservableObject {
-    @Published var isReady = false
-    @Published var isPresented = false
-}
-
-@MainActor private struct SheetPresenter<Content: View>: View {
-    @ObservedObject var presentation: SheetPresentation
-    let content: Content
-
-    init(presentation: SheetPresentation, @ViewBuilder content: () -> Content) {
-        self.presentation = presentation
-        self.content = content()
-    }
-
-    var body: some View {
-        Color.clear
-            .sheet(isPresented: $presentation.isPresented) { content }
-            .onAppear { presentation.isReady = true }
     }
 }
