@@ -11,3 +11,11 @@ Monitor the Fritz repository-transfer PR to completion in GPT-6 Luna. Diagnose a
 If Blacksmith remains queued while repo has 0 runners, determine whether standard `ubuntu-latest` would preserve Model catalog and website job entirely and safely, and report recommendation with evidence before editing. macOS isolated runner remains required. Local make check passed, website/catalog checks passed, make test running.
 
 I’ll update the two Linux jobs to GitHub-hosted ubuntu-24.04, update CI docs and log this delegation, and push. Please hold edits and monitor the new head once I send it. Keep macOS safeguards in place.
+
+## Follow-up user request
+
+Get the macOS check passing on #236, then merge it and pull main into this checkout.
+
+## Follow-up delegated prompt
+
+Diagnose and fix the six snapshot failures on Fritz PR #236, push the fix, and monitor the new head until all checks pass. Use the Fritz test-audit skill and UI verification guidance, inspect the CI snapshot artifacts before changing a fixture, and preserve visual coverage and the isolated runner safeguards. Check whether the failures also occur on main and whether the runner environment explains them. Work on the PR branch in the existing Codex worktree and include this prompt log in your commit. Leave merging and updating the primary checkout to the parent.
