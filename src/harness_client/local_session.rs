@@ -6,13 +6,16 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{
     collections::HashMap,
-    process::Stdio,
+    ffi::CString,
+    fmt, io,
+    os::unix::process::ExitStatusExt,
+    process::{ExitStatus, Stdio},
     sync::{Arc, Mutex},
     time::Duration,
 };
 use tokio::{
     io::{AsyncBufRead, AsyncBufReadExt, AsyncWrite, AsyncWriteExt, BufReader},
-    sync::mpsc,
+    sync::{mpsc, watch},
 };
 
 #[doc(hidden)]
@@ -31,6 +34,61 @@ struct Turn {
     input: harness::ContextInput,
     host: Option<Arc<harness::ToolRelay>>,
     output: mpsc::UnboundedSender<Result<Value>>,
+}
+
+#[derive(Debug)]
+enum WorkerFailure {
+    Disconnected(&'static str),
+    Reported(String),
+}
+
+impl fmt::Display for WorkerFailure {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Disconnected(message) => formatter.write_str(message),
+            Self::Reported(message) => formatter.write_str(message),
+        }
+    }
+}
+
+impl std::error::Error for WorkerFailure {}
+
+fn log_failure(error: &anyhow::Error, worker_pid: Option<u32>) {
+    // Worker-provided text can contain private file paths or request data.
+    let reason = match error.downcast_ref::<WorkerFailure>() {
+        Some(WorkerFailure::Reported(_)) => {
+            "The worker reported an error; see the chat banner.".to_owned()
+        }
+        _ => error.to_string(),
+    };
+    let worker = worker_pid.map_or_else(String::new, |pid| format!(" (worker {pid})"));
+    if let Ok(message) = CString::new(format!("Fritz local chat{worker}: {reason}")) {
+        // SAFETY: The format string and its single C string argument are valid for the call.
+        unsafe { libc::syslog(libc::LOG_ERR, c"%s".as_ptr(), message.as_ptr()) };
+    }
+}
+
+fn describe_exit(status: ExitStatus) -> String {
+    if let Some(signal) = status.signal() {
+        format!("signal {signal}")
+    } else {
+        format!(
+            "exit code {}",
+            status.code().expect("Unix exit status without a signal")
+        )
+    }
+}
+
+async fn write_worker(stdin: &mut (impl AsyncWrite + Unpin), bytes: &[u8]) -> Result<()> {
+    match stdin.write_all(bytes).await {
+        Err(error) if error.kind() == io::ErrorKind::BrokenPipe => {
+            Err(WorkerFailure::Disconnected(
+                "The local chat worker disconnected while Fritz was sending it a request.",
+            )
+            .into())
+        }
+        result => result.context("Fritz could not write to the local chat worker."),
+    }
 }
 
 async fn read_turn_events(
@@ -60,7 +118,7 @@ async fn read_turn_events(
                 biased;
                 line = &mut read => line?,
                 _ = output.closed() => {
-                    stdin.write_all(b"\n").await?;
+                    write_worker(stdin, b"\n").await?;
                     cancelled = true;
                     let deadline = tokio::time::Instant::now() + Duration::from_secs(3);
                     cancel_deadline = Some(deadline);
@@ -80,12 +138,11 @@ async fn read_turn_events(
                 break;
             }
             Some("error") => {
-                terminal = Some(Err(anyhow::anyhow!(
-                    event["message"]
-                        .as_str()
-                        .unwrap_or("The local chat harness failed.")
-                        .to_owned()
-                )));
+                let message = event["message"]
+                    .as_str()
+                    .unwrap_or("The local chat harness failed.")
+                    .to_owned();
+                terminal = Some(Err(WorkerFailure::Reported(message).into()));
                 break;
             }
             Some("cancelled") => {
@@ -103,7 +160,7 @@ async fn read_turn_events(
                 let result = tokio::select! {
                     biased;
                     _ = output.closed() => {
-                        stdin.write_all(b"\n").await?;
+                        write_worker(stdin, b"\n").await?;
                         cancelled = true;
                         cancel_deadline = Some(tokio::time::Instant::now() + Duration::from_secs(3));
                         continue;
@@ -113,7 +170,7 @@ async fn read_turn_events(
                     }) => result,
                 };
                 if output.is_closed() {
-                    stdin.write_all(b"\n").await?;
+                    write_worker(stdin, b"\n").await?;
                     cancelled = true;
                     cancel_deadline = Some(tokio::time::Instant::now() + Duration::from_secs(3));
                     continue;
@@ -122,7 +179,7 @@ async fn read_turn_events(
                     &serde_json::json!({"type":"host_tool_result","toolCallId":id,"result":result}),
                 )?;
                 bytes.push(b'\n');
-                stdin.write_all(&bytes).await?;
+                write_worker(stdin, &bytes).await?;
             }
             Some(
                 "delta" | "usage" | "activity" | "model_loading" | "tool_start" | "tool_end"
@@ -139,8 +196,14 @@ async fn read_turn_events(
 #[doc(hidden)]
 #[derive(Default)]
 pub struct LocalSessions {
-    sessions: Mutex<HashMap<String, mpsc::Sender<Turn>>>,
+    sessions: Mutex<HashMap<String, Session>>,
     pub decisions: DecisionSessions,
+}
+
+#[derive(Clone)]
+struct Session {
+    turns: mpsc::Sender<Turn>,
+    termination: watch::Receiver<Option<String>>,
 }
 
 struct Registration<'a> {
@@ -167,22 +230,29 @@ impl LocalSessions {
             connection.provider == config::ProviderKind::Fritz,
             "Choose a Fritz local model."
         );
-        let sample = Sample::read()?;
-        sample.ensure_start()?;
-        let mut child = tokio::process::Command::new(harness_executable()?)
+        let sample = Sample::read()
+            .and_then(|sample| {
+                sample.ensure_start()?;
+                Ok(sample)
+            })
+            .inspect_err(|error| log_failure(error, None))?;
+        let executable = harness_executable().inspect_err(|error| log_failure(error, None))?;
+        let mut child = tokio::process::Command::new(executable)
             .arg("local-session")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .spawn()
-            .context("Could not start the local chat harness.")?;
+            .context("Could not start the local chat worker.")
+            .inspect_err(|error| log_failure(error, None))?;
+        let worker_pid = child.id();
         let mut stdin = child.stdin.take().unwrap();
         let mut stdout = BufReader::new(child.stdout.take().unwrap());
 
         // EOF cancels native work and folder actions. Bound cleanup even when the
         // agent cancels this start request and drops the session supervisor.
         let (lifetime, dropped) = tokio::sync::oneshot::channel::<()>();
-        let reaper = tokio::spawn(async move {
+        let mut reaper = tokio::spawn(async move {
             tokio::select! {
                 status = child.wait() => status,
                 _ = dropped => match tokio::time::timeout(Duration::from_secs(3), child.wait()).await {
@@ -194,43 +264,62 @@ impl LocalSessions {
                 }
             }
         });
+        let (terminated, termination) = watch::channel(None);
+        let mut registration = None;
         let work = async {
             let mut bytes = serde_json::to_vec(&start)?;
             bytes.push(b'\n');
-            stdin.write_all(&bytes).await?;
+            write_worker(&mut stdin, &bytes).await?;
             let ready = loop {
-                let line = read_line(&mut stdout, 1_000_000)
-                    .await?
-                    .context("The local chat harness disconnected during startup.")?;
-                let event: Value = serde_json::from_str(&line)?;
+                let line =
+                    read_line(&mut stdout, 1_000_000)
+                        .await?
+                        .ok_or(WorkerFailure::Disconnected(
+                            "The local chat worker disconnected during startup.",
+                        ))?;
+                let event: Value =
+                    serde_json::from_str(&line).context("Invalid local chat startup event.")?;
                 match event["type"].as_str() {
-                    Some("error") => bail!(
-                        "{}",
-                        event["message"]
+                    Some("error") => {
+                        let message = event["message"]
                             .as_str()
-                            .unwrap_or("Could not start the local model.")
-                    ),
+                            .unwrap_or("Could not start the local model.");
+                        return Err(WorkerFailure::Reported(message.to_owned()).into());
+                    }
                     Some("activity") if event["contextTokens"].is_u64() => break event,
                     Some("model_loading") => emit(event),
                     _ => bail!("Unexpected local chat startup event."),
                 }
             };
             let (sender, mut turns) = mpsc::channel(1);
-            self.sessions.lock().unwrap().insert(id.to_owned(), sender);
-            let _registration = Registration { sessions: self, id };
+            self.sessions.lock().unwrap().insert(
+                id.to_owned(),
+                Session {
+                    turns: sender,
+                    termination,
+                },
+            );
+            registration = Some(Registration { sessions: self, id });
             emit(ready);
 
             loop {
                 let turn = tokio::select! {
                     turn = turns.recv() => turn.context("The local chat session closed.")?,
-                    _ = stdout.fill_buf() => bail!("The local chat harness disconnected."),
+                    output = stdout.fill_buf() => {
+                        if output?.is_empty() {
+                            return Err(WorkerFailure::Disconnected(
+                                "The local chat worker disconnected while idle.",
+                            ).into());
+                        }
+                        bail!("The local chat worker sent unexpected output while idle.");
+                    }
                 };
                 if turn.output.is_closed() {
                     continue;
                 }
                 let mut bytes = serde_json::to_vec(&turn.input)?;
                 bytes.push(b'\n');
-                stdin.write_all(&bytes).await?;
+                write_worker(&mut stdin, &bytes).await?;
                 let terminal = read_turn_events(
                     &mut stdout,
                     &mut stdin,
@@ -240,22 +329,71 @@ impl LocalSessions {
                     &turn.output,
                 )
                 .await?;
-                let result =
-                    terminal.context("The local chat harness disconnected during inference.")?;
+                let result = terminal.ok_or(WorkerFailure::Disconnected(
+                    "The local chat worker disconnected while generating the reply.",
+                ))?;
+                if let Err(error) = &result
+                    && error.is::<WorkerFailure>()
+                {
+                    log_failure(error, worker_pid);
+                }
                 let _ = turn
                     .output
                     .send(result.map(|()| serde_json::json!({"type":"result"})));
             }
         };
-        let result = tokio::select! {
+        let mut result = tokio::select! {
             biased;
             _ = &mut stop => Ok(true),
             error = Sample::watch(Some(sample)) => Err(error),
             result = work => result,
         };
+        // On pipe closure, give a worker that is already exiting time to report its
+        // status. Cleanup can itself stop the worker, so inspect the status first.
+        let exit = if matches!(
+            result
+                .as_ref()
+                .err()
+                .and_then(|error| error.downcast_ref::<WorkerFailure>()),
+            Some(WorkerFailure::Disconnected(_))
+        ) {
+            tokio::time::timeout(Duration::from_millis(250), &mut reaper)
+                .await
+                .ok()
+        } else {
+            None
+        };
+        if let Some(Ok(Ok(status))) = &exit
+            && let Err(error) = &result
+        {
+            result = Err(anyhow::anyhow!("{error} ({})", describe_exit(*status)));
+        }
+
+        // A turn can lose its event sender before the supervisor gets here.
+        // Publish the cause for active and queued turns before unregistering.
+        let reason = match &result {
+            Ok(_) => "The local model was stopped.".to_owned(),
+            Err(error) => {
+                log_failure(error, worker_pid);
+                error.to_string()
+            }
+        };
+        terminated.send_replace(Some(reason));
+        drop(registration);
         drop(stdin);
         drop(lifetime);
-        reaper.await??;
+        let cleanup = match exit {
+            Some(status) => status,
+            None => reaper.await,
+        };
+        if let Err(error) = cleanup
+            .context("Could not join the local chat worker cleanup.")
+            .and_then(|status| status.context("Could not reap the local chat worker."))
+        {
+            log_failure(&error, worker_pid);
+            result?;
+            return Err(error);
+        }
         result
     }
 
@@ -272,7 +410,7 @@ impl LocalSessions {
             input.input.connection.provider == config::ProviderKind::Fritz,
             "Choose a Fritz local model."
         );
-        let sender = self
+        let mut session = self
             .sessions
             .lock()
             .unwrap()
@@ -280,21 +418,29 @@ impl LocalSessions {
             .cloned()
             .context("Start the selected local model before sending.")?;
         let (output, mut events) = mpsc::unbounded_channel();
-        sender
+        if session
+            .turns
             .send(Turn {
                 input,
                 host,
                 output,
             })
             .await
-            .context("The local chat stopped before the turn could start.")?;
-        while let Some(event) = events.recv().await {
-            let event = event?;
-            if event["type"] == "result" {
-                return Ok(());
+            .is_ok()
+        {
+            while let Some(event) = events.recv().await {
+                let event = event?;
+                if event["type"] == "result" {
+                    return Ok(());
+                }
+                emit(event);
             }
-            emit(event);
         }
-        bail!("The local chat stopped before completing the response.")
+        let reason = session.termination.wait_for(Option::is_some).await
+            .context("The local chat supervisor ended without reporting a reason. Restart the model and try again.")?;
+        bail!(
+            "{}",
+            reason.as_deref().expect("the session published a reason")
+        )
     }
 }

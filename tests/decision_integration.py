@@ -276,7 +276,9 @@ import json, sys
 assert sys.argv[1:] == ["local-session"]
 json.loads(sys.stdin.readline())
 print(json.dumps(dict(type="activity", contextTokens=2048)), flush=True)
-sys.stdin.read()
+if sys.stdin.readline():
+    print(json.dumps(dict(type="delta", text="Partial reply")), flush=True)
+    sys.exit(23)
 """)
         for binary in ("fritz-harness", "fritz-decision-harness"):
             (root / binary).chmod(0o755)
@@ -328,10 +330,26 @@ sys.stdin.read()
             stop("llm")
             # The decision worker remains resident after local chat exits.
             os.kill(second, 0)
+
+            send("interrupted", "chat.startLocal", model="qwen3-0.6b-q4_k_m", connectionId=chat)
+            receive("interrupted", "activity")
+            send("partial", "chat", model="qwen3-0.6b-q4_k_m", connectionId=chat,
+                 localSessionId="interrupted", messages=[dict(role="user", content="Keep writing")])
+            assert receive("partial", "delta")["text"] == "Partial reply"
+            failures = {}
+            for _ in range(2):
+                event = agent.receive()
+                assert event["type"] == "error", event
+                failures[event["id"]] = event["message"]
+            assert set(failures) == {"interrupted", "partial"}, failures
+            assert "exit code 23" in failures["partial"], failures
+            assert failures["partial"] == failures["interrupted"], failures
+            send("still-running", "health")
+            receive("still-running", "result")
         finally:
             agent.finish()
         assert_gone(second)
-    print("PASS: independent local chat and resident decision slots, evaluation reuse, and process cleanup")
+    print("PASS: independent local chat and resident decision slots, evaluation reuse, process cleanup, and local chat exit diagnostics")
 
 
 def decision_input(endpoint, state=None, key="test-key"):
