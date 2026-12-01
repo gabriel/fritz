@@ -27,3 +27,7 @@ Fix [Fritz PR #236](https://github.com/gabriel/fritz/pull/236).
 ## Follow-up delegated prompt
 
 Implement and validate an explicit attached-sheet presentation lifecycle. Try ordering the offscreen parent regardless of app activation and presenting from a state binding after appearance. Use AppKit's native beginSheet only if SwiftUI attachment cannot be made reliable while preserving true content fitting. Continue monitoring the resulting PR head.
+
+## Follow-up delegated prompt
+
+If activating the test app, prefer a normal key-capable offscreen titled parent and `makeKeyAndOrderFront`, restoring the prior app fixture state where practical. Keep the shared native-sheet fixture and dynamic size assertions working in both packages; use AppKit `beginSheet` only if the SwiftUI presentation path remains unreliable.

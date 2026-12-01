@@ -21,6 +21,7 @@ enum DialogSnapshot {
         try requireEnabled()
         let app = NSApplication.shared
         let priorAppearance = app.appearance
+        let priorKeyWindow = app.keyWindow
         let nativeAppearance = try XCTUnwrap(NSAppearance(named: appearance == .dark ? .darkAqua : .aqua))
         app.appearance = nativeAppearance
         defer { app.appearance = priorAppearance }
@@ -41,15 +42,18 @@ enum DialogSnapshot {
                     .environment(\.controlActiveState, .key)
                     .scrollIndicators(.never)
                     .tint(.blue)
-                }
-                .transaction { $0.disablesAnimations = true }
+            }
+            .transaction { $0.disablesAnimations = true }
         )
         defer {
             if let sheet = parent.attachedSheet { parent.endSheet(sheet) }
             parent.contentView = nil
             parent.close()
+            if let priorKeyWindow, priorKeyWindow.isVisible {
+                priorKeyWindow.makeKeyAndOrderFront(nil)
+            }
         }
-        parent.orderFrontRegardless()
+        parent.makeKeyAndOrderFront(nil)
         let appearanceDeadline = ProcessInfo.processInfo.systemUptime + 3
         while !presentation.isReady, ProcessInfo.processInfo.systemUptime < appearanceDeadline {
             try await Task.sleep(for: .milliseconds(25))
@@ -146,7 +150,6 @@ enum DialogSnapshot {
 
     private final class FixtureWindow: NSWindow {
         override var backingScaleFactor: CGFloat { 2 }
-        override var canBecomeKey: Bool { false }
         override var canBecomeMain: Bool { false }
     }
 }
