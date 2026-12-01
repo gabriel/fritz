@@ -17,7 +17,7 @@ concurrency:
 jobs:
   catalog:
     name: Model catalog and website
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
         with:
@@ -188,7 +188,7 @@ jobs:
     name: Libraries, app, and runtime
     if: always() && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'gabriel')
     needs: [macos, catalog]
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Require every check to pass

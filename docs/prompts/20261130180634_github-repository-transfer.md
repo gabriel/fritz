@@ -6,4 +6,8 @@ Move [rel-me/fritz](https://github.com/rel-me/fritz), swift-openui, and Schnaps 
 
 ## Delegated prompt
 
-Monitor the Fritz repository-transfer PR to completion in GPT-6 Luna. Diagnose and fix failures within the transfer scope and verify the resulting head. Preserve existing CI coverage and isolated runner safeguards. Report any runner or integration blocker that requires account-level action.
+Monitor the Fritz repository-transfer PR to completion in GPT-6 Luna. Diagnose and fix failures within the transfer scope and verify the resulting head. Preserve existing CI coverage and isolated runner safeguards. Report any runner or integration blocker that requires account-level action. PR https://github.com/gabriel/fritz/pull/236. Shared Fritz checkout, branch codex/gabriel/github-repository-transfer; root is running local checks, coordinate before edits. Transfer rel-me/fritz -> gabriel/fritz complete; repo actions runners API currently total_count 0, macOS job previously used org-only Mac mini runners. Catalog uses Blacksmith, report if unavailable. Do not change other repos, runner registrations or protections. If checks are waiting for unavailable runners and cannot proceed, give concrete evidence promptly rather than waiting for multi-hour timeout. Initial prompt logged by root.
+
+If Blacksmith remains queued while repo has 0 runners, determine whether standard `ubuntu-latest` would preserve Model catalog and website job entirely and safely, and report recommendation with evidence before editing. macOS isolated runner remains required. Local make check passed, website/catalog checks passed, make test running.
+
+I’ll update the two Linux jobs to GitHub-hosted ubuntu-24.04, update CI docs and log this delegation, and push. Please hold edits and monitor the new head once I send it. Keep macOS safeguards in place.
