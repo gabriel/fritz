@@ -132,7 +132,7 @@ else:
         self.executable(self.bin / "codesign", "import sys\nprint('Authority=Developer ID Application: Test', file=sys.stderr)\n")
         self.executable(self.bin / "gh", """import json, os, sys
 if sys.argv[1] == 'api':
-    if sys.argv[-1] == 'repos/rel-me/fritz':
+    if sys.argv[-1] == 'repos/gabriel/fritz':
         print(json.dumps({'permissions': {'push': True}}))
     elif os.environ.get('GH_VERSION'):
         v = os.environ['GH_VERSION']
@@ -391,9 +391,9 @@ if os.environ.get('GH_FAILURE'):
     print('authentication failed (HTTP 403)', file=sys.stderr)
     sys.exit(1)
 if args[0] == 'api':
-    if args[1] == 'repos/rel-me/fritz':
+    if args[1] == 'repos/gabriel/fritz':
         print(json.dumps({'permissions': {'push': True}}))
-    elif args[1].startswith(('repos/rel-me/fritz/git/ref/tags/', 'repos/rel-me/fritz/commits/')):
+    elif args[1].startswith(('repos/gabriel/fritz/git/ref/tags/', 'repos/gabriel/fritz/commits/')):
         if state and not state['isDraft']:
             print(json.dumps({'sha': state['targetCommitish']}))
         else:

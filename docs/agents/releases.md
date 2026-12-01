@@ -218,9 +218,9 @@ in the repository, an environment variable, or the app bundle.
 ## GitHub Releases
 
 Beta and Release publications also publish the same notarized DMG and
-`SHA256SUMS.txt`, and per-version source metadata to [GitHub Releases](https://github.com/rel-me/fritz/releases).
+`SHA256SUMS.txt`, and per-version source metadata to [GitHub Releases](https://github.com/gabriel/fritz/releases).
 Staging stays on the Fritz update service. Authenticate GitHub CLI with
-`gh auth login` using an account with write access to `rel-me/fritz` before
+`gh auth login` using an account with write access to `gabriel/fritz` before
 running `make beta`, `make publish-beta`, or `make promote`.
 
 Beta version selection includes GitHub releases as well as local artifacts and

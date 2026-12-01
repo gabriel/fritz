@@ -5,7 +5,7 @@ edition = "2024"
 rust-version = "1.89"
 description = "Reusable SQLite state, transactions, schema validation, and migrations"
 license = "AGPL-3.0-only"
-repository = "https://github.com/rel-me/fritz"
+repository = "https://github.com/gabriel/fritz"
 publish = false
 
 [dependencies]

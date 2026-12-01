@@ -17,7 +17,7 @@ edition = "2024"
 rust-version = "1.97.1"
 description = "Shared native AI infrastructure, decision and chat harnesses, and Fritz command-line interface"
 license = "AGPL-3.0-only"
-repository = "https://github.com/rel-me/fritz"
+repository = "https://github.com/gabriel/fritz"
 readme = "README.md"
 
 publish = false
