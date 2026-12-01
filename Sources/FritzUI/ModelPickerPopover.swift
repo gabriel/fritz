@@ -87,9 +87,9 @@ public struct ModelPickerPopover<Value>: View {
 
       PickerFilterHeightLimit {
         ViewThatFits(in: .vertical) {
-          providerFilterRows(filters, showsMore: false)
+          providerFilterRows(filters[...])
           ForEach((0..<filters.count).reversed(), id: \.self) { count in
-            providerFilterRows(Array(filters.prefix(count)), showsMore: true)
+            providerFilterRows(filters.prefix(count), overflow: filters.dropFirst(count))
           }
         }
       }
@@ -170,28 +170,52 @@ public struct ModelPickerPopover<Value>: View {
       .background(.tint, in: Circle())
   }
 
-  private func providerFilterRows(_ providers: [PickerProvider], showsMore: Bool) -> some View {
+  private func providerFilterRows(
+    _ providers: ArraySlice<PickerProvider>, overflow: ArraySlice<PickerProvider> = []
+  ) -> some View {
     PickerFilterFlowLayout(spacing: 6) {
       locationFilter("Local", local: true)
       locationFilter("Remote", local: false)
       ForEach(providers) { provider in
         providerFilter(provider)
       }
-      if showsMore {
-        Button(action: configureModels) {
-          Image(systemName: "ellipsis")
-            .font(.callout.weight(.semibold))
-            .foregroundStyle(.secondary)
-            .frame(width: 30, height: 26)
-            .background(style.quietFill, in: Capsule())
-        }
-        .buttonStyle(FritzButtonStyle(.inline))
-        .accessibilityLabel("Open Models")
-        .accessibilityIdentifier("chat-model-provider-more")
-        .help("Open Models for all providers")
+      if !overflow.isEmpty {
+        providerOverflowMenu(overflow)
       }
     }
     .fixedSize(horizontal: false, vertical: true)
+  }
+
+  private func providerOverflowMenu(_ providers: ArraySlice<PickerProvider>) -> some View {
+    let isSelected = providers.contains { $0 == selectedProvider }
+
+    return Menu {
+      if let configureLocalModels {
+        Button("Local Models", action: configureLocalModels)
+      }
+      Button("Remote Models", action: configureModels)
+      Divider()
+      ForEach(providers) { provider in
+        Toggle(provider.displayName, isOn: Binding(
+          get: { selectedProvider == provider },
+          set: { selectedProvider = $0 ? provider : nil }
+        ))
+      }
+    } label: {
+      Image(systemName: "ellipsis")
+        .font(.callout.weight(.semibold))
+        .foregroundStyle(isSelected ? .primary : .secondary)
+    }
+    .menuStyle(.borderlessButton)
+    .menuIndicator(.hidden)
+    .menuOrder(.fixed)
+    .tint(isSelected ? Color.primary : Color.secondary)
+    .frame(width: 30, height: 26)
+    .background(isSelected ? style.selectionFill : style.quietFill, in: Capsule())
+    .overlay { Capsule().stroke(isSelected ? style.border : .clear) }
+    .accessibilityLabel("More model filters")
+    .accessibilityIdentifier("chat-model-provider-more")
+    .help("More model filters")
   }
 
   // Keep familiar providers first, then fill up to two rows with the remaining providers.
