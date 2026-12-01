@@ -89,6 +89,7 @@ enum DialogSnapshot {
         let view = try XCTUnwrap(sheet.contentView)
         let deadline = ProcessInfo.processInfo.systemUptime + 3
         var previous: NSBitmapImageRep?
+        var normalizedScrollers = false
         while ProcessInfo.processInfo.systemUptime < deadline {
             try await Task.sleep(for: .milliseconds(35))
             sheet.layoutIfNeeded()
@@ -103,9 +104,18 @@ enum DialogSnapshot {
                 colorSpaceName: .calibratedRGB, bytesPerRow: width * 4, bitsPerPixel: 32))
             bitmap.size = size
             view.cacheDisplay(in: view.bounds, to: bitmap)
-            if let previous, previous.pixelsWide == width, previous.pixelsHigh == height,
-               let previousBytes = previous.bitmapData, let bytes = bitmap.bitmapData,
+            if let previousBitmap = previous,
+               previousBitmap.pixelsWide == width, previousBitmap.pixelsHigh == height,
+               let previousBytes = previousBitmap.bitmapData,
+               let bytes = bitmap.bitmapData,
                memcmp(previousBytes, bytes, bitmap.bytesPerRow * height) == 0 {
+                if !normalizedScrollers {
+                    normalizeScrollers(in: view)
+                    view.layoutSubtreeIfNeeded()
+                    normalizedScrollers = true
+                    previous = nil
+                    continue
+                }
                 let image = NSImage(size: size)
                 image.addRepresentation(bitmap)
                 return image
@@ -113,6 +123,17 @@ enum DialogSnapshot {
             previous = bitmap
         }
         throw CaptureError.unsettled
+    }
+
+    private static func normalizeScrollers(in view: NSView) {
+        if let scrollView = view as? NSScrollView {
+            // Hidden indicators can still reserve a legacy gutter. Pin the
+            // native scroll view to overlay style before capturing the sheet.
+            scrollView.scrollerStyle = .legacy
+            scrollView.scrollerStyle = .overlay
+            scrollView.tile()
+        }
+        view.subviews.forEach { normalizeScrollers(in: $0) }
     }
 
     private enum CaptureError: Error { case unsettled }

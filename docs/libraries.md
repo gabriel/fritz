@@ -10,7 +10,7 @@ XCFramework download or crates.io release yet.
 Add this repository's root package, then select the products your target uses:
 
 ```swift
-.package(url: "https://github.com/rel-me/fritz", revision: "<commit-sha>")
+.package(url: "https://github.com/gabriel/fritz", revision: "<commit-sha>")
 
 // Target dependencies:
 .product(name: "FritzState", package: "fritz") // optional; SQLite only
@@ -207,7 +207,7 @@ Rows expose typed `SQLValue`s; bind record contents rather than interpolating SQ
 Migrations and schema definitions are trusted host code, not user input.
 
 The independent Rust crate `fritz-state` has no inference or app dependency and
-can be consumed directly (`fritz-state = { git = "https://github.com/rel-me/fritz",
+can be consumed directly (`fritz-state = { git = "https://github.com/gabriel/fritz",
 rev = "<commit-sha>" }`). It is also re-exported as `fritz::state`.
 Its `Database` exposes the same ownership pattern, with
 `open(path, migrations, schema)`, `connection()` and a transactional closure.
@@ -232,7 +232,7 @@ WAL files can contain committed data not yet present in the main database file.
 
 ```toml
 [dependencies]
-fritz = { git = "https://github.com/rel-me/fritz", rev = "<commit-sha>" }
+fritz = { git = "https://github.com/gabriel/fritz", rev = "<commit-sha>" }
 ```
 
 The library is named `fritz`; the `fritz`, `fritz-harness`, and
@@ -324,7 +324,7 @@ Use the independent `fritz-harness` crate when embedding execution without the
 Fritz app, provider registry, Keychain defaults or native Metal inference:
 
 ```toml
-fritz-harness = { git = "https://github.com/rel-me/fritz", rev = "<commit-sha>" }
+fritz-harness = { git = "https://github.com/gabriel/fritz", rev = "<commit-sha>" }
 ```
 
 Every `run` uses [FritzClaw](fritzclaw.md) with Fritz's host and provider adapters. The crate

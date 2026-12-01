@@ -30,7 +30,7 @@ becomes `0.1.23` with a higher build number. The following Beta starts at
 `0.1.24-beta.1`.
 
 Beta and Release have separate entries on
-[GitHub Releases](https://github.com/rel-me/fritz/releases), each with its
+[GitHub Releases](https://github.com/gabriel/fritz/releases), each with its
 notarized DMG and SHA-256 checksum. Staging stays on Fritz's update service.
 Use `make publish-beta`, `make publish-staging`, or `make publish-release`
 to retry publication of a prepared update. See the
