@@ -17,6 +17,8 @@ import SwiftUI
     var settingsTab: FritzSettingsTab {
         FritzSettingsTab(rawValue: settings.selectedTab) ?? .general
     }
+    var localDecisionCatalogRequest: UUID?
+    var remoteDecisionCatalogRequest: UUID?
     var isBrowserPresented = false
     var isCreatingProject = false
 
@@ -162,6 +164,7 @@ struct FritzApp: App {
     }
 
     var body: some Scene {
+        @Bindable var state = state
         @Bindable var settings = state.settings
 
         Window("Fritz", id: "main") {
@@ -219,6 +222,7 @@ struct FritzApp: App {
             @Bindable var settings = state.settings
             let chat = state.workspace.selectedChat
             ModelsCatalogView(store: state.providers, runtime: state.localModels, location: .local,
+                              decisionFilterRequest: $state.localDecisionCatalogRequest,
                               automaticContextFits: state.localChat.automaticContextFits,
                               quantizedKVCacheModelIDs: $settings.quantizedKVCacheModelIDs,
                               modelSettingsError: settings.error) { [weak chat] model in
@@ -236,7 +240,8 @@ struct FritzApp: App {
         .windowToolbarStyle(.unified(showsTitle: true))
 
         Window("Remote Models", id: "remote-models") {
-            ModelsCatalogView(store: state.providers, runtime: state.localModels, location: .remote)
+            ModelsCatalogView(store: state.providers, runtime: state.localModels, location: .remote,
+                              decisionFilterRequest: $state.remoteDecisionCatalogRequest)
                 .frame(minWidth: 800, minHeight: 520)
         }
         .defaultSize(width: 900, height: 620)
@@ -444,7 +449,7 @@ private struct FritzWorkspaceView: View {
                     .labelStyle(.iconOnly)
                     .buttonStyle(FritzButtonStyle(.toolbar))
                     .help("Local Models")
-                Button("Remote Models", systemImage: "network") { openWindow(id: "remote-models") }
+                Button("Remote Models", systemImage: "cloud") { openWindow(id: "remote-models") }
                     .labelStyle(.iconOnly)
                     .buttonStyle(FritzButtonStyle(.toolbar))
                     .help("Remote Models")

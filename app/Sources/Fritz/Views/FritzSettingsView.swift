@@ -82,7 +82,12 @@ struct FritzSettingsView: View {
                     case .harness:
                         FritzHarnessSettingsView(settings: state.settings)
                     case .decision:
-                        FritzDecisionSettingsView(agent: state.agent, settings: state.settings)
+                        FritzDecisionSettingsView(agent: state.agent, settings: state.settings) { location in
+                            switch location {
+                            case .local: state.localDecisionCatalogRequest = UUID()
+                            case .remote: state.remoteDecisionCatalogRequest = UUID()
+                            }
+                        }
                     case .memory:
                         FritzMemorySettingsView(agent: state.agent)
                     case .calendar:
@@ -163,6 +168,7 @@ private struct FritzDecisionSettingsView: View {
 
     let agent: AgentClient
     @Bindable var settings: AppSettings
+    let requestDecisionFilter: (ModelsLocation) -> Void
     @Environment(\.openWindow) private var openWindow
     @State private var inventory: Inventory?
     @State private var error: String?
@@ -198,13 +204,17 @@ private struct FritzDecisionSettingsView: View {
                             Text(error).foregroundStyle(.red)
                         }
                     }
-                    if inventory.models.isEmpty {
-                        Section {
-                            Button("Open Local Models") { openWindow(id: "local-models") }
-                            Button("Open Remote Models") { openWindow(id: "remote-models") }
-                        } header: {
-                            Text("No Decision Models Available")
-                        } footer: {
+                    Section {
+                        Button("Open Local Models") {
+                            requestDecisionFilter(.local)
+                            openWindow(id: "local-models")
+                        }
+                        Button("Open Remote Models") {
+                            requestDecisionFilter(.remote)
+                            openWindow(id: "remote-models")
+                        }
+                    } footer: {
+                        if inventory.models.isEmpty {
                             Text(inventory.installGuidance)
                         }
                     }

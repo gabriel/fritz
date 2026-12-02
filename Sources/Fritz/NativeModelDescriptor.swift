@@ -148,7 +148,7 @@ public struct NativeModelDescriptor: Decodable, Identifiable, Equatable, Sendabl
         }
     }
 
-    fileprivate var requiresMetal: Bool { category == .llm || engine == "bosun" }
+    fileprivate var requiresMetal: Bool { category == .llm || engine == "bosun" || engine == "pplx" }
 
     public init(id: String, name: String, size: UInt64, memoryGB: Int, licenseURL: URL,
                 family: String = "Other", category: AIModelCategory = .llm, isAbliterated: Bool = false) {

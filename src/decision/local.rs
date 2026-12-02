@@ -8,6 +8,8 @@ use serde_json::{Value, json};
 use std::{collections::BTreeMap, path::PathBuf};
 
 mod bosun;
+#[cfg(target_os = "macos")]
+mod pplx;
 mod resident;
 pub use resident::ResidentOllaya;
 
@@ -15,7 +17,19 @@ pub(super) async fn open_resident(
     store: ModelStore,
     model: &str,
     managed: bool,
-) -> Result<(Box<dyn DecisionModel>, String, PathBuf)> {
+) -> Result<(Box<dyn DecisionModel>, String, PathBuf, bool)> {
+    #[cfg(target_os = "macos")]
+    if manifest(model)?.engine == Engine::Pplx {
+        let pin = manifest(model)?;
+        let directory = std::fs::canonicalize(store.installed_path(model).await?)?;
+        let session = pplx::Resident::open(pin, &directory).await?;
+        return Ok((
+            Box::new(session),
+            format!("{}@{}", pin.id, pin.revision),
+            directory,
+            true,
+        ));
+    }
     #[cfg(target_os = "macos")]
     if managed && manifest(model)?.engine == Engine::Bosun {
         let pin = manifest(model)?;
@@ -25,12 +39,13 @@ pub(super) async fn open_resident(
             Box::new(session),
             format!("{}@{}", pin.id, pin.revision),
             directory,
+            true,
         ));
     }
     let session = ResidentOllaya::open_with_preload(store, model, managed).await?;
     let resolved = session.resolved_model().to_owned();
     let directory = session.model_directory().to_owned();
-    Ok((Box::new(session), resolved, directory))
+    Ok((Box::new(session), resolved, directory, managed))
 }
 
 #[derive(Clone, Copy, Default, Deserialize, PartialEq, Eq)]
@@ -39,6 +54,7 @@ enum Engine {
     #[default]
     Ollaya,
     Bosun,
+    Pplx,
 }
 
 #[derive(Deserialize)]
@@ -229,6 +245,18 @@ impl DecisionModel for Ollaya {
                 let response = bosun::evaluate(pin, directory, request.clone()).await?;
                 response.validate_for(request)?;
                 return Ok(response);
+            }
+            if pin.engine == Engine::Pplx {
+                #[cfg(target_os = "macos")]
+                {
+                    let directory = self.store.installed_path(&request.model).await?;
+                    return pplx::Resident::open(pin, &directory)
+                        .await?
+                        .evaluate(request)
+                        .await;
+                }
+                #[cfg(not(target_os = "macos"))]
+                bail!("Decider Flash requires macOS with Metal.");
             }
             let questions =
                 ollaya_decision::parse_questions(&serde_json::to_value(&request.questions)?)?;

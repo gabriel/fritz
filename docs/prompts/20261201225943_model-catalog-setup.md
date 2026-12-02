@@ -1,0 +1,11 @@
+- Decision UI in Settings, open local/remote models, open with decision filter set to true
+- Install in Ollama is always showing even if installed.
+- RAM in local models list is not RAM used but recommended needed.. Change it to estimated RAM used/needed.
+- Change the remote models icon to cloud
+- I want all the Ollama models that can be run in Fritz to be in the local models catalog.. like PPLX Decider Flash I want to run in Fritz\
+
+## Delegated prompt
+
+Monitor the ready PR for branch codex/model-catalog-setup through its required checks. Diagnose and fix failures caused by this change, commit and push focused fixes if needed, and verify the checks on the latest head. Report the check conclusions and any external blocker. Do not create another PR or modify unrelated changes.
+
+ModelsFixture.nativeModelCatalog currently reads the entire production inventory, so snapshot order can change on catalog refreshes. If diffs show only production rows changed, consider a stable representative fixture scoped to testUnifiedModelDownload with relevant records, or use regenerated snapshots if needed to reflect intended observable behavior. Please report the observed differences and preserve the useful setup-state coverage.

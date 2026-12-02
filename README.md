@@ -30,9 +30,9 @@ Automatic target and the model maximum, such as `16k/1M` for Inkling 2 Mini.
 including Vision, Tools, and Thinking. Double-click an Ollama Library listing
 to see its description, capabilities, and a link to its source page. Choose
 **Install in Ollama** to download the displayed variant to Ollama on this Mac.
-Open Ollama before starting the download. To use an Ollama chat model in Fritz,
-connect Ollama in **Remote Models**. Fritz can also download Inkling 2 Mini
-IQ4_NL and Qwen3 0.6B directly from Ollama for native chat.
+The details show when that variant is already installed. To use an Ollama-hosted
+chat model, connect Ollama in **Remote Models**. The **Fritz** source also includes
+compatible, checksum-pinned Ollama GGUF downloads for native text chat.
 
 In **Local Models**, choose **Import from Hugging Face**, paste a public model
 repository URL or `owner/model`, and choose a single-file GGUF chat model.
@@ -143,7 +143,7 @@ the access key in the iPhone provider.
    when needed. Fritz stores credentials in macOS Keychain. Successful setup
    selects that model in the conversation; cancellation preserves the draft.
 3. Use **File → New Local Model** or **File → New Remote Model**, the toolbar's
-   CPU (local) and network (remote) buttons, or the **Models** menu to open the
+   CPU (local) and cloud (remote) buttons, or the **Models** menu to open the
    separate lists. Local Models shows Fritz-managed models and Ollama Library
    listings in alphabetically sorted family folders. Expand a folder such as
    Qwen to see its models, or search by model or family name to see matching
@@ -158,9 +158,9 @@ the access key in the iPhone provider.
    **Runnable on This Mac**, or **Abliterated**, and browse Ollama listings by
    capability. In Remote Models, use **Show Ollama** to control whether the
    Ollama provider appears. Choose **Clear** at the
-   top of the filter menu to reset active filters. The **Download / RAM** column
-   pairs the approximate file size, such as `16G`, with the system memory
-   recommended to run the model.
+   top of the filter menu to reset active filters. **Download** shows file size.
+   **Est. RAM / Needed** shows approximate weight memory and recommended system
+   RAM. Actual memory also depends on the context and cache settings.
    **New Remote Model…** also supports custom endpoints and model
    IDs. Catalog presence alone does not establish account access or readiness.
 
@@ -177,12 +177,14 @@ Chat supports OpenAI, Anthropic, Google Gemini, OpenRouter, Ollama, and
 OpenAI-compatible services. Native local models run through llama.cpp with
 Metal acceleration, without an Ollama installation or API key. Each chat turn
 uses [FritzClaw](docs/fritzclaw.md) inside a bundled `fritz-harness` process.
-Decision models provide separately invoked typed judgments and are not chat models.
+Decision models provide separately invoked typed judgments. Open either catalog
+from **Settings → Decision** to see decision models. For local text judgments,
+download **PPLX Decider Flash v1.2 (Q8_0)** in **Local Models**.
 
 The local download catalog includes Dolphin 3.0 (Llama 3.2 3B and Llama 3.1
 8B), Hermes 3 Llama 3.1 8B, and Mistral Nemo 12B Instruct alongside Qwen and
-the other bundled choices. These downloads use Q4_K_M GGUF quantization; the
-picker shows download sizes and recommended memory. Model licenses are available
+the other bundled choices. The picker shows download sizes and recommended
+memory. Model licenses are available
 under **Settings → General → Licenses**. Downloads continue while Fritz is open
 after you close the download sheet. Local Models shows progress, and reopening
 the sheet shows transfer speed and estimated time remaining. Use **Stop Download**

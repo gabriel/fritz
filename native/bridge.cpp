@@ -286,6 +286,10 @@ extern "C" Model * fl_model_load(const char * path, int context, int minimum_con
         result->weights.reset(llama_model_load_from_file(path, params));
         control.check();
         require(bool(result->weights), "llama.cpp could not load the local GGUF. Check model integrity and available memory.");
+        if (!chat && llama_model_meta_val_str(result->weights.get(), "pplx_decider.protocol_version", nullptr, 0) > 0) {
+            // Decider Flash uses noncausal attention, so its prompt must fit in one microbatch.
+            config.n_batch = config.n_ubatch = config.n_ctx;
+        }
         result->context.reset(llama_init_from_model(result->weights.get(), config));
         control.check();
         require(bool(result->context), "llama.cpp could not allocate the local context. Close other models or reduce context size.");
@@ -325,6 +329,83 @@ extern "C" char * fl_logits(Model * model, const unsigned * ids, size_t n, unsig
         require(scores, "Bosun returned no final-position logits");
         std::vector<float> result(scores+first,scores+first+count);
         return copy(json({{"logits",result}}).dump());
+    } catch (const std::exception & e) { return copy(json({{"error",e.what()}}).dump()); }
+}
+extern "C" char * fl_pplx_metadata(const char * path) {
+    try {
+        const std::unique_ptr<gguf_context, decltype(&gguf_free)> metadata{
+            gguf_init_from_file(path, {true, nullptr}), gguf_free
+        };
+        require(bool(metadata), "Could not read the Decider Flash GGUF.");
+        const auto field = [&](const char * key, gguf_type type) {
+            const auto index = gguf_find_key(metadata.get(), key);
+            require(index >= 0 && gguf_get_kv_type(metadata.get(), index) == type,
+                    "The Decider Flash GGUF is missing protocol metadata.");
+            return index;
+        };
+        const auto strings = [&](const char * key) {
+            const auto index = field(key, GGUF_TYPE_ARRAY);
+            require(gguf_get_arr_type(metadata.get(), index) == GGUF_TYPE_STRING,
+                    "The Decider Flash GGUF has invalid protocol strings.");
+            std::vector<std::string> values;
+            for (size_t i = 0; i < gguf_get_arr_n(metadata.get(), index); ++i) {
+                values.emplace_back(gguf_get_arr_str(metadata.get(), index, i));
+            }
+            return values;
+        };
+        const auto ids = field("pplx_decider.token_ids", GGUF_TYPE_ARRAY);
+        require(gguf_get_arr_type(metadata.get(), ids) == GGUF_TYPE_INT32,
+                "The Decider Flash GGUF has invalid option token IDs.");
+        const auto * tokens = static_cast<const int32_t *>(gguf_get_arr_data(metadata.get(), ids));
+        return copy(json{
+            {"version", gguf_get_val_u32(metadata.get(), field("pplx_decider.protocol_version", GGUF_TYPE_UINT32))},
+            {"template", gguf_get_val_str(metadata.get(), field("pplx_decider.template", GGUF_TYPE_STRING))},
+            {"marker", gguf_get_val_str(metadata.get(), field("pplx_decider.marker", GGUF_TYPE_STRING))},
+            {"temperature", gguf_get_val_f64(metadata.get(), field("pplx_decider.temperature", GGUF_TYPE_FLOAT64))},
+            {"codes", strings("pplx_decider.codes")},
+            {"escape_tokens", strings("pplx_decider.escape_tokens")},
+            {"token_ids", std::vector<int32_t>(tokens, tokens + gguf_get_arr_n(metadata.get(), ids))},
+        }.dump());
+    } catch (const std::exception & e) { return copy(json({{"error",e.what()}}).dump()); }
+}
+
+extern "C" char * fl_decision_readouts(Model * model, const uint32_t * ids, size_t n, uint32_t marker,
+                                       const uint32_t * labels, size_t count, Cancel cancel, void * data) {
+    try {
+        const auto * vocab = llama_model_get_vocab(model->weights.get());
+        const auto vocab_size = uint32_t(llama_vocab_n_tokens(vocab));
+        auto in_vocab = [vocab_size](uint32_t id) { return id < vocab_size; };
+        require(n > 0 && n <= llama_n_ubatch(model->context.get()) && !llama_get_causal_attn(model->context.get()),
+                "Decision scoring requires a noncausal prompt that fits in one microbatch.");
+        require(count > 0 && std::all_of(labels, labels + count, in_vocab), "Invalid decision option token IDs.");
+        std::vector<llama_token> tokens(ids, ids + n);
+        std::vector<int8_t> outputs(n);
+        std::vector<int32_t> markers;
+        for (size_t i = 0; i < n; ++i) {
+            if (ids[i] == marker) {
+                markers.push_back(static_cast<int32_t>(i));
+                outputs[i] = 1;
+            }
+        }
+        require(!markers.empty() && markers.size() <= 64, "Invalid decision readout positions.");
+        Control control{cancel, data};
+        control.check();
+        llama_set_abort_callback(model->context.get(), abort_decode, &control);
+        CallbackScope scope{*model};
+        llama_memory_clear(llama_get_memory(model->context.get()), true);
+        auto batch = llama_batch_get_one(tokens.data(), static_cast<int32_t>(n));
+        batch.logits = outputs.data();
+        require(llama_decode(model->context.get(), batch) == 0, "llama.cpp could not score the decision prompt.");
+        llama_synchronize(model->context.get());
+        control.check();
+        std::vector<std::vector<float>> rows;
+        for (int32_t position : markers) {
+            const float * scores = llama_get_logits_ith(model->context.get(), position);
+            require(scores, "llama.cpp omitted a decision readout.");
+            auto & row = rows.emplace_back();
+            for (size_t i = 0; i < count; ++i) row.push_back(scores[labels[i]]);
+        }
+        return copy(json({{"logits",rows}}).dump());
     } catch (const std::exception & e) { return copy(json({{"error",e.what()}}).dump()); }
 }
 extern "C" char * fl_chat(Model * model, const char * input, Cancel cancel, void * cancel_data,

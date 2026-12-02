@@ -16,7 +16,8 @@ becomes unavailable, choose another model or switch back to Automatic. Remote
 decision providers receive the evidence supplied to the tool.
 
 Download a decision model from **Local Models** or add a decision provider in
-**Remote Models**. Both windows can filter by model type. Decision models are
+**Remote Models**. The catalog buttons in **Settings → Decision** open each list
+with its Decision Models filter active. Decision models are
 available to the decision tool after setup.
 
 To keep local weights loaded, open the installed decision model in **Local
@@ -63,6 +64,12 @@ determines installation; new downloads are checked before publication. Local dec
 are separate from chat, with a 120-second request limit and explicit errors for state
 exceeding the model context.
 
+**PPLX Decider Flash v1.2 (Q8_0)** is a 5.16 GB download from Perplexity's pinned
+GGUF release. Fritz uses Metal for local text-only Noul, Choice, and Score
+judgments with a 4,096-token combined state and question budget. Install it in
+**Local Models**, then choose it in **Settings → Decision**. **Start** keeps it
+loaded for successive judgments. The catalog recommends 12 GiB of system RAM.
+
 ## CLI
 
 The CLI uses the same provider and harness:
@@ -92,11 +99,10 @@ assistant plan](personal-assistant-plan.md).
 ## Resident worker
 
 Hosts can explicitly start the bundled `fritz-decision-harness resident` for serial
-Laya/Kev decisions using a versioned private pipe. It reuses weights with fresh request
+Laya, Kev, or PPLX Decider Flash decisions using a versioned private pipe. It reuses weights with fresh request
 state, has bounded lifetime and requires host-owned process-group cleanup. It does not
 change the standalone `fritz decide` command. The app manages its own resident
-worker and loads weights before reporting readiness. The standalone worker accepts
-Laya and Kev. See [messages and
+worker and loads weights before reporting readiness. See [messages and
 lifecycle](decision-harness.md#explicit-resident-local-worker).
 
 To install the compact experimental engine explicitly, use `fritz decision-models
