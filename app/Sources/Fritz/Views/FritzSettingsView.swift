@@ -76,50 +76,15 @@ struct FritzSettingsView: View {
                 .navigationSplitViewColumnWidth(min: 190, ideal: 205, max: 280)
                 .toolbar(removing: .sidebarToggle)
             } detail: {
-                Group {
-                    switch state.settingsTab {
-                    case .general:
-                        FritzGeneralSettingsView(updater: updater, settings: state.settings, modelStorage: state.providers.modelStorage)
-                    case .openUI:
-                        FritzOpenUISettingsView(settings: state.settings)
-                    case .harness:
-                        FritzHarnessSettingsView(settings: state.settings)
-                    case .decision:
-                        FritzDecisionSettingsView(agent: state.agent, settings: state.settings) { location in
-                            switch location {
-                            case .local: state.localDecisionCatalogRequest = UUID()
-                            case .remote: state.remoteDecisionCatalogRequest = UUID()
-                            }
-                        }
-                    case .memory:
-                        FritzMemorySettingsView(agent: state.agent)
-                    case .calendar:
-                        CalendarSettingsView(calendar: state.calendar)
-                    case .whatsapp:
-                        WhatsAppSettingsView(
-                            client: IntegrationClient(transport: state.agent), appName: "Fritz",
-                            capabilities: "Send /fritz followed by a message from the linked account. While Fritz is open, your default API-based chat model answers in the selected group.",
-                            contentBackground: FritzWindowStyle.contentBackground,
-                            testNotification: "This is a test notification from Fritz."
-                        )
-                    case .telegram:
-                        TelegramSettingsView(channel: state.integrations.telegram)
-                    case .integrations:
-                        PersonalIntegrationsSettingsView(integrations: state.integrations)
-                    case .tools:
-                        FritzToolsSettingsView(agent: state.agent)
-                    case .permissions:
-                        FritzPermissionsSettingsView(settings: state.settings)
-                    case .service:
-                        FritzServiceSettingsView(agent: state.agent, localModels: state.localModels)
-                    case .archivedChats:
-                        FritzArchivedChatsView(workspace: state.workspace)
-                    }
+                if state.settingsTab == .memory || state.settingsTab == .whatsapp {
+                    settingsPage
+                } else {
+                    // Bound list-based pages to the window while reserving the bottom inset.
+                    settingsPage
+                        .frame(height: max(0, geometry.size.height - 8), alignment: .top)
+                        .clipShape(RoundedRectangle(cornerRadius: FritzWindowStyle.cornerRadius, style: .continuous))
+                        .padding(.leading, 4).padding(.trailing, 8).padding(.bottom, 8)
                 }
-                // Bound list-based pages to the window while reserving the bottom inset.
-                .frame(height: max(0, geometry.size.height - 8), alignment: .top)
-                .clipShape(RoundedRectangle(cornerRadius: FritzWindowStyle.cornerRadius, style: .continuous))
-                .padding(.leading, 4).padding(.trailing, 8).padding(.bottom, 8)
             }
             .navigationSplitViewStyle(.prominentDetail)
             // Keep a toolbar host so the unified titlebar retains the sidebar outline.
@@ -135,6 +100,48 @@ struct FritzSettingsView: View {
         }
         .fritzWindowBackground()
         .frame(minWidth: 800, minHeight: 500)
+    }
+
+    @ViewBuilder
+    private var settingsPage: some View {
+        switch state.settingsTab {
+        case .memory:
+            FritzMemorySettingsView(agent: state.agent)
+        case .whatsapp:
+            WhatsAppSettingsView(
+                client: IntegrationClient(transport: state.agent), appName: "Fritz",
+                capabilities: "Send /fritz followed by a message from the linked account. While Fritz is open, your default API-based chat model answers in the selected group.",
+                contentBackground: .clear,
+                testNotification: "This is a test notification from Fritz."
+            )
+        case .general:
+            FritzGeneralSettingsView(updater: updater, settings: state.settings, modelStorage: state.providers.modelStorage)
+        case .openUI:
+            FritzOpenUISettingsView(settings: state.settings)
+        case .harness:
+            FritzHarnessSettingsView(settings: state.settings)
+        case .decision:
+            FritzDecisionSettingsView(agent: state.agent, settings: state.settings) { location in
+                switch location {
+                case .local: state.localDecisionCatalogRequest = UUID()
+                case .remote: state.remoteDecisionCatalogRequest = UUID()
+                }
+            }
+        case .calendar:
+            CalendarSettingsView(calendar: state.calendar)
+        case .telegram:
+            TelegramSettingsView(channel: state.integrations.telegram)
+        case .integrations:
+            PersonalIntegrationsSettingsView(integrations: state.integrations)
+        case .tools:
+            FritzToolsSettingsView(agent: state.agent)
+        case .permissions:
+            FritzPermissionsSettingsView(settings: state.settings)
+        case .service:
+            FritzServiceSettingsView(agent: state.agent, localModels: state.localModels)
+        case .archivedChats:
+            FritzArchivedChatsView(workspace: state.workspace)
+        }
     }
 
     @ToolbarContentBuilder
@@ -279,9 +286,7 @@ private struct FritzMemorySettingsView: View {
                 }
             }
             .accessibilityLabel("Saved Memories")
-            .alternatingRowBackgrounds(.disabled)
             .scrollIndicators(.never, axes: .horizontal)
-            .fritzSettingsScrollIndicators()
             .disabled(!canEdit)
             .contextMenu(forSelectionType: UUID.self) { ids in
                 if let id = ids.first, let entry = entries?.first(where: { $0.id == id }) {
@@ -294,6 +299,10 @@ private struct FritzMemorySettingsView: View {
             .overlay {
                 if loading {
                     ProgressView("Loading Memories").controlSize(.small)
+                } else if entries?.isEmpty == true {
+                    Text("No saved memories")
+                        .foregroundStyle(.secondary)
+                        .allowsHitTesting(false)
                 }
             }
 
