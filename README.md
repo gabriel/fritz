@@ -231,7 +231,7 @@ in **Settings → Harness → Default Chat Instructions**. To add guidance for o
 project, open its sidebar context menu and choose **Project Instructions…**.
 Each new chat keeps the instructions it started with. Folder tool rules and
 the folder’s `AGENTS.md` also apply when a folder is attached and project access
-is enabled. Set access in **Settings → Tools → Project Access**. Read Only is
+is enabled. Set access in **Settings → Permissions → Project Access**. Read Only is
 the default.
 
 ## Chat attachments on Mac

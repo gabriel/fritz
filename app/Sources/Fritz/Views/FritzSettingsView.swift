@@ -13,6 +13,7 @@ enum FritzSettingsTab: String, CaseIterable, Identifiable {
     case telegram
     case integrations
     case tools
+    case permissions
     case service
     case archivedChats
     case openUI
@@ -31,6 +32,7 @@ enum FritzSettingsTab: String, CaseIterable, Identifiable {
         case .telegram: "Telegram"
         case .integrations: "Connected Apps"
         case .tools: "Tools"
+        case .permissions: "Permissions"
         case .service: "Service"
         case .archivedChats: "Archived Chats"
         }
@@ -48,6 +50,7 @@ enum FritzSettingsTab: String, CaseIterable, Identifiable {
         case .telegram: "paperplane"
         case .integrations: "app.connected.to.app.below.fill"
         case .tools: "wrench.and.screwdriver"
+        case .permissions: "lock.shield"
         case .service: "gearshape.2"
         case .archivedChats: "archivebox"
         }
@@ -104,7 +107,9 @@ struct FritzSettingsView: View {
                     case .integrations:
                         PersonalIntegrationsSettingsView(integrations: state.integrations)
                     case .tools:
-                        FritzToolsSettingsView(agent: state.agent, settings: state.settings)
+                        FritzToolsSettingsView(agent: state.agent)
+                    case .permissions:
+                        FritzPermissionsSettingsView(settings: state.settings)
                     case .service:
                         FritzServiceSettingsView(agent: state.agent, localModels: state.localModels)
                     case .archivedChats:
@@ -607,24 +612,8 @@ private func settingsActionLabel(_ title: String, systemImage: String) -> some V
     }
 }
 
-private struct FritzToolsSettingsView: View {
-    private struct Tool: Decodable, Identifiable {
-        let name: String
-        let description: String
-        var id: String { name }
-    }
-
-    private struct Catalog: Decodable {
-        let project: [Tool]
-        let browser: [Tool]
-        let decision: [Tool]
-        let integrations: [Tool]
-    }
-
-    let agent: AgentClient
+private struct FritzPermissionsSettingsView: View {
     let settings: AppSettings
-    @State private var catalog: Catalog?
-    @State private var catalogError: String?
     @State private var saveError: String?
 
     var body: some View {
@@ -644,10 +633,46 @@ private struct FritzToolsSettingsView: View {
                     Text(saveError).foregroundStyle(.red)
                 }
             }
+        }
+        .fritzSettingsFormStyle()
+    }
+
+    private var projectAccess: Binding<ProjectAccess> {
+        Binding(get: { settings.projectAccess }) { access in
+            do {
+                try settings.setProjectAccess(access)
+                saveError = nil
+            } catch {
+                saveError = error.localizedDescription
+            }
+        }
+    }
+}
+
+private struct FritzToolsSettingsView: View {
+    private struct Tool: Decodable, Identifiable {
+        let name: String
+        let description: String
+        var id: String { name }
+    }
+
+    private struct Catalog: Decodable {
+        let project: [Tool]
+        let browser: [Tool]
+        let decision: [Tool]
+        let integrations: [Tool]
+    }
+
+    let agent: AgentClient
+    @State private var catalog: Catalog?
+    @State private var catalogError: String?
+
+    var body: some View {
+        Form {
             if let catalog {
                 toolSection("Decision", tools: catalog.decision, availability: "Available to tool-capable chat models when a decision model is installed or configured.")
                 toolSection("Integrations", tools: catalog.integrations, availability: "Available in desktop chats when the corresponding app or channel is connected in Settings.")
-                toolSection("Project", tools: catalog.project, availability: "Available according to Project Access in chats with an attached folder.")
+                toolSection("Project", tools: catalog.project, availability: "For chats with an attached folder, set Project Access in Permissions.")
                 toolSection("Browser", tools: catalog.browser, availability: "Available when the sent message references an open tab with @.")
             } else if let catalogError {
                 ContentUnavailableView("Tools Unavailable", systemImage: "wrench.and.screwdriver",
@@ -664,17 +689,6 @@ private struct FritzToolsSettingsView: View {
             } catch is CancellationError {
             } catch {
                 catalogError = error.localizedDescription
-            }
-        }
-    }
-
-    private var projectAccess: Binding<ProjectAccess> {
-        Binding(get: { settings.projectAccess }) { access in
-            do {
-                try settings.setProjectAccess(access)
-                saveError = nil
-            } catch {
-                saveError = error.localizedDescription
             }
         }
     }
