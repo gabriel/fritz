@@ -311,11 +311,12 @@ struct ChatView: View {
             }
             if let error = store.error ?? store.agent.startupError {
                 VStack(alignment: .leading, spacing: 8) {
-                    ChatErrorMessage(content: error)
+                    ChatErrorMessage(
+                        content: error,
+                        onDismiss: store.agent.isRunning ? { store.error = nil } : nil
+                    )
                     if !store.agent.isRunning {
                         Button("Restart") { store.agent.restart(); Task { await providers.refresh() } }
-                    } else {
-                        Button("Dismiss") { store.error = nil }
                     }
                 }
                 .modifier(ChatHeaderBlur(isEnabled: !reduceTransparency, headerFrame: headerFrame))
