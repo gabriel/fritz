@@ -5,6 +5,10 @@ import FritzState
 /// The actor owns the only writable connection for this workspace. Transaction
 /// bodies are synchronous so a suspend cannot expose an intermediate state.
 actor ProjectRepository {
+    // The existing thread schema requires a parent. This reserved, folderless
+    // parent provides storage for chats created outside a user project.
+    static let standaloneID = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1))
+
     static let sidebarPageSize = 50
     static let transcriptPageSize = 40
     static let previewBytes = 5 * 1024
@@ -107,10 +111,45 @@ actor ProjectRepository {
         ALTER TABLE threads ADD COLUMN instructions TEXT;
         """
 
+    func inboxProjects() throws -> [FritzProject] {
+        try db().query("SELECT * FROM projects WHERE id != ? ORDER BY name COLLATE NOCASE, position",
+                       [.id(Self.standaloneID)]).map(project)
+    }
+
+    func startInboxChat(id: UUID, projectID: UUID?, draft: String, defaultInstructions: String) throws -> ProjectSelection {
+        let database = try db()
+        return try database.transaction {
+            if let existing = try lookup(id) {
+                try select(id)
+                return existing
+            }
+            let parent = projectID ?? Self.standaloneID
+            if projectID == nil {
+                try database.execute("""
+                    INSERT INTO projects(id, name, created_at) VALUES (?, 'No project', unixepoch())
+                    ON CONFLICT(id) DO NOTHING
+                    """, [.id(parent)])
+            }
+            let project = try findProject(parent)
+            let instructions = [defaultInstructions, project.instructions].compactMap { $0 }
+                .filter { !$0.isEmpty }.joined(separator: "\n\n")
+            var preferences = ChatPreferences()
+            preferences.draft = draft
+            let selection = try insertThread(in: parent, instructions: instructions, id: id)
+            try save(preferences: preferences, for: id)
+            return selection
+        }
+    }
+
+    func sequence(of entry: UUID, in thread: UUID) throws -> Int64? {
+        try db().query("SELECT sequence FROM entries WHERE thread_id = ? AND id = ?",
+                       [.id(thread), .id(entry)]).first?.number("sequence")
+    }
+
     func projects(after: Int64 = 0) throws -> SidebarPage<FritzProject> {
         let rows = try db().query("""
-            SELECT * FROM projects WHERE position > ? ORDER BY position LIMIT ?
-            """, [.integer(after), .integer(Int64(Self.sidebarPageSize + 1))])
+            SELECT * FROM projects WHERE position > ? AND id != ? ORDER BY position LIMIT ?
+            """, [.integer(after), .id(Self.standaloneID), .integer(Int64(Self.sidebarPageSize + 1))])
         return SidebarPage(rows: try rows.prefix(Self.sidebarPageSize).map(project), hasMore: rows.count > Self.sidebarPageSize)
     }
 
@@ -185,8 +224,7 @@ actor ProjectRepository {
         }
     }
 
-    private func insertThread(in projectID: UUID, instructions: String) throws -> ProjectSelection {
-        let id = UUID()
+    private func insertThread(in projectID: UUID, instructions: String, id: UUID = UUID()) throws -> ProjectSelection {
         try db().execute("""
             INSERT INTO threads(id, project_id, title, created_at, updated_at, instructions)
             VALUES (?, ?, 'New Chat', unixepoch(), unixepoch(), ?)

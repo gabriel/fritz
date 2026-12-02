@@ -12,6 +12,82 @@ import FritzUpdates
         return url
     }
 
+    func testInboxStartsFolderlessDraftOnceAndRestoresUnfinishedRequests() async throws {
+        let root = try directory()
+        let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
+        await workspace.restore()
+        XCTAssertTrue(workspace.inbox.capture("Compare train options", projectID: nil))
+        let capture = try XCTUnwrap(workspace.inbox.requests.first)
+
+        await workspace.startInboxChat(capture, projectID: nil)
+        let chat = try XCTUnwrap(workspace.selectedChat)
+        XCTAssertEqual(chat.draft, "Compare train options")
+        XCTAssertNil(chat.projectPath)
+        XCTAssertTrue(workspace.sidebarProjects.isEmpty)
+        chat.draft = "Compare Saturday trains"
+        let saved = await chat.savePreferences()
+        XCTAssertTrue(saved)
+
+        let proposal = IntegrationApproval(title: "Create Reminder?", destination: "Test", content: "Send lease",
+                                           action: "Create Reminder")
+        XCTAssertTrue(workspace.inbox.propose(proposal, projectID: nil, threadID: chat.threadID, entryID: UUID()))
+        let reopened = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
+        await reopened.restore()
+        XCTAssertEqual(reopened.inbox.attentionCount, 1)
+        XCTAssertEqual(reopened.inbox.requests.first { $0.id == proposal.id }?.status, .interrupted)
+        XCTAssertEqual(reopened.inbox.requests.first { $0.id == capture.id }?.startedThreadID, chat.threadID)
+        await reopened.startInboxChat(capture, projectID: nil)
+        XCTAssertEqual(reopened.selectedChat?.draft, "Compare Saturday trains")
+        let chats = try await reopened.repository.threads(in: ProjectRepository.standaloneID, includeArchived: false)
+        XCTAssertEqual(chats.rows.map(\.id), [chat.threadID])
+    }
+
+    func testInboxAnswerResumesTheOriginalTurnOnce() async throws {
+        let root = try directory()
+        let script = #"""
+        import json, sys
+        for line in sys.stdin:
+            request = json.loads(line)
+            if request["method"] == "chat":
+                if "ask_user" in request["params"].get("desktopTools", []):
+                    print(json.dumps({"id": request["id"], "type": "host_tool_call", "toolCallId": "question-1",
+                        "name": "ask_user", "details": json.dumps({"question": "Which itinerary?"})}), flush=True)
+            if request["method"] == "chat.toolResult":
+                params = request["params"]
+                assert params["toolCallId"] == "question-1"
+                for event in [{"type": "delta", "text": params["result"]["answer"]}, {"type": "result", "result": {}}]:
+                    print(json.dumps(dict(event, id=params["requestId"])), flush=True)
+        """#
+        let agent = AgentClient(executableURL: URL(fileURLWithPath: "/usr/bin/python3"),
+                                arguments: ["-u", "-c", script], environment: ["PATH": "/usr/bin:/bin"])
+        agent.start()
+        defer { agent.stop() }
+        let workspace = WorkspaceStore(agent: agent, dataDirectory: root)
+        await workspace.restore()
+        let project = try await workspace.createProject(name: "Trip", directory: root)
+        let chat = try XCTUnwrap(workspace.selectedChat)
+        chat.select(ChatModelOption(connection: ProviderConnection(name: "Fixture",
+                                                                   provider: .openAICompatible, modelID: "fixture")))
+        let completed = expectation(description: "Chat turn completed")
+        chat.onIdle = { completed.fulfill() }
+        chat.draft = "Estimate my trip"
+        chat.send()
+        let deadline = ContinuousClock.now + .seconds(3)
+        while workspace.inbox.requests.isEmpty && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let question = try XCTUnwrap(workspace.inbox.requests.first)
+        XCTAssertEqual(question.projectID, project)
+        XCTAssertEqual(question.entryID, chat.activeEntryID)
+        workspace.showInbox()
+        workspace.resolveInboxApproval(question, approved: true, answer: "Saturday")
+        chat.resolveIntegration(question.id, approved: true, answer: "Sunday")
+        await fulfillment(of: [completed], timeout: 3)
+        XCTAssertEqual(chat.messages.last?.content, "Saturday")
+        XCTAssertEqual(workspace.inbox.attentionCount, 0)
+        XCTAssertEqual(workspace.inbox.requests.first?.outcome, "Saturday")
+    }
+
     func testAttachmentDraftAndSentSnapshotSurviveReopening() async throws {
         let root = try directory()
         let repository = ProjectRepository(directory: root)

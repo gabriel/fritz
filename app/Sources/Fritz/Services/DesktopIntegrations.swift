@@ -2,12 +2,23 @@ import Foundation
 import Fritz
 import Observation
 
-struct IntegrationApproval: Identifiable {
-    let id = UUID()
+struct IntegrationApproval: Identifiable, Codable {
+    var id = UUID()
     let title: String
     let destination: String
     let content: String
     let action: String
+
+    var isQuestion: Bool { action == "Answer" }
+
+    var reviewLabel: String {
+        switch action {
+        case "Answer": "Answer question"
+        case "Create Reminder": "Review reminder"
+        case "Open Draft": "Review mail draft"
+        default: "Review message"
+        }
+    }
 }
 
 @MainActor @Observable final class DesktopIntegrations {
@@ -167,7 +178,7 @@ struct IntegrationApproval: Identifiable {
                 let date = try dateText.map(MacPersonalData.localDate)
                 let list = try await personalData.reminderList(optional(args, "list", limit: 120))
                 let preview = [title, dateText.map { "Due \($0)" }].compactMap { $0 }.joined(separator: "\n")
-                guard await approve(.init(title: "Create Reminder?", destination: list.title, content: preview, action: "Create")) else {
+                guard await approve(.init(title: "Create Reminder?", destination: list.title, content: preview, action: "Create Reminder")) else {
                     return ["error": "The reminder was not approved. Do not retry."]
                 }
                 try require(.reminders, scope: scope)

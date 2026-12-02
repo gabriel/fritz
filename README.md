@@ -214,13 +214,28 @@ responses still depend on the model and prompt. The 3B Dolphin download is
 about 2.02 GB with 8 GB RAM recommended; both 8B downloads are about 4.92 GB
 with 16 GB recommended. Nemo is about 7.48 GB with 24 GB recommended.
 
-Fritz currently groups conversations under projects in the sidebar. Attaching a
+Fritz lists projects and standalone chats in the sidebar. Attaching a
 folder lets models with native tool support read and change files and run local
 processes. **These actions run with your macOS user permissions; the folder is
 not an OS sandbox.** Attach only folders you trust. This workflow is planned to
 move toward narrower, permission-based personal sources. **Settings → Tools** lists the available tools. In **Settings → Decision**, choose
 a model for chat’s decision tool or leave it on **Automatic**. Download decision
 models in **Local Models** or add a connection in **Remote Models**. See [folder access and limits](docs/folder-actions.md).
+
+## Inbox on Mac
+
+Open **Inbox** above Projects to see requests across Fritz. Use **New Request**
+to save a task for later. Choose a project or leave it under **No project**.
+You can also use **Save to Inbox** from a chat message’s context menu.
+**Start in Chat** prepares the request as a draft for you to send.
+
+Fritz adds explicit questions and proposals to create reminders, open mail
+drafts, and send messages. Review the details and respond in Inbox or Chat.
+**Open in Chat** returns to the source conversation. The sidebar count tracks
+requests that need your attention, including those you haven’t opened yet.
+Resolved requests appear in **History**. Snoozed requests return at the selected
+time. If a turn ended before you could respond, **Review again in Chat**
+prepares a draft for a new turn.
 
 ## Chat instructions
 

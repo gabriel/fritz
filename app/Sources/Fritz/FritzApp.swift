@@ -355,7 +355,9 @@ private struct FritzWorkspaceView: View {
                     Label(error, systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.orange).textSelection(.enabled).padding(12)
                 }
-                if let project = state.workspace.selectedProject,
+                if state.workspace.showsInbox {
+                    InboxView(workspace: state.workspace)
+                } else if let project = state.workspace.selectedProject,
                    let thread = state.workspace.selectedThread, let chat = state.workspace.selectedChat {
                     let chatView = ChatView(store: chat, providers: state.providers,
                                             localModels: state.localModels,
@@ -368,6 +370,15 @@ private struct FritzWorkspaceView: View {
                                             calendar: state.calendar, integrations: state.integrations,
                                             openPastChat: { source in
                                                 Task { await state.workspace.openPastChat(source, from: thread.id) }
+                                            },
+                                            saveToInbox: { message in
+                                                let projectID = project.id == ProjectRepository.standaloneID ? nil : project.id
+                                                if state.workspace.inbox.capture(message.content, projectID: projectID,
+                                                                                 threadID: thread.id, entryID: message.id) {
+                                                    state.workspace.showInbox()
+                                                } else {
+                                                    state.workspace.error = state.workspace.inbox.error
+                                                }
                                             })
                         .task { await state.calendar.refresh() }
                         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
