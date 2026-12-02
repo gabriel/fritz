@@ -82,6 +82,16 @@ Run `make test`, `make check`, UI snapshot comparisons, and the staged native
 picker workflow when changing capabilities or presentation.
 
 
+## Ollama listing identity
+
+The desktop and website catalogs show the native model in place of a matching
+standalone Ollama Library row. Ollama-backed pins identify the listing by the
+repository basename. For a verified match from another source, set
+`ollama_library_id` on the native pin to the exact `ollama_local` listing ID.
+Check the reference model when making this association, since a family can
+contain distinct checkpoints and sizes. The source listing supplies Ollama
+metadata and details for the native row.
+
 ## Context limits
 
 The catalog records the published model limit. Fritz measures how much

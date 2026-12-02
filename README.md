@@ -144,8 +144,8 @@ the access key in the iPhone provider.
    selects that model in the conversation; cancellation preserves the draft.
 3. Use **File → New Local Model** or **File → New Remote Model**, the toolbar's
    CPU (local) and cloud (remote) buttons, or the **Models** menu to open the
-   separate lists. Local Models shows Fritz-managed models and Ollama Library
-   listings in alphabetically sorted family folders. Expand a folder such as
+   separate lists. Local Models groups Fritz-managed models and Ollama Library
+   listings without a native equivalent in alphabetically sorted family folders. Expand a folder such as
    Qwen to see its models, or search by model or family name to see matching
    models directly. Use **Expand All** or **Collapse All**
    in the toolbar’s model family menu to act on all families shown. **Use Model**
