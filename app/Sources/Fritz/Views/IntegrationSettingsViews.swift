@@ -1,23 +1,40 @@
+import FritzUI
 import SwiftUI
 
 struct IntegrationApprovalView: View {
     let approval: IntegrationApproval
+    var answer: ((String) -> Void)? = nil
+    var usesGlass = false
     let resolve: (Bool) -> Void
+    @State private var response = ""
+
+    private var reply: String { response.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(approval.title).font(.headline).accessibilityAddTraits(.isHeader)
-            Text(approval.destination).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
+            if !approval.destination.isEmpty {
+                Text(approval.destination).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
+            }
             ViewThatFits(in: .vertical) {
                 Text(approval.content).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
                 ScrollView { Text(approval.content).textSelection(.enabled) }.frame(height: 128)
             }
             .frame(maxHeight: 128, alignment: .topLeading)
+            if approval.isQuestion {
+                TextField("Your answer", text: $response, axis: .vertical).lineLimit(1...4)
+            }
             HStack {
                 Spacer()
                 Button("Decline") { resolve(false) }
-                Button(approval.action) { resolve(true) }.buttonStyle(.borderedProminent)
+                Button(approval.action) {
+                    if approval.isQuestion { answer?(reply) }
+                    else { resolve(true) }
+                }
+                .buttonStyle(FritzButtonStyle(usesGlass ? .floatingPrimary : .primary))
+                .disabled(approval.isQuestion && (reply.isEmpty || reply.utf8.count > 8_000))
             }
+            .buttonStyle(FritzButtonStyle(usesGlass ? .floating : .content))
         }
         .padding(12)
         .background(ChatVisualStyle.pageBackground, in: RoundedRectangle(cornerRadius: ChatVisualStyle.composerCornerRadius))

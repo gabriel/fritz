@@ -3,6 +3,7 @@ import SwiftUI
 import Combine
 
 struct ProjectsSidebar: View {
+    private static let inboxTag = UUID()
     @Bindable var workspace: WorkspaceStore
     @State private var renaming: RenameItem?
     @State private var editingInstructions: FritzProject?
@@ -11,10 +12,43 @@ struct ProjectsSidebar: View {
 
     var body: some View {
         List(selection: Binding(
-            get: { workspace.sidebarSelectionID },
-            set: { id in workspace.selectFromSidebar(id) }
+            get: { workspace.showsInbox ? Self.inboxTag : workspace.sidebarSelectionID },
+            set: { id in
+                if id == Self.inboxTag { workspace.showInbox() }
+                else { workspace.selectFromSidebar(id) }
+            }
         )) {
-            if !workspace.projects.isEmpty {
+            Label("Inbox", systemImage: "tray")
+                .badge(workspace.inbox.attentionCount)
+                .accessibilityLabel("Inbox")
+                .accessibilityValue(Text("\(workspace.inbox.attentionCount) requests need attention"))
+                .tag(Self.inboxTag)
+            if workspace.hasStandaloneChats {
+                DisclosureGroup(isExpanded: Binding(
+                    get: { workspace.expandedProjectID == ProjectRepository.standaloneID },
+                    set: { expanded in Task { await workspace.expand(ProjectRepository.standaloneID, expanded: expanded) } }
+                )) {
+                    ForEach(workspace.expandedProjectID == ProjectRepository.standaloneID ? workspace.sidebarThreads : []) { thread in
+                        Label(thread.title, systemImage: "bubble.left").lineLimit(1).tag(thread.id)
+                            .contextMenu {
+                                Button("Rename Thread", systemImage: "pencil") {
+                                    renaming = RenameItem(id: thread.id, title: thread.title, isProject: false)
+                                }
+                                Button("Archive Thread", systemImage: "archivebox") {
+                                    Task { await workspace.setArchived(thread.id, true) }
+                                }
+                                Button("Delete Thread…", systemImage: "trash", role: .destructive) { deleting = thread }
+                            }
+                    }
+                    if workspace.expandedProjectID == ProjectRepository.standaloneID {
+                        pageControls(label: "Chats", previous: workspace.threadCursors.count > 1,
+                                     next: workspace.hasMoreThreads, page: workspace.pageThreads)
+                    }
+                } label: {
+                    Label("Chats", systemImage: "bubble.left.and.bubble.right")
+                }
+            }
+            if !workspace.sidebarProjects.isEmpty {
                 Section("Projects") {
                     ForEach(workspace.sidebarProjects) { project in
                         let isAvailable = workspace.isAvailable(project)
@@ -87,7 +121,10 @@ struct ProjectsSidebar: View {
         }
         .listStyle(.sidebar)
         .task { await workspace.restore() }
-        .onReceive(Timer.publish(every: 2, on: .main, in: .common).autoconnect()) { _ in Task { await workspace.refreshAvailability() } }
+        .onReceive(Timer.publish(every: 2, on: .main, in: .common).autoconnect()) { _ in
+            workspace.inbox.wakeDueRequests()
+            Task { await workspace.refreshAvailability() }
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             Task { await workspace.refreshAvailability() }
         }

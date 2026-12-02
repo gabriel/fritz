@@ -125,6 +125,13 @@ type DesktopTool = (
 
 const DESKTOP_TOOLS: &[DesktopTool] = &[
     (
+        "ask_user",
+        "Ask one concise question when the current request cannot proceed without a decision from the user. The question appears in Fritz Chat and Inbox.",
+        &[("question", 1000)],
+        &["question"],
+        65,
+    ),
+    (
         "channel_send",
         "Propose sending text to the configured destination on a messaging channel. The user reviews the exact text and destination before sending.",
         &[("text", 4096)],

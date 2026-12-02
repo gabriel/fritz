@@ -20,6 +20,10 @@ import Observation
     private(set) var threadCursors: [Int64] = [0]
     var error: String?
 
+    let inbox: InboxStore
+    private(set) var showsInbox = false
+    private(set) var hasStandaloneChats = false
+    private(set) var inboxProjectRevision = 0
     let database: AppDatabase
     let appSettings: AppSettings
     let repository: ProjectRepository
@@ -41,9 +45,11 @@ import Observation
         self.localChat = localChat ?? LocalChatRuntime(agent: agent)
         let database = AppDatabase(directory: dataDirectory)
         self.database = database
+        inbox = InboxStore(database: database)
         appSettings = AppSettings(database: database)
         repository = ProjectRepository(directory: dataDirectory)
         modelCatalog = RemoteModelCatalog(cacheURL: dataDirectory.appendingPathComponent("model-catalog-cache.json"))
+        inbox.restore()
     }
 
     func restore() async {
@@ -57,6 +63,7 @@ import Observation
             expandedProjectID = selection?.project.id
             try await loadProjects()
             try await loadThreads()
+            hasStandaloneChats = try await !repository.threads(in: ProjectRepository.standaloneID, includeArchived: false).rows.isEmpty
             await refreshAvailability()
             await show(selection)
             canSave = true
@@ -120,8 +127,85 @@ import Observation
         await run { try await self.loadThreads(cursors: cursors) }
     }
 
+    func showInbox() {
+        requestedSidebarThreadID = nil
+        pendingSelection = nil
+        showsInbox = true
+    }
+
+    func submitInboxRequest(_ text: String, projectID: UUID?, model: ChatModelOption, autoStart: Bool,
+                            calendar: CalendarAccess? = nil, integrations: DesktopIntegrations? = nil) async -> Bool {
+        guard canSave, !isEditing, agent.isRunning, model.category == .llm, model.connectionID != nil else {
+            inbox.error = "An available default chat model is required to create a request."
+            return false
+        }
+        let id = UUID()
+        guard inbox.capture(text, projectID: projectID, id: id) else { return false }
+        if autoStart, let request = inbox.requests.first(where: { $0.id == id }) {
+            await startInboxChat(request, projectID: projectID, model: model, send: true,
+                                 calendar: calendar, integrations: integrations)
+        }
+        return true
+    }
+
+    func startInboxChat(_ request: InboxRequest, projectID: UUID?, model: ChatModelOption? = nil, send: Bool = false,
+                        calendar: CalendarAccess? = nil, integrations: DesktopIntegrations? = nil) async {
+        await run {
+            guard self.inbox.requests.contains(where: { $0.id == request.id && $0.status == .captured }) else { return }
+            try await self.flushSelectedPreferences()
+            let selection = try await self.repository.startInboxChat(id: request.id, projectID: projectID,
+                draft: request.title, defaultInstructions: self.appSettings.defaultInstructions)
+            await self.showNew(selection)
+            guard let chat = self.selectedChat, chat.isReady else {
+                throw AgentFailure(message: "The request is saved. Fritz could not open its chat.")
+            }
+            if let model {
+                chat.select(model)
+                guard await chat.savePreferences() else {
+                    throw AgentFailure(message: "The request is saved. Fritz could not save its chat model.")
+                }
+            }
+            guard !send || chat.canSend else {
+                throw AgentFailure(message: "The request is saved. Its chat is currently unable to send.")
+            }
+            guard self.inbox.update(request.id, status: .started, threadID: selection.thread.id) else {
+                throw AgentFailure(message: self.inbox.error ?? "Fritz could not save the request status.")
+            }
+            if send { chat.send(calendar: calendar, integrations: integrations) }
+        }
+    }
+
+    func openInboxChat(_ id: UUID, entryID: UUID?, retry: InboxRequest? = nil) async {
+        guard canSave, !isEditing else { return }
+        do {
+            guard try await repository.lookup(id) != nil else {
+                throw AgentFailure(message: "This chat is no longer available.")
+            }
+            await select(id)
+            guard selectedThreadID == id, let chat = selectedChat else { return }
+            if let entryID { await chat.reveal(entryID) }
+            if let retry, let approval = retry.approval {
+                guard selectedThread?.isArchived == false, chat.isReady, !chat.isResponding else {
+                    throw AgentFailure(message: "Open an active chat with no response in progress to prepare a fresh review.")
+                }
+                let prompt = "Review this request again:\n\(approval.title)\n\(approval.destination)\n\(approval.content)"
+                if !chat.draft.contains(prompt) {
+                    chat.draft = chat.draft.isEmpty ? prompt : chat.draft + "\n\n" + prompt
+                }
+                if await chat.savePreferences() {
+                    inbox.update(retry.id, status: .started, outcome: "Prepared a draft for a fresh review in Chat.")
+                }
+            }
+        } catch { self.error = error.localizedDescription }
+    }
+
+    func resolveInboxApproval(_ request: InboxRequest, approved: Bool, answer: String? = nil) {
+        guard let id = request.threadID, let chat = chats[id]?.1 else { return }
+        chat.resolveIntegration(request.id, approved: approved, answer: answer)
+    }
+
     func selectFromSidebar(_ id: UUID?) {
-        guard let id, canSave, id != sidebarSelectionID else { return }
+        guard let id, canSave, showsInbox || id != sidebarSelectionID else { return }
         // AppKit reads the selection again before the asynchronous switch completes.
         requestedSidebarThreadID = id
         Task {
@@ -139,12 +223,13 @@ import Observation
         defer {
             if requestedSidebarThreadID == id { requestedSidebarThreadID = nil }
         }
-        guard id != selectedThreadID else { return }
+        if id == selectedThreadID { showsInbox = false; return }
         await run {
             guard let selection = try await self.repository.lookup(id) else { return }
             try await self.flushSelectedPreferences()
             try await self.repository.select(id)
             await self.show(selection, revealOnFirstPage: self.expandedProjectID != selection.project.id)
+            self.showsInbox = false
         }
     }
 
@@ -190,11 +275,14 @@ import Observation
     }
 
     private func showNew(_ selection: ProjectSelection) async {
+        inboxProjectRevision += 1
+        if selection.project.id == ProjectRepository.standaloneID { hasStandaloneChats = true }
         do {
             try await loadProjects()
         } catch { self.error = error.localizedDescription }
         await show(selection, revealOnFirstPage: true)
         await refreshAvailability()
+        showsInbox = false
     }
 
     func renameProject(_ id: UUID, to input: String) async {
@@ -202,6 +290,7 @@ import Observation
         guard !name.isEmpty else { return }
         await run {
             try await self.repository.renameProject(id, name: name)
+            self.inboxProjectRevision += 1
             self.archiveRevision += 1
             if let threadID = self.selectedThreadID, self.selectedProject?.id == id {
                 self.selectedProject = try await self.repository.lookup(threadID)?.project
@@ -255,6 +344,7 @@ import Observation
             for chat in projectChats { await chat.finish() }
             do {
                 try await self.repository.deleteProject(id)
+                self.inboxProjectRevision += 1
             } catch {
                 if let priorChat {
                     self.chats[priorChat.threadID] = (id, priorChat)
@@ -328,7 +418,8 @@ import Observation
                 let created = ChatStore(agent: agent, repository: repository, threadID: id,
                                         projectPath: selection.project.directory, instructions: selection.thread.instructions,
                                         modelCatalog: modelCatalog,
-                                        appSettings: appSettings, localChat: localChat)
+                                        appSettings: appSettings, localChat: localChat, inbox: inbox,
+                                        projectID: selection.project.id == ProjectRepository.standaloneID ? nil : selection.project.id)
                 created.onFirstPrompt = { [weak self] in
                     Task {
                         do { try await self?.refreshThread(id) }
@@ -409,7 +500,7 @@ import Observation
     }
 
     var sidebarProjects: [FritzProject] {
-        guard let selectedProject, !projects.contains(where: { $0.id == selectedProject.id }) else { return projects }
+        guard let selectedProject, selectedProject.id != ProjectRepository.standaloneID, !projects.contains(where: { $0.id == selectedProject.id }) else { return projects }
         return projects + [selectedProject]
     }
 

@@ -11,12 +11,13 @@ struct ChatAssistantMessage: View {
     let hasMoreBody: Bool
     let isOpenUIEnabled: Bool
     let allowsActions: Bool
+    let saveToInbox: (() -> Void)?
     let addFollowUp: (String) -> Void
     @Environment(\.chatIsVisualEffectCopy) private var isVisualEffectCopy
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        FritzUI.ChatAssistantMessage(copy: { ChatResponseClipboard.copy(content) }, usage: usage) {
+        FritzUI.ChatAssistantMessage(copy: { ChatResponseClipboard.copy(content) }, usage: usage, saveToInbox: saveToInbox) {
             if isOpenUIEnabled {
                 OpenUIResponseView(
                     content, isStreaming: isStreaming, isTruncated: hasMoreBody,

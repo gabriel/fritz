@@ -135,6 +135,9 @@ private struct CompactionReceipt: Decodable {
     private var lastContextUsage: ChatContextUsage?
     private(set) var activeTools: [ChatToolActivity] = []
     private(set) var integrationApproval: IntegrationApproval?
+    var inboxReceipts: [InboxRequest] {
+        inbox?.requests.filter { $0.threadID == threadID && $0.approval != nil && !$0.status.needsAttention } ?? []
+    }
     let projectPath: String?
     private let instructions: String?
     let agent: AgentClient
@@ -163,13 +166,17 @@ private struct CompactionReceipt: Decodable {
     private let modelCatalog: RemoteModelCatalog
     private let appSettings: AppSettings?
     private let localChat: LocalChatRuntime
+    private let inbox: InboxStore?
+    private let projectID: UUID?
 
     init(agent: AgentClient, repository: ProjectRepository, threadID: UUID, projectPath: String? = nil,
          instructions: String? = nil, modelCatalog: RemoteModelCatalog? = nil, appSettings: AppSettings? = nil,
-         localChat: LocalChatRuntime? = nil) {
+         localChat: LocalChatRuntime? = nil, inbox: InboxStore? = nil, projectID: UUID? = nil) {
         self.agent = agent
         self.repository = repository
         self.threadID = threadID
+        self.inbox = inbox
+        self.projectID = projectID
         self.projectPath = projectPath
         self.instructions = instructions
         self.modelCatalog = modelCatalog ?? RemoteModelCatalog()
@@ -409,6 +416,7 @@ private struct CompactionReceipt: Decodable {
                         params["openUIInstructions"] = openUIInstructions
                     }
                     if let browserScope, !browserScope.tabs.isEmpty { params["browserTabs"] = browserScope.descriptors }
+                    let recallPastChats = recallPastChats && (inbox == nil || projectID != nil)
                     if recallPastChats { params["recallPastChats"] = true }
                     if calendarScope != nil { params["includeCalendar"] = true }
                     if let instructions { params["instructions"] = instructions }
@@ -422,8 +430,10 @@ private struct CompactionReceipt: Decodable {
                     let integrationScope = await integrations?.scope()
                     try Task.checkCancellation()
                     guard !stopRequested else { throw CancellationError() }
-                    if let integrationScope, !integrationScope.tools.isEmpty {
-                        params["desktopTools"] = integrationScope.tools.map(\.rawValue).sorted()
+                    var desktopTools = integrationScope?.tools.map(\.rawValue) ?? []
+                    if inbox?.isAvailable == true { desktopTools.append("ask_user") }
+                    if !desktopTools.isEmpty { params["desktopTools"] = desktopTools.sorted() }
+                    if let integrationScope {
                         params["desktopChannels"] = integrationScope.destinations.keys.map(\.rawValue).sorted()
                     }
                     if let projectPath {
@@ -439,6 +449,8 @@ private struct CompactionReceipt: Decodable {
                                 let result: [String: Any]
                                 if event.name == "search_past_chats" {
                                     result = await searchPastChats(event, allowed: recallPastChats)
+                                } else if event.name == "ask_user" {
+                                    result = await askUser(event.details, entryID: turn)
                                 } else if event.name == "read_calendar_events" {
                                     if usedCalendar {
                                         result = ["error": "Calendar already returned the events for this message."]
@@ -450,8 +462,14 @@ private struct CompactionReceipt: Decodable {
                                     }
                                 } else if let name = event.name, let tool = DesktopIntegrations.Tool(rawValue: name),
                                           let integrations, let integrationScope {
-                                    result = await integrations.execute(tool, details: event.details, scope: integrationScope) {
-                                        await self.approveIntegration($0)
+                                    var approvalID: UUID?
+                                    result = await integrations.execute(tool, details: event.details, scope: integrationScope) { approval in
+                                        approvalID = approval.id
+                                        return await self.requestInput(approval, entryID: turn) != nil
+                                    }
+                                    if let approvalID, inbox?.requests.first(where: { $0.id == approvalID })?.status == .acting {
+                                        let failure = result["error"] as? String
+                                        inbox?.update(approvalID, status: failure == nil ? .finished : .failed, outcome: failure)
                                     }
                                 } else {
                                     result = await browserScope?.execute(event)
@@ -547,29 +565,61 @@ private struct CompactionReceipt: Decodable {
 
     @ObservationIgnored private var hostToolTask: Task<Void, Error>?
 
-    @ObservationIgnored private var approvalContinuation: CheckedContinuation<Bool, Never>?
+    @ObservationIgnored private var approvalContinuation: CheckedContinuation<String?, Never>?
     @ObservationIgnored private var approvalTimeout: Task<Void, Never>?
 
-    private func approveIntegration(_ approval: IntegrationApproval) async -> Bool {
-        guard !Task.isCancelled, !stopRequested, approvalContinuation == nil else { return false }
+    private func askUser(_ details: String?, entryID: UUID) async -> [String: Any] {
+        guard let details, let args = try? JSONDecoder().decode([String: String].self, from: Data(details.utf8)),
+              let question = args["question"]?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !question.isEmpty, question.unicodeScalars.count <= 1000 else {
+            return ["error": "Supply one question of at most 1000 characters."]
+        }
+        let approval = IntegrationApproval(title: "Question from Fritz", destination: "", content: question, action: "Answer")
+        guard let answer = await requestInput(approval, entryID: entryID) else {
+            return ["error": "The user did not answer. Do not repeat the question in this turn."]
+        }
+        return ["answer": answer]
+    }
+
+    private func requestInput(_ approval: IntegrationApproval, entryID: UUID) async -> String? {
+        guard !Task.isCancelled, !stopRequested, approvalContinuation == nil,
+              agent.hasPendingRequest(entryID.uuidString) else { return nil }
+        if let inbox, !inbox.propose(approval, projectID: projectID, threadID: threadID, entryID: entryID) {
+            error = inbox.error
+            if approval.isQuestion { return nil }
+        }
         return await withCheckedContinuation { continuation in
             approvalContinuation = continuation
             integrationApproval = approval
             approvalTimeout = Task { [weak self] in
                 do { try await Task.sleep(for: .seconds(45)) } catch { return }
-                self?.resolveIntegration(approval.id, approved: false)
+                self?.resolveIntegration(approval.id, approved: false, interrupted: true)
             }
         }
     }
 
-    func resolveIntegration(_ id: UUID, approved: Bool) {
-        guard integrationApproval?.id == id else { return }
+    func resolveIntegration(_ id: UUID, approved: Bool, interrupted: Bool = false, answer: String? = nil) {
+        guard let approval = integrationApproval, approval.id == id else { return }
+        if approved, approval.isQuestion {
+            guard let answer, !answer.isEmpty, answer.utf8.count <= 8_000 else { return }
+        }
+        let isTurnPending = requestID.map { agent.hasPendingRequest($0.uuidString) } ?? false
+        let interrupted = interrupted || stopRequested || !isTurnPending
+        let shouldExecute = approved && !interrupted
+        if let inbox, inbox.requests.contains(where: { $0.id == id }) {
+            let status: InboxRequest.Status
+            if interrupted { status = .interrupted }
+            else if !shouldExecute { status = .declined }
+            else { status = approval.isQuestion ? .finished : .acting }
+            let outcome = interrupted ? "The original request session ended." : answer
+            if !inbox.update(id, status: status, outcome: outcome), !interrupted { return }
+        }
         integrationApproval = nil
         approvalTimeout?.cancel()
         approvalTimeout = nil
         let continuation = approvalContinuation
         approvalContinuation = nil
-        continuation?.resume(returning: approved && !stopRequested)
+        continuation?.resume(returning: shouldExecute ? (answer ?? "") : nil)
     }
 
     func stopByUser() { stop(reason: .user) }
@@ -601,6 +651,28 @@ private struct CompactionReceipt: Decodable {
             error = nil
             responseTokens = nil
             lastContextUsage = nil
+        } catch { self.error = error.localizedDescription }
+    }
+
+    private(set) var revealedEntryID: UUID?
+
+    func reveal(_ id: UUID) async {
+        do {
+            if !messages.contains(where: { $0.id == id }) {
+                guard let sequence = try await repository.sequence(of: id, in: threadID) else {
+                    throw AgentFailure(message: "The original message is no longer available.")
+                }
+                loadGeneration += 1
+                let generation = loadGeneration
+                let page = try await repository.transcript(threadID, after: sequence - 1)
+                guard generation == loadGeneration else { return }
+                let size = ProjectRepository.transcriptPageSize
+                messages = Array(page.prefix(size))
+                hasOlder = sequence > 1
+                hasNewer = page.count > size
+                windowRevision += 1
+            }
+            revealedEntryID = id
         } catch { self.error = error.localizedDescription }
     }
 

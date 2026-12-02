@@ -49,6 +49,7 @@ struct HarnessSettings: Codable, Equatable, Sendable {
         + "\nIn Fritz, follow-up buttons and forms add editable text to the chat draft. The user sends it separately."
 
     private(set) var defaultInstructions = AppSettings.builtInInstructions
+    private(set) var inboxModelID: String?
     private(set) var openUIInstructions = AppSettings.builtInOpenUIInstructions
     private(set) var defaultProjectAccess = ProjectAccess.readOnly
     var isOpenUIEnabled = false { didSet { save(isOpenUIEnabled, key: "openUIEnabled") } }
@@ -79,6 +80,7 @@ struct HarnessSettings: Codable, Equatable, Sendable {
             harness = try database.setting("harness") ?? HarnessSettings()
             defaultProjectAccess = try database.setting("projectAccess") ?? .readOnly
             defaultInstructions = try database.setting("defaultInstructions") ?? Self.builtInInstructions
+            inboxModelID = try database.setting("inboxModelID")
             openUIInstructions = try database.setting("openUIInstructions") ?? Self.builtInOpenUIInstructions
             isOpenUIEnabled = try database.setting("openUIEnabled") ?? false
             quantizedKVCacheModelIDs = try database.setting("quantizedKVCacheModelIDs") ?? []
@@ -86,6 +88,12 @@ struct HarnessSettings: Codable, Equatable, Sendable {
             canSave = false
             self.error = "Could not restore settings: \(error.localizedDescription)"
         }
+    }
+
+    func setInboxModel(_ id: String) throws {
+        guard canSave else { throw AgentFailure(message: "Settings could not be loaded.") }
+        try database.set(id, for: "inboxModelID")
+        inboxModelID = id
     }
 
     func setDefaultInstructions(_ input: String) throws {

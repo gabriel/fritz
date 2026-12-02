@@ -16,6 +16,7 @@ struct ChatView: View {
     let calendar: CalendarAccess
     let integrations: DesktopIntegrations
     let openPastChat: (UUID) -> Void
+    let saveToInbox: (ChatMessage) -> Void
     @State private var calendarLink: CalendarLink?
 
     private struct CalendarLink: Identifiable { let id: UUID }
@@ -79,7 +80,10 @@ struct ChatView: View {
             VStack(alignment: .trailing, spacing: 8) {
                 if canCompose {
                     if let approval = store.integrationApproval {
-                        IntegrationApprovalView(approval: approval) { store.resolveIntegration(approval.id, approved: $0) }
+                        IntegrationApprovalView(approval: approval, answer: {
+                            store.resolveIntegration(approval.id, approved: true, answer: $0)
+                        }) { store.resolveIntegration(approval.id, approved: $0) }
+                        .id(approval.id)
                     }
                     composer.disabled(!store.isReady)
                 } else {
@@ -209,6 +213,13 @@ struct ChatView: View {
         .defaultScrollAnchor(scrollState.followsLatest ? .bottom : nil, for: .sizeChanges)
         .scrollPosition($scrollPosition)
         let messageObserved = scroller
+            .onChange(of: store.revealedEntryID, initial: true) { _, entry in
+                guard let entry else { return }
+                scrollState = ChatScrollState(followsLatest: false)
+                DispatchQueue.main.async {
+                    scrollPosition.scrollTo(id: entry, anchor: .center)
+                }
+            }
             .onChange(of: store.messages.last?.content) { _, _ in scrollToLatestIfFollowing() }
             .onChange(of: store.messages.last?.id) { _, _ in scrollToLatestIfFollowing() }
             .onChange(of: store.windowRevision) { _, _ in scrollToLatestIfFollowing() }
@@ -274,6 +285,7 @@ struct ChatView: View {
         // restore the reading position using their actual heights.
         let firstMessageID = store.messages.first?.id
         let lastMessageID = store.messages.last?.id
+        let receipts = Dictionary(grouping: store.inboxReceipts, by: \.entryID)
         return VStack(alignment: .leading, spacing: ChatVisualStyle.transcriptSpacing) {
             if store.hasOlder {
                 Button("Load Older Messages") { loadHistory(older: true) }
@@ -290,11 +302,17 @@ struct ChatView: View {
                     activeTools: isActive ? store.activeTools : [],
                     repository: store.repository,
                     openBody: { bodyEntry = message },
+                    saveToInbox: isActive || message.content.isEmpty ? nil : { saveToInbox(message) },
                     addFollowUp: { message in
                         store.draft = store.draft.isEmpty ? message : store.draft + "\n\n" + message
                         isFocused = true
                     }
                 )
+                .contextMenu {
+                    if !message.content.isEmpty && !isActive {
+                        Button("Save to Inbox", systemImage: "tray.and.arrow.down") { saveToInbox(message) }
+                    }
+                }
                 .modifier(ChatHeaderBlur(isEnabled: !reduceTransparency, headerFrame: headerFrame))
                 .onGeometryChange(for: CGRect?.self) { proxy in
                     isEdge ? proxy.frame(in: .scrollView) : nil
@@ -302,6 +320,14 @@ struct ChatView: View {
                     rowFrames[message.id] = frame
                 }
                 .onDisappear { rowFrames.removeValue(forKey: message.id) }
+                ForEach(receipts[message.id] ?? []) { receipt in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(receipt.approval?.title ?? receipt.title).font(.callout)
+                        Text(receipt.outcome.map { "\(receipt.nextStep) · \($0)" } ?? receipt.nextStep)
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    .textSelection(.enabled)
+                }
             }
             if store.hasNewer {
                 Button("Load Newer Messages") { loadHistory(older: false) }
