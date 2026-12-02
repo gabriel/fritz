@@ -167,7 +167,10 @@ the following surfaces, include these behaviors:
   Download shows the rounded file size, and Est. RAM / Needed shows estimated
   weight memory and the recommended system RAM or a dash when unavailable.
   Double-click an Ollama Library row to verify its description and capability
-  list are available in Model Details. Check that Install in Ollama appears for
+  list are available in Model Details. Search for TinyLlama and PPLX Decider Flash
+  and check that each appears through its Fritz row, with Ollama Details in
+  its context menu. Search for Qwen 3.6 and check that the Ollama 35B reference
+  remains alongside the Fritz 27B variant. Check that Install in Ollama appears for
   a missing variant, and that an installed variant shows its status on reopen.
   Switch Local Models between All Sources, Fritz, and Ollama Library. Verify
   that source changes clear inapplicable filters and that Ollama Capability

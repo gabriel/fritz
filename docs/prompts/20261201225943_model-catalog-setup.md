@@ -9,3 +9,11 @@
 Monitor the ready PR for branch codex/model-catalog-setup through its required checks. Diagnose and fix failures caused by this change, commit and push focused fixes if needed, and verify the checks on the latest head. Report the check conclusions and any external blocker. Do not create another PR or modify unrelated changes.
 
 ModelsFixture.nativeModelCatalog currently reads the entire production inventory, so snapshot order can change on catalog refreshes. If diffs show only production rows changed, consider a stable representative fixture scoped to testUnifiedModelDownload with relevant records, or use regenerated snapshots if needed to reflect intended observable behavior. Please report the observed differences and preserve the useful setup-state coverage.
+
+## December 2 follow-up
+
+Remove the Ollama models in the catalog where we have the same Fritz one available.
+
+### Delegated prompt
+
+Monitor the ready PR for branch codex/deduplicate-ollama-catalog through its required checks. Fix failures caused by this change, commit and push any focused fixes, and verify the checks on the latest head. Report the conclusions and any external blocker. Preserve unrelated edits.

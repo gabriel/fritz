@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "catalog_version": 14,
+  "catalog_version": 15,
   "generated_at": "2026-08-25T22:17:10Z",
   "minimum_rel_version": "0.1.11",
   "verification_contract": "A verified model completed REL's bounded text generation and synthetic tool-call round trip through the named provider adapter.",
@@ -22646,7 +22646,8 @@
         "limit": {
           "context": 262144,
           "source_url": "https://huggingface.co/api/models/unsloth/Qwen3.8-27B-GGUF/revision/4ca720788d1e01f1bff70c033e0d0028fd02e502"
-        }
+        },
+        "ollama_library_id": "qwen3.8"
       },
       {
         "id": "qwen3.8-9b-distill-q4_k_m",
@@ -22766,7 +22767,8 @@
         "limit": {
           "context": 262144,
           "source_url": "https://huggingface.co/api/models/unsloth/Qwen3.5-9B-GGUF/revision/3885219b6810b007914f3a7950a8d1b469d598a5"
-        }
+        },
+        "ollama_library_id": "qwen3.5"
       },
       {
         "id": "qwen3-0.6b-ollama-q4_k_m",
@@ -23114,7 +23116,8 @@
         "limit": {
           "context": 131072,
           "source_url": "https://huggingface.co/api/models/bartowski/mistralai_Mistral-Small-3.2-24B-Instruct-2506-GGUF/revision/b3592d09be469bedab6be51f577824b3b6b76ba1"
-        }
+        },
+        "ollama_library_id": "mistral-small3.2"
       },
       {
         "id": "ollama-ripple-preview-latest-a392aaeadf2a",
@@ -25898,7 +25901,8 @@
         "limit": {
           "input": 512,
           "source_url": "https://ollaya.dev/blobs/sha256-b5bc5074b1b4a1e6e79a019ebfae09c44fc7c77eee4b91638e7cd76829291b3c"
-        }
+        },
+        "ollama_library_id": "laya"
       },
       {
         "id": "kev-4b",
@@ -26054,7 +26058,8 @@
         "limit": {
           "context": 4096,
           "source_url": "https://huggingface.co/perplexity-ai/pplx-decider-flash-gguf-v1.2"
-        }
+        },
+        "ollama_library_id": "pplx-decider-flash"
       }
     ]
   },
