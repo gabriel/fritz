@@ -328,23 +328,7 @@ impl Workspace {
                 if !fs::symlink_metadata(&path)?.is_file() {
                     bail!("Choose a regular project file to move to Trash.");
                 }
-                let output = tokio::process::Command::new("/usr/bin/trash")
-                    .arg("-s")
-                    .arg(path)
-                    .env_clear()
-                    .stdin(Stdio::null())
-                    .kill_on_drop(true)
-                    .output()
-                    .await
-                    .context("Could not start macOS Trash.")?;
-                if !output.status.success() {
-                    let detail = String::from_utf8_lossy(&output.stderr);
-                    bail!(
-                        "Could not move the file to Trash ({}). {}",
-                        output.status,
-                        bounded(detail.trim(), 1024)
-                    );
-                }
+                move_to_trash(&path)?;
                 Ok(json!({"trashed":a.path}))
             }
             "run_command" => {
@@ -369,6 +353,25 @@ impl Workspace {
             _ => bail!("Unknown tool: {name}"),
         }
     }
+}
+
+#[cfg(target_os = "macos")]
+fn move_to_trash(path: &Path) -> Result<()> {
+    use objc2::rc::autoreleasepool;
+    use objc2_foundation::{NSFileManager, NSURL};
+
+    autoreleasepool(|_| {
+        let url = NSURL::from_file_path(path).context("Could not open the file path for Trash.")?;
+        NSFileManager::new()
+            .trashItemAtURL_resultingItemURL_error(&url, None)
+            .map_err(|error| {
+                let detail = error.localizedDescription().to_string();
+                anyhow::anyhow!(
+                    "Could not move the file to Trash. {}",
+                    bounded(&detail, 1024)
+                )
+            })
+    })
 }
 
 // Each command owns a new process group. Dropping the future (Stop, EOF, deadline)

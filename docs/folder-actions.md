@@ -33,7 +33,8 @@ replace files atomically, preserving permissions; new-file creation never overwr
 With folder access enabled, the harness reads the folder's root `AGENTS.md` when present and instructs the model to
 check nested guidance before changes.
 
-On macOS, `trash_file` moves one regular project file to the system Trash.
+On macOS, `trash_file` calls Foundation directly to move one regular project
+file to the system Trash. It works with shell access disabled.
 It rejects directories and symbolic links. Look in Finder’s Trash to recover
 the file. If the move fails, Fritz reports the error without retrying as a
 permanent deletion.

@@ -55,3 +55,11 @@
 ## Delegated prompt
 
 > Monitor PR #248 after the recoverable file removal update. Verify checks on the new exact head, diagnose and fix failures caused by this change, and monitor any subsequent head. Report the run and result. The root agent is running local tests and verifying the bundled Trash workflow.
+
+## Follow-up
+
+> Let's avoid executing shell commands like trash in favor of implementing as function in rust itself...  consider that shell execution might be disabled.
+
+## Delegated prompt
+
+> Monitor PR #248 after the in-process Rust Trash update. Verify checks on the new exact head, diagnose and fix failures caused by this change, and monitor any subsequent head. Report the run and result. The root agent is verifying the signed app's bundled Trash action with shell access disabled.
