@@ -15,3 +15,11 @@
 ## Delegated prompt
 
 > Monitor PR #248 again after the Permissions Settings page update. Verify checks on the new exact head, diagnose and fix failures caused by the update, and monitor any subsequent head. Report the run and result. The root agent is verifying the staged native UI.
+
+## Follow-up
+
+> We should add the current permission to the chat input, like other AI apps do
+
+## Delegated prompt
+
+> Monitor PR #248 after the chat composer permission menu update. Verify checks on the new exact head, diagnose and fix failures caused by this change, and monitor any subsequent head. Report the run and result. The root agent is verifying the staged native composer and shared Settings behavior.

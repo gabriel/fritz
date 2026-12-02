@@ -11,8 +11,10 @@ flowchart LR
     Harness --> Tools[Attached folder]
 ```
 
-In **Settings → Permissions → Project Access**, choose what Fritz can do in attached
-project folders. The setting applies to new requests in all desktop chats.
+In a chat with an attached folder, the **Project Access** menu in the composer
+shows the current permission and lets you change it. The same setting is available
+in **Settings → Permissions → Project Access** and applies to new requests in all
+desktop chats.
 
 | Project Access | Allowed actions |
 | --- | --- |

@@ -33,6 +33,7 @@ struct ChatComposer: View {
     let attachments: [ChatAttachment]
     let isImportingAttachments: Bool
     let projectPath: String?
+    @Binding var projectAccess: ProjectAccess
     let addAttachments: ([URL]) -> Void
     let removeAttachment: (UUID) -> Void
     @State private var attachmentPicker: NSOpenPanel?
@@ -111,6 +112,7 @@ struct ChatComposer: View {
             canAttach: !isResponding && !isImportingAttachments
         ) {
             HStack(spacing: 6) {
+                if projectPath != nil { projectAccessMenu }
                 if isPreparingModel { ProgressView().controlSize(.small).accessibilityLabel("Setting up model") }
                 if let localModelStatus, let selectedModel {
                     ChatLocalModelButton(status: localModelStatus,
@@ -135,6 +137,30 @@ struct ChatComposer: View {
                 .disabled(isResponding || isPreparingModel)
             }
         }
+    }
+
+    private var projectAccessMenu: some View {
+        Menu {
+            Text("Project Access for All Chats")
+            Picker("Project Access", selection: $projectAccess) {
+                ForEach(ProjectAccess.allCases, id: \.self) { access in
+                    Text(access.title).tag(access)
+                }
+            }
+            .pickerStyle(.inline)
+            Divider()
+            Text("Shell commands can access files outside the project.")
+        } label: {
+            Label(projectAccess == .commands ? "Run Commands" : projectAccess.title, systemImage: "lock.shield")
+                .lineLimit(1)
+        }
+        .menuStyle(.borderlessButton)
+        .menuOrder(.fixed)
+        .controlSize(.small)
+        .fixedSize()
+        .accessibilityLabel("Project Access")
+        .accessibilityValue(projectAccess.title)
+        .help("Project Access: \(projectAccess.title). Applies to new requests in all desktop chats.")
     }
 }
 
