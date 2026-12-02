@@ -33,6 +33,8 @@ struct ChatComposer: View {
     let attachments: [ChatAttachment]
     let isImportingAttachments: Bool
     let projectPath: String?
+    let projectAccess: ProjectAccess
+    @Binding var projectAccessOverride: ProjectAccess?
     let addAttachments: ([URL]) -> Void
     let removeAttachment: (UUID) -> Void
     @State private var attachmentPicker: NSOpenPanel?
@@ -108,7 +110,8 @@ struct ChatComposer: View {
             background: FritzWindowStyle.chatInputBackground,
             cornerRadius: ChatVisualStyle.composerCornerRadius,
             send: send, stop: stop, attach: chooseAttachments,
-            canAttach: !isResponding && !isImportingAttachments
+            canAttach: !isResponding && !isImportingAttachments,
+            leadingAccessory: projectPath.map { _ in AnyView(projectAccessMenu) }
         ) {
             HStack(spacing: 6) {
                 if isPreparingModel { ProgressView().controlSize(.small).accessibilityLabel("Setting up model") }
@@ -135,6 +138,33 @@ struct ChatComposer: View {
                 .disabled(isResponding || isPreparingModel)
             }
         }
+    }
+
+    private var projectAccessMenu: some View {
+        Menu {
+            Picker("Project Access for This Chat", selection: $projectAccessOverride) {
+                Text("Use Settings Default").tag(nil as ProjectAccess?)
+                ForEach(ProjectAccess.allCases, id: \.self) { access in
+                    Text(access.title).tag(Optional(access))
+                }
+            }
+            .pickerStyle(.inline)
+            Divider()
+            Text("Shell commands can access files outside the project.")
+        } label: {
+            Label(projectAccess == .commands ? "Run Commands" : projectAccess.title, systemImage: "lock.shield")
+                .font(.body)
+                .lineLimit(1)
+        }
+        .menuStyle(.borderlessButton)
+        .menuOrder(.fixed)
+        // The native menu label draws at full strength. Match the model picker's primary text.
+        .opacity(0.865)
+        .fixedSize()
+        .accessibilityLabel("Project Access")
+        .accessibilityValue(projectAccess.title)
+        .help("Project Access: \(projectAccess.title). Applies to this chat.")
+        .disabled(isResponding)
     }
 }
 

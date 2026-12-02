@@ -258,7 +258,14 @@ bytes overall. It imports any entries from the previous app settings store
 on first access and removes the previous copy after a successful import.
 
 The app sends the directory belonging to the request's thread and the CLI resolves `--project` to an absolute
-path. An attached folder enables file and command tools. Browser references
+path. Optional `projectAccess` controls the project tools for each request.
+The desktop app sends the chat's saved access choice or the app default when
+the chat follows Settings.
+`readOnly` (the default) enables listing and reading. `readWrite` adds file
+creation, editing, and the macOS `trash_file` tool. `commands` also enables shell commands. `disabled`
+skips opening the project folder, including reading its root `AGENTS.md`.
+The harness registers only the tools allowed by this setting and requires a
+project path before enabling any project tools. Browser references
 remain URLs in message history. The app also sends an optional `browserTabs`
 array of up to four `{id,title,url}` objects for the current message. That
 array enables `inspect_page(tab)`, `click_element(tab, element)`, and
@@ -292,6 +299,8 @@ line to its private stdin:
 ```json
 {"request":{"connectionId":"UUID","model":"model-id","messages":[{"role":"user","content":"Summarize my notes"}],"projectPath":"/path/to/notes","maxTurns":24},"connection":{"id":"UUID","name":"Example","provider":"openai-compatible","baseUrl":"http://localhost:8000/v1","modelId":"model-id"},"apiKey":null}
 ```
+
+When supplied, `projectAccess` is a top-level field in the private harness envelope.
 
 `apiKey` is either null or a secret transmitted only over this pipe. Never put
 this envelope in a log. The harness never returns it. The service keeps stdin

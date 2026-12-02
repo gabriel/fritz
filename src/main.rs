@@ -90,9 +90,12 @@ enum Command {
         effort: Option<String>,
         #[arg(long, value_parser = ["standard", "priority", "flex"])]
         speed: Option<String>,
-        /// Attach a folder for file actions (local processes run with your user permissions).
+        /// Attach a folder for project tools.
         #[arg(long)]
         project: Option<String>,
+        /// Project tools to allow (default: read-only). Commands run with your user permissions.
+        #[arg(long, value_enum, requires = "project")]
+        project_access: Option<fritz::tools::ProjectAccess>,
         #[arg(long, default_value_t = 24, value_parser = clap::value_parser!(u32).range(1..=40))]
         max_turns: u32,
     },
@@ -540,6 +543,7 @@ async fn run() -> Result<()> {
             effort,
             speed,
             project,
+            project_access,
             max_turns,
         }) => {
             let connection = config::find(connection.as_deref())?;
@@ -580,6 +584,7 @@ async fn run() -> Result<()> {
                 },
                 fritz::harness::ChatOptions {
                     context,
+                    project_access: project_access.unwrap_or_default(),
                     ..Default::default()
                 },
                 None,

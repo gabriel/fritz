@@ -13,6 +13,7 @@ enum FritzSettingsTab: String, CaseIterable, Identifiable {
     case telegram
     case integrations
     case tools
+    case permissions
     case service
     case archivedChats
     case openUI
@@ -31,6 +32,7 @@ enum FritzSettingsTab: String, CaseIterable, Identifiable {
         case .telegram: "Telegram"
         case .integrations: "Connected Apps"
         case .tools: "Tools"
+        case .permissions: "Permissions"
         case .service: "Service"
         case .archivedChats: "Archived Chats"
         }
@@ -48,6 +50,7 @@ enum FritzSettingsTab: String, CaseIterable, Identifiable {
         case .telegram: "paperplane"
         case .integrations: "app.connected.to.app.below.fill"
         case .tools: "wrench.and.screwdriver"
+        case .permissions: "lock.shield"
         case .service: "gearshape.2"
         case .archivedChats: "archivebox"
         }
@@ -105,6 +108,8 @@ struct FritzSettingsView: View {
                         PersonalIntegrationsSettingsView(integrations: state.integrations)
                     case .tools:
                         FritzToolsSettingsView(agent: state.agent)
+                    case .permissions:
+                        FritzPermissionsSettingsView(settings: state.settings)
                     case .service:
                         FritzServiceSettingsView(agent: state.agent, localModels: state.localModels)
                     case .archivedChats:
@@ -607,6 +612,43 @@ private func settingsActionLabel(_ title: String, systemImage: String) -> some V
     }
 }
 
+private struct FritzPermissionsSettingsView: View {
+    let settings: AppSettings
+    @State private var saveError: String?
+
+    var body: some View {
+        Form {
+            Section {
+                Picker("Default Project Access", selection: defaultProjectAccess) {
+                    ForEach(ProjectAccess.allCases, id: \.self) { access in
+                        Text(access.title).tag(access)
+                    }
+                }
+            } header: {
+                settingsTitle("Permissions")
+            } footer: {
+                Text(settings.defaultProjectAccess.detail)
+                Text("Used by chats that follow the Settings default.")
+                if let saveError {
+                    Text(saveError).foregroundStyle(.red)
+                }
+            }
+        }
+        .fritzSettingsFormStyle()
+    }
+
+    private var defaultProjectAccess: Binding<ProjectAccess> {
+        Binding(get: { settings.defaultProjectAccess }) { access in
+            do {
+                try settings.setDefaultProjectAccess(access)
+                saveError = nil
+            } catch {
+                saveError = error.localizedDescription
+            }
+        }
+    }
+}
+
 private struct FritzToolsSettingsView: View {
     private struct Tool: Decodable, Identifiable {
         let name: String
@@ -623,33 +665,30 @@ private struct FritzToolsSettingsView: View {
 
     let agent: AgentClient
     @State private var catalog: Catalog?
-    @State private var error: String?
+    @State private var catalogError: String?
 
     var body: some View {
-        Group {
+        Form {
             if let catalog {
-                Form {
-                    toolSection("Decision", tools: catalog.decision, availability: "Available to tool-capable chat models when a decision model is installed or configured.")
-                    toolSection("Integrations", tools: catalog.integrations, availability: "Available in desktop chats when the corresponding app or channel is connected in Settings.")
-                    toolSection("Project", tools: catalog.project, availability: "Available in chats with an attached project folder.")
-                    toolSection("Browser", tools: catalog.browser, availability: "Available when the sent message references an open tab with @.")
-                }
-                .fritzSettingsFormStyle()
-            } else if let error {
+                toolSection("Decision", tools: catalog.decision, availability: "Available to tool-capable chat models when a decision model is installed or configured.")
+                toolSection("Integrations", tools: catalog.integrations, availability: "Available in desktop chats when the corresponding app or channel is connected in Settings.")
+                toolSection("Project", tools: catalog.project, availability: "For chats with an attached folder, choose access in the composer or set a default in Permissions.")
+                toolSection("Browser", tools: catalog.browser, availability: "Available when the sent message references an open tab with @.")
+            } else if let catalogError {
                 ContentUnavailableView("Tools Unavailable", systemImage: "wrench.and.screwdriver",
-                                       description: Text(error))
+                                       description: Text(catalogError))
             } else {
                 ProgressView("Loading Tools")
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .fritzSettingsFormStyle()
         .task(id: agent.isRunning) {
             do {
                 catalog = try await agent.request("tools.list")
-                error = nil
+                catalogError = nil
             } catch is CancellationError {
             } catch {
-                self.error = error.localizedDescription
+                catalogError = error.localizedDescription
             }
         }
     }

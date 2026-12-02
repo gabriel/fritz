@@ -11,17 +11,41 @@ flowchart LR
     Harness --> Tools[Attached folder]
 ```
 
+In a chat with an attached folder, the **Project Access** menu in the composer
+shows that chat's access level. A choice made there is saved with that chat.
+To follow the app default again, choose **Use Settings Default**. Set the
+default in **Settings → Permissions → Default Project Access**. Each request
+uses the chat's access level when you send it.
+
+| Project Access | Allowed actions |
+| --- | --- |
+| Off | No folder tools or automatic reading of the folder's `AGENTS.md` |
+| Read Only (default) | List directories and read files |
+| Read & Write | Also create and edit files, and move regular files to Trash on macOS |
+| Read, Write & Run Commands | Also run shell commands |
+
+For CLI requests, use `--project-access disabled|read-only|read-write|commands`
+with `--project`. The CLI defaults to read-only access.
+
 Folder actions accept relative paths and reject parent traversal, `.git`, and symlinks
 that resolve outside the selected folder. Changes require a unique `old_text` match and
 replace files atomically, preserving permissions; new-file creation never overwrites.
-The harness reads the folder's root `AGENTS.md` when present and instructs the model to
+With folder access enabled, the harness reads the folder's root `AGENTS.md` when present and instructs the model to
 check nested guidance before changes.
+
+On macOS, `trash_file` calls Foundation directly to move one regular project
+file to the system Trash. It works with shell access disabled.
+It rejects directories and symbolic links. Look in Finder’s Trash to recover
+the file. If the move fails, Fritz reports the error without retrying as a
+permanent deletion.
 
 **Local processes run with your macOS user permissions; the attached folder is a working
 directory, not an OS sandbox.** Attach only folders you trust. Processes use `/bin/bash
 --noprofile --norc`, a minimal environment, no interactive stdin, and a default
 30-second timeout (maximum 120 seconds). Provider credentials are not passed to their
 environments. Child process groups are stopped when they finish.
+Fritz tells the model to use `trash_file` for file removal. A shell process can
+still delete files permanently through its macOS permissions.
 
 Each run allows 24 model turns by default (configurable up to 40), 64 actions, and 10
 minutes total. File reads/writes are limited to 512 KiB; read results and each process

@@ -234,7 +234,10 @@ The built-in instructions are “You are Fritz, a helpful assistant.” Edit the
 in **Settings → Harness → Default Chat Instructions**. To add guidance for one
 project, open its sidebar context menu and choose **Project Instructions…**.
 Each new chat keeps the instructions it started with. Folder tool rules and
-the folder’s `AGENTS.md` also apply when a folder is attached.
+the folder’s `AGENTS.md` also apply when a folder is attached and project access
+is enabled. Choose access per chat in the composer. Set the default for chats
+that follow Settings in **Settings → Permissions → Default Project Access**.
+Fritz starts with Read Only.
 
 ## Chat attachments on Mac
 
