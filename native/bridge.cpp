@@ -9,9 +9,11 @@
 #include <algorithm>
 #include <atomic>
 #include <cstring>
+#include <mach/mach.h>
 #include <memory>
 #include <mutex>
 #include <stdexcept>
+#include <sys/sysctl.h>
 
 using json = common_json;
 using Cancel = bool (*)(void *);
@@ -112,21 +114,46 @@ struct CallbackScope {
     ~CallbackScope() { llama_set_abort_callback(model.context.get(), nullptr, nullptr); }
 };
 
+static size_t available_system_memory() {
+    vm_statistics64_data_t stats{};
+    mach_msg_type_number_t count = HOST_VM_INFO64_COUNT;
+    auto host = mach_host_self();
+    const auto status = host_statistics64(host, HOST_VM_INFO64, reinterpret_cast<host_info64_t>(&stats), &count);
+    mach_port_deallocate(mach_task_self(), host);
+    uint64_t physical = 0;
+    size_t length = sizeof(physical);
+    require(status == KERN_SUCCESS && sysctlbyname("hw.memsize", &physical, &length, nullptr, 0) == 0,
+            "Fritz could not measure system memory. Retry or choose a fixed Context Budget.");
+
+    // Match the workspace's memory estimate: file-backed pages and purgeable
+    // memory can be reclaimed. Wired, compressed, and private pages count as used.
+    const int64_t occupied_pages = int64_t(stats.internal_page_count) + stats.wire_count
+                                  + stats.compressor_page_count - stats.purgeable_count;
+    const uint64_t occupied = std::max<int64_t>(0, occupied_pages) * uint64_t(vm_kernel_page_size);
+    return physical - std::min(physical, occupied);
+}
+
 static bool fits_context(const char * path, const llama_model_params & model,
                          const llama_context_params & context, ggml_backend_dev_t gpu,
                          bool automatic) {
     size_t available = 0, total = 0;
     ggml_backend_dev_memory(gpu, &available, &total);
     constexpr size_t gib = 1024ULL * 1024 * 1024;
-    // The Metal working-set estimate alone doesn't account for other apps'
-    // memory growth while a chat is running.
-    const size_t headroom = automatic ? std::max(4 * gib, total / 4) : gib;
-    if (available <= headroom) return false;
+    const size_t metal_headroom = automatic ? std::max(4 * gib, total / 4) : gib;
+    if (available <= metal_headroom) return false;
+    size_t budget = available - metal_headroom;
+    if (automatic) {
+        // Metal reports this process's allocation budget. Other apps also use
+        // unified memory, so leave system headroom independently.
+        const size_t system_available = available_system_memory();
+        if (system_available <= gib) return false;
+        budget = std::min(budget, system_available - gib);
+    }
     const auto rows = common_fit_measure({path}, &model, &context, nullptr, nullptr, GGML_LOG_LEVEL_ERROR);
     size_t bytes = 0;
     // Apple silicon Metal and CPU buffers consume the same physical memory.
     for (const auto & row : rows) bytes += row.model + row.context + row.compute;
-    return bytes <= available - headroom;
+    return bytes <= budget;
 }
 
 extern "C" void fl_string_free(char * value) { delete[] value; }
@@ -232,7 +259,7 @@ extern "C" Model * fl_model_load(const char * path, int context, int minimum_con
             uint32_t too_large = fitting;
             while (!fits(fitting)) {
                 require(fitting > minimum, automatic
-                        ? "The model and its minimum context do not fit the Automatic memory budget. Close other models, choose a smaller model, or set a fixed Context Budget."
+                        ? "The model and its minimum context do not fit the Automatic memory budget. Close other apps or models, choose a smaller model, or set a fixed Context Budget."
                         : "The local context does not fit available Metal memory. Choose a smaller Context Budget, a smaller model, or close other models.");
                 too_large = fitting;
                 fitting = std::max(fitting / 2, minimum);
