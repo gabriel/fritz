@@ -110,10 +110,10 @@ struct ChatComposer: View {
             background: FritzWindowStyle.chatInputBackground,
             cornerRadius: ChatVisualStyle.composerCornerRadius,
             send: send, stop: stop, attach: chooseAttachments,
-            canAttach: !isResponding && !isImportingAttachments
+            canAttach: !isResponding && !isImportingAttachments,
+            leadingAccessory: projectPath.map { _ in AnyView(projectAccessMenu) }
         ) {
             HStack(spacing: 6) {
-                if projectPath != nil { projectAccessMenu }
                 if isPreparingModel { ProgressView().controlSize(.small).accessibilityLabel("Setting up model") }
                 if let localModelStatus, let selectedModel {
                     ChatLocalModelButton(status: localModelStatus,
@@ -153,11 +153,11 @@ struct ChatComposer: View {
             Text("Shell commands can access files outside the project.")
         } label: {
             Label(projectAccess == .commands ? "Run Commands" : projectAccess.title, systemImage: "lock.shield")
+                .font(.body)
                 .lineLimit(1)
         }
         .menuStyle(.borderlessButton)
         .menuOrder(.fixed)
-        .controlSize(.small)
         .fixedSize()
         .accessibilityLabel("Project Access")
         .accessibilityValue(projectAccess.title)

@@ -31,3 +31,11 @@
 ## Delegated prompt
 
 > Monitor PR #248 after the per-chat permission update. Verify checks on the new exact head, diagnose and fix failures caused by this change, and monitor any subsequent head. Report the run and result. The root agent is running local tests and staged verification.
+
+## Follow-up
+
+> The font size should be same as model picker there... and move it to left side (left aligned)
+
+## Delegated prompt
+
+> Monitor PR #248 after the composer permission alignment update. Verify checks on the new exact head, diagnose and fix failures caused by this change, and monitor any subsequent head. Report the run and result. The root agent is verifying the staged build and offscreen composer rendering.
