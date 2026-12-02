@@ -49,7 +49,6 @@ struct InboxView: View {
                 .labelsHidden()
                 .pickerStyle(.segmented)
                 .fixedSize()
-                .modifier(InboxGlassPicker())
                 Picker("Project", selection: $filter) {
                     Text("All Projects").tag(ProjectFilter.all)
                     Text("No project").tag(ProjectFilter.standalone)
@@ -59,7 +58,6 @@ struct InboxView: View {
                 }
                 .labelsHidden()
                 .fixedSize()
-                .modifier(InboxGlassPicker())
                 Button("New Request", systemImage: "plus") { showsCapture = true }
                     .buttonStyle(FritzButtonStyle(.floatingPrimary))
                     .disabled(!workspace.inbox.isAvailable)
@@ -165,7 +163,6 @@ struct InboxView: View {
                     }
                 }
                 .fixedSize()
-                .modifier(InboxGlassPicker())
             }
             if request.status == .captured {
                 Button("Decline") { workspace.inbox.update(request.id, status: .declined) }
@@ -215,7 +212,6 @@ private struct InboxCaptureSheet: View {
                     Text(project.name).tag(Optional(project.id))
                 }
             }
-            .modifier(InboxGlassPicker())
             Picker("Default model", selection: Binding(
                 get: { state.inboxDefaultModel?.id },
                 set: { id in
@@ -234,7 +230,6 @@ private struct InboxCaptureSheet: View {
                 }
             }
             .disabled(state.inboxModels.isEmpty)
-            .modifier(InboxGlassPicker())
             if state.inboxModels.isEmpty {
                 if state.providers.isLoading {
                     ProgressView("Loading models…").controlSize(.small)
@@ -283,16 +278,6 @@ private struct InboxCaptureSheet: View {
                                                         calendar: state.calendar, integrations: state.integrations) {
                 dismiss()
             }
-        }
-    }
-}
-
-private struct InboxGlassPicker: ViewModifier {
-    @ViewBuilder func body(content: Content) -> some View {
-        if #available(macOS 26.0, *) {
-            content.padding(4).glassEffect(.regular, in: .capsule)
-        } else {
-            content
         }
     }
 }
