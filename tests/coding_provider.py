@@ -62,6 +62,20 @@ class CodingProvider(Provider):
         if "cancel-command" in model:
             if n == 0:
                 call = ("run_command", {"command": "echo $$ > running.pid; sleep 30 & echo $! > descendant.pid; wait", "timeout_seconds": 120})
+        elif model.startswith("project-access"):
+            calls = [
+                ("read_file", {"path": "hello.txt"}),
+                ("edit_file", {"path": "hello.txt", "old_text": "before", "new_text": "after"}),
+                ("run_command", {"command": "touch command-ran"}),
+            ]
+            if model.startswith("project-access-trash-"):
+                calls.insert(2, ("trash_file", {"path": model.removeprefix("project-access-") + ".txt"}))
+            if n < len(calls):
+                call = calls[n]
+        elif model == "trash-paths":
+            paths = ["../outside.txt", ".", "subfolder", "outside-link.txt", "inside-link.txt", ".GIT/config"]
+            if n < len(paths):
+                call = ("trash_file", {"path": paths[n]})
         elif "live-browser" in model:
             assert kind == "compatible"
             advertised = {tool["function"]["name"] for tool in payload["tools"]}

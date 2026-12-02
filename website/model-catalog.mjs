@@ -99,7 +99,7 @@ function localRow(model) {
   const capabilities = ollamaListings.get(ollamaID)?.capabilities ?? [];
   return modelRow({
     id: model.id, creator: model.family, type, capabilities,
-    abliterated: model.abliterated === true, metal: type === 'LLM' || model.engine === 'bosun',
+    abliterated: model.abliterated === true, metal: type === 'LLM' || ['bosun', 'pplx'].includes(model.engine),
     cells: [
       modelCell(model.id, model.name, model), cell(type), cell(model.size, gigabytes),
       cell(model.memory_gb, (memory) => `${number(memory)} GB`),

@@ -70,10 +70,12 @@ public struct OllamaModelListing: Decodable, Identifiable, Sendable {
     public let description: String?
     public let capabilities: [String]
     public let referenceVariant: Variant?
+    public let releaseDate: String?
 
     private enum CodingKeys: String, CodingKey {
         case id, name, family, description, capabilities
         case referenceVariant = "reference_variant"
+        case releaseDate = "release_date"
     }
 
     public var kind: Kind {
@@ -108,6 +110,9 @@ public struct NativeModelDescriptor: Decodable, Identifiable, Equatable, Sendabl
     private let quantizedKVCacheRecommendedThroughGB: Int?
     private let repository: String?
     private let ollamaTag: String?
+    private let catalogReleaseDate: String?
+
+    public var releaseDate: String? { catalogReleaseDate ?? ollamaListing?.releaseDate }
 
     public var ollamaListing: OllamaModelListing? {
         guard ollamaTag != nil, let id = repository?.split(separator: "/").last else { return nil }
@@ -148,7 +153,7 @@ public struct NativeModelDescriptor: Decodable, Identifiable, Equatable, Sendabl
         }
     }
 
-    fileprivate var requiresMetal: Bool { category == .llm || engine == "bosun" }
+    fileprivate var requiresMetal: Bool { category == .llm || engine == "bosun" || engine == "pplx" }
 
     public init(id: String, name: String, size: UInt64, memoryGB: Int, licenseURL: URL,
                 family: String = "Other", category: AIModelCategory = .llm, isAbliterated: Bool = false) {
@@ -166,11 +171,13 @@ public struct NativeModelDescriptor: Decodable, Identifiable, Equatable, Sendabl
         quantizedKVCacheRecommendedThroughGB = nil
         repository = nil
         ollamaTag = nil
+        catalogReleaseDate = nil
     }
 
     private enum CodingKeys: String, CodingKey {
         case id, name, family, category, size, abliterated, engine, limit, repository
         case ollamaTag = "ollama_tag"
+        case catalogReleaseDate = "release_date"
         case benchmarkScore = "benchmark_score"
         case quantizedKVCacheRecommendedThroughGB = "quantized_kv_cache_recommended_through_gb"
         case memoryGB = "memory_gb", licenseURL = "license_url"

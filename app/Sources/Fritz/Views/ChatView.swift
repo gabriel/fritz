@@ -193,6 +193,8 @@ struct ChatView: View {
             attachments: store.attachments,
             isImportingAttachments: store.isImportingAttachments,
             projectPath: store.projectPath,
+            projectAccess: store.projectAccess,
+            projectAccessOverride: $store.projectAccessOverride,
             addAttachments: store.addAttachments,
             removeAttachment: store.removeAttachment
         )

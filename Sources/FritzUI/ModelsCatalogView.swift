@@ -16,11 +16,13 @@ public struct ModelsCatalogView: View {
     @Bindable private var store: ModelsStore
     @Bindable private var runtime: ModelsLocalRuntime
     let location: ModelsLocation
+    @Binding private var decisionFilterRequest: UUID?
     let automaticContextFits: [Bool: [String: UInt32]]
     let quantizedKVCacheModelIDs: Binding<Set<String>>?
     let modelSettingsError: String?
     let onUseModel: ((ChatModelOption) -> Void)?
     @State private var query = ""
+    @State private var modelSort: ModelReleaseSort = .defaultOrder
     @State private var category: AIModelCategory?
     @State private var localSource: LocalSource = .all
     @State private var showsOllamaProvider = true
@@ -38,6 +40,7 @@ public struct ModelsCatalogView: View {
     @State private var setup: LocalModelSetup?
     @State private var ollamaDetails: OllamaModelListing?
     @State private var providerSetup: RemoteProviderRow?
+    @State private var providerModels: RemoteProviderRow?
     @State private var showsCustomSetup = false
     @State private var showsImport = false
     @State private var showsHuggingFaceImport = false
@@ -46,10 +49,12 @@ public struct ModelsCatalogView: View {
     @State private var removing: ProviderConnection?
 
     public init(store: ModelsStore, runtime: ModelsLocalRuntime, location: ModelsLocation,
+                decisionFilterRequest: Binding<UUID?> = .constant(nil),
                 automaticContextFits: [Bool: [String: UInt32]] = [:],
                 quantizedKVCacheModelIDs: Binding<Set<String>>? = nil, modelSettingsError: String? = nil,
                 onUseModel: ((ChatModelOption) -> Void)? = nil) {
         self.store = store; self.runtime = runtime; self.location = location
+        self._decisionFilterRequest = decisionFilterRequest
         self.automaticContextFits = automaticContextFits
         self.quantizedKVCacheModelIDs = quantizedKVCacheModelIDs
         self.modelSettingsError = modelSettingsError
@@ -127,6 +132,15 @@ public struct ModelsCatalogView: View {
             }
         }
 
+        var releaseDate: String? {
+            switch self {
+            case .model(let row): row.descriptor?.releaseDate
+            case .ollama(let listing): listing.releaseDate
+            case .family(_, let models):
+                models.first?.releaseDate
+            }
+        }
+
         var ollamaListing: OllamaModelListing? {
             if case .ollama(let listing) = self { return listing }
             return modelRow?.descriptor?.ollamaListing
@@ -187,11 +201,12 @@ public struct ModelsCatalogView: View {
 
     private func localTableRows(_ rows: [LocalModelTableRow]) -> [LocalModelTableRow] {
         let families = Dictionary(grouping: rows, by: \.family)
-        return families.sorted { left, right in
+        let ordered = families.sorted { left, right in
             left.key.localizedStandardCompare(right.key) == .orderedAscending
         }.map { name, models in
-            .family(name, models)
+            LocalModelTableRow.family(name, modelSort.sorted(models, date: \.releaseDate))
         }
+        return modelSort.sorted(ordered, date: \.releaseDate)
     }
 
     private var selected: ChatModelOption? {
@@ -264,19 +279,27 @@ public struct ModelsCatalogView: View {
             var seen = Set<String>()
             return RemoteProviderRow(id: connection?.id.uuidString ?? "provider:\(preset.id)",
                                      name: connection?.name ?? preset.displayName, preset: preset,
-                                     connection: connection, models: ordered.filter { seen.insert($0.modelID).inserted })
+                                     connection: connection,
+                                     models: modelSort.sorted(ordered.filter { seen.insert($0.modelID).inserted }) {
+                                         store.modelCatalog.releaseDate(provider: preset, modelID: $0.modelID)
+                                     })
         }
         var rows = connections.map { row(AIProviderPreset.matching(provider: $0.provider, baseURL: $0.baseURL), connection: $0) }
         for preset in AIProviderPreset.allCases where AIProviderCategory.remote.contains(preset) {
             if !rows.contains(where: { $0.preset == preset }) { rows.append(row(preset, connection: nil)) }
         }
-        return rows.filter { row in
+        let matching = rows.filter { row in
             (showsOllamaProvider || row.preset.provider != .ollama)
                 && (category == nil || row.preset.category == category) && (query.isEmpty
                 || row.name.localizedStandardContains(query)
                 || row.preset.displayName.localizedStandardContains(query)
                 || row.models.contains { $0.displayName.localizedStandardContains(query) || $0.modelID.localizedStandardContains(query) })
         }
+        return modelSort.sorted(matching, date: firstReleaseDate)
+    }
+
+    private func firstReleaseDate(_ row: RemoteProviderRow) -> String? {
+        row.models.first.flatMap { store.modelCatalog.releaseDate(provider: row.preset, modelID: $0.modelID) }
     }
 
     private var selectedProvider: RemoteProviderRow? { remoteProviders.first { $0.id == selection } }
@@ -287,7 +310,12 @@ public struct ModelsCatalogView: View {
                 Text(row.name).lineLimit(1).truncationMode(.tail)
             }.width(240)
             TableColumn("Models") { row in
-                Text(row.modelNames).lineLimit(1).truncationMode(.tail).help(row.models.map { "\($0.displayName) · \($0.context?.summary ?? "Context limit unknown")" }.joined(separator: "\n"))
+                Text(row.modelNames).lineLimit(1).truncationMode(.tail)
+                    .help(row.models.map { model in
+                        let context = model.context?.summary ?? "Context limit unknown"
+                        let date = store.modelCatalog.releaseDate(provider: row.preset, modelID: model.modelID)
+                        return "\(model.displayName) · \(context)" + (date.map { " · Released \($0)" } ?? "")
+                    }.joined(separator: "\n"))
             }.width(min: 240, max: .infinity)
             TableColumn("Status") { row in
                 Text(row.connection.map {
@@ -301,6 +329,7 @@ public struct ModelsCatalogView: View {
         .accessibilityLabel("Remote Providers")
         .contextMenu(forSelectionType: String.self) { ids in
             if let row = remoteProviders.first(where: { ids.contains($0.id) }) {
+                Button("Show Models…") { providerModels = row }.disabled(row.models.isEmpty)
                 Button("Set Up Provider…") { providerSetup = row }
                 let weights = Set(row.models.compactMap { store.modelCatalog.huggingFaceWeightsURL(for: $0) })
                 ForEach(weights.sorted(by: { $0.absoluteString < $1.absoluteString }), id: \.self) { url in
@@ -332,6 +361,15 @@ public struct ModelsCatalogView: View {
                         .help(listing.id)
                 }
             }.width(min: 220, max: .infinity)
+            TableColumn("Released") { row in
+                if case .family = row {
+                    EmptyView()
+                } else {
+                    Text(row.releaseDate ?? "—")
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                }
+            }.width(94)
             TableColumn("Status") { row in
                 if let model = row.modelRow {
                     Text(model.status)
@@ -342,27 +380,34 @@ public struct ModelsCatalogView: View {
                     Text("Ollama Library").foregroundStyle(.secondary)
                 }
             }.width(148)
-            TableColumn("Download / RAM") { row in
-                if let model = row.modelRow {
-                    let size = model.descriptor.map { compactSize($0.size) }
-                    let memory = model.descriptor?.memoryGB ?? 0
-                    let ram = memory > 0 ? "\(memory.formatted()) GB" : "—"
-                    let downloadDetails = size.map { "Download size: \($0)" } ?? "Download size unavailable"
-                    let ramDetails = memory > 0 ? "\(ram) RAM recommended" : "RAM recommendation unavailable"
-                    let details = "\(downloadDetails). \(ramDetails)."
-                    Text("\(size ?? "—") / \(ram)")
+            TableColumn("Download") { row in
+                if let descriptor = row.modelRow?.descriptor {
+                    Text(compactSize(descriptor.size))
+                        .help("\(descriptor.size.formatted()) bytes to download")
+                        .monospacedDigit()
+                } else if case .ollama(let listing) = row {
+                    Text(listing.libraryDownloadSize)
+                        .help(listing.libraryDownloadDetails)
+                        .monospacedDigit()
+                }
+            }.width(76)
+            TableColumn("Est. RAM / Needed") { row in
+                if let descriptor = row.modelRow?.descriptor {
+                    let weights = (Double(descriptor.size) / 1_073_741_824).formatted(.number.precision(.fractionLength(0...1)))
+                    let needed = descriptor.memoryGB > 0 ? "\(descriptor.memoryGB.formatted()) GiB" : "—"
+                    let details = "About \(weights) GiB for model weights. Runtime memory varies with context and cache settings. Recommended system RAM: \(needed)."
+                    Text("≈\(weights) / \(needed)")
                         .help(details)
                         .accessibilityLabel(details)
                         .monospacedDigit()
                 } else if case .ollama(let listing) = row {
-                    let details = "\(listing.libraryDownloadDetails) RAM: \(listing.libraryMemoryDetails)"
-                    Text("\(listing.libraryDownloadSize) / \(listing.libraryMemoryEstimate)")
-                        .help(details)
-                        .accessibilityLabel(details)
+                    Text("\(listing.libraryMemoryEstimate) / —")
+                        .help(listing.libraryMemoryDetails)
+                        .accessibilityLabel(listing.libraryMemoryDetails)
                         .monospacedDigit()
                         .lineLimit(1)
                 }
-            }.width(150)
+            }.width(122)
             TableColumn("Context") { row in
                 if let model = row.modelRow {
                     let context = localContext(for: model)
@@ -507,13 +552,24 @@ public struct ModelsCatalogView: View {
                 }.padding()
             }
         }
+        .onChange(of: decisionFilterRequest, initial: true) {
+            if decisionFilterRequest != nil {
+                category = .decision
+                selection = nil
+                decisionFilterRequest = nil
+            }
+        }
         .navigationTitle(location.title)
         .searchable(text: $query, placement: .toolbar,
                     prompt: location == .local ? "Search Models" : "Search Providers")
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 filterMenu
+                ModelReleaseSortMenu(sort: $modelSort, defaultTitle: location == .local ? "Family Name" : "Provider Order")
                 if location == .remote {
+                    Button("Show Models…", systemImage: "list.bullet") { providerModels = selectedProvider }
+                        .disabled(selectedProvider?.models.isEmpty != false)
+                        .help("Show Models for the Selected Provider")
                     Button("New Remote Model…", systemImage: "plus") { showsCustomSetup = true }
                         .help("New Remote Model…")
                 } else {
@@ -581,6 +637,13 @@ public struct ModelsCatalogView: View {
         }
         .sheet(item: $ollamaDetails) { listing in
             OllamaListingDetails(listing: listing, store: store) { ollamaDetails = nil }
+        }
+        .sheet(item: $providerModels) { row in
+            ProviderModelsSheet(
+                models: row.models.map { DiscoveredAIModel(id: $0.modelID, displayName: $0.displayName, context: $0.context) },
+                recentModelIDs: store.recentIDs, connectionID: row.connection?.id, title: row.name,
+                releaseDate: { store.modelCatalog.releaseDate(provider: row.preset, modelID: $0) }
+            )
         }
         .sheet(item: $providerSetup) { row in
             ModelsProviderEditor(store: store, localModels: runtime, existing: row.connection,
@@ -716,8 +779,15 @@ private struct OllamaListingDetails: View {
     @State private var status: String?
     @State private var progress: Double?
     @State private var error: String?
-    @State private var installed = false
+    @State private var installed: Bool?
     @State private var cancelling = false
+    @State private var statusCheck = 0
+
+    private var modelID: String { "\(listing.id):\(listing.referenceVariant?.tag ?? "latest")" }
+
+    private struct InstallationStatus: Decodable {
+        let installed: Bool
+    }
 
     var body: some View {
         FritzDialog(listing.name, separatesActions: true) {
@@ -728,6 +798,7 @@ private struct OllamaListingDetails: View {
                 Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 8) {
                     detail("Model ID", listing.id)
                     detail("Family", listing.family)
+                    if let date = listing.releaseDate { detail("Released", date) }
                     detail("Type", listing.kind.rawValue)
                     detail("Source", "Ollama Library")
                     detail("Variant", listing.referenceVariant?.tag ?? "Unlisted")
@@ -741,7 +812,7 @@ private struct OllamaListingDetails: View {
                     detail("KV cache", listing.libraryCacheDetails)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if requestID != nil, !installed {
+                if requestID != nil {
                     ProgressView(value: progress)
                         .progressViewStyle(.linear)
                         .accessibilityLabel("Ollama download progress")
@@ -754,7 +825,7 @@ private struct OllamaListingDetails: View {
         } actions: {
             Link("Open on Ollama", destination: listing.url)
                 .buttonStyle(FritzButtonStyle())
-            if let requestID, !installed {
+            if let requestID {
                 Button("Cancel Download") {
                     cancelling = true
                     status = "Cancelling…"
@@ -765,27 +836,48 @@ private struct OllamaListingDetails: View {
             } else {
                 Button("Close", action: close)
                     .keyboardShortcut(.cancelAction)
-                Button("Install in Ollama") {
-                    error = nil
-                    progress = nil
-                    status = "Connecting to Ollama on this Mac…"
-                    requestID = UUID().uuidString
+                if installed == false {
+                    Button("Install in Ollama") {
+                        error = nil
+                        progress = nil
+                        status = "Connecting to Ollama on this Mac…"
+                        requestID = UUID().uuidString
+                    }
+                    .buttonStyle(FritzButtonStyle(.primary))
+                } else if installed == nil, error != nil {
+                    Button("Retry") {
+                        statusCheck += 1
+                    }
                 }
-                .buttonStyle(FritzButtonStyle(.primary))
-                .disabled(installed)
             }
         }
         .padding(.top, 12)
         .frame(width: 500)
         .fritzFittedSheet()
+        .task(id: statusCheck) { await checkInstallation() }
         .task(id: requestID) {
             if let requestID { await install(requestID) }
         }
     }
 
+    private func checkInstallation() async {
+        error = nil
+        status = "Checking Ollama on this Mac…"
+        do {
+            let result = try await store.agent.request("ollamaModels.status", params: ["modelId": modelID],
+                                                       as: InstallationStatus.self)
+            try Task.checkCancellation()
+            installed = result.installed
+            status = result.installed ? "Installed in Ollama." : nil
+        } catch {
+            guard !Task.isCancelled else { return }
+            status = nil
+            self.error = error.localizedDescription
+        }
+    }
+
     private func install(_ id: String) async {
         let agent = store.agent
-        let model = "\(listing.id):\(listing.referenceVariant?.tag ?? "latest")"
         defer {
             requestID = nil
             cancelling = false
@@ -794,7 +886,7 @@ private struct OllamaListingDetails: View {
             if cancelling { throw CancellationError() }
             try await withTaskCancellationHandler {
                 try Task.checkCancellation()
-                for try await data in agent.stream(method: "ollamaModels.install", params: ["modelId": model], id: id) {
+                for try await data in agent.stream(method: "ollamaModels.install", params: ["modelId": modelID], id: id) {
                     try Task.checkCancellation()
                     let event = try JSONDecoder().decode(AgentEvent.self, from: data)
                     if event.type == "result" { return }
@@ -816,7 +908,7 @@ private struct OllamaListingDetails: View {
             status = nil
             self.error = error.localizedDescription
         }
-        if installed { await store.refresh() }
+        if installed == true { await store.refresh() }
     }
 
     private func detail(_ label: String, _ value: String) -> some View {

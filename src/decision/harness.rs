@@ -227,7 +227,7 @@ async fn resident_loop(managed: bool) -> Result<()> {
         ))
     });
     let mut byte = [0u8; 1];
-    let (session, resolved_model, model_directory) = tokio::select! {
+    let (session, resolved_model, model_directory, loaded) = tokio::select! {
         biased;
         _=interrupt.recv()=>{emit(json!({"version":1,"type":"cancelled","id":session_id,"sessionId":session_id,"generation":0}));return Ok(());},
         _=sigint.recv()=>{emit(json!({"version":1,"type":"cancelled","id":session_id,"sessionId":session_id,"generation":0}));return Ok(());},
@@ -241,7 +241,7 @@ async fn resident_loop(managed: bool) -> Result<()> {
         result=opening=>result.context("The resident admission worker stopped unexpectedly.")??,
     };
     emit(
-        json!({"version":1,"type":"opened","id":session_id,"sessionId":session_id,"generation":0,"model":resolved_model,"modelDirectory":model_directory,"loaded":managed}),
+        json!({"version":1,"type":"opened","id":session_id,"sessionId":session_id,"generation":0,"model":resolved_model,"modelDirectory":model_directory,"loaded":loaded}),
     );
     loop {
         let line = tokio::select! {

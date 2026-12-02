@@ -40,6 +40,7 @@ struct ChatPreferences: Codable, Equatable, Sendable {
     var modelID: String?
     var effort: ChatReasoningEffort = .medium
     var speed: ChatSpeed = .standard
+    var projectAccessOverride: ProjectAccess?
 }
 
 struct ChatContextUsage: Codable, Equatable, Sendable {
@@ -126,6 +127,8 @@ private struct CompactionReceipt: Decodable {
     var selectedModel: ChatModelOption?
     var effort: ChatReasoningEffort = .medium { didSet { schedulePreferences() } }
     var speed: ChatSpeed = .standard { didSet { schedulePreferences() } }
+    var projectAccessOverride: ProjectAccess? { didSet { schedulePreferences() } }
+    var projectAccess: ProjectAccess { projectAccessOverride ?? appSettings?.defaultProjectAccess ?? .readOnly }
     var responseTokens: Int?
     private(set) var activity: ChatTurnActivity?
     var startupActivity: ChatTurnActivity? { isStartingTurn ? activity : nil }
@@ -192,6 +195,7 @@ private struct CompactionReceipt: Decodable {
             attachments = preferences.attachments ?? []
             effort = preferences.effort
             speed = preferences.speed
+            projectAccessOverride = preferences.projectAccessOverride
             setLatest(page)
             lastContextUsage = page.first { $0.role == "assistant" }?.contextUsage
             isReady = true
@@ -336,6 +340,7 @@ private struct CompactionReceipt: Decodable {
         stopReason = nil
         let harness = appSettings?.harness ?? HarnessSettings()
         let decisionModel = appSettings?.decisionModel ?? AppSettings.automaticDecisionModel
+        let turnProjectAccess = projectAccess
         let openUIInstructions = isOpenUIEnabled ? appSettings?.openUIInstructions : nil
         let originalDraft = mentionDraft
         let originalAttachments = attachments
@@ -410,7 +415,6 @@ private struct CompactionReceipt: Decodable {
                     if let openUIInstructions, !openUIInstructions.isEmpty {
                         params["openUIInstructions"] = openUIInstructions
                     }
-                    if let projectPath { params["projectPath"] = projectPath }
                     if let browserScope, !browserScope.tabs.isEmpty { params["browserTabs"] = browserScope.descriptors }
                     let recallPastChats = recallPastChats && (inbox == nil || projectID != nil)
                     if recallPastChats { params["recallPastChats"] = true }
@@ -431,6 +435,10 @@ private struct CompactionReceipt: Decodable {
                     if !desktopTools.isEmpty { params["desktopTools"] = desktopTools.sorted() }
                     if let integrationScope {
                         params["desktopChannels"] = integrationScope.destinations.keys.map(\.rawValue).sorted()
+                    }
+                    if let projectPath {
+                        params["projectPath"] = projectPath
+                        params["projectAccess"] = turnProjectAccess.rawValue
                     }
                     var usedCalendar = false
                     for try await data in agent.stream(method: "chat", params: params, id: turn.uuidString) {
@@ -822,7 +830,7 @@ private struct CompactionReceipt: Decodable {
         ChatPreferences(draft: draft, mentionDraft: mentionDraft.references.isEmpty ? nil : mentionDraft,
                         attachments: attachments.isEmpty ? nil : attachments,
                         connectionID: loadedPreferences.connectionID, modelID: loadedPreferences.modelID,
-                        effort: effort, speed: speed)
+                        effort: effort, speed: speed, projectAccessOverride: projectAccessOverride)
     }
 
     private func schedulePreferences() {

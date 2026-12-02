@@ -16,6 +16,7 @@ public struct ChatComposer<Models: View>: View {
     let stop: () -> Void
     private var attach: (() -> Void)?
     private var canAttach = true
+    private var leadingAccessory: AnyView?
     private var mentionDraft: Binding<ChatMentionDraft>?
     private var mentionRegistry: ChatMentionRegistry?
     @State private var mentionSelection = NSRange(location: 0, length: 0)
@@ -53,6 +54,7 @@ public struct ChatComposer<Models: View>: View {
                 background: Color? = nil, cornerRadius: CGFloat = 12,
                 send: @escaping () -> Void, stop: @escaping () -> Void,
                 attach: (() -> Void)? = nil, canAttach: Bool = true,
+                leadingAccessory: AnyView? = nil,
                 @ViewBuilder models: @escaping () -> Models) {
         self.init(draft: Binding(
             get: { mentions.wrappedValue.text },
@@ -69,6 +71,7 @@ public struct ChatComposer<Models: View>: View {
         self.mentionRegistry = registry
         self.attach = attach
         self.canAttach = canAttach
+        self.leadingAccessory = leadingAccessory
     }
 
     public var body: some View {
@@ -154,6 +157,7 @@ public struct ChatComposer<Models: View>: View {
                     .disabled(!canAttach)
                 }
 
+                leadingAccessory
                 Spacer(minLength: 6)
 
                 models()
