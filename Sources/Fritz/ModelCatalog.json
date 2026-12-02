@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "catalog_version": 14,
+  "catalog_version": 15,
   "generated_at": "2026-08-25T22:17:10Z",
   "minimum_rel_version": "0.1.11",
   "verification_contract": "A verified model completed REL's bounded text generation and synthetic tool-call round trip through the named provider adapter.",
@@ -22539,7 +22539,9 @@
           "context": 1048576,
           "source_url": "https://huggingface.co/api/models/unsloth/Inkling-2-Mini-GGUF/revision/8078d149286eec7193795413b9e0643da6d11fa1",
           "automatic_target": 16384
-        }
+        },
+        "release_date": "2026-11-20",
+        "release_date_source_url": "https://thinkingmachines.ai/news/inkling-2-mini/"
       },
       {
         "id": "apodex-1.1-mini-q4_k_m",
@@ -22559,7 +22561,9 @@
         "limit": {
           "context": 262144,
           "source_url": "https://huggingface.co/api/models/apodex/Apodex-1.1-mini-GGUF/revision/4ec155733ded2fa90b615bf50d20c59796cc5107"
-        }
+        },
+        "release_date": "2026-10-01",
+        "release_date_source_url": "https://models.dev/?search=apodex/apodex-1.1-mini:free"
       },
       {
         "id": "apodex-1.1-mini-q3_k_m",
@@ -22580,7 +22584,9 @@
         "limit": {
           "context": 262144,
           "source_url": "https://huggingface.co/api/models/bartowski/apodex_Apodex-1.1-mini-GGUF/revision/0942a4675189a49c065ddd2c4bc067eb7046c0f1"
-        }
+        },
+        "release_date": "2026-10-01",
+        "release_date_source_url": "https://models.dev/?search=apodex/apodex-1.1-mini:free"
       },
       {
         "id": "qwopus3.8-27b-flash-q4_k_m",
@@ -22646,7 +22652,9 @@
         "limit": {
           "context": 262144,
           "source_url": "https://huggingface.co/api/models/unsloth/Qwen3.8-27B-GGUF/revision/4ca720788d1e01f1bff70c033e0d0028fd02e502"
-        }
+        },
+        "release_date": "2026-08-14",
+        "release_date_source_url": "https://github.com/QwenLM/Qwen3.8"
       },
       {
         "id": "qwen3.8-9b-distill-q4_k_m",
@@ -22686,7 +22694,9 @@
         "limit": {
           "context": 262144,
           "source_url": "https://huggingface.co/api/models/unsloth/Qwen3.6-27B-GGUF/revision/82d411acf4a06cfb8d9b073a5211bf410bfc29bf"
-        }
+        },
+        "release_date": "2026-04-22",
+        "release_date_source_url": "https://github.com/QwenLM/Qwen3.8"
       },
       {
         "id": "qwen3.5-0.8b-q4_k_m",
@@ -22706,7 +22716,9 @@
         "limit": {
           "context": 262144,
           "source_url": "https://huggingface.co/api/models/unsloth/Qwen3.5-0.8B-GGUF/revision/6ab461498e2023f6e3c1baea90a8f0fe38ab64d0"
-        }
+        },
+        "release_date": "2026-03-02",
+        "release_date_source_url": "https://github.com/QwenLM/Qwen3.8"
       },
       {
         "id": "qwen3.5-2b-q4_k_m",
@@ -22726,7 +22738,9 @@
         "limit": {
           "context": 262144,
           "source_url": "https://huggingface.co/api/models/unsloth/Qwen3.5-2B-GGUF/revision/f6d5376be1edb4d416d56da11e5397a961aca8ae"
-        }
+        },
+        "release_date": "2026-03-02",
+        "release_date_source_url": "https://github.com/QwenLM/Qwen3.8"
       },
       {
         "id": "qwen3.5-4b-q4_k_m",
@@ -22746,7 +22760,9 @@
         "limit": {
           "context": 262144,
           "source_url": "https://huggingface.co/api/models/unsloth/Qwen3.5-4B-GGUF/revision/e87f176479d0855a907a41277aca2f8ee7a09523"
-        }
+        },
+        "release_date": "2026-03-02",
+        "release_date_source_url": "https://github.com/QwenLM/Qwen3.8"
       },
       {
         "id": "qwen3.5-9b-q4_k_m",
@@ -22766,7 +22782,9 @@
         "limit": {
           "context": 262144,
           "source_url": "https://huggingface.co/api/models/unsloth/Qwen3.5-9B-GGUF/revision/3885219b6810b007914f3a7950a8d1b469d598a5"
-        }
+        },
+        "release_date": "2026-03-02",
+        "release_date_source_url": "https://github.com/QwenLM/Qwen3.8"
       },
       {
         "id": "qwen3-0.6b-ollama-q4_k_m",
@@ -22808,7 +22826,9 @@
         "limit": {
           "context": 40960,
           "source_url": "https://huggingface.co/api/models/unsloth/Qwen3-0.6B-GGUF/revision/50968a4468ef4233ed78cd7c3de230dd1d61a56b"
-        }
+        },
+        "release_date": "2025-04-29",
+        "release_date_source_url": "https://qwenlm.github.io/blog/qwen3/"
       },
       {
         "id": "qwen3-1.7b-q4_k_m",
@@ -22828,7 +22848,9 @@
         "limit": {
           "context": 40960,
           "source_url": "https://huggingface.co/api/models/unsloth/Qwen3-1.7B-GGUF/revision/d7f544eead698dbd1f15126ef60b45a1e1933222"
-        }
+        },
+        "release_date": "2025-04-29",
+        "release_date_source_url": "https://qwenlm.github.io/blog/qwen3/"
       },
       {
         "id": "qwen3-4b-q4_k_m",
@@ -22848,7 +22870,9 @@
         "limit": {
           "context": 40960,
           "source_url": "https://huggingface.co/api/models/Qwen/Qwen3-4B-GGUF/revision/bc640142c66e1fdd12af0bd68f40445458f3869b"
-        }
+        },
+        "release_date": "2025-04-29",
+        "release_date_source_url": "https://qwenlm.github.io/blog/qwen3/"
       },
       {
         "id": "qwen3-4b-instruct-2507-abliterated-q4_k_m",
@@ -22889,7 +22913,9 @@
         "limit": {
           "context": 40960,
           "source_url": "https://huggingface.co/api/models/Qwen/Qwen3-8B-GGUF/revision/7c41481f57cb95916b40956ab2f0b139b296d974"
-        }
+        },
+        "release_date": "2025-04-29",
+        "release_date_source_url": "https://qwenlm.github.io/blog/qwen3/"
       },
       {
         "id": "qwen3-8b-abliterated-v2-q4_k_m",
@@ -22930,7 +22956,9 @@
         "limit": {
           "context": 40960,
           "source_url": "https://huggingface.co/api/models/Qwen/Qwen3-14B-GGUF/revision/530227a7d994db8eca5ab5ced2fb692b614357fd"
-        }
+        },
+        "release_date": "2025-04-29",
+        "release_date_source_url": "https://qwenlm.github.io/blog/qwen3/"
       },
       {
         "id": "qwen3-30b-a3b-q4_k_m",
@@ -22951,7 +22979,9 @@
         "limit": {
           "context": 40960,
           "source_url": "https://huggingface.co/api/models/Qwen/Qwen3-30B-A3B-GGUF/revision/e4d4bafdfb96a411a163846265362aceb0b9c63a"
-        }
+        },
+        "release_date": "2025-04-29",
+        "release_date_source_url": "https://qwenlm.github.io/blog/qwen3/"
       },
       {
         "id": "qwen2.5-1.5b-instruct-q4_k_m",
@@ -22971,7 +23001,9 @@
         "limit": {
           "context": 8192,
           "source_url": "https://huggingface.co/api/models/Qwen/Qwen2.5-1.5B-Instruct-GGUF/revision/91cad51170dc346986eccefdc2dd33a9da36ead9"
-        }
+        },
+        "release_date": "2024-09-19",
+        "release_date_source_url": "https://qwenlm.github.io/blog/qwen2.5-llm/"
       },
       {
         "id": "dolphin3.0-llama3.2-3b-q4_k_m",
@@ -23093,7 +23125,9 @@
         "limit": {
           "context": 128000,
           "source_url": "https://mistral.ai/news/mistral-nemo/"
-        }
+        },
+        "release_date": "2024-07-18",
+        "release_date_source_url": "https://mistral.ai/news/mistral-nemo/"
       },
       {
         "id": "mistral-small-3.2-24b-instruct-q4_k_m",
@@ -23114,7 +23148,9 @@
         "limit": {
           "context": 131072,
           "source_url": "https://huggingface.co/api/models/bartowski/mistralai_Mistral-Small-3.2-24B-Instruct-2506-GGUF/revision/b3592d09be469bedab6be51f577824b3b6b76ba1"
-        }
+        },
+        "release_date": "2025-06-20",
+        "release_date_source_url": "https://models.dev/?search=mistralai/mistral-small-3.2-24b-instruct"
       },
       {
         "id": "ollama-ripple-preview-latest-a392aaeadf2a",
@@ -25969,7 +26005,9 @@
         "limit": {
           "input": 8192,
           "source_url": "https://ollaya.dev/blobs/sha256-79b66d83478debca2c95d5193e48650f87527878232aaffffe9d01f88df593ba"
-        }
+        },
+        "release_date": "2026-09-24",
+        "release_date_source_url": "https://huggingface.co/jaredpalmer/kev-4b"
       },
       {
         "id": "bosun-v3.1-0.6b-f16",
@@ -26030,7 +26068,9 @@
         "limit": {
           "input": 2048,
           "source_url": "https://github.com/rel-me/fritz/blob/main/src/decision/local/bosun.rs"
-        }
+        },
+        "release_date": "2026-09-22",
+        "release_date_source_url": "https://huggingface.co/blog/Hanno-Labs/decisionbench-bosun-v3.1"
       },
       {
         "id": "pplx-decider-flash-v1.2-q8_0",
@@ -26100,7 +26140,9 @@
             "Text",
             "Image"
           ]
-        }
+        },
+        "release_date": "2026-11-20",
+        "release_date_source_url": "https://thinkingmachines.ai/news/inkling-2-mini/"
       },
       {
         "id": "ripple-preview",
@@ -26121,7 +26163,9 @@
           "inputs": [
             "Text"
           ]
-        }
+        },
+        "release_date": "2026-11-04",
+        "release_date_source_url": "https://www.ricursive.com/ripple"
       },
       {
         "id": "mimo-v2.6",
@@ -26207,7 +26251,9 @@
             "Text",
             "Image"
           ]
-        }
+        },
+        "release_date": "2026-08-14",
+        "release_date_source_url": "https://github.com/QwenLM/Qwen3.8"
       },
       {
         "id": "nemotron-3.5-lightning",
@@ -26228,7 +26274,9 @@
           "inputs": [
             "Text"
           ]
-        }
+        },
+        "release_date": "2026-08-11",
+        "release_date_source_url": "https://models.dev/?search=nvidia/nemotron-3.5-lightning"
       },
       {
         "id": "bonsai-2",
@@ -26288,7 +26336,9 @@
           "inputs": [
             "Text"
           ]
-        }
+        },
+        "release_date": "2026-10",
+        "release_date_source_url": "https://www.liquid.ai/blog/lfm3"
       },
       {
         "id": "ornith-1.5",
@@ -26439,7 +26489,9 @@
             "Text",
             "Image"
           ]
-        }
+        },
+        "release_date": "2026-10",
+        "release_date_source_url": "https://www.liquid.ai/blog/lfm3"
       },
       {
         "id": "tev1",
@@ -26478,7 +26530,9 @@
           "inputs": [
             "Text"
           ]
-        }
+        },
+        "release_date": "2026-08-31",
+        "release_date_source_url": "https://models.dev/?search=ibm-granite/granite-4.2-8b"
       },
       {
         "id": "qwen3.8-flash-next",
@@ -26523,7 +26577,9 @@
             "Text",
             "Image"
           ]
-        }
+        },
+        "release_date": "2026-10",
+        "release_date_source_url": "https://www.liquid.ai/blog/lfm3"
       },
       {
         "id": "clef",
@@ -26607,7 +26663,9 @@
           "inputs": [
             "Text"
           ]
-        }
+        },
+        "release_date": "2026-10",
+        "release_date_source_url": "https://www.liquid.ai/blog/lfm3"
       },
       {
         "id": "d1-omni",
@@ -26777,7 +26835,9 @@
           "inputs": [
             "Text"
           ]
-        }
+        },
+        "release_date": "2026-09-24",
+        "release_date_source_url": "https://huggingface.co/jaredpalmer/kev-4b"
       },
       {
         "id": "nimble-v3",
@@ -26887,7 +26947,9 @@
             "Text",
             "Image"
           ]
-        }
+        },
+        "release_date": "2026-04-02",
+        "release_date_source_url": "https://models.dev/?search=google/gemma-4-31b-it"
       },
       {
         "id": "qwen3.5",
@@ -26910,7 +26972,9 @@
             "Text",
             "Image"
           ]
-        }
+        },
+        "release_date": "2026-03-02",
+        "release_date_source_url": "https://github.com/QwenLM/Qwen3.8"
       },
       {
         "id": "qwen3.6",
@@ -26932,7 +26996,9 @@
             "Text",
             "Image"
           ]
-        }
+        },
+        "release_date": "2026-04-22",
+        "release_date_source_url": "https://github.com/QwenLM/Qwen3.8"
       },
       {
         "id": "glm-ocr",
@@ -26973,7 +27039,9 @@
           "inputs": [
             "Text"
           ]
-        }
+        },
+        "release_date": "2026-03-11",
+        "release_date_source_url": "https://models.dev/?search=nvidia/nemotron-3-super-120b-a12b"
       },
       {
         "id": "translategemma",
@@ -27034,7 +27102,9 @@
           "inputs": [
             "Text"
           ]
-        }
+        },
+        "release_date": "2026-01-19",
+        "release_date_source_url": "https://models.dev/?search=z-ai/glm-4.7-flash"
       },
       {
         "id": "lfm2",
@@ -27074,7 +27144,9 @@
             "Text",
             "Image"
           ]
-        }
+        },
+        "release_date": "2025-12-02",
+        "release_date_source_url": "https://models.dev/?search=mistralai/ministral-8b-2512"
       },
       {
         "id": "lfm2.5-thinking",
@@ -27177,7 +27249,9 @@
           "inputs": [
             "Text"
           ]
-        }
+        },
+        "release_date": "2025-12-15",
+        "release_date_source_url": "https://models.dev/?search=nvidia/nemotron-3-nano-30b-a3b"
       },
       {
         "id": "lfm2.5",
@@ -27239,7 +27313,9 @@
             "Text",
             "Image"
           ]
-        }
+        },
+        "release_date": "2026-04-30",
+        "release_date_source_url": "https://models.dev/?search=mistralai/mistral-medium-3-5"
       },
       {
         "id": "rnj-1",
@@ -27317,7 +27393,9 @@
           "inputs": [
             "Text"
           ]
-        }
+        },
+        "release_date": "2025-12-09",
+        "release_date_source_url": "https://models.dev/?search=mistralai/devstral-2512"
       },
       {
         "id": "olmo-3.1",
@@ -27477,7 +27555,9 @@
           "inputs": [
             "Text"
           ]
-        }
+        },
+        "release_date": "2025-01-20",
+        "release_date_source_url": "https://models.dev/?search=deepseek/deepseek-r1"
       },
       {
         "id": "llama3.1",
@@ -27496,7 +27576,9 @@
           "inputs": [
             "Text"
           ]
-        }
+        },
+        "release_date": "2024-07-23",
+        "release_date_source_url": "https://ai.meta.com/blog/meta-llama-3-1/"
       },
       {
         "id": "llama3.2",
@@ -27515,7 +27597,9 @@
           "inputs": [
             "Text"
           ]
-        }
+        },
+        "release_date": "2024-09-25",
+        "release_date_source_url": "https://models.dev/?search=meta-llama/llama-3.2-3b-instruct"
       },
       {
         "id": "qwen3",
@@ -27535,7 +27619,9 @@
           "inputs": [
             "Text"
           ]
-        }
+        },
+        "release_date": "2025-04-29",
+        "release_date_source_url": "https://qwenlm.github.io/blog/qwen3/"
       },
       {
         "id": "nomic-embed-text",
@@ -27574,7 +27660,9 @@
             "Text",
             "Image"
           ]
-        }
+        },
+        "release_date": "2025-03-12",
+        "release_date_source_url": "https://models.dev/?search=google/gemma-3-4b-it"
       },
       {
         "id": "qwen2.5",
@@ -27593,7 +27681,9 @@
           "inputs": [
             "Text"
           ]
-        }
+        },
+        "release_date": "2024-09-19",
+        "release_date_source_url": "https://qwenlm.github.io/blog/qwen2.5-llm/"
       },
       {
         "id": "gpt-oss",
@@ -27649,7 +27739,9 @@
           "inputs": [
             "Text"
           ]
-        }
+        },
+        "release_date": "2025-07-23",
+        "release_date_source_url": "https://models.dev/?search=qwen/qwen3-coder"
       },
       {
         "id": "qwen2.5-coder",
@@ -27668,7 +27760,9 @@
           "inputs": [
             "Text"
           ]
-        }
+        },
+        "release_date": "2024-11-12",
+        "release_date_source_url": "https://qwenlm.github.io/blog/qwen2.5-coder-family/"
       },
       {
         "id": "qwen3-vl",
@@ -27690,7 +27784,9 @@
             "Text",
             "Image"
           ]
-        }
+        },
+        "release_date": "2025-10-06",
+        "release_date_source_url": "https://models.dev/?search=qwen/qwen3-vl-30b-a3b-instruct"
       },
       {
         "id": "llama3",
@@ -27707,7 +27803,9 @@
           "inputs": [
             "Text"
           ]
-        }
+        },
+        "release_date": "2024-04-18",
+        "release_date_source_url": "https://ai.meta.com/blog/meta-llama-3/"
       },
       {
         "id": "mistral",
@@ -27726,7 +27824,9 @@
           "inputs": [
             "Text"
           ]
-        }
+        },
+        "release_date": "2023-09-27",
+        "release_date_source_url": "https://mistral.ai/news/announcing-mistral-7b/"
       },
       {
         "id": "phi3",
@@ -27743,7 +27843,9 @@
           "inputs": [
             "Text"
           ]
-        }
+        },
+        "release_date": "2024-04-23",
+        "release_date_source_url": "https://azure.microsoft.com/en-us/blog/introducing-phi-3-redefining-whats-possible-with-slms/"
       },
       {
         "id": "qwen3-embedding",
@@ -27986,7 +28088,9 @@
           "inputs": [
             "Text"
           ]
-        }
+        },
+        "release_date": "2024-12-06",
+        "release_date_source_url": "https://models.dev/?search=meta-llama/llama-3.3-70b-instruct"
       },
       {
         "id": "qwen2",
@@ -28005,7 +28109,9 @@
           "inputs": [
             "Text"
           ]
-        }
+        },
+        "release_date": "2024-06-07",
+        "release_date_source_url": "https://qwenlm.github.io/blog/qwen2/"
       },
       {
         "id": "mistral-nemo",
@@ -28024,7 +28130,9 @@
           "inputs": [
             "Text"
           ]
-        }
+        },
+        "release_date": "2024-07-18",
+        "release_date_source_url": "https://mistral.ai/news/mistral-nemo/"
       },
       {
         "id": "deepseek-v3",
@@ -28041,7 +28149,9 @@
           "inputs": [
             "Text"
           ]
-        }
+        },
+        "release_date": "2024-12-26",
+        "release_date_source_url": "https://api-docs.deepseek.com/news/news1226/"
       },
       {
         "id": "mistral-small3.2",
@@ -28062,7 +28172,9 @@
             "Text",
             "Image"
           ]
-        }
+        },
+        "release_date": "2025-06-20",
+        "release_date_source_url": "https://models.dev/?search=mistralai/mistral-small-3.2-24b-instruct"
       },
       {
         "id": "olmo2",
@@ -28188,7 +28300,9 @@
           "inputs": [
             "Text"
           ]
-        }
+        },
+        "release_date": "2023-07-18",
+        "release_date_source_url": "https://ai.meta.com/blog/llama-2/"
       },
       {
         "id": "granite3.1-moe",
@@ -28262,7 +28376,9 @@
           "inputs": [
             "Text"
           ]
-        }
+        },
+        "release_date": "2025-01-30",
+        "release_date_source_url": "https://models.dev/?search=mistralai/mistral-small-24b-instruct-2501"
       },
       {
         "id": "deepseek-coder",
@@ -28298,7 +28414,9 @@
           "inputs": [
             "Text"
           ]
-        }
+        },
+        "release_date": "2026-02-03",
+        "release_date_source_url": "https://models.dev/?search=qwen/qwen3-coder-next"
       },
       {
         "id": "llama4",
@@ -28319,7 +28437,9 @@
             "Text",
             "Image"
           ]
-        }
+        },
+        "release_date": "2025-04-05",
+        "release_date_source_url": "https://models.dev/?search=meta-llama/llama-4-scout"
       },
       {
         "id": "deepseek-coder-v2",
@@ -28707,7 +28827,9 @@
           "inputs": [
             "Text"
           ]
-        }
+        },
+        "release_date": "2025-08-21",
+        "release_date_source_url": "https://models.dev/?search=deepseek/deepseek-chat-v3.1"
       },
       {
         "id": "llama2-uncensored",
@@ -28854,7 +28976,9 @@
           "inputs": [
             "Text"
           ]
-        }
+        },
+        "release_date": "2025-09-11",
+        "release_date_source_url": "https://github.com/QwenLM/Qwen3.8"
       },
       {
         "id": "openhermes",
@@ -30718,7 +30842,9 @@
           "inputs": [
             "Text"
           ]
-        }
+        },
+        "release_date": "2024-09-05",
+        "release_date_source_url": "https://api-docs.deepseek.com/news/news0905/"
       },
       {
         "id": "dbrx",

@@ -328,6 +328,12 @@ def main():
             return
     elif args.ollama:
         listings = ollama_local()
+        previous = {model["id"]: model for model in catalog.get("ollama_local", {}).get("models", [])}
+        for model in listings["models"]:
+            reviewed = previous.get(model["id"], {})
+            for field in ("release_date", "release_date_source_url"):
+                if field in reviewed:
+                    model[field] = reviewed[field]
         if catalog.get("ollama_local") == listings:
             return
         catalog["ollama_local"] = listings
