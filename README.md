@@ -9,9 +9,11 @@ A native macOS personal assistant with persistent conversations and a choice of 
 
 
 In **Settings → Harness**, chat context uses the selected model's limits by
-default. For local chat, Automatic leaves at least 4 GiB or a quarter of Metal’s
-recommended working set, whichever is larger, when sizing the context window
-up to the model's limit. Inkling 2 Mini starts at up to 16,384 tokens in Automatic
+default. For local chat, Automatic sizes the window at startup using both Metal’s
+allocation budget and estimated available system memory. It reserves at least
+4 GiB or a quarter of Metal’s recommended working set, whichever is larger,
+and keeps at least 1 GiB of estimated system memory available.
+Inkling 2 Mini starts at up to 16,384 tokens in Automatic
 mode. Fritz continues local chat through warning-level memory pressure and
 swap growth. It stops local chat if macOS reports critical pressure. In **Local Models**, open
 **Set Up Model** and enable **8-bit Chat KV Cache** for that model to use an 8-bit
