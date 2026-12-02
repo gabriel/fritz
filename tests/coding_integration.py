@@ -76,7 +76,7 @@ def main():
         def request(kind="openai-compatible", model="coding-test", **overrides):
             return {"connectionId": connection_id, "model": model, "messages": [{"role": "user", "content": "Change before to after in hello.txt and verify it."}], "projectPath": str(project), **overrides}
         def config(kind="openai-compatible", model="coding-test", **overrides):
-            return {"request": request(kind, model, **overrides), "connection": {"id": connection_id, "name": "Mock", "provider": kind, "baseUrl": url if kind == "ollama" else url + "/v1", "modelId": model}, "apiKey": None}
+            return {"request": request(kind, model, **overrides), "connection": {"id": connection_id, "name": "Mock", "provider": kind, "baseUrl": url if kind == "ollama" else url + "/v1", "modelId": model}, "apiKey": None, "projectAccess": "commands"}
         def run(config):
             p = Process(["fritz-harness", "chat"], env)
             p.send(config)
@@ -145,11 +145,48 @@ def main():
         saved = subprocess.run([str(BIN / "fritz"), "add-provider", "--name", "Test", "--provider", "openai-compatible", "--base-url", config()["connection"]["baseUrl"], "--model", "coding-test", "--default"], capture_output=True, text=True, env=env, check=True)
         connection_id = json.loads(saved.stdout)["defaultConnectionId"]
         (project / "hello.txt").write_text("before\n")
-        cli = subprocess.run([str(BIN / "fritz"), "chat", "Fix hello.txt", "--project", str(project)], capture_output=True, text=True, env=env, timeout=15)
+        cli = subprocess.run([str(BIN / "fritz"), "chat", "Fix hello.txt", "--project", str(project), "--project-access", "commands"], capture_output=True, text=True, env=env, timeout=15)
         assert cli.returncode == 0 and "verified" in cli.stdout, cli.stderr
+        service = Process(["fritz", "--agent"], env)
+        # Exercise current request permissions through the agent and its child.
+        # The provider deliberately requests the same tools even when omitted.
+        reads = {"list_files", "read_file"}
+        writes = reads | {"create_file", "edit_file"}
+        sentinel = project / "command-ran"
+        for access, advertised, successful in [
+            (None, reads, ["read_file"]),
+            ("readWrite", writes, ["read_file", "edit_file"]),
+            ("disabled", set(), []),
+            ("commands", writes | {"run_command"}, ["read_file", "edit_file", "run_command"]),
+        ]:
+            (project / "hello.txt").write_text("before\n")
+            params = request(model="project-access")
+            if access is not None:
+                params["projectAccess"] = access
+            first_request = len(CodingProvider.requests)
+            service.send({"id": "permissions", "method": "chat", "params": params})
+            completed = []
+            while True:
+                event = service.receive()
+                assert event["id"] == "permissions", event
+                if event["type"] == "tool_end":
+                    completed.append((event["name"], event["success"]))
+                    if not event["success"]:
+                        assert "Project access does not allow" in event["details"], event
+                if event["type"] in ("result", "error", "cancelled"):
+                    assert event["type"] == "result", (access, event)
+                    break
+            assert completed == [
+                (name, name in successful) for name in ("read_file", "edit_file", "run_command")
+            ], (access, completed)
+            wire = CodingProvider.requests[first_request]
+            assert {tool["function"]["name"] for tool in wire.get("tools", [])} == advertised, access
+            assert ("Preserve unrelated files." in json.dumps(wire)) == (access != "disabled")
+            assert (project / "hello.txt").read_text() == ("after\n" if "edit_file" in successful else "before\n")
+            assert sentinel.exists() == ("run_command" in successful)
+        print("PASS: project access controls advertisement, dispatch, and folder guidance")
         # Exercise the bidirectional service/harness wire with an app-side tab.
         # A mismatched reply cannot complete the pending invocation.
-        service = Process(["fritz", "--agent"], env)
         tab = {"id": str(uuid.uuid4()), "title": "Live Tool Fixture", "url": url + "/browser-fixture"}
         service.send({"id": "browser", "method": "chat", "params": request(model="live-browser", browserTabs=[tab])})
         host_actions = []
@@ -327,7 +364,7 @@ def main():
         print("PASS: Calendar read is per-message, with a source link and redacted tool activity")
         for termination in ("cancel", "eof", "sigterm"):
             service = Process(["fritz", "--agent"], env)
-            service.send({"id": "run", "method": "chat", "params": request(model="cancel-command")})
+            service.send({"id": "run", "method": "chat", "params": request(model="cancel-command", projectAccess="commands")})
             shell = wait_file(project / "running.pid")
             descendant = wait_file(project / "descendant.pid")
             if termination == "cancel":

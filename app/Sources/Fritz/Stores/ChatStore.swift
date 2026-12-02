@@ -403,7 +403,6 @@ private struct CompactionReceipt: Decodable {
                     if let openUIInstructions, !openUIInstructions.isEmpty {
                         params["openUIInstructions"] = openUIInstructions
                     }
-                    if let projectPath { params["projectPath"] = projectPath }
                     if let browserScope, !browserScope.tabs.isEmpty { params["browserTabs"] = browserScope.descriptors }
                     if recallPastChats { params["recallPastChats"] = true }
                     if calendarScope != nil { params["includeCalendar"] = true }
@@ -421,6 +420,10 @@ private struct CompactionReceipt: Decodable {
                     if let integrationScope, !integrationScope.tools.isEmpty {
                         params["desktopTools"] = integrationScope.tools.map(\.rawValue).sorted()
                         params["desktopChannels"] = integrationScope.destinations.keys.map(\.rawValue).sorted()
+                    }
+                    if let projectPath {
+                        params["projectPath"] = projectPath
+                        params["projectAccess"] = (appSettings?.projectAccess ?? .readOnly).rawValue
                     }
                     var usedCalendar = false
                     for try await data in agent.stream(method: "chat", params: params, id: turn.uuidString) {

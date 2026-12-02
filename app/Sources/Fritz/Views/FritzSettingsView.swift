@@ -104,7 +104,7 @@ struct FritzSettingsView: View {
                     case .integrations:
                         PersonalIntegrationsSettingsView(integrations: state.integrations)
                     case .tools:
-                        FritzToolsSettingsView(agent: state.agent)
+                        FritzToolsSettingsView(agent: state.agent, settings: state.settings)
                     case .service:
                         FritzServiceSettingsView(agent: state.agent, localModels: state.localModels)
                     case .archivedChats:
@@ -622,34 +622,59 @@ private struct FritzToolsSettingsView: View {
     }
 
     let agent: AgentClient
+    let settings: AppSettings
     @State private var catalog: Catalog?
-    @State private var error: String?
+    @State private var catalogError: String?
+    @State private var saveError: String?
 
     var body: some View {
-        Group {
-            if let catalog {
-                Form {
-                    toolSection("Decision", tools: catalog.decision, availability: "Available to tool-capable chat models when a decision model is installed or configured.")
-                    toolSection("Integrations", tools: catalog.integrations, availability: "Available in desktop chats when the corresponding app or channel is connected in Settings.")
-                    toolSection("Project", tools: catalog.project, availability: "Available in chats with an attached project folder.")
-                    toolSection("Browser", tools: catalog.browser, availability: "Available when the sent message references an open tab with @.")
+        Form {
+            Section {
+                Picker("Project Access", selection: projectAccess) {
+                    ForEach(ProjectAccess.allCases, id: \.self) { access in
+                        Text(access.title).tag(access)
+                    }
                 }
-                .fritzSettingsFormStyle()
-            } else if let error {
+            } header: {
+                settingsTitle("Permissions")
+            } footer: {
+                Text(settings.projectAccess.detail)
+                Text("Applies to new requests in all desktop chats.")
+                if let saveError {
+                    Text(saveError).foregroundStyle(.red)
+                }
+            }
+            if let catalog {
+                toolSection("Decision", tools: catalog.decision, availability: "Available to tool-capable chat models when a decision model is installed or configured.")
+                toolSection("Integrations", tools: catalog.integrations, availability: "Available in desktop chats when the corresponding app or channel is connected in Settings.")
+                toolSection("Project", tools: catalog.project, availability: "Available according to Project Access in chats with an attached folder.")
+                toolSection("Browser", tools: catalog.browser, availability: "Available when the sent message references an open tab with @.")
+            } else if let catalogError {
                 ContentUnavailableView("Tools Unavailable", systemImage: "wrench.and.screwdriver",
-                                       description: Text(error))
+                                       description: Text(catalogError))
             } else {
                 ProgressView("Loading Tools")
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .fritzSettingsFormStyle()
         .task(id: agent.isRunning) {
             do {
                 catalog = try await agent.request("tools.list")
-                error = nil
+                catalogError = nil
             } catch is CancellationError {
             } catch {
-                self.error = error.localizedDescription
+                catalogError = error.localizedDescription
+            }
+        }
+    }
+
+    private var projectAccess: Binding<ProjectAccess> {
+        Binding(get: { settings.projectAccess }) { access in
+            do {
+                try settings.setProjectAccess(access)
+                saveError = nil
+            } catch {
+                saveError = error.localizedDescription
             }
         }
     }

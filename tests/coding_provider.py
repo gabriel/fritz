@@ -62,6 +62,14 @@ class CodingProvider(Provider):
         if "cancel-command" in model:
             if n == 0:
                 call = ("run_command", {"command": "echo $$ > running.pid; sleep 30 & echo $! > descendant.pid; wait", "timeout_seconds": 120})
+        elif model == "project-access":
+            calls = [
+                ("read_file", {"path": "hello.txt"}),
+                ("edit_file", {"path": "hello.txt", "old_text": "before", "new_text": "after"}),
+                ("run_command", {"command": "touch command-ran"}),
+            ]
+            if n < len(calls):
+                call = calls[n]
         elif "live-browser" in model:
             assert kind == "compatible"
             advertised = {tool["function"]["name"] for tool in payload["tools"]}

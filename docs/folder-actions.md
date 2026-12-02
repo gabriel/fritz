@@ -11,10 +11,23 @@ flowchart LR
     Harness --> Tools[Attached folder]
 ```
 
+In **Settings → Tools → Project Access**, choose what Fritz can do in attached
+project folders. The setting applies to new requests in all desktop chats.
+
+| Project Access | Allowed actions |
+| --- | --- |
+| Off | No folder tools or automatic reading of the folder's `AGENTS.md` |
+| Read Only (default) | List directories and read files |
+| Read & Write | Also create and edit files |
+| Read, Write & Run Commands | Also run shell commands |
+
+For CLI requests, use `--project-access disabled|read-only|read-write|commands`
+with `--project`. The CLI defaults to read-only access.
+
 Folder actions accept relative paths and reject parent traversal, `.git`, and symlinks
 that resolve outside the selected folder. Changes require a unique `old_text` match and
 replace files atomically, preserving permissions; new-file creation never overwrites.
-The harness reads the folder's root `AGENTS.md` when present and instructs the model to
+With folder access enabled, the harness reads the folder's root `AGENTS.md` when present and instructs the model to
 check nested guidance before changes.
 
 **Local processes run with your macOS user permissions; the attached folder is a working

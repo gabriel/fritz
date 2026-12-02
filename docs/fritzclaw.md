@@ -11,6 +11,11 @@ Cargo workspace builds them from source alongside Fritz.
   place. For past-chat recall, Fritz supplies a temporary SQLite index with
   only the passages that the current chat may search.
 
+Fritz adapts [ZeroClaw's autonomy levels](https://docs.zeroclaw.com/stable/en/security/autonomy.html)
+to its attached-folder tools. The host selects the tools allowed for each turn,
+and FritzClaw validates each batch against that set before dispatch.
+See [folder access and limits](folder-actions.md) for setup.
+
 The following ZeroClaw 0.9.0 sources at commit
 [`6c78ba5`](https://github.com/zeroclaw-labs/zeroclaw/tree/6c78ba59bce6a3d5079cf0c0310488770e264ad4)
 were adapted under the MIT license.

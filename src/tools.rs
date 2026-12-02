@@ -1,5 +1,5 @@
 use anyhow::{Context, Result, bail};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -13,6 +13,28 @@ use tokio::io::{AsyncRead, AsyncReadExt};
 
 const FILE_LIMIT: usize = 512 * 1024;
 pub const OUTPUT_LIMIT: usize = 32 * 1024;
+
+/// Capabilities for a turn with an attached project.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, clap::ValueEnum)]
+#[serde(rename_all = "camelCase")]
+pub enum ProjectAccess {
+    Disabled,
+    #[default]
+    ReadOnly,
+    ReadWrite,
+    Commands,
+}
+
+impl ProjectAccess {
+    pub(crate) fn allows(self, tool: &str) -> Option<bool> {
+        Some(match tool {
+            "list_files" | "read_file" => !matches!(self, Self::Disabled),
+            "create_file" | "edit_file" => matches!(self, Self::ReadWrite | Self::Commands),
+            "run_command" => matches!(self, Self::Commands),
+            _ => return None,
+        })
+    }
+}
 
 pub fn bounded(text: &str, limit: usize) -> String {
     if text.len() <= limit {
@@ -32,7 +54,7 @@ pub fn definitions() -> Vec<Value> {
     [
         ("list_files", "List one project directory, sorted by name. Use path '.' to list the attached folder. Use offset to page through large directories. Symlinks are labeled; .git is excluded.", json!({"path":path,"offset":{"type":"integer","minimum":0}}), json!(["path"])),
         ("read_file", "Read a UTF-8 project file with display-only line numbers. The 'N: ' prefixes are not file content; omit them when editing. start_line is one-based; max_lines defaults to 200 (maximum 1000). Read files before editing; output and file size are bounded.", json!({"path":path,"start_line":number,"max_lines":number}), json!(["path"])),
-        ("create_file", "Create a new UTF-8 file without overwriting an existing file. The parent directory must exist; use run_command to create directories. Maximum 512 KiB.", json!({"path":path,"content":string}), json!(["path","content"])),
+        ("create_file", "Create a new UTF-8 file without overwriting an existing file. The parent directory must exist. Maximum 512 KiB.", json!({"path":path,"content":string}), json!(["path","content"])),
         ("edit_file", "Atomically replace exactly one occurrence of old_text in an existing UTF-8 file. Read first and include enough context for a unique match. Use literal file text without read_file's display-only line-number prefixes in old_text and new_text. An empty or ambiguous old_text fails without writing.", json!({"path":path,"old_text":string,"new_text":string}), json!(["path","old_text","new_text"])),
         ("run_command", "Run a noninteractive /bin/bash command in the project, with optional relative working directory. Commands run with the user's permissions, not in an OS sandbox. Use only for the user's task; do not access unrelated files or secrets. Timeout defaults to 30 seconds, maximum 120. Output is capped; background processes are terminated when the command finishes. No interactive stdin.", json!({"command":string,"working_directory":path,"timeout_seconds":{"type":"integer","minimum":1,"maximum":120}}), json!(["command"])),
     ].into_iter().map(|(name, description, properties, required)| json!({"name":name,"description":description,"parameters":{"type":"object","properties":properties,"required":required,"additionalProperties":false}})).collect()
@@ -62,12 +84,15 @@ pub struct Workspace {
 impl Workspace {
     /// Register Fritz's folder actions with Rig. Execution and filesystem policy
     /// stay here; Rig handles argument decoding and canonical tool outcomes.
-    pub fn register(self: Arc<Self>) -> fritz_harness::tools::ToolSet {
+    pub fn register(self: Arc<Self>, access: ProjectAccess) -> fritz_harness::tools::ToolSet {
         use fritz_harness::tools::{DynamicTool, ToolExecutionError, ToolOutput, ToolSet};
         let mut registry = ToolSet::default();
         for definition in definitions() {
             let workspace = self.clone();
             let name = definition["name"].as_str().unwrap().to_owned();
+            if access.allows(&name) != Some(true) {
+                continue;
+            }
             registry.add_dynamic_tool(DynamicTool::new(
                 fritz_harness::message::ToolName::new(&name)
                     .expect("Fritz tool names are nonempty"),
@@ -190,7 +215,7 @@ impl Workspace {
                     let kind = entry.file_type()?;
                     entries.push(json!({"name":name,"kind":if kind.is_symlink() {"symlink"} else if kind.is_dir() {"directory"} else {"file"}}));
                     if entries.len() > 20_000 {
-                        bail!("Directory exceeds 20,000 entries; use a targeted command.");
+                        bail!("Directory exceeds 20,000 entries; choose a smaller directory.");
                     }
                 }
                 entries.sort_by(|a, b| a["name"].as_str().cmp(&b["name"].as_str()));
