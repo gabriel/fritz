@@ -334,6 +334,31 @@ impl StreamDecoder {
     }
 }
 
+fn local_ollama_client(read_timeout: Duration) -> Result<Client> {
+    Client::builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .connect_timeout(Duration::from_secs(5))
+        .read_timeout(read_timeout)
+        .build()
+        .context("Could not initialize the Ollama client.")
+}
+
+pub async fn ollama_model_installed(endpoint: reqwest::Url, model: &str) -> Result<bool> {
+    let response = local_ollama_client(Duration::from_secs(5))?
+        .post(endpoint)
+        .timeout(Duration::from_secs(5))
+        .json(&json!({"model": model}))
+        .send()
+        .await
+        .context("Could not connect to Ollama. Open Ollama on this Mac and try again.")?;
+    match response.status() {
+        reqwest::StatusCode::OK => Ok(true),
+        reqwest::StatusCode::NOT_FOUND => Ok(false),
+        status => bail!("Could not check the Ollama model (HTTP {status})."),
+    }
+}
+
 pub async fn pull_ollama_model(
     endpoint: reqwest::Url,
     model: &str,
@@ -341,12 +366,7 @@ pub async fn pull_ollama_model(
 ) -> Result<()> {
     // Model pulls can take far longer than a chat request. Limit inactivity
     // and keep the local download request off configured HTTP proxies.
-    let client = Client::builder()
-        .no_proxy()
-        .redirect(reqwest::redirect::Policy::none())
-        .connect_timeout(Duration::from_secs(5))
-        .read_timeout(Duration::from_secs(120))
-        .build()?;
+    let client = local_ollama_client(Duration::from_secs(120))?;
     let mut response = client
         .post(endpoint)
         .json(&json!({"model": model, "stream": true}))

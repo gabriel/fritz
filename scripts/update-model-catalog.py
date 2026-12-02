@@ -3,17 +3,24 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import datetime
+import hashlib
+import io
 from html import unescape
 import json
 from pathlib import Path
 import re
+import struct
 import subprocess
+import sys
 import urllib.request
 
 ROOT = Path(__file__).resolve().parent.parent
 CATALOG = Path("Sources/Fritz/ModelCatalog.json")
 PROVIDERS = {"openai": "openai", "anthropic": "anthropic", "gemini": "google", "openrouter": "openrouter"}
 OLLAMA_SITE = "https://ollama.com"
+OLLAMA_REGISTRY = "https://registry.ollama.ai/v2/library"
+GGUF_HEADER_LIMIT = 32 << 20
+GGUF_NUMERIC_TYPES = ("B", "b", "H", "h", "I", "i", "f", "?", None, None, "Q", "q", "d")
 OLLAMA_LOCAL = f"{OLLAMA_SITE}/search?c=local"
 OLLAMA_VARIANT_FIELDS = re.compile(r'<p\s+class="col-span-2 text-neutral-500">(.*?)</p>', re.S)
 OLLAMA_SIZE = re.compile(r"([0-9]+(?:\.[0-9]+)?)\s*([KMGT]B)")
@@ -148,6 +155,136 @@ def ollama_local():
     raise ValueError("Ollama local search exceeded 100 pages")
 
 
+def gguf_metadata(payload):
+    """Read only the scalar metadata required to admit an Ollama chat artifact."""
+    header = io.BytesIO(payload)
+
+    def number(fmt):
+        return struct.unpack("<" + fmt, header.read(struct.calcsize(fmt)))[0]
+
+    def string(keep):
+        length = number("Q")
+        if length > len(payload) - header.tell():
+            raise ValueError("incomplete GGUF string")
+        if keep:
+            return header.read(length).decode()
+        header.seek(length, io.SEEK_CUR)
+
+    if header.read(4) != b"GGUF" or number("I") not in (2, 3):
+        raise ValueError("unsupported GGUF header")
+    number("Q")  # tensor count
+    fields = {}
+    for _ in range(number("Q")):
+        key, field_type = string(True), number("I")
+        keep = key in {"general.architecture", "general.file_type", "tokenizer.chat_template"} or key.endswith(
+            (".context_length", ".attention.causal")
+        )
+        if field_type == 8:
+            value = string(keep)
+        elif field_type == 9:
+            element, count = number("I"), number("Q")
+            if element == 8:
+                for _ in range(count):
+                    string(False)
+            else:
+                header.seek(count * struct.calcsize(GGUF_NUMERIC_TYPES[element]), io.SEEK_CUR)
+            value = None
+        else:
+            value = number(GGUF_NUMERIC_TYPES[field_type])
+        if header.tell() > len(payload):
+            raise ValueError("incomplete GGUF header")
+        if keep:
+            fields[key] = value
+    return fields
+
+
+def ollama_native_artifact(listing):
+    tag = listing["reference_variant"]["tag"]
+    repository = f'{OLLAMA_REGISTRY}/{listing["id"]}'
+    with urllib.request.urlopen(f"{repository}/manifests/{tag}", timeout=30) as response:
+        raw = response.read(1 << 20)
+    layers = json.loads(raw)["layers"]
+    weights = [layer for layer in layers if layer["mediaType"] == "application/vnd.ollama.image.model"]
+    if len(weights) != 1 or any(
+        layer["mediaType"] in {"application/vnd.ollama.image.projector", "application/vnd.ollama.image.adapter"}
+        for layer in layers
+    ):
+        return None
+    layer = weights[0]
+    digest = layer["digest"]
+    if not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
+        raise ValueError(f"Invalid Ollama blob digest for {listing['id']}:{tag}")
+    request = urllib.request.Request(f"{repository}/blobs/{digest}", headers={"Range": f"bytes=0-{GGUF_HEADER_LIMIT-1}"})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        payload = response.read(GGUF_HEADER_LIMIT)
+    try:
+        fields = gguf_metadata(payload)
+    except (ValueError, struct.error, IndexError, TypeError) as error:
+        print(f'{listing["id"]}:{tag}: {error}', file=sys.stderr)
+        return None
+    return hashlib.sha256(raw).hexdigest(), layer, fields
+
+
+def native_pin(listing, artifact, architectures, quantizations):
+    if artifact is None:
+        return None
+    revision, layer, fields = artifact
+    architecture = fields.get("general.architecture")
+    context = fields.get(f"{architecture}.context_length")
+    quantization = quantizations.get(fields.get("general.file_type"))
+    # Fritz's chat harness needs a causal decoder and a built-in Jinja template.
+    if (architecture not in architectures or fields.get(f"{architecture}.attention.causal") is False
+            or not fields.get("tokenizer.chat_template") or not isinstance(context, int)
+            or not 1 <= context <= 2**31 - 1 or quantization is None):
+        return None
+    name = listing["id"]
+    tag = listing["reference_variant"]["tag"]
+    source_url = f"{OLLAMA_SITE}/library/{name}:{tag}"
+    size = layer["size"]
+    # Preserve existing IDs and file paths when the reference tag changes weights.
+    sha256 = layer["digest"].removeprefix("sha256:")
+    model_id = f"ollama-{name}-{re.sub(r'[^a-z0-9._-]', '-', tag.lower())}-{sha256[:12]}"
+    gib = 1 << 30
+    return {
+        "id": model_id, "name": f'{listing["name"]} ({tag}, Ollama)' if tag != "latest" else f'{listing["name"]} (Ollama)',
+        "family": listing["family"], "category": "llm", "repository": f"library/{name}", "revision": revision,
+        "file": f"{model_id}.gguf", "size": size, "sha256": sha256,
+        "architecture": architecture, "quantization": quantization, "disable_thinking": False,
+        "memory_gb": max(8, (size + gib - 1) // gib + 4), "license_url": source_url,
+        "limit": {"context": context, "automatic_target": min(8192, context), "source_url": source_url},
+        "ollama_tag": tag,
+    }
+
+
+def native_engine_formats(llama_source):
+    formats = (llama_source / "include/llama.h").read_text()
+    architectures = set(re.findall(r'{ LLM_ARCH_\w+,\s+"([^"]+)"', (llama_source / "src/llama-arch.cpp").read_text()))
+    quantizations = {int(number): name for name, number in
+                     re.findall(r"^\s*LLAMA_FTYPE_(?:MOSTLY_|ALL_)(\w+)\s*=\s*(\d+)", formats, re.M)}
+    return architectures, quantizations
+
+
+def ollama_chat_listings(listings):
+    return [listing for listing in listings if not {"decision", "embedding", "audio"} & set(listing["capabilities"])
+            and listing["id"] not in ("phonon", "glm-ocr", "deepseek-ocr")]
+
+
+def add_native_ollama_pins(catalog, llama_source):
+    architectures, quantizations = native_engine_formats(llama_source)
+    listings = ollama_chat_listings(catalog["ollama_local"]["models"])
+    pins = catalog["local_chat"]["models"]
+    digests = {pin["sha256"] for pin in pins}
+    before = len(pins)
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        for listing, artifact in zip(listings, pool.map(ollama_native_artifact, listings), strict=True):
+            pin = native_pin(listing, artifact, architectures, quantizations)
+            if pin is not None and pin["sha256"] not in digests:
+                pins.append(pin)
+                digests.add(pin["sha256"])
+    print(f"Added {len(pins) - before} compatible Ollama chat artifacts")
+    return len(pins) != before
+
+
 def import_info(upstream):
     providers = {}
     for rel_id, upstream_id in PROVIDERS.items():
@@ -178,13 +315,18 @@ def main():
     mode.add_argument("--check-version", metavar="BASE", help="Check that changes since a Git revision increase catalog_version")
     mode.add_argument("--input", type=Path, help="Import an already downloaded models.dev API response")
     mode.add_argument("--ollama", action="store_true", help="Refresh Ollama's local library listings")
+    mode.add_argument("--ollama-native", type=Path, metavar="LLAMA_SOURCE",
+                      help="Pin compatible chat GGUFs for the Ollama local library's reference variants")
     args = parser.parse_args()
     if args.check_version:
         check_version(args.check_version)
         return
     catalog_path = ROOT / CATALOG
     catalog = json.loads(catalog_path.read_text())
-    if args.ollama:
+    if args.ollama_native:
+        if not add_native_ollama_pins(catalog, args.ollama_native):
+            return
+    elif args.ollama:
         listings = ollama_local()
         if catalog.get("ollama_local") == listings:
             return

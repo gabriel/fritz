@@ -44,6 +44,17 @@ unsafe extern "C" {
         cancel: extern "C" fn(*mut c_void) -> bool,
         data: *mut c_void,
     ) -> *mut c_char;
+    fn fl_pplx_metadata(path: *const c_char) -> *mut c_char;
+    fn fl_decision_readouts(
+        model: *mut c_void,
+        ids: *const u32,
+        n: usize,
+        marker: u32,
+        labels: *const u32,
+        count: usize,
+        cancel: extern "C" fn(*mut c_void) -> bool,
+        data: *mut c_void,
+    ) -> *mut c_char;
     fn fl_chat(
         model: *mut c_void,
         request: *const c_char,
@@ -113,6 +124,16 @@ pub(crate) async fn gguf_metadata(path: &Path) -> Result<(String, u32)> {
             .context("Missing GGUF architecture")?;
         let context = value["context"].as_u64().context("Missing GGUF context")?;
         Ok((architecture.to_owned(), u32::try_from(context)?))
+    })
+    .await
+}
+
+pub(crate) async fn pplx_metadata(path: &Path) -> Result<Value> {
+    let model_file = crate::model_storage::use_file(path)?;
+    let path = CString::new(path.as_os_str().as_encoded_bytes())?;
+    worker(move |_| {
+        let _model_file = model_file;
+        response(unsafe { fl_pplx_metadata(path.as_ptr()) })
     })
     .await
 }
@@ -260,6 +281,35 @@ impl Model {
         })
         .await
     }
+    pub(crate) async fn decision_readouts(
+        self: &Arc<Self>,
+        tokens: Vec<u32>,
+        marker: u32,
+        labels: Vec<u32>,
+    ) -> Result<Vec<Vec<f32>>> {
+        let model = self.clone();
+        worker(move |flag| {
+            let handle = model
+                .inner
+                .lock()
+                .map_err(|_| anyhow::anyhow!("Local model lock failed"))?;
+            let result = response(unsafe {
+                fl_decision_readouts(
+                    handle.0.as_ptr(),
+                    tokens.as_ptr(),
+                    tokens.len(),
+                    marker,
+                    labels.as_ptr(),
+                    labels.len(),
+                    cancelled,
+                    flag_pointer(flag),
+                )
+            })?;
+            Ok(serde_json::from_value(result["logits"].clone())?)
+        })
+        .await
+    }
+
     pub(crate) async fn chat(
         self: &Arc<Self>,
         request: Value,

@@ -9,7 +9,7 @@ Model** from the **+** or **File** menu, to download a Fritz model from a select
 list with Name, Type, Size / Status, and Hardware Requirements columns. Use the type
 (LLM or Decision) and model-family capsules to combine filters; click a selected capsule
 to remove it, or All to reset. The downloadable catalog contains LLMs and experimental
-Laya, Kev and Bosun decision models; Jev remains a remote Decision Model. In New Models
+Laya, Kev, Bosun, and PPLX Decider Flash decision models; Jev remains a remote Decision Model. In New Models
 or Edit Models, selecting an uninstalled Fritz or Ollaya model shows **Download**, which
 installs that model directly with progress and cancellation. Installed models have no
 Download button. Where Download appears, **Download to** shows its folder; **Choose…**
@@ -48,14 +48,26 @@ from Ollama. For example, Ollama lists Vision for
 Inkling 2 Mini, and Fritz uses its GGUF weights for local text chat.
 Ollama Library rows show a local tag's download size and supported context.
 Fritz uses `:latest` when it has a local download and otherwise uses the first
-downloadable tag listed by Ollama. The RAM column estimates the model weights
-from that tag's download size. Additional memory depends on Ollama's runtime and
-context settings. Ollama manages its own KV cache.
-Double-click an **Ollama Library** listing to see the model details and the
-**Open on Ollama** action.
-Use **Set Up Model** on a Fritz variant to download it to Model Storage.
+downloadable tag listed by Ollama. **Est. RAM / Needed** shows estimated
+weight memory and the recommended system RAM when available. Runtime memory
+also depends on context, cache settings, and compute buffers.
+Double-click an **Ollama Library** listing to check whether the displayed variant
+is installed in Ollama and to download it if needed. Use **Set Up Model** on a
+Fritz variant to download it to Model Storage for native text inference.
 
 Run `python3 scripts/update-model-catalog.py --ollama` to refresh the listings.
+To add native Ollama chat pins, run the following in the repository:
+
+```sh
+mise exec -- sh -c 'python3 scripts/update-model-catalog.py --ollama-native "$FRITZ_LLAMA_SOURCE"'
+```
+
+The importer scans each listing's reference variant. It pins unique, causal
+single-file GGUFs with embedded chat templates, a recognized architecture and
+quantization, and no external projector or adapter. Other variants remain
+available through the Ollama service. Existing pins stay available by their
+original ID and checksum. Check the resulting diff and smoke-test representative
+downloads on the bundled runtime.
 
 Click the **Score** column in Local Models or Download Local Model to sort by the
 [Artificial Analysis Intelligence Index v5.0.1](https://artificialanalysis.ai/methodology/intelligence-benchmarking).

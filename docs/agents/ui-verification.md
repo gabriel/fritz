@@ -13,7 +13,7 @@ the following surfaces, include these behaviors:
 - **Window and toolbar:** traffic lights, drag regions, resize/minimum width,
   persistent sidebar without a toggle, + menu, New Project default folder creation,
   custom folder selection/cancel, and Settings
-  opening with Command-comma. The toolbar CPU and network buttons open Local Models and Remote Models directly, without a dropdown.
+  opening with Command-comma. The toolbar CPU and cloud buttons open Local Models and Remote Models directly, without a dropdown.
   Enter and exit fullscreen in light and dark appearance; the toolbar background
   should match the workspace surround in both modes. Preserve the sidebar's rounded
   outline through the titlebar around the traffic lights; it must not stop below
@@ -137,7 +137,9 @@ the following surfaces, include these behaviors:
   edge of the detail surface and clear its rounded corners at both ends.
   In Decision, verify Automatic, setup guidance when empty, local and remote
   choices, persistence after relaunch, and
-  feedback when a selected model is removed. In Local Models, start an installed
+  feedback when a selected model is removed. Open both catalogs and check the
+  Decision Models filter on first open and when each window is already open.
+  In Local Models, start an installed
   decision model while a local chat model is running. Verify both statuses, reject
   a second decision start, and verify that Stop and Quit release the decision worker.
 - **Model windows and picker:** New Local Model/New Remote Model commands and
@@ -160,12 +162,13 @@ the following surfaces, include these behaviors:
   families by default. Check the toolbar’s Expand All and Collapse All actions
   with mixed disclosure states, filtered results, and a selected model row.
   Folder rows have no model actions and show only the family name.
-  At the Local Models window's minimum width, verify all four columns fit
-  without horizontal scrolling. Check that Model shows the model name and type
-  and Download / RAM pairs the rounded file size (such as `16G`) with the
-  catalog memory recommendation in GB or a dash when unavailable.
+  At the Local Models window's minimum width, verify the model columns fit
+  without horizontal scrolling. Check that Model shows the name and type,
+  Download shows the rounded file size, and Est. RAM / Needed shows estimated
+  weight memory and the recommended system RAM or a dash when unavailable.
   Double-click an Ollama Library row to verify its description and capability
-  list are available in Model Details.
+  list are available in Model Details. Check that Install in Ollama appears for
+  a missing variant, and that an installed variant shows its status on reopen.
   Switch Local Models between All Sources, Fritz, and Ollama Library. Verify
   that source changes clear inapplicable filters and that Ollama Capability
   narrows the library. In Remote Models, toggle Show Ollama and check both

@@ -2,7 +2,7 @@
 
 Fritz treats a decision model as a source of typed judgments, separate from the conversational model that writes replies. A caller supplies one JSON `state` value and one or more named questions. Each question is a `choice`, `score`, or `noul`; the response returns a matching typed answer, probabilities, and the resolved model ID. A decision answer is data for Fritz's policy code, not an instruction to execute an action.
 
-The `fritz-decision-harness evaluate` process uses one request per process, a bounded NDJSON input line, one terminal result or error, and cancellation when its supervising stdin closes. An explicitly invoked `resident` mode reuses a local ONNX engine for serial typed requests. Neither mode has a listener or reads Keychain; remote credentials belong only to the one-shot private input. The host must decide what state to share with a remote model.
+The `fritz-decision-harness evaluate` process uses one request per process, a bounded NDJSON input line, one terminal result or error, and cancellation when its supervising stdin closes. An explicitly invoked `resident` mode reuses a local decision engine for serial typed requests. Neither mode has a listener or reads Keychain; remote credentials belong only to the one-shot private input. The host must decide what state to share with a remote model.
 
 ## Backends
 
@@ -45,6 +45,13 @@ estimate, not 24 GB pairing qualification. The adapter stays experimental until
 its separately frozen compiler, official CPU reference and native probability
 checks pass; workflow quality is a further evaluation. It retains the same owned
 child cancellation and request deadline. Models remain cold per request.
+
+PPLX Decider Flash v1.2 uses Perplexity's pinned Q8_0 GGUF and protocol v3.
+The Metal worker evaluates the text-only prompt in a single noncausal batch and
+reads each question at its own marker. It applies the model's calibrated
+temperature over the eligible option logits. The context is capped at 4,096
+rendered tokens and the response uses zero generated tokens. The catalog pins
+the model artifact and license. See the [publisher's model card](https://huggingface.co/perplexity-ai/pplx-decider-flash-gguf-v1.2).
 
 The first local release is an explicitly invoked backend. See
 [local decision evaluation](agents/local-decision-evaluation.md) for the measured
@@ -89,10 +96,10 @@ The decision input has `request` (`state`, `model`, `questions`), `backend` (`{"
 ## App-managed local worker
 
 The agent uses `fritz-decision-harness resident --managed` for the model explicitly
-started in Local Models. This mode loads the selected ONNX or Bosun engine before
+started in Local Models. This mode loads the selected local engine before
 sending `opened`, keeps the weights across serial requests, and closes on Stop,
 failure, or EOF. Each evaluation has its own bounded deadline. The standalone
-resident protocol below keeps lazy loading and the existing session limits.
+resident protocol uses the same message shapes with idle and request limits.
 
 ## Explicit resident local worker
 
@@ -105,9 +112,9 @@ private stdin/stdout pair. Send protocol version 1 messages one at a time:
 
 Wait for `opened` before evaluating. It reports the opening ID as `sessionId`,
 `generation: 0`, the resolved `model`, canonical `modelDirectory`, and
-`loaded: false`. Opening checks installed file presence and fixes the model and
-store. The first evaluation loads the engine and calibration; opening alone
-does not prove artifact integrity or successful inference.
+a `loaded` flag. Opening checks installed file presence and fixes the model and
+store. PPLX Decider Flash initializes before `opened`; Laya and Kev initialize
+on the first evaluation.
 
 ```json
 {"version":1,"type":"evaluate","id":"decision-1","generation":1,"request":{"model":"kev-4b","state":{"message":"Remind me tomorrow to call Sam"},"questions":{"reminder":{"type":"noul","instructions":"Is the user asking to create a reminder?"}}}}
