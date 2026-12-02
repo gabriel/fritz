@@ -13,7 +13,7 @@ default. For local chat, Automatic leaves at least 4 GiB or a quarter of Metalâ€
 recommended working set, whichever is larger, when sizing the context window
 up to the model's limit. Inkling 2 Mini starts at up to 16,384 tokens in Automatic
 mode. Fritz continues local chat through warning-level memory pressure and
-stops on critical pressure or rapid swap growth. In **Local Models**, open
+swap growth. It stops local chat if macOS reports critical pressure. In **Local Models**, open
 **Set Up Model** and enable **8-bit Chat KV Cache** for that model to use an 8-bit
 attention cache on its next chat startup. The catalog's **Context** column shows the
 selected cache mode and highlights models where 8-bit can help on this Mac.

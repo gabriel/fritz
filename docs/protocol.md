@@ -85,9 +85,9 @@ the selected window in `contextTokens`. Set `quantizeKVCache` on
 `chat.startLocal` to use an 8-bit key and value cache for that model session.
 The memory estimate and the allocated context use the same cache format. The app agent and CLI
 supervisor allow local chat to start at normal or warning-level macOS memory
-pressure. They sample pressure and swap every 500 ms during loading, inference,
-and idle time. Warning-level pressure alone lets the chat continue. Critical
-pressure or 128 MiB of swap growth stops the harness and reports a chat error.
+pressure. They sample pressure every 500 ms during loading, inference, and idle
+time. Warning-level pressure and swap growth let the chat continue. Critical
+pressure stops the harness and reports a chat error.
 The supervisor signals private stdin EOF first so the harness cancels active
 work. It terminates an unresponsive harness after three seconds. Remote
 budgeting uses the selected connection’s reported limits or catalog metadata.

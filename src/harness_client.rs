@@ -169,21 +169,17 @@ async fn chat_process(
     decisions: &DecisionSessions,
     emit: impl Fn(Value),
 ) -> Result<()> {
-    let initial = if input.input.connection.provider == config::ProviderKind::Fritz {
-        let sample = memory::Sample::read()?;
-        sample.ensure_start()?;
-        Some(sample)
-    } else {
-        None
-    };
-    supervise_harness(
-        executable,
-        input,
-        host,
-        decisions,
-        emit,
-        memory::Sample::watch(initial),
-    )
+    let is_local = input.input.connection.provider == config::ProviderKind::Fritz;
+    if is_local {
+        memory::Pressure::read()?.ensure_start()?;
+    }
+    supervise_harness(executable, input, host, decisions, emit, async {
+        if is_local {
+            memory::Pressure::watch().await
+        } else {
+            std::future::pending().await
+        }
+    })
     .await
 }
 
