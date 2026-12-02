@@ -42,7 +42,7 @@ import FritzUpdates
         XCTAssertEqual(chats.rows.map(\.id), [chat.threadID])
     }
 
-    func testInboxAnswerResumesTheOriginalTurnOnce() async throws {
+    func testInboxAnswerResumesOnlyAnActiveTurnOnce() async throws {
         let root = try directory()
         let script = #"""
         import json, sys
@@ -72,11 +72,15 @@ import FritzUpdates
         chat.onIdle = { completed.fulfill() }
         chat.draft = "Estimate my trip"
         chat.send()
-        let deadline = ContinuousClock.now + .seconds(3)
-        while workspace.inbox.requests.isEmpty && ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(10))
+        func nextQuestion() async throws -> InboxRequest {
+            let deadline = ContinuousClock.now + .seconds(3)
+            while ContinuousClock.now < deadline {
+                if let pending = workspace.inbox.requests.first(where: { $0.status == .pending }) { return pending }
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            return try XCTUnwrap(workspace.inbox.requests.first(where: { $0.status == .pending }))
         }
-        let question = try XCTUnwrap(workspace.inbox.requests.first)
+        let question = try await nextQuestion()
         XCTAssertEqual(question.projectID, project)
         XCTAssertEqual(question.entryID, chat.activeEntryID)
         workspace.showInbox()
@@ -86,6 +90,17 @@ import FritzUpdates
         XCTAssertEqual(chat.messages.last?.content, "Saturday")
         XCTAssertEqual(workspace.inbox.attentionCount, 0)
         XCTAssertEqual(workspace.inbox.requests.first?.outcome, "Saturday")
+
+        let disconnected = expectation(description: "Disconnected turn ended")
+        chat.onIdle = { disconnected.fulfill() }
+        chat.draft = "Estimate another trip"
+        chat.send()
+        let staleQuestion = try await nextQuestion()
+        agent.stop()
+        workspace.resolveInboxApproval(staleQuestion, approved: true, answer: "Friday")
+        await fulfillment(of: [disconnected], timeout: 3)
+        XCTAssertEqual(workspace.inbox.requests.first?.status, .interrupted)
+        XCTAssertEqual(workspace.inbox.attentionCount, 1)
     }
 
     func testAttachmentDraftAndSentSnapshotSurviveReopening() async throws {

@@ -142,9 +142,13 @@ public struct AgentEvent: Decodable, Sendable {
         }
     }
 
+    public func hasPendingRequest(_ id: String) -> Bool {
+        pending[id] != nil && process?.isRunning == true
+    }
+
     /// Replies to a call from a still-active chat on the same private pipe.
     public func replyToHostTool(requestID: String, callID: String, result: [String: Any]) throws {
-        guard pending[requestID] != nil, let input else { throw CancellationError() }
+        guard hasPendingRequest(requestID), let input else { throw CancellationError() }
         let payload = try JSONSerialization.data(withJSONObject: result)
         let reply = payload.count <= 65_536 ? result : ["error": "The browser tool result was too large."]
         var data = try JSONSerialization.data(withJSONObject: [

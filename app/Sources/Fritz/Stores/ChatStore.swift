@@ -574,7 +574,8 @@ private struct CompactionReceipt: Decodable {
     }
 
     private func requestInput(_ approval: IntegrationApproval, entryID: UUID) async -> String? {
-        guard !Task.isCancelled, !stopRequested, approvalContinuation == nil else { return nil }
+        guard !Task.isCancelled, !stopRequested, approvalContinuation == nil,
+              agent.hasPendingRequest(entryID.uuidString) else { return nil }
         if let inbox, !inbox.propose(approval, projectID: projectID, threadID: threadID, entryID: entryID) {
             error = inbox.error
             if approval.isQuestion { return nil }
@@ -594,7 +595,8 @@ private struct CompactionReceipt: Decodable {
         if approved, approval.isQuestion {
             guard let answer, !answer.isEmpty, answer.utf8.count <= 8_000 else { return }
         }
-        let interrupted = interrupted || stopRequested
+        let isTurnPending = requestID.map { agent.hasPendingRequest($0.uuidString) } ?? false
+        let interrupted = interrupted || stopRequested || !isTurnPending
         let shouldExecute = approved && !interrupted
         if let inbox, inbox.requests.contains(where: { $0.id == id }) {
             let status: InboxRequest.Status
