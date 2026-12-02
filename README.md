@@ -142,16 +142,20 @@ the access key in the iPhone provider.
    selects that model in the conversation; cancellation preserves the draft.
 3. Use **File → New Local Model** or **File → New Remote Model**, the toolbar's
    CPU (local) and network (remote) buttons, or the **Models** menu to open the
-   separate lists. Local Models contains models downloaded and run by Fritz.
-   Expand a family folder such as Qwen to see its models, or search by model or
-   family name to see matching models directly. Use **Expand All** or **Collapse All**
+   separate lists. Local Models shows Fritz-managed models and Ollama Library
+   listings in alphabetically sorted family folders. Expand a folder such as
+   Qwen to see its models, or search by model or family name to see matching
+   models directly. Use **Expand All** or **Collapse All**
    in the toolbar’s model family menu to act on all families shown. **Use Model**
    in a local setup sheet selects the model in the open conversation’s composer.
-   API services such as Ollama belong to Remote Models, including when hosted on this Mac.
+   Configure API services such as Ollama in Remote Models, including when hosted on this Mac.
    Remote Models shows providers with a comma-separated model summary, recent
    selections first. Use the filter menu in either window to show LLMs or
-   decision models. Local Models also filters by download status, benchmark score,
-   whether the model fits this Mac, and **Abliterated**. Choose **Clear** at the
+   decision models. In Local Models, choose **Source** to show all models, Fritz
+   models, or the Ollama Library. Filter Fritz models by download status,
+   **Runnable on This Mac**, or **Abliterated**, and browse Ollama listings by
+   capability. In Remote Models, use **Show Ollama** to control whether the
+   Ollama provider appears. Choose **Clear** at the
    top of the filter menu to reset active filters. The **Download / RAM** column
    pairs the approximate file size, such as `16G`, with the system memory
    recommended to run the model.

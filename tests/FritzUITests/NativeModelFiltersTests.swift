@@ -2,31 +2,16 @@ import XCTest
 import Fritz
 @testable import FritzUI
 
-final class LocalModelScoreTests: XCTestCase {
-    func testUnscoredModelsStayLastInBothSortDirections() {
-        struct Row {
-            let points: Int?
-        }
-        let models = [Row(points: nil), Row(points: 10), Row(points: 20)]
-        var comparator = LocalModelScoreComparator(points: \Row.points)
-        XCTAssertEqual(models.sorted(using: comparator).map(\.points), [20, 10, nil])
-        comparator.order = .forward
-        XCTAssertEqual(models.sorted(using: comparator).map(\.points), [10, 20, nil])
-    }
-
-    func testMinimumScoreAndRunnableFiltersComposeAtTheRecommendedRAM() throws {
+final class NativeModelFiltersTests: XCTestCase {
+    func testRunnableFilterIncludesModelsAtTheRecommendedRAM() throws {
         let catalog = NativeModelDescriptor.catalog
-        let model = try XCTUnwrap(catalog.first { $0.benchmarkScore != nil })
-        let score = try XCTUnwrap(model.benchmarkScore?.points)
-        let filter = NativeModelFilters(runnableOnly: true, score: .minimum(score))
+        let model = try XCTUnwrap(catalog.first { $0.memoryGB > 0 })
+        let filter = NativeModelFilters(runnableOnly: true)
 
         let matchingHardware = LocalModelHardware(memoryGB: model.memoryGB, appleSilicon: true)
         let belowRecommendedRAM = LocalModelHardware(memoryGB: model.memoryGB - 1, appleSilicon: true)
         XCTAssertTrue(filter.models(in: catalog, hardware: matchingHardware).contains(model))
         XCTAssertFalse(filter.models(in: catalog, hardware: belowRecommendedRAM).contains(model))
-        XCTAssertTrue(filter.models(in: catalog, hardware: matchingHardware).allSatisfy {
-            ($0.benchmarkScore?.points ?? Int.min) >= score
-        })
     }
 
     func testRunnableFilterKeepsCPUDecisionModelsOnMacsWithoutMetal() {

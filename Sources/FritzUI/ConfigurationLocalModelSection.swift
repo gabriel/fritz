@@ -5,12 +5,11 @@ struct NativeModelFilters: Equatable {
     var category: AIModelCategory?
     var family: String?
     var runnableOnly = false
-    var score: LocalModelScoreFilter = .all
 
     func models(in catalog: [NativeModelDescriptor], hardware: LocalModelHardware) -> [NativeModelDescriptor] {
         catalog.filter {
             (category == nil || $0.category == category) && (family == nil || $0.family == family)
-                && (!runnableOnly || hardware.canRun($0)) && score.includes($0.benchmarkScore?.points)
+                && (!runnableOnly || hardware.canRun($0))
         }
     }
 }
@@ -23,11 +22,8 @@ struct ConfigurationLocalModelSection: View {
     let catalog: [NativeModelDescriptor]
     let downloads: ModelDownloads
 
-    @State private var scoreOrder: [LocalModelScoreComparator<NativeModelDescriptor>] = []
-
     private var filteredModels: [NativeModelDescriptor] {
-        let models = filters.models(in: catalog, hardware: hardware)
-        return scoreOrder.isEmpty ? models : models.sorted(using: scoreOrder)
+        filters.models(in: catalog, hardware: hardware)
     }
 
     private var model: NativeModelDescriptor {
@@ -45,11 +41,11 @@ struct ConfigurationLocalModelSection: View {
         VStack(spacing: 0) {
             nativeFilters
             Divider()
-            Table(filteredModels, selection: selection, sortOrder: $scoreOrder) {
+            Table(filteredModels, selection: selection) {
                 TableColumn("Name") { model in
                     Text(model.name).lineLimit(1).help(model.name)
                 }
-                .width(min: 200, ideal: 250)
+                .width(min: 200, ideal: 310)
                 TableColumn("Type") { model in
                     Text(model.category == .llm ? "LLM" : "Decision")
                 }
@@ -72,10 +68,6 @@ struct ConfigurationLocalModelSection: View {
                         .foregroundStyle(hardware.memoryGB < model.memoryGB ? .orange : .secondary)
                 }
                 .width(min: 195, ideal: 220)
-                TableColumn("Score", sortUsing: LocalModelScoreComparator(points: \.benchmarkScore?.points)) { model in
-                    LocalModelScoreCell(score: model.benchmarkScore)
-                }
-                .width(66)
             }
             .accessibilityLabel("Downloadable models")
             .accessibilityIdentifier("native-model-list")
@@ -140,7 +132,6 @@ struct ConfigurationLocalModelSection: View {
                     Text(family).tag(Optional(family))
                 }
             }
-            LocalModelScorePicker(selection: $filters.score, catalog: catalog)
             Toggle("Runnable on This Mac", isOn: $filters.runnableOnly)
                 .help("Matches recommended RAM and Metal requirements")
         }

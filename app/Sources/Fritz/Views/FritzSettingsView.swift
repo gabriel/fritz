@@ -5,7 +5,6 @@ import SwiftUI
 
 enum FritzSettingsTab: String, CaseIterable, Identifiable {
     case general
-    case openUI
     case harness
     case decision
     case memory
@@ -16,6 +15,7 @@ enum FritzSettingsTab: String, CaseIterable, Identifiable {
     case tools
     case service
     case archivedChats
+    case openUI
 
     var id: String { rawValue }
 

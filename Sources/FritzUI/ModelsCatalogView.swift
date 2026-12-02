@@ -22,10 +22,11 @@ public struct ModelsCatalogView: View {
     let onUseModel: ((ChatModelOption) -> Void)?
     @State private var query = ""
     @State private var category: AIModelCategory?
+    @State private var localSource: LocalSource = .all
+    @State private var showsOllamaProvider = true
     @State private var downloadFilter: DownloadFilter = .all
     @State private var runnableOnly = false
     @State private var abliteratedOnly = false
-    @State private var scoreFilter: LocalModelScoreFilter = .all
     @State private var ollamaCapability: String?
     @State private var expandedLocalFamilies: Set<String> = []
     @State private var collapsedSearchFamilies: Set<String> = []
@@ -63,6 +64,12 @@ public struct ModelsCatalogView: View {
 
     private func presentSetup(for model: ChatModelOption) {
         setup = LocalModelSetup(model: model, onUseModel: onUseModel)
+    }
+
+    private enum LocalSource: String, CaseIterable {
+        case all = "All Sources"
+        case fritz = "Fritz"
+        case ollama = "Ollama Library"
     }
 
     private enum DownloadFilter: String, CaseIterable {
@@ -127,6 +134,7 @@ public struct ModelsCatalogView: View {
     }
 
     private var localRows: [LocalModelRow] {
+        guard localSource != .ollama else { return [] }
         let descriptors = Dictionary(uniqueKeysWithValues: store.nativeModelCatalog.map { ($0.id, $0) })
         let recents = store.recentIDs
         let sessions = runtime.sessions
@@ -141,8 +149,7 @@ public struct ModelsCatalogView: View {
         }
         return models.compactMap { model in
             let descriptor = descriptors[model.modelID]
-            guard scoreFilter.includes(descriptor?.benchmarkScore?.points),
-                  matchesOllamaCapability(descriptor?.ollamaListing),
+            guard matchesOllamaCapability(descriptor?.ollamaListing),
                   !runnableOnly || descriptor.map(hardware.canRun) == true,
                   !abliteratedOnly || descriptor?.isAbliterated == true else { return nil }
             // Read observable status while building the rows, before Table renders its cells.
@@ -158,7 +165,7 @@ public struct ModelsCatalogView: View {
     }
 
     private var ollamaRows: [LocalModelTableRow] {
-        guard downloadFilter == .all, scoreFilter == .all,
+        guard localSource != .fritz, downloadFilter == .all,
               !runnableOnly, !abliteratedOnly else { return [] }
         return NativeModelDescriptor.ollamaCatalog.compactMap { listing in
             guard category == nil || listing.kind.category == category,
@@ -180,11 +187,10 @@ public struct ModelsCatalogView: View {
 
     private func localTableRows(_ rows: [LocalModelTableRow]) -> [LocalModelTableRow] {
         let families = Dictionary(grouping: rows, by: \.family)
-        var shownFamilies = Set<String>()
-        // Keep the order of each family's first model and the order within it.
-        return rows.compactMap { row in
-            guard shownFamilies.insert(row.family).inserted, let siblings = families[row.family] else { return nil }
-            return .family(row.family, siblings)
+        return families.sorted { left, right in
+            left.key.localizedStandardCompare(right.key) == .orderedAscending
+        }.map { name, models in
+            .family(name, models)
         }
     }
 
@@ -265,7 +271,8 @@ public struct ModelsCatalogView: View {
             if !rows.contains(where: { $0.preset == preset }) { rows.append(row(preset, connection: nil)) }
         }
         return rows.filter { row in
-            (category == nil || row.preset.category == category) && (query.isEmpty
+            (showsOllamaProvider || row.preset.provider != .ollama)
+                && (category == nil || row.preset.category == category) && (query.isEmpty
                 || row.name.localizedStandardContains(query)
                 || row.preset.displayName.localizedStandardContains(query)
                 || row.models.contains { $0.displayName.localizedStandardContains(query) || $0.modelID.localizedStandardContains(query) })
@@ -407,9 +414,6 @@ public struct ModelsCatalogView: View {
                 }
                 if let transfer = store.modelDownloads[row.model.modelID], transfer.isDownloading {
                     Button("Stop Download") { transfer.stopDownload() }
-                }
-                if let score = row.descriptor?.benchmarkScore {
-                    Link("View Benchmark Result", destination: score.sourceURL)
                 }
                 if let connectionID = row.model.connectionID,
                    let connection = store.connections.first(where: { $0.id == connectionID }) {
@@ -563,6 +567,18 @@ public struct ModelsCatalogView: View {
         .onChange(of: store.modelDownloads.completedDownloads) {
             if location == .local { inventoryRevision += 1 }
         }
+        .onChange(of: localSource) {
+            switch localSource {
+            case .all:
+                break
+            case .fritz:
+                ollamaCapability = nil
+            case .ollama:
+                downloadFilter = .all
+                runnableOnly = false
+                abliteratedOnly = false
+            }
+        }
         .sheet(item: $ollamaDetails) { listing in
             OllamaListingDetails(listing: listing, store: store) { ollamaDetails = nil }
         }
@@ -600,16 +616,17 @@ public struct ModelsCatalogView: View {
     }
 
     private var filterMenu: some View {
-        let isActive = category != nil || downloadFilter != .all || runnableOnly || abliteratedOnly
-            || scoreFilter != .all || ollamaCapability != nil
+        let isActive = category != nil || localSource != .all || downloadFilter != .all
+            || runnableOnly || abliteratedOnly || ollamaCapability != nil || !showsOllamaProvider
         return Menu {
             if isActive {
                 Button("Clear") {
                     category = nil
+                    localSource = .all
+                    showsOllamaProvider = true
                     downloadFilter = .all
                     runnableOnly = false
                     abliteratedOnly = false
-                    scoreFilter = .all
                     ollamaCapability = nil
                 }
                 Divider()
@@ -621,6 +638,11 @@ public struct ModelsCatalogView: View {
                 }
             }
             if location == .local {
+                Picker("Source", selection: $localSource) {
+                    ForEach(LocalSource.allCases, id: \.self) { source in
+                        Text(source.rawValue).tag(source)
+                    }
+                }
                 Divider()
                 Picker("Ollama Capability", selection: $ollamaCapability) {
                     Text("All Capabilities").tag(nil as String?)
@@ -628,17 +650,20 @@ public struct ModelsCatalogView: View {
                         Text(capability.capitalized).tag(capability as String?)
                     }
                 }
+                .disabled(localSource == .fritz)
                 Picker("Download Status", selection: $downloadFilter) {
                     ForEach(DownloadFilter.allCases, id: \.self) { filter in
                         Text(filter.rawValue).tag(filter)
                     }
                 }
+                .disabled(localSource == .ollama)
                 Toggle("Runnable on This Mac", isOn: $runnableOnly)
                     .help("Matches recommended RAM and Metal requirements")
+                    .disabled(localSource == .ollama)
                 Toggle("Abliterated", isOn: $abliteratedOnly)
-                LocalModelScorePicker(selection: $scoreFilter, catalog: store.nativeModelCatalog)
-                Divider()
-                Link("Score Methodology", destination: LocalModelScoreCell.methodology)
+                    .disabled(localSource == .ollama)
+            } else {
+                Toggle("Show Ollama", isOn: $showsOllamaProvider)
             }
         } label: {
             Label("Filter Models", systemImage: isActive
