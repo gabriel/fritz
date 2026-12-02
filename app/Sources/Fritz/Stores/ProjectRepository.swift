@@ -131,6 +131,9 @@ actor ProjectRepository {
                     """, [.id(parent)])
             }
             let project = try findProject(parent)
+            guard Self.directoryIsAvailable(project.directory) else {
+                throw AgentFailure(message: "The project folder is unavailable. Reconnect it or capture the request without a project.")
+            }
             let instructions = [defaultInstructions, project.instructions].compactMap { $0 }
                 .filter { !$0.isEmpty }.joined(separator: "\n\n")
             var preferences = ChatPreferences()

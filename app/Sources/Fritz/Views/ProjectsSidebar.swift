@@ -20,6 +20,8 @@ struct ProjectsSidebar: View {
         )) {
             Label("Inbox", systemImage: "tray")
                 .badge(workspace.inbox.attentionCount)
+                .accessibilityLabel("Inbox")
+                .accessibilityValue(Text("\(workspace.inbox.attentionCount) requests need attention"))
                 .tag(Self.inboxTag)
             if workspace.hasStandaloneChats {
                 DisclosureGroup(isExpanded: Binding(
