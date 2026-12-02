@@ -83,6 +83,18 @@ still starts a separate process. Cargo retains standalone harness targets for
 development and integration checks. Release staging strips local symbols from
 the Rust executable and native app before signing, without modifying cached
 build products.
+For an interrupted resident local chat, first read the chat banner. To inspect
+recent supervisor diagnostics, filter the macOS unified log:
+
+```sh
+log show --last 15m --predicate 'process == "fritz" AND eventMessage BEGINSWITH "Fritz local chat"'
+```
+
+Entries include the worker PID when available, the memory guard's reason, or
+the observed process exit status. The banner can also show errors reported by
+the worker. The log records that a worker reported an error without copying
+its message, which may contain paths or other private details.
+
 Inspect that artifact for packaging failures; a raw Swift executable omits
 required resources. `make dev-open` (also `make run`) builds the app, requests a normal quit for
 any instances of the same app edition staged in this checkout, then launches

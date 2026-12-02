@@ -42,7 +42,10 @@ over the private pipe and drains the turn's terminal event before serving the
 next turn. A newline that arrives after completion is ignored. Cancelling the
 start request closes the child input and unloads the model. The start request
 terminates after the child exits, so the app can wait for the allocation to be
-released before starting another model. Switching chats, projects, or a chat's
+released before starting another model. If the session fails, active and queued
+turns receive an error with the session's stop reason after any streamed text.
+A worker disconnect includes the exit code or signal when available. Switching
+chats, projects, or a chat's
 model selection leaves the runtime available. Standalone CLI and one-shot
 private clients use `chat` without a session ID.
 
