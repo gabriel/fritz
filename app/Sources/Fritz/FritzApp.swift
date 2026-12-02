@@ -362,7 +362,7 @@ private struct FritzWorkspaceView: View {
                 }
                 if let project = state.workspace.selectedProject,
                    let thread = state.workspace.selectedThread, let chat = state.workspace.selectedChat {
-                    let chatView = ChatView(store: chat, settings: state.settings, providers: state.providers,
+                    let chatView = ChatView(store: chat, providers: state.providers,
                                             localModels: state.localModels,
                                             openModels: { openWindow(id: $0 == .local ? "local-models" : "remote-models") },
                                             headerFrame: chatHeaderFrame,

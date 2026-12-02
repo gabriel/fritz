@@ -619,7 +619,7 @@ private struct FritzPermissionsSettingsView: View {
     var body: some View {
         Form {
             Section {
-                Picker("Project Access", selection: projectAccess) {
+                Picker("Default Project Access", selection: defaultProjectAccess) {
                     ForEach(ProjectAccess.allCases, id: \.self) { access in
                         Text(access.title).tag(access)
                     }
@@ -627,8 +627,8 @@ private struct FritzPermissionsSettingsView: View {
             } header: {
                 settingsTitle("Permissions")
             } footer: {
-                Text(settings.projectAccess.detail)
-                Text("Applies to new requests in all desktop chats.")
+                Text(settings.defaultProjectAccess.detail)
+                Text("Used by chats that follow the Settings default.")
                 if let saveError {
                     Text(saveError).foregroundStyle(.red)
                 }
@@ -637,10 +637,10 @@ private struct FritzPermissionsSettingsView: View {
         .fritzSettingsFormStyle()
     }
 
-    private var projectAccess: Binding<ProjectAccess> {
-        Binding(get: { settings.projectAccess }) { access in
+    private var defaultProjectAccess: Binding<ProjectAccess> {
+        Binding(get: { settings.defaultProjectAccess }) { access in
             do {
-                try settings.setProjectAccess(access)
+                try settings.setDefaultProjectAccess(access)
                 saveError = nil
             } catch {
                 saveError = error.localizedDescription
@@ -672,7 +672,7 @@ private struct FritzToolsSettingsView: View {
             if let catalog {
                 toolSection("Decision", tools: catalog.decision, availability: "Available to tool-capable chat models when a decision model is installed or configured.")
                 toolSection("Integrations", tools: catalog.integrations, availability: "Available in desktop chats when the corresponding app or channel is connected in Settings.")
-                toolSection("Project", tools: catalog.project, availability: "For chats with an attached folder, set Project Access in Permissions.")
+                toolSection("Project", tools: catalog.project, availability: "For chats with an attached folder, choose access in the composer or set a default in Permissions.")
                 toolSection("Browser", tools: catalog.browser, availability: "Available when the sent message references an open tab with @.")
             } else if let catalogError {
                 ContentUnavailableView("Tools Unavailable", systemImage: "wrench.and.screwdriver",

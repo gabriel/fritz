@@ -33,7 +33,8 @@ struct ChatComposer: View {
     let attachments: [ChatAttachment]
     let isImportingAttachments: Bool
     let projectPath: String?
-    @Binding var projectAccess: ProjectAccess
+    let projectAccess: ProjectAccess
+    @Binding var projectAccessOverride: ProjectAccess?
     let addAttachments: ([URL]) -> Void
     let removeAttachment: (UUID) -> Void
     @State private var attachmentPicker: NSOpenPanel?
@@ -141,10 +142,10 @@ struct ChatComposer: View {
 
     private var projectAccessMenu: some View {
         Menu {
-            Text("Project Access for All Chats")
-            Picker("Project Access", selection: $projectAccess) {
+            Picker("Project Access for This Chat", selection: $projectAccessOverride) {
+                Text("Use Settings Default").tag(nil as ProjectAccess?)
                 ForEach(ProjectAccess.allCases, id: \.self) { access in
-                    Text(access.title).tag(access)
+                    Text(access.title).tag(Optional(access))
                 }
             }
             .pickerStyle(.inline)
@@ -160,7 +161,8 @@ struct ChatComposer: View {
         .fixedSize()
         .accessibilityLabel("Project Access")
         .accessibilityValue(projectAccess.title)
-        .help("Project Access: \(projectAccess.title). Applies to new requests in all desktop chats.")
+        .help("Project Access: \(projectAccess.title). Applies to this chat.")
+        .disabled(isResponding)
     }
 }
 

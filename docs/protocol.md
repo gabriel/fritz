@@ -259,6 +259,8 @@ on first access and removes the previous copy after a successful import.
 
 The app sends the directory belonging to the request's thread and the CLI resolves `--project` to an absolute
 path. Optional `projectAccess` controls the project tools for each request.
+The desktop app sends the chat's saved access choice or the app default when
+the chat follows Settings.
 `readOnly` (the default) enables listing and reading. `readWrite` adds file
 creation and editing. `commands` also enables shell commands. `disabled`
 skips opening the project folder, including reading its root `AGENTS.md`.

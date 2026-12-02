@@ -50,7 +50,7 @@ struct HarnessSettings: Codable, Equatable, Sendable {
 
     private(set) var defaultInstructions = AppSettings.builtInInstructions
     private(set) var openUIInstructions = AppSettings.builtInOpenUIInstructions
-    private(set) var projectAccess = ProjectAccess.readOnly
+    private(set) var defaultProjectAccess = ProjectAccess.readOnly
     var isOpenUIEnabled = false { didSet { save(isOpenUIEnabled, key: "openUIEnabled") } }
     var appearance = AppAppearance.system.rawValue { didSet { save(appearance, key: "appearance") } }
     var updateChannel = AppUpdateChannel.release.rawValue { didSet { save(updateChannel, key: "updateChannel") } }
@@ -77,7 +77,7 @@ struct HarnessSettings: Codable, Equatable, Sendable {
             showsMenuBarExtra = try database.setting("showsMenuBarExtra") ?? false
             decisionModel = try database.setting("decisionModel") ?? Self.automaticDecisionModel
             harness = try database.setting("harness") ?? HarnessSettings()
-            projectAccess = try database.setting("projectAccess") ?? .readOnly
+            defaultProjectAccess = try database.setting("projectAccess") ?? .readOnly
             defaultInstructions = try database.setting("defaultInstructions") ?? Self.builtInInstructions
             openUIInstructions = try database.setting("openUIInstructions") ?? Self.builtInOpenUIInstructions
             isOpenUIEnabled = try database.setting("openUIEnabled") ?? false
@@ -105,10 +105,10 @@ struct HarnessSettings: Codable, Equatable, Sendable {
         openUIInstructions = instructions
     }
 
-    func setProjectAccess(_ access: ProjectAccess) throws {
+    func setDefaultProjectAccess(_ access: ProjectAccess) throws {
         guard canSave else { throw AgentFailure(message: "Settings could not be loaded.") }
         try database.set(access, for: "projectAccess")
-        projectAccess = access
+        defaultProjectAccess = access
     }
 
     nonisolated static func validatedInstructions(_ input: String) throws -> String {

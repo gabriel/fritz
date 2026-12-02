@@ -12,9 +12,10 @@ flowchart LR
 ```
 
 In a chat with an attached folder, the **Project Access** menu in the composer
-shows the current permission and lets you change it. The same setting is available
-in **Settings → Permissions → Project Access** and applies to new requests in all
-desktop chats.
+shows that chat's access level. A choice made there is saved with that chat.
+To follow the app default again, choose **Use Settings Default**. Set the
+default in **Settings → Permissions → Default Project Access**. Each request
+uses the chat's access level when you send it.
 
 | Project Access | Allowed actions |
 | --- | --- |

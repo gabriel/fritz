@@ -5,7 +5,6 @@ import SwiftUI
 
 struct ChatView: View {
     @Bindable var store: ChatStore
-    let settings: AppSettings
     let providers: ProviderStore
     let localModels: LocalModelRuntimeStore
     let openModels: (ModelsLocation) -> Void
@@ -18,7 +17,6 @@ struct ChatView: View {
     let integrations: DesktopIntegrations
     let openPastChat: (UUID) -> Void
     @State private var calendarLink: CalendarLink?
-    @State private var projectAccessError: String?
 
     private struct CalendarLink: Identifiable { let id: UUID }
     @State private var setupModel: ChatModelOption?
@@ -155,14 +153,6 @@ struct ChatView: View {
             ChatStoredBody(entry: entry, repository: store.repository)
         }
         .onChange(of: store.isResponding) { _, responding in if !responding { synchronizeModel() } }
-        .alert("Could Not Save Project Access", isPresented: Binding(
-            get: { projectAccessError != nil },
-            set: { if !$0 { projectAccessError = nil } }
-        ), presenting: projectAccessError) { _ in
-            Button("OK", role: .cancel) {}
-        } message: { error in
-            Text(error)
-        }
     }
 
     private var composer: ChatComposer {
@@ -199,13 +189,8 @@ struct ChatView: View {
             attachments: store.attachments,
             isImportingAttachments: store.isImportingAttachments,
             projectPath: store.projectPath,
-            projectAccess: Binding(get: { settings.projectAccess }, set: { access in
-                do {
-                    try settings.setProjectAccess(access)
-                } catch {
-                    projectAccessError = error.localizedDescription
-                }
-            }),
+            projectAccess: store.projectAccess,
+            projectAccessOverride: $store.projectAccessOverride,
             addAttachments: store.addAttachments,
             removeAttachment: store.removeAttachment
         )

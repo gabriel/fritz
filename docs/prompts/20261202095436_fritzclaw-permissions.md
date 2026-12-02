@@ -23,3 +23,11 @@
 ## Delegated prompt
 
 > Monitor PR #248 after the chat composer permission menu update. Verify checks on the new exact head, diagnose and fix failures caused by this change, and monitor any subsequent head. Report the run and result. The root agent is verifying the staged native composer and shared Settings behavior.
+
+## Follow-up
+
+> Permissions should always be chat session based with default from settings.
+
+## Delegated prompt
+
+> Monitor PR #248 after the per-chat permission update. Verify checks on the new exact head, diagnose and fix failures caused by this change, and monitor any subsequent head. Report the run and result. The root agent is running local tests and staged verification.

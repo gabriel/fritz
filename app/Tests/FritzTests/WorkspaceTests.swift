@@ -12,6 +12,67 @@ import FritzUpdates
         return url
     }
 
+    func testChatAccessOverridesSurviveReopeningAndInheritedChatsFollowSettings() async throws {
+        let root = try directory()
+        let repository = ProjectRepository(directory: root)
+        let first = try await repository.createProject(name: "Project", directory: root, defaultDirectory: root)
+        let second = try await repository.createThread(in: first.project.id)
+        let script = #"""
+        import json, sys
+        for line in sys.stdin:
+            request = json.loads(line)
+            assert request["method"] == "chat"
+            print(json.dumps({"id": request["id"], "type": "delta", "text": request["params"]["projectAccess"]}), flush=True)
+            print(json.dumps({"id": request["id"], "type": "result", "result": {}}), flush=True)
+        """#
+        let agent = AgentClient(executableURL: URL(fileURLWithPath: "/usr/bin/python3"),
+                                arguments: ["-u", "-c", script], environment: ["PATH": "/usr/bin:/bin"])
+        agent.start()
+        defer { agent.stop() }
+        let model = ChatModelOption(connection: ProviderConnection(name: "Mock", provider: .openAICompatible, modelID: "fixture"))
+        let settings = AppSettings(database: AppDatabase(directory: root))
+        try settings.setDefaultProjectAccess(.readWrite)
+
+        func openChat(_ selection: ProjectSelection, settings: AppSettings) async -> ChatStore {
+            let chat = ChatStore(agent: agent, repository: repository, threadID: selection.thread.id,
+                                 projectPath: selection.project.directory, appSettings: settings)
+            await chat.restore()
+            chat.select(model)
+            return chat
+        }
+
+        func send(_ chat: ChatStore, expecting access: ProjectAccess) async {
+            let completed = expectation(description: "Chat finishes with \(access.title) access")
+            chat.onIdle = { completed.fulfill() }
+            chat.draft = "Check access"
+            chat.send()
+            await fulfillment(of: [completed], timeout: 3)
+            XCTAssertNil(chat.error)
+            XCTAssertEqual(chat.messages.last?.content, access.rawValue)
+        }
+
+        let overridden = await openChat(first, settings: settings)
+        let inherited = await openChat(second, settings: settings)
+        overridden.projectAccessOverride = .disabled
+        let saved = await overridden.savePreferences()
+        XCTAssertTrue(saved)
+        await send(inherited, expecting: .readWrite)
+
+        let reopenedSettings = AppSettings(database: AppDatabase(directory: root))
+        try reopenedSettings.setDefaultProjectAccess(.commands)
+        let reopenedOverride = await openChat(first, settings: reopenedSettings)
+        let reopenedInherited = await openChat(second, settings: reopenedSettings)
+        await send(reopenedOverride, expecting: .disabled)
+        await send(reopenedInherited, expecting: .commands)
+
+        try reopenedSettings.setDefaultProjectAccess(.readOnly)
+        reopenedOverride.projectAccessOverride = nil
+        await send(reopenedOverride, expecting: .readOnly)
+        let reset = await openChat(first, settings: reopenedSettings)
+        try reopenedSettings.setDefaultProjectAccess(.readWrite)
+        await send(reset, expecting: .readWrite)
+    }
+
     func testAttachmentDraftAndSentSnapshotSurviveReopening() async throws {
         let root = try directory()
         let repository = ProjectRepository(directory: root)
