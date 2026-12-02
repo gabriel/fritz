@@ -22,6 +22,7 @@ public struct ModelsCatalogView: View {
     let modelSettingsError: String?
     let onUseModel: ((ChatModelOption) -> Void)?
     @State private var query = ""
+    @State private var modelSort: ModelReleaseSort = .defaultOrder
     @State private var category: AIModelCategory?
     @State private var localSource: LocalSource = .all
     @State private var showsOllamaProvider = true
@@ -39,6 +40,7 @@ public struct ModelsCatalogView: View {
     @State private var setup: LocalModelSetup?
     @State private var ollamaDetails: OllamaModelListing?
     @State private var providerSetup: RemoteProviderRow?
+    @State private var providerModels: RemoteProviderRow?
     @State private var showsCustomSetup = false
     @State private var showsImport = false
     @State private var showsHuggingFaceImport = false
@@ -130,6 +132,15 @@ public struct ModelsCatalogView: View {
             }
         }
 
+        var releaseDate: String? {
+            switch self {
+            case .model(let row): row.descriptor?.releaseDate
+            case .ollama(let listing): listing.releaseDate
+            case .family(_, let models):
+                models.first?.releaseDate
+            }
+        }
+
         var ollamaListing: OllamaModelListing? {
             if case .ollama(let listing) = self { return listing }
             return modelRow?.descriptor?.ollamaListing
@@ -190,11 +201,12 @@ public struct ModelsCatalogView: View {
 
     private func localTableRows(_ rows: [LocalModelTableRow]) -> [LocalModelTableRow] {
         let families = Dictionary(grouping: rows, by: \.family)
-        return families.sorted { left, right in
+        let ordered = families.sorted { left, right in
             left.key.localizedStandardCompare(right.key) == .orderedAscending
         }.map { name, models in
-            .family(name, models)
+            LocalModelTableRow.family(name, modelSort.sorted(models, date: \.releaseDate))
         }
+        return modelSort.sorted(ordered, date: \.releaseDate)
     }
 
     private var selected: ChatModelOption? {
@@ -267,19 +279,27 @@ public struct ModelsCatalogView: View {
             var seen = Set<String>()
             return RemoteProviderRow(id: connection?.id.uuidString ?? "provider:\(preset.id)",
                                      name: connection?.name ?? preset.displayName, preset: preset,
-                                     connection: connection, models: ordered.filter { seen.insert($0.modelID).inserted })
+                                     connection: connection,
+                                     models: modelSort.sorted(ordered.filter { seen.insert($0.modelID).inserted }) {
+                                         store.modelCatalog.releaseDate(provider: preset, modelID: $0.modelID)
+                                     })
         }
         var rows = connections.map { row(AIProviderPreset.matching(provider: $0.provider, baseURL: $0.baseURL), connection: $0) }
         for preset in AIProviderPreset.allCases where AIProviderCategory.remote.contains(preset) {
             if !rows.contains(where: { $0.preset == preset }) { rows.append(row(preset, connection: nil)) }
         }
-        return rows.filter { row in
+        let matching = rows.filter { row in
             (showsOllamaProvider || row.preset.provider != .ollama)
                 && (category == nil || row.preset.category == category) && (query.isEmpty
                 || row.name.localizedStandardContains(query)
                 || row.preset.displayName.localizedStandardContains(query)
                 || row.models.contains { $0.displayName.localizedStandardContains(query) || $0.modelID.localizedStandardContains(query) })
         }
+        return modelSort.sorted(matching, date: firstReleaseDate)
+    }
+
+    private func firstReleaseDate(_ row: RemoteProviderRow) -> String? {
+        row.models.first.flatMap { store.modelCatalog.releaseDate(provider: row.preset, modelID: $0.modelID) }
     }
 
     private var selectedProvider: RemoteProviderRow? { remoteProviders.first { $0.id == selection } }
@@ -290,7 +310,12 @@ public struct ModelsCatalogView: View {
                 Text(row.name).lineLimit(1).truncationMode(.tail)
             }.width(240)
             TableColumn("Models") { row in
-                Text(row.modelNames).lineLimit(1).truncationMode(.tail).help(row.models.map { "\($0.displayName) · \($0.context?.summary ?? "Context limit unknown")" }.joined(separator: "\n"))
+                Text(row.modelNames).lineLimit(1).truncationMode(.tail)
+                    .help(row.models.map { model in
+                        let context = model.context?.summary ?? "Context limit unknown"
+                        let date = store.modelCatalog.releaseDate(provider: row.preset, modelID: model.modelID)
+                        return "\(model.displayName) · \(context)" + (date.map { " · Released \($0)" } ?? "")
+                    }.joined(separator: "\n"))
             }.width(min: 240, max: .infinity)
             TableColumn("Status") { row in
                 Text(row.connection.map {
@@ -304,6 +329,7 @@ public struct ModelsCatalogView: View {
         .accessibilityLabel("Remote Providers")
         .contextMenu(forSelectionType: String.self) { ids in
             if let row = remoteProviders.first(where: { ids.contains($0.id) }) {
+                Button("Show Models…") { providerModels = row }.disabled(row.models.isEmpty)
                 Button("Set Up Provider…") { providerSetup = row }
                 let weights = Set(row.models.compactMap { store.modelCatalog.huggingFaceWeightsURL(for: $0) })
                 ForEach(weights.sorted(by: { $0.absoluteString < $1.absoluteString }), id: \.self) { url in
@@ -335,6 +361,15 @@ public struct ModelsCatalogView: View {
                         .help(listing.id)
                 }
             }.width(min: 220, max: .infinity)
+            TableColumn("Released") { row in
+                if case .family = row {
+                    EmptyView()
+                } else {
+                    Text(row.releaseDate ?? "—")
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                }
+            }.width(94)
             TableColumn("Status") { row in
                 if let model = row.modelRow {
                     Text(model.status)
@@ -530,7 +565,11 @@ public struct ModelsCatalogView: View {
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 filterMenu
+                ModelReleaseSortMenu(sort: $modelSort, defaultTitle: location == .local ? "Family Name" : "Provider Order")
                 if location == .remote {
+                    Button("Show Models…", systemImage: "list.bullet") { providerModels = selectedProvider }
+                        .disabled(selectedProvider?.models.isEmpty != false)
+                        .help("Show Models for the Selected Provider")
                     Button("New Remote Model…", systemImage: "plus") { showsCustomSetup = true }
                         .help("New Remote Model…")
                 } else {
@@ -598,6 +637,13 @@ public struct ModelsCatalogView: View {
         }
         .sheet(item: $ollamaDetails) { listing in
             OllamaListingDetails(listing: listing, store: store) { ollamaDetails = nil }
+        }
+        .sheet(item: $providerModels) { row in
+            ProviderModelsSheet(
+                models: row.models.map { DiscoveredAIModel(id: $0.modelID, displayName: $0.displayName, context: $0.context) },
+                recentModelIDs: store.recentIDs, connectionID: row.connection?.id, title: row.name,
+                releaseDate: { store.modelCatalog.releaseDate(provider: row.preset, modelID: $0) }
+            )
         }
         .sheet(item: $providerSetup) { row in
             ModelsProviderEditor(store: store, localModels: runtime, existing: row.connection,
@@ -752,6 +798,7 @@ private struct OllamaListingDetails: View {
                 Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 8) {
                     detail("Model ID", listing.id)
                     detail("Family", listing.family)
+                    if let date = listing.releaseDate { detail("Released", date) }
                     detail("Type", listing.kind.rawValue)
                     detail("Source", "Ollama Library")
                     detail("Variant", listing.referenceVariant?.tag ?? "Unlisted")

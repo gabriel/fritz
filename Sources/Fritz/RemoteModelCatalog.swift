@@ -205,6 +205,14 @@ public final class RemoteModelCatalog {
         return url
     }
 
+    /// ISO calendar date at the precision supplied by the catalog.
+    public func releaseDate(provider: AIProviderPreset, modelID: String) -> String? {
+        guard case let .string(date) = providers[provider.id]?.models[modelID]?.information["release_date"],
+              date.wholeMatch(of: /[0-9]{4}(?:-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12][0-9]|3[01]))?)?/) != nil
+        else { return nil }
+        return date
+    }
+
     /// Information enriches discovered models; its presence never establishes API availability.
     public func metadata(provider: AIProviderKind, modelID: String) -> [String: ModelCatalogValue]? {
         model(provider: provider, modelID: modelID)?.information

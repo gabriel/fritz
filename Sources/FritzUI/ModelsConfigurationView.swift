@@ -645,21 +645,62 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
     }
 }
 
+enum ModelReleaseSort: String, CaseIterable {
+    case defaultOrder
+    case newest = "Newest Release First"
+    case oldest = "Oldest Release First"
+
+    func sorted<Model>(_ models: [Model], date: (Model) -> String?) -> [Model] {
+        guard self != .defaultOrder else { return models }
+        return models.map { (model: $0, date: date($0)) }.sorted {
+            guard let left = $0.date else { return false }
+            guard let right = $1.date else { return true }
+            return self == .newest ? left > right : left < right
+        }.map(\.model)
+    }
+}
+
+struct ModelReleaseSortMenu: View {
+    @Binding var sort: ModelReleaseSort
+    let defaultTitle: String
+
+    var body: some View {
+        Menu {
+            Picker("Sort Models", selection: $sort) {
+                Text(defaultTitle).tag(ModelReleaseSort.defaultOrder)
+                Text(ModelReleaseSort.newest.rawValue).tag(ModelReleaseSort.newest)
+                Text(ModelReleaseSort.oldest.rawValue).tag(ModelReleaseSort.oldest)
+            }
+        } label: {
+            Label("Sort Models", systemImage: "arrow.up.arrow.down")
+        }
+        .help("Sort Models")
+    }
+}
+
 struct ProviderModelsSheet: View {
     @Environment(\.dismiss) private var dismiss
     let models: [DiscoveredAIModel]
     let recentModelIDs: [String]
-    let connectionID: UUID
+    let connectionID: UUID?
+    var title = "Models"
+    var releaseDate: ((String) -> String?)?
     @State private var searchText = ""
+    @State private var sort: ModelReleaseSort = .defaultOrder
+
     var body: some View {
         NavigationStack {
             FritzDialog {
                 List {
-                    if !recentModels.isEmpty {
-                        Section("Recent") { rows(recentModels) }
-                    }
-                    if !otherModels.isEmpty {
-                        Section(recentModels.isEmpty ? "Models" : "Other Models") { rows(otherModels) }
+                    if sort == .defaultOrder {
+                        if !recentModels.isEmpty {
+                            Section("Recent") { rows(recentModels) }
+                        }
+                        if !otherModels.isEmpty {
+                            Section(recentModels.isEmpty ? "Models" : "Other Models") { rows(otherModels) }
+                        }
+                    } else {
+                        rows(sort.sorted(filteredModels) { releaseDate?($0.id) })
                     }
                 }
                 .overlay {
@@ -668,8 +709,15 @@ struct ProviderModelsSheet: View {
             } actions: {
                 Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
             }
-            .navigationTitle("Models")
+            .navigationTitle(title)
             .searchable(text: $searchText, placement: .toolbar, prompt: "Search Models")
+            .toolbar {
+                if releaseDate != nil {
+                    ToolbarItem(placement: .primaryAction) {
+                        ModelReleaseSortMenu(sort: $sort, defaultTitle: "Provider Order")
+                    }
+                }
+            }
         }
         .frame(width: 420, height: 360)
         .buttonStyle(.automatic)
@@ -684,6 +732,7 @@ struct ProviderModelsSheet: View {
     }
 
     private var recentModels: [DiscoveredAIModel] {
+        guard let connectionID else { return [] }
         let prefix = "connection:\(connectionID.uuidString):"
         return recentModelIDs.compactMap { recentID in
             guard recentID.hasPrefix(prefix) else { return nil }
@@ -704,6 +753,10 @@ struct ProviderModelsSheet: View {
                 if model.id != model.displayName { Text(model.id).font(.caption).foregroundStyle(.secondary) }
                 Text(model.context?.summary ?? "Context limit unknown")
                     .font(.caption).foregroundStyle(.secondary)
+                if let releaseDate {
+                    Text(releaseDate(model.id).map { "Released \($0)" } ?? "Release date unknown")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
             .textSelection(.enabled)
         }

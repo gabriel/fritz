@@ -145,15 +145,19 @@ the access key in the iPhone provider.
 3. Use **File → New Local Model** or **File → New Remote Model**, the toolbar's
    CPU (local) and cloud (remote) buttons, or the **Models** menu to open the
    separate lists. Local Models shows Fritz-managed models and Ollama Library
-   listings in alphabetically sorted family folders. Expand a folder such as
+   listings in family folders, alphabetically by default. Expand a folder such as
    Qwen to see its models, or search by model or family name to see matching
    models directly. Use **Expand All** or **Collapse All**
    in the toolbar’s model family menu to act on all families shown. **Use Model**
    in a local setup sheet selects the model in the open conversation’s composer.
    Configure API services such as Ollama in Remote Models, including when hosted on this Mac.
    Remote Models shows providers with a comma-separated model summary, recent
-   selections first. Use the filter menu in either window to show LLMs or
-   decision models. In Local Models, choose **Source** to show all models, Fritz
+   selections first. Select a provider and choose **Show Models** to see
+   individual release dates. In either model list, use **Sort Models** to
+   show newest or oldest releases first. Local families and remote providers
+   are ordered by the first model release in that direction. Models with
+   unknown release dates appear last when sorting by release. Use the filter
+   menu in either window to show LLMs or decision models. In Local Models, choose **Source** to show all models, Fritz
    models, or the Ollama Library. Filter Fritz models by download status,
    **Runnable on This Mac**, or **Abliterated**, and browse Ollama listings by
    capability. In Remote Models, use **Show Ollama** to control whether the
