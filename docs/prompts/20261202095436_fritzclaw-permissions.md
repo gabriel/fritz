@@ -39,3 +39,11 @@
 ## Delegated prompt
 
 > Monitor PR #248 after the composer permission alignment update. Verify checks on the new exact head, diagnose and fix failures caused by this change, and monitor any subsequent head. Report the run and result. The root agent is verifying the staged build and offscreen composer rendering.
+
+## Follow-up
+
+> Make permissions text color same as model text color
+
+## Delegated prompt
+
+> Monitor PR #248 after the composer permission label color update. Verify checks on the new exact head, diagnose and fix failures caused by this change, and monitor any subsequent head. Report the run and result. The root agent is verifying light and dark composer renders and the signed build.

@@ -158,6 +158,8 @@ struct ChatComposer: View {
         }
         .menuStyle(.borderlessButton)
         .menuOrder(.fixed)
+        // The native menu label draws at full strength. Match the model picker's primary text.
+        .opacity(0.865)
         .fixedSize()
         .accessibilityLabel("Project Access")
         .accessibilityValue(projectAccess.title)
