@@ -12,6 +12,7 @@ public enum ModelsLocation: String, CaseIterable, Identifiable {
 
 /// One catalog list per location. Catalog membership never implies readiness.
 public struct ModelsCatalogView: View {
+    @Environment(\.openURL) private var openURL
     @Bindable private var store: ModelsStore
     @Bindable private var runtime: ModelsLocalRuntime
     let location: ModelsLocation
@@ -282,7 +283,10 @@ public struct ModelsCatalogView: View {
                 Text(row.modelNames).lineLimit(1).truncationMode(.tail).help(row.models.map { "\($0.displayName) · \($0.context?.summary ?? "Context limit unknown")" }.joined(separator: "\n"))
             }.width(min: 240, max: .infinity)
             TableColumn("Status") { row in
-                Text(row.connection.map { store.discoveryErrors[$0.id] == nil ? "Ready" : "Needs Setup" } ?? "Setup Required")
+                Text(row.connection.map {
+                    if store.discoveryErrors[$0.id] != nil { return "Needs Setup" }
+                    return row.preset == .amazonBedrockRuntime ? "Configured" : "Ready"
+                } ?? "Setup Required")
                     .foregroundStyle(.secondary)
             }.width(140)
         }
@@ -291,6 +295,10 @@ public struct ModelsCatalogView: View {
         .contextMenu(forSelectionType: String.self) { ids in
             if let row = remoteProviders.first(where: { ids.contains($0.id) }) {
                 Button("Set Up Provider…") { providerSetup = row }
+                let weights = Set(row.models.compactMap { store.modelCatalog.huggingFaceWeightsURL(for: $0) })
+                ForEach(weights.sorted(by: { $0.absoluteString < $1.absoluteString }), id: \.self) { url in
+                    Button("\(url.lastPathComponent) Weights on Hugging Face") { openURL(url) }
+                }
                 if let connection = row.connection {
                     Button("Remove Connection…", role: .destructive) { removing = connection }
                 }

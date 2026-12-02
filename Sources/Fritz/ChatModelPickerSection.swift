@@ -3,6 +3,7 @@ public struct ChatModelPickerSection: Equatable, Identifiable, Sendable {
         case recent
         case provider(AIProviderKind)
         case bedrock
+        case bedrockRuntime
     }
 
     public let id: ID
@@ -45,9 +46,14 @@ public struct ChatModelPickerSection: Equatable, Identifiable, Sendable {
                     .prefix(max(0, providerLimit))
             )
             guard !providerModels.isEmpty else { continue }
+            let sectionID: ID = switch provider {
+            case .amazonBedrock: .bedrock
+            case .amazonBedrockRuntime: .bedrockRuntime
+            default: .provider(provider.provider)
+            }
             sections.append(
                 Self(
-                    id: provider == .amazonBedrock ? .bedrock : .provider(provider.provider),
+                    id: sectionID,
                     title: provider.displayName,
                     models: providerModels
                 )

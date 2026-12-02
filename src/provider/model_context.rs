@@ -11,11 +11,19 @@ fn tokens(value: &Value) -> Option<u32> {
         .filter(|&value| value > 0)
 }
 
-pub(crate) fn bundled(connection: &Connection, model: &str) -> ModelContext {
+fn catalog() -> &'static Value {
     static CATALOG: OnceLock<Value> = OnceLock::new();
-    let catalog = CATALOG.get_or_init(|| {
+    CATALOG.get_or_init(|| {
         serde_json::from_str(crate::MODEL_CATALOG_JSON).expect("checked-in model catalog")
-    });
+    })
+}
+
+pub(super) fn bedrock_runtime_model(model: &str) -> &'static Value {
+    &catalog()["model_info"]["providers"]["amazon-bedrock-runtime"]["models"][model]
+}
+
+pub(crate) fn bundled(connection: &Connection, model: &str) -> ModelContext {
+    let catalog = catalog();
     let local_entry = |category: &str| {
         catalog[category]["models"]
             .as_array()
@@ -45,6 +53,20 @@ pub(crate) fn bundled(connection: &Connection, model: &str) -> ModelContext {
             };
         }
         _ => {}
+    }
+    if connection.is_bedrock_runtime() {
+        let limit = &bedrock_runtime_model(model)["limit"];
+        let window_tokens = tokens(&limit["context"]);
+        return ModelContext {
+            window_tokens,
+            output_tokens: tokens(&limit["output"]),
+            source: if window_tokens.is_some() {
+                ContextSource::Catalog
+            } else {
+                ContextSource::Unknown
+            },
+            ..Default::default()
+        };
     }
     let provider = match connection.provider {
         ProviderKind::Openai => "openai",

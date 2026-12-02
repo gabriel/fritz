@@ -172,22 +172,37 @@ public final class RemoteModelCatalog {
 
     /// Browsable choices, not proof that a connection can serve a model.
     public var chatModels: [ChatModelOption] {
-        providers.keys.sorted().flatMap { providerID -> [ChatModelOption] in
-            guard let provider = AIProviderKind(rawValue: providerID), provider.category == .llm else { return [] }
-            return providers[providerID]!.models.keys.sorted().compactMap { id in
-                let info = providers[providerID]!.models[id]!.information
-                guard case let .object(modalities) = info["modalities"],
+        let presets = Dictionary(uniqueKeysWithValues: AIProviderPreset.allCases.map { ($0.id, $0) })
+        return providers.keys.sorted().flatMap { providerID -> [ChatModelOption] in
+            guard let preset = presets[providerID], preset.category == .llm,
+                  let models = providers[providerID]?.models else { return [] }
+            return models.keys.sorted().compactMap { id in
+                guard let info = models[id]?.information,
+                      case let .object(modalities) = info["modalities"],
                       case let .array(input) = modalities["input"], input.contains(.string("text")),
                       case let .array(output) = modalities["output"], output.contains(.string("text")),
                       case let .object(limit) = info["limit"],
-                      case let .number(context) = limit["context"], context > 0 else { return nil }
+                      let window = Self.tokens(limit["context"]) else { return nil }
                 let name: String
                 if case let .string(value) = info["name"] { name = value } else { name = id }
+                let context = ModelContext(windowTokens: window, inputTokens: Self.tokens(limit["input"]),
+                                           outputTokens: Self.tokens(limit["output"]), source: .catalog)
                 let option = ChatModelOption(id: "catalog:\(providerID):\(id)", displayName: name,
-                                             provider: provider, modelID: id)
+                                             provider: preset.provider, modelID: id, baseURL: preset.baseURL, context: context)
                 return option.status == .retired ? nil : option
             }
         }
+    }
+
+    private static func tokens(_ value: ModelCatalogValue?) -> UInt32? {
+        guard case let .number(value) = value, value > 0 else { return nil }
+        return UInt32(exactly: value)
+    }
+
+    public func huggingFaceWeightsURL(for model: ChatModelOption) -> URL? {
+        guard case let .string(raw) = providers[model.displayProvider.id]?.models[model.modelID]?.information["weights_url"],
+              let url = URL(string: raw), url.scheme == "https", url.host == "huggingface.co" else { return nil }
+        return url
     }
 
     /// Information enriches discovered models; its presence never establishes API availability.

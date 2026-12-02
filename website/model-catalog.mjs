@@ -38,7 +38,10 @@ export async function serveModelCatalogPage(request) {
   return serve(request, page, 'text/html; charset=utf-8');
 }
 
-const providerNames = { openai: 'OpenAI', anthropic: 'Anthropic', gemini: 'Google Gemini', openrouter: 'OpenRouter' };
+const providerNames = {
+  openai: 'OpenAI', anthropic: 'Anthropic', gemini: 'Google Gemini', openrouter: 'OpenRouter',
+  'amazon-bedrock-runtime': 'Amazon Bedrock Runtime',
+};
 const creatorNames = {
   ...providerNames,
   gemini: 'Google', google: 'Google', qwen: 'Qwen', meta: 'Meta', 'meta-llama': 'Meta',
@@ -51,7 +54,9 @@ const ollamaURL = (id) => `https://ollama.com/library/${encodeURIComponent(id)}`
 const ollamaLink = (id) => `<a href="${ollamaURL(id)}">Ollama</a>`;
 
 function modelDetails(id, name, metadata) {
-  return `<details><summary>${escape(name || id)}<small>${escape(id)}</small></summary><pre>${escape(JSON.stringify(metadata, null, 2))}</pre></details>`;
+  const weights = metadata.weights_url?.startsWith('https://huggingface.co/')
+    ? `<p><a href="${escape(metadata.weights_url)}">Weights on Hugging Face</a></p>` : '';
+  return `<details><summary>${escape(name || id)}<small>${escape(id)}</small></summary>${weights}<pre>${escape(JSON.stringify(metadata, null, 2))}</pre></details>`;
 }
 
 function cell(value, format = escape) {
@@ -124,7 +129,7 @@ function remoteCreator(provider, id) {
     `${boundary ? ' ' : ''}${letter.toUpperCase()}`);
 }
 
-function remoteRow(provider, id, model, { creator = remoteCreator(provider, id), type = 'LLM' } = {}) {
+function remoteRow(provider, id, model, { creator = model.creator ?? remoteCreator(provider, id), type = 'LLM' } = {}) {
   const capabilities = [
     model.reasoning && 'Reasoning', model.tool_call && 'Tools', model.attachment && 'Attachments',
     ...(model.modalities?.input ?? []).map((value) => `${value} input`),
