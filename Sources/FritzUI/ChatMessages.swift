@@ -26,8 +26,16 @@ public struct ChatUserMessage: View {
 
 public struct ChatErrorMessage: View {
     let content: String
+    let onDismiss: (() -> Void)?
 
-    public init(content: String) { self.content = content }
+    public init(content: String) {
+        self.init(content: content, onDismiss: nil)
+    }
+
+    public init(content: String, onDismiss: (() -> Void)?) {
+        self.content = content
+        self.onDismiss = onDismiss
+    }
 
     public var body: some View {
         HStack(alignment: .top, spacing: 9) {
@@ -46,6 +54,19 @@ public struct ChatErrorMessage: View {
             }
 
             Spacer(minLength: 12)
+
+            if let onDismiss {
+                Button(action: onDismiss) {
+                    Image(systemName: "xmark")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 20, height: 20)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Dismiss Error")
+                .help("Dismiss Error")
+            }
         }
         .padding(12)
         .background(Color.red.opacity(0.055), in: RoundedRectangle(cornerRadius: 12))
