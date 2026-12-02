@@ -10,6 +10,7 @@ struct ChatMessageRow: View {
     let activeTools: [ChatToolActivity]
     let repository: ProjectRepository
     let openBody: () -> Void
+    let saveToInbox: (() -> Void)?
     let addFollowUp: (String) -> Void
 
     var body: some View {
@@ -27,7 +28,7 @@ struct ChatMessageRow: View {
                     .padding(.trailing, 14)
                     .frame(maxWidth: .infinity, alignment: .trailing)
                 }
-                if !message.content.isEmpty { ChatUserMessage(content: message.content) }
+                if !message.content.isEmpty { ChatUserMessage(content: message.content, saveToInbox: saveToInbox) }
             } else {
                 if isActive {
                     if let activity { ChatTurnStatus(activity: activity) }
@@ -41,7 +42,8 @@ struct ChatMessageRow: View {
                     ChatAssistantMessage(content: message.content, usage: isActive ? nil : message.usageSummary,
                                          isStreaming: isActive, hasMoreBody: message.hasMoreBody,
                                          isOpenUIEnabled: isOpenUIEnabled,
-                                         allowsActions: !isActive && message.isComplete, addFollowUp: addFollowUp)
+                                         allowsActions: !isActive && message.isComplete,
+                                         saveToInbox: saveToInbox, addFollowUp: addFollowUp)
                 }
                 if !wasStopped && !message.isComplete && !isActive && message.elapsedTime == nil {
                     ChatStatusMessage(content: "Response interrupted")

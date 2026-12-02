@@ -300,6 +300,7 @@ struct ChatView: View {
                     activeTools: isActive ? store.activeTools : [],
                     repository: store.repository,
                     openBody: { bodyEntry = message },
+                    saveToInbox: isActive || message.content.isEmpty ? nil : { saveToInbox(message) },
                     addFollowUp: { message in
                         store.draft = store.draft.isEmpty ? message : store.draft + "\n\n" + message
                         isFocused = true
