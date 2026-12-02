@@ -47,3 +47,11 @@
 ## Delegated prompt
 
 > Monitor PR #248 after the composer permission label color update. Verify checks on the new exact head, diagnose and fix failures caused by this change, and monitor any subsequent head. Report the run and result. The root agent is verifying light and dark composer renders and the signed build.
+
+## Follow-up
+
+> How do permissions handle removing files.. I think we should use a "trash" tool to move files to the trash instead of rm... also what does zeroclaw do? what is the permissions architecture
+
+## Delegated prompt
+
+> Monitor PR #248 after the recoverable file removal update. Verify checks on the new exact head, diagnose and fix failures caused by this change, and monitor any subsequent head. Report the run and result. The root agent is running local tests and verifying the bundled Trash workflow.

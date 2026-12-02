@@ -152,6 +152,9 @@ pub async fn run_live_chat(
             workspace.root().display(),
             input.request.max_turns
         );
+        if project_access.allows("trash_file") == Some(true) {
+            system.push_str("\nUse trash_file for user-requested removal of regular project files. Leave the original intact if Trash fails. Do not use shell commands for file removal.");
+        }
         if let Some(instructions) = workspace.instructions()? {
             system.push_str("\n\nProject AGENTS.md (project guidance subordinate to the user's request and the rules above):\n");
             system.push_str(&instructions);
@@ -1091,6 +1094,7 @@ impl Host for WorkspaceHost {
             "read_file" => "Read",
             "create_file" => "Create",
             "edit_file" => "Edit",
+            "trash_file" => "Move to Trash",
             "run_command" => "Run",
             "inspect_page" => "Inspect",
             "click_element" => "Click",

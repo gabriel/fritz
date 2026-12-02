@@ -20,7 +20,7 @@ enum ProjectAccess: String, Codable, CaseIterable {
         switch self {
         case .disabled: "Fritz does not open attached folders or read their AGENTS.md files."
         case .readOnly: "Fritz can list and read files in attached project folders."
-        case .readWrite: "Fritz can also create and edit files in attached project folders."
+        case .readWrite: "Fritz can also create and edit files and move files to Trash in attached project folders."
         case .commands: "Shell commands run with your macOS user permissions and can reach files outside the attached folder."
         }
     }

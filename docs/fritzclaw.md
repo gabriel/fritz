@@ -12,9 +12,14 @@ Cargo workspace builds them from source alongside Fritz.
   only the passages that the current chat may search.
 
 Fritz adapts [ZeroClaw's autonomy levels](https://docs.zeroclaw.com/stable/en/security/autonomy.html)
-to its attached-folder tools. The host selects the tools allowed for each turn,
-and FritzClaw validates each batch against that set before dispatch.
-See [folder access and limits](folder-actions.md) for setup.
+to its attached-folder tools. The desktop app resolves a chat's saved permission
+with the Settings default, then passes it to the harness per request. The Rust
+host uses it to select the tools it registers. FritzClaw validates each batch
+against that set before dispatch, and the file tools validate paths against the
+attached folder before accessing files. On macOS, write access includes sending
+individual regular files to the system Trash. Shell access is a separate
+capability and runs with the user's OS permissions. See [folder access and
+limits](folder-actions.md) for setup.
 
 The following ZeroClaw 0.9.0 sources at commit
 [`6c78ba5`](https://github.com/zeroclaw-labs/zeroclaw/tree/6c78ba59bce6a3d5079cf0c0310488770e264ad4)

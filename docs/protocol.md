@@ -262,7 +262,7 @@ path. Optional `projectAccess` controls the project tools for each request.
 The desktop app sends the chat's saved access choice or the app default when
 the chat follows Settings.
 `readOnly` (the default) enables listing and reading. `readWrite` adds file
-creation and editing. `commands` also enables shell commands. `disabled`
+creation, editing, and the macOS `trash_file` tool. `commands` also enables shell commands. `disabled`
 skips opening the project folder, including reading its root `AGENTS.md`.
 The harness registers only the tools allowed by this setting and requires a
 project path before enabling any project tools. Browser references
