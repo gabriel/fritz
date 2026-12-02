@@ -1,5 +1,5 @@
 //! The agent supervises local model workers that serve independent chat turns.
-use super::{chat_input, harness_executable, memory::Sample, read_line, resolve_host_tool};
+use super::{chat_input, harness_executable, memory::Pressure, read_line, resolve_host_tool};
 use crate::{config, decision_client::DecisionSessions, harness, provider::ChatRequest};
 use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
@@ -230,11 +230,8 @@ impl LocalSessions {
             connection.provider == config::ProviderKind::Fritz,
             "Choose a Fritz local model."
         );
-        let sample = Sample::read()
-            .and_then(|sample| {
-                sample.ensure_start()?;
-                Ok(sample)
-            })
+        Pressure::read()
+            .and_then(|pressure| pressure.ensure_start())
             .inspect_err(|error| log_failure(error, None))?;
         let executable = harness_executable().inspect_err(|error| log_failure(error, None))?;
         let mut child = tokio::process::Command::new(executable)
@@ -345,7 +342,7 @@ impl LocalSessions {
         let mut result = tokio::select! {
             biased;
             _ = &mut stop => Ok(true),
-            error = Sample::watch(Some(sample)) => Err(error),
+            error = Pressure::watch() => Err(error),
             result = work => result,
         };
         // On pipe closure, give a worker that is already exiting time to report its
