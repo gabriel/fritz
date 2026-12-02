@@ -124,7 +124,8 @@ the following surfaces, include these behaviors:
   Move Models/Keep Existing/Cancel with existing files, actual installed folder display,
   progress cancellation/retry, conflict and active-use errors, and Quit during a move.
 - **Settings:** exactly one app-menu Settings item and Command-comma reopening the
-  selected page; shared title-free unified toolbar, native traffic lights, a
+  selected page. OpenUI is the final sidebar item. Check the shared title-free
+  unified toolbar, native traffic lights, a
   persistent sidebar without a toggle, and a rounded detail surface that begins
   below the toolbar in light/dark appearance. General appearance,
   update channel, and CLI install feedback. Click the label, blank space, and
@@ -153,9 +154,9 @@ the following surfaces, include these behaviors:
   destination footer. Check long names, wrapped errors, linear progress, memory
   warnings, Settings navigation, Escape, and Command-Q after presentation updates.
   Local Models uses native disclosure rows for every family, including singleton
-  and filtered results, and places recent selections first by default. Check
-  expanding and collapsing a family, searching by family and model name, filtering
-  and sorting by score, and opening setup from a child row. Search opens matching
+  and filtered results, and sorts folders alphabetically by family name. Check
+  expanding and collapsing a family, searching by family and model name, and
+  opening setup from a child row. Search opens matching
   families by default. Check the toolbar’s Expand All and Collapse All actions
   with mixed disclosure states, filtered results, and a selected model row.
   Folder rows have no model actions and show only the family name.
@@ -165,7 +166,10 @@ the following surfaces, include these behaviors:
   catalog memory recommendation in GB or a dash when unavailable.
   Double-click an Ollama Library row to verify its description and capability
   list are available in Model Details.
-  In both model windows, activate a filter and verify Clear appears first in the
+  Switch Local Models between All Sources, Fritz, and Ollama Library. Verify
+  that source changes clear inapplicable filters and that Ollama Capability
+  narrows the library. In Remote Models, toggle Show Ollama and check both
+  catalog and configured provider rows. In both windows, verify Clear appears first in the
   filter menu. Choose it and check that the filters and toolbar indicator reset
   and Clear disappears.
   Check compact Context values, exact token counts in help, and the selected
