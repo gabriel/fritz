@@ -33,6 +33,21 @@ import SwiftUI
         integrations = DesktopIntegrations(database: workspace.database, agent: agent)
         localModels = LocalModelRuntimeStore(agent: agent, modelSlot: modelSlot)
     }
+    var inboxModels: [ChatModelOption] {
+        providers.models.filter { model in
+            model.category == .llm && providers.connections.contains(where: { $0.id == model.connectionID })
+                && (model.provider != .fritz || providers.installedLocalModelIDs.contains(model.modelID))
+        }
+    }
+
+    var inboxDefaultModel: ChatModelOption? {
+        if let id = settings.inboxModelID { return inboxModels.first { $0.id == id } }
+        guard let connection = providers.connections.first(where: { $0.id == providers.registry.defaultConnectionId }) else {
+            return nil
+        }
+        return inboxModels.first { $0.connectionID == connection.id && $0.modelID == connection.modelID }
+    }
+
     func newThread() {
         guard workspace.canSave, !workspace.isEditing else { return }
         if let project = workspace.selectedProject ?? workspace.projects.first(where: { workspace.isAvailable($0) }) {
@@ -356,7 +371,9 @@ private struct FritzWorkspaceView: View {
                         .foregroundStyle(.orange).textSelection(.enabled).padding(12)
                 }
                 if state.workspace.showsInbox {
-                    InboxView(workspace: state.workspace)
+                    InboxView(state: state) { location in
+                        openWindow(id: location == .local ? "local-models" : "remote-models")
+                    }
                 } else if let project = state.workspace.selectedProject,
                    let thread = state.workspace.selectedThread, let chat = state.workspace.selectedChat {
                     let chatView = ChatView(store: chat, providers: state.providers,
@@ -372,6 +389,11 @@ private struct FritzWorkspaceView: View {
                                                 Task { await state.workspace.openPastChat(source, from: thread.id) }
                                             },
                                             saveToInbox: { message in
+                                                guard state.inboxDefaultModel != nil, state.agent.isRunning else {
+                                                    state.workspace.showInbox()
+                                                    state.workspace.error = "Choose an available default chat model in New Request before saving messages to Inbox."
+                                                    return
+                                                }
                                                 let projectID = project.id == ProjectRepository.standaloneID ? nil : project.id
                                                 if state.workspace.inbox.capture(message.content, projectID: projectID,
                                                                                  threadID: thread.id, entryID: message.id) {

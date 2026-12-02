@@ -42,6 +42,45 @@ import FritzUpdates
         XCTAssertEqual(chats.rows.map(\.id), [chat.threadID])
     }
 
+    func testInboxAutoStartSendsOneTurnAndManualCaptureWaits() async throws {
+        let script = #"""
+        import json, sys
+        for line in sys.stdin:
+            request = json.loads(line)
+            if request["method"] == "chat":
+                model = request["params"]["model"]
+                for event in [{"type": "delta", "text": model}, {"type": "result", "result": {}}]:
+                    print(json.dumps(dict(event, id=request["id"])), flush=True)
+        """#
+        let agent = AgentClient(executableURL: URL(fileURLWithPath: "/usr/bin/python3"),
+                                arguments: ["-u", "-c", script], environment: ["PATH": "/usr/bin:/bin"])
+        agent.start()
+        defer { agent.stop() }
+        let workspace = WorkspaceStore(agent: agent, dataDirectory: try directory())
+        await workspace.restore()
+        let model = ChatModelOption(connection: ProviderConnection(name: "Fixture",
+                                                                   provider: .openAICompatible, modelID: "inbox-model"))
+        let captured = await workspace.submitInboxRequest("Compare train options", projectID: nil,
+                                                          model: model, autoStart: false)
+        XCTAssertTrue(captured)
+        XCTAssertEqual(workspace.inbox.requests.first?.status, .captured)
+        XCTAssertNil(workspace.selectedChat)
+
+        let started = await workspace.submitInboxRequest("Compare buses", projectID: nil,
+                                                         model: model, autoStart: true)
+        XCTAssertTrue(started)
+        let chat = try XCTUnwrap(workspace.selectedChat)
+        let deadline = ContinuousClock.now + .seconds(3)
+        while chat.isResponding && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let transcript = try await workspace.repository.transcript(chat.threadID)
+        XCTAssertEqual(transcript.filter { $0.role == "user" }.map(\.content), ["Compare buses"])
+        XCTAssertEqual(transcript.first?.content, "inbox-model")
+        XCTAssertTrue(transcript.first?.isComplete == true)
+        XCTAssertEqual(workspace.inbox.requests.first?.startedThreadID, chat.threadID)
+    }
+
     func testInboxAnswerResumesOnlyAnActiveTurnOnce() async throws {
         let root = try directory()
         let script = #"""

@@ -1,8 +1,10 @@
+import FritzUI
 import SwiftUI
 
 struct IntegrationApprovalView: View {
     let approval: IntegrationApproval
     var answer: ((String) -> Void)? = nil
+    var usesGlass = false
     let resolve: (Bool) -> Void
     @State private var response = ""
 
@@ -29,9 +31,10 @@ struct IntegrationApprovalView: View {
                     if approval.isQuestion { answer?(reply) }
                     else { resolve(true) }
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(FritzButtonStyle(usesGlass ? .floatingPrimary : .primary))
                 .disabled(approval.isQuestion && (reply.isEmpty || reply.utf8.count > 8_000))
             }
+            .buttonStyle(FritzButtonStyle(usesGlass ? .floating : .content))
         }
         .padding(12)
         .background(ChatVisualStyle.pageBackground, in: RoundedRectangle(cornerRadius: ChatVisualStyle.composerCornerRadius))

@@ -74,8 +74,8 @@ struct InboxRequest: Identifiable, Codable {
     }
 
     @discardableResult
-    func capture(_ text: String, projectID: UUID?, threadID: UUID? = nil, entryID: UUID? = nil) -> Bool {
-        save(.init(id: UUID(), title: text, projectID: projectID, threadID: threadID,
+    func capture(_ text: String, projectID: UUID?, threadID: UUID? = nil, entryID: UUID? = nil, id: UUID = UUID()) -> Bool {
+        save(.init(id: id, title: text, projectID: projectID, threadID: threadID,
                    entryID: entryID, approval: nil, status: .captured))
     }
 

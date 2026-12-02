@@ -225,9 +225,11 @@ models in **Local Models** or add a connection in **Remote Models**. See [folder
 ## Inbox on Mac
 
 Open **Inbox** above Projects to see requests across Fritz. Use **New Request**
-to save a task for later. Choose a project or leave it under **No project**.
-You can also use **Save to Inbox** on a chat message to capture it with a link back to the source.
-**Start in Chat** prepares the request as a draft for you to send.
+to submit a task using an available default chat model. Choose a project or leave
+it under **No project**. **Auto start** is on by default and sends the request
+in a new chat. Turn it off to save the request for later, then choose **Start in
+Chat** to prepare an editable draft. You can also use **Save to Inbox** on a chat
+message to capture it with a link back to the source.
 
 Fritz adds explicit questions and proposals to create reminders, open mail
 drafts, and send messages. Review the details and respond in Inbox or Chat.
