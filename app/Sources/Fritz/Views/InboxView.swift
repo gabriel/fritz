@@ -97,7 +97,6 @@ struct InboxView: View {
             }
         }
         .background(FritzWindowStyle.workspaceBackground)
-        .clipShape(RoundedRectangle(cornerRadius: FritzWindowStyle.cornerRadius, style: .continuous))
         .task(id: workspace.inboxProjectRevision) {
             do {
                 projects = try await workspace.repository.inboxProjects()

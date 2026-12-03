@@ -1,6 +1,5 @@
 import FritzUI
 import SwiftUI
-import Combine
 
 struct ProjectsSidebar: View {
     private static let inboxTag = UUID()
@@ -120,14 +119,6 @@ struct ProjectsSidebar: View {
             }
         }
         .listStyle(.sidebar)
-        .task { await workspace.restore() }
-        .onReceive(Timer.publish(every: 2, on: .main, in: .common).autoconnect()) { _ in
-            workspace.inbox.wakeDueRequests()
-            Task { await workspace.refreshAvailability() }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            Task { await workspace.refreshAvailability() }
-        }
         .confirmationDialog("Delete Thread?", isPresented: Binding(
             get: { deleting != nil }, set: { if !$0 { deleting = nil } }
         ), presenting: deleting) { thread in
