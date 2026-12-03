@@ -142,15 +142,13 @@ struct ChatComposer: View {
 
     private var projectAccessMenu: some View {
         Menu {
-            Picker("Project Access for This Chat", selection: $projectAccessOverride) {
+            Picker("", selection: $projectAccessOverride) {
                 Text("Use Settings Default").tag(nil as ProjectAccess?)
                 ForEach(ProjectAccess.allCases, id: \.self) { access in
                     Text(access.title).tag(Optional(access))
                 }
             }
             .pickerStyle(.inline)
-            Divider()
-            Text("Shell commands can access files outside the project.")
         } label: {
             Label(projectAccess == .commands ? "Run Commands" : projectAccess.title, systemImage: "lock.shield")
                 .font(.body)
