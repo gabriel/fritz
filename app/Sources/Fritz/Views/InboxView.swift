@@ -157,8 +157,10 @@ struct InboxView: View {
                     .lineLimit(1)
                     .frame(maxWidth: 130)
             }
-            .buttonStyle(.glass)
-            .buttonBorderShape(.capsule)
+            .menuStyle(.borderlessButton)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .glassEffect(.regular.interactive())
             .accessibilityLabel("Project")
             .accessibilityValue(projectFilterTitle)
             .fixedSize()
