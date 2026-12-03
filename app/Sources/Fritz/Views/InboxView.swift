@@ -6,6 +6,7 @@ struct InboxView: View {
     let state: FritzState
     let openModels: (ModelsLocation) -> Void
     private var workspace: WorkspaceStore { state.workspace }
+    private var canUseRequestActions: Bool { workspace.canSave && !workspace.isEditing }
     @State private var selection: UUID?
     @State private var tab: InboxTab = .open
     @State private var filter: ProjectFilter = .all
@@ -229,20 +230,7 @@ struct InboxView: View {
             if request.isSnoozed {
                 Button("Unsnooze") { workspace.inbox.snooze(request.id, until: nil) }
             } else if request.status == .captured || request.status == .interrupted {
-                Menu("Snooze") {
-                    Button("For One Hour") {
-                        workspace.inbox.snooze(request.id, until: .now.addingTimeInterval(3600))
-                    }
-                    Button("Until Tomorrow") {
-                        let calendar = Calendar.current
-                        let today = calendar.startOfDay(for: .now)
-                        if let tomorrow = calendar.date(byAdding: .day, value: 1, to: today),
-                           let morning = calendar.date(bySettingHour: 9, minute: 0, second: 0, of: tomorrow) {
-                            workspace.inbox.snooze(request.id, until: morning)
-                        }
-                    }
-                }
-                .fixedSize()
+                snoozeMenu(for: request)
             }
             if request.status == .captured {
                 Button("Decline") { workspace.inbox.update(request.id, status: .declined) }
@@ -263,7 +251,34 @@ struct InboxView: View {
         }
         .buttonStyle(FritzButtonStyle(.floating))
         .modifier(FritzGlassControlGroup())
-        .disabled(workspace.isEditing || !workspace.canSave)
+        .disabled(!canUseRequestActions)
+    }
+
+    @ViewBuilder private func snoozeMenu(for request: InboxRequest) -> some View {
+        let menu = Menu("Snooze") {
+            Button("For One Hour") {
+                workspace.inbox.snooze(request.id, until: .now.addingTimeInterval(3600))
+            }
+            Button("Until Tomorrow") {
+                let calendar = Calendar.current
+                let today = calendar.startOfDay(for: .now)
+                if let tomorrow = calendar.date(byAdding: .day, value: 1, to: today),
+                   let morning = calendar.date(bySettingHour: 9, minute: 0, second: 0, of: tomorrow) {
+                    workspace.inbox.snooze(request.id, until: morning)
+                }
+            }
+        }
+        .fixedSize()
+
+        if #available(macOS 26.0, *) {
+            menu
+                .menuStyle(.borderlessButton)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
+                .glassEffect(.regular.interactive(canUseRequestActions))
+        } else {
+            menu
+        }
     }
 }
 

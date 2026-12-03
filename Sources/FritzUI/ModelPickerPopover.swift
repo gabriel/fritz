@@ -157,7 +157,10 @@ public struct ModelPickerPopover<Value>: View {
     .menuIndicator(.hidden)
 
     if #available(macOS 26.0, *) {
-      menu.buttonStyle(.glass).buttonBorderShape(.circle)
+      menu
+        .menuStyle(.borderlessButton)
+        .frame(width: 28, height: 28)
+        .glassEffect(.regular.interactive(), in: Circle())
     } else {
       menu.buttonStyle(.borderless)
     }
