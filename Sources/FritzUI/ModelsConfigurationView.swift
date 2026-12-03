@@ -460,11 +460,27 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
             }
         }
         Section {
-            DisclosureGroup("Advanced", isExpanded: $showsAdvanced) {
+            Button {
+                showsAdvanced.toggle()
+            } label: {
+                HStack {
+                    Text("Advanced")
+                    Spacer()
+                    Image(systemName: showsAdvanced ? "chevron.down" : "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(showsAdvanced ? "Expanded" : "Collapsed")
+
+            if showsAdvanced {
                 if !requiresEndpoint { endpointField }
                 if category == .llm {
                     TextField("Connection name", text: $name)
-                    if initialModel == nil && !usesBedrockProfile {
+                    if showsManualModelID {
                         TextField("Manual Model ID", text: $modelID, prompt: Text("Optional")).autocorrectionDisabled()
                     }
                 }
@@ -496,6 +512,7 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
     private var usesBedrockProfile: Bool {
         AIProviderPreset.matching(provider: preset.provider, baseURL: resolvedEndpoint) == .amazonBedrockRuntime
     }
+    private var showsManualModelID: Bool { category == .llm && initialModel == nil && !usesBedrockProfile }
     private var resolvedEndpoint: String {
         let value = endpoint.trimmingCharacters(in: .whitespacesAndNewlines)
         return value.isEmpty ? preset.baseURL : value
@@ -511,12 +528,14 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
                 + (managesLocalAPI || nativeModel.state == .installed ? 65 : 0)
                 + (nativeModel.installedURL == nil ? 44 : 50)
         } else if category == .decision {
-            base = 350 + (showsAdvanced ? 100 : 0)
+            base = 350
         } else {
-            base = 370 + (requiresEndpoint ? 64 : 0) + (showsAdvanced ? (requiresEndpoint ? 150 : 210) : 0)
+            base = 370 + (requiresEndpoint ? 64 : 0)
                 + (discoveryError == nil ? 0 : 60)
         }
-        return base - (existing == nil ? 32 : 0) + (duplicateConnection == nil ? 0 : 44)
+        let advancedRows = (requiresEndpoint ? 0 : 1) + (category == .llm ? 1 : 0) + (showsManualModelID ? 1 : 0)
+        let advancedHeight: CGFloat = !managesLocalModels && showsAdvanced ? CGFloat(advancedRows) * 40 : 0
+        return base + advancedHeight - (existing == nil ? 32 : 0) + (duplicateConnection == nil ? 0 : 44)
     }
     private var canSubmit: Bool {
         if showsDecisionControls { return localSession.status != .stopping }

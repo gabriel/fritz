@@ -499,6 +499,38 @@ final class SharedControlSnapshots: XCTestCase {
 }
 
 extension SharedControlSnapshots {
+    func testAttachedRemoteModelAdvancedDisclosure() async throws {
+        try DialogSnapshot.requireEnabled()
+        for appearance in DialogSnapshot.appearances {
+            let editor = ModelsProviderEditor(store: ModelsFixture(state: "empty"), localModels: RuntimeFixture(),
+                                              existing: nil, initialPreset: .amazonBedrockRuntime, remoteOnly: true)
+            try await DialogSnapshot.withSheet(editor, appearance: appearance) { sheet in
+                let collapsed = try await DialogSnapshot.check(sheet, name: "remote-model-advanced-collapsed", appearance: appearance)
+                try clickAdvanced(in: sheet)
+
+                let expanded = try await DialogSnapshot.check(sheet, name: "remote-model-advanced-expanded", appearance: appearance)
+                XCTAssertGreaterThan(expanded.height, collapsed.height)
+                XCTAssertEqual(expanded.width, collapsed.width)
+                try clickAdvanced(in: sheet)
+
+                let recollapsed = try await DialogSnapshot.check(sheet, name: "remote-model-advanced-collapsed", appearance: appearance)
+                XCTAssertEqual(recollapsed, collapsed)
+            }
+        }
+    }
+
+    private func clickAdvanced(in sheet: NSWindow) throws {
+        let content = try XCTUnwrap(sheet.contentView)
+        // Exercise the blank middle of the row in the captured Bedrock sheet.
+        let point = NSPoint(x: content.bounds.midX, y: content.bounds.height - 215)
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            let event = try XCTUnwrap(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: sheet.windowNumber,
+                context: nil, eventNumber: 0, clickCount: 1, pressure: 0))
+            sheet.sendEvent(event)
+        }
+    }
+
     func testAttachedModelDownloadStates() async throws {
         try DialogSnapshot.requireEnabled()
         let model = NativeModelDescriptor(id: "fixture", name: "Qwen3.5 9B", size: 5_680_000_000,
