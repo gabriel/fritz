@@ -79,6 +79,7 @@ struct InboxView: View {
                     Text(request.updated, format: .relative(presentation: .named))
                 }.width(min: 65, ideal: 95)
             }
+            .alternatingRowBackgrounds(.disabled)
             .overlay {
                 if rows.isEmpty {
                     Text(tab == .history ? "No resolved requests" : tab == .snoozed ? "No snoozed requests" : "No open requests")
