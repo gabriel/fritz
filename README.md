@@ -230,7 +230,8 @@ models in **Local Models** or add a connection in **Remote Models**. See [folder
 
 ## Inbox on Mac
 
-Open **Inbox** above Projects to see requests across Fritz. Use **New Request**
+Open **Inbox** above Projects to see requests across Fritz. Use the sidebar icon
+in the window toolbar to hide or show the left sidebar. Use **New Request**
 to submit a task using an available default chat model. Choose a project or leave
 it under **No project**. **Auto start** is on by default and sends the request
 in a new chat. Turn it off to save the request for later, then choose **Start in

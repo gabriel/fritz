@@ -11,7 +11,8 @@ relevant light/dark, empty, populated, loading, and error states. For changes to
 the following surfaces, include these behaviors:
 
 - **Window and toolbar:** traffic lights, drag regions, resize/minimum width,
-  persistent sidebar without a toggle, + menu, New Project default folder creation,
+  the native left sidebar toggle in the toolbar and View menu, selection when hiding
+  and showing the sidebar in Chat and Inbox, + menu, New Project default folder creation,
   custom folder selection/cancel, and Settings
   opening with Command-comma. The toolbar CPU and cloud buttons open Local Models and Remote Models directly, without a dropdown.
   Enter and exit fullscreen in light and dark appearance; the toolbar background
@@ -20,6 +21,8 @@ the following surfaces, include these behaviors:
   a flat toolbar strip.
   Compare the toolbar with the exposed padding around the rounded detail corner:
   the color must remain continuous in fullscreen as well as in a normal window.
+- **Inbox:** Check that the table has square corners in light and dark appearance.
+  Verify the empty messages and select a populated row to reveal request details.
 - **Local model status bar:** Check the bottom of the main window while a local
   model starts, runs, and stops. Verify memory updates, idle and remote-only chats,
   the View menu toggle, and preference restoration after relaunch. The resident

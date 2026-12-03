@@ -1,3 +1,4 @@
+import Combine
 import FritzUI
 import FritzUpdates
 import Fritz
@@ -195,6 +196,7 @@ struct FritzApp: App {
         .defaultSize(width: 1080, height: 760)
         .fritzWindowStyle()
         .commands {
+            SidebarCommands()
             CommandGroup(replacing: .appInfo) {
                 let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Fritz"
                 Button("About \(appName)") {
@@ -341,6 +343,14 @@ private struct FritzWorkspaceView: View {
         }
         .fritzWindowBackground()
         .frame(minWidth: 900, minHeight: 620)
+        .task { await state.workspace.restore() }
+        .onReceive(Timer.publish(every: 2, on: .main, in: .common).autoconnect()) { _ in
+            state.workspace.inbox.wakeDueRequests()
+            Task { await state.workspace.refreshAvailability() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { await state.workspace.refreshAvailability() }
+        }
         .onChange(of: browserTabs.session) { browserTabs.saveSession() }
         .onChange(of: state.isBrowserPresented ? browserTabs.selectedTab?.id : nil, initial: true) {
             if state.isBrowserPresented { browserTabs.selectedTab?.activate() }
@@ -363,11 +373,10 @@ private struct FritzWorkspaceView: View {
     }
 
     private var workspace: some View {
-        NavigationSplitView(columnVisibility: .constant(.all)) {
+        NavigationSplitView {
             ProjectsSidebar(workspace: state.workspace)
                 .frame(minWidth: 240, idealWidth: 280, maxWidth: 360)
                 .navigationSplitViewColumnWidth(min: 240, ideal: 280, max: 360)
-                .toolbar(removing: .sidebarToggle)
         } detail: {
             let trailingInset: CGFloat = 8
             VStack(spacing: 0) {
