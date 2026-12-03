@@ -104,6 +104,7 @@ public struct NativeModelDescriptor: Decodable, Identifiable, Equatable, Sendabl
     public let memoryGB: Int
     public let licenseURL: URL
     public let benchmarkScore: BenchmarkScore?
+    public let kvCacheEstimate: KVCacheEstimate?
     private let abliterated: Bool?
     private let engine: String?
     private let limit: CatalogLimit?
@@ -142,6 +143,18 @@ public struct NativeModelDescriptor: Decodable, Identifiable, Equatable, Sendabl
         }
     }
 
+    public struct KVCacheEstimate: Decodable, Equatable, Sendable {
+        public let tokens: UInt32
+        public let standardBytes: UInt64
+        public let quantizedBytes: UInt64?
+
+        private enum CodingKeys: String, CodingKey {
+            case tokens
+            case standardBytes = "standard_bytes"
+            case quantizedBytes = "quantized_bytes"
+        }
+    }
+
     public struct BenchmarkScore: Decodable, Equatable, Sendable {
         public let points: Int
         public let configuration: String
@@ -166,6 +179,7 @@ public struct NativeModelDescriptor: Decodable, Identifiable, Equatable, Sendabl
         self.licenseURL = licenseURL
         abliterated = isAbliterated ? true : nil
         benchmarkScore = nil
+        kvCacheEstimate = nil
         engine = nil
         limit = nil
         quantizedKVCacheRecommendedThroughGB = nil
@@ -179,6 +193,7 @@ public struct NativeModelDescriptor: Decodable, Identifiable, Equatable, Sendabl
         case ollamaTag = "ollama_tag"
         case catalogReleaseDate = "release_date"
         case benchmarkScore = "benchmark_score"
+        case kvCacheEstimate = "kv_cache_estimate"
         case quantizedKVCacheRecommendedThroughGB = "quantized_kv_cache_recommended_through_gb"
         case memoryGB = "memory_gb", licenseURL = "license_url"
     }
