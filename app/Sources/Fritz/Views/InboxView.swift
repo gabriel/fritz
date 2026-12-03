@@ -13,7 +13,17 @@ struct InboxView: View {
     @State private var showsCapture = false
     @State private var projectError: String?
 
-    private enum InboxTab { case open, snoozed, history }
+    private enum InboxTab: CaseIterable {
+        case open, snoozed, history
+
+        var title: LocalizedStringKey {
+            switch self {
+            case .open: "Open"
+            case .snoozed: "Snoozed"
+            case .history: "History"
+            }
+        }
+    }
 
     private enum ProjectFilter: Hashable {
         case all, standalone, project(UUID)
@@ -41,23 +51,8 @@ struct InboxView: View {
             HStack(spacing: 12) {
                 Text("Inbox").font(.headline).accessibilityAddTraits(.isHeader)
                 Spacer()
-                Picker("View", selection: $tab) {
-                    Text("Open").tag(InboxTab.open)
-                    Text("Snoozed").tag(InboxTab.snoozed)
-                    Text("History").tag(InboxTab.history)
-                }
-                .labelsHidden()
-                .pickerStyle(.segmented)
-                .fixedSize()
-                Picker("Project", selection: $filter) {
-                    Text("All Projects").tag(ProjectFilter.all)
-                    Text("No project").tag(ProjectFilter.standalone)
-                    ForEach(projects) { project in
-                        Text(project.name).tag(ProjectFilter.project(project.id))
-                    }
-                }
-                .labelsHidden()
-                .fixedSize()
+                statusSelector
+                projectSelector
                 Button("New Request", systemImage: "plus") { showsCapture = true }
                     .buttonStyle(FritzButtonStyle(.floatingPrimary))
                     .disabled(!workspace.inbox.isAvailable)
@@ -84,6 +79,7 @@ struct InboxView: View {
                     Text(request.updated, format: .relative(presentation: .named))
                 }.width(min: 65, ideal: 95)
             }
+            .alternatingRowBackgrounds(.disabled)
             .overlay {
                 if rows.isEmpty {
                     Text(tab == .history ? "No resolved requests" : tab == .snoozed ? "No snoozed requests" : "No open requests")
@@ -112,6 +108,90 @@ struct InboxView: View {
         }
         .sheet(isPresented: $showsCapture) {
             InboxCaptureSheet(projects: projects, state: state, openModels: openModels)
+        }
+    }
+
+    @ViewBuilder private var statusSelector: some View {
+        if #available(macOS 26.0, *) {
+            HStack(spacing: 0) {
+                ForEach(InboxTab.allCases, id: \.self) { option in
+                    Button {
+                        tab = option
+                    } label: {
+                        Text(option.title)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 3)
+                            .background {
+                                if tab == option {
+                                    Capsule().fill(.tint.opacity(0.24))
+                                }
+                            }
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(tab == option ? .isSelected : [])
+                }
+            }
+            .padding(3)
+            .glassEffect()
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("View")
+            .fixedSize()
+        } else {
+            Picker("View", selection: $tab) {
+                ForEach(InboxTab.allCases, id: \.self) { option in
+                    Text(option.title).tag(option)
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.segmented)
+            .fixedSize()
+        }
+    }
+
+    @ViewBuilder private var projectSelector: some View {
+        if #available(macOS 26.0, *) {
+            Menu {
+                projectPicker.pickerStyle(.inline)
+            } label: {
+                projectFilterTitle
+                    .lineLimit(1)
+                    .frame(maxWidth: 130)
+            }
+            .menuStyle(.borderlessButton)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .glassEffect(.regular.interactive())
+            .accessibilityLabel("Project")
+            .accessibilityValue(projectFilterTitle)
+            .fixedSize()
+        } else {
+            projectPicker.labelsHidden().fixedSize()
+        }
+    }
+
+    private var projectFilterTitle: Text {
+        switch filter {
+        case .all:
+            Text("All Projects")
+        case .standalone:
+            Text("No project")
+        case .project(let id):
+            if let project = projects.first(where: { $0.id == id }) {
+                Text(project.name)
+            } else {
+                Text("All Projects")
+            }
+        }
+    }
+
+    private var projectPicker: some View {
+        Picker("Project", selection: $filter) {
+            Text("All Projects").tag(ProjectFilter.all)
+            Text("No project").tag(ProjectFilter.standalone)
+            ForEach(projects) { project in
+                Text(project.name).tag(ProjectFilter.project(project.id))
+            }
         }
     }
 
