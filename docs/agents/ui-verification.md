@@ -164,8 +164,10 @@ the following surfaces, include these behaviors:
   Folder rows have no model actions and show only the family name.
   At the Local Models window's minimum width, verify the model columns fit
   without horizontal scrolling. Check that Model shows the name and type,
-  Download shows the rounded file size, and Est. RAM / Needed shows estimated
-  weight memory and the recommended system RAM or a dash when unavailable.
+  Download shows the rounded file size, and Est. RAM shows approximate weight
+  and KV cache memory where available. Check whole and half GiB totals, the
+  `≅` prefix when 8-bit is selected, and a weights-only estimate when cache data
+  is unavailable. Check the reference context and cache modes in the estimate's help.
   Double-click an Ollama Library row to verify its description and capability
   list are available in Model Details. Check that Install in Ollama appears for
   a missing variant, and that an installed variant shows its status on reopen.

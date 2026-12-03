@@ -391,21 +391,22 @@ public struct ModelsCatalogView: View {
                         .monospacedDigit()
                 }
             }.width(76)
-            TableColumn("Est. RAM / Needed") { row in
+            TableColumn("Est. RAM") { row in
                 if let descriptor = row.modelRow?.descriptor {
-                    let weights = (Double(descriptor.size) / 1_073_741_824).formatted(.number.precision(.fractionLength(0...1)))
-                    let needed = descriptor.memoryGB > 0 ? "\(descriptor.memoryGB.formatted()) GiB" : "—"
-                    let details = "About \(weights) GiB for model weights. Runtime memory varies with context and cache settings. Recommended system RAM: \(needed)."
-                    Text("≈\(weights) / \(needed)")
-                        .help(details)
-                        .accessibilityLabel(details)
+                    let estimate = localMemory(for: descriptor, quantized: isKVCacheQuantized(descriptor.id))
+                    Text(estimate.title)
+                        .help(estimate.details)
+                        .accessibilityLabel(estimate.details)
                         .monospacedDigit()
+                        .lineLimit(1)
                 } else if case .ollama(let listing) = row {
-                    Text("\(listing.libraryMemoryEstimate) / —")
+                    Text(listing.libraryMemoryEstimate)
                         .help(listing.libraryMemoryDetails)
                         .accessibilityLabel(listing.libraryMemoryDetails)
                         .monospacedDigit()
                         .lineLimit(1)
+                } else if row.modelRow != nil {
+                    Text("—").help("RAM estimate unavailable.")
                 }
             }.width(122)
             TableColumn("Context") { row in
@@ -499,6 +500,37 @@ public struct ModelsCatalogView: View {
             details += " Automatic last fit \(standard.formatted()) tokens with Standard and \(quantized.formatted()) with 8-bit."
         }
         return details
+    }
+
+    private func localMemory(for model: NativeModelDescriptor, quantized: Bool) -> (title: String, details: String) {
+        let gibibyte = 1_073_741_824.0
+        let weights = Double(model.size) / gibibyte
+        let weightsTitle = compactRAM(weights)
+        let format = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(0...2))
+        guard let cache = model.kvCacheEstimate else {
+            return (weightsTitle, "About \(weights.formatted(format)) GiB for model weights. Cache and compute memory estimates are unavailable.")
+        }
+
+        let context = "\(cache.tokens.formatted()) tokens"
+        func details(for cacheBytes: UInt64, mode: String) -> String {
+            let cacheSize = Double(cacheBytes) / gibibyte
+            let total = (weights + cacheSize).formatted(format)
+            return "\(mode) uses about \(total) GiB (\(cacheSize.formatted(format)) GiB for the KV cache)."
+        }
+
+        let standard = details(for: cache.standardBytes, mode: "Standard")
+        let overhead = "Compute buffers and other runtime allocations add memory."
+        let estimate = "At \(context), \(standard)"
+        if let quantizedBytes = cache.quantizedBytes {
+            let cacheBytes = quantized ? quantizedBytes : cache.standardBytes
+            let title = compactRAM(weights + Double(cacheBytes) / gibibyte)
+            return ((quantized ? "≅" : "") + title,
+                    "\(estimate) \(details(for: quantizedBytes, mode: "8-bit")) \(overhead)")
+        }
+        if quantized {
+            return (weightsTitle, "8-bit KV cache estimate unavailable. The displayed value covers model weights. \(estimate) \(overhead)")
+        }
+        return (compactRAM(weights + Double(cache.standardBytes) / gibibyte), "\(estimate) \(overhead)")
     }
 
     private func localContext(for row: LocalModelRow) -> (title: String, details: String) {
@@ -919,6 +951,11 @@ private struct OllamaListingDetails: View {
     }
 }
 
+private func compactRAM(_ gibibytes: Double) -> String {
+    let rounded = (gibibytes * 2).rounded() / 2
+    return rounded.formatted(.number.precision(.fractionLength(0...1))) + "G"
+}
+
 private extension OllamaModelListing {
     var libraryDownloadSize: String {
         guard let sizes = referenceVariant?.downloadSizes, let first = sizes.first else { return "—" }
@@ -934,7 +971,18 @@ private extension OllamaModelListing {
     }
 
     var libraryMemoryEstimate: String {
-        referenceVariant?.downloadSizes.last.map { "≈\($0)" } ?? "—"
+        guard let size = referenceVariant?.downloadSizes.last else { return "—" }
+        let parts = size.split(separator: " ")
+        guard parts.count == 2, let amount = Double(parts[0]) else { return "—" }
+        let bytes: Double
+        switch parts[1] {
+        case "KB": bytes = amount * 1_000
+        case "MB": bytes = amount * 1_000_000
+        case "GB": bytes = amount * 1_000_000_000
+        case "TB": bytes = amount * 1_000_000_000_000
+        default: return "—"
+        }
+        return compactRAM(bytes / 1_073_741_824)
     }
 
     var libraryMemoryDetails: String {

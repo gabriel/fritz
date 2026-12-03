@@ -48,9 +48,13 @@ from Ollama. For example, Ollama lists Vision for
 Inkling 2 Mini, and Fritz uses its GGUF weights for local text chat.
 Ollama Library rows show a local tag's download size and supported context.
 Fritz uses `:latest` when it has a local download and otherwise uses the first
-downloadable tag listed by Ollama. **Est. RAM / Needed** shows estimated
-weight memory and the recommended system RAM when available. Runtime memory
-also depends on context, cache settings, and compute buffers.
+downloadable tag listed by Ollama. **Est. RAM** shows approximate weights plus
+KV cache for the selected cache mode, rounded to the nearest half GiB. An
+8-bit estimate has a `≅` prefix. Chat estimates use up to 8,192 tokens as a
+common reference. Hover for the reference token count and available cache
+estimates. Compute buffers and other runtime allocations add memory. Rows
+without cache data, including Ollama Library listings, estimate weight memory
+from download size when available.
 Double-click an **Ollama Library** listing to check whether the displayed variant
 is installed in Ollama and to download it if needed. Use **Set Up Model** on a
 Fritz variant to download it to Model Storage for native text inference.
@@ -71,6 +75,22 @@ quantization, and no external projector or adapter. Other variants remain
 available through the Ollama service. Existing pins stay available by their
 original ID and checksum. Check the resulting diff and smoke-test representative
 downloads on the bundled runtime.
+
+To add missing KV cache estimates for pinned GGUFs, build the catalog estimator
+on a Metal-capable Mac and run it against the catalog:
+
+```sh
+mise exec -- python3 scripts/build-cache.py sh -c '
+  cmake -S native -B "$FRITZ_SWIFT_BUILD/kv-estimator" -DFRITZ_LLAMA_SOURCE="$FRITZ_LLAMA_SOURCE" \
+    -DCMAKE_OSX_SYSROOT="$(xcrun --sdk macosx --show-sdk-path)" &&
+  cmake --build "$FRITZ_SWIFT_BUILD/kv-estimator" --target fritz_cache_estimate --parallel &&
+  python3 scripts/update-model-catalog.py --estimate-kv-cache "$FRITZ_SWIFT_BUILD/kv-estimator/fritz_cache_estimate"
+'
+```
+
+The estimator reads bounded GGUF prefixes and uses llama.cpp's no-allocation
+memory measurement. It uses the pinned engine and records an 8-bit endpoint
+when the engine reports a smaller cache with that mode.
 
 Click the **Score** column in Local Models or Download Local Model to sort by the
 [Artificial Analysis Intelligence Index v5.0.1](https://artificialanalysis.ai/methodology/intelligence-benchmarking).
