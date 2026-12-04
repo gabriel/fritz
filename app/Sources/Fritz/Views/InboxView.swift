@@ -295,6 +295,25 @@ private struct InboxCaptureSheet: View {
 
     private var request: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 
+    private var modelPicker: some View {
+        let installedIDs = state.providers.installedLocalModelIDs
+        let models = state.inboxModels.map {
+            ChatModelPickerPopover.item($0, installedLocalIDs: installedIDs, includesConnectionName: true)
+        }
+        let modelsByID = Dictionary(models.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return ModelPickerField(
+            "Default model", models: models, selectedModelID: state.inboxDefaultModel?.id,
+            recentModels: state.providers.recentModels.compactMap { modelsByID[$0.id] },
+            configureModels: { openModels(.remote) }, configureLocalModels: { openModels(.local) }
+        ) { model in
+            do {
+                try state.settings.setInboxModel(model.id)
+                modelError = nil
+                state.workspace.error = nil
+            } catch { modelError = error.localizedDescription }
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("New Request").font(.headline)
@@ -306,35 +325,12 @@ private struct InboxCaptureSheet: View {
                     Text(project.name).tag(Optional(project.id))
                 }
             }
-            Picker("Default model", selection: Binding(
-                get: { state.inboxDefaultModel?.id },
-                set: { id in
-                    guard let id else { return }
-                    do {
-                        try state.settings.setInboxModel(id)
-                        modelError = nil
-                        state.workspace.error = nil
-                    } catch { modelError = error.localizedDescription }
-                }
-            )) {
-                Text("Choose a chat model").tag(nil as String?)
-                ForEach(state.inboxModels) { model in
-                    Text([model.displayName, model.connectionName].compactMap { $0 }.joined(separator: " · "))
-                        .tag(Optional(model.id))
-                }
-            }
-            .disabled(state.inboxModels.isEmpty)
+            modelPicker
             if state.inboxModels.isEmpty {
                 if state.providers.isLoading {
                     ProgressView("Loading models…").controlSize(.small)
                 } else {
                     Text("Set up a chat model to accept requests.").foregroundStyle(.secondary)
-                    HStack {
-                        Button("Local Models") { openModels(.local) }
-                        Button("Remote Models") { openModels(.remote) }
-                    }
-                    .buttonStyle(FritzButtonStyle(.floating))
-                    .modifier(FritzGlassControlGroup())
                 }
             }
             Toggle("Auto start", isOn: $autoStart).toggleStyle(.checkbox)

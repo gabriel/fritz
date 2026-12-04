@@ -8,8 +8,10 @@ public struct ModelPickerPopover<Value>: View {
   let modelProviders: [String]
   let selectedModelID: String?
   let selectModel: (ModelPickerItem<Value>) -> Void
-  let configureModels: () -> Void
+  let configureModels: (() -> Void)?
   let configureLocalModels: (() -> Void)?
+  let defaultModel: ModelPickerItem<Value>?
+  let showsFilters: Bool
   @State private var searchText = ""
   @State private var selectedProvider: PickerProvider?
   @State private var selectedLocal: Bool?
@@ -22,10 +24,12 @@ public struct ModelPickerPopover<Value>: View {
     modelProviders: [String],
     selectedModelID: String?,
     selectModel: @escaping (ModelPickerItem<Value>) -> Void,
-    configureModels: @escaping () -> Void,
+    configureModels: (() -> Void)? = nil,
     initialSearchText: String = "",
     supportedProviders: [PickerProvider] = [],
-    configureLocalModels: (() -> Void)? = nil
+    configureLocalModels: (() -> Void)? = nil,
+    defaultModel: ModelPickerItem<Value>? = nil,
+    showsFilters: Bool = true
   ) {
     self.supportedProviders = supportedProviders
     self.models = models
@@ -35,6 +39,8 @@ public struct ModelPickerPopover<Value>: View {
     self.selectModel = selectModel
     self.configureModels = configureModels
     self.configureLocalModels = configureLocalModels
+    self.defaultModel = defaultModel
+    self.showsFilters = showsFilters
     _searchText = State(initialValue: initialSearchText)
   }
 
@@ -71,33 +77,41 @@ public struct ModelPickerPopover<Value>: View {
         .disabled(searchText.isEmpty)
         .accessibilityHidden(searchText.isEmpty)
 
-        Group {
-          if let configureLocalModels {
-            managementMenu(configureLocalModels: configureLocalModels)
-          } else {
-            Button(action: configureModels) { managementButtonLabel }
-              .buttonStyle(FritzButtonStyle(.inline))
+        if let configureModels {
+          Group {
+            if let configureLocalModels {
+              managementMenu(configureModels: configureModels, configureLocalModels: configureLocalModels)
+            } else {
+              Button(action: configureModels) { managementButtonLabel }
+                .buttonStyle(FritzButtonStyle(.inline))
+            }
           }
+          .accessibilityLabel("Open Models")
+          .help("Open Models")
         }
-        .accessibilityLabel("Open Models")
-        .help("Open Models")
       }
       .padding(12)
       .fixedSize(horizontal: false, vertical: true)
 
-      PickerFilterHeightLimit {
-        ViewThatFits(in: .vertical) {
-          providerFilterRows(filters[...])
-          ForEach((0..<filters.count).reversed(), id: \.self) { count in
-            providerFilterRows(filters.prefix(count), overflow: filters.dropFirst(count))
+      if showsFilters {
+        PickerFilterHeightLimit {
+          ViewThatFits(in: .vertical) {
+            providerFilterRows(filters[...])
+            ForEach((0..<filters.count).reversed(), id: \.self) { count in
+              providerFilterRows(filters.prefix(count), overflow: filters.dropFirst(count))
+            }
           }
         }
+        .padding(.horizontal, 12)
+        .padding(.bottom, 8)
       }
-      .padding(.horizontal, 12)
-      .padding(.bottom, 8)
 
       ScrollView {
         LazyVStack(alignment: .leading, spacing: 2) {
+          if let defaultModel, !ModelPickerData<Value>.search([defaultModel], query: query).isEmpty {
+            ChatModelPickerListRow(model: defaultModel, selectedModelID: selectedModelID,
+              showsSourceName: false, selectModel: selectModel)
+          }
           if showsUnfilteredSections {
             ForEach(sections) { section in
               let sectionShowsSourceName =
@@ -146,7 +160,9 @@ public struct ModelPickerPopover<Value>: View {
   }
 
   @ViewBuilder
-  private func managementMenu(configureLocalModels: @escaping () -> Void) -> some View {
+  private func managementMenu(
+    configureModels: @escaping () -> Void, configureLocalModels: @escaping () -> Void
+  ) -> some View {
     let menu = Menu {
       Button("Local Models…", action: configureLocalModels)
       Button("Remote Models…", action: configureModels)
@@ -196,8 +212,10 @@ public struct ModelPickerPopover<Value>: View {
       if let configureLocalModels {
         Button("Local Models", action: configureLocalModels)
       }
-      Button("Remote Models", action: configureModels)
-      Divider()
+      if let configureModels {
+        Button("Remote Models", action: configureModels)
+      }
+      if configureLocalModels != nil || configureModels != nil { Divider() }
       ForEach(providers) { provider in
         Toggle(provider.displayName, isOn: Binding(
           get: { selectedProvider == provider },

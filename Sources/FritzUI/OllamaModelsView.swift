@@ -60,10 +60,11 @@ public struct OllamaModelsView<ModelDetails: View, ErrorContent: View>: View {
       Text("Ollama Models").font(.headline)
       Form {
         Section {
-          Picker("Model", selection: $selectedModel) {
-            ForEach(models) { model in
-              Text(model.name).tag(model.id)
-            }
+          ModelPickerField("Model", models: models.map { model in
+            .init(id: model.id, value: model.id, displayName: model.name,
+                  modelID: model.id, provider: .init(.ollama))
+          }, selectedModelID: selectedModel, showsFilters: false) {
+            selectedModel = $0
           }
           .disabled(busy)
         } footer: {
