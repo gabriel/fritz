@@ -73,7 +73,9 @@ agent protocol in `docs/protocol.md`, and development procedures in
 ## Skills and completion
 
 Repository-owned skills live in `.agents/skills/`; see [sources and routing](docs/agents/skills.md).
-Use `swiftui-patterns` for implementation, `swiftui-pro` for focused reviews,
+Use `macos-settings-ui` for Settings design, implementation, or review, and
+follow Fritz's Settings scene and window conventions above. Use
+`swiftui-patterns` for general SwiftUI implementation, `swiftui-pro` for focused reviews,
 `macos-design-guidelines` for HIG/accessibility questions, `swift-concurrency`
 for task/isolation work, `build-macos-apps` for build/debug/signing or AppKit
 boundaries, and `test-audit` when writing, changing, or reviewing tests. Load only the references needed for the task; no global installation
