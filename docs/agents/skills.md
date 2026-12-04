@@ -10,6 +10,9 @@ only references needed for a task; preserve project safeguards in AGENTS.md.
 - `swift-concurrency`: diagnose isolation, Sendable, task lifetime, and async code.
 - `build-macos-apps`: build/debug Fritz, triage tests and signing, and bridge AppKit.
 - `swiftui-patterns`: implement desktop UI.
+- `macos-settings-ui`: design, implement, or review Settings panes and preference
+  controls. Apply the patterns within Fritz's Settings scene and window conventions
+  in AGENTS.md.
 - `swiftui-pro`: review correctness, state/task ownership, lifecycle, and performance.
 - `macos-design-guidelines`: audit HIG/accessibility or answer a specific native
   convention question.
