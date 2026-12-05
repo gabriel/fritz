@@ -61,8 +61,6 @@ struct PersonalIntegrationsSettingsView: View {
                     ))
                     .disabled(operation != nil)
                 }
-            } header: {
-                Text("Connected Apps").accessibilityAddTraits(.isHeader)
             } footer: {
                 Text("Allow Fritz chats to look up contacts, read reminders, or search Apple Mail. Fritz asks before creating a reminder or opening a mail draft. Results used in a chat are shared with its selected model.")
                 if let error = integrations.error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
@@ -109,8 +107,6 @@ struct TelegramSettingsView: View {
                     }
                     .disabled(token.isEmpty || operation != nil)
                 }
-            } header: {
-                Text("Telegram").accessibilityAddTraits(.isHeader)
             } footer: {
                 if channel.connected {
                     Text("Send /fritz followed by a message in the selected private chat. Fritz uses your default API-based model while the app is open.")

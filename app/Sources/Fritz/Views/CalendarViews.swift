@@ -14,10 +14,11 @@ struct CalendarSettingsView: View {
                 } else {
                     connectButton("Connect Calendar…")
                 }
-            } header: {
-                Text("Calendar")
             } footer: {
                 Text("Fritz reads events from the calendars you select when you ask about your schedule in desktop chat.")
+                if let error = calendar.error {
+                    Text(error).foregroundStyle(.red).textSelection(.enabled)
+                }
             }
             if calendar.connected, calendar.authorized, !calendar.calendars.isEmpty {
                 Section("Allowed Calendars") {
@@ -29,9 +30,6 @@ struct CalendarSettingsView: View {
                         .toggleStyle(.checkbox)
                     }
                 }
-            }
-            if let error = calendar.error {
-                Text(error).foregroundStyle(.red).textSelection(.enabled)
             }
         }
         .fritzSettingsFormStyle()

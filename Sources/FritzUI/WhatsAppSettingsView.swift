@@ -18,18 +18,21 @@ public struct WhatsAppSettingsView: View {
   private let capabilities: String
   private let contentBackground: Color
   private let testNotification: String?
+  private let showsPageTitle: Bool
 
   public init(
     client: IntegrationClient, appName: String, capabilities: String,
     contentBackground: Color = Color(nsColor: .windowBackgroundColor),
     connection: WhatsAppConnection = .init(), groups: [WhatsAppGroup] = [],
-    refreshesOnAppear: Bool = true, testNotification: String? = nil
+    refreshesOnAppear: Bool = true, testNotification: String? = nil,
+    showsPageTitle: Bool = true
   ) {
     self.client = client
     self.appName = appName
     self.capabilities = capabilities
     self.contentBackground = contentBackground
     self.testNotification = testNotification
+    self.showsPageTitle = showsPageTitle
     _connection = State(initialValue: connection)
     _groups = State(initialValue: groups)
     _selectedGroupID = State(initialValue: connection.destination?.id ?? "")
@@ -71,7 +74,9 @@ public struct WhatsAppSettingsView: View {
           .disabled(isWorking)
         }
       } header: {
-        IntegrationSettingsPageTitle("WhatsApp")
+        if showsPageTitle {
+          IntegrationSettingsPageTitle("WhatsApp")
+        }
       } footer: {
         VStack(alignment: .leading, spacing: 12) {
           HStack {
