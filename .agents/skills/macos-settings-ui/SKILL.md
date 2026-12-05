@@ -12,14 +12,14 @@ Use Schnaps as a reference for a native, sidebar-driven Settings window. Preserv
 - Compare the running target with the reference at similar sizes and in the same appearance. Check the sidebar row height and gutters, the divider between columns, and the edge and fill of each form group. A native split view and a grouped form can still look different when linked against different macOS SDKs.
 - Use a compact, leading-aligned sidebar with approximately 28-point rows and a 190-point ideal width. Keep the system selection highlight and accent-tinted SF Symbols. Use compact headers only when additional panes benefit from grouping.
 - Fill the detail column edge to edge with one continuous background. In dark appearance, a cool neutral can distinguish it from a slightly darker sidebar. Keep padding on the scrolling content and the track at the column edge. Reserve corner rounding for individual form groups.
-- Keep groups close to the form surface. The reference uses a thin outline, roughly 6–8-point corners, subtle dividers between rows, about 10 points of horizontal row padding, and a compact title above each group. Use trailing popup pickers and switches to keep value columns visually aligned. Use system text, divider, and focus colors in both appearances.
+- Keep groups close to the form surface. Separate rows with subtle dividers. Use a low-contrast fill with roughly 6–8-point corners, no perimeter stroke, and about 10 points of horizontal row padding. Add a compact group heading where it helps identify the controls. Use trailing popup pickers and switches to keep value columns visually aligned. Use system text, divider, and focus colors in both appearances.
 - Start with the native grouped Form. If the current SDK renders heavier cards than the reference, supply the group layout with SwiftUI sections in a scroll view while retaining native controls, labels, bindings, and keyboard focus. Check the result on the current SDK. Keep any SDK or appearance settings for the rest of the app intact.
 
-Fritz keeps its shared unified window chrome and fills its detail column. For its outlined group implementation, see [FritzSettingsForm](../../../Sources/FritzUI/FritzSettingsForm.swift).
+Fritz keeps its shared unified window chrome and fills its detail column. For its borderless group implementation, see [FritzSettingsForm](../../../Sources/FritzUI/FritzSettingsForm.swift).
 
 ### SwiftUI example
 
-Use a background on the full detail column and apply the group outline inside the scroll content. This example shows the outline treatment for one pane.
+Use a background on the full detail column and a subtle group fill inside the scroll content.
 
 ```swift
 // Detail closure of a NavigationSplitView with a native sidebar.
@@ -34,11 +34,7 @@ ScrollView {
     .toggleStyle(.switch)
     .controlSize(.small)
     .padding(.horizontal, 10)
-    .overlay {
-        RoundedRectangle(cornerRadius: 8)
-            .strokeBorder(.separator)
-            .allowsHitTesting(false)
-    }
+    .background(.primary.opacity(0.025), in: .rect(cornerRadius: 8))
     .padding(20)
 }
 .background(Color(nsColor: .windowBackgroundColor))

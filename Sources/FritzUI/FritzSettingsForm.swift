@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Settings groups with native controls and a shared, outlined section treatment.
+/// Settings groups with native controls and dividers between rows.
 public struct FritzSettingsForm<Content: View>: View {
     private let content: Content
 
@@ -52,11 +52,6 @@ public struct FritzSettingsForm<Content: View>: View {
         }
         .padding(.horizontal, 10)
         .background(.primary.opacity(0.025), in: .rect(cornerRadius: 8))
-        .overlay {
-            RoundedRectangle(cornerRadius: 8)
-                .strokeBorder(.separator)
-                .allowsHitTesting(false)
-        }
     }
 
     private func sectionFooter(_ section: SectionConfiguration) -> some View {
