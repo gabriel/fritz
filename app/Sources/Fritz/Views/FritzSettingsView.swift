@@ -60,6 +60,7 @@ enum FritzSettingsTab: String, Identifiable {
 struct FritzSettingsView: View {
     @Bindable var state: FritzState
     @ObservedObject var updater: AppUpdater
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         GeometryReader { geometry in
@@ -78,29 +79,31 @@ struct FritzSettingsView: View {
                     }
                 }
                 .listStyle(.sidebar)
+                .controlSize(.small)
+                .environment(\.defaultMinListRowHeight, 26)
                 .scrollContentBackground(.hidden)
                 .background(FritzWindowStyle.workspaceBackground)
-                .frame(minWidth: 190, idealWidth: 205, maxWidth: 280)
-                .navigationSplitViewColumnWidth(min: 190, ideal: 205, max: 280)
+                .navigationSplitViewColumnWidth(min: 180, ideal: 190, max: 245)
                 .toolbar(removing: .sidebarToggle)
             } detail: {
                 VStack(spacing: 0) {
                     Text(state.settingsTab.title)
-                        .font(.title2.weight(.semibold))
+                        .font(.headline)
                         .accessibilityAddTraits(.isHeader)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 20)
-                        .padding(.top, 14)
-                        .padding(.bottom, 8)
+                        .padding(.horizontal, 30)
+                        .padding(.vertical, 14)
 
                     settingsPage
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 }
-                // Bound scrolling content to the window while reserving the bottom inset.
-                .frame(height: max(0, geometry.size.height - 8))
-                .background(FritzWindowStyle.contentBackground)
-                .clipShape(.rect(cornerRadius: FritzWindowStyle.cornerRadius))
-                .padding(.leading, 4).padding(.trailing, 8).padding(.bottom, 8)
+                .frame(height: geometry.size.height)
+                .background {
+                    FritzWindowStyle.contentBackground.overlay {
+                        if colorScheme == .dark { Color.indigo.opacity(0.08) }
+                    }
+                    .ignoresSafeArea(.container, edges: .top)
+                }
             }
             .navigationSplitViewStyle(.prominentDetail)
             // Keep a toolbar host so the unified titlebar retains the sidebar outline.
@@ -120,7 +123,9 @@ struct FritzSettingsView: View {
 
     private func settingsRows(_ tabs: [FritzSettingsTab]) -> some View {
         ForEach(tabs) { tab in
-            Label(tab.title, systemImage: tab.systemImage).tag(tab)
+            Label(tab.title, systemImage: tab.systemImage)
+                .listRowInsets(EdgeInsets(top: 2, leading: 8, bottom: 2, trailing: 8))
+                .tag(tab)
         }
     }
 
@@ -137,7 +142,6 @@ struct FritzSettingsView: View {
                 testNotification: "This is a test notification from Fritz.",
                 showsPageTitle: false
             )
-            .fritzSettingsScrollIndicators()
         case .general:
             FritzGeneralSettingsView(updater: updater, settings: state.settings, modelStorage: state.providers.modelStorage)
         case .openUI:
@@ -229,7 +233,7 @@ private struct FritzDecisionSettingsView: View {
                     Button("Retry") { refresh = UUID() }
                 }
             } else if let inventory {
-                Form {
+                FritzSettingsForm {
                     Section {
                         ModelPickerField(
                             "Decision Model", models: inventory.models.map(\.pickerItem),
@@ -254,7 +258,6 @@ private struct FritzDecisionSettingsView: View {
                         }
                     }
                 }
-                .fritzSettingsFormStyle()
             } else {
                 ProgressView("Loading Decision Models")
             }
@@ -315,7 +318,7 @@ private struct FritzMemorySettingsView: View {
             }
             .accessibilityLabel("Saved Memories")
             .scrollIndicators(.never, axes: .horizontal)
-            .fritzSettingsScrollIndicators()
+            .contentMargins(.trailing, -3, for: .scrollIndicators)
             .disabled(!canEdit)
             .contextMenu(forSelectionType: UUID.self) { ids in
                 if let id = ids.first, let entry = entries?.first(where: { $0.id == id }) {
@@ -435,7 +438,7 @@ private struct FritzHarnessSettingsView: View {
     @State private var editingInstructions = false
 
     var body: some View {
-        Form {
+        FritzSettingsForm {
             Section {
                 LabeledContent("Default Chat Instructions") {
                     Button("Edit…") { editingInstructions = true }
@@ -459,7 +462,6 @@ private struct FritzHarnessSettingsView: View {
                 Text("Compaction uses the selected model to summarize older messages. Remote models can incur an additional request charge. Your full transcript stays in Fritz.")
             }
         }
-        .fritzSettingsFormStyle()
         .sheet(isPresented: $editingInstructions) {
             ChatInstructionsSheet(title: "Default Chat Instructions", instructions: settings.defaultInstructions,
                                   resetValue: AppSettings.builtInInstructions, footer: "New chats start with these instructions.") {
@@ -473,8 +475,8 @@ private struct FritzHarnessSettingsView: View {
         }
     }
 
-    private func tokenPicker(_ title: String, selection: Binding<Int>, options: [Int]) -> some View {
-        Picker(title, selection: selection) {
+    private func tokenPicker(_ title: LocalizedStringKey, selection: Binding<Int>, options: [Int]) -> some View {
+        FritzSettingsPicker(title, selection: selection) {
             Text("Automatic").tag(0)
             ForEach(options, id: \.self) { value in
                 Text(value, format: .number).tag(value)
@@ -488,7 +490,7 @@ private struct FritzOpenUISettingsView: View {
     @State private var editingInstructions = false
 
     var body: some View {
-        Form {
+        FritzSettingsForm {
             Section {
                 Toggle("Enable OpenUI", isOn: $settings.isOpenUIEnabled)
                 LabeledContent("Prompt to Include") {
@@ -498,7 +500,6 @@ private struct FritzOpenUISettingsView: View {
                 .disabled(!settings.isOpenUIEnabled)
             }
         }
-        .fritzSettingsFormStyle()
         .sheet(isPresented: $editingInstructions) {
             ChatInstructionsSheet(title: "OpenUI Prompt", instructions: settings.openUIInstructions,
                                   resetValue: AppSettings.builtInOpenUIInstructions, footer: nil) {
@@ -522,17 +523,12 @@ private struct FritzGeneralSettingsView: View {
 
     var body: some View {
         ScrollViewReader { proxy in
-            Form {
+            FritzSettingsForm {
                 Section("Interface") {
-                    LabeledContent("Appearance") {
-                        Picker("Appearance", selection: $settings.appearance) {
-                            ForEach(AppAppearance.allCases) { option in
-                                Text(option.title).tag(option.rawValue)
-                            }
+                    FritzSettingsPicker("Appearance", selection: $settings.appearance) {
+                        ForEach(AppAppearance.allCases) { option in
+                            Text(option.title).tag(option.rawValue)
                         }
-                        .labelsHidden()
-                        .pickerStyle(.segmented)
-                        .fixedSize()
                     }
                     Toggle("Show Fritz in Menu Bar", isOn: $settings.showsMenuBarExtra)
                 }
@@ -541,7 +537,7 @@ private struct FritzGeneralSettingsView: View {
                         .id("model-storage")
                 }
                 Section {
-                    Picker("Update Channel", selection: $settings.updateChannel) {
+                    FritzSettingsPicker("Update Channel", selection: $settings.updateChannel) {
                         ForEach(AppUpdateChannel.allCases) { option in
                             Text(option.title).tag(option.rawValue)
                         }
@@ -564,14 +560,11 @@ private struct FritzGeneralSettingsView: View {
                         showsLicenses = true
                     } label: {
                         settingsActionLabel("Licenses", systemImage: "chevron.right")
-                            .frame(minHeight: 24)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .listRowInsets(EdgeInsets())
                 }
             }
-            .fritzSettingsFormStyle()
             .sheet(isPresented: $showsLicenses) {
                 FritzModelLicensesView()
             }
@@ -648,9 +641,9 @@ private struct FritzPermissionsSettingsView: View {
     @State private var saveError: String?
 
     var body: some View {
-        Form {
+        FritzSettingsForm {
             Section {
-                Picker("Default Project Access", selection: defaultProjectAccess) {
+                FritzSettingsPicker("Default Project Access", selection: defaultProjectAccess) {
                     ForEach(ProjectAccess.allCases, id: \.self) { access in
                         Text(access.title).tag(access)
                     }
@@ -663,7 +656,6 @@ private struct FritzPermissionsSettingsView: View {
                 }
             }
         }
-        .fritzSettingsFormStyle()
     }
 
     private var defaultProjectAccess: Binding<ProjectAccess> {
@@ -697,12 +689,14 @@ private struct FritzToolsSettingsView: View {
     @State private var catalogError: String?
 
     var body: some View {
-        Form {
+        Group {
             if let catalog {
-                toolSection("Decision", tools: catalog.decision, availability: "Available to tool-capable chat models when a decision model is installed or configured.")
-                toolSection("Integrations", tools: catalog.integrations, availability: "Available in desktop chats when the corresponding app or channel is connected in Settings.")
-                toolSection("Project", tools: catalog.project, availability: "For chats with an attached folder, choose access in the composer or set a default in Permissions.")
-                toolSection("Browser", tools: catalog.browser, availability: "Available when the sent message references an open tab with @.")
+                FritzSettingsForm {
+                    toolSection("Decision", tools: catalog.decision, availability: "Available to tool-capable chat models when a decision model is installed or configured.")
+                    toolSection("Integrations", tools: catalog.integrations, availability: "Available in desktop chats when the corresponding app or channel is connected in Settings.")
+                    toolSection("Project", tools: catalog.project, availability: "For chats with an attached folder, choose access in the composer or set a default in Permissions.")
+                    toolSection("Browser", tools: catalog.browser, availability: "Available when the sent message references an open tab with @.")
+                }
             } else if let catalogError {
                 ContentUnavailableView("Tools Unavailable", systemImage: "wrench.and.screwdriver",
                                        description: Text(catalogError))
@@ -710,7 +704,7 @@ private struct FritzToolsSettingsView: View {
                 ProgressView("Loading Tools")
             }
         }
-        .fritzSettingsFormStyle()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .task(id: agent.isRunning) {
             do {
                 catalog = try await agent.request("tools.list")
@@ -745,7 +739,7 @@ private struct FritzServiceSettingsView: View {
     let localModels: LocalModelRuntimeStore
 
     var body: some View {
-        Form {
+        FritzSettingsForm {
             Section {
                 LabeledContent("Status") {
                     Label(agent.isRunning ? "Connected" : "Stopped",
@@ -796,7 +790,6 @@ private struct FritzServiceSettingsView: View {
                 if let error = localModels.service.error { Text(error).foregroundStyle(.orange).textSelection(.enabled) }
             }
         }
-        .fritzSettingsFormStyle()
     }
 }
 
@@ -816,7 +809,7 @@ private struct FritzArchivedChatsView: View {
                 if isLoading { ProgressView() }
                 else if loadError == nil { ContentUnavailableView("No Archived Chats", systemImage: "archivebox") }
             } else {
-                Form {
+                FritzSettingsForm {
                     Section {
                         ForEach(chats) { chat in
                             HStack {
@@ -851,7 +844,6 @@ private struct FritzArchivedChatsView: View {
                         }
                     }
                 }
-                .fritzSettingsFormStyle()
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

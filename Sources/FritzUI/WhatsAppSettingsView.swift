@@ -40,7 +40,7 @@ public struct WhatsAppSettingsView: View {
   }
 
   public var body: some View {
-    Form {
+    FritzSettingsForm {
       Section {
         Toggle(
           "Enabled",
@@ -129,7 +129,7 @@ public struct WhatsAppSettingsView: View {
       if connection.isConnected || connection.destination != nil {
         Section {
           HStack {
-            Picker(
+            FritzSettingsPicker(
               "Group",
               selection: Binding(
                 get: { selectedGroupID },
@@ -177,9 +177,6 @@ public struct WhatsAppSettingsView: View {
         }
       }
     }
-    .formStyle(.grouped)
-    .contentMargins(.vertical, 0, for: .scrollContent)
-    .scrollContentBackground(.hidden)
     .background(contentBackground)
     .fritzButtonSize(.regular)
     .buttonStyle(FritzButtonStyle())

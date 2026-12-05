@@ -1,3 +1,4 @@
+import FritzUI
 import SwiftUI
 
 struct CalendarSettingsView: View {
@@ -5,7 +6,7 @@ struct CalendarSettingsView: View {
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
-        Form {
+        FritzSettingsForm {
             Section {
                 if calendar.connected {
                     LabeledContent("Calendar Access", value: calendar.authorized ? "Connected" : "Permission Required")
@@ -32,7 +33,6 @@ struct CalendarSettingsView: View {
                 }
             }
         }
-        .fritzSettingsFormStyle()
         .task(id: phase) { if phase == .active { await calendar.refresh() } }
     }
 

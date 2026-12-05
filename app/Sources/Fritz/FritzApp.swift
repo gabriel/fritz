@@ -269,7 +269,7 @@ struct FritzApp: App {
         Settings {
             FritzSettingsView(state: state, updater: updater)
         }
-        .defaultSize(width: 900, height: 580)
+        .defaultSize(width: 840, height: 560)
         .windowResizability(.contentMinSize)
         .fritzWindowStyle()
 

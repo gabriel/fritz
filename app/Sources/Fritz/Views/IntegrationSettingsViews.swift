@@ -47,7 +47,7 @@ struct PersonalIntegrationsSettingsView: View {
     @State private var operation: Task<Void, Never>?
 
     var body: some View {
-        Form {
+        FritzSettingsForm {
             Section {
                 ForEach(DesktopIntegrations.Access.allCases) { access in
                     Toggle(access.rawValue, isOn: Binding(
@@ -66,7 +66,6 @@ struct PersonalIntegrationsSettingsView: View {
                 if let error = integrations.error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
             }
         }
-        .fritzSettingsFormStyle()
         .onDisappear { operation?.cancel() }
     }
 }
@@ -78,7 +77,7 @@ struct TelegramSettingsView: View {
     @State private var operation: Task<Void, Never>?
 
     var body: some View {
-        Form {
+        FritzSettingsForm {
             Section {
                 if let name = channel.connectedName {
                     LabeledContent("Destination", value: name)
@@ -99,7 +98,12 @@ struct TelegramSettingsView: View {
                     LabeledContent("Pairing Command") { Text(command).textSelection(.enabled) }
                     Button("Cancel Pairing") { operation?.cancel() }
                 } else {
-                    SecureField("Bot Token", text: $token).disabled(operation != nil)
+                    LabeledContent("Bot Token") {
+                        SecureField("Bot Token", text: $token)
+                            .labelsHidden()
+                            .frame(maxWidth: 240)
+                            .disabled(operation != nil)
+                    }
                     Button("Connect Telegram") {
                         let entered = token
                         token = ""
@@ -119,7 +123,6 @@ struct TelegramSettingsView: View {
                 if let error = channel.error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
             }
         }
-        .fritzSettingsFormStyle()
         .onDisappear { operation?.cancel(); token = "" }
     }
 
