@@ -90,7 +90,8 @@ struct FritzSettingsView: View {
                         .accessibilityAddTraits(.isHeader)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 20)
-                        .padding(.vertical, 14)
+                        .padding(.top, 14)
+                        .padding(.bottom, 8)
 
                     settingsPage
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -539,21 +540,19 @@ private struct FritzGeneralSettingsView: View {
                     ModelStorageLocation(storage: modelStorage)
                         .id("model-storage")
                 }
-                Section("Updates") {
+                Section {
                     Picker("Update Channel", selection: $settings.updateChannel) {
                         ForEach(AppUpdateChannel.allCases) { option in
                             Text(option.title).tag(option.rawValue)
                         }
                     }
-                }
-                Section {
                     LabeledContent("Fritz Command Line") {
                         Button("Install Command Line") {
                             installResult = CommandLineInstaller().install()
                         }
                     }
                 } header: {
-                    Text("Command Line")
+                    Text("Maintenance")
                 } footer: {
                     if let installResult {
                         Label(installResult.message, systemImage: installResult.systemImage)
