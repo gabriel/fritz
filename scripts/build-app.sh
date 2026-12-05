@@ -99,12 +99,18 @@ else
   rm -f "dist/.build-reuse-$configuration.json"
 fi
 if [[ "$browser_engine" == chromium ]]; then prepare_chromium; fi
+package_authorization=()
+if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+  # Public package downloads must not prompt for the runner's login Keychain.
+  package_authorization=(-packageAuthorizationProvider netrc)
+fi
 start_compiler_cache
 python3 scripts/parallel-build.py "$PWD/dist/build-logs" \
   cargo "${cargo_args[@]}" ::: \
   xcodebuild -quiet -project app/Fritz.xcodeproj -scheme Fritz \
   -configuration "$xcode_configuration" -derivedDataPath "$FRITZ_DERIVED_DATA" \
   -packageCachePath "$FRITZ_XCODE_CACHE" \
+  ${package_authorization[@]+"${package_authorization[@]}"} \
   -destination "platform=macOS,arch=$(uname -m)" \
   -onlyUsePackageVersionsFromResolvedFile \
   FRITZ_PRODUCT_NAME="$app_name" PRODUCT_BUNDLE_IDENTIFIER="$bundle_id" \
