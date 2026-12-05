@@ -23,6 +23,9 @@ the following surfaces, include these behaviors:
   the color must remain continuous in fullscreen as well as in a normal window.
 - **Inbox:** Check that the table has square corners in light and dark appearance.
   Verify the empty messages and select a populated row to reveal request details.
+  In New Request, open the shared model picker, search configured chat models,
+  select a default, and reopen the sheet to verify that selection persists.
+  Verify that the picker opens Local and Remote Models when no model is configured.
 - **Local model status bar:** Check the bottom of the main window while a local
   model starts, runs, and stops. Verify memory updates, idle and remote-only chats,
   the View menu toggle, and preference restoration after relaunch. The resident

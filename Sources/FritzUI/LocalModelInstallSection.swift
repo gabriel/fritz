@@ -54,10 +54,11 @@ public struct LocalModelInstallSection<ErrorContent: View>: View {
 
   public var body: some View {
     Section {
-      Picker("Model", selection: $modelID) {
-        ForEach(models) { model in
-          Text(model.name).tag(model.id)
-        }
+      ModelPickerField("Model", models: models.map { model in
+        .init(id: model.id, value: model.id, displayName: model.name,
+              modelID: model.id, provider: .init(.fritz))
+      }, selectedModelID: modelID, showsFilters: false) {
+        modelID = $0
       }
       .disabled(state.isBusy)
     } footer: {

@@ -172,6 +172,14 @@ private struct FritzDecisionSettingsView: View {
             let id: String
             let name: String
             let modelId: String
+
+            var pickerItem: ModelPickerItem<String> {
+                let isLocal = id.hasPrefix("local:")
+                let provider = isLocal ? PickerProvider(.ollaya)
+                    : PickerProvider(id: "remote-decision", displayName: "Remote Decision Models", groupID: "remote-decision")
+                return .init(id: id, value: id, displayName: isLocal ? name : "\(name) (\(modelId))",
+                             modelID: modelId, provider: provider, isInstalled: isLocal)
+            }
         }
 
         let models: [Model]
@@ -199,17 +207,14 @@ private struct FritzDecisionSettingsView: View {
             } else if let inventory {
                 Form {
                     Section {
-                        Picker("Decision Model", selection: $settings.decisionModel) {
-                            Text("Automatic").tag(AppSettings.automaticDecisionModel)
-                            if settings.decisionModel != AppSettings.automaticDecisionModel,
-                               !inventory.models.contains(where: { $0.id == settings.decisionModel }) {
-                                Text("Unavailable Model").tag(settings.decisionModel)
-                            }
-                            ForEach(inventory.models) { model in
-                                Text(model.id.hasPrefix("remote:") ? "\(model.name) (\(model.modelId))" : model.name)
-                                    .tag(model.id)
-                            }
-                        }
+                        ModelPickerField(
+                            "Decision Model", models: inventory.models.map(\.pickerItem),
+                            selectedModelID: settings.decisionModel, placeholder: "Unavailable Model",
+                            defaultModel: .init(id: AppSettings.automaticDecisionModel,
+                                                value: AppSettings.automaticDecisionModel, displayName: "Automatic",
+                                                modelID: AppSettings.automaticDecisionModel, provider: .init(.ollaya)),
+                            configureModels: { openModels(.remote) }, configureLocalModels: { openModels(.local) }
+                        ) { settings.decisionModel = $0 }
                     } footer: {
                         Text("Automatic uses the running local decision model first, then the smallest installed local model, then the first configured remote decision provider. Remote models receive the evidence used for each judgment.")
                         if let error = settings.error {
@@ -217,14 +222,8 @@ private struct FritzDecisionSettingsView: View {
                         }
                     }
                     Section {
-                        Button("Open Local Models") {
-                            requestDecisionFilter(.local)
-                            openWindow(id: "local-models")
-                        }
-                        Button("Open Remote Models") {
-                            requestDecisionFilter(.remote)
-                            openWindow(id: "remote-models")
-                        }
+                        Button("Open Local Models") { openModels(.local) }
+                        Button("Open Remote Models") { openModels(.remote) }
                     } footer: {
                         if inventory.models.isEmpty {
                             Text(inventory.installGuidance)
@@ -252,6 +251,11 @@ private struct FritzDecisionSettingsView: View {
                 self.error = error.localizedDescription
             }
         }
+    }
+
+    private func openModels(_ location: ModelsLocation) {
+        requestDecisionFilter(location)
+        openWindow(id: location == .local ? "local-models" : "remote-models")
     }
 }
 

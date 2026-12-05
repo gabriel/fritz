@@ -272,15 +272,15 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
                 Section {
                     if let initialModel {
                         LabeledContent("Model", value: initialModel.displayName)
-                    } else { Picker("Model", selection: Binding(
-                        get: { nativeModel.selectedModelID },
-                        set: { nativeModel.select($0) }
-                    )) {
-                        ForEach(nativeModel.catalog) { model in
-                            Text(model.name).tag(model.id)
+                    } else {
+                        ModelPickerField("Model", models: nativeModel.catalog.map { model in
+                            .init(id: model.id, value: model.id, displayName: model.name,
+                                  modelID: model.id, provider: .init(preset.provider))
+                        }, selectedModelID: nativeModel.selectedModelID, showsFilters: false) {
+                            nativeModel.select($0)
                         }
+                        .disabled(nativeModel.state.isBusy)
                     }
-                    .disabled(nativeModel.state.isBusy) }
                     if let quantizedKVCache {
                         Toggle("8-bit Chat KV Cache", isOn: quantizedKVCache)
                             .disabled(isSaving || nativeModel.state.isBusy)

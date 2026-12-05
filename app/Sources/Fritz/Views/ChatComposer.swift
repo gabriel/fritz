@@ -366,7 +366,9 @@ struct ChatModelPickerPopover: View {
         .fritzPickerStyle(PickerStyle(background: Color(nsColor: .textBackgroundColor)))
     }
 
-    private static func item(_ model: ChatModelOption, installedLocalIDs: Set<String>) -> ModelPickerItem<ChatModelOption> {
+    static func item(
+        _ model: ChatModelOption, installedLocalIDs: Set<String>, includesConnectionName: Bool = false
+    ) -> ModelPickerItem<ChatModelOption> {
         let isInstalled = model.provider == .fritz && installedLocalIDs.contains(model.modelID)
         let badge: PickerBadge?
         if isInstalled {
@@ -380,7 +382,13 @@ struct ChatModelPickerPopover: View {
         } else {
             badge = nil
         }
-        return .init(id: model.id, value: model, displayName: model.displayName, modelID: model.modelID,
+        let displayName: String
+        if includesConnectionName, let connectionName = model.connectionName {
+            displayName = "\(model.displayName) · \(connectionName)"
+        } else {
+            displayName = model.displayName
+        }
+        return .init(id: model.id, value: model, displayName: displayName, modelID: model.modelID,
               provider: .init(id: model.displayProvider.id, displayName: model.displayProvider.displayName,
                               groupID: model.provider.rawValue),
               sourceName: model.connectionName, isRecommended: model.capabilities.isRecommendedInChatPicker,
