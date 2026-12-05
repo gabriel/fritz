@@ -270,6 +270,7 @@ struct FritzApp: App {
             FritzSettingsView(state: state, updater: updater)
         }
         .defaultSize(width: 900, height: 580)
+        .windowResizability(.contentMinSize)
         .fritzWindowStyle()
 
         MenuBarExtra(isInserted: $settings.showsMenuBarExtra) {
