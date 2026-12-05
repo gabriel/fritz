@@ -40,7 +40,7 @@ App-owned windows other than Local Models and Remote Models, including Settings,
 apply `fritzWindowStyle()` to the scene and `fritzWindowBackground()` to its
 root content. Use the unified toolbar with no window title, native traffic
 lights and dragging, and the shared palette. Settings uses a full-width detail
-column with subtle group fills and dividers between rows. Other app-owned
+column with subtle group fills and spacing between rows. Other app-owned
 windows use rounded inset detail surfaces.
 Local Models and Remote Models use native titled windows, toolbar search/actions,
 and standard table appearance, without custom headings, inset palettes, or footer controls.

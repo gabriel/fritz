@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Settings groups with native controls and dividers between rows.
+/// Settings groups with native controls and subtle group fills.
 public struct FritzSettingsForm<Content: View>: View {
     private let content: Content
 
@@ -42,9 +42,6 @@ public struct FritzSettingsForm<Content: View>: View {
     private func sectionRows(_ section: SectionConfiguration) -> some View {
         VStack(spacing: 0) {
             ForEach(section.content) { row in
-                if row.id != section.content.first?.id {
-                    Divider()
-                }
                 row
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.vertical, 7)

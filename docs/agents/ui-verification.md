@@ -136,7 +136,7 @@ the following surfaces, include these behaviors:
   unified toolbar, native traffic lights, a
   persistent sidebar without a toggle, and a detail background that fills its
   column in light/dark appearance. Verify that pane names appear in the sidebar
-  and each detail starts with its controls or status. Check the row dividers
+  and each detail starts with its controls or status. Check the row spacing
   and borderless group fills. General appearance,
   update channel, and CLI install feedback. Click the label, blank space, and
   chevron in General’s Licenses row. Verify the sheet scrolls through the local
