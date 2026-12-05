@@ -131,11 +131,12 @@ the following surfaces, include these behaviors:
   progress cancellation/retry, conflict and active-use errors, and Quit during a move.
 - **Settings:** exactly one app-menu Settings item and Command-comma reopening the
   selected page. Navigate the Chat, Integrations, and Advanced sidebar groups by
-  keyboard and confirm the detail title tracks the selection, including empty pages.
+  keyboard and confirm the visible controls or empty state track the selection.
   OpenUI is the final sidebar item. Check the shared title-free
   unified toolbar, native traffic lights, a
   persistent sidebar without a toggle, and a detail background that fills its
-  column in light/dark appearance. Check the compact title, row dividers, and
+  column in light/dark appearance. Verify that pane names appear in the sidebar
+  and each detail starts with its controls or status. Check the row dividers and
   outlines around individual form groups. General appearance,
   update channel, and CLI install feedback. Click the label, blank space, and
   chevron in General’s Licenses row. Verify the sheet scrolls through the local

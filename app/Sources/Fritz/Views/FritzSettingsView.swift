@@ -86,24 +86,15 @@ struct FritzSettingsView: View {
                 .navigationSplitViewColumnWidth(min: 180, ideal: 190, max: 245)
                 .toolbar(removing: .sidebarToggle)
             } detail: {
-                VStack(spacing: 0) {
-                    Text(state.settingsTab.title)
-                        .font(.headline)
-                        .accessibilityAddTraits(.isHeader)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 30)
-                        .padding(.vertical, 14)
-
-                    settingsPage
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                }
-                .frame(height: geometry.size.height)
-                .background {
-                    FritzWindowStyle.contentBackground.overlay {
-                        if colorScheme == .dark { Color.indigo.opacity(0.08) }
+                settingsPage
+                    .frame(maxWidth: .infinity)
+                    .frame(height: geometry.size.height, alignment: .top)
+                    .background {
+                        FritzWindowStyle.contentBackground.overlay {
+                            if colorScheme == .dark { Color.indigo.opacity(0.08) }
+                        }
+                        .ignoresSafeArea(.container, edges: .top)
                     }
-                    .ignoresSafeArea(.container, edges: .top)
-                }
             }
             .navigationSplitViewStyle(.prominentDetail)
             // Keep a toolbar host so the unified titlebar retains the sidebar outline.

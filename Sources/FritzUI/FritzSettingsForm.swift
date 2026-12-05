@@ -22,7 +22,7 @@ public struct FritzSettingsForm<Content: View>: View {
                 }
             }
             .padding(.horizontal, 20)
-            .padding(.bottom, 16)
+            .padding(.vertical, 16)
         }
         .contentMargins(.trailing, -3, for: .scrollIndicators)
         .labeledContentStyle(SettingsLabeledContentStyle())
