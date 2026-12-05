@@ -114,7 +114,7 @@ struct FritzSettingsView: View {
         .onChange(of: state.providers.modelStorage.settingsRequestID, initial: true) { _, request in
             if request != nil { state.selectSettings(.general) }
         }
-        .fritzWindowBackground()
+        .fritzWindowBackground(resizable: true)
         .frame(minWidth: 800, minHeight: 500)
     }
 
