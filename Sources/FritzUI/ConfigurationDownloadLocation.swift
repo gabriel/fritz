@@ -24,6 +24,8 @@ struct ModelStoragePathControl: NSViewRepresentable {
     }
     func updateNSView(_ control: NSPathControl, context: Context) {
         context.coordinator.parent = self
+        control.controlSize = context.environment.controlSize == .small ? .small : .regular
+        control.font = .systemFont(ofSize: NSFont.systemFontSize(for: control.controlSize))
         control.isEnabled = context.environment.isEnabled
         control.isEditable = choose != nil
         control.url = directory
