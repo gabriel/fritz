@@ -15,7 +15,6 @@ public struct ModelPickerPopover<Value>: View {
   @State private var searchText = ""
   @State private var selectedProvider: PickerProvider?
   @State private var selectedLocal: Bool?
-  @State private var hoveredProviderFilterID: String?
   @FocusState private var isSearchFocused: Bool
 
   public init(
@@ -257,53 +256,17 @@ public struct ModelPickerPopover<Value>: View {
     return popular + remaining
   }
 
-  @ViewBuilder
   private func providerFilter(_ provider: PickerProvider) -> some View {
-    let filterID = provider.id
     let isSelected = selectedProvider == provider
-    let isHovered = hoveredProviderFilterID == filterID
-
-    Button {
+    return ModelPickerFilterButton(title: provider.displayName, isSelected: isSelected) {
       selectedProvider = isSelected ? nil : provider
-    } label: {
-      HStack(spacing: 4) {
-        Text(provider.displayName)
-      }
-        .font(.callout)
-        .foregroundStyle(isSelected ? .primary : .secondary)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 5)
-        .background(
-          isSelected
-            ? style.selectionFill
-            : isHovered
-              ? style.hoverFill
-              : style.quietFill,
-          in: Capsule()
-        )
-        .overlay {
-          Capsule()
-            .stroke(
-              isSelected ? style.border : Color.clear
-            )
-        }
     }
-    .buttonStyle(FritzButtonStyle(.inline))
-    .accessibilityAddTraits(isSelected ? .isSelected : [])
-    .accessibilityIdentifier("chat-model-provider-filter-\(filterID)")
+    .accessibilityIdentifier("chat-model-provider-filter-\(provider.id)")
     .help(
       isSelected
         ? "Show models from all providers"
         : "Show only \(provider.displayName) models"
     )
-    .onHover { hovering in
-      if hovering {
-        hoveredProviderFilterID = filterID
-      } else if hoveredProviderFilterID == filterID {
-        hoveredProviderFilterID = nil
-      }
-    }
-
   }
 
   private var locationModels: [ModelPickerItem<Value>] {
@@ -352,6 +315,34 @@ public struct ModelPickerPopover<Value>: View {
 
     guard !query.isEmpty else { return providerModels }
     return ModelPickerData<Value>.search(providerModels, query: query)
+  }
+}
+
+struct ModelPickerFilterButton: View {
+  @Environment(\.fritzPickerStyle) private var style
+  @State private var isHovered = false
+  let title: String
+  let isSelected: Bool
+  let action: () -> Void
+
+  var body: some View {
+    Button(action: action) {
+      Text(title)
+        .font(.callout)
+        .foregroundStyle(isSelected ? .primary : .secondary)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(fill, in: Capsule())
+        .overlay { Capsule().stroke(isSelected ? style.border : .clear) }
+    }
+    .buttonStyle(FritzButtonStyle(.inline))
+    .accessibilityAddTraits(isSelected ? .isSelected : [])
+    .onHover { isHovered = $0 }
+  }
+
+  private var fill: Color {
+    if isSelected { return style.selectionFill }
+    return isHovered ? style.hoverFill : style.quietFill
   }
 }
 

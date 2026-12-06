@@ -161,13 +161,10 @@ the following surfaces, include these behaviors:
   record card, redundant Not installed status, fixed-height empty area, or separate
   destination footer. Check long names, wrapped errors, linear progress, memory
   warnings, Settings navigation, Escape, and Command-Q after presentation updates.
-  Local Models uses native disclosure rows for every family, including singleton
-  and filtered results, and sorts folders alphabetically by family name. Check
-  expanding and collapsing a family, searching by family and model name, and
-  opening setup from a child row. Search opens matching
-  families by default. Check the toolbar’s Expand All and Collapse All actions
-  with mixed disclosure states, filtered results, and a selected model row.
-  Folder rows have no model actions and show only the family name.
+  Local Models shows a flat table sorted by model name by default. Check
+  searching by family and model name, sorting by release date, and opening
+  setup directly from a model row. Check each model type filter, clearing it
+  by clicking again, and combining it with a source filter and search.
   At the Local Models window's minimum width, verify the model columns fit
   without horizontal scrolling. Check that Model shows the name and type,
   Download shows the rounded file size, and Est. RAM shows approximate weight
@@ -177,8 +174,8 @@ the following surfaces, include these behaviors:
   Double-click an Ollama Library row to verify its description and capability
   list are available in Model Details. Check that Install in Ollama appears for
   a missing variant, and that an installed variant shows its status on reopen.
-  Switch Local Models between All Sources, Fritz, and Ollama Library. Verify
-  that source changes clear inapplicable filters and that Ollama Capability
+  Toggle the Local and Ollama source buttons, then clear the active source.
+  Verify that source changes clear inapplicable filters and that Ollama Capability
   narrows the library. In Remote Models, toggle Show Ollama and check both
   catalog and configured provider rows. In both windows, verify Clear appears first in the
   filter menu. Choose it and check that the filters and toolbar indicator reset

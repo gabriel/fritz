@@ -48,7 +48,7 @@ public struct OllamaModelListing: Decodable, Identifiable, Sendable {
         }
     }
 
-    public enum Kind: String, Sendable {
+    public enum Kind: String, CaseIterable, Sendable {
         case llm = "LLM"
         case decision = "Decision"
         case embedding = "Embedding"
