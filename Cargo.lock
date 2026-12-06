@@ -1125,6 +1125,7 @@ dependencies = [
  "objc2-foundation",
  "ollaya-decision",
  "ollaya-runner",
+ "page-observation",
  "reqwest",
  "rig-core",
  "rig-memory",
@@ -2298,6 +2299,15 @@ dependencies = [
  "hmac-sha256",
  "lzma-rust2",
  "ureq",
+]
+
+[[package]]
+name = "page-observation"
+version = "0.1.0"
+source = "git+https://github.com/gabriel/page-observation?rev=26e827044f3790b35df44e5ad031bde051b6a2d6#26e827044f3790b35df44e5ad031bde051b6a2d6"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

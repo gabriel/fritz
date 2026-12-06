@@ -77,6 +77,13 @@ import FritzUI
         }
     }
 
+    func saveWatchCheck(_ watch: InboxRequest, change: InboxRequest?) throws {
+        try storage.get().transaction {
+            try saveInboxRequest(watch)
+            if let change { try saveInboxRequest(change) }
+        }
+    }
+
     func saveInboxRequest(_ request: InboxRequest) throws {
         try storage.get().execute("""
             INSERT INTO inbox_requests VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET payload = excluded.payload

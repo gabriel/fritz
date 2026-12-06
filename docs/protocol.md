@@ -562,3 +562,9 @@ cleanup error returns the new setting with an actionable `warning`; it does not
 pretend the setting change rolled back. Setting changes exclude active downloads;
 relocation additionally takes file/directory use locks so affected loaded models
 must stop first. Cancellation and stdin closure release locks normally.
+
+`page.readSection` takes a version 1 page-observation snapshot containing one
+complete paragraph captured under a user-selected heading. It returns
+`text` (whitespace-normalized, up to 32 KiB) for comparison and `markdown`
+for the bounded preview. Empty or incomplete captures return an error. This
+method runs locally in the bundled agent.

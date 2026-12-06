@@ -12,6 +12,64 @@ import FritzUpdates
         return url
     }
 
+    func testSectionWatchPersistsOnlyChangesInsideItsHeading() async throws {
+        let root = try directory()
+        let site = root.appendingPathComponent("site")
+        try FileManager.default.createDirectory(at: site, withIntermediateDirectories: true)
+        let page = site.appendingPathComponent("index.html")
+        func write(_ stock: String, other: String) throws {
+            let html = "<main><h2>Stock</h2><p>\(stock)</p><h2>Offers</h2><p>\(other)</p></main>"
+            try html.write(to: page, atomically: true, encoding: .utf8)
+        }
+        try write("Unavailable", other: "Today")
+        let server = Process()
+        let output = Pipe()
+        server.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
+        server.arguments = ["-u", "-c", """
+            from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+            server = ThreadingHTTPServer(('127.0.0.1', 0), SimpleHTTPRequestHandler)
+            print(server.server_port, flush=True)
+            server.serve_forever()
+            """]
+        server.currentDirectoryURL = site
+        server.standardOutput = output
+        server.standardError = FileHandle.nullDevice
+        try server.run()
+        defer { server.terminate() }
+        output.fileHandleForWriting.closeFile()
+        let port = String(decoding: output.fileHandleForReading.availableData, as: UTF8.self)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let url = try XCTUnwrap(URL(string: "http://127.0.0.1:\(port)/index.html"))
+        let bin = try XCTUnwrap(ProcessInfo.processInfo.environment["FRITZ_TEST_BIN_DIR"],
+                                "Use make test to build the companion agent.")
+        let agent = AgentClient(executableURL: URL(fileURLWithPath: bin).appendingPathComponent("fritz"))
+        agent.start()
+        defer { agent.stop() }
+        let database = AppDatabase(directory: root)
+        let inbox = InboxStore(database: database, agent: agent)
+        inbox.restore()
+        defer { inbox.shutdown() }
+        let preview = try await inbox.preview(url: url, heading: "Stock")
+        XCTAssertEqual(preview.text, "Unavailable")
+        XCTAssertTrue(inbox.startWatch(.init(url: url, heading: "Stock", minutes: 1, baseline: preview.text,
+                                             nextCheck: .now.addingTimeInterval(60)), projectID: nil))
+        let id = try XCTUnwrap(inbox.requests.first?.id)
+        try write("Unavailable", other: "Tomorrow")
+        await inbox.check(id)
+        XCTAssertEqual(inbox.attentionCount, 0)
+        try write("Available", other: "Tomorrow")
+        await inbox.check(id)
+
+        let restored = InboxStore(database: AppDatabase(directory: root), agent: agent)
+        restored.restore()
+        defer { restored.shutdown() }
+        await restored.check(id)
+        let changes = restored.requests.filter { $0.sourceWatchID == id }
+        XCTAssertEqual(restored.attentionCount, 1)
+        XCTAssertEqual(changes.count, 1)
+        XCTAssertTrue(changes.first?.outcome?.contains("Before\nUnavailable\n\nAfter\nAvailable") == true)
+    }
+
     func testInboxStartsFolderlessDraftOnceAndRestoresUnfinishedRequests() async throws {
         let root = try directory()
         let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
