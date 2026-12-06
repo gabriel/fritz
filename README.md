@@ -246,6 +246,21 @@ Resolved requests appear in **History**. Snoozed requests return at the selected
 time. If a turn ended before you could respond, **Review again in Chat**
 prepares a draft for a new turn.
 
+### Watch a website section
+
+Choose **Inbox → New Request → Website Watch**, paste a public page URL,
+enter the visible text of a unique section heading, and pick a check interval.
+Choose **Preview Section**, verify the captured content, then **Start Watching**.
+Fritz uses an isolated WebKit page and the local Rust reader. No chat model is
+required. The watch compares text below the heading, including subsections,
+while Fritz is running. A verified change appears in Open with the previous
+and current text. Choose **Mark Reviewed** to move it to History.
+
+Select a watch to check it immediately, pause, resume, or stop it. Missed
+intervals coalesce into one check after reopening Fritz. Missing or ambiguous
+headings, a redirect to another origin, and oversized sections show a check
+error and preserve the last successful reading.
+
 ## Chat instructions
 
 The built-in instructions are “You are Fritz, a helpful assistant.” Edit them

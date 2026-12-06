@@ -45,7 +45,7 @@ import Observation
         self.localChat = localChat ?? LocalChatRuntime(agent: agent)
         let database = AppDatabase(directory: dataDirectory)
         self.database = database
-        inbox = InboxStore(database: database)
+        inbox = InboxStore(database: database, agent: agent)
         appSettings = AppSettings(database: database)
         repository = ProjectRepository(directory: dataDirectory)
         modelCatalog = RemoteModelCatalog(cacheURL: dataDirectory.appendingPathComponent("model-catalog-cache.json"))
@@ -400,6 +400,7 @@ import Observation
     }
 
     func shutdown() async {
+        inbox.shutdown()
         canSave = false
         // Stop all transports before waiting on any one thread's final write.
         let pending = Array(chats.values.map(\.1))

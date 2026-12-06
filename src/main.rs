@@ -175,6 +175,23 @@ async fn dispatch(
     } else {
         None
     };
+    if request.method == "page.readSection" {
+        let page: page_observation::PageObservation = serde_json::from_value(params.clone())?;
+        anyhow::ensure!(
+            !page.truncated && page.content.len() == 1,
+            "Expected one complete section."
+        );
+        let text = page.content[0]
+            .text
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        anyhow::ensure!(
+            !text.is_empty() && text.len() <= 32_768,
+            "Section is empty or exceeds 32 KiB."
+        );
+        return Ok(json!({"text": text, "markdown": page_observation::semantic_markdown(&page)}));
+    }
     if request.method.starts_with("modelStorage.") {
         return fritz::model_storage::dispatch(&request.method, params, &emit).await;
     }

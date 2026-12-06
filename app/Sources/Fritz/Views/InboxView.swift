@@ -34,9 +34,9 @@ struct InboxView: View {
         workspace.inbox.requests.filter { request in
             let project = availableProject(request)
             let includesStatus = switch tab {
-            case .open: request.needsAttention || request.status == .acting
+            case .open: request.needsAttention || [.acting, .watching, .watchPaused].contains(request.status)
             case .snoozed: request.isSnoozed
-            case .history: !request.status.needsAttention && request.status != .acting
+            case .history: !request.status.needsAttention && ![.acting, .watching, .watchPaused].contains(request.status)
             }
             guard includesStatus else { return false }
             switch filter {
@@ -210,8 +210,16 @@ struct InboxView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(maxHeight: 100)
+            if let watch = request.watch {
+                Text(watch.url.absoluteString).textSelection(.enabled)
+                if request.status == .watching {
+                    Text("Next check \(watch.nextCheck.formatted()) · Every \(watch.minutes) min").foregroundStyle(.secondary)
+                    if let issue = watch.issue { Text(issue).foregroundStyle(.orange) }
+                }
+            }
             if let outcome = request.outcome {
-                Text(outcome).foregroundStyle(.secondary).textSelection(.enabled)
+                ScrollView { Text(outcome).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled) }
+                    .frame(maxHeight: 160).foregroundStyle(.secondary)
             }
         }
         HStack {
@@ -226,6 +234,19 @@ struct InboxView: View {
                 }
             }
             Spacer()
+            if request.status == .sectionChanged {
+                Button("Mark Reviewed") { workspace.inbox.update(request.id, status: .finished) }
+            }
+            if request.status == .watching || request.status == .watchPaused {
+                Button("Stop Watching") { workspace.inbox.update(request.id, status: .finished) }
+                if request.status == .watching {
+                    Button("Pause") { workspace.inbox.update(request.id, status: .watchPaused) }
+                    Button("Check Now") { Task { await workspace.inbox.check(request.id) } }
+                        .disabled(workspace.inbox.checkingID != nil)
+                } else {
+                    Button("Resume") { workspace.inbox.update(request.id, status: .watching) }
+                }
+            }
             if request.isSnoozed {
                 Button("Unsnooze") { workspace.inbox.snooze(request.id, until: nil) }
             } else if request.status == .captured || request.status == .interrupted {
@@ -289,6 +310,7 @@ private struct InboxCaptureSheet: View {
     @FocusState private var focused: Bool
     @State private var text = ""
     @State private var projectID: UUID?
+    @State private var website = false
     @State private var saveForLater = false
     @State private var isSubmitting = false
     @State private var modelError: String?
@@ -316,38 +338,48 @@ private struct InboxCaptureSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            TextField("Request", text: $text, axis: .vertical)
-                .lineLimit(3...8).focused($focused)
+            Picker("Request type", selection: $website) {
+                Text("Chat").tag(false)
+                Text("Website Watch").tag(true)
+            }.pickerStyle(.segmented)
+            if !website {
+                TextField("Request", text: $text, axis: .vertical)
+                    .lineLimit(3...8).focused($focused)
+            }
             Picker("Project", selection: $projectID) {
                 Text("No project").tag(nil as UUID?)
                 ForEach(projects) { project in
                     Text(project.name).tag(Optional(project.id))
                 }
             }
-            modelPicker
-            if state.inboxModels.isEmpty {
-                if state.providers.isLoading {
-                    ProgressView("Loading models…").controlSize(.small)
-                } else {
-                    Text("Set up a chat model to accept requests.").foregroundStyle(.secondary)
+            if website {
+                SectionWatchForm(inbox: state.workspace.inbox, projectID: projectID)
+            } else {
+                modelPicker
+                if state.inboxModels.isEmpty {
+                    if state.providers.isLoading {
+                        ProgressView("Loading models…").controlSize(.small)
+                    } else {
+                        Text("Set up a chat model to accept requests.").foregroundStyle(.secondary)
+                    }
                 }
+                Toggle("Save for Later", isOn: $saveForLater).toggleStyle(.checkbox)
+                if let error = modelError ?? state.workspace.inbox.error {
+                    Text(error).foregroundStyle(.red)
+                }
+                HStack {
+                    Spacer()
+                    Button("Cancel") { dismiss() }
+                        .buttonStyle(FritzButtonStyle(.floating))
+                        .keyboardShortcut(.cancelAction)
+                    Button(saveForLater ? "Save Request" : "Start Request", action: submit)
+                        .buttonStyle(FritzButtonStyle(.floatingPrimary))
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(request.isEmpty || state.inboxDefaultModel == nil || !state.agent.isRunning
+                            || !state.workspace.canSave || state.workspace.isEditing)
+                }
+                .modifier(FritzGlassControlGroup())
             }
-            Toggle("Save for Later", isOn: $saveForLater).toggleStyle(.checkbox)
-            if let error = modelError ?? state.workspace.inbox.error {
-                Text(error).foregroundStyle(.red)
-            }
-            HStack {
-                Spacer()
-                Button("Cancel") { dismiss() }
-                    .buttonStyle(FritzButtonStyle(.floating))
-                    .keyboardShortcut(.cancelAction)
-                Button(saveForLater ? "Save Request" : "Start Request", action: submit)
-                    .buttonStyle(FritzButtonStyle(.floatingPrimary))
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(request.isEmpty || state.inboxDefaultModel == nil || !state.agent.isRunning
-                        || !state.workspace.canSave || state.workspace.isEditing)
-            }
-            .modifier(FritzGlassControlGroup())
         }
         .disabled(isSubmitting)
         .padding(20)
