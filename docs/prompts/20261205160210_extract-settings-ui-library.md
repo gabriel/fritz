@@ -60,3 +60,11 @@ The screenshot shows the Appearance and menu bar rows in General Settings.
 > Monitor PR #261 for the one-point increase in Settings row text. Diagnose failures caused by the change and verify the final head.
 
 > Monitor the updated head after applying the row font directly to the popup choices. Inheriting the font enlarged the labels, and the staged check caught the unchanged popup value size.
+
+## User follow-up
+
+> make section title like "Downlods" bold (again)
+
+## Delegated monitoring
+
+> Monitor PR #261 after Fritz adopts the shared package release that restores bold section headings. Diagnose failures and verify the final head.
