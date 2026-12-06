@@ -48,7 +48,7 @@ public struct OllamaModelListing: Decodable, Identifiable, Sendable {
         }
     }
 
-    public enum Kind: String, Sendable {
+    public enum Kind: String, CaseIterable, Sendable {
         case llm = "LLM"
         case decision = "Decision"
         case embedding = "Embedding"
@@ -115,8 +115,10 @@ public struct NativeModelDescriptor: Decodable, Identifiable, Equatable, Sendabl
 
     public var releaseDate: String? { catalogReleaseDate ?? ollamaListing?.releaseDate }
 
+    public var isFromOllama: Bool { ollamaTag != nil }
+
     public var ollamaListing: OllamaModelListing? {
-        guard ollamaTag != nil, let id = repository?.split(separator: "/").last else { return nil }
+        guard isFromOllama, let id = repository?.split(separator: "/").last else { return nil }
         return Self.ollamaListingsByID[String(id)]
     }
 

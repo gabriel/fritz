@@ -8,6 +8,7 @@ public final class RemoteModelCatalog {
     private var cache: Cache?
     private var catalogVersion = 0
     private var providers: [String: Provider] = [:]
+    private var decisionModels: [String: Model] = [:]
     private let cacheURL: URL?
     private let session: URLSession
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
@@ -73,6 +74,7 @@ public final class RemoteModelCatalog {
         let schema_version: Int
         let catalog_version: Int
         let model_info: ModelInfo
+        let remote_decision: [String: Model]?
         struct ModelInfo: Decodable { let currency: String; let unit: String; let providers: [String: Provider] }
     }
     private struct Cache: Codable { let catalog: Data; let etag: String?; let lastModified: String? }
@@ -152,6 +154,7 @@ public final class RemoteModelCatalog {
     private func use(_ catalog: Catalog) {
         catalogVersion = catalog.catalog_version
         providers = catalog.model_info.providers
+        decisionModels = catalog.remote_decision ?? [:]
     }
 
     private static func decode(_ data: Data) throws -> Catalog {
@@ -177,7 +180,7 @@ public final class RemoteModelCatalog {
             guard let preset = presets[providerID], preset.category == .llm,
                   let models = providers[providerID]?.models else { return [] }
             return models.keys.sorted().compactMap { id in
-                guard let info = models[id]?.information,
+                guard let info = models[id]?.information, info["catalog_only"] != .bool(true),
                       case let .object(modalities) = info["modalities"],
                       case let .array(input) = modalities["input"], input.contains(.string("text")),
                       case let .array(output) = modalities["output"], output.contains(.string("text")),
@@ -207,7 +210,10 @@ public final class RemoteModelCatalog {
 
     /// ISO calendar date at the precision supplied by the catalog.
     public func releaseDate(provider: AIProviderPreset, modelID: String) -> String? {
-        guard case let .string(date) = providers[provider.id]?.models[modelID]?.information["release_date"],
+        let decision = decisionModels[provider.id]
+        let model = providers[provider.id]?.models[modelID]
+            ?? (decision?.information["id"] == .string(modelID) ? decision : nil)
+        guard case let .string(date) = model?.information["release_date"],
               date.wholeMatch(of: /[0-9]{4}(?:-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12][0-9]|3[01]))?)?/) != nil
         else { return nil }
         return date

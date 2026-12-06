@@ -41,9 +41,14 @@ have run in Automatic, the column's help shows the last measured fit for each.
 ## Compare models
 
 **Local Models** includes the families from [Ollama Local](https://ollama.com/search?c=local).
-Ollama Library listings appear in model-family folders alongside any Fritz
-variants. Search by name, family, description, or ID, or use the **Ollama
-Capability** filter. The Description and Capabilities columns show information
+Ollama Library listings appear alongside Fritz variants in a single list.
+Choose **Ollama** for Library listings and Fritz builds downloaded from Ollama.
+Choose **Local** for other Fritz-managed models. Search by name, family,
+description, or ID, or use the model type buttons above the list. To filter
+Ollama results by capability, Control-click the table and choose **Filter
+Models** → **Ollama Capability**. Click a column header to sort and click it again to
+reverse the order.
+Model Details shows the listing description and capabilities
 from Ollama. For example, Ollama lists Vision for
 Inkling 2 Mini, and Fritz uses its GGUF weights for local text chat.
 Ollama Library rows show a local tag's download size and supported context.
@@ -60,9 +65,12 @@ is installed in Ollama and to download it if needed. Use **Set Up Model** on a
 Fritz variant to download it to Model Storage for native text inference.
 
 Run `python3 scripts/update-model-catalog.py --ollama` to refresh the listings.
-The refresh preserves curated `release_date` and `release_date_source_url`
-fields by Ollama model ID. Use the public model release date at the precision
-given by its source. Leave the fields absent when the release date is unavailable.
+The refresh preserves curated release dates, publisher weights, and published
+package tags by Ollama model ID. Use a
+dated public release or publisher weight publication at the precision the
+source supports. Record the evidence in `release_date_source_url`, and set
+`release_date_basis` to `weight_publication` when citing the publisher's
+weight history. Leave the fields absent when there is no reliable date.
 To add native Ollama chat pins, run the following in the repository:
 
 ```sh

@@ -161,13 +161,15 @@ the following surfaces, include these behaviors:
   record card, redundant Not installed status, fixed-height empty area, or separate
   destination footer. Check long names, wrapped errors, linear progress, memory
   warnings, Settings navigation, Escape, and Command-Q after presentation updates.
-  Local Models uses native disclosure rows for every family, including singleton
-  and filtered results, and sorts folders alphabetically by family name. Check
-  expanding and collapsing a family, searching by family and model name, and
-  opening setup from a child row. Search opens matching
-  families by default. Check the toolbar’s Expand All and Collapse All actions
-  with mixed disclosure states, filtered results, and a selected model row.
-  Folder rows have no model actions and show only the family name.
+  Local Models shows a flat table sorted by model name by default. Check
+  searching by family and model name and opening setup directly from a model
+  row. Click each column header twice and verify the sort direction changes.
+  Check numeric ordering for Download, Est. RAM, and Context, including mixed
+  units and unavailable values. Check that the Context sort uses the first
+  displayed value when Automatic and maximum differ. Check each model type filter, clearing it
+  by clicking again, and combining it with a source filter and search.
+  Resize the window and check the leading source filters, trailing model type
+  filters, and separator above the table.
   At the Local Models window's minimum width, verify the model columns fit
   without horizontal scrolling. Check that Model shows the name and type,
   Download shows the rounded file size, and Est. RAM shows approximate weight
@@ -177,12 +179,15 @@ the following surfaces, include these behaviors:
   Double-click an Ollama Library row to verify its description and capability
   list are available in Model Details. Check that Install in Ollama appears for
   a missing variant, and that an installed variant shows its status on reopen.
-  Switch Local Models between All Sources, Fritz, and Ollama Library. Verify
-  that source changes clear inapplicable filters and that Ollama Capability
-  narrows the library. In Remote Models, toggle Show Ollama and check both
-  catalog and configured provider rows. In both windows, verify Clear appears first in the
-  filter menu. Choose it and check that the filters and toolbar indicator reset
-  and Clear disappears.
+  Verify that Local excludes Ollama Library listings, Fritz builds sourced from
+  Ollama, and the Ollama Capability menu item. Switch to Ollama and verify that
+  both Ollama row types appear and that capability filtering narrows the results.
+  Clear the source and verify that previous source changes cleared inapplicable
+  filters. In Remote Models, toggle Show Ollama and check both
+  catalog and configured provider rows. In Local Models, open Filter Models by
+  Control-clicking the table. In both filter menus, check that Clear appears
+  first while filters are active, resets them, and disappears afterward. In
+  Remote Models, check that the toolbar indicator resets.
   Check compact Context values, exact token counts in help, and the selected
   cache mode or 8-bit recommendation alongside the count.
   Check the Context column uses the latest measured Automatic fit for the
