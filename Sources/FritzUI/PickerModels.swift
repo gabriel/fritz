@@ -16,6 +16,9 @@ public struct PickerProvider: Identifiable, Hashable, Sendable {
   public init(_ provider: AIProviderKind) {
     self.init(id: provider.rawValue, displayName: provider.name, groupID: provider.rawValue)
   }
+
+  var isFritzChatProvider: Bool { groupID == AIProviderKind.fritz.rawValue }
+  var modelSectionName: String { isFritzChatProvider ? "Local" : displayName }
 }
 
 public struct PickerBadge: Equatable, Sendable {

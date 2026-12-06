@@ -244,7 +244,7 @@ public struct ModelPickerPopover<Value>: View {
     let providers = ModelPickerData<Value>.providers(
       from: locationModels, providerOrder: modelProviders, supportedProviders: supportedProviders.filter { provider in
         selectedLocal == nil || (["fritz", "ollaya"].contains(provider.groupID) == selectedLocal)
-      })
+      }).filter { !$0.isFritzChatProvider }
     let popularIDs = ["openai", "anthropic", "gemini", "ollama", "openrouter"]
     let popular = popularIDs.compactMap { id in providers.first { $0.id == id } }
     var remaining = providers.filter { !popularIDs.contains($0.id) }
@@ -468,7 +468,7 @@ private struct ChatModelPickerRow<Value>: View {
           .accessibilityLabel(badge.accessibilityLabel)
       }
 
-      if showsSourceName {
+      if showsSourceName && !model.displayProvider.isFritzChatProvider {
         Text(model.displayProvider.displayName)
           .foregroundStyle(.secondary)
           .lineLimit(1)

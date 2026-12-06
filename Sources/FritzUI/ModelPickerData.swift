@@ -58,7 +58,7 @@ public enum ModelPickerData<Value> {
           max(0, providerLimit)))
       if !visible.isEmpty {
         sections.append(
-          .init(id: .provider(provider.id), title: provider.displayName, models: visible))
+          .init(id: .provider(provider.id), title: provider.modelSectionName, models: visible))
       }
     }
     return sections
@@ -72,6 +72,7 @@ public enum ModelPickerData<Value> {
     return models.filter {
       $0.displayName.localizedStandardContains(query) || $0.modelID.localizedStandardContains(query)
         || $0.displayProvider.displayName.localizedStandardContains(query)
+        || $0.displayProvider.modelSectionName.localizedStandardContains(query)
         || $0.sourceName?.localizedStandardContains(query) == true
     }
   }
