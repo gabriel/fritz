@@ -414,12 +414,13 @@ make dev-open BROWSER_ENGINE=chromium
 make build BROWSER_ENGINE=chromium CONFIGURATION=release
 ```
 
-The opt-in build downloads a pinned upstream CEF archive for the host
-architecture and checks its SHA-256 before compiling. To use an existing compatible
+Apple silicon Chromium builds use the [pinned rel-tools framework and corresponding source](https://github.com/rel-me/rel-tools/releases/tag/cef-158.0.7-macos-arm64.1).
+Intel builds use the pinned upstream x86_64 CEF distribution. Both builds verify
+the archive SHA-256 before compiling. To use an existing compatible
 macOS CEF binary distribution, set `FRITZ_CEF_ROOT` to its extracted directory
 when running the Chromium build. The bridge builds against the supplied headers
-and the app bundles the matching framework. If the distribution requires custom
-request-context preferences, set `FRITZ_CEF_PREFERENCES` to a JSON object mapping
+and the app bundles the matching framework. The build uses the distribution’s `CEFPreferenceDefaults.json` when present.
+To override its request-context preferences, set `FRITZ_CEF_PREFERENCES` to a JSON object mapping
 preference names to their typed defaults. Fritz bundles this file at build time. The optimized app stages
 at `dist/Fritz Chromium.app`. Chromium has its own app identity, settings, and
 website data. Debug app names use `FritzWebViewDebug{PR number}` and

@@ -1,15 +1,25 @@
 #!/bin/bash
 # Sourced by build-app.sh for the opt-in Chromium edition.
-cef_version="158.0.3+g8c29be2+chromium-158.0.8127.18"
 case "$(uname -m)" in
-  arm64) cef_platform=macosarm64; cef_sha256=eb4877f894615c0f1b806b699c74d19c476696f7716daee22811b883a9e8441f ;;
-  x86_64) cef_platform=macosx64; cef_sha256=38e5264c72ab4bdc7e3c0889faed8a30496344a7a76a81e2ad6557006d3e24d7 ;;
+  arm64)
+    cef_platform=macosarm64
+    cef_name=rel-cef-158.0.7-macos-arm64
+    cef_file="$cef_name.tar.gz"
+    cef_url="https://github.com/rel-me/rel-tools/releases/download/cef-158.0.7-macos-arm64.1/$cef_file"
+    cef_sha256=3edc8ff6d6139642b20b0e30a96c21d01bea5f5633fdde69bb4b7525b0250210
+    ;;
+  x86_64)
+    cef_platform=macosx64
+    cef_name="cef_binary_158.0.3+g8c29be2+chromium-158.0.8127.18_macosx64_minimal"
+    cef_file="$cef_name.tar.bz2"
+    cef_url="https://cef-builds.spotifycdn.com/$cef_file"
+    cef_sha256=38e5264c72ab4bdc7e3c0889faed8a30496344a7a76a81e2ad6557006d3e24d7
+    ;;
   *) echo "error: unsupported Chromium architecture" >&2; exit 1 ;;
 esac
-cef_name="cef_binary_${cef_version}_${cef_platform}_minimal"
-cef_archive="$PWD/dist/$cef_name.tar.bz2"
+cef_archive="$PWD/dist/$cef_file"
 cef_root="$PWD/dist/$cef_name"
-cef_build="$PWD/dist/chromium-$cef_platform"
+cef_build="$PWD/dist/chromium-$cef_platform-${cef_sha256:0:16}"
 
 if [[ -n "${FRITZ_CEF_ROOT:-}" ]]; then
   cef_root=$(cd -P "$FRITZ_CEF_ROOT" && pwd)
@@ -24,16 +34,16 @@ fi
 
 prepare_chromium() {
   if [[ -z "${FRITZ_CEF_ROOT:-}" ]]; then
-    prepare_upstream_chromium
+    prepare_pinned_chromium
   fi
   build_chromium_bridge
 }
 
-prepare_upstream_chromium() {
+prepare_pinned_chromium() {
   if [[ ! -f "$cef_archive" ]]; then
-    echo "Downloading upstream CEF $cef_version for $cef_platform"
+    echo "Downloading $cef_file"
     curl --fail --location --retry 2 --output "$cef_archive.partial" \
-      "https://cef-builds.spotifycdn.com/$cef_name.tar.bz2"
+      "$cef_url"
     mv "$cef_archive.partial" "$cef_archive"
   fi
   if ! printf '%s  %s\n' "$cef_sha256" "$cef_archive" | shasum -a 256 -c --status; then
@@ -65,6 +75,8 @@ stage_chromium() {
   local preferences="$bundle/Contents/Resources/CEFPreferenceDefaults.json"
   if [[ -n "${FRITZ_CEF_PREFERENCES:-}" ]]; then
     cp "$FRITZ_CEF_PREFERENCES" "$preferences"
+  elif [[ -f "$cef_root/CEFPreferenceDefaults.json" ]]; then
+    cp "$cef_root/CEFPreferenceDefaults.json" "$preferences"
   else
     rm -f "$preferences"
   fi
@@ -72,6 +84,12 @@ stage_chromium() {
   cp "$cef_build/libFritzChromium.dylib" "$frameworks/"
   cp "$cef_root/LICENSE.txt" "$bundle/Contents/Resources/Licenses/CEF.txt"
   cp "$cef_root/CREDITS.html" "$bundle/Contents/Resources/Licenses/Chromium-Credits.html"
+  local notice
+  for notice in SOURCE-NOTICE.txt INOX-LICENSE.txt IRIDIUM-LICENSE.txt; do
+    if [[ -f "$cef_root/$notice" ]]; then
+      cp "$cef_root/$notice" "$bundle/Contents/Resources/Licenses/$notice"
+    fi
+  done
   local library
   for library in "$framework"/Libraries/*.dylib; do
     codesign --force "${sign_options[@]}" "$library"
