@@ -9,7 +9,7 @@ packages:
     path: ..
   SwiftSettingsUI:
     url: https://github.com/gabriel/swift-settings-ui.git
-    exactVersion: 0.1.4
+    exactVersion: 0.1.5
   SwiftOpenUI:
     url: https://github.com/rel-me/swift-openui.git
     exactVersion: 0.1.0

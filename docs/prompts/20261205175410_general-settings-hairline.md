@@ -15,3 +15,11 @@
 ## Delegated follow-up prompt
 
 > Monitor the updated PR #261 head for the default SettingsForm dividers. Report final CI results for that head and diagnose any failures.
+
+## Follow-up user request
+
+> instead of 3px around divider, actually add 2px above and below the content in each cell... that makes it even
+
+## Delegated follow-up prompt
+
+> Monitor the updated PR #261 head for the balanced Settings row padding. Report final CI results for that head and diagnose any failures.
