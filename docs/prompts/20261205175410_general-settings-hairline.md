@@ -23,3 +23,11 @@
 ## Delegated follow-up prompt
 
 > Monitor the updated PR #261 head for the balanced Settings row padding. Report final CI results for that head and diagnose any failures.
+
+## Follow-up user request
+
+> A single settings row has 42px height... a double row has 35px height each row\... I think we need all rows to be 42px height.. put this in the Settings UI framework
+
+## Delegated follow-up prompt
+
+> Monitor Fritz PR #261 after updating to the framework’s 42-point minimum Settings row height. Report final CI results for that head and diagnose any failures.
