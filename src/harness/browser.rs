@@ -21,7 +21,7 @@ pub fn browser_tool_definitions() -> Vec<Value> {
         json!({"type":"string","description":"ID of a browser tab referenced in this message."});
     let element = json!({"type":"string","description":"Element ID returned by the latest inspect_page call for this tab."});
     [
-        ("read_page", "Read the main document using native Chromium accessibility. Use this for page text, labeled controls, and their current state. For action target IDs use inspect_page.", json!({"tab":tab}), json!(["tab"])),
+        ("read_page", "Read the main document using native browser accessibility. Use this for page text, labeled controls, and their current state. For action target IDs use inspect_page.", json!({"tab":tab}), json!(["tab"])),
         ("inspect_page", "Find element IDs for clicking or filling controls. For read-only questions use read_page when available.", json!({"tab":tab}), json!(["tab"])),
         ("click_element", "Click a control returned by inspect_page. Inspect again after changes to the page.", json!({"tab":tab,"element":element}), json!(["tab","element"])),
         ("fill_field", "Fill a text field returned by inspect_page. The tool does not submit the form.", json!({"tab":tab,"element":element,"value":{"type":"string","maxLength":4000}}), json!(["tab","element","value"])),

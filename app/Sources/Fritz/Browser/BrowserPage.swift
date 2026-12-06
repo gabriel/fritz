@@ -172,7 +172,11 @@ extension BrowserPage {
             }
             return result
             #else
-            return ["error": "Native inspection requires the Chromium edition."]
+            let navigation = currentNavigation
+            return await WebKitPageReader.read(webView, origin: origin) {
+                self.currentNavigation === navigation && !self.webView.isLoading
+                    && self.webView.navigationDelegate === self && self.state.error == nil
+            }
             #endif
         }
         let arguments = [action.rawValue, origin.absoluteString, session, UUID().uuidString, element, value]

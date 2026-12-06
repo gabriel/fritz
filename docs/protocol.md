@@ -274,7 +274,7 @@ scoped to a current inspection and document. The app rejects actions outside
 the referenced origin and treats page text as untrusted tool output.
 
 A tab descriptor can also advertise `nativeObservation: true`. For these tabs,
-`read_page(tab)` reads the main document's Chromium accessibility tree and checks
+`read_page(tab)` reads the referenced WebKit or Chromium tab’s main-document accessibility tree and checks
 the origin and document identity around capture. The host returns a versioned
 `page-observation` snapshot. The Rust harness returns the URL, semantic Markdown
 in `text`, labeled controls with accessibility-sourced state, and a `truncated`
