@@ -28,6 +28,7 @@ name = "fritz"
 path = "src/lib.rs"
 
 [dependencies]
+page-observation = { git = "https://github.com/gabriel/page-observation", rev = "26e827044f3790b35df44e5ad031bde051b6a2d6" }
 anyhow = "1"
 ollaya-decision = { git = "https://github.com/ollaya-dev/ollaya", rev = "a8bce962dc8219e696604403a5c2a30e6c9523f0" }
 # coreml selects pyke's macOS runtime build; Fritz explicitly uses Device::Cpu.

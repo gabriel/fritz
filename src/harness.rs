@@ -1081,7 +1081,7 @@ impl Host for WorkspaceHost {
             .ok()
             .and_then(|v| v["path"].as_str().or_else(|| v["command"].as_str()))
             .unwrap_or(match call.name.as_str() {
-                "inspect_page" => "browser page",
+                "read_page" | "inspect_page" => "browser page",
                 "click_element" => "browser element",
                 "fill_field" => "browser field",
                 "search_past_chats" => "past chats",
@@ -1096,6 +1096,7 @@ impl Host for WorkspaceHost {
             "edit_file" => "Edit",
             "trash_file" => "Move to Trash",
             "run_command" => "Run",
+            "read_page" => "Read",
             "inspect_page" => "Inspect",
             "click_element" => "Click",
             "fill_field" => "Fill",

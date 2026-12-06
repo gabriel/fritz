@@ -229,7 +229,7 @@ def main():
         # Exercise the bidirectional service/harness wire with an app-side tab.
         # A mismatched reply cannot complete the pending invocation.
         tab = {"id": str(uuid.uuid4()), "title": "Live Tool Fixture", "url": url + "/browser-fixture"}
-        service.send({"id": "browser", "method": "chat", "params": request(model="live-browser", browserTabs=[tab])})
+        service.send({"id": "browser", "method": "chat", "params": request(model="live-browser-native", browserTabs=[{**tab, "nativeObservation": True}])})
         host_actions = []
         receipt = "Waiting for input."
         value = ""
@@ -249,7 +249,14 @@ def main():
                     service.send({"id": "mismatch", "method": "chat.toolResult", "params": {
                         "requestId": "browser", "toolCallId": "wrong-call", "result": {"error": "misrouted"},
                     }})
-                if name == "inspect_page":
+                if name == "read_page":
+                    result = {"version": "1", "url": tab["url"], "title": "Delivery",
+                              "content": [{"kind": "paragraph", "text": "Ships Tuesday"}],
+                              "controls": [{"role": {"value": "checkbox", "source": "accessibility"},
+                                            "name": {"value": "Pickup", "source": "accessibility"},
+                                            "states": {"checked": {"value": True, "source": "accessibility"}}}],
+                              "truncated": False}
+                elif name == "inspect_page":
                     result = {"text": receipt, "elements": [
                         {"id": "note", "label": "Note"}, {"id": "apply", "label": "Apply note"},
                     ]}
@@ -267,7 +274,7 @@ def main():
             elif event["type"] in ("result", "error"):
                 assert event["type"] == "result", event
                 break
-        assert host_actions == ["inspect_page", "fill_field", "inspect_page", "click_element", "inspect_page"]
+        assert host_actions == ["inspect_page", "fill_field", "inspect_page", "click_element", "inspect_page", "read_page"]
         print("PASS: scoped live browser calls and replies alongside project tools")
         transcript_path = data / "projects.sqlite"
         project_id, another_project, current, source, other, archived = (str(uuid.uuid4()).upper() for _ in range(6))
