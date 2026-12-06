@@ -205,7 +205,6 @@ public struct ModelsCatalogView: View {
     }
 
     private var localRows: [LocalModelRow] {
-        guard localSource != .ollama else { return [] }
         let descriptors = Dictionary(uniqueKeysWithValues: store.nativeModelCatalog.map { ($0.id, $0) })
         let sessions = runtime.sessions
         let models = store.availableModels.filter {
@@ -219,7 +218,9 @@ public struct ModelsCatalogView: View {
         }
         return models.compactMap { model in
             let descriptor = descriptors[model.modelID]
-            guard matchesOllamaCapability(descriptor?.ollamaListing),
+            let isFromOllama = descriptor?.isFromOllama == true
+            guard localSource == .all || isFromOllama == (localSource == .ollama),
+                  matchesOllamaCapability(descriptor?.ollamaListing),
                   !runnableOnly || descriptor.map(hardware.canRun) == true,
                   !abliteratedOnly || descriptor?.isAbliterated == true else { return nil }
             // Read observable status while building the rows, before Table renders its cells.
@@ -569,7 +570,7 @@ public struct ModelsCatalogView: View {
                 ModelPickerFilterButton(title: "Ollama", isSelected: localSource == .ollama) {
                     localSource = localSource == .ollama ? .all : .ollama
                 }
-                .help("Filter Ollama Library models")
+                .help("Filter Ollama-sourced models and Library listings")
             }
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Source")
@@ -749,13 +750,14 @@ public struct ModelsCatalogView: View {
             }
             Divider()
         }
-        Picker("Ollama Capability", selection: $ollamaCapability) {
-            Text("All Capabilities").tag(nil as String?)
-            ForEach(NativeModelDescriptor.ollamaCapabilities, id: \.self) { capability in
-                Text(capability.capitalized).tag(capability as String?)
+        if localSource != .fritz {
+            Picker("Ollama Capability", selection: $ollamaCapability) {
+                Text("All Capabilities").tag(nil as String?)
+                ForEach(NativeModelDescriptor.ollamaCapabilities, id: \.self) { capability in
+                    Text(capability.capitalized).tag(capability as String?)
+                }
             }
         }
-        .disabled(localSource == .fritz)
         Picker("Download Status", selection: $downloadFilter) {
             ForEach(DownloadFilter.allCases, id: \.self) { filter in
                 Text(filter.rawValue).tag(filter)

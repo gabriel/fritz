@@ -179,9 +179,11 @@ the following surfaces, include these behaviors:
   Double-click an Ollama Library row to verify its description and capability
   list are available in Model Details. Check that Install in Ollama appears for
   a missing variant, and that an installed variant shows its status on reopen.
-  Toggle the Local and Ollama source buttons, then clear the active source.
-  Verify that source changes clear inapplicable filters and that Ollama Capability
-  narrows the library. In Remote Models, toggle Show Ollama and check both
+  Verify that Local excludes Ollama Library listings, Fritz builds sourced from
+  Ollama, and the Ollama Capability menu item. Switch to Ollama and verify that
+  both Ollama row types appear and that capability filtering narrows the results.
+  Clear the source and verify that previous source changes cleared inapplicable
+  filters. In Remote Models, toggle Show Ollama and check both
   catalog and configured provider rows. In Local Models, open Filter Models by
   Control-clicking the table. In both filter menus, check that Clear appears
   first while filters are active, resets them, and disappears afterward. In

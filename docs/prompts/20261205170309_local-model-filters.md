@@ -29,3 +29,11 @@ The image shows the source and model type filters clustered on the left above th
 ## Filter row layout delegated prompt
 
 > Monitor PR #264 in gabriel/fritz again after the Local Models filter row layout update. Verify the checks on the current head through completion. Diagnose failures and coordinate before fixing any caused by the update. Commit and push focused fixes if needed, then verify the replacement head. Report the final head, check outcomes, and any blockers. Leave merging to the parent.
+
+## Local source follow-up
+
+> Local filter should not show Ollama anywhere
+
+## Local source delegated prompt
+
+> Monitor PR #264 in gabriel/fritz again after the Local source filtering update. Verify all checks on the current head through completion. Diagnose failures and coordinate before fixing any caused by the update. Commit and push focused fixes if needed, then verify the replacement head. Report the final head, check outcomes, and any blockers. Leave merging to the parent.
