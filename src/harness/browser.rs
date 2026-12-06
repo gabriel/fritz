@@ -14,6 +14,12 @@ pub struct BrowserTab {
     url: String,
     #[serde(default, rename = "nativeObservation")]
     native_observation: bool,
+    #[serde(
+        default,
+        rename = "observationOnly",
+        skip_serializing_if = "std::ops::Not::not"
+    )]
+    observation_only: bool,
 }
 
 pub fn browser_tool_definitions() -> Vec<Value> {
@@ -40,18 +46,23 @@ pub(super) fn register(
             .map(|tab| tab.id.clone())
             .collect::<Vec<_>>(),
     );
-    let tabs = Arc::new(tabs.iter().map(|tab| tab.id.clone()).collect::<Vec<_>>());
+    let interactive_tabs = Arc::new(
+        tabs.iter()
+            .filter(|tab| !tab.observation_only)
+            .map(|tab| tab.id.clone())
+            .collect::<Vec<_>>(),
+    );
     for definition in browser_tool_definitions() {
         let name = definition["name"].as_str().unwrap().to_owned();
-        if name == "read_page" && native_tabs.is_empty() {
-            continue;
-        }
         let relay = relay.clone();
         let tabs = if name == "read_page" {
             native_tabs.clone()
         } else {
-            tabs.clone()
+            interactive_tabs.clone()
         };
+        if tabs.is_empty() {
+            continue;
+        }
         registry.add_dynamic_tool(DynamicTool::new(
             fritz_harness::message::ToolName::new(&name).expect("Fritz tool names are nonempty"),
             definition["description"].as_str().unwrap(),

@@ -443,3 +443,15 @@ position's eligible logits without sampling an answer token.
 
 See the [migration verification and package measurements](llama-runtime-migration-2026-11-10.md)
 for the exercised native workflows and final artifact provenance.
+
+## Inbox tab conditions
+
+Use an isolated profile and the `inbox-condition` model from
+`tests/coding_provider.py` for a deterministic condition check. This mock
+requests `read_page` and reports a match when the returned text contains
+“Pickup ready”. Use a local fixture that changes to that text after the first
+check. Choose the tab in New Request, set a one-minute interval, and hide the
+browser inspector. Verify the request records a waiting observation and then
+one match in Open. The system banner depends on macOS notification settings.
+The WebKit edition requires Accessibility permission. The Rust integration
+suite checks that the unattended turn exposes only the read tool.

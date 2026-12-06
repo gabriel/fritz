@@ -4,9 +4,10 @@ import Observation
 struct InboxRequest: Identifiable, Codable {
     enum Status: String, Codable {
         case captured, pending, acting, interrupted, started, finished, declined, failed
+        case monitoring, matched, paused
 
         var needsAttention: Bool {
-            self == .captured || self == .pending || self == .interrupted
+            self == .captured || self == .pending || self == .interrupted || self == .matched || self == .paused
         }
     }
 
@@ -21,12 +22,16 @@ struct InboxRequest: Identifiable, Codable {
     var outcome: String? = nil
     var updated = Date()
     var snoozedUntil: Date?
+    var condition: InboxCondition?
 
     var isSnoozed: Bool { status.needsAttention && snoozedUntil != nil }
     var needsAttention: Bool { status.needsAttention && !isSnoozed }
 
     var nextStep: String {
         switch status {
+        case .monitoring: "Checking periodically"
+        case .matched: "Condition met"
+        case .paused: "Check paused"
         case .captured: "Start in Chat"
         case .pending: approval?.reviewLabel ?? "Review"
         case .acting: "In progress"
@@ -73,6 +78,40 @@ struct InboxRequest: Identifiable, Codable {
         }
     }
 
+    func monitor(_ text: String, projectID: UUID?, condition: InboxCondition) -> Bool {
+        save(.init(id: UUID(), title: text, projectID: projectID, entryID: nil, approval: nil,
+                   status: .monitoring, condition: condition))
+    }
+
+    func beginDueCheck() -> InboxRequest? {
+        let due = requests.filter { $0.status == .monitoring && ($0.condition?.nextCheck ?? .distantFuture) <= .now }
+            .min { ($0.condition?.nextCheck ?? .distantFuture) < ($1.condition?.nextCheck ?? .distantFuture) }
+        guard var row = due, var condition = row.condition else { return nil }
+        // Reserve the next interval before spending a model turn. An interrupted
+        // process or a failed completion write must not start a tight retry loop.
+        row.updated = .now
+        condition.nextCheck = row.updated.addingTimeInterval(Double(condition.minutes) * 60)
+        row.condition = condition
+        return save(row) ? row : nil
+    }
+
+    func recordCheck(_ original: InboxRequest, verdict: InboxVerdict?, error: String? = nil) -> Bool {
+        guard var row = requests.first(where: { $0.id == original.id }), row.status == .monitoring,
+              row.updated == original.updated, var condition = row.condition else { return false }
+        row.updated = .now
+        if let verdict {
+            condition.observation = verdict.observation
+            condition.nextCheck = row.updated.addingTimeInterval(Double(condition.minutes) * 60)
+            row.status = verdict.matched ? .matched : .monitoring
+            row.outcome = verdict.observation
+        } else {
+            row.status = .paused
+            row.outcome = error
+        }
+        row.condition = condition
+        return save(row)
+    }
+
     @discardableResult
     func capture(_ text: String, projectID: UUID?, threadID: UUID? = nil, entryID: UUID? = nil, id: UUID = UUID()) -> Bool {
         save(.init(id: id, title: text, projectID: projectID, threadID: threadID,
@@ -88,6 +127,7 @@ struct InboxRequest: Identifiable, Codable {
     @discardableResult
     func update(_ id: UUID, status: InboxRequest.Status, outcome: String? = nil, threadID: UUID? = nil) -> Bool {
         guard var request = requests.first(where: { $0.id == id }) else { return false }
+        if status == .monitoring { request.condition?.nextCheck = .now }
         request.status = status
         request.outcome = outcome
         if !status.needsAttention { request.snoozedUntil = nil }

@@ -231,6 +231,16 @@ models in **Local Models** or add a connection in **Remote Models**. See [folder
 
 ## Inbox on Mac
 
+To get an alert about a live page, open it in Fritz and choose **Inbox → New Request**.
+Describe the condition (for example, “Notify me when pickup is available”), choose the
+page under **Check a tab**, select a model and interval, and click **Start Checking**.
+While Fritz is running, the model reads that tab’s current main document on each check.
+The page updates as it normally would in the browser. Checks do not reload it.
+The selected model receives the page observation and a short summary from the previous check.
+Fritz saves the first match in Inbox and posts a macOS notification if allowed.
+Use **Stop Checking** to end a request. An unavailable tab, missing WebKit Accessibility
+permission, or model error pauses the check and shows the reason in Inbox.
+
 Open **Inbox** above Projects to see requests across Fritz. Use the sidebar icon
 in the window toolbar to hide or show the left sidebar. Use **New Request**
 to submit a task using an available default chat model. Choose a project or leave

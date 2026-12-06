@@ -276,6 +276,29 @@ def main():
                 break
         assert host_actions == ["inspect_page", "fill_field", "inspect_page", "click_element", "inspect_page", "read_page"]
         print("PASS: scoped live browser calls and replies alongside project tools")
+        # An unattended condition turn has just one tool, even with a provider
+        # that supports the interactive browser and project tools in normal chat.
+        condition = request(model="inbox-condition", projectPath=None, browserTabs=[
+            {**tab, "nativeObservation": True, "observationOnly": True}])
+        service.send({"id": "condition", "method": "chat", "params": condition})
+        answer = ""
+        while True:
+            event = service.receive()
+            if event["id"] != "condition":
+                continue
+            if event["type"] == "host_tool_call":
+                assert event["name"] == "read_page" and json.loads(event["details"]) == {"tab": tab["id"]}
+                service.send({"id": "page-result", "method": "chat.toolResult", "params": {
+                    "requestId": "condition", "toolCallId": event["toolCallId"], "result": {
+                        "version": "1", "url": tab["url"], "title": "Delivery", "controls": [],
+                        "content": [{"kind": "paragraph", "text": "Pickup ready"}], "truncated": False}}})
+            elif event["type"] == "delta":
+                answer += event["text"]
+            elif event["type"] in ("error", "result"):
+                assert event["type"] == "result", event
+                break
+        assert json.loads(answer) == {"matched": True, "observation": "Pickup ready"}
+        print("PASS: Inbox condition reads a tab through the shared Rust reader with only read_page available")
         transcript_path = data / "projects.sqlite"
         project_id, another_project, current, source, other, archived = (str(uuid.uuid4()).upper() for _ in range(6))
         source_url = f"fritz://past-chat/{source.lower()}"

@@ -14,6 +14,24 @@ final class BrowserPageTests: XCTestCase {
         }
     }
 
+    func testMonitoredTabReturnsFromInspectorToBackgroundAndReleasesWindowWhenStopped() throws {
+        let page = BrowserPage()
+        defer { page.close() }
+        let inspector = WebKitTabSurface(page: page)
+        page.beginConditionMonitoring()
+        let background = try XCTUnwrap(page.view.window)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 480),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.contentView = inspector
+        XCTAssertTrue(page.view.window === window)
+        window.contentView = nil
+        XCTAssertTrue(page.view.window === background)
+        page.endConditionMonitoring()
+        XCTAssertNil(page.view.window)
+        window.contentView = inspector
+        XCTAssertTrue(page.view.window === window)
+    }
+
     func testNativeReadExplainsMissingAccessibilityPermission() async throws {
         try XCTSkipIf(AXIsProcessTrusted(), "This case exercises an untrusted macOS process.")
         let page = BrowserPage()

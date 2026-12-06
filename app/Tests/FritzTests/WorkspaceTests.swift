@@ -42,6 +42,57 @@ import FritzUpdates
         XCTAssertEqual(chats.rows.map(\.id), [chat.threadID])
     }
 
+    func testInboxConditionPersistsEvidenceAndResolvesOnlyOnce() throws {
+        let root = try directory()
+        let inbox = WorkspaceStore(agent: AgentClient(), dataDirectory: root).inbox
+        let url = try XCTUnwrap(URL(string: "https://reader.example/"))
+        let condition = InboxCondition(tab: .init(id: UUID().uuidString, title: "Delivery", url: url),
+                                       modelID: "fixture", minutes: 5)
+        XCTAssertTrue(inbox.monitor("Tell me when pickup is available", projectID: nil, condition: condition))
+        let first = try XCTUnwrap(inbox.beginDueCheck())
+        XCTAssertNil(inbox.beginDueCheck())
+        XCTAssertTrue(inbox.recordCheck(first, verdict: .init(matched: false, observation: "Mail only")))
+        XCTAssertNil(inbox.beginDueCheck())
+        let restored = WorkspaceStore(agent: AgentClient(), dataDirectory: root).inbox
+        let waiting = try XCTUnwrap(restored.requests.first)
+        XCTAssertEqual(waiting.condition?.tab.id, condition.tab.id)
+        XCTAssertEqual(waiting.condition?.observation, "Mail only")
+        XCTAssertEqual(waiting.status, .monitoring)
+        let match = InboxVerdict(matched: true, observation: "Pickup ready")
+        XCTAssertTrue(restored.recordCheck(waiting, verdict: match))
+        XCTAssertFalse(restored.recordCheck(waiting, verdict: match))
+        XCTAssertEqual(restored.attentionCount, 1)
+        XCTAssertEqual(restored.requests.first?.outcome, "Pickup ready")
+        XCTAssertNil(restored.beginDueCheck())
+    }
+
+    func testInboxConditionRejectsMatchWithoutRead() async throws {
+        let script = #"""
+        import json, sys
+        for line in sys.stdin:
+            req = json.loads(line)
+            if req["method"] == "chat":
+                for event in [{"type":"delta","text":json.dumps({"matched":True,"observation":"Guess"})},{"type":"result","result":{}}]:
+                    print(json.dumps(dict(event, id=req["id"])), flush=True)
+        """#
+        let agent = AgentClient(executableURL: URL(fileURLWithPath: "/usr/bin/python3"), arguments: ["-u", "-c", script])
+        agent.start()
+        defer { agent.stop() }
+        let store = WorkspaceStore(agent: agent, dataDirectory: try directory()).inbox
+        let tab = BrowserToolScope.Tab(id: "fixture", title: "Shipment", url: URL(string: "https://reader.example/")!)
+        let condition = InboxCondition(tab: tab, modelID: "fixture", minutes: 1)
+        XCTAssertTrue(store.monitor("Tell me when the shipment arrives", projectID: nil, condition: condition))
+        let request = try XCTUnwrap(store.beginDueCheck())
+        let scope = BrowserToolScope(prompt: "", tabs: [tab], observationOnly: true) { _ in nil }
+        do {
+            _ = try await InboxConditionRunner.evaluate(request: request, condition: condition, scope: scope,
+                agent: agent, connection: UUID(), model: "fixture", turn: UUID(), localSession: nil)
+            XCTFail("A match requires a successful native read")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("without reading"), error.localizedDescription)
+        }
+    }
+
     func testInboxAutoStartSendsOneTurnAndManualCaptureWaits() async throws {
         let script = #"""
         import json, sys
