@@ -170,6 +170,9 @@ if [[ "$configuration" == debug || "$browser_engine" == chromium ]]; then
   plutil -insert FritzModelsDirectory -string "$models_directory" "$plist"
   plutil -insert FritzKeychainService -string "$keychain_service" "$plist"
 fi
+if [[ "$configuration" == debug ]]; then
+  plutil -insert FritzReplacesRunningDebugApp -bool true "$plist"
+fi
 if [[ -n "$feed_url" ]]; then
   plutil -insert SUFeedURL -string "$feed_url" "$plist"
   plutil -insert SUPublicEDKey -string "$public_key" "$plist"

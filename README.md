@@ -414,8 +414,8 @@ make build BROWSER_ENGINE=chromium CONFIGURATION=release
 The opt-in build downloads a pinned upstream CEF archive for the host
 architecture and checks its SHA-256 before compiling. The optimized app stages
 at `dist/Fritz Chromium.app`. Chromium has its own app identity, settings, and
-website data. Debug app names use `FritzWebViewDebug{PR number}` and
-`FritzChromiumDebug{PR number}`, with a checkout hash when a linked branch has
+website data. Debug app names use `FritzDebug{PR number}` and
+`FritzCrDebug{PR number}`, with a checkout hash when a linked branch has
 no PR. Each Chromium Debug or ad-hoc rebuild receives its own encrypted browser
 profile and Keychain namespace. A certificate-signed Release build uses a
 stable Fritz Chromium namespace across updates. The [Fritz download page](https://fritz.rel.me/) offers a separate Apple silicon installer. Use that installer or rebuild from source to update Chromium. In-app automatic updates are available for the default WebKit edition.
