@@ -18,6 +18,9 @@ import urllib.request
 
 ROOT = Path(__file__).resolve().parent.parent
 CATALOG = Path("Sources/Fritz/ModelCatalog.json")
+RELEASE_FIELDS = ("release_date", "release_date_source_url", "release_date_basis")
+WEIGHT_FIELDS = ("weights_url", "weight_variants")
+OLLAMA_REVIEWED_FIELDS = (*RELEASE_FIELDS, *WEIGHT_FIELDS, "variants", "variants_source_url")
 PROVIDERS = {"openai": "openai", "anthropic": "anthropic", "gemini": "google", "openrouter": "openrouter"}
 OLLAMA_SITE = "https://ollama.com"
 OLLAMA_REGISTRY = "https://registry.ollama.ai/v2/library"
@@ -352,14 +355,25 @@ def add_cache_estimates(catalog, estimator):
     return measured > 0
 
 
-def import_info(upstream):
+def import_info(upstream, previous):
     providers = {}
-    for rel_id, upstream_id in PROVIDERS.items():
+    for catalog_id, upstream_id in PROVIDERS.items():
         models = upstream[upstream_id]["models"]
         if not isinstance(models, dict) or not models:
             raise ValueError(f"Empty or invalid provider: {upstream_id}")
-        providers[rel_id] = {"models": models}
-    return providers
+        old_models = previous.get(catalog_id, {}).get("models", {})
+        for model_id, model in models.items():
+            known = old_models.get(model_id, {})
+            for field in (*WEIGHT_FIELDS, "catalog_only", "api_method"):
+                if field in known:
+                    model[field] = known[field]
+            if known.get("release_date_source_url") or not model.get("release_date"):
+                for field in RELEASE_FIELDS:
+                    if field in known:
+                        model[field] = known[field]
+        # Discovery determines availability. Keep metadata for IDs used by saved sessions.
+        providers[catalog_id] = {"models": old_models | models}
+    return previous | providers
 
 
 def check_version(base):
@@ -403,7 +417,7 @@ def main():
         previous = {model["id"]: model for model in catalog.get("ollama_local", {}).get("models", [])}
         for model in listings["models"]:
             reviewed = previous.get(model["id"], {})
-            for field in ("release_date", "release_date_source_url"):
+            for field in OLLAMA_REVIEWED_FIELDS:
                 if field in reviewed:
                     model[field] = reviewed[field]
         if catalog.get("ollama_local") == listings:
@@ -416,15 +430,7 @@ def main():
             with urllib.request.urlopen("https://models.dev/api.json", timeout=30) as response:
                 upstream = json.load(response)
         previous = catalog["model_info"]["providers"]
-        imported = import_info(upstream)
-        for provider, entry in imported.items():
-            old_models = previous.get(provider, {}).get("models", {})
-            for model_id, model in entry["models"].items():
-                weights_url = old_models.get(model_id, {}).get("weights_url")
-                if weights_url:
-                    model["weights_url"] = weights_url
-        # Providers outside the Models.dev import map are sourced separately.
-        providers = previous | imported
+        providers = import_info(upstream, previous)
         if previous == providers:
             return
         catalog["model_info"] = {
