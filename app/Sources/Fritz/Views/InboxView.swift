@@ -316,7 +316,6 @@ private struct InboxCaptureSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("New Request").font(.headline)
             TextField("Request", text: $text, axis: .vertical)
                 .lineLimit(3...8).focused($focused)
             Picker("Project", selection: $projectID) {
