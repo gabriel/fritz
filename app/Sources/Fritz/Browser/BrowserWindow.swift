@@ -469,8 +469,14 @@ struct BrowserToolScope {
     let page: (String) -> BrowserPage?
     private let session = UUID().uuidString
 
-    var descriptors: [[String: String]] {
-        tabs.map { ["id": $0.id, "title": $0.title, "url": $0.url.absoluteString] }
+    var descriptors: [[String: Any]] {
+        tabs.map {
+            var descriptor: [String: Any] = ["id": $0.id, "title": $0.title, "url": $0.url.absoluteString]
+            #if FRITZ_CHROMIUM
+            descriptor["nativeObservation"] = true
+            #endif
+            return descriptor
+        }
     }
 
     func execute(_ event: AgentEvent) async -> [String: Any] {
@@ -483,10 +489,12 @@ struct BrowserToolScope {
         }
         let element = arguments["element"] as? String ?? ""
         let value = arguments["value"] as? String
-        guard action == .inspect || (!element.isEmpty && element.utf8.count <= 80),
+        guard action == .read || action == .inspect || (!element.isEmpty && element.utf8.count <= 80),
               action != .fill || (value?.utf16.count ?? Int.max) <= 4_000 else {
             return ["error": "Use an element ID from the latest inspection and a text value of up to 4,000 characters."]
         }
-        return await browser.runTool(action, origin: tab.url, session: session, element: element, value: value ?? "")
+        let result = await browser.runTool(action, origin: tab.url, session: session, element: element, value: value ?? "")
+        guard page(id) === browser else { return ["error": "The referenced tab was closed."] }
+        return result
     }
 }

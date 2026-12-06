@@ -1,4 +1,5 @@
 #import "Chromium.h"
+#import "PageObservation.h"
 
 #include "include/cef_app.h"
 #include "include/cef_client.h"
@@ -21,6 +22,31 @@ bool startupAttempted = false;
 std::set<int> openBrowsers;
 void (^shutdownCompletion)(void);
 NSTimer *messageTimer;
+
+// Some CEF distributions require the embedder to declare additional profile
+// preferences. Read their defaults from the signed app's build-time resource.
+class BrowserPreferences : public CefApp, public CefBrowserProcessHandler {
+public:
+    explicit BrowserPreferences(NSString *json) : json_(json) {}
+    CefRefPtr<CefBrowserProcessHandler> GetBrowserProcessHandler() override { return this; }
+    void OnRegisterCustomPreferences(cef_preferences_type_t type,
+                                     CefRawPtr<CefPreferenceRegistrar> registrar) override {
+        if (type != CEF_PREFERENCES_TYPE_REQUEST_CONTEXT) return;
+        auto parsed = CefParseJSON(CefString(json_.UTF8String), JSON_PARSER_RFC);
+        if (!parsed || parsed->GetType() != VTYPE_DICTIONARY) { valid_ = false; return; }
+        auto defaults = parsed->GetDictionary();
+        CefDictionaryValue::KeyList keys;
+        defaults->GetKeys(keys);
+        for (const auto &key : keys) {
+            if (!registrar->AddPreference(key, defaults->GetValue(key))) valid_ = false;
+        }
+    }
+    bool valid() const { return valid_; }
+private:
+    bool valid_ = true;
+    NSString *json_;
+    IMPLEMENT_REFCOUNTING(BrowserPreferences);
+};
 
 void finishShutdown() {
     [messageTimer invalidate];
@@ -353,7 +379,18 @@ private:
     CefString(&settings.keychain_service_name) = service.UTF8String;
     CefString(&settings.keychain_account_name) = account.UTF8String;
     CefMainArgs args(*_NSGetArgc(), *_NSGetArgv());
-    initialized = CefInitialize(args, settings, nullptr, nullptr);
+    CefRefPtr<BrowserPreferences> app;
+    NSURL *defaultsURL = [NSBundle.mainBundle URLForResource:@"CEFPreferenceDefaults" withExtension:@"json"];
+    if (defaultsURL) {
+        NSString *json = [NSString stringWithContentsOfURL:defaultsURL encoding:NSUTF8StringEncoding error:nil];
+        if (!json) return NO;
+        app = new BrowserPreferences(json);
+    }
+    initialized = CefInitialize(args, settings, app, nullptr);
+    if (initialized && app && !app->valid()) {
+        finishShutdown();
+        return NO;
+    }
     if (initialized) {
         messageTimer = [NSTimer timerWithTimeInterval:1.0 / 60 repeats:YES block:^(NSTimer *) {
             CefDoMessageLoopWork();
@@ -407,6 +444,12 @@ private:
     if (!initialized) { completion(NO); return; }
     auto manager = CefCookieManager::GetGlobalManager(nullptr);
     if (!manager || !manager->FlushStore(new FlushCookieResult(completion))) completion(NO);
+}
+
+- (void)readPageAtOrigin:(NSURL *)origin completion:(void (^)(NSData *_Nullable))completion {
+    FritzReadPage(_browser, origin, ^(NSDictionary *result) {
+        completion([NSJSONSerialization dataWithJSONObject:result options:0 error:nil]);
+    });
 }
 
 - (void)evaluateFillScript:(NSString *)script completion:(void (^)(BOOL))completion {

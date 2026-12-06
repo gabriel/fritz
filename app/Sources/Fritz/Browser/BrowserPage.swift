@@ -78,6 +78,7 @@ func isBrowserURL(_ url: URL) -> Bool {
 }
 
 enum BrowserPageAction: String {
+    case read = "read_page"
     case inspect = "inspect_page"
     case click = "click_element"
     case fill = "fill_field"
@@ -159,6 +160,20 @@ extension BrowserPage {
                  element: String, value: String) async -> [String: Any] {
         guard !Task.isCancelled, !state.isLoading, state.error == nil else {
             return ["error": "The tab is loading or unavailable. Inspect it again when it is ready."]
+        }
+        if action == .read {
+            #if FRITZ_CHROMIUM
+            let data: Data? = await withCheckedContinuation { continuation in
+                browser.readPage(origin: origin) { continuation.resume(returning: $0) }
+            }
+            guard !Task.isCancelled else { return ["error": "Inspection cancelled."] }
+            guard let data, let result = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+                return ["error": "Invalid native page observation."]
+            }
+            return result
+            #else
+            return ["error": "Native inspection requires the Chromium edition."]
+            #endif
         }
         let arguments = [action.rawValue, origin.absoluteString, session, UUID().uuidString, element, value]
         guard let encoded = try? JSONEncoder().encode(arguments),

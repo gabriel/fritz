@@ -11,7 +11,25 @@ cef_archive="$PWD/dist/$cef_name.tar.bz2"
 cef_root="$PWD/dist/$cef_name"
 cef_build="$PWD/dist/chromium-$cef_platform"
 
+if [[ -n "${FRITZ_CEF_ROOT:-}" ]]; then
+  cef_root=$(cd -P "$FRITZ_CEF_ROOT" && pwd)
+  cef_framework="$cef_root/Release/Chromium Embedded Framework.framework/Chromium Embedded Framework"
+  [[ -f "$cef_framework" && -f "$cef_root/include/cef_version.h" ]] || {
+    echo "error: FRITZ_CEF_ROOT must contain a complete macOS CEF binary distribution" >&2
+    exit 1
+  }
+  cef_digest=$(shasum -a 256 "$cef_framework" | cut -d' ' -f1)
+  cef_build="$PWD/dist/chromium-$cef_platform-${cef_digest:0:16}"
+fi
+
 prepare_chromium() {
+  if [[ -z "${FRITZ_CEF_ROOT:-}" ]]; then
+    prepare_upstream_chromium
+  fi
+  build_chromium_bridge
+}
+
+prepare_upstream_chromium() {
   if [[ ! -f "$cef_archive" ]]; then
     echo "Downloading upstream CEF $cef_version for $cef_platform"
     curl --fail --location --retry 2 --output "$cef_archive.partial" \
@@ -27,6 +45,9 @@ prepare_chromium() {
     tar -xf "$cef_archive" -C "$PWD/dist"
     touch "$cef_root/.verified-$cef_sha256"
   fi
+}
+
+build_chromium_bridge() {
   # CMake 4 does not select a sysroot; keep the SDK paired with Xcode.
   local cef_sdk
   cef_sdk="${SDKROOT:-$(xcrun --sdk macosx --show-sdk-path)}"
@@ -41,6 +62,12 @@ stage_chromium() {
   local sign_options=("$@")
   local frameworks="$bundle/Contents/Frameworks"
   local framework="$frameworks/Chromium Embedded Framework.framework"
+  local preferences="$bundle/Contents/Resources/CEFPreferenceDefaults.json"
+  if [[ -n "${FRITZ_CEF_PREFERENCES:-}" ]]; then
+    cp "$FRITZ_CEF_PREFERENCES" "$preferences"
+  else
+    rm -f "$preferences"
+  fi
   ditto "$cef_root/Release/Chromium Embedded Framework.framework" "$framework"
   cp "$cef_build/libFritzChromium.dylib" "$frameworks/"
   cp "$cef_root/LICENSE.txt" "$bundle/Contents/Resources/Licenses/CEF.txt"
