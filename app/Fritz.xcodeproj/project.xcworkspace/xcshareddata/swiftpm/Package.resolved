@@ -1,5 +1,5 @@
 {
-  "originHash" : "8b8e9f7ccc58537e29343df468fd7fda684f7d5b1483f9c0df1def409ef8520a",
+  "originHash" : "e967f62141f30d05689ec375b1711688bdb05422e2ac85b176988ad4256c4ada",
   "pins" : [
     {
       "identity" : "inferno",
@@ -50,8 +50,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/gabriel/swift-settings-ui.git",
       "state" : {
-        "revision" : "ecaada3bd73528b33b2baf768575233ad678353d",
-        "version" : "0.1.0"
+        "revision" : "590833f0f9e0964c9e2612a0bcd01228504466d6",
+        "version" : "0.1.1"
       }
     },
     {

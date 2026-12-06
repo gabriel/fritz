@@ -8,3 +8,13 @@
 ## Delegated monitoring
 
 > Monitor PR #261 after Fritz starts consuming the public swift-settings-ui package. Diagnose and fix failures caused by the change, then verify all checks on the final head.
+
+## User follow-up
+
+> Font size for Settings UI is too small
+
+The screenshot shows smaller form labels and values beside the standard-size sidebar text.
+
+## Delegated monitoring
+
+> Monitor PR #261 after Fritz pins the Swift Settings UI release with regular-size form controls. Diagnose failures and verify the final head.
