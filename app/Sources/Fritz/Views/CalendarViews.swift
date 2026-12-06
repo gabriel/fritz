@@ -1,3 +1,4 @@
+import SettingsUI
 import SwiftUI
 
 struct CalendarSettingsView: View {
@@ -5,7 +6,7 @@ struct CalendarSettingsView: View {
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
-        Form {
+        SettingsForm {
             Section {
                 if calendar.connected {
                     LabeledContent("Calendar Access", value: calendar.authorized ? "Connected" : "Permission Required")
@@ -14,10 +15,11 @@ struct CalendarSettingsView: View {
                 } else {
                     connectButton("Connect Calendar…")
                 }
-            } header: {
-                Text("Calendar")
             } footer: {
                 Text("Fritz reads events from the calendars you select when you ask about your schedule in desktop chat.")
+                if let error = calendar.error {
+                    Text(error).foregroundStyle(.red).textSelection(.enabled)
+                }
             }
             if calendar.connected, calendar.authorized, !calendar.calendars.isEmpty {
                 Section("Allowed Calendars") {
@@ -30,11 +32,7 @@ struct CalendarSettingsView: View {
                     }
                 }
             }
-            if let error = calendar.error {
-                Text(error).foregroundStyle(.red).textSelection(.enabled)
-            }
         }
-        .fritzSettingsFormStyle()
         .task(id: phase) { if phase == .active { await calendar.refresh() } }
     }
 

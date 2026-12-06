@@ -66,6 +66,11 @@ Info.plist.
 
 ## Shared macOS views
 
+Fritz uses [Swift Settings UI](https://github.com/gabriel/swift-settings-ui)
+for its Settings sidebar, forms, and popup pickers. Other apps can use the
+`SettingsUI` SwiftPM product directly. Each host supplies its own Settings
+scene, pane content, and preference bindings.
+
 The `FritzUI` product provides SwiftUI controls and the complete Models configuration flow, including Fritz's
 provider registry store, native model installer, and local model process owner. Both the Fritz
 app and REL consume the same views. Add `.product(name: "FritzUI", package: "fritz")`

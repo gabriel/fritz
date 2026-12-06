@@ -160,12 +160,52 @@ import SwiftUI
 @MainActor
 enum FritzMain {
     static func main() {
+        guard replaceRunningDebugApp() else { exit(EXIT_FAILURE) }
         #if FRITZ_CHROMIUM
         FritzChromiumApplication.prepare()
         let directory = FritzPaths.data.appendingPathComponent("Chromium", isDirectory: true)
         _ = FritzChromiumApplication.startBrowser(dataDirectory: directory)
         #endif
         FritzApp.main()
+    }
+
+    private static func replaceRunningDebugApp() -> Bool {
+        let bundle = Bundle.main
+        guard bundle.object(forInfoDictionaryKey: "FritzReplacesRunningDebugApp") as? Bool == true,
+              let identifier = bundle.bundleIdentifier else { return true }
+
+        let current = NSRunningApplication.current
+        let stagingDirectory = bundle.bundleURL.resolvingSymlinksInPath().deletingLastPathComponent()
+        var previous = NSRunningApplication.runningApplications(withBundleIdentifier: identifier).filter { app in
+            guard app != current, !app.isTerminated,
+                  let url = app.bundleURL?.resolvingSymlinksInPath(),
+                  url.pathExtension == "app", url.deletingLastPathComponent() == stagingDirectory else { return false }
+            // Concurrent launches only replace older instances, so they cannot wait on each other.
+            if let launched = app.launchDate, let started = current.launchDate, launched != started {
+                return launched < started
+            }
+            return app.processIdentifier < current.processIdentifier
+        }
+
+        let deadline = ProcessInfo.processInfo.systemUptime + 10
+        var requested = Set<NSRunningApplication>()
+        while !previous.isEmpty {
+            for app in previous where app.isFinishedLaunching && !requested.contains(app) {
+                if app.terminate() { requested.insert(app) }
+            }
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
+            previous.removeAll { $0.isTerminated }
+            if ProcessInfo.processInfo.systemUptime >= deadline, !previous.isEmpty {
+                let alert = NSAlert()
+                alert.messageText = "Couldn’t Restart Fritz"
+                alert.informativeText = "Close the previous debug instance of Fritz, then open this app again."
+                alert.alertStyle = .warning
+                NSApplication.shared.activate()
+                alert.runModal()
+                return false
+            }
+        }
+        return true
     }
 }
 
@@ -269,7 +309,8 @@ struct FritzApp: App {
         Settings {
             FritzSettingsView(state: state, updater: updater)
         }
-        .defaultSize(width: 900, height: 580)
+        .defaultSize(width: 840, height: 560)
+        .windowResizability(.contentMinSize)
         .fritzWindowStyle()
 
         MenuBarExtra(isInserted: $settings.showsMenuBarExtra) {

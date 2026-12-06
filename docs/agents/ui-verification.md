@@ -130,18 +130,23 @@ the following surfaces, include these behaviors:
   Move Models/Keep Existing/Cancel with existing files, actual installed folder display,
   progress cancellation/retry, conflict and active-use errors, and Quit during a move.
 - **Settings:** exactly one app-menu Settings item and Command-comma reopening the
-  selected page. OpenUI is the final sidebar item. Check the shared title-free
+  selected page. Navigate the Chat, Integrations, and Advanced sidebar groups by
+  keyboard and confirm the visible controls or empty state track the selection.
+  OpenUI is the final sidebar item. Check the shared title-free
   unified toolbar, native traffic lights, a
-  persistent sidebar without a toggle, and a rounded detail surface that begins
-  below the toolbar in light/dark appearance. General appearance,
+  persistent sidebar without a toggle, and a detail background that fills its
+  column in light/dark appearance. Verify that pane names appear in the sidebar
+  and each detail starts with its controls or status. Check the row spacing
+  and borderless group fills. General appearance,
   update channel, and CLI install feedback. Click the label, blank space, and
   chevron in General’s Licenses row. Verify the sheet scrolls through the local
   model licenses and Ollama link and closes with Done. In Memory, verify the
-  native table and toolbar in empty and populated states, and exercise adding,
+  native list and toolbar in empty and populated states, and exercise adding,
   editing by double-click, and deleting a selected memory. In long Settings
   pages, check that overlay and always-visible scrollbars stay on the right
-  edge of the detail surface and clear its rounded corners at both ends.
-  In Decision, verify Automatic, setup guidance when empty, local and remote
+  edge of the detail column.
+  In Decision, verify the unboxed catalog links and their diagonal arrows.
+  Check Automatic, setup guidance when empty, local and remote
   choices, persistence after relaunch, and
   feedback when a selected model is removed. Open both catalogs and check the
   Decision Models filter on first open and when each window is already open.

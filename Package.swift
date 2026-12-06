@@ -12,13 +12,16 @@ let package = Package(
         .library(name: "FritzUpdates", targets: ["FritzUpdates"]),
     ],
     dependencies: [
+        .package(url: "https://github.com/gabriel/swift-settings-ui.git", exact: "0.1.6"),
         .package(url: "https://github.com/pointfreeco/swift-snapshot-testing", exact: "1.19.7"),
         .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.1"),
     ],
     targets: [
         .target(name: "Bonsplit", path: "Packages/Bonsplit/Sources/Bonsplit", swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "BonsplitTests", dependencies: ["Bonsplit"], path: "Packages/Bonsplit/Tests/BonsplitTests", swiftSettings: [.swiftLanguageMode(.v5)]),
-        .target(name: "FritzUI", dependencies: ["Fritz", "Bonsplit"]),
+        .target(name: "FritzUI", dependencies: [
+            "Fritz", "Bonsplit", .product(name: "SettingsUI", package: "swift-settings-ui"),
+        ]),
         .testTarget(name: "FritzUISnapshotTests", dependencies: [
             "FritzUI", "Bonsplit",
             .product(name: "SnapshotTesting", package: "swift-snapshot-testing"),

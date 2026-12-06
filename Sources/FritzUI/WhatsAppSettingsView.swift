@@ -1,9 +1,11 @@
 import AppKit
 import CoreImage.CIFilterBuiltins
 import Fritz
+import SettingsUI
 import SwiftUI
 
 public struct WhatsAppSettingsView: View {
+  @Environment(\.font) private var rowFont
   @State private var connection: WhatsAppConnection
   @State private var groups: [WhatsAppGroup]
   @State private var selectedGroupID = ""
@@ -18,18 +20,21 @@ public struct WhatsAppSettingsView: View {
   private let capabilities: String
   private let contentBackground: Color
   private let testNotification: String?
+  private let showsPageTitle: Bool
 
   public init(
     client: IntegrationClient, appName: String, capabilities: String,
     contentBackground: Color = Color(nsColor: .windowBackgroundColor),
     connection: WhatsAppConnection = .init(), groups: [WhatsAppGroup] = [],
-    refreshesOnAppear: Bool = true, testNotification: String? = nil
+    refreshesOnAppear: Bool = true, testNotification: String? = nil,
+    showsPageTitle: Bool = true
   ) {
     self.client = client
     self.appName = appName
     self.capabilities = capabilities
     self.contentBackground = contentBackground
     self.testNotification = testNotification
+    self.showsPageTitle = showsPageTitle
     _connection = State(initialValue: connection)
     _groups = State(initialValue: groups)
     _selectedGroupID = State(initialValue: connection.destination?.id ?? "")
@@ -37,7 +42,7 @@ public struct WhatsAppSettingsView: View {
   }
 
   public var body: some View {
-    Form {
+    SettingsForm {
       Section {
         Toggle(
           "Enabled",
@@ -71,7 +76,9 @@ public struct WhatsAppSettingsView: View {
           .disabled(isWorking)
         }
       } header: {
-        IntegrationSettingsPageTitle("WhatsApp")
+        if showsPageTitle {
+          IntegrationSettingsPageTitle("WhatsApp")
+        }
       } footer: {
         VStack(alignment: .leading, spacing: 12) {
           HStack {
@@ -124,7 +131,7 @@ public struct WhatsAppSettingsView: View {
       if connection.isConnected || connection.destination != nil {
         Section {
           HStack {
-            Picker(
+            SettingsPicker(
               "Group",
               selection: Binding(
                 get: { selectedGroupID },
@@ -132,14 +139,14 @@ public struct WhatsAppSettingsView: View {
               )
             ) {
               if connection.destination == nil {
-                Text("Choose a group").tag("")
+                Text("Choose a group").font(rowFont).tag("")
               }
               if let saved = connection.destination, !groups.contains(where: { $0.id == saved.id })
               {
-                Text(saved.name).tag(saved.id)
+                Text(saved.name).font(rowFont).tag(saved.id)
               }
               ForEach(groups) { group in
-                Text(groupLabel(group)).tag(group.id)
+                Text(groupLabel(group)).font(rowFont).tag(group.id)
               }
             }
             Button {
@@ -172,9 +179,6 @@ public struct WhatsAppSettingsView: View {
         }
       }
     }
-    .formStyle(.grouped)
-    .contentMargins(.vertical, 0, for: .scrollContent)
-    .scrollContentBackground(.hidden)
     .background(contentBackground)
     .fritzButtonSize(.regular)
     .buttonStyle(FritzButtonStyle())

@@ -1,4 +1,5 @@
 import FritzUI
+import SettingsUI
 import SwiftUI
 
 struct IntegrationApprovalView: View {
@@ -47,7 +48,7 @@ struct PersonalIntegrationsSettingsView: View {
     @State private var operation: Task<Void, Never>?
 
     var body: some View {
-        Form {
+        SettingsForm {
             Section {
                 ForEach(DesktopIntegrations.Access.allCases) { access in
                     Toggle(access.rawValue, isOn: Binding(
@@ -61,14 +62,11 @@ struct PersonalIntegrationsSettingsView: View {
                     ))
                     .disabled(operation != nil)
                 }
-            } header: {
-                Text("Connected Apps").accessibilityAddTraits(.isHeader)
             } footer: {
                 Text("Allow Fritz chats to look up contacts, read reminders, or search Apple Mail. Fritz asks before creating a reminder or opening a mail draft. Results used in a chat are shared with its selected model.")
                 if let error = integrations.error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
             }
         }
-        .fritzSettingsFormStyle()
         .onDisappear { operation?.cancel() }
     }
 }
@@ -80,7 +78,7 @@ struct TelegramSettingsView: View {
     @State private var operation: Task<Void, Never>?
 
     var body: some View {
-        Form {
+        SettingsForm {
             Section {
                 if let name = channel.connectedName {
                     LabeledContent("Destination", value: name)
@@ -101,7 +99,12 @@ struct TelegramSettingsView: View {
                     LabeledContent("Pairing Command") { Text(command).textSelection(.enabled) }
                     Button("Cancel Pairing") { operation?.cancel() }
                 } else {
-                    SecureField("Bot Token", text: $token).disabled(operation != nil)
+                    LabeledContent("Bot Token") {
+                        SecureField("Bot Token", text: $token)
+                            .labelsHidden()
+                            .frame(maxWidth: 240)
+                            .disabled(operation != nil)
+                    }
                     Button("Connect Telegram") {
                         let entered = token
                         token = ""
@@ -109,8 +112,6 @@ struct TelegramSettingsView: View {
                     }
                     .disabled(token.isEmpty || operation != nil)
                 }
-            } header: {
-                Text("Telegram").accessibilityAddTraits(.isHeader)
             } footer: {
                 if channel.connected {
                     Text("Send /fritz followed by a message in the selected private chat. Fritz uses your default API-based model while the app is open.")
@@ -123,7 +124,6 @@ struct TelegramSettingsView: View {
                 if let error = channel.error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
             }
         }
-        .fritzSettingsFormStyle()
         .onDisappear { operation?.cancel(); token = "" }
     }
 

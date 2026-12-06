@@ -24,13 +24,16 @@ make dev-open
 
 ## Staged apps
 
-`make dev-open` builds and opens `dist/FritzWebViewDebug.app` in the primary repository
+`make dev-open` builds and opens `dist/FritzDebug.app` in the primary repository
 checkout on any branch, or on `main` in a linked worktree, without a PR lookup. Other
-linked branches use `dist/FritzWebViewDebug{PR number}.app` when GitHub CLI can resolve a PR;
+linked branches use `dist/FritzDebug{PR number}.app` when GitHub CLI can resolve a PR;
 linked branches without a resolvable PR and all detached checkouts use
-`dist/FritzWebViewDebug{checkout hash}.app`. The checkout-path hash still gives each Debug app
+`dist/FritzDebug{checkout hash}.app`. Chromium uses the same naming rules with
+the `FritzCrDebug` prefix. The checkout-path hash still gives each Debug app
 a separate bundle ID, data directory, Keychain service, and UserDefaults domain. Debug
-builds have no update feed. `CONFIGURATION=release make build` stages the optimized
+builds have no update feed. When a new Debug instance starts, it waits for earlier
+instances of the same bundle identity in its staging directory to quit normally
+before opening its data. `CONFIGURATION=release make build` stages the optimized
 `dist/Fritz.app`; neither command installs to `/Applications`. Both bundles include the
 Rust agent and Markdown resources and are locally signed by default.
 
