@@ -48,3 +48,13 @@ The screenshot shows the Memory pane with an empty table and a column header.
 ## Delegated monitoring
 
 > Monitor PR #261 after Memory switches to a native list. Diagnose failures and verify the final head.
+
+## User follow-up
+
+> Increase font size 1 for the text
+
+The screenshot shows the Appearance and menu bar rows in General Settings.
+
+## Delegated monitoring
+
+> Monitor PR #261 for the one-point increase in Settings row text. Diagnose failures caused by the change and verify the final head.

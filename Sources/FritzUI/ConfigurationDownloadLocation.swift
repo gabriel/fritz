@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 struct ModelStoragePathControl: NSViewRepresentable {
     let directory: URL?
     let choose: ((URL) -> Void)?
+    let fontSize: CGFloat?
     func makeCoordinator() -> Coordinator { Coordinator(self) }
     func makeNSView(context: Context) -> NSPathControl {
         let control = NSPathControl()
@@ -25,7 +26,7 @@ struct ModelStoragePathControl: NSViewRepresentable {
     func updateNSView(_ control: NSPathControl, context: Context) {
         context.coordinator.parent = self
         control.controlSize = context.environment.controlSize == .small ? .small : .regular
-        control.font = .systemFont(ofSize: NSFont.systemFontSize(for: control.controlSize))
+        control.font = .systemFont(ofSize: fontSize ?? NSFont.systemFontSize(for: control.controlSize))
         control.isEnabled = context.environment.isEnabled
         control.isEditable = choose != nil
         control.url = directory
@@ -68,20 +69,28 @@ struct ModelStoragePathControl: NSViewRepresentable {
 
 public struct ModelStorageLocation: View {
     @Bindable private var storage: ModelStorage
+    private let pathFontSize: CGFloat?
     @State private var destination: URL?
     @State private var previous = ""
     @State private var confirmsMove = false
     @State private var showsProgress = false
     @State private var task: Task<Void, Never>?
-    public init(storage: ModelStorage) { self.storage = storage }
+    public init(storage: ModelStorage, pathFontSize: CGFloat? = nil) {
+        self.storage = storage
+        self.pathFontSize = pathFontSize
+    }
     public var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .center, spacing: 12) {
                 Text("Model storage")
                 Spacer(minLength: 0)
-                ModelStoragePathControl(directory: storage.info.map { URL(fileURLWithPath: $0.directory) }, choose: propose)
-                    .frame(minHeight: 24)
-                    .disabled(storage.isBusy || storage.info == nil)
+                ModelStoragePathControl(
+                    directory: storage.info.map { URL(fileURLWithPath: $0.directory) },
+                    choose: propose,
+                    fontSize: pathFontSize
+                )
+                .frame(minHeight: 24)
+                .disabled(storage.isBusy || storage.info == nil)
             }
             if let error = storage.error {
                 Text(error).foregroundStyle(.red).font(.callout).textSelection(.enabled)

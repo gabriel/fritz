@@ -4,6 +4,8 @@ import FritzUI
 import SettingsUI
 import SwiftUI
 
+private let settingsRowFontSize: CGFloat = 14
+
 enum FritzSettingsTab: String, Identifiable {
     case general
     case harness
@@ -82,6 +84,7 @@ struct FritzSettingsView: View {
             }
         } detail: {
             settingsPage
+                .font(.system(size: settingsRowFontSize))
         }
         // Keep a toolbar host so the unified titlebar retains the sidebar outline.
         .toolbar {
@@ -268,7 +271,7 @@ private struct FritzDecisionSettingsView: View {
                     .font(.caption)
                     .accessibilityHidden(true)
             }
-            .font(.body)
+            .font(.system(size: settingsRowFontSize))
         }
         .buttonStyle(.link)
         .accessibilityRemoveTraits(.isButton)
@@ -529,7 +532,7 @@ private struct FritzGeneralSettingsView: View {
                     Toggle("Show Fritz in Menu Bar", isOn: $settings.showsMenuBarExtra)
                 }
                 Section("Downloads") {
-                    ModelStorageLocation(storage: modelStorage)
+                    ModelStorageLocation(storage: modelStorage, pathFontSize: settingsRowFontSize)
                         .id("model-storage")
                 }
                 Section {
@@ -716,7 +719,7 @@ private struct FritzToolsSettingsView: View {
         Section {
             ForEach(tools) { tool in
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(tool.name).font(.system(.body, design: .monospaced))
+                    Text(tool.name).font(.system(size: settingsRowFontSize, design: .monospaced))
                     Text(tool.description).foregroundStyle(.secondary)
                 }
                 .padding(.vertical, 3)
