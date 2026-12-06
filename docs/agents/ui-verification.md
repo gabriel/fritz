@@ -141,7 +141,7 @@ the following surfaces, include these behaviors:
   update channel, and CLI install feedback. Click the label, blank space, and
   chevron in General’s Licenses row. Verify the sheet scrolls through the local
   model licenses and Ollama link and closes with Done. In Memory, verify the
-  native table and toolbar in empty and populated states, and exercise adding,
+  native list and toolbar in empty and populated states, and exercise adding,
   editing by double-click, and deleting a selected memory. In long Settings
   pages, check that overlay and always-visible scrollbars stay on the right
   edge of the detail column.

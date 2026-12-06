@@ -306,13 +306,14 @@ private struct FritzMemorySettingsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Table(entries ?? [], selection: $selection) {
-                TableColumn("Saved Memory") { entry in
-                    Text(entry.text).lineLimit(1)
-                }
+            List(entries ?? [], selection: $selection) { entry in
+                Text(entry.text)
+                    .lineLimit(1)
+                    .listRowSeparator(.hidden)
             }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
             .accessibilityLabel("Saved Memories")
-            .scrollIndicators(.never, axes: .horizontal)
             .contentMargins(.trailing, -3, for: .scrollIndicators)
             .disabled(!canEdit)
             .contextMenu(forSelectionType: UUID.self) { ids in

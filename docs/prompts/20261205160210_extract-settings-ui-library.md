@@ -38,3 +38,13 @@ The screenshot shows the two Decision Settings actions that open Local Models an
 ## Delegated monitoring
 
 > Monitor PR #261 after the catalog links replace the boxed Settings buttons. Diagnose failures and verify the final head.
+
+## User follow-up
+
+> Remove table for memory list.. just use a list UI for that.
+
+The screenshot shows the Memory pane with an empty table and a column header.
+
+## Delegated monitoring
+
+> Monitor PR #261 after Memory switches to a native list. Diagnose failures and verify the final head.
