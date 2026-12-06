@@ -383,7 +383,8 @@ struct ChatModelPickerPopover: View {
             badge = nil
         }
         let displayName: String
-        if includesConnectionName, let connectionName = model.connectionName {
+        if includesConnectionName, let connectionName = model.connectionName,
+           !(model.provider == .ollama && connectionName.caseInsensitiveCompare(model.displayProvider.displayName) == .orderedSame) {
             displayName = "\(model.displayName) · \(connectionName)"
         } else {
             displayName = model.displayName

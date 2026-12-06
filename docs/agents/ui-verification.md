@@ -196,7 +196,11 @@ the following surfaces, include these behaviors:
   Remote Models shows providers with recent models first in comma-separated,
   tail-truncated summaries; setup/edit/remove acts on the selected provider.
   The composer always offers Choose Model; Local and Remote filters precede
-  providers and filter without opening setup. When provider chips overflow,
+  providers and filter without opening setup. In the chat and Inbox pickers,
+  verify that Local shows Fritz-managed models and Ollama remains a separate
+  provider filter. In mixed Recent results, check that installed Fritz models
+  show the drive icon alone and Ollama models show the provider name once.
+  When provider chips overflow,
   verify the ellipsis menu opens with Local Models and Remote Models first.
   Check that both shortcuts open their list windows and that an overflow
   provider can be selected and cleared while the picker stays open.
