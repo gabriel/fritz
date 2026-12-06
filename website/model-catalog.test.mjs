@@ -47,12 +47,17 @@ test('browser catalog exposes prices, capabilities, metadata and conditional HTM
   assert.match(html, /USD per million tokens/);
   assert.match(html, /reviewed_request_capabilities/);
   for (const [id, date] of [['ollama:alfred', '2023-11-17'], ['gpt-5-chat-latest', '2025-08-07'],
-    ['jev-latest', '2026-09-15']]) {
+    ['jev-latest', '2026-09-15'], ['gemini-4-live', '2026-12-02']]) {
     const start = html.indexOf(`data-model-id="${id}"`);
     assert.notEqual(start, -1, `Expected a catalog row for ${id}`);
     const row = html.slice(start, html.indexOf('</tr>', start));
     assert.ok(row.includes(`datetime="${date}"`), `Expected a visible release date for ${id}`);
   }
+  const qwenStart = html.indexOf('data-model-id="ollama:qwen4"');
+  assert.notEqual(qwenStart, -1);
+  const qwenRow = html.slice(qwenStart, html.indexOf('</tr>', qwenStart));
+  assert.match(qwenRow, /<a href="https:\/\/huggingface\.co\/Qwen\/Qwen4-35B-A3B-FP8">FP8 weights/);
+  assert.match(qwenRow, /<a href="https:\/\/ollama\.com\/library\/qwen4%3A35b-a3b-nvfp4">35b-a3b-nvfp4<\/a> · 36 GB/);
   assert.ok(html.includes('href="#local"') && html.includes('href="#remote"'));
   assert.ok(html.includes('type="search"'));
   assert.ok(html.includes('data-creator="Qwen"'));

@@ -19,6 +19,8 @@ import urllib.request
 ROOT = Path(__file__).resolve().parent.parent
 CATALOG = Path("Sources/Fritz/ModelCatalog.json")
 RELEASE_FIELDS = ("release_date", "release_date_source_url", "release_date_basis")
+WEIGHT_FIELDS = ("weights_url", "weight_variants")
+OLLAMA_REVIEWED_FIELDS = (*RELEASE_FIELDS, *WEIGHT_FIELDS, "variants", "variants_source_url")
 PROVIDERS = {"openai": "openai", "anthropic": "anthropic", "gemini": "google", "openrouter": "openrouter"}
 OLLAMA_SITE = "https://ollama.com"
 OLLAMA_REGISTRY = "https://registry.ollama.ai/v2/library"
@@ -362,8 +364,9 @@ def import_info(upstream, previous):
         old_models = previous.get(catalog_id, {}).get("models", {})
         for model_id, model in models.items():
             known = old_models.get(model_id, {})
-            if known.get("weights_url"):
-                model["weights_url"] = known["weights_url"]
+            for field in (*WEIGHT_FIELDS, "catalog_only", "api_method"):
+                if field in known:
+                    model[field] = known[field]
             if known.get("release_date_source_url") or not model.get("release_date"):
                 for field in RELEASE_FIELDS:
                     if field in known:
@@ -414,7 +417,7 @@ def main():
         previous = {model["id"]: model for model in catalog.get("ollama_local", {}).get("models", [])}
         for model in listings["models"]:
             reviewed = previous.get(model["id"], {})
-            for field in RELEASE_FIELDS:
+            for field in OLLAMA_REVIEWED_FIELDS:
                 if field in reviewed:
                     model[field] = reviewed[field]
         if catalog.get("ollama_local") == listings:

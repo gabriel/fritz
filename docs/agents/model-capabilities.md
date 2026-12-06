@@ -73,7 +73,10 @@ pinned to the bundled copy so they match the runtime in that build.
 ETag and conditional GET/HEAD. The HTML view at
 [Catalog](https://fritz.rel.me/catalog) has separate Local and Remote views,
 each with creator groups, sortable columns, and expandable model metadata.
-The Released column links to the date source when recorded. Dates reflect
+The Released column links to the date source when recorded. Expanded catalog
+rows link to reviewed publisher weights and Ollama package tags. The desktop
+chat model list omits entries marked `catalog_only`, which covers API methods
+outside the app's chat flow and restricted model listings. Dates reflect
 published releases or publisher weight publication. Unknown dates sort last.
 Local hardware filters use the visitor's RAM and Metal selections. Remote
 filters use the published provider and capability metadata. Clients fetch

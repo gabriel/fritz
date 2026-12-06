@@ -65,7 +65,8 @@ is installed in Ollama and to download it if needed. Use **Set Up Model** on a
 Fritz variant to download it to Model Storage for native text inference.
 
 Run `python3 scripts/update-model-catalog.py --ollama` to refresh the listings.
-The refresh preserves curated release-date fields by Ollama model ID. Use a
+The refresh preserves curated release dates, publisher weights, and published
+package tags by Ollama model ID. Use a
 dated public release or publisher weight publication at the precision the
 source supports. Record the evidence in `release_date_source_url`, and set
 `release_date_basis` to `weight_publication` when citing the publisher's

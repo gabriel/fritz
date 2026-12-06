@@ -45,3 +45,11 @@ The image shows the source and model type filters clustered on the left above th
 ## Catalog delegated prompt
 
 > Monitor PR #264 in gabriel/fritz again after the model catalog refresh. Verify all checks on the current head through completion. Diagnose failures and coordinate before fixing any caused by the update. Commit and push focused fixes if needed, then verify the replacement head. Report the final head, check outcomes, and any blockers. Leave merging to the parent.
+
+## Qwen4 and new model follow-up
+
+> Add latest Qwen4 models to catalog (and any more new ones that are in the news)
+
+## Qwen4 delegated prompt
+
+> Monitor PR #264 in gabriel/fritz again after the Qwen4 and recent-release catalog update. Verify all checks on the current head through completion. Diagnose failures and coordinate before fixing any caused by the update. Commit and push focused fixes if needed, then verify the replacement head. Report the final head, check outcomes, and any blockers. Leave merging to the parent.

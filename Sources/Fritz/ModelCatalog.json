@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "catalog_version": 18,
-  "generated_at": "2026-12-06T02:03:24+00:00",
+  "catalog_version": 19,
+  "generated_at": "2026-12-06T02:18:03+00:00",
   "minimum_rel_version": "0.1.11",
   "verification_contract": "A verified model completed REL's bounded text generation and synthetic tool-call round trip through the named provider adapter.",
   "providers": [
@@ -6902,6 +6902,71 @@
               "input_audio": 3
             },
             "canonical_model_id": "google/gemini-4-neon"
+          },
+          "gemini-4-live": {
+            "id": "gemini-4-live",
+            "name": "Gemini 4 Live",
+            "description": "Real-time conversational audio model with multimodal input.",
+            "family": "gemini-live",
+            "api_method": "BidiGenerateContent",
+            "catalog_only": true,
+            "release_date": "2026-12-02",
+            "release_date_source_url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-4-live-gemini-4-live-translate/",
+            "source_url": "https://ai.google.dev/gemini-api/docs/models/gemini-4-live",
+            "modalities": {
+              "input": [
+                "text",
+                "image",
+                "audio",
+                "video"
+              ],
+              "output": [
+                "text",
+                "audio"
+              ]
+            },
+            "limit": {
+              "input": 131072,
+              "output": 65536
+            },
+            "cost": {
+              "input": 0.75,
+              "output": 4.5
+            },
+            "audio_cost": {
+              "input": 3,
+              "output": 12
+            },
+            "cost_source_url": "https://ai.google.dev/gemini-api/docs/models/gemini-4-live#pricing"
+          },
+          "gemini-4-live-translate": {
+            "id": "gemini-4-live-translate",
+            "name": "Gemini 4 Live Translate",
+            "description": "Real-time speech translation with translated audio and transcripts.",
+            "family": "gemini-live",
+            "api_method": "BidiGenerateContent",
+            "catalog_only": true,
+            "release_date": "2026-12-02",
+            "release_date_source_url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-4-live-gemini-4-live-translate/",
+            "source_url": "https://ai.google.dev/gemini-api/docs/models/gemini-4-live-translate",
+            "modalities": {
+              "input": [
+                "audio"
+              ],
+              "output": [
+                "text",
+                "audio"
+              ]
+            },
+            "limit": {
+              "input": 16384,
+              "output": 32768
+            },
+            "audio_cost": {
+              "input": 3.5,
+              "output": 21
+            },
+            "cost_source_url": "https://ai.google.dev/gemini-api/docs/models/gemini-4-live-translate#pricing"
           }
         }
       },
@@ -24023,7 +24088,8 @@
               "cache_read": 0.07125,
               "cache_write": 1.78125
             },
-            "canonical_model_id": "alibaba/qwen4-max"
+            "canonical_model_id": "alibaba/qwen4-max",
+            "release_date_source_url": "https://data.alibabagroup.com/ecms-files/1532295521/cecc5998-4c9c-4267-9e18-dafbfe2aa10f/%5BPress%20Release%5D%20Alibaba%20Unveils%20Qwen4-Max.pdf"
           },
           "qwen/qwen4-35b-a3b": {
             "id": "qwen/qwen4-35b-a3b",
@@ -24068,7 +24134,19 @@
               "output": 0.36,
               "cache_read": 0.003
             },
-            "canonical_model_id": "alibaba/qwen4-35b-a3b"
+            "canonical_model_id": "alibaba/qwen4-35b-a3b",
+            "weights_url": "https://huggingface.co/Qwen/Qwen4-35B-A3B",
+            "weight_variants": [
+              {
+                "format": "BF16",
+                "url": "https://huggingface.co/Qwen/Qwen4-35B-A3B"
+              },
+              {
+                "format": "FP8",
+                "url": "https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8"
+              }
+            ],
+            "release_date_source_url": "https://huggingface.co/blog/qwen4"
           },
           "meta/muse-wonder": {
             "id": "meta/muse-wonder",
@@ -24938,7 +25016,8 @@
               "output": 3.1,
               "cache_read": 0.05
             },
-            "canonical_model_id": "minimax/MiniMax-M4"
+            "canonical_model_id": "minimax/MiniMax-M4",
+            "release_date_source_url": "https://www.minimax.io/blog/m4"
           },
           "minimax/minimax-m3.1-flash": {
             "id": "minimax/minimax-m3.1-flash",
@@ -25788,7 +25867,10 @@
               "output": 4.4,
               "cache_read": 0.26
             },
-            "canonical_model_id": "zhipuai/glm-5.4"
+            "canonical_model_id": "zhipuai/glm-5.4",
+            "release_date_source_url": "https://z.ai/blog/glm-5.4?lang=en",
+            "provider_listed_at": "2026-12-02",
+            "source_url": "https://openrouter.ai/z-ai/glm-5.4"
           },
           "z-ai/glm-5.3-flashx-legal": {
             "id": "z-ai/glm-5.3-flashx-legal",
@@ -26139,6 +26221,72 @@
               "output": 0.5,
               "cache_read": 0.012
             }
+          },
+          "~recursive/flint-latest:free": {
+            "id": "~recursive/flint-latest:free",
+            "name": "Flint Latest (free)",
+            "description": "Free OpenRouter alias for the current Flint model.",
+            "family": "flint",
+            "attachment": false,
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": false,
+            "temperature": true,
+            "release_date": "2026-12-02",
+            "release_date_source_url": "https://openrouter.ai/~recursive/flint-latest:free",
+            "source_url": "https://openrouter.ai/~recursive/flint-latest:free",
+            "modalities": {
+              "input": [
+                "text"
+              ],
+              "output": [
+                "text"
+              ]
+            },
+            "limit": {
+              "context": 262144,
+              "output": 235929
+            },
+            "cost": {
+              "input": 0.0,
+              "output": 0.0
+            }
+          },
+          "anthropic/claude-mythos-5.2": {
+            "id": "anthropic/claude-mythos-5.2",
+            "name": "Claude Mythos 5.2",
+            "description": "Anthropic model offered to organizations verified through its access programs.",
+            "family": "claude-mythos",
+            "attachment": true,
+            "reasoning": true,
+            "tool_call": true,
+            "structured_output": true,
+            "temperature": false,
+            "release_date": "2026-11-09",
+            "release_date_source_url": "https://openrouter.ai/anthropic/claude-mythos-5.2",
+            "source_url": "https://openrouter.ai/anthropic/claude-mythos-5.2",
+            "modalities": {
+              "input": [
+                "text",
+                "image",
+                "file"
+              ],
+              "output": [
+                "text"
+              ]
+            },
+            "limit": {
+              "context": 1000000,
+              "output": 128000
+            },
+            "cost": {
+              "input": 8.0,
+              "output": 40.0,
+              "cache_read": 0.2,
+              "cache_write": 10.0
+            },
+            "access": "restricted",
+            "catalog_only": true
           }
         }
       }
@@ -31459,7 +31607,102 @@
         },
         "release_date": "2026-12-03",
         "release_date_source_url": "https://huggingface.co/Qwen/Qwen4-35B-A3B/commit/42b50dc5d504e7678b5345558b45b2dad56ebeee",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "weights_url": "https://huggingface.co/Qwen/Qwen4-35B-A3B",
+        "weight_variants": [
+          {
+            "format": "BF16",
+            "url": "https://huggingface.co/Qwen/Qwen4-35B-A3B"
+          },
+          {
+            "format": "FP8",
+            "url": "https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8"
+          }
+        ],
+        "variants": [
+          {
+            "tag": "latest",
+            "download_sizes": [
+              "36 GB",
+              "37 GB"
+            ],
+            "context_window": "1M",
+            "inputs": [
+              "Text",
+              "Image"
+            ]
+          },
+          {
+            "tag": "35b-a3b",
+            "download_sizes": [
+              "36 GB",
+              "37 GB"
+            ],
+            "context_window": "1M",
+            "inputs": [
+              "Text",
+              "Image"
+            ]
+          },
+          {
+            "tag": "35b-a3b-q4_K_M",
+            "download_sizes": [
+              "37 GB"
+            ],
+            "context_window": "1M",
+            "inputs": [
+              "Text",
+              "Image"
+            ]
+          },
+          {
+            "tag": "35b-a3b-bf16",
+            "download_sizes": [
+              "114 GB"
+            ],
+            "context_window": "1M",
+            "inputs": [
+              "Text",
+              "Image"
+            ]
+          },
+          {
+            "tag": "35b-a3b-gguf-bf16",
+            "download_sizes": [
+              "114 GB"
+            ],
+            "context_window": "1M",
+            "inputs": [
+              "Text",
+              "Image"
+            ]
+          },
+          {
+            "tag": "35b-a3b-mlx-bf16",
+            "download_sizes": [
+              "114 GB"
+            ],
+            "context_window": "1M",
+            "inputs": [
+              "Text",
+              "Image"
+            ],
+            "format": "MLX"
+          },
+          {
+            "tag": "35b-a3b-nvfp4",
+            "download_sizes": [
+              "36 GB"
+            ],
+            "context_window": "1M",
+            "inputs": [
+              "Text",
+              "Image"
+            ],
+            "format": "MLX"
+          }
+        ],
+        "variants_source_url": "https://ollama.com/library/qwen4/tags"
       },
       {
         "id": "medgemma2",

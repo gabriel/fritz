@@ -180,7 +180,7 @@ public final class RemoteModelCatalog {
             guard let preset = presets[providerID], preset.category == .llm,
                   let models = providers[providerID]?.models else { return [] }
             return models.keys.sorted().compactMap { id in
-                guard let info = models[id]?.information,
+                guard let info = models[id]?.information, info["catalog_only"] != .bool(true),
                       case let .object(modalities) = info["modalities"],
                       case let .array(input) = modalities["input"], input.contains(.string("text")),
                       case let .array(output) = modalities["output"], output.contains(.string("text")),

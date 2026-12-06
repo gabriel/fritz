@@ -54,9 +54,13 @@ const ollamaURL = (id) => `https://ollama.com/library/${encodeURIComponent(id)}`
 const ollamaLink = (id) => `<a href="${ollamaURL(id)}">Ollama</a>`;
 
 function modelDetails(id, name, metadata) {
-  const weights = metadata.weights_url?.startsWith('https://huggingface.co/')
-    ? `<p><a href="${escape(metadata.weights_url)}">Weights on Hugging Face</a></p>` : '';
-  return `<details><summary>${escape(name || id)}<small>${escape(id)}</small></summary>${weights}<pre>${escape(JSON.stringify(metadata, null, 2))}</pre></details>`;
+  const sources = metadata.weight_variants ?? [{ url: metadata.weights_url }];
+  const weights = sources.filter(({ url }) => url?.startsWith('https://huggingface.co/'))
+    .map(({ format, url }) => `<p><a href="${escape(url)}">${format ? `${escape(format)} weights` : 'Weights'} on Hugging Face</a></p>`).join('');
+  const variants = metadata.variants?.map(({ tag, download_sizes: sizes }) =>
+    `<li><a href="${ollamaURL(`${id}:${tag}`)}">${escape(tag)}</a> · ${escape(sizes.join('–'))}</li>`).join('');
+  const tags = variants ? `<ul aria-label="Ollama tags">${variants}</ul>` : '';
+  return `<details><summary>${escape(name || id)}<small>${escape(id)}</small></summary>${weights}${tags}<pre>${escape(JSON.stringify(metadata, null, 2))}</pre></details>`;
 }
 
 function cell(value, format = escape) {
@@ -147,7 +151,7 @@ function remoteCreator(provider, id) {
     `${boundary ? ' ' : ''}${letter.toUpperCase()}`);
 }
 
-function remoteRow(provider, id, model, { creator = model.creator ?? remoteCreator(provider, id), type = 'LLM' } = {}) {
+function remoteRow(provider, id, model, { creator = model.creator ?? remoteCreator(provider, id), type = model.api_method === 'BidiGenerateContent' ? 'Speech' : 'LLM' } = {}) {
   const capabilities = [
     model.reasoning && 'Reasoning', model.tool_call && 'Tools', model.attachment && 'Attachments',
     ...(model.modalities?.input ?? []).map((value) => `${value} input`),
@@ -159,7 +163,8 @@ function remoteRow(provider, id, model, { creator = model.creator ?? remoteCreat
     id, creator, type, capabilities,
     cells: [
       modelCell(id, model.name, metadata), cell(providerNames[provider] ?? provider), cell(type),
-      cell(model.cost?.input, price), cell(model.cost?.output, price), cell(model.cost?.cache_read, price),
+      cell((model.cost ?? model.audio_cost)?.input, price), cell((model.cost ?? model.audio_cost)?.output, price),
+      cell(model.cost?.cache_read, price),
       cell((model.limit?.context || model.limit?.input) || null, number), cell(capabilities.join(', ') || null), releaseCell(model),
     ].join(''),
   });
@@ -191,7 +196,7 @@ function filters({ local = false, models }) {
   return `<form class="catalog-filters" hidden>
     <label class="catalog-search">Search models <input name="query" type="search" placeholder="Name, ID, creator, or capability"></label>
     ${creatorFilter}
-    ${select('Model type', 'type', [['', 'All model types'], ['LLM', 'LLMs'], ['Decision', 'Decision models']])}
+    ${select('Model type', 'type', [['', 'All model types'], ['LLM', 'LLMs'], ['Decision', 'Decision models'], ...(!local ? [['Speech', 'Speech models']] : [])])}
     ${(local ? localFilters : remoteFilters).join('')}
     ${select('Capability', 'capability', [['', 'All capabilities'],
       ...capabilities.map((value) => [value, value[0].toUpperCase() + value.slice(1)])])}
@@ -240,7 +245,7 @@ function renderPage() {
   </section>
   <section id="remote" data-catalog-location>
     <h2>Remote models</h2>
-    <p class="catalog-note">Pricing from <a href="https://models.dev">Models.dev</a> is shown in USD per million tokens. Context limits are published snapshots. Providers can apply different limits to your account or route.</p>
+    <p class="catalog-note">Pricing from provider documentation and <a href="https://models.dev">Models.dev</a> is shown in USD per million tokens. Context limits are published snapshots. Providers can apply different limits to your account or route.</p>
     ${filters({ models: remote })}
     ${table('Remote models by creator', remoteColumns, remote)}
   </section>
