@@ -226,14 +226,14 @@ private struct FritzDecisionSettingsView: View {
                         if let error = settings.error {
                             Text(error).foregroundStyle(.red)
                         }
-                    }
-                    Section {
-                        Button("Open Local Models") { openModels(.local) }
-                        Button("Open Remote Models") { openModels(.remote) }
-                    } footer: {
                         if inventory.models.isEmpty {
                             Text(inventory.installGuidance)
                         }
+                        VStack(alignment: .leading, spacing: 8) {
+                            modelWindowLink("Open Local Models", location: .local)
+                            modelWindowLink("Open Remote Models", location: .remote)
+                        }
+                        .padding(.top, 4)
                     }
                 }
             } else {
@@ -256,6 +256,23 @@ private struct FritzDecisionSettingsView: View {
                 self.error = error.localizedDescription
             }
         }
+    }
+
+    private func modelWindowLink(_ title: LocalizedStringKey, location: ModelsLocation) -> some View {
+        Button {
+            openModels(location)
+        } label: {
+            HStack(spacing: 4) {
+                Text(title)
+                Image(systemName: "arrow.up.right")
+                    .font(.caption)
+                    .accessibilityHidden(true)
+            }
+            .font(.body)
+        }
+        .buttonStyle(.link)
+        .accessibilityRemoveTraits(.isButton)
+        .accessibilityAddTraits(.isLink)
     }
 
     private func openModels(_ location: ModelsLocation) {

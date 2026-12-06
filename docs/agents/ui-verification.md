@@ -145,7 +145,8 @@ the following surfaces, include these behaviors:
   editing by double-click, and deleting a selected memory. In long Settings
   pages, check that overlay and always-visible scrollbars stay on the right
   edge of the detail column.
-  In Decision, verify Automatic, setup guidance when empty, local and remote
+  In Decision, verify the unboxed catalog links and their diagonal arrows.
+  Check Automatic, setup guidance when empty, local and remote
   choices, persistence after relaunch, and
   feedback when a selected model is removed. Open both catalogs and check the
   Decision Models filter on first open and when each window is already open.

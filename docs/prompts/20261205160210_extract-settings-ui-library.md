@@ -28,3 +28,13 @@ The screenshot shows the explanatory footer below the Harness context and reply 
 ## Delegated monitoring
 
 > Monitor PR #261 after Fritz updates to the release with regular-weight section headings and smaller footnotes. Diagnose failures and verify the final head.
+
+## User follow-up
+
+> Don't allow buttons like this they should be links with arrow up/right diagonal without the container?
+
+The screenshot shows the two Decision Settings actions that open Local Models and Remote Models.
+
+## Delegated monitoring
+
+> Monitor PR #261 after the catalog links replace the boxed Settings buttons. Diagnose failures and verify the final head.

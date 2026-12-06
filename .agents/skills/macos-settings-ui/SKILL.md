@@ -44,6 +44,7 @@ ScrollView {
 - Use `NavigationSplitView` with a sidebar-style `List(selection:)` and a scrollable grouped detail. Give each pane a short label, a recognizable SF Symbol, and a stable identifier. Let the selected sidebar label identify the pane. Start the detail with its controls, section heading, or status.
 - Group by what people come to change. Schnaps has separate Screenshots, Tolerance, and Appearance panes, with smaller related groups such as Measurement and Aspect Ratio inside General. Combine closely related one-row sections when a shared heading makes sense.
 - Use native controls and let the form align them. Use `Toggle` for on/off behavior, `Picker` for a fixed choice, and `LabeledContent` for a value or action such as choosing an export folder. Put read-only shortcut keys on the trailing side and group them by where they work.
+- Put links that open another window or an external destination outside the filled form groups. Use a plain link treatment with a trailing `arrow.up.right`. For an AppKit or SwiftUI window action, use a link-styled button with a link accessibility trait.
 - Place previews beside the setting they demonstrate. Use concise footers in the smaller system footnote font for behavior that needs explaining, such as a capture modifier or a pending system approval. Put one-time actions and scoped resets near the settings they affect.
 
 ## Bind controls to the right state
