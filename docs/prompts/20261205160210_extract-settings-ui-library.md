@@ -58,3 +58,5 @@ The screenshot shows the Appearance and menu bar rows in General Settings.
 ## Delegated monitoring
 
 > Monitor PR #261 for the one-point increase in Settings row text. Diagnose failures caused by the change and verify the final head.
+
+> Monitor the updated head after applying the row font directly to the popup choices. Inheriting the font enlarged the labels, and the staged check caught the unchanged popup value size.

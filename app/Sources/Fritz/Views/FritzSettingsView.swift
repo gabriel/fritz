@@ -5,6 +5,7 @@ import SettingsUI
 import SwiftUI
 
 private let settingsRowFontSize: CGFloat = 14
+private let settingsRowFont = Font.system(size: settingsRowFontSize)
 
 enum FritzSettingsTab: String, Identifiable {
     case general
@@ -84,7 +85,7 @@ struct FritzSettingsView: View {
             }
         } detail: {
             settingsPage
-                .font(.system(size: settingsRowFontSize))
+                .font(settingsRowFont)
         }
         // Keep a toolbar host so the unified titlebar retains the sidebar outline.
         .toolbar {
@@ -271,7 +272,7 @@ private struct FritzDecisionSettingsView: View {
                     .font(.caption)
                     .accessibilityHidden(true)
             }
-            .font(.system(size: settingsRowFontSize))
+            .font(settingsRowFont)
         }
         .buttonStyle(.link)
         .accessibilityRemoveTraits(.isButton)
@@ -476,9 +477,9 @@ private struct FritzHarnessSettingsView: View {
 
     private func tokenPicker(_ title: LocalizedStringKey, selection: Binding<Int>, options: [Int]) -> some View {
         SettingsPicker(title, selection: selection) {
-            Text("Automatic").tag(0)
+            Text("Automatic").font(settingsRowFont).tag(0)
             ForEach(options, id: \.self) { value in
-                Text(value, format: .number).tag(value)
+                Text(value, format: .number).font(settingsRowFont).tag(value)
             }
         }
     }
@@ -526,7 +527,7 @@ private struct FritzGeneralSettingsView: View {
                 Section("Interface") {
                     SettingsPicker("Appearance", selection: $settings.appearance) {
                         ForEach(AppAppearance.allCases) { option in
-                            Text(option.title).tag(option.rawValue)
+                            Text(option.title).font(settingsRowFont).tag(option.rawValue)
                         }
                     }
                     Toggle("Show Fritz in Menu Bar", isOn: $settings.showsMenuBarExtra)
@@ -538,7 +539,7 @@ private struct FritzGeneralSettingsView: View {
                 Section {
                     SettingsPicker("Update Channel", selection: $settings.updateChannel) {
                         ForEach(AppUpdateChannel.allCases) { option in
-                            Text(option.title).tag(option.rawValue)
+                            Text(option.title).font(settingsRowFont).tag(option.rawValue)
                         }
                     }
                     LabeledContent("Fritz Command Line") {
@@ -644,7 +645,7 @@ private struct FritzPermissionsSettingsView: View {
             Section {
                 SettingsPicker("Default Project Access", selection: defaultProjectAccess) {
                     ForEach(ProjectAccess.allCases, id: \.self) { access in
-                        Text(access.title).tag(access)
+                        Text(access.title).font(settingsRowFont).tag(access)
                     }
                 }
             } footer: {

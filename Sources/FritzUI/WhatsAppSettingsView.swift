@@ -5,6 +5,7 @@ import SettingsUI
 import SwiftUI
 
 public struct WhatsAppSettingsView: View {
+  @Environment(\.font) private var rowFont
   @State private var connection: WhatsAppConnection
   @State private var groups: [WhatsAppGroup]
   @State private var selectedGroupID = ""
@@ -138,14 +139,14 @@ public struct WhatsAppSettingsView: View {
               )
             ) {
               if connection.destination == nil {
-                Text("Choose a group").tag("")
+                Text("Choose a group").font(rowFont).tag("")
               }
               if let saved = connection.destination, !groups.contains(where: { $0.id == saved.id })
               {
-                Text(saved.name).tag(saved.id)
+                Text(saved.name).font(rowFont).tag(saved.id)
               }
               ForEach(groups) { group in
-                Text(groupLabel(group)).tag(group.id)
+                Text(groupLabel(group)).font(rowFont).tag(group.id)
               }
             }
             Button {
