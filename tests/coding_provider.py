@@ -104,8 +104,17 @@ class CodingProvider(Provider):
                 call = ("inspect_page", {"tab": tab})
             elif n == 6:
                 assert "Applied live input" in decoded[-1]["text"]
-                if "read_file" in advertised:
+                if model == "live-browser-native":
+                    assert "read_page" in advertised
+                    call = ("read_page", {"tab": tab})
+                elif "read_file" in advertised:
                     call = ("read_file", {"path": "hello.txt"})
+            elif model == "live-browser-native" and n == 7:
+                observation = decoded[-1]
+                assert "Ships Tuesday" in observation["text"]
+                assert observation["controls"][0]["states"]["checked"] == {"value": True, "source": "accessibility"}
+                assert observation["truncated"] is False
+                call = ("read_file", {"path": "hello.txt"})
             else:
                 assert "after" in json.dumps(decoded[-1])
         elif model == "decision-test":

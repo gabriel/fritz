@@ -347,6 +347,9 @@ within the app's browser profile. Type `@` in the chat composer and select an op
 or URL. Each selected tab appears as a capsule in the draft. Sending the message
 gives a tool-capable model access to up to four referenced tabs for the current response. Fritz can inspect visible text and controls,
 click a control, or fill a text field in the live page in either browser build.
+In the Chromium edition, ask a question such as “Which delivery options are selected?”
+The agent can read main-document text, control labels, and accessibility states
+through Chromium without executing a script on the page.
 Closing a tab ends access. If it moves to a different site, mention it again.
 The model receives the reference and any content it reads through a tool call,
 including when you use a remote model.
@@ -412,7 +415,12 @@ make build BROWSER_ENGINE=chromium CONFIGURATION=release
 ```
 
 The opt-in build downloads a pinned upstream CEF archive for the host
-architecture and checks its SHA-256 before compiling. The optimized app stages
+architecture and checks its SHA-256 before compiling. To use an existing compatible
+macOS CEF binary distribution, set `FRITZ_CEF_ROOT` to its extracted directory
+when running the Chromium build. The bridge builds against the supplied headers
+and the app bundles the matching framework. If the distribution requires custom
+request-context preferences, set `FRITZ_CEF_PREFERENCES` to a JSON object mapping
+preference names to their typed defaults. Fritz bundles this file at build time. The optimized app stages
 at `dist/Fritz Chromium.app`. Chromium has its own app identity, settings, and
 website data. Debug app names use `FritzWebViewDebug{PR number}` and
 `FritzChromiumDebug{PR number}`, with a checkout hash when a linked branch has

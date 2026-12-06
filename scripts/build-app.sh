@@ -76,6 +76,13 @@ reuse_settings=("configuration=$configuration" "name=$app_name" "bundle=$bundle_
   "feed=$feed_url" "public_key=$public_key" "data=${data_directory:-}"
   "models=${models_directory:-}" "keychain=${keychain_service:-}"
   "browser=$browser_engine")
+if [[ "$browser_engine" == chromium && -n "${FRITZ_CEF_ROOT:-}" ]]; then
+  reuse_settings+=("cef_root=$cef_root" "cef_digest=$cef_digest")
+fi
+if [[ "$browser_engine" == chromium && -n "${FRITZ_CEF_PREFERENCES:-}" ]]; then
+  cef_preferences_digest=$(shasum -a 256 "$FRITZ_CEF_PREFERENCES" | cut -d' ' -f1)
+  reuse_settings+=("cef_preferences=$cef_preferences_digest")
+fi
 local_build_settings=()
 if [[ "${FRITZ_DISTRIBUTION:-0}" != 1 ]]; then
   local_build_settings=(ONLY_ACTIVE_ARCH=YES)

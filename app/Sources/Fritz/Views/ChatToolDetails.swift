@@ -67,7 +67,7 @@ extension ChatToolActivity {
         case "create_file": "doc.badge.plus"
         case "edit_file": "square.and.pencil"
         case "run_command": "terminal"
-        case "inspect_page": "globe"
+        case "read_page", "inspect_page": "globe"
         case "click_element": "cursorarrow"
         case "fill_field": "keyboard"
         case "search_past_chats": "magnifyingglass"
