@@ -12,29 +12,22 @@ Use Schnaps as a reference for a native, sidebar-driven Settings window. Preserv
 - Compare the running target with the reference at similar sizes and in the same appearance. Check the sidebar row height and gutters, the divider between columns, and the edge and fill of each form group. A native split view and a grouped form can still look different when linked against different macOS SDKs.
 - Use a compact, leading-aligned sidebar with approximately 28-point rows and a 190-point ideal width. Keep the system selection highlight and accent-tinted SF Symbols. Use compact headers only when additional panes benefit from grouping.
 - Fill the detail column edge to edge with one continuous background. In dark appearance, a cool neutral can distinguish it from a slightly darker sidebar. Keep padding on the scrolling content and the track at the column edge. Reserve corner rounding for individual form groups.
-- Keep groups close to the form surface. Separate rows with spacing. Use a low-contrast fill with roughly 6–8-point corners, no perimeter stroke, and about 10 points of horizontal row padding. Add a bold group heading where it helps identify the controls. Use regular-size controls and match the typography of trailing values to their row labels. Use trailing popup pickers and switches to keep value columns visually aligned. Use system text and focus colors in both appearances.
+- Keep groups close to the form surface. Separate adjacent rows with a single low-contrast hairline, inset to match the row labels and controls. Use one display pixel of thickness, primary color at 10% opacity, and 3 points of additional space above and below. A single-row group needs only its fill and padding. Use a low-contrast fill with roughly 6–8-point corners, no perimeter stroke, and about 10 points of horizontal row padding. Add a bold group heading where it helps identify the controls. Use regular-size controls and match the typography of trailing values to their row labels. Use trailing popup pickers and switches to keep value columns visually aligned. Use system text and focus colors in both appearances.
 - Start with the native grouped Form. If the current SDK renders heavier cards than the reference, supply the group layout with SwiftUI sections in a scroll view while retaining native controls, labels, bindings, and keyboard focus. Check the result on the current SDK. Keep any SDK or appearance settings for the rest of the app intact.
 
 Fritz keeps its shared unified window chrome and uses [Swift Settings UI](https://github.com/gabriel/swift-settings-ui) for the sidebar, detail layout, grouped forms, and popups.
 
 ### SwiftUI example
 
-Use a background on the full detail column and a subtle group fill inside the scroll content.
+Set the background on the full detail column. `SettingsForm` supplies the inset dividers, group fill, and row padding.
 
 ```swift
 // Detail closure of a NavigationSplitView with a native sidebar.
-ScrollView {
-    VStack(spacing: 0) {
+SettingsForm {
+    Section("Interface") {
         Toggle("Show in Menu Bar", isOn: $showsMenuBar)
-            .padding(.vertical, 7)
         Toggle("Start at Login", isOn: $startsAtLogin)
-            .padding(.vertical, 7)
     }
-    .toggleStyle(.switch)
-    .controlSize(.regular)
-    .padding(.horizontal, 10)
-    .background(.primary.opacity(0.025), in: .rect(cornerRadius: 8))
-    .padding(20)
 }
 .background(Color(nsColor: .windowBackgroundColor))
 ```
@@ -62,4 +55,4 @@ ScrollView {
 
 ## Verify the result
 
-Exercise Settings through its normal menu entry point and any pane-specific links. Check resizing, keyboard navigation, light and dark appearance, localized labels, and VoiceOver names for icon-only actions. For controls added or changed, check the live effect, persistence, disabled states, numeric bounds, scoped resets, and permission refresh as applicable.
+Exercise Settings through its normal menu entry point and any pane-specific links. Check resizing, keyboard navigation, light and dark appearance, localized labels, and VoiceOver names for icon-only actions. Check that dividers appear only between adjacent rows and align with the content in both appearances. For controls added or changed, check the live effect, persistence, disabled states, numeric bounds, scoped resets, and permission refresh as applicable.

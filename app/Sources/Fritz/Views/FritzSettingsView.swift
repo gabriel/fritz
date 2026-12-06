@@ -515,7 +515,6 @@ private struct FritzOpenUISettingsView: View {
 }
 
 private struct FritzGeneralSettingsView: View {
-    @Environment(\.pixelLength) private var pixelLength
     @ObservedObject var updater: AppUpdater
     @Bindable var settings: AppSettings
     let modelStorage: ModelStorage
@@ -526,18 +525,12 @@ private struct FritzGeneralSettingsView: View {
         ScrollViewReader { proxy in
             SettingsForm {
                 Section("Interface") {
-                    VStack(spacing: 7) {
-                        SettingsPicker("Appearance", selection: $settings.appearance) {
-                            ForEach(AppAppearance.allCases) { option in
-                                Text(option.title).font(settingsRowFont).tag(option.rawValue)
-                            }
+                    SettingsPicker("Appearance", selection: $settings.appearance) {
+                        ForEach(AppAppearance.allCases) { option in
+                            Text(option.title).font(settingsRowFont).tag(option.rawValue)
                         }
-                        Rectangle()
-                            .fill(.primary.opacity(0.10))
-                            .frame(height: pixelLength)
-                            .accessibilityHidden(true)
-                        Toggle("Show Fritz in Menu Bar", isOn: $settings.showsMenuBarExtra)
                     }
+                    Toggle("Show Fritz in Menu Bar", isOn: $settings.showsMenuBarExtra)
                 }
                 Section("Downloads") {
                     ModelStorageLocation(storage: modelStorage, pathFontSize: settingsRowFontSize)
