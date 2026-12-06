@@ -1,4 +1,5 @@
 import FritzUI
+import SettingsUI
 import SwiftUI
 
 struct IntegrationApprovalView: View {
@@ -47,7 +48,7 @@ struct PersonalIntegrationsSettingsView: View {
     @State private var operation: Task<Void, Never>?
 
     var body: some View {
-        FritzSettingsForm {
+        SettingsForm {
             Section {
                 ForEach(DesktopIntegrations.Access.allCases) { access in
                     Toggle(access.rawValue, isOn: Binding(
@@ -77,7 +78,7 @@ struct TelegramSettingsView: View {
     @State private var operation: Task<Void, Never>?
 
     var body: some View {
-        FritzSettingsForm {
+        SettingsForm {
             Section {
                 if let name = channel.connectedName {
                     LabeledContent("Destination", value: name)

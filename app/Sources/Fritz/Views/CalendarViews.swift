@@ -1,4 +1,4 @@
-import FritzUI
+import SettingsUI
 import SwiftUI
 
 struct CalendarSettingsView: View {
@@ -6,7 +6,7 @@ struct CalendarSettingsView: View {
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
-        FritzSettingsForm {
+        SettingsForm {
             Section {
                 if calendar.connected {
                     LabeledContent("Calendar Access", value: calendar.authorized ? "Connected" : "Permission Required")

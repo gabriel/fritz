@@ -1,6 +1,7 @@
 import AppKit
 import CoreImage.CIFilterBuiltins
 import Fritz
+import SettingsUI
 import SwiftUI
 
 public struct WhatsAppSettingsView: View {
@@ -40,7 +41,7 @@ public struct WhatsAppSettingsView: View {
   }
 
   public var body: some View {
-    FritzSettingsForm {
+    SettingsForm {
       Section {
         Toggle(
           "Enabled",
@@ -129,7 +130,7 @@ public struct WhatsAppSettingsView: View {
       if connection.isConnected || connection.destination != nil {
         Section {
           HStack {
-            FritzSettingsPicker(
+            SettingsPicker(
               "Group",
               selection: Binding(
                 get: { selectedGroupID },

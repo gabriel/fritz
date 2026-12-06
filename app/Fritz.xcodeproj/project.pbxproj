@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		0482B75354A7C7F558191547 /* ProjectsSidebar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20DCA850CBC772CA88EBED2E /* ProjectsSidebar.swift */; };
+		06B2825B81BBF840C5206E2C /* SettingsUI in Frameworks */ = {isa = PBXBuildFile; productRef = 7B90B2F22E1258A3A6FBAE1C /* SettingsUI */; };
 		0CB014CFB5A65695333A30C7 /* ChatAttachment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A75B5EBDA383812FA8D2402 /* ChatAttachment.swift */; };
 		12A033895AC8BB3E499DC179 /* FritzUI in Frameworks */ = {isa = PBXBuildFile; productRef = CD984C7CD5D7BE181952065F /* FritzUI */; };
 		1318D52072F2F1637DA25D1D /* FritzRaven.icns in Resources */ = {isa = PBXBuildFile; fileRef = 8DC560381A84A305A2AD006D /* FritzRaven.icns */; };
@@ -175,6 +176,7 @@
 				A8BDF4E8FA544859D0934804 /* Textual in Frameworks */,
 				8DDFD3E78BC0C05278E5EBC0 /* Inferno in Frameworks */,
 				9863D8EAF30616BDE1E49DB7 /* OpenUI in Frameworks */,
+				06B2825B81BBF840C5206E2C /* SettingsUI in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -413,6 +415,7 @@
 				F8FC8A9558DA38A6831276EC /* Textual */,
 				B3FD16680C7450D449DF981B /* Inferno */,
 				63CD1B9A616721971985550F /* OpenUI */,
+				7B90B2F22E1258A3A6FBAE1C /* SettingsUI */,
 			);
 			productName = FritzApp;
 			productReference = D074B702DF3BED67BF3C8EB4 /* Fritz.app */;
@@ -469,6 +472,7 @@
 			packageReferences = (
 				95774701E0DAEBF5DE3569E8 /* XCRemoteSwiftPackageReference "Inferno" */,
 				BE3633D5EBDD709DD8D9176A /* XCRemoteSwiftPackageReference "swift-openui" */,
+				60473107D7B104B18104C286 /* XCRemoteSwiftPackageReference "swift-settings-ui" */,
 				7B1FC3347CE9B6665A97E18D /* XCRemoteSwiftPackageReference "textual" */,
 				4873AF2189688B5BD73634CB /* XCLocalSwiftPackageReference ".." */,
 			);
@@ -928,6 +932,14 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
+		60473107D7B104B18104C286 /* XCRemoteSwiftPackageReference "swift-settings-ui" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/gabriel/swift-settings-ui.git";
+			requirement = {
+				kind = exactVersion;
+				version = 0.1.0;
+			};
+		};
 		7B1FC3347CE9B6665A97E18D /* XCRemoteSwiftPackageReference "textual" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/gonzalezreal/textual";
@@ -963,6 +975,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = BE3633D5EBDD709DD8D9176A /* XCRemoteSwiftPackageReference "swift-openui" */;
 			productName = OpenUI;
+		};
+		7B90B2F22E1258A3A6FBAE1C /* SettingsUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 60473107D7B104B18104C286 /* XCRemoteSwiftPackageReference "swift-settings-ui" */;
+			productName = SettingsUI;
 		};
 		9489E21B02B173A3A1F77E3B /* Textual */ = {
 			isa = XCSwiftPackageProductDependency;

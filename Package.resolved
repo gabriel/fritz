@@ -1,5 +1,5 @@
 {
-  "originHash" : "7a5949ba125f39e30fdf85a9340c5ccb256b9f6be67d355b7b6ed25af5aad928",
+  "originHash" : "99b0273bc2e9e2fb1d9cee7ba3f766a75c837d11e38d9b6f53db161c07903f67",
   "pins" : [
     {
       "identity" : "sparkle",
@@ -17,6 +17,15 @@
       "state" : {
         "revision" : "e9c34fd54ece006b491a0e6d23fe9a6024b9a828",
         "version" : "1.7.0"
+      }
+    },
+    {
+      "identity" : "swift-settings-ui",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/gabriel/swift-settings-ui.git",
+      "state" : {
+        "revision" : "ecaada3bd73528b33b2baf768575233ad678353d",
+        "version" : "0.1.0"
       }
     },
     {

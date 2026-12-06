@@ -15,7 +15,7 @@ Use Schnaps as a reference for a native, sidebar-driven Settings window. Preserv
 - Keep groups close to the form surface. Separate rows with spacing. Use a low-contrast fill with roughly 6–8-point corners, no perimeter stroke, and about 10 points of horizontal row padding. Add a compact group heading where it helps identify the controls. Use trailing popup pickers and switches to keep value columns visually aligned. Use system text and focus colors in both appearances.
 - Start with the native grouped Form. If the current SDK renders heavier cards than the reference, supply the group layout with SwiftUI sections in a scroll view while retaining native controls, labels, bindings, and keyboard focus. Check the result on the current SDK. Keep any SDK or appearance settings for the rest of the app intact.
 
-Fritz keeps its shared unified window chrome and fills its detail column. For its borderless group implementation, see [FritzSettingsForm](../../../Sources/FritzUI/FritzSettingsForm.swift).
+Fritz keeps its shared unified window chrome and uses [Swift Settings UI](https://github.com/gabriel/swift-settings-ui) for the sidebar, detail layout, grouped forms, and popups.
 
 ### SwiftUI example
 
