@@ -289,7 +289,7 @@ private struct InboxCaptureSheet: View {
     @FocusState private var focused: Bool
     @State private var text = ""
     @State private var projectID: UUID?
-    @State private var autoStart = true
+    @State private var saveForLater = false
     @State private var isSubmitting = false
     @State private var modelError: String?
 
@@ -316,7 +316,6 @@ private struct InboxCaptureSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("New Request").font(.headline)
             TextField("Request", text: $text, axis: .vertical)
                 .lineLimit(3...8).focused($focused)
             Picker("Project", selection: $projectID) {
@@ -333,7 +332,7 @@ private struct InboxCaptureSheet: View {
                     Text("Set up a chat model to accept requests.").foregroundStyle(.secondary)
                 }
             }
-            Toggle("Auto start", isOn: $autoStart).toggleStyle(.checkbox)
+            Toggle("Save for Later", isOn: $saveForLater).toggleStyle(.checkbox)
             if let error = modelError ?? state.workspace.inbox.error {
                 Text(error).foregroundStyle(.red)
             }
@@ -342,7 +341,7 @@ private struct InboxCaptureSheet: View {
                 Button("Cancel") { dismiss() }
                     .buttonStyle(FritzButtonStyle(.floating))
                     .keyboardShortcut(.cancelAction)
-                Button(autoStart ? "Start Request" : "Save Request", action: submit)
+                Button(saveForLater ? "Save Request" : "Start Request", action: submit)
                     .buttonStyle(FritzButtonStyle(.floatingPrimary))
                     .keyboardShortcut(.defaultAction)
                     .disabled(request.isEmpty || state.inboxDefaultModel == nil || !state.agent.isRunning
@@ -361,7 +360,7 @@ private struct InboxCaptureSheet: View {
         isSubmitting = true
         let text = request
         let project = projectID
-        let start = autoStart
+        let start = !saveForLater
         Task {
             defer { isSubmitting = false }
             if await state.workspace.submitInboxRequest(text, projectID: project, model: model, autoStart: start,
