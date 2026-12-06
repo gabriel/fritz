@@ -83,9 +83,9 @@ extension Scene {
 }
 
 extension View {
-    func fritzWindowBackground() -> some View {
+    func fritzWindowBackground(resizable: Bool = false) -> some View {
         background { FritzWorkspaceBackground().ignoresSafeArea() }
-            .background(FritzWindowChrome())
+            .background(FritzWindowChrome(resizable: resizable))
             .toolbarBackground(FritzWindowStyle.workspaceBackground, for: .windowToolbar)
             // Preserve the sidebar’s rounded outline through the titlebar.
             .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
@@ -97,13 +97,22 @@ extension View {
 /// Settings can retain its preferences toolbar style despite the scene modifier.
 /// Configure only the window hosting this root, without searching global windows.
 private struct FritzWindowChrome: NSViewRepresentable {
-    func makeNSView(context: Context) -> WindowView { WindowView() }
+    let resizable: Bool
+
+    func makeNSView(context: Context) -> WindowView {
+        let view = WindowView()
+        view.resizable = resizable
+        return view
+    }
 
     func updateNSView(_ nsView: WindowView, context: Context) {
+        nsView.resizable = resizable
         nsView.applyStyle()
     }
 
     final class WindowView: NSView {
+        var resizable = false
+
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             applyStyle()
@@ -114,6 +123,14 @@ private struct FritzWindowChrome: NSViewRepresentable {
             if window.toolbarStyle != .unified { window.toolbarStyle = .unified }
             if window.titleVisibility != .hidden { window.titleVisibility = .hidden }
             if window.titlebarSeparatorStyle != .none { window.titlebarSeparatorStyle = .none }
+            if resizable {
+                // The Settings scene finalizes its window style after attaching the root view.
+                DispatchQueue.main.async { [weak self, weak window] in
+                    guard let self, let window, self.window === window,
+                          !window.styleMask.contains(.resizable) else { return }
+                    window.styleMask.insert(.resizable)
+                }
+            }
         }
     }
 }

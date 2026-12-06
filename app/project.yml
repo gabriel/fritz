@@ -7,6 +7,9 @@ options:
 packages:
   Fritz:
     path: ..
+  SwiftSettingsUI:
+    url: https://github.com/gabriel/swift-settings-ui.git
+    exactVersion: 0.1.5
   SwiftOpenUI:
     url: https://github.com/rel-me/swift-openui.git
     exactVersion: 0.1.0
@@ -46,6 +49,8 @@ targets:
       - package: Inferno
       - package: SwiftOpenUI
         product: OpenUI
+      - package: SwiftSettingsUI
+        product: SettingsUI
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.fritz.app
