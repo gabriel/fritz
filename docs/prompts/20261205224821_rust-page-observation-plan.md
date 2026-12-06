@@ -12,3 +12,8 @@
 6. “yeah it should be rust, create plan document for all this”
 
 No prompts were delegated.
+
+## Follow-up design requests
+
+- “We dont want to run javascript on the page... for REL we have deep access to the Chromium internals.. assume we can get that in Fritz too.. in fact we can re-use the Chromium CEF framework REL has in Fritz and not have to worry about WKWebView”
+- “I don't want a hardcoded watch feature.. I want an agent to be able to access deeply into the browser in order to implement any functionality the user asks for such as seeing if a product was in stock... redo the plan with this in mind”

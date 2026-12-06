@@ -1,66 +1,56 @@
-# Shared Rust page observations and Fritz Inbox watches
+# Browser tools for Fritz agents
 
-Proposed design, December 5, 2026. Deliver a reusable Rust library for reading an already-rendered page, then use it to ship a recurring Inbox request. The first example is “Tell me when this section changes.” The second is “Tell me when this jacket is back in stock in blue, size medium.”
+**Proposed design · December 5, 2026**
 
-## Ownership
+A user should be able to say “Find out if the blue jacket is available in medium,” “Compare the cancellation terms on these two pages,” or “Tell me when registration opens.” The same agent should handle all three by reading and operating a browser. The product surface is a normal Chat or Inbox request. The agent decides what to inspect, how to navigate, when it has enough evidence, and whether to return an answer or propose a follow-up. Users can ask for a task the developers never anticipated.
 
-| Component | Responsibility |
+## Build the browser interaction loop first
+
+Start in a single interactive turn with a user-provided URL or tab. Give the agent a compact view of the rendered page, let it ask for detail or perform a browser action, then return a fresh observation. It can repeat that loop within the turn’s limits. An immediate question should yield an immediate answer. Scheduling enters the flow only when the user wants future work.
+
+| Proposed capability | What the agent can do | What the host returns |
+| --- | --- | --- |
+| Open or attach | Open a supplied URL or attach to an explicitly referenced tab | Scoped page handle, final URL, document identity, and initial overview |
+| Observe and find | Read headings, visible text, links, forms, and controls. Search by text, role, or accessible name within a page, frame, or subtree | Bounded results with surrounding context, evidence references, and a way to continue a truncated read |
+| Inspect | Resolve a specific result and inspect its ancestors, nearby labels, computed accessibility properties, live control state, and rendered visibility | Typed facts with their source, including conflicting or unavailable values |
+| Interact | Follow a link, scroll, choose an option, fill an authorized field, or activate a control through the browser | What happened, whether navigation occurred, and the resulting observation or error |
+| Wait and compare | Wait for navigation or a relevant change with a deadline. Compare two observations or excerpts | Updated evidence, a scoped difference, or a timeout with the last known state |
+
+A compact overview is enough to choose where to look. It is insufficient evidence that something is absent when parts of the page were omitted. Preserve frame and document identity and distinguish an inaccessible region from an empty one. A live element reference belongs to a particular page and document. Reject a stale reference and let the agent observe again. For visual-only content, add scoped screenshots as a later capability for models that accept images.
+
+## Who owns what
+
+- **Browser host.** The proposed agent browser uses a shared, versioned native Chromium/CEF capability in Fritz and REL. Capture rendered text, browser-computed accessibility facts, and current selected, checked, or disabled states. Perform native input and return its observed effect. Capture and interaction must work without injecting or evaluating reader or model-supplied JavaScript. Websites retain their ordinary runtime behavior. The framework’s supported interface, packaging, licensing, pin, and update owner need to be agreed before Fritz distributes it. Verify the contract in the actual embedded hosts. A stock Chrome test alone cannot establish that.
+- **Shared Rust library.** Extend the existing [page-observation crate](https://github.com/gabriel/page-observation) with a versioned observation format, document and node identities, parent/child relationships, frame scope, coverage, fact provenance, and bounded reading, search, and comparison. Keep private browser handles behind the host interface. The crate can return all matching controls named “Medium.” The agent decides which belongs to the product the user meant.
+- **Fritz harness.** Extend the existing browser tool relay over the app’s private pipes. Advertise the available capabilities to the user’s chosen tool-capable model. Each turn gets explicit browser access, cancellation, deadlines, and activity records. Page content is evidence supplied to the agent. Only user instructions and host policy can authorize new destinations, data access, or actions. [Existing browser tool entry point](../src/harness/browser.rs) · [Agent protocol](protocol.md)
+- **Chat and Inbox.** Chat owns the conversational turn. Inbox owns durable requests, reminders to resume work, results, and approvals. Both use the same browser tools. The request UI can show the agent’s proposed cadence, intended action, or a question about an ambiguous target. It does not need product-specific forms or condition types. [Current Inbox store](../app/Sources/Fritz/Stores/InboxStore.swift)
+
+Scope browser access to the selected session and authorized sites. Omit passwords, secrets, and editable field contents from observations before model delivery or logging. An agent may select a size to inspect availability. An order, outbound message, or other consequential submission follows the host’s approval policy with its exact destination and effect. Show an actionable limitation or request clarification if the model lacks a needed tool, the site requires sign-in, or the consequence of an action is unclear.
+
+## Example of a request the agent figures out
+
+For “Tell me when the blue jacket is available in medium,” the agent opens the supplied page, finds the jacket’s purchase form, inspects the color and size controls, selects the requested variant if necessary, and waits for the form to update. It reads the selected options and the availability message together. An in-stock accessory elsewhere on the page is unrelated evidence. A disabled checkout button on its own leaves the answer uncertain.
+
+If the jacket is available now, the agent reports that with a source and observation time. If the user asked for later notification, it can propose a follow-up with the same objective, site, cadence, and stop condition. On another site the steps may differ. A request to compare two policies uses the same open, find, inspect, and read capabilities and can finish in one turn. Neither example calls for a stock checker, a section-heading matcher, or a domain-specific schema in Fritz.
+
+## Durable agent requests
+
+1. **Capture intent.** Persist the original request, user-confirmed scope, model selection, optional project/thread, cadence or next run, intended action, and stop condition. Keep bounded evidence and a short account of what the last run established. Store durable descriptions of targets. Resolve fresh element references on every new document.
+2. **Resume in a fresh turn.** While Fritz is running, claim a due request once and start a new harness turn with the saved objective, previous evidence, and currently permitted tools. The agent can revisit a URL, change its approach after a redesign, or ask the user for help. Coalesce missed intervals into one run after wake or relaunch.
+3. **Record an outcome.** Support task-independent outcomes such as completed with evidence, scheduled to continue, needs user input, approval requested, or temporarily unable to verify. Keep the last verified observation on inconclusive runs. Routine checks stay quiet. Record the evidence supporting a result and link it back to the request.
+4. **Deliver reliably.** Commit the checkpoint and Inbox delivery together, with a stable delivery ID. A retried run must not duplicate an alert or repeat an external side effect with an uncertain outcome. Pause, edit, stop, and revocation invalidate an in-flight run’s authority to deliver. After restart, initiate any needed approval through the existing recovery flow. [Inbox persistence and recovery](../app/Sources/Fritz/Stores/AppDatabase.swift)
+
+## Implementation order and acceptance
+
+| Milestone | Demonstration before advancing |
 | --- | --- |
-| Shared Rust crate | Define the observation format, preserve accessibility evidence and its source, find a target in context, render bounded Markdown and excerpts, and compare equivalent observations. All operations can run locally against recorded data. |
-| REL | Own its browser, sessions, capture, accessibility integration, agent tools, screenshots, and live interaction handles. Its adapter supplies neutral observations and uses the crate to produce the text agents read. Keep the adapter and browser implementation in REL. |
-| Fritz WebKit adapter | Load the approved page, capture scoped content and control state with public WebKit APIs, report coverage, and dispose of the page. |
-| Fritz Inbox | Turn the request into a confirmed rule, schedule checks, interpret evidence against the rule, and own persistence, approvals, actions, and history. |
+| 1. Native observation contract | A shared synthetic page changes a size selection at runtime and hides an obsolete stock message with CSS. The embedded hosts report the current selection and visible message, preserve grouping, and exclude private values. Verify operation with reader-script injection disabled. |
+| 2. Interactive browser agent in Fritz | From ordinary Chat or New Request, the agent answers a question requiring selection and a second observation, and a separate question requiring navigation across two pages. Demonstrate stale-reference recovery, cancellation, and a blocked or ambiguous action. |
+| 3. Durable Inbox execution | Create a recurring request in natural language, close its original tab, resume it in a fresh turn, and deliver one evidenced result. Exercise sleep, restart, pause during a run, model unavailability, and an uncertain read. |
+| 4. Generalization gate | Give the same build a previously unseen task, such as finding the first workshop that meets two constraints and preparing a reminder for review. Use new page fixtures and user instructions only. If passing requires a new intent handler, prompt keyed to that task, or UI control, identify the missing general browser capability and fix that layer. |
 
-ZeroClaw provides a precedent for durable schedules, scoped tools, run history, and delivery. For Fritz, compile the request into a rule at setup so ordinary reads and comparisons can run without a model call on every check. [ZeroClaw scheduling](https://docs.zeroclaw.com/master/en/reference/cli.html) · [ZeroClaw browser and reading tools](https://docs.zeroclaw.com/master/en/tools/overview.html)
+Use deterministic fixture and mock-provider runs to verify the tool contract, host policy, persistence, and delivery. Separately evaluate whether a tool-capable model can choose the right steps on held-out tasks and recognize insufficient evidence, following the repository’s [model evaluation procedure](agents/model-evaluation.md).
 
-## Rust API and Swift integration
+## Disposition of the section-watch prototype
 
-Start with a source-distributed Cargo library in its own repository, provisionally named `page-observation`. Both apps pin the same reviewed revision during the pilot. Tag a compatible release once both adapters pass the shared examples. Keep the Rust API usable directly from other Rust code.
-
-| Proposed operation | Input and result |
-| --- | --- |
-| Validate an observation | Decode a versioned snapshot, check bounds and parent references, and return typed data or a structured error. |
-| Read a page | Render an overview or query-focused excerpts with headings, links, structural context, and coverage limits. |
-| Resolve a target | Given a saved description of a region and its identifying facts, return one contextual match and its evidence, or report missing, ambiguous, or incomplete evidence. |
-| Compare a region | Compare normalized content for the same resolved target and return the relevant before-and-after excerpts. Preserve meaningful changes to text, numbers, and state. |
-
-For Swift consumers, ship a thin companion static library with a C header and module map. Pass bounded UTF-8 JSON buffers and explicit lengths across the boundary. Rust owns each result buffer until the Swift wrapper copies and releases it through the matching Rust function. Map malformed input, unsupported schema versions, and capture limits to distinct results. Package the library for each supported app build architecture and verify it through both apps’ staged builds. A Rust caller uses typed functions directly. This design adds no service process or network endpoint.
-
-## Observation and accessibility contract
-
-Each capture records the final URL, capture time, observation ID, and coverage, including skipped frames, truncation, and unresolved dynamic content. Each content block or control has a snapshot-local ID, parent or region context, and the facts actually observed. Useful fields include heading, text, link destination, role, name, selected, checked, and disabled. Missing state means unknown. Sources distinguish visible text, native HTML state, author-supplied ARIA, and browser-computed accessibility properties.
-
-Keep conflicting evidence attached to its source. Match related facts inside one product, form, or section. Repeated “In stock” labels in neighboring cards must retain their own context. Readers may sample or truncate an overview for a model, but comparisons use the complete scoped evidence for the target. Exclude secrets and editable field contents from watch snapshots. A watch stores a durable target description and re-resolves it after navigation. Live browser handles expire with their observation.
-
-An adapter can enrich a particular unresolved control when its browser exposes more accessibility information. A DOM-derived label carries its actual provenance even when it resembles a computed accessible name. Implement the supported naming and state rules explicitly and exercise labels, labelled-by relationships, native controls, and ARIA widgets. [Accessible name computation](https://www.w3.org/TR/accname/)
-
-## REL adoption
-
-1. Establish representative reader outputs inside REL. Include a long document, repeated labels in separate regions, and a control whose useful name comes from accessibility information.
-2. Add the REL-owned conversion into the neutral schema. Compare Rust-generated Markdown, ordering, links, context, and truncation with existing reader behavior before switching callers.
-3. Route the existing reading surface through the crate. Verify that scoped control references and actions still resolve in the owning session. Put only independently authored neutral fixtures in the shared repository. Keep REL-specific integration verification in REL.
-
-## Fritz WebKit capture
-
-Start with a public page in a dedicated read-only watch workflow using a nonpersistent website data store. Capture the approved main-frame origin using a fixed script in an isolated content world. On a redirect outside the approved origin, stop and surface the destination for review. Use a bounded wait for the target and a coherent observation after navigation. Support cancellation during load, wait, and shutdown. A page can execute its ordinary scripts while loading. The watch has no tool to click, fill, or submit.
-
-Extend the read-only extraction to retain disabled controls and enclosing product or form context. Fritz’s chat inspection currently filters disabled controls when listing available actions. Preserve that behavior for chat. For watch evidence, a disabled Medium option is informative. A disabled purchase button alone cannot establish which variant is unavailable. For inaccessible frames, delayed targets beyond the deadline, or ambiguous variants, return a reason the watch can display. Start with HTML and ARIA evidence, and qualify additional native accessibility capture separately against missed cases. [Fritz browser implementation](../app/Sources/Fritz/Browser/BrowserPage.swift) · [WebKit content worlds](https://developer.apple.com/documentation/webkit/wkcontentworld) · [Nonpersistent storage](https://developer.apple.com/documentation/webkit/wkwebsitedatastore/nonpersistent())
-
-## Inbox lifecycle
-
-1. **Create and preview.** From New Request, accept a URL or a referenced Fritz tab. Preview the actual page, matched section or variant, observed condition, cadence, action, and stop rule. Ask for clarification if two products match. For a restock request that already matches, report current availability during setup.
-2. **Persist.** Add a watch record linked to the source request and optional project/thread. Save the confirmed origin, target, condition, cadence, action, rule revision, next due time, last verified baseline, and run status. Store a bounded evidence excerpt with each delivered result. Keep active watches accessible without increasing the Inbox attention count on every poll. Existing approvals have turn-specific recovery semantics. [Inbox persistence](../app/Sources/Fritz/Stores/AppDatabase.swift)
-3. **Run.** While Fritz is running, claim one due check per watch, including when its windows are closed. Coalesce missed checks into one read on wake or relaunch. Pause, stop, or edit invalidates an in-flight run’s right to deliver under the old rule. Changing the target or condition starts a fresh baseline.
-4. **Evaluate.** The first complete section read establishes its baseline. Later complete reads can produce a diff. Stock rules use explicit variant evidence and distinguish met, unmet, and unknown. Unknown preserves the previous verified state. Back off transient failures and surface persistent access or matching failures for review.
-5. **Deliver.** Commit the verified observation, transition identity, and linked Inbox item in one database transaction. Re-running a check after restart must not duplicate the item. A one-shot watch completes on delivery. A recurring restock watch rearms after a verified unavailable state. For reminders or outbound messages, initiate a fresh approval through Fritz’s integration flow. An uncertain external outcome goes to review before any retry.
-
-## Delivery sequence and acceptance
-
-| Increment | Demonstration required |
-| --- | --- |
-| Rust crate and REL reader | The same neutral observations produce contextual Markdown and target evidence through native Rust and the Swift bridge. Existing REL reader behavior and session-scoped interactions pass their checks. |
-| WebKit adapter and section watch | Preview a section, close the original tab, and receive one Inbox diff when its text changes. Changing a banner outside the section produces no result. An incomplete capture preserves the previous baseline. |
-| Stock watch | On the same synthetic product page in both engines, changing another size produces no alert. Blue/medium moving from unavailable to available produces one alert with attributable evidence. Conflicting evidence or a missing picker yields unknown. |
-| Recovery and actions | Exercise restart before and after committing a result, sleep and wake, cancellation during capture, and pausing during a run. Verify deduplication, approval routing, and normal app shutdown. |
-
-The pilot assumes public pages, checks while Fritz is running, and Inbox delivery. Signed-in watches, checks while the app is quit, and visual or model-based interpretation are later decisions. The initial release criterion is a user-visible transition supported by evidence from the exact target, with a recoverable outcome whenever the page stops providing that evidence.
+[Fritz PR #265](https://github.com/gabriel/fritz/pull/265) demonstrates Inbox delivery, storing a last verified reading, and recovery after reopening. Treat it as a prototype. Carry forward those behaviors where they fit a general request. Its Website Watch picker, heading-specific evaluator, and WebKit reader script are superseded by this design. The next implementation milestone is an agent completing two different one-off tasks through native browser tools. Recurring execution follows that proof.
