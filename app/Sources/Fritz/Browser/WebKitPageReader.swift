@@ -53,6 +53,12 @@ enum WebKitPageReader {
             return ["error": "The tab left the referenced website. Mention it again to grant access."]
         }
 
+        // macOS enforces Accessibility trust on the WebKit process boundary,
+        // including for an app inspecting its own WKWebView.
+        guard AXIsProcessTrusted() else {
+            return ["error": "To read this WebKit tab, allow Fritz in System Settings → Privacy & Security → Accessibility, then retry."]
+        }
+
         // WebKit vends its remote document while attached to a window. A
         // background tab can be detached from the sidebar's representable.
         let frame = view.frame

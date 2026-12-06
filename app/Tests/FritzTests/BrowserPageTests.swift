@@ -1,3 +1,4 @@
+import ApplicationServices
 import Fritz
 import WebKit
 import XCTest
@@ -5,7 +6,31 @@ import XCTest
 
 @MainActor
 final class BrowserPageTests: XCTestCase {
+    private func waitForPages(_ pages: [BrowserPage], title: String) async throws {
+        let deadline = ContinuousClock.now + .seconds(8)
+        while pages.contains(where: { $0.state.title != title || $0.state.isLoading }) {
+            guard ContinuousClock.now < deadline else { return XCTFail("WebKit fixtures did not load") }
+            try await Task.sleep(for: .milliseconds(25))
+        }
+    }
+
+    func testNativeReadExplainsMissingAccessibilityPermission() async throws {
+        try XCTSkipIf(AXIsProcessTrusted(), "This case exercises an untrusted macOS process.")
+        let page = BrowserPage()
+        defer { page.close() }
+        let url = try XCTUnwrap(URL(string: "https://reader.example/"))
+        let view = try XCTUnwrap(page.view as? WKWebView)
+        view.loadHTMLString("<title>Permission fixture</title><p>Private tab text</p>", baseURL: url)
+        try await waitForPages([page], title: "Permission fixture")
+        let result = await page.runTool(.read, origin: url, session: "", element: "", value: "")
+        let error = try XCTUnwrap(result["error"] as? String)
+        XCTAssertTrue(error.contains("Privacy & Security → Accessibility"), error)
+        XCTAssertNil(result["content"])
+        XCTAssertNil(result["controls"])
+    }
+
     func testNativeReadUsesReferencedTabWithScriptsDisabled() async throws {
+        try XCTSkipUnless(AXIsProcessTrusted(), "Reading WebKit’s remote AX tree requires a trusted macOS process.")
         NSApplication.shared.finishLaunching()
         let first = BrowserPage()
         let second = BrowserPage()
@@ -26,11 +51,7 @@ final class BrowserPageTests: XCTestCase {
                 <iframe srcdoc="<p>private-frame-text</p>"></iframe>
                 """, baseURL: url)
         }
-        let deadline = ContinuousClock.now + .seconds(8)
-        while [first, second].contains(where: { $0.state.title != "Produce" || $0.state.isLoading }) {
-            guard ContinuousClock.now < deadline else { return XCTFail("WebKit fixtures did not load") }
-            try await Task.sleep(for: .milliseconds(25))
-        }
+        try await waitForPages([first, second], title: "Produce")
         let pages = ["first": first, "second": second]
         let scope = BrowserToolScope(prompt: "", tabs: pages.keys.map { .init(id: $0, title: "Produce", url: url) }) { pages[$0] }
         for (tab, marker, other, checked) in [("first", "Apricots", "Peaches", true), ("second", "Peaches", "Apricots", false)] {

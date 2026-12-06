@@ -280,7 +280,9 @@ the origin and document identity around capture. The host returns a versioned
 in `text`, labeled controls with accessibility-sourced state, and a `truncated`
 flag for incomplete captures. Unreported state is unknown. Subframes and field
 values are outside the capture. This tool supplies observations without running
-page scripts. Element IDs for interaction still come from `inspect_page`.
+page scripts. WebKit reads require macOS Accessibility permission for Fritz.
+A denied read returns an actionable error and no page data. Element IDs for
+interaction still come from `inspect_page`.
 
 `tools.list` returns `{project,browser,decision}`, with each group containing
 `{name,description}` records derived from the harness tool definitions.
