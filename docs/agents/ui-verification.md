@@ -168,6 +168,8 @@ the following surfaces, include these behaviors:
   units and unavailable values. Check that the Context sort uses the first
   displayed value when Automatic and maximum differ. Check each model type filter, clearing it
   by clicking again, and combining it with a source filter and search.
+  Resize the window and check the leading source filters, trailing model type
+  filters, and separator above the table.
   At the Local Models window's minimum width, verify the model columns fit
   without horizontal scrolling. Check that Model shows the name and type,
   Download shows the rounded file size, and Est. RAM shows approximate weight

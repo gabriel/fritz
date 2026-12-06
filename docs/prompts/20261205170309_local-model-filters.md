@@ -19,3 +19,13 @@ The image shows the Filter Models and Sort Models toolbar buttons in Local Model
 ## Follow-up delegated prompt
 
 > Monitor PR #264 in gabriel/fritz again after the Local Models column sorting update. Verify the checks for the current head through completion. Diagnose failures and coordinate before fixing any caused by the update. Commit and push focused fixes if needed, then verify the replacement head. Report the final head, check outcomes, and any blockers. Leave merging to the parent.
+
+## Filter row layout follow-up
+
+> the right side of window for filters UI looks bad
+
+The image shows the source and model type filters clustered on the left above the table.
+
+## Filter row layout delegated prompt
+
+> Monitor PR #264 in gabriel/fritz again after the Local Models filter row layout update. Verify the checks on the current head through completion. Diagnose failures and coordinate before fixing any caused by the update. Commit and push focused fixes if needed, then verify the replacement head. Report the final head, check outcomes, and any blockers. Leave merging to the parent.

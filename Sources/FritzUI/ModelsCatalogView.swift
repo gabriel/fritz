@@ -560,7 +560,7 @@ public struct ModelsCatalogView: View {
     }
 
     private var localModelFilters: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 0) {
             HStack(spacing: 6) {
                 ModelPickerFilterButton(title: "Local", isSelected: localSource == .fritz) {
                     localSource = localSource == .fritz ? .all : .fritz
@@ -574,7 +574,7 @@ public struct ModelsCatalogView: View {
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Source")
 
-            Divider().frame(height: 16).accessibilityHidden(true)
+            Spacer(minLength: 16)
 
             HStack(spacing: 6) {
                 ForEach(OllamaModelListing.Kind.allCases, id: \.self) { kind in
@@ -586,9 +586,9 @@ public struct ModelsCatalogView: View {
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Model Type")
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
+        .overlay(alignment: .bottom) { Divider().accessibilityHidden(true) }
     }
 
     public var body: some View {
