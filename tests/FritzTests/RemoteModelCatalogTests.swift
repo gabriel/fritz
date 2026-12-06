@@ -124,6 +124,8 @@ final class RemoteModelCatalogTests: XCTestCase {
         _ = await (first, second)
         XCTAssertNil(catalog.error)
         XCTAssertEqual(count.withLock { $0 }, 1)
+        XCTAssertEqual(catalog.releaseDate(provider: .adapter(.jev), modelID: "jev-latest"), "2026-09-15")
+        XCTAssertNil(catalog.releaseDate(provider: .adapter(.jev), modelID: "unlisted"))
         let call = usage(input: 100, output: 20)
         let result = catalog.summary(usage: ChatUsage(calls: [call]), provider: .openAI, modelID: "gpt-6-luna", modelName: "Luna")
         XCTAssertEqual(try XCTUnwrap(result.costUSD), 0.00002, accuracy: 0.00000001)

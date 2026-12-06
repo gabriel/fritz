@@ -65,9 +65,11 @@ is installed in Ollama and to download it if needed. Use **Set Up Model** on a
 Fritz variant to download it to Model Storage for native text inference.
 
 Run `python3 scripts/update-model-catalog.py --ollama` to refresh the listings.
-The refresh preserves curated `release_date` and `release_date_source_url`
-fields by Ollama model ID. Use the public model release date at the precision
-given by its source. Leave the fields absent when the release date is unavailable.
+The refresh preserves curated release-date fields by Ollama model ID. Use a
+dated public release or publisher weight publication at the precision the
+source supports. Record the evidence in `release_date_source_url`, and set
+`release_date_basis` to `weight_publication` when citing the publisher's
+weight history. Leave the fields absent when there is no reliable date.
 To add native Ollama chat pins, run the following in the repository:
 
 ```sh

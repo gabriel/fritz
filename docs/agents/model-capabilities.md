@@ -53,8 +53,9 @@ silently discarded. Refreshing discovery updates metadata for saved selections.
 The same file includes `model_info`: full provider/model metadata imported from
 Models.dev, with USD-per-million-token prices and import provenance. Refresh it
 with `python3 scripts/update-model-catalog.py` and review the diff. Imports preserve
-`reviewed_openai` and the verified-model inventory; they never enable optional
-request parameters or mark a model verified. The Rust request builder and Swift
+`reviewed_openai`, previously recorded model IDs, curated release-date sources,
+and the verified-model inventory. They never enable optional request parameters
+or mark a model verified. The Rust request builder and Swift
 controls continue using the same bundled reviewed capabilities.
 
 `RemoteModelCatalog` seeds from this bundled file and revalidates supplemental
@@ -72,6 +73,8 @@ pinned to the bundled copy so they match the runtime in that build.
 ETag and conditional GET/HEAD. The HTML view at
 [Catalog](https://fritz.rel.me/catalog) has separate Local and Remote views,
 each with creator groups, sortable columns, and expandable model metadata.
+The Released column links to the date source when recorded. Dates reflect
+published releases or publisher weight publication. Unknown dates sort last.
 Local hardware filters use the visitor's RAM and Metal selections. Remote
 filters use the published provider and capability metadata. Clients fetch
 Fritz's catalog only. See [the website deployment

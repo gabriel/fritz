@@ -37,3 +37,11 @@ The image shows the source and model type filters clustered on the left above th
 ## Local source delegated prompt
 
 > Monitor PR #264 in gabriel/fritz again after the Local source filtering update. Verify all checks on the current head through completion. Diagnose failures and coordinate before fixing any caused by the update. Commit and push focused fixes if needed, then verify the replacement head. Report the final head, check outcomes, and any blockers. Leave merging to the parent.
+
+## Catalog follow-up
+
+> Add Released dates to all the models... should be in catalog too.. in fact make sure the catalog is up to date and correct with all the values we can put in it
+
+## Catalog delegated prompt
+
+> Monitor PR #264 in gabriel/fritz again after the model catalog refresh. Verify all checks on the current head through completion. Diagnose failures and coordinate before fixing any caused by the update. Commit and push focused fixes if needed, then verify the replacement head. Report the final head, check outcomes, and any blockers. Leave merging to the parent.

@@ -46,6 +46,13 @@ test('browser catalog exposes prices, capabilities, metadata and conditional HTM
   assert.match(html, /jev-latest/);
   assert.match(html, /USD per million tokens/);
   assert.match(html, /reviewed_request_capabilities/);
+  for (const [id, date] of [['ollama:alfred', '2023-11-17'], ['gpt-5-chat-latest', '2025-08-07'],
+    ['jev-latest', '2026-09-15']]) {
+    const start = html.indexOf(`data-model-id="${id}"`);
+    assert.notEqual(start, -1, `Expected a catalog row for ${id}`);
+    const row = html.slice(start, html.indexOf('</tr>', start));
+    assert.ok(row.includes(`datetime="${date}"`), `Expected a visible release date for ${id}`);
+  }
   assert.ok(html.includes('href="#local"') && html.includes('href="#remote"'));
   assert.ok(html.includes('type="search"'));
   assert.ok(html.includes('data-creator="Qwen"'));
