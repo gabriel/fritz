@@ -381,7 +381,7 @@ private struct FritzMemorySettingsView: View {
                 Text(error).foregroundStyle(.orange).textSelection(.enabled)
             }
         }
-        .font(.callout)
+        .font(.footnote)
     }
 
     private func load() async {

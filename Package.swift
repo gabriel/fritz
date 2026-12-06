@@ -12,7 +12,7 @@ let package = Package(
         .library(name: "FritzUpdates", targets: ["FritzUpdates"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/gabriel/swift-settings-ui.git", exact: "0.1.1"),
+        .package(url: "https://github.com/gabriel/swift-settings-ui.git", exact: "0.1.2"),
         .package(url: "https://github.com/pointfreeco/swift-snapshot-testing", exact: "1.19.7"),
         .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.1"),
     ],

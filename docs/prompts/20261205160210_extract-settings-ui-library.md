@@ -18,3 +18,13 @@ The screenshot shows smaller form labels and values beside the standard-size sid
 ## Delegated monitoring
 
 > Monitor PR #261 after Fritz pins the Swift Settings UI release with regular-size form controls. Diagnose failures and verify the final head.
+
+## User follow-up
+
+> Also the section titles like "Interface" "Downloads" "Maintenace" don't need to be bold. For footnotes it should be smaller font size.
+
+The screenshot shows the explanatory footer below the Harness context and reply controls.
+
+## Delegated monitoring
+
+> Monitor PR #261 after Fritz updates to the release with regular-weight section headings and smaller footnotes. Diagnose failures and verify the final head.
