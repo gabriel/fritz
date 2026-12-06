@@ -8,3 +8,14 @@
 ## Delegated prompt
 
 > Monitor the ready PR for branch codex/gabriel/local-model-filters in gabriel/fritz through completion. Verify checks for the current head, diagnose failures, and fix actionable failures caused by this change. Commit and push focused fixes, then monitor the updated head through completion. Report the exact head, checks, and any blockers. Follow repository guidance and leave merging to the parent.
+
+## Follow-up request
+
+> Add sort asc/desc for each column too.
+> Remove the buttons in image.
+
+The image shows the Filter Models and Sort Models toolbar buttons in Local Models.
+
+## Follow-up delegated prompt
+
+> Monitor PR #264 in gabriel/fritz again after the Local Models column sorting update. Verify the checks for the current head through completion. Diagnose failures and coordinate before fixing any caused by the update. Commit and push focused fixes if needed, then verify the replacement head. Report the final head, check outcomes, and any blockers. Leave merging to the parent.

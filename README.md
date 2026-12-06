@@ -154,15 +154,15 @@ the access key in the iPhone provider.
    Models, including when hosted on this Mac.
    Remote Models shows providers with a comma-separated model summary, recent
    selections first. Select a provider and choose **Show Models** to see
-   individual release dates. In either model list, use **Sort Models** to
-   show newest or oldest releases first. Remote providers are ordered by the
-   first model release in that direction. Models with unknown release dates
-   appear last when sorting by release. In Local Models, use the filter menu
-   to narrow Fritz models by download status, **Runnable on This Mac**, or
-   **Abliterated**, and browse Ollama listings by capability. In Remote Models,
-   filter by model type or use **Show Ollama** to toggle the Ollama provider.
-   Choose **Clear** at the
-   top of the filter menu to reset active filters. **Download** shows file size.
+   individual release dates. In Remote Models, use **Sort Models** to order
+   providers by their first model release in either direction. In Local Models,
+   click any column header to sort and click again to reverse the order.
+   Rows with unavailable values appear last. For download size ranges, sorting
+   uses the lower end of the range. Control-click the Local Models table and
+   choose **Filter Models** to filter by download status, **Runnable on This
+   Mac**, **Abliterated**, or Ollama capability. In Remote Models, filter by
+   model type or use **Show Ollama** to toggle the Ollama provider. Choose
+   **Clear** in either filter menu to reset active filters. **Download** shows file size.
    **Est. RAM / Needed** shows approximate weight memory and recommended system
    RAM. Actual memory also depends on the context and cache settings.
    **New Remote Model…** also supports custom endpoints and model

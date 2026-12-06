@@ -162,8 +162,11 @@ the following surfaces, include these behaviors:
   destination footer. Check long names, wrapped errors, linear progress, memory
   warnings, Settings navigation, Escape, and Command-Q after presentation updates.
   Local Models shows a flat table sorted by model name by default. Check
-  searching by family and model name, sorting by release date, and opening
-  setup directly from a model row. Check each model type filter, clearing it
+  searching by family and model name and opening setup directly from a model
+  row. Click each column header twice and verify the sort direction changes.
+  Check numeric ordering for Download, Est. RAM, and Context, including mixed
+  units and unavailable values. Check that the Context sort uses the first
+  displayed value when Automatic and maximum differ. Check each model type filter, clearing it
   by clicking again, and combining it with a source filter and search.
   At the Local Models window's minimum width, verify the model columns fit
   without horizontal scrolling. Check that Model shows the name and type,
@@ -177,9 +180,10 @@ the following surfaces, include these behaviors:
   Toggle the Local and Ollama source buttons, then clear the active source.
   Verify that source changes clear inapplicable filters and that Ollama Capability
   narrows the library. In Remote Models, toggle Show Ollama and check both
-  catalog and configured provider rows. In both windows, verify Clear appears first in the
-  filter menu. Choose it and check that the filters and toolbar indicator reset
-  and Clear disappears.
+  catalog and configured provider rows. In Local Models, open Filter Models by
+  Control-clicking the table. In both filter menus, check that Clear appears
+  first while filters are active, resets them, and disappears afterward. In
+  Remote Models, check that the toolbar indicator resets.
   Check compact Context values, exact token counts in help, and the selected
   cache mode or 8-bit recommendation alongside the count.
   Check the Context column uses the latest measured Automatic fit for the
