@@ -470,13 +470,7 @@ struct BrowserToolScope {
     private let session = UUID().uuidString
 
     var descriptors: [[String: Any]] {
-        tabs.map {
-            var descriptor: [String: Any] = ["id": $0.id, "title": $0.title, "url": $0.url.absoluteString]
-            #if FRITZ_CHROMIUM
-            descriptor["nativeObservation"] = true
-            #endif
-            return descriptor
-        }
+        tabs.map { ["id": $0.id, "title": $0.title, "url": $0.url.absoluteString, "nativeObservation": true] }
     }
 
     func execute(_ event: AgentEvent) async -> [String: Any] {

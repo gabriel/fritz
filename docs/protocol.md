@@ -274,13 +274,15 @@ scoped to a current inspection and document. The app rejects actions outside
 the referenced origin and treats page text as untrusted tool output.
 
 A tab descriptor can also advertise `nativeObservation: true`. For these tabs,
-`read_page(tab)` reads the main document's Chromium accessibility tree and checks
+`read_page(tab)` reads the referenced WebKit or Chromium tab’s main-document accessibility tree and checks
 the origin and document identity around capture. The host returns a versioned
 `page-observation` snapshot. The Rust harness returns the URL, semantic Markdown
 in `text`, labeled controls with accessibility-sourced state, and a `truncated`
 flag for incomplete captures. Unreported state is unknown. Subframes and field
 values are outside the capture. This tool supplies observations without running
-page scripts. Element IDs for interaction still come from `inspect_page`.
+page scripts. WebKit reads require macOS Accessibility permission for Fritz.
+A denied read returns an actionable error and no page data. Element IDs for
+interaction still come from `inspect_page`.
 
 `tools.list` returns `{project,browser,decision}`, with each group containing
 `{name,description}` records derived from the harness tool definitions.

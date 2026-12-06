@@ -348,9 +348,10 @@ within the app's browser profile. Type `@` in the chat composer and select an op
 or URL. Each selected tab appears as a capsule in the draft. Sending the message
 gives a tool-capable model access to up to four referenced tabs for the current response. Fritz can inspect visible text and controls,
 click a control, or fill a text field in the live page in either browser build.
-In the Chromium edition, ask a question such as “Which delivery options are selected?”
+In either edition, ask a question such as “Which delivery options are selected?”
 The agent can read main-document text, control labels, and accessibility states
-through Chromium without executing a script on the page.
+through the browser’s accessibility tree without executing a script on the page.
+For the WebKit edition, allow the Fritz app you use in **System Settings → Privacy & Security → Accessibility**.
 Closing a tab ends access. If it moves to a different site, mention it again.
 The model receives the reference and any content it reads through a tool call,
 including when you use a remote model.
