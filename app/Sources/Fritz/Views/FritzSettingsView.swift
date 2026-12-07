@@ -69,6 +69,7 @@ struct FritzSettingsView: View {
     var body: some View {
         SettingsSplitView(
             selection: selection,
+            sidebarWidth: (min: 180, ideal: 190, max: 245),
             sidebarBackground: FritzWindowStyle.workspaceBackground,
             detailBackground: detailBackground
         ) {
