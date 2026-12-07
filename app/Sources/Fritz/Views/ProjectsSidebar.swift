@@ -10,6 +10,13 @@ struct ProjectsSidebar: View {
     @State private var deletingProject: FritzProject?
 
     var body: some View {
+        // Mount the outline with its restored rows and selection together.
+        if !workspace.isLoading {
+            sidebarList
+        }
+    }
+
+    private var sidebarList: some View {
         List(selection: Binding(
             get: { workspace.showsInbox ? Self.inboxTag : workspace.sidebarSelectionID },
             set: { id in
@@ -28,7 +35,7 @@ struct ProjectsSidebar: View {
                     set: { expanded in Task { await workspace.expand(ProjectRepository.standaloneID, expanded: expanded) } }
                 )) {
                     ForEach(workspace.expandedProjectID == ProjectRepository.standaloneID ? workspace.sidebarThreads : []) { thread in
-                        Label(thread.title, systemImage: "bubble.left").lineLimit(1).tag(thread.id)
+                        threadRow(thread)
                             .contextMenu {
                                 Button("Rename Thread", systemImage: "pencil") {
                                     renaming = RenameItem(id: thread.id, title: thread.title, isProject: false)
@@ -56,13 +63,7 @@ struct ProjectsSidebar: View {
                             set: { expanded in Task { await workspace.expand(project.id, expanded: expanded) } }
                         )) {
                             ForEach(workspace.expandedProjectID == project.id ? workspace.sidebarThreads : []) { thread in
-                                HStack(spacing: 7) {
-                                    Label(thread.title, systemImage: "bubble.left")
-                                        .lineLimit(1).truncationMode(.tail)
-                                    Spacer(minLength: 0)
-                                }
-                                .tag(thread.id)
-                                .help(thread.title)
+                                threadRow(thread)
                                 .contextMenu {
                                     Button("Rename Thread", systemImage: "pencil") {
                                         renaming = RenameItem(id: thread.id, title: thread.title, isProject: false)
@@ -149,6 +150,17 @@ struct ProjectsSidebar: View {
                 }
             }
         }
+    }
+
+    private func threadRow(_ thread: ProjectThread) -> some View {
+        HStack(spacing: 7) {
+            Label(thread.title, systemImage: "bubble.left")
+                .lineLimit(1)
+                .truncationMode(.tail)
+            Spacer(minLength: 0)
+        }
+        .tag(thread.id)
+        .help(thread.title)
     }
 
     @ViewBuilder private func pageControls(label: String, previous: Bool, next: Bool,

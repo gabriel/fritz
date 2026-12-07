@@ -297,8 +297,10 @@ compare; comparison mode ignores this recording selector.
 Recording intentionally reports test failures while writing references. Review
 every new/changed PNG in `tests/FritzUISnapshotTests/__Snapshots__` before the
 comparison run. Never use recording in CI or relax precision to accept a change.
-The current references use macOS 27.2.1 (26B131), Xcode 26.6 (17F113), and
-Swift 6.3.3 on Apple Silicon. The initial set used macOS 26.6.2 (25G83).
+Most references use macOS 27.2.1 (26B131), Xcode 26.6 (17F113), and
+Swift 6.3.3 on Apple Silicon. The Models editor and remote model Advanced
+disclosure references use Xcode 27.2 (27B52) and Swift 6.4.2 on the same
+macOS build. The initial set used macOS 26.6.2 (25G83).
 The macOS 27 refresh was reviewed against the unchanged application at 9c076a1:
 image dimensions and fixture content stayed unchanged; native control tint,
 disabled appearance, and glyph rendering changed. Native rendering depends on

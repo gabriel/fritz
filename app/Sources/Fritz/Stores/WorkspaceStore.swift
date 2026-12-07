@@ -63,7 +63,7 @@ import Observation
             expandedProjectID = selection?.project.id
             try await loadProjects()
             try await loadThreads()
-            hasStandaloneChats = try await !repository.threads(in: ProjectRepository.standaloneID, includeArchived: false).rows.isEmpty
+            try await refreshStandaloneChats()
             await refreshAvailability()
             await show(selection)
             canSave = true
@@ -331,6 +331,7 @@ import Observation
                 else { self.selectedThread = try await self.repository.lookup(id)?.thread }
             }
             try await self.loadThreads()
+            try await self.refreshStandaloneChats()
         }
     }
 
@@ -379,6 +380,7 @@ import Observation
                 await self.show(nil)
             }
             try await self.loadThreads()
+            try await self.refreshStandaloneChats()
         }
     }
 
@@ -476,6 +478,11 @@ import Observation
         projectPageEnd = page.rows.last?.position
         hasMoreProjects = page.hasMore
         projects = page.rows
+    }
+
+    private func refreshStandaloneChats() async throws {
+        let page = try await repository.threads(in: ProjectRepository.standaloneID, includeArchived: false)
+        hasStandaloneChats = !page.rows.isEmpty
     }
 
     private func loadThreads(cursors: [Int64]? = nil) async throws {
