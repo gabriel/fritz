@@ -13,3 +13,7 @@ The attached screenshot shows the Inbox error “This chat is no longer availabl
 ### Visual verification follow-up
 
 > I found a visual issue in native verification and am fixing the package now. Keep monitoring package PR #1 and verify the new head after I push. I will tell you when it is pushed. Fritz is still being prepared.
+
+### CI snapshot diagnosis and repair follow-up
+
+> Diagnose the Mac mini failures from CI evidence, check whether the same snapshots failed on the exact base commit, and investigate the separate Libraries, app, and runtime job failure. Compare baseline, PR, and tracked images and review toolchain provenance. Refresh only the affected references if the differences are rendering-only, update the reference provenance in UI verification docs, commit and push the focused repair, and monitor the updated PR head. Do not merge the PR or change package tags.
