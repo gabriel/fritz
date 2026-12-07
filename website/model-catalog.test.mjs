@@ -42,6 +42,12 @@ test('browser catalog exposes prices, capabilities, metadata and conditional HTM
   assert.match(html, /<h2>Remote models<\/h2>/);
   assert.match(html, /qwen3-0.6b-q4_k_m/);
   assert.match(html, /laya-en/);
+  assert.ok(html.includes('data-model-id="ollama-tinyllama-latest-2af3b81862c6"'));
+  assert.ok(html.includes('data-model-id="pplx-decider-flash-v1.2-q8_0"'));
+  assert.ok(html.includes('data-model-id="ollama:qwen3.6"'));
+  assert.ok(html.includes('data-model-id="ollama:kev"'));
+  assert.ok(!html.includes('data-model-id="ollama:tinyllama"'));
+  assert.ok(!html.includes('data-model-id="ollama:pplx-decider-flash"'));
   assert.match(html, /gpt-6-luna/);
   assert.match(html, /jev-latest/);
   assert.match(html, /USD per million tokens/);

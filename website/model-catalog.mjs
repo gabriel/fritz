@@ -108,10 +108,13 @@ function table(title, headings, models) {
     <table><thead><tr>${columns}</tr></thead>${bodies}</table></div>`;
 }
 
+const linkedOllamaID = (model) => model.ollama_library_id
+  ?? (model.ollama_tag ? model.repository.split('/').at(-1) : undefined);
+
 function localRow(model) {
   const type = model.category === 'decision' ? 'Decision' : 'LLM';
   const score = model.benchmark_score;
-  const ollamaID = model.ollama_tag && model.repository.split('/').at(-1);
+  const ollamaID = linkedOllamaID(model);
   const capabilities = ollamaListings.get(ollamaID)?.capabilities ?? [];
   return modelRow({
     id: model.id, creator: model.family, type, capabilities,
@@ -122,7 +125,7 @@ function localRow(model) {
       cell(score?.points, (points) => `<a href="${escape(score.source_url)}" title="${escape(score.configuration)}">${points}</a>`),
       cell(model.limit?.context ?? model.limit?.input, number),
       cell(capabilities.join(', ') || null), releaseCell(model),
-      ollamaID ? cell('Ollama', () => ollamaLink(ollamaID)) : cell(null),
+      model.ollama_tag && ollamaID ? cell('Ollama', () => ollamaLink(ollamaID)) : cell(null),
     ].join(''),
   });
 }
@@ -206,8 +209,11 @@ function filters({ local = false, models }) {
 }
 
 function renderPage() {
-  const local = catalog.local_chat.models.concat(catalog.local_decision.models).map(localRow);
-  local.push(...catalog.ollama_local.models.map(ollamaRow));
+  const native = catalog.local_chat.models.concat(catalog.local_decision.models);
+  const nativeOllamaIDs = new Set(native.map(linkedOllamaID));
+  const local = native.map(localRow).concat(catalog.ollama_local.models
+    .filter(({ id }) => !nativeOllamaIDs.has(id))
+    .map(ollamaRow));
   const remote = Object.entries(catalog.model_info.providers).flatMap(([provider, { models }]) =>
     Object.entries(models).map(([id, model]) => remoteRow(provider, id, model)));
   for (const [id, reviewed] of Object.entries(catalog.reviewed_openai.models)) {

@@ -182,7 +182,10 @@ the following surfaces, include these behaviors:
   `≅` prefix when 8-bit is selected, and a weights-only estimate when cache data
   is unavailable. Check the reference context and cache modes in the estimate's help.
   Double-click an Ollama Library row to verify its description and capability
-  list are available in Model Details. Check that Install in Ollama appears for
+  list are available in Model Details. Search for TinyLlama and PPLX Decider Flash
+  and check that each appears through its Fritz row, with Ollama Details in
+  its context menu. Search for Qwen 3.6 and check that the Ollama 35B reference
+  remains alongside the Fritz 27B variant. Check that Install in Ollama appears for
   a missing variant, and that an installed variant shows its status on reopen.
   Verify that Local excludes Ollama Library listings, Fritz builds sourced from
   Ollama, and the Ollama Capability menu item. Switch to Ollama and verify that

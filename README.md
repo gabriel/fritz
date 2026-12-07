@@ -145,8 +145,9 @@ the access key in the iPhone provider.
 3. Use **File → New Local Model** or **File → New Remote Model**, the toolbar's
    CPU (local) and cloud (remote) buttons, or the **Models** menu to open the
    separate lists. Local Models shows Fritz-managed models and Ollama Library
-   listings in a single list, sorted by model name by default. Search by model
-   or family name. Choose **Ollama** for Library listings and builds downloaded
+   listings without a matching Fritz variant in a single list, sorted by model
+   name by default. Search by model or family name. Choose **Ollama** for
+   Library listings and builds downloaded
    from Ollama, or **Local** for other Fritz-managed models. Use the model type
    buttons to show LLMs, decision models, embeddings, speech models, or OCR
    models. Select an active filter button again to clear it.

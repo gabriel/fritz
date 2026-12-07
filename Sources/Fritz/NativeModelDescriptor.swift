@@ -111,15 +111,21 @@ public struct NativeModelDescriptor: Decodable, Identifiable, Equatable, Sendabl
     private let quantizedKVCacheRecommendedThroughGB: Int?
     private let repository: String?
     private let ollamaTag: String?
+    private let ollamaLibraryID: String?
     private let catalogReleaseDate: String?
 
     public var releaseDate: String? { catalogReleaseDate ?? ollamaListing?.releaseDate }
 
     public var isFromOllama: Bool { ollamaTag != nil }
 
-    public var ollamaListing: OllamaModelListing? {
+    private var linkedOllamaID: String? {
+        if let ollamaLibraryID { return ollamaLibraryID }
         guard isFromOllama, let id = repository?.split(separator: "/").last else { return nil }
-        return Self.ollamaListingsByID[String(id)]
+        return String(id)
+    }
+
+    public var ollamaListing: OllamaModelListing? {
+        linkedOllamaID.flatMap { Self.ollamaListingsByID[$0] }
     }
 
     public func recommendsQuantizedKVCache(on hardware: LocalModelHardware) -> Bool {
@@ -187,12 +193,14 @@ public struct NativeModelDescriptor: Decodable, Identifiable, Equatable, Sendabl
         quantizedKVCacheRecommendedThroughGB = nil
         repository = nil
         ollamaTag = nil
+        ollamaLibraryID = nil
         catalogReleaseDate = nil
     }
 
     private enum CodingKeys: String, CodingKey {
         case id, name, family, category, size, abliterated, engine, limit, repository
         case ollamaTag = "ollama_tag"
+        case ollamaLibraryID = "ollama_library_id"
         case catalogReleaseDate = "release_date"
         case benchmarkScore = "benchmark_score"
         case kvCacheEstimate = "kv_cache_estimate"
@@ -225,6 +233,10 @@ public struct NativeModelDescriptor: Decodable, Identifiable, Equatable, Sendabl
     public static let catalog = inventories.local_chat.models
     public static let decisionCatalog = inventories.local_decision.models
     public static let ollamaCatalog = inventories.ollama_local.models
+    public static let standaloneOllamaListings: [OllamaModelListing] = {
+        let nativeIDs = Set((catalog + decisionCatalog).compactMap(\.linkedOllamaID))
+        return ollamaCatalog.filter { !nativeIDs.contains($0.id) }
+    }()
     public static let ollamaCapabilities = Set(ollamaCatalog.flatMap(\.capabilities)).sorted()
     private static let ollamaListingsByID = Dictionary(uniqueKeysWithValues: ollamaCatalog.map { ($0.id, $0) })
 }

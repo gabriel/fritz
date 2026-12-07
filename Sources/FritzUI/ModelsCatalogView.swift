@@ -212,7 +212,7 @@ public struct ModelsCatalogView: View {
                 && matchesDownloadFilter($0) && (query.isEmpty
                     || $0.displayName.localizedStandardContains(query)
                     || $0.modelID.localizedStandardContains(query)
-                    || descriptors[$0.modelID]?.ollamaListing?.capabilitySummary.localizedStandardContains(query) == true
+                    || descriptors[$0.modelID]?.ollamaListing?.matchesCatalogSearch(query) == true
                     || (descriptors[$0.modelID]?.family ?? $0.displayProvider.displayName)
                         .localizedStandardContains(query))
         }
@@ -237,15 +237,10 @@ public struct ModelsCatalogView: View {
     private var ollamaRows: [LocalModelTableRow] {
         guard localSource != .fritz, downloadFilter == .all,
               !runnableOnly, !abliteratedOnly else { return [] }
-        return NativeModelDescriptor.ollamaCatalog.compactMap { listing in
+        return NativeModelDescriptor.standaloneOllamaListings.compactMap { listing in
             guard localKind == nil || listing.kind == localKind,
                   matchesOllamaCapability(listing),
-                  query.isEmpty || listing.id.localizedStandardContains(query)
-                    || listing.name.localizedStandardContains(query)
-                    || listing.family.localizedStandardContains(query)
-                    || listing.kind.rawValue.localizedStandardContains(query)
-                    || listing.description?.localizedStandardContains(query) == true
-                    || listing.capabilitySummary.localizedStandardContains(query) else { return nil }
+                  query.isEmpty || listing.matchesCatalogSearch(query) else { return nil }
             return .ollama(listing)
         }
     }
@@ -1004,6 +999,15 @@ private func compactRAM(_ gibibytes: Double) -> String {
 }
 
 private extension OllamaModelListing {
+    func matchesCatalogSearch(_ query: String) -> Bool {
+        id.localizedStandardContains(query)
+            || name.localizedStandardContains(query)
+            || family.localizedStandardContains(query)
+            || kind.rawValue.localizedStandardContains(query)
+            || description?.localizedStandardContains(query) == true
+            || capabilitySummary.localizedStandardContains(query)
+    }
+
     var libraryDownloadSize: String {
         guard let sizes = referenceVariant?.downloadSizes, let first = sizes.first else { return "—" }
         guard sizes.count > 1, let last = sizes.last else { return first }

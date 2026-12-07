@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "catalog_version": 19,
+  "catalog_version": 20,
   "generated_at": "2026-12-06T02:18:03+00:00",
   "minimum_rel_version": "0.1.11",
   "verification_contract": "A verified model completed REL's bounded text generation and synthetic tool-call round trip through the named provider adapter.",
@@ -27016,7 +27016,8 @@
           "standard_bytes": 693764096,
           "quantized_bytes": 446562304
         },
-        "quantization": "Q4_K_M"
+        "quantization": "Q4_K_M",
+        "ollama_library_id": "qwen3.8"
       },
       {
         "id": "qwen3.8-9b-distill-q4_k_m",
@@ -27185,7 +27186,8 @@
           "standard_bytes": 321126400,
           "quantized_bytes": 197525504
         },
-        "quantization": "Q4_K_M"
+        "quantization": "Q4_K_M",
+        "ollama_library_id": "qwen3.5"
       },
       {
         "id": "qwen3-0.6b-ollama-q4_k_m",
@@ -27671,7 +27673,8 @@
           "tokens": 8192,
           "standard_bytes": 1342177280,
           "quantized_bytes": 716308480
-        }
+        },
+        "ollama_library_id": "mistral-small3.2"
       },
       {
         "id": "ollama-ripple-preview-latest-a392aaeadf2a",
@@ -31373,7 +31376,8 @@
         },
         "release_date": "2026-09-18",
         "release_date_source_url": "https://huggingface.co/convaiinnovations/laya/commit/00c37c405e3c3ad73ee070227614c89cda06b99e",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "ollama_library_id": "laya"
       },
       {
         "id": "kev-4b",
@@ -31543,7 +31547,8 @@
           "standard_bytes": 186908672
         },
         "release_date": "2026-10-19",
-        "release_date_source_url": "https://www.perplexity.ai/en-GB/changelog/ultrafast-computer-models-decisions-api-and-connector-controls"
+        "release_date_source_url": "https://www.perplexity.ai/en-GB/changelog/ultrafast-computer-models-decisions-api-and-connector-controls",
+        "ollama_library_id": "pplx-decider-flash"
       }
     ]
   },
