@@ -2,6 +2,7 @@ import Fritz
 import FritzUI
 import Foundation
 import Observation
+import ToastUI
 
 @MainActor @Observable final class WorkspaceStore {
     private(set) var projects: [FritzProject] = []
@@ -18,7 +19,16 @@ import Observation
     private(set) var hasMoreThreads = false
     private(set) var projectCursors: [Int64] = [0]
     private(set) var threadCursors: [Int64] = [0]
-    var error: String?
+    // Shared workspace operations can originate in a different window, such as Settings.
+    @TaskLocal static var errorToastTarget: ToastCenter?
+    let errorToasts = ToastCenter()
+    var error: String? {
+        didSet {
+            if let error {
+                (Self.errorToastTarget ?? errorToasts).show(error, severity: .error)
+            }
+        }
+    }
 
     let inbox: InboxStore
     private(set) var showsInbox = false

@@ -252,7 +252,8 @@ message to capture it with a link back to the source.
 
 Fritz adds explicit questions and proposals to create reminders, open mail
 drafts, and send messages. Review the details and respond in Inbox or Chat.
-**Open in Chat** returns to the source conversation. The sidebar count tracks
+**Open in Chat** returns to the source conversation. If that chat is unavailable,
+Fritz shows a dismissible toast in the main window. The sidebar count tracks
 requests that need your attention, including those you haven’t opened yet.
 Resolved requests appear in **History**. Snoozed requests return at the selected
 time. If a turn ended before you could respond, **Review again in Chat**

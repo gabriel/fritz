@@ -58,6 +58,7 @@
 		A4495E10E8C26A97A6F532F2 /* InboxStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 468243CF16DD8065A9027577 /* InboxStore.swift */; };
 		A4D6B2FD2B5C2FF3BE409AEF /* IntegrationSettingsViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF105703E3167511E632E8D4 /* IntegrationSettingsViews.swift */; };
 		A8BDF4E8FA544859D0934804 /* Textual in Frameworks */ = {isa = PBXBuildFile; productRef = F8FC8A9558DA38A6831276EC /* Textual */; };
+		ADA324D42A95BD9DE5734FEB /* ToastUI in Frameworks */ = {isa = PBXBuildFile; productRef = C590B302447652898A88764A /* ToastUI */; };
 		BCAAD1194A2B092EF0D33F7A /* BrowserWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B14486279C5BFB5215EA2CF /* BrowserWindow.swift */; };
 		C6844D12C15024684446D17B /* ProvidersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF39ADA66DA5656596D52643 /* ProvidersView.swift */; };
 		CDD5ED6B822EA484C1C8DF65 /* FritzListSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B3713CACF28037690000DB8 /* FritzListSurface.swift */; };
@@ -181,6 +182,7 @@
 				8DDFD3E78BC0C05278E5EBC0 /* Inferno in Frameworks */,
 				9863D8EAF30616BDE1E49DB7 /* OpenUI in Frameworks */,
 				06B2825B81BBF840C5206E2C /* SettingsUI in Frameworks */,
+				ADA324D42A95BD9DE5734FEB /* ToastUI in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -422,6 +424,7 @@
 				B3FD16680C7450D449DF981B /* Inferno */,
 				63CD1B9A616721971985550F /* OpenUI */,
 				7B90B2F22E1258A3A6FBAE1C /* SettingsUI */,
+				C590B302447652898A88764A /* ToastUI */,
 			);
 			productName = FritzApp;
 			productReference = D074B702DF3BED67BF3C8EB4 /* Fritz.app */;
@@ -479,6 +482,7 @@
 				95774701E0DAEBF5DE3569E8 /* XCRemoteSwiftPackageReference "Inferno" */,
 				BE3633D5EBDD709DD8D9176A /* XCRemoteSwiftPackageReference "swift-openui" */,
 				60473107D7B104B18104C286 /* XCRemoteSwiftPackageReference "swift-settings-ui" */,
+				E3F36F781E6D2E1DE0ACD333 /* XCRemoteSwiftPackageReference "swift-toast" */,
 				7B1FC3347CE9B6665A97E18D /* XCRemoteSwiftPackageReference "textual" */,
 				4873AF2189688B5BD73634CB /* XCLocalSwiftPackageReference ".." */,
 			);
@@ -972,6 +976,14 @@
 				version = 0.1.0;
 			};
 		};
+		E3F36F781E6D2E1DE0ACD333 /* XCRemoteSwiftPackageReference "swift-toast" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/gabriel/swift-toast.git";
+			requirement = {
+				kind = exactVersion;
+				version = 0.1.1;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -1002,6 +1014,11 @@
 		B6EFA99501077DBF8872E6C4 /* Fritz */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = Fritz;
+		};
+		C590B302447652898A88764A /* ToastUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = E3F36F781E6D2E1DE0ACD333 /* XCRemoteSwiftPackageReference "swift-toast" */;
+			productName = ToastUI;
 		};
 		C7548171F5DA5137E90765D8 /* FritzState */ = {
 			isa = XCSwiftPackageProductDependency;

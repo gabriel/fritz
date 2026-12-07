@@ -3,6 +3,7 @@ import Fritz
 import FritzUI
 import SettingsUI
 import SwiftUI
+import ToastUI
 
 private let settingsRowFontSize: CGFloat = 14
 private let settingsRowFont = Font.system(size: settingsRowFontSize)
@@ -65,6 +66,7 @@ struct FritzSettingsView: View {
     @Bindable var state: FritzState
     @ObservedObject var updater: AppUpdater
     @Environment(\.colorScheme) private var colorScheme
+    @State private var errorToasts = ToastCenter()
 
     var body: some View {
         SettingsSplitView(
@@ -98,6 +100,7 @@ struct FritzSettingsView: View {
         }
         .fritzWindowBackground(resizable: true)
         .frame(minWidth: 800, minHeight: 500)
+        .toastHost(errorToasts)
     }
 
     private var detailBackground: Color {
@@ -150,7 +153,7 @@ struct FritzSettingsView: View {
         case .service:
             FritzServiceSettingsView(agent: state.agent, localModels: state.localModels)
         case .archivedChats:
-            FritzArchivedChatsView(workspace: state.workspace)
+            FritzArchivedChatsView(workspace: state.workspace, errorToasts: errorToasts)
         }
     }
 
@@ -795,6 +798,7 @@ private struct FritzServiceSettingsView: View {
 
 private struct FritzArchivedChatsView: View {
     let workspace: WorkspaceStore
+    let errorToasts: ToastCenter
     @Environment(\.openWindow) private var openWindow
     @State private var chats: [ArchivedChat] = []
     @State private var hasMore = false
@@ -814,7 +818,7 @@ private struct FritzArchivedChatsView: View {
                         ForEach(chats) { chat in
                             HStack {
                                 Button {
-                                    Task {
+                                    performWorkspaceAction {
                                         await workspace.select(chat.id)
                                         if workspace.selectedThreadID == chat.id { openWindow(id: "main") }
                                     }
@@ -826,7 +830,9 @@ private struct FritzArchivedChatsView: View {
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                 }
                                 .buttonStyle(.plain)
-                                Button("Restore") { Task { await workspace.setArchived(chat.id, false) } }
+                                Button("Restore") {
+                                    performWorkspaceAction { await workspace.setArchived(chat.id, false) }
+                                }
                             }
                             .contextMenu {
                                 Button("Rename Thread", systemImage: "pencil") {
@@ -848,22 +854,30 @@ private struct FritzArchivedChatsView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .safeAreaInset(edge: .bottom) {
-            if let error = loadError ?? workspace.error {
+            if let error = loadError {
                 Text(error).foregroundStyle(.orange).textSelection(.enabled).padding()
             }
         }
         .task(id: workspace.archiveRevision) { await load() }
         .sheet(item: $renaming) { item in
-            RenameItemSheet(item: item) { name in Task { await workspace.renameThread(item.id, to: name) } }
+            RenameItemSheet(item: item) { name in
+                performWorkspaceAction { await workspace.renameThread(item.id, to: name) }
+            }
         }
         .alert("Delete Thread?", isPresented: Binding(
             get: { deleting != nil }, set: { if !$0 { deleting = nil } }
         ), presenting: deleting) { chat in
-            Button("Delete Thread", role: .destructive) { Task { await workspace.deleteThread(chat.id) } }
+            Button("Delete Thread", role: .destructive) {
+                performWorkspaceAction { await workspace.deleteThread(chat.id) }
+            }
             Button("Cancel", role: .cancel) {}
         } message: { chat in
             Text("“\(chat.title)” and its messages will be permanently deleted.")
         }
+    }
+
+    private func performWorkspaceAction(_ action: @escaping @MainActor () async -> Void) {
+        Task { await WorkspaceStore.$errorToastTarget.withValue(errorToasts, operation: action) }
     }
 
     private func load(before cursor: ArchivedChat? = nil) async {

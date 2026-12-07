@@ -8,6 +8,7 @@ let package = Package(
     dependencies: [
         .package(name: "Fritz", path: ".."),
         .package(url: "https://github.com/gabriel/swift-settings-ui.git", exact: "0.1.6"),
+        .package(url: "https://github.com/gabriel/swift-toast.git", exact: "0.1.1"),
         .package(url: "https://github.com/rel-me/swift-openui.git", exact: "0.1.0"),
         .package(url: "https://github.com/pointfreeco/swift-snapshot-testing", exact: "1.19.7"),
         .package(url: "https://github.com/gonzalezreal/textual", exact: "0.5.0"),
@@ -21,6 +22,7 @@ let package = Package(
             .product(name: "FritzUI", package: "Fritz"),
             .product(name: "FritzUpdates", package: "Fritz"),
             .product(name: "SettingsUI", package: "swift-settings-ui"),
+            .product(name: "ToastUI", package: "swift-toast"),
             .product(name: "Textual", package: "textual"),
             .product(name: "OpenUI", package: "swift-openui"),
             .product(name: "Inferno", package: "Inferno"),
