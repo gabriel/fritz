@@ -3,6 +3,7 @@ import FritzUI
 import FritzUpdates
 import Fritz
 import SwiftUI
+import UserNotifications
 
 @MainActor @Observable final class FritzState {
     static let shared = FritzState()
@@ -14,6 +15,7 @@ import SwiftUI
     let settings: AppSettings
     let calendar: CalendarAccess
     let browserTabs: BrowserTabs
+    @ObservationIgnored lazy var inboxConditions = InboxConditionRunner(state: self)
     let integrations: DesktopIntegrations
     var settingsTab: FritzSettingsTab {
         FritzSettingsTab(rawValue: settings.selectedTab) ?? .general
@@ -63,8 +65,18 @@ import SwiftUI
 
 }
 
-@MainActor final class FritzAppDelegate: NSObject, NSApplicationDelegate {
+@MainActor final class FritzAppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        [.banner, .sound]
+    }
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
+        await MainActor.run { FritzState.shared.workspace.showInbox() }
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
+        UNUserNotificationCenter.current().delegate = self
         let state = FritzState.shared
         let agent = state.agent
         agent.start()
@@ -128,6 +140,7 @@ import SwiftUI
         case .shuttingDown: return .terminateCancel
         case .idle: termination = .shuttingDown
         }
+        FritzState.shared.inboxConditions.shutdown()
         FritzState.shared.integrations.stop()
         NotificationCenter.default.post(name: .closeFritzBrowser, object: nil)
         FritzState.shared.browserTabs.shutDown()
@@ -230,6 +243,7 @@ struct FritzApp: App {
                     state.agent.start()
                     state.localModels.startService()
                     await state.providers.refresh()
+                    state.inboxConditions.start()
                     await state.localModels.refresh()
                 }
         }

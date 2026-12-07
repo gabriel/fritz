@@ -1,6 +1,7 @@
 import Fritz
 import FritzUI
 import SwiftUI
+import UserNotifications
 
 struct InboxView: View {
     let state: FritzState
@@ -34,9 +35,9 @@ struct InboxView: View {
         workspace.inbox.requests.filter { request in
             let project = availableProject(request)
             let includesStatus = switch tab {
-            case .open: request.needsAttention || request.status == .acting
+            case .open: request.needsAttention || request.status == .acting || request.status == .monitoring
             case .snoozed: request.isSnoozed
-            case .history: !request.status.needsAttention && request.status != .acting
+            case .history: !request.status.needsAttention && request.status != .acting && request.status != .monitoring
             }
             guard includesStatus else { return false }
             switch filter {
@@ -210,6 +211,14 @@ struct InboxView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(maxHeight: 100)
+            if let condition = request.condition {
+                Text("\(condition.tab.url.absoluteString) · Every \(condition.minutes) min")
+                    .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                if request.status == .monitoring {
+                    Text("Next check \(condition.nextCheck, format: .relative(presentation: .named))")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
             if let outcome = request.outcome {
                 Text(outcome).foregroundStyle(.secondary).textSelection(.enabled)
             }
@@ -226,6 +235,17 @@ struct InboxView: View {
                 }
             }
             Spacer()
+            if request.status == .monitoring || request.status == .paused {
+                Button("Stop Checking") { state.inboxConditions.stop(request.id) }
+            }
+            if request.status == .paused {
+                Button("Resume Checking") {
+                    if workspace.inbox.update(request.id, status: .monitoring) { state.inboxConditions.start() }
+                }
+            }
+            if request.status == .matched {
+                Button("Mark as Read") { workspace.inbox.update(request.id, status: .finished, outcome: request.outcome) }
+            }
             if request.isSnoozed {
                 Button("Unsnooze") { workspace.inbox.snooze(request.id, until: nil) }
             } else if request.status == .captured || request.status == .interrupted {
@@ -290,6 +310,8 @@ private struct InboxCaptureSheet: View {
     @State private var text = ""
     @State private var projectID: UUID?
     @State private var saveForLater = false
+    @State private var reference: ChatMentionItem?
+    @State private var minutes = 5
     @State private var isSubmitting = false
     @State private var modelError: String?
 
@@ -324,6 +346,12 @@ private struct InboxCaptureSheet: View {
                     Text(project.name).tag(Optional(project.id))
                 }
             }
+            Picker("Check a tab", selection: $reference) {
+                Text("None").tag(nil as ChatMentionItem?)
+                ForEach(state.browserTabs.mentionItems) { item in
+                    Text("\(item.name) — \(item.detail)").tag(Optional(item))
+                }
+            }
             modelPicker
             if state.inboxModels.isEmpty {
                 if state.providers.isLoading {
@@ -332,7 +360,15 @@ private struct InboxCaptureSheet: View {
                     Text("Set up a chat model to accept requests.").foregroundStyle(.secondary)
                 }
             }
-            Toggle("Save for Later", isOn: $saveForLater).toggleStyle(.checkbox)
+            if reference != nil {
+                Picker("Check every", selection: $minutes) {
+                    ForEach([1, 5, 15, 60], id: \.self) { Text("\($0) min").tag($0) }
+                }
+                Text("Fritz reads the live tab with the selected model and notifies you once the condition is met.")
+                    .font(.caption).foregroundStyle(.secondary)
+            } else {
+                Toggle("Save for Later", isOn: $saveForLater).toggleStyle(.checkbox)
+            }
             if let error = modelError ?? state.workspace.inbox.error {
                 Text(error).foregroundStyle(.red)
             }
@@ -341,7 +377,7 @@ private struct InboxCaptureSheet: View {
                 Button("Cancel") { dismiss() }
                     .buttonStyle(FritzButtonStyle(.floating))
                     .keyboardShortcut(.cancelAction)
-                Button(saveForLater ? "Save Request" : "Start Request", action: submit)
+                Button(reference != nil ? "Start Checking" : saveForLater ? "Save Request" : "Start Request", action: submit)
                     .buttonStyle(FritzButtonStyle(.floatingPrimary))
                     .keyboardShortcut(.defaultAction)
                     .disabled(request.isEmpty || state.inboxDefaultModel == nil || !state.agent.isRunning
@@ -357,6 +393,30 @@ private struct InboxCaptureSheet: View {
 
     private func submit() {
         guard !isSubmitting, let model = state.inboxDefaultModel else { return }
+        if let reference {
+            isSubmitting = true
+            Task {
+                defer { isSubmitting = false }
+                // Finish the system permission sheet before the first check can match.
+                do { _ = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) }
+                catch { state.workspace.inbox.error = error.localizedDescription }
+                guard state.browserTabs.mentionItems.contains(reference), let url = URL(string: reference.detail) else {
+                    modelError = "The referenced tab changed. Choose the tab again."
+                    return
+                }
+                let condition = InboxCondition(tab: .init(id: reference.id.value, title: reference.name, url: url),
+                                               modelID: model.id, minutes: minutes)
+                state.browserTabs.saveSession()
+                guard state.browserTabs.sessionError == nil else {
+                    modelError = state.browserTabs.sessionError
+                    return
+                }
+                guard state.workspace.inbox.monitor(request, projectID: projectID, condition: condition) else { return }
+                state.inboxConditions.start()
+                dismiss()
+            }
+            return
+        }
         isSubmitting = true
         let text = request
         let project = projectID

@@ -19,6 +19,7 @@ struct BrowserSession: Codable, Equatable {
     struct Tab: Codable, Equatable {
         var url: URL?
         var title = ""
+        var referenceID: UUID?
     }
 
     var tabs: [Tab]
@@ -28,13 +29,14 @@ struct BrowserSession: Codable, Equatable {
 @MainActor @Observable
 final class BrowserTab: Identifiable {
     let id: TabID
-    let referenceID = UUID()
+    let referenceID: UUID
     private let restored: BrowserSession.Tab
     private(set) var page: BrowserPage?
     var address: String
 
     init(id: TabID, restoring entry: BrowserSession.Tab) {
         self.id = id
+        referenceID = entry.referenceID ?? UUID()
         if let url = entry.url, isBrowserURL(url), url.user == nil, url.password == nil {
             restored = entry
         } else {
@@ -47,7 +49,7 @@ final class BrowserTab: Identifiable {
         guard let url = page?.state.url else { return restored }
         guard isBrowserURL(url), url.user == nil, url.password == nil else { return .init() }
         let title = page?.state.title ?? ""
-        return .init(url: url, title: title.isEmpty && url == restored.url ? restored.title : title)
+        return .init(url: url, title: title.isEmpty && url == restored.url ? restored.title : title, referenceID: referenceID)
     }
 
     func activate() {
@@ -230,7 +232,10 @@ final class BrowserPage {
         }
     }
 
-    func load(_ url: URL) { browser.load(url) }
+    func load(_ url: URL) {
+        state.isLoading = true
+        browser.load(url)
+    }
     func goBack() { browser.goBack() }
     func goForward() { browser.goForward() }
     func reload() {
@@ -250,6 +255,34 @@ final class BrowserPage: NSObject, WKNavigationDelegate, WKUIDelegate {
     private(set) var state = BrowserPageState()
     @ObservationIgnored private var observations: [NSKeyValueObservation] = []
     @ObservationIgnored private var currentNavigation: WKNavigation?
+
+    @ObservationIgnored private var conditionWindow: NSWindow?
+
+    func beginConditionMonitoring() {
+        if conditionWindow == nil {
+            let rect = webView.frame.isEmpty ? NSRect(x: 0, y: 0, width: 800, height: 600) : webView.frame
+            conditionWindow = NSWindow(contentRect: rect, styleMask: .borderless, backing: .buffered, defer: false)
+        }
+        if webView.superview == nil, let host = conditionWindow?.contentView { display(in: host) }
+    }
+
+    func endConditionMonitoring() {
+        guard let window = conditionWindow else { return }
+        if webView.window === window { webView.removeFromSuperview() }
+        conditionWindow = nil
+    }
+
+    fileprivate func display(in surface: NSView) {
+        webView.frame = surface.bounds
+        webView.autoresizingMask = [.width, .height]
+        surface.addSubview(webView)
+    }
+
+    fileprivate func detach(from surface: NSView) {
+        guard webView.superview === surface else { return }
+        webView.removeFromSuperview()
+        if let host = conditionWindow?.contentView { display(in: host) }
+    }
 
     override init() {
         super.init()
@@ -277,6 +310,7 @@ final class BrowserPage: NSObject, WKNavigationDelegate, WKUIDelegate {
 
     func load(_ url: URL) {
         state.url = url
+        state.isLoading = true
         begin(webView.load(URLRequest(url: url)))
     }
 
@@ -293,6 +327,7 @@ final class BrowserPage: NSObject, WKNavigationDelegate, WKUIDelegate {
     }
     func stop() { webView.stopLoading() }
     func close() {
+        endConditionMonitoring()
         observations.removeAll()
         webView.navigationDelegate = nil
         webView.uiDelegate = nil
@@ -364,6 +399,26 @@ final class BrowserPage: NSObject, WKNavigationDelegate, WKUIDelegate {
             begin(webView.load(action.request))
         }
         return nil
+    }
+}
+
+/// SwiftUI can keep the hidden inspector's representable in a detached view
+/// hierarchy. Only a window-backed surface should take the live web view.
+@MainActor
+final class WebKitTabSurface: NSView {
+    private let page: BrowserPage
+
+    init(page: BrowserPage) {
+        self.page = page
+        super.init(frame: .zero)
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window == nil { page.detach(from: self) }
+        else { page.display(in: self) }
     }
 }
 #endif

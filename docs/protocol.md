@@ -284,6 +284,12 @@ page scripts. WebKit reads require macOS Accessibility permission for Fritz.
 A denied read returns an actionable error and no page data. Element IDs for
 interaction still come from `inspect_page`.
 
+Inbox condition checks pass one tab with `nativeObservation: true` and
+`observationOnly: true`. The harness admits only `read_page` for that ID. A
+check uses the selected model in a fresh turn with the condition and its last
+observation. The app accepts a bounded `{matched, observation}` result after a
+successful tab read. It persists the match before posting a local notification.
+
 `tools.list` returns `{project,browser,decision}`, with each group containing
 `{name,description}` records derived from the harness tool definitions.
 
