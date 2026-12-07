@@ -30,9 +30,10 @@ else
 fi
 # Fritz's download service only publishes full DMGs.
 args=(-o "$temporary_appcast" --versions "$build" --maximum-deltas 0
-      --account "$FRITZ_SPARKLE_KEY_ACCOUNT" --download-url-prefix "${prefix%/}/" --link "$homepage")
+      --download-url-prefix "${prefix%/}/" --link "$homepage")
 if [[ "$channel" != release ]]; then args+=(--channel "$channel"); fi
-"$tool" "${args[@]}" dist/updates
+fritz_open_release_keychain
+fritz_sparkle "$tool" "${args[@]}" dist/updates
 python3 - "$channel" "$temporary_appcast" "$version" "$build" "$prefix" "$archive" <<'PY'
 import sys
 import os

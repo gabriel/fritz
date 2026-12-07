@@ -1,6 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+export FRITZ_DISTRIBUTION=1
 source scripts/release-config.sh
 case "${1:-webkit}" in
   webkit)
@@ -70,7 +71,9 @@ dmgbuild.build_dmg(sys.argv[1], sys.argv[2], settings_file='scripts/dmg-settings
                    defines={'app': sys.argv[3]}, detach_retries=3)
 PYBUILD
 hdiutil verify "$work/installer.dmg" >/dev/null
-codesign --force --sign "$identity" --timestamp "$work/installer.dmg"
+fritz_open_release_keychain
+codesign --force --sign "$identity" --timestamp \
+  ${fritz_release_keychain_options[@]+"${fritz_release_keychain_options[@]}"} "$work/installer.dmg"
 codesign --verify --strict "$work/installer.dmg"
 cp "$source_record" "${archive%.dmg}.source.json"
 mv "$work/installer.dmg" "$archive"

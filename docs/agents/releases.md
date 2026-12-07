@@ -27,6 +27,68 @@ configured public key before rerunning `make beta` or `make staging`. Do not
 generate a replacement key for the published feed; existing installations trust
 the configured public key.
 
+## Unattended releases on macOS
+
+Use a dedicated release keychain when publishing from a scheduled job, SSH,
+or another session that must work while the login keychain is locked.
+Provision it once under the macOS account that will run the release. Run the
+following commands from a Fritz checkout:
+
+```sh
+release_credentials="$HOME/Library/Application Support/Fritz Release"
+swift -suppress-warnings scripts/release-keychain.swift init "$release_credentials"
+```
+
+The directory is owner-only. It contains the release keychain and a generated
+unlock credential that the release process reads directly from disk. Protect
+the directory as signing material. Anyone with access to those files and the
+release account can use the keys. For isolation from your desktop account,
+provision the directory under a dedicated macOS account.
+
+Populate `signing.keychain-db` with these existing Fritz credentials:
+
+1. Import the existing Developer ID Application identity, including its private
+   key. In Keychain Access, open the new keychain via **File → Add Keychain**,
+   then import the existing identity from its password-protected PKCS#12 backup
+   into that keychain. If the only copy is in the login keychain, the current key
+   owner can export the single Fritz identity once from **My Certificates**.
+   During the first credentials check, authorize `codesign` to use that
+   private key with **Always Allow** if macOS prompts. Set up the certificate
+   chain for this identity on the release Mac as usual.
+2. Import the existing Sparkle export from a secure backup. If the current key
+   owner needs to create that backup, use the pinned `generate_keys` tool
+   with `--account fritz -x` from the account that last signed the Fritz feed,
+   writing to an owner-only temporary location. Feed the export directly to the
+   import command below and remove the temporary export after import.
+3. Use `xcrun notarytool store-credentials` to store the configured profile
+   (default `REL`) in the dedicated keychain. Authenticate to the same Apple
+   Developer team used for the release. This profile is separate from the
+   Developer ID private key.
+
+```sh
+swift -suppress-warnings scripts/release-keychain.swift import-sparkle \
+  "$release_credentials" fritz < /secure/path/to/existing-sparkle-export
+xcrun notarytool store-credentials REL --keychain "$release_credentials/signing.keychain-db"
+FRITZ_RELEASE_CREDENTIALS_DIR="$release_credentials" make check-release-credentials
+```
+
+The check queries Apple's notarization service, verifies a test signature
+against the Sparkle public key already shipped with Fritz, and code-signs a
+temporary executable with the Developer ID identity. It exits before building
+or publishing a release. After it passes, enable the default directory for
+`make beta` and other release targets:
+
+```sh
+touch "$release_credentials/enabled"
+```
+
+For a different absolute directory, set `FRITZ_RELEASE_CREDENTIALS_DIR` in the
+release process instead. The release scripts open only the dedicated keychain
+for signing and notarization. GitHub CLI and Wrangler still need publication
+access under the account or environment that runs the release.
+
+## Publication service setup
+
 Set up Cloudflare access with `cd website && npx wrangler login` in an
 interactive terminal, or supply `CLOUDFLARE_API_TOKEN` and
 `CLOUDFLARE_ACCOUNT_ID` for Wrangler. Create the dedicated bucket once:

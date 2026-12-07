@@ -1,4 +1,4 @@
-.PHONY: setup ios-build ios-test ios-archive ios-upload build release-build run dev-open test test-runtime test-swift ci-prepare ci-prepare-runtime ci-prepare-swift check check-ui-snapshots install-cli update-archive chromium-archive appcast beta staging publish-beta publish-staging publish-release promote
+.PHONY: setup ios-build ios-test ios-archive ios-upload build release-build run dev-open test test-runtime test-swift ci-prepare ci-prepare-runtime ci-prepare-swift check check-ui-snapshots install-cli update-archive chromium-archive appcast beta staging check-release-credentials publish-beta publish-staging publish-release promote
 .DEFAULT_GOAL := build
 
 setup:
@@ -10,7 +10,7 @@ ios-build ios-test ios-archive ios-upload build release-build run dev-open test 
 	+@mise exec -- python3 scripts/build-cache.py $(MAKE) --no-print-directory $@
 
 # Setup can install the tools needed to enter the build cache wrapper.
-beta staging promote:
+beta staging promote check-release-credentials:
 	+@if ! missing_tools="$$(mise ls --local --missing --no-header 2>/dev/null)" || [ -n "$$missing_tools" ]; then \
 		$(MAKE) --no-print-directory setup; \
 	fi
@@ -98,7 +98,7 @@ chromium-archive:
 appcast:
 	@./scripts/prepare-update.sh "$(CHANNEL)"
 
-beta staging:
+beta staging check-release-credentials:
 	@./scripts/prerelease.sh "$@"
 
 publish-beta publish-staging publish-release:

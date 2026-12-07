@@ -86,10 +86,10 @@ class PrereleaseVersionTests(unittest.TestCase):
         self.updates.mkdir(parents=True)
         self.bin = self.root / "bin"
         self.bin.mkdir()
-        self.environment = dict(os.environ, PATH=f"{self.bin}:{os.environ['PATH']}",
+        self.environment = dict(os.environ, HOME=str(self.root), PATH=f"{self.bin}:{os.environ['PATH']}",
                                 FRITZ_BUILD_ROOT=str(self.root / "cache"))
         for key in ("FRITZ_VERSION", "FRITZ_BUILD_NUMBER", "FRITZ_DISTRIBUTION",
-                    "FRITZ_BUILD_CACHE_ACTIVE"):
+                    "FRITZ_BUILD_CACHE_ACTIVE", "FRITZ_RELEASE_CREDENTIALS_DIR"):
             self.environment.pop(key, None)
         derived = subprocess.check_output(
             [sys.executable, str(scripts / "build-cache.py"), "--derived-data"],
@@ -211,6 +211,12 @@ with Path('setup-receipts').open('a') as receipts:
                 self.assertIn("fritz", result.stderr)
                 self.assertFalse((self.root / "built.json").exists())
                 self.assertFalse((self.root / "published").exists())
+
+    def test_credential_check_does_not_fetch_feed_build_or_publish(self):
+        result = self.run_release("check-release-credentials", CURL_FAILURE="1")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((self.root / "built.json").exists())
+        self.assertFalse((self.root / "published").exists())
 
     def test_next_version_across_local_and_published_channels(self):
         # A stale source version and mismatched appcast previously stopped staging.
@@ -347,12 +353,12 @@ class PublicationTests(unittest.TestCase):
             (website / "node_modules/.package-lock.json").write_text('{}')
             bin_dir = root / "bin"
             bin_dir.mkdir()
-            environment = dict(os.environ, PATH=f"{bin_dir}:{os.environ['PATH']}",
+            environment = dict(os.environ, HOME=str(root), PATH=f"{bin_dir}:{os.environ['PATH']}",
                                FRITZ_BUILD_ROOT=str(root / "cache"),
                                FRITZ_RELEASE_BASE_URL="https://fritz.rel.me",
                                FRITZ_UPDATE_DOWNLOAD_URL_PREFIX="https://fritz.rel.me/updates",
                                FRITZ_SPARKLE_FEED_URL="https://fritz.rel.me/appcast.xml")
-            for name in ("FRITZ_VERSION", "FRITZ_BUILD_NUMBER"):
+            for name in ("FRITZ_VERSION", "FRITZ_BUILD_NUMBER", "FRITZ_RELEASE_CREDENTIALS_DIR"):
                 environment.pop(name, None)
             derived = subprocess.check_output(
                 [sys.executable, str(scripts / "build-cache.py"), "--derived-data"],
