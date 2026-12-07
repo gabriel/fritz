@@ -12,6 +12,248 @@ import FritzUpdates
         return url
     }
 
+    func testInboxStartsFolderlessDraftOnceAndRestoresUnfinishedRequests() async throws {
+        let root = try directory()
+        let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
+        await workspace.restore()
+        XCTAssertTrue(workspace.inbox.capture("Compare train options", projectID: nil))
+        let capture = try XCTUnwrap(workspace.inbox.requests.first)
+
+        await workspace.startInboxChat(capture, projectID: nil)
+        let chat = try XCTUnwrap(workspace.selectedChat)
+        XCTAssertEqual(chat.draft, "Compare train options")
+        XCTAssertNil(chat.projectPath)
+        XCTAssertTrue(workspace.sidebarProjects.isEmpty)
+        chat.draft = "Compare Saturday trains"
+        let saved = await chat.savePreferences()
+        XCTAssertTrue(saved)
+
+        let proposal = IntegrationApproval(title: "Create Reminder?", destination: "Test", content: "Send lease",
+                                           action: "Create Reminder")
+        XCTAssertTrue(workspace.inbox.propose(proposal, projectID: nil, threadID: chat.threadID, entryID: UUID()))
+        let reopened = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
+        await reopened.restore()
+        XCTAssertEqual(reopened.inbox.attentionCount, 1)
+        XCTAssertEqual(reopened.inbox.requests.first { $0.id == proposal.id }?.status, .interrupted)
+        XCTAssertEqual(reopened.inbox.requests.first { $0.id == capture.id }?.startedThreadID, chat.threadID)
+        await reopened.startInboxChat(capture, projectID: nil)
+        XCTAssertEqual(reopened.selectedChat?.draft, "Compare Saturday trains")
+        let chats = try await reopened.repository.threads(in: ProjectRepository.standaloneID, includeArchived: false)
+        XCTAssertEqual(chats.rows.map(\.id), [chat.threadID])
+    }
+
+    func testInboxConditionPersistsEvidenceAndResolvesOnlyOnce() throws {
+        let root = try directory()
+        let inbox = WorkspaceStore(agent: AgentClient(), dataDirectory: root).inbox
+        let url = try XCTUnwrap(URL(string: "https://reader.example/"))
+        let condition = InboxCondition(tab: .init(id: UUID().uuidString, title: "Delivery", url: url),
+                                       modelID: "fixture", minutes: 5)
+        XCTAssertTrue(inbox.monitor("Tell me when pickup is available", projectID: nil, condition: condition))
+        let first = try XCTUnwrap(inbox.beginDueCheck())
+        XCTAssertNil(inbox.beginDueCheck())
+        XCTAssertTrue(inbox.recordCheck(first, verdict: .init(matched: false, observation: "Mail only")))
+        XCTAssertNil(inbox.beginDueCheck())
+        let restored = WorkspaceStore(agent: AgentClient(), dataDirectory: root).inbox
+        let waiting = try XCTUnwrap(restored.requests.first)
+        XCTAssertEqual(waiting.condition?.tab.id, condition.tab.id)
+        XCTAssertEqual(waiting.condition?.observation, "Mail only")
+        XCTAssertEqual(waiting.status, .monitoring)
+        let match = InboxVerdict(matched: true, observation: "Pickup ready")
+        XCTAssertTrue(restored.recordCheck(waiting, verdict: match))
+        XCTAssertFalse(restored.recordCheck(waiting, verdict: match))
+        XCTAssertEqual(restored.attentionCount, 1)
+        XCTAssertEqual(restored.requests.first?.outcome, "Pickup ready")
+        XCTAssertNil(restored.beginDueCheck())
+    }
+
+    func testInboxConditionRejectsMatchWithoutRead() async throws {
+        let script = #"""
+        import json, sys
+        for line in sys.stdin:
+            req = json.loads(line)
+            if req["method"] == "chat":
+                for event in [{"type":"delta","text":json.dumps({"matched":True,"observation":"Guess"})},{"type":"result","result":{}}]:
+                    print(json.dumps(dict(event, id=req["id"])), flush=True)
+        """#
+        let agent = AgentClient(executableURL: URL(fileURLWithPath: "/usr/bin/python3"), arguments: ["-u", "-c", script])
+        agent.start()
+        defer { agent.stop() }
+        let store = WorkspaceStore(agent: agent, dataDirectory: try directory()).inbox
+        let tab = BrowserToolScope.Tab(id: "fixture", title: "Shipment", url: URL(string: "https://reader.example/")!)
+        let condition = InboxCondition(tab: tab, modelID: "fixture", minutes: 1)
+        XCTAssertTrue(store.monitor("Tell me when the shipment arrives", projectID: nil, condition: condition))
+        let request = try XCTUnwrap(store.beginDueCheck())
+        let scope = BrowserToolScope(prompt: "", tabs: [tab], observationOnly: true) { _ in nil }
+        do {
+            _ = try await InboxConditionRunner.evaluate(request: request, condition: condition, scope: scope,
+                agent: agent, connection: UUID(), model: "fixture", turn: UUID(), localSession: nil)
+            XCTFail("A match requires a successful native read")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("without reading"), error.localizedDescription)
+        }
+    }
+
+    func testInboxAutoStartSendsOneTurnAndManualCaptureWaits() async throws {
+        let script = #"""
+        import json, sys
+        for line in sys.stdin:
+            request = json.loads(line)
+            if request["method"] == "chat":
+                model = request["params"]["model"]
+                for event in [{"type": "delta", "text": model}, {"type": "result", "result": {}}]:
+                    print(json.dumps(dict(event, id=request["id"])), flush=True)
+        """#
+        let agent = AgentClient(executableURL: URL(fileURLWithPath: "/usr/bin/python3"),
+                                arguments: ["-u", "-c", script], environment: ["PATH": "/usr/bin:/bin"])
+        agent.start()
+        defer { agent.stop() }
+        let workspace = WorkspaceStore(agent: agent, dataDirectory: try directory())
+        await workspace.restore()
+        let model = ChatModelOption(connection: ProviderConnection(name: "Fixture",
+                                                                   provider: .openAICompatible, modelID: "inbox-model"))
+        let captured = await workspace.submitInboxRequest("Compare train options", projectID: nil,
+                                                          model: model, autoStart: false)
+        XCTAssertTrue(captured)
+        XCTAssertEqual(workspace.inbox.requests.first?.status, .captured)
+        XCTAssertNil(workspace.selectedChat)
+
+        let started = await workspace.submitInboxRequest("Compare buses", projectID: nil,
+                                                         model: model, autoStart: true)
+        XCTAssertTrue(started)
+        let chat = try XCTUnwrap(workspace.selectedChat)
+        let deadline = ContinuousClock.now + .seconds(3)
+        while chat.isResponding && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let transcript = try await workspace.repository.transcript(chat.threadID)
+        XCTAssertEqual(transcript.filter { $0.role == "user" }.map(\.content), ["Compare buses"])
+        XCTAssertEqual(transcript.first?.content, "inbox-model")
+        XCTAssertTrue(transcript.first?.isComplete == true)
+        XCTAssertEqual(workspace.inbox.requests.first?.startedThreadID, chat.threadID)
+    }
+
+    func testInboxAnswerResumesOnlyAnActiveTurnOnce() async throws {
+        let root = try directory()
+        let script = #"""
+        import json, sys
+        for line in sys.stdin:
+            request = json.loads(line)
+            if request["method"] == "chat":
+                if "ask_user" in request["params"].get("desktopTools", []):
+                    print(json.dumps({"id": request["id"], "type": "host_tool_call", "toolCallId": "question-1",
+                        "name": "ask_user", "details": json.dumps({"question": "Which itinerary?"})}), flush=True)
+            if request["method"] == "chat.toolResult":
+                params = request["params"]
+                assert params["toolCallId"] == "question-1"
+                for event in [{"type": "delta", "text": params["result"]["answer"]}, {"type": "result", "result": {}}]:
+                    print(json.dumps(dict(event, id=params["requestId"])), flush=True)
+        """#
+        let agent = AgentClient(executableURL: URL(fileURLWithPath: "/usr/bin/python3"),
+                                arguments: ["-u", "-c", script], environment: ["PATH": "/usr/bin:/bin"])
+        agent.start()
+        defer { agent.stop() }
+        let workspace = WorkspaceStore(agent: agent, dataDirectory: root)
+        await workspace.restore()
+        let project = try await workspace.createProject(name: "Trip", directory: root)
+        let chat = try XCTUnwrap(workspace.selectedChat)
+        chat.select(ChatModelOption(connection: ProviderConnection(name: "Fixture",
+                                                                   provider: .openAICompatible, modelID: "fixture")))
+        let completed = expectation(description: "Chat turn completed")
+        chat.onIdle = { completed.fulfill() }
+        chat.draft = "Estimate my trip"
+        chat.send()
+        func nextQuestion() async throws -> InboxRequest {
+            let deadline = ContinuousClock.now + .seconds(3)
+            while ContinuousClock.now < deadline {
+                if let pending = workspace.inbox.requests.first(where: { $0.status == .pending }) { return pending }
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            return try XCTUnwrap(workspace.inbox.requests.first(where: { $0.status == .pending }))
+        }
+        let question = try await nextQuestion()
+        XCTAssertEqual(question.projectID, project)
+        XCTAssertEqual(question.entryID, chat.activeEntryID)
+        workspace.showInbox()
+        workspace.resolveInboxApproval(question, approved: true, answer: "Saturday")
+        chat.resolveIntegration(question.id, approved: true, answer: "Sunday")
+        await fulfillment(of: [completed], timeout: 3)
+        XCTAssertEqual(chat.messages.last?.content, "Saturday")
+        XCTAssertEqual(workspace.inbox.attentionCount, 0)
+        XCTAssertEqual(workspace.inbox.requests.first?.outcome, "Saturday")
+
+        let disconnected = expectation(description: "Disconnected turn ended")
+        chat.onIdle = { disconnected.fulfill() }
+        chat.draft = "Estimate another trip"
+        chat.send()
+        let staleQuestion = try await nextQuestion()
+        agent.stop()
+        workspace.resolveInboxApproval(staleQuestion, approved: true, answer: "Friday")
+        await fulfillment(of: [disconnected], timeout: 3)
+        XCTAssertEqual(workspace.inbox.requests.first?.status, .interrupted)
+        XCTAssertEqual(workspace.inbox.attentionCount, 1)
+    }
+
+    func testChatAccessOverridesSurviveReopeningAndInheritedChatsFollowSettings() async throws {
+        let root = try directory()
+        let repository = ProjectRepository(directory: root)
+        let first = try await repository.createProject(name: "Project", directory: root, defaultDirectory: root)
+        let second = try await repository.createThread(in: first.project.id)
+        let script = #"""
+        import json, sys
+        for line in sys.stdin:
+            request = json.loads(line)
+            assert request["method"] == "chat"
+            print(json.dumps({"id": request["id"], "type": "delta", "text": request["params"]["projectAccess"]}), flush=True)
+            print(json.dumps({"id": request["id"], "type": "result", "result": {}}), flush=True)
+        """#
+        let agent = AgentClient(executableURL: URL(fileURLWithPath: "/usr/bin/python3"),
+                                arguments: ["-u", "-c", script], environment: ["PATH": "/usr/bin:/bin"])
+        agent.start()
+        defer { agent.stop() }
+        let model = ChatModelOption(connection: ProviderConnection(name: "Mock", provider: .openAICompatible, modelID: "fixture"))
+        let settings = AppSettings(database: AppDatabase(directory: root))
+        try settings.setDefaultProjectAccess(.readWrite)
+
+        func openChat(_ selection: ProjectSelection, settings: AppSettings) async -> ChatStore {
+            let chat = ChatStore(agent: agent, repository: repository, threadID: selection.thread.id,
+                                 projectPath: selection.project.directory, appSettings: settings)
+            await chat.restore()
+            chat.select(model)
+            return chat
+        }
+
+        func send(_ chat: ChatStore, expecting access: ProjectAccess) async {
+            let completed = expectation(description: "Chat finishes with \(access.title) access")
+            chat.onIdle = { completed.fulfill() }
+            chat.draft = "Check access"
+            chat.send()
+            await fulfillment(of: [completed], timeout: 3)
+            XCTAssertNil(chat.error)
+            XCTAssertEqual(chat.messages.last?.content, access.rawValue)
+        }
+
+        let overridden = await openChat(first, settings: settings)
+        let inherited = await openChat(second, settings: settings)
+        overridden.projectAccessOverride = .disabled
+        let saved = await overridden.savePreferences()
+        XCTAssertTrue(saved)
+        await send(inherited, expecting: .readWrite)
+
+        let reopenedSettings = AppSettings(database: AppDatabase(directory: root))
+        try reopenedSettings.setDefaultProjectAccess(.commands)
+        let reopenedOverride = await openChat(first, settings: reopenedSettings)
+        let reopenedInherited = await openChat(second, settings: reopenedSettings)
+        await send(reopenedOverride, expecting: .disabled)
+        await send(reopenedInherited, expecting: .commands)
+
+        try reopenedSettings.setDefaultProjectAccess(.readOnly)
+        reopenedOverride.projectAccessOverride = nil
+        await send(reopenedOverride, expecting: .readOnly)
+        let reset = await openChat(first, settings: reopenedSettings)
+        try reopenedSettings.setDefaultProjectAccess(.readWrite)
+        await send(reset, expecting: .readWrite)
+    }
+
     func testAttachmentDraftAndSentSnapshotSurviveReopening() async throws {
         let root = try directory()
         let repository = ProjectRepository(directory: root)

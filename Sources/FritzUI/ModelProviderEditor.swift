@@ -70,5 +70,6 @@ public struct ModelProviderEditor<Content: View>: View {
         }
         .padding(.vertical, 12)
         .frame(width: width, height: height)
+        .fritzFittedSheet()
     }
 }

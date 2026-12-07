@@ -258,13 +258,37 @@ bytes overall. It imports any entries from the previous app settings store
 on first access and removes the previous copy after a successful import.
 
 The app sends the directory belonging to the request's thread and the CLI resolves `--project` to an absolute
-path. An attached folder enables file and command tools. Browser references
+path. Optional `projectAccess` controls the project tools for each request.
+The desktop app sends the chat's saved access choice or the app default when
+the chat follows Settings.
+`readOnly` (the default) enables listing and reading. `readWrite` adds file
+creation, editing, and the macOS `trash_file` tool. `commands` also enables shell commands. `disabled`
+skips opening the project folder, including reading its root `AGENTS.md`.
+The harness registers only the tools allowed by this setting and requires a
+project path before enabling any project tools. Browser references
 remain URLs in message history. The app also sends an optional `browserTabs`
 array of up to four `{id,title,url}` objects for the current message. That
 array enables `inspect_page(tab)`, `click_element(tab, element)`, and
 `fill_field(tab, element, value)` for those live tab IDs. Element IDs are
 scoped to a current inspection and document. The app rejects actions outside
 the referenced origin and treats page text as untrusted tool output.
+
+A tab descriptor can also advertise `nativeObservation: true`. For these tabs,
+`read_page(tab)` reads the referenced WebKit or Chromium tab’s main-document accessibility tree and checks
+the origin and document identity around capture. The host returns a versioned
+`page-observation` snapshot. The Rust harness returns the URL, semantic Markdown
+in `text`, labeled controls with accessibility-sourced state, and a `truncated`
+flag for incomplete captures. Unreported state is unknown. Subframes and field
+values are outside the capture. This tool supplies observations without running
+page scripts. WebKit reads require macOS Accessibility permission for Fritz.
+A denied read returns an actionable error and no page data. Element IDs for
+interaction still come from `inspect_page`.
+
+Inbox condition checks pass one tab with `nativeObservation: true` and
+`observationOnly: true`. The harness admits only `read_page` for that ID. A
+check uses the selected model in a fresh turn with the condition and its last
+observation. The app accepts a bounded `{matched, observation}` result after a
+successful tab read. It persists the match before posting a local notification.
 
 `tools.list` returns `{project,browser,decision}`, with each group containing
 `{name,description}` records derived from the harness tool definitions.
@@ -292,6 +316,8 @@ line to its private stdin:
 ```json
 {"request":{"connectionId":"UUID","model":"model-id","messages":[{"role":"user","content":"Summarize my notes"}],"projectPath":"/path/to/notes","maxTurns":24},"connection":{"id":"UUID","name":"Example","provider":"openai-compatible","baseUrl":"http://localhost:8000/v1","modelId":"model-id"},"apiKey":null}
 ```
+
+When supplied, `projectAccess` is a top-level field in the private harness envelope.
 
 `apiKey` is either null or a secret transmitted only over this pipe. Never put
 this envelope in a log. The harness never returns it. The service keeps stdin
@@ -402,6 +428,12 @@ permission again when it handles a call. Sending a message, creating a reminder,
 and opening a mail draft wait for approval in the desktop chat. Integration
 tool activity omits the arguments and returned data. Channel chat requests
 consume only the `text` parameter and do not advertise desktop tools.
+
+macOS Chat may advertise the `ask_user` desktop tool with a required
+`question` string. The host shows the question in Chat and Inbox. An explicit
+reply returns `{"answer":"…"}` for the same call. Declining, stopping the turn,
+or letting the approval window expire returns an error or cancels the turn.
+Inbox keeps interrupted requests for review after the live call has ended.
 
 ### Calendar
 

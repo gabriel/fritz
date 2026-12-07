@@ -33,6 +33,8 @@ struct ChatComposer: View {
     let attachments: [ChatAttachment]
     let isImportingAttachments: Bool
     let projectPath: String?
+    let projectAccess: ProjectAccess
+    @Binding var projectAccessOverride: ProjectAccess?
     let addAttachments: ([URL]) -> Void
     let removeAttachment: (UUID) -> Void
     @State private var attachmentPicker: NSOpenPanel?
@@ -108,7 +110,8 @@ struct ChatComposer: View {
             background: FritzWindowStyle.chatInputBackground,
             cornerRadius: ChatVisualStyle.composerCornerRadius,
             send: send, stop: stop, attach: chooseAttachments,
-            canAttach: !isResponding && !isImportingAttachments
+            canAttach: !isResponding && !isImportingAttachments,
+            leadingAccessory: projectPath.map { _ in AnyView(projectAccessMenu) }
         ) {
             HStack(spacing: 6) {
                 if isPreparingModel { ProgressView().controlSize(.small).accessibilityLabel("Setting up model") }
@@ -135,6 +138,31 @@ struct ChatComposer: View {
                 .disabled(isResponding || isPreparingModel)
             }
         }
+    }
+
+    private var projectAccessMenu: some View {
+        Menu {
+            Picker("", selection: $projectAccessOverride) {
+                Text("Use Settings Default").tag(nil as ProjectAccess?)
+                ForEach(ProjectAccess.allCases, id: \.self) { access in
+                    Text(access.title).tag(Optional(access))
+                }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            Label(projectAccess == .commands ? "Run Commands" : projectAccess.title, systemImage: "lock.shield")
+                .font(.body)
+                .lineLimit(1)
+        }
+        .menuStyle(.borderlessButton)
+        .menuOrder(.fixed)
+        // The native menu label draws at full strength. Match the model picker's primary text.
+        .opacity(0.865)
+        .fixedSize()
+        .accessibilityLabel("Project Access")
+        .accessibilityValue(projectAccess.title)
+        .help("Project Access: \(projectAccess.title). Applies to this chat.")
+        .disabled(isResponding)
     }
 }
 
@@ -338,7 +366,9 @@ struct ChatModelPickerPopover: View {
         .fritzPickerStyle(PickerStyle(background: Color(nsColor: .textBackgroundColor)))
     }
 
-    private static func item(_ model: ChatModelOption, installedLocalIDs: Set<String>) -> ModelPickerItem<ChatModelOption> {
+    static func item(
+        _ model: ChatModelOption, installedLocalIDs: Set<String>, includesConnectionName: Bool = false
+    ) -> ModelPickerItem<ChatModelOption> {
         let isInstalled = model.provider == .fritz && installedLocalIDs.contains(model.modelID)
         let badge: PickerBadge?
         if isInstalled {
@@ -352,7 +382,14 @@ struct ChatModelPickerPopover: View {
         } else {
             badge = nil
         }
-        return .init(id: model.id, value: model, displayName: model.displayName, modelID: model.modelID,
+        let displayName: String
+        if includesConnectionName, let connectionName = model.connectionName,
+           !(model.provider == .ollama && connectionName.caseInsensitiveCompare(model.displayProvider.displayName) == .orderedSame) {
+            displayName = "\(model.displayName) · \(connectionName)"
+        } else {
+            displayName = model.displayName
+        }
+        return .init(id: model.id, value: model, displayName: displayName, modelID: model.modelID,
               provider: .init(id: model.displayProvider.id, displayName: model.displayProvider.displayName,
                               groupID: model.provider.rawValue),
               sourceName: model.connectionName, isRecommended: model.capabilities.isRecommendedInChatPicker,

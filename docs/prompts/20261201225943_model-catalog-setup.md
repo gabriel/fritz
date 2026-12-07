@@ -17,3 +17,11 @@ Remove the Ollama models in the catalog where we have the same Fritz one availab
 ### Delegated prompt
 
 Monitor the ready PR for branch codex/deduplicate-ollama-catalog through its required checks. Fix failures caused by this change, commit and push any focused fixes, and verify the checks on the latest head. Report the conclusions and any external blocker. Preserve unrelated edits.
+
+## December 7 follow-up
+
+Resolve conflicts and merge [https://github.com/gabriel/fritz/pull/249](https://github.com/gabriel/fritz/pull/249)
+
+### Delegated prompt
+
+Monitor Fritz PR #249 through CI on the new conflict-resolution head. Diagnose any failures, fix and push focused corrections for failures caused by this change, and monitor again after any correction. Preserve unrelated changes. Report the verified head and check conclusions or exact blockers. Leave the final merge to me.

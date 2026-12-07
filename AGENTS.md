@@ -13,7 +13,7 @@ Fritz is a native macOS personal assistant. Keep the current product focused on 
 - Models separates LLMs from Decision Models. Only LLM connections can be selected for chat or made the default chat provider; Jev belongs to Decision Models and uses a Keychain-backed connection.
 - Keep credentials out of registry files, command-line arguments, environment variables, logs, and agent responses. Use Fritz’s Keychain namespace.
 - Fix failures in the supported path and surface actionable errors. Do not add hidden bypasses, silent fallback implementations, or undocumented compatibility behavior. Keep intentional recovery bounded, documented, and within the user's selected provider and permissions.
-- Fritz includes a basic browser for manual use. Use system WebKit by default and build Chromium support only in the opt-in edition from upstream CEF. Keep browser state separate from chat and keep browser profiles, proxy management, and automation out of the basic browser.
+- Fritz includes a basic browser for manual use. Use system WebKit by default and build Chromium support only in the opt-in edition using the pinned host-architecture distribution or a supplied compatible CEF distribution. Keep browser state separate from chat and keep browser profiles, proxy management, and automation out of the basic browser.
 - When the user asks to copy a REL feature, you may inspect its codebase on this computer for reference; implement the feature within Fritz's own architecture.
 - REL's CEF and browser internals remain private to REL. Do not copy or describe them in Fritz code, documentation, fixtures, or PRs. Adapt only general guidance relevant to Fritz.
 - Keep documentation honest about the current scope: Each turn runs through one harness. The resident local model belongs to the app. Folder-attached conversations still have file and local process actions for models with native tool support, including compatible Fritz local models. These actions run with user permissions, not in an OS sandbox. Preserve cancellation, activity records, native tool-result history, and execution limits during the transition. Do not position folder actions as the product's purpose or default path.
@@ -39,7 +39,9 @@ a successful build or launch alone does not prove the UI works.
 App-owned windows other than Local Models and Remote Models, including Settings, share `FritzWindowStyle`:
 apply `fritzWindowStyle()` to the scene and `fritzWindowBackground()` to its
 root content. Use the unified toolbar with no window title, native traffic
-lights and dragging, and rounded inset detail surfaces with the shared palette.
+lights and dragging, and the shared palette. Settings uses a full-width detail
+column with subtle group fills and spacing between rows. Other app-owned
+windows use rounded inset detail surfaces.
 Local Models and Remote Models use native titled windows, toolbar search/actions,
 and standard table appearance, without custom headings, inset palettes, or footer controls.
 Local Models contains Fritz-managed downloads, including public GGUF models
@@ -73,7 +75,9 @@ agent protocol in `docs/protocol.md`, and development procedures in
 ## Skills and completion
 
 Repository-owned skills live in `.agents/skills/`; see [sources and routing](docs/agents/skills.md).
-Use `swiftui-patterns` for implementation, `swiftui-pro` for focused reviews,
+Use `macos-settings-ui` for Settings design, implementation, or review, and
+follow Fritz's Settings scene and window conventions above. Use
+`swiftui-patterns` for general SwiftUI implementation, `swiftui-pro` for focused reviews,
 `macos-design-guidelines` for HIG/accessibility questions, `swift-concurrency`
 for task/isolation work, `build-macos-apps` for build/debug/signing or AppKit
 boundaries, and `test-audit` when writing, changing, or reviewing tests. Load only the references needed for the task; no global installation

@@ -1,7 +1,9 @@
+import Combine
 import FritzUI
 import FritzUpdates
 import Fritz
 import SwiftUI
+import UserNotifications
 
 @MainActor @Observable final class FritzState {
     static let shared = FritzState()
@@ -13,6 +15,7 @@ import SwiftUI
     let settings: AppSettings
     let calendar: CalendarAccess
     let browserTabs: BrowserTabs
+    @ObservationIgnored lazy var inboxConditions = InboxConditionRunner(state: self)
     let integrations: DesktopIntegrations
     var settingsTab: FritzSettingsTab {
         FritzSettingsTab(rawValue: settings.selectedTab) ?? .general
@@ -35,6 +38,21 @@ import SwiftUI
         integrations = DesktopIntegrations(database: workspace.database, agent: agent)
         localModels = LocalModelRuntimeStore(agent: agent, modelSlot: modelSlot)
     }
+    var inboxModels: [ChatModelOption] {
+        providers.models.filter { model in
+            model.category == .llm && providers.connections.contains(where: { $0.id == model.connectionID })
+                && (model.provider != .fritz || providers.installedLocalModelIDs.contains(model.modelID))
+        }
+    }
+
+    var inboxDefaultModel: ChatModelOption? {
+        if let id = settings.inboxModelID { return inboxModels.first { $0.id == id } }
+        guard let connection = providers.connections.first(where: { $0.id == providers.registry.defaultConnectionId }) else {
+            return nil
+        }
+        return inboxModels.first { $0.connectionID == connection.id && $0.modelID == connection.modelID }
+    }
+
     func newThread() {
         guard workspace.canSave, !workspace.isEditing else { return }
         if let project = workspace.selectedProject ?? workspace.projects.first(where: { workspace.isAvailable($0) }) {
@@ -47,8 +65,18 @@ import SwiftUI
 
 }
 
-@MainActor final class FritzAppDelegate: NSObject, NSApplicationDelegate {
+@MainActor final class FritzAppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        [.banner, .sound]
+    }
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
+        await MainActor.run { FritzState.shared.workspace.showInbox() }
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
+        UNUserNotificationCenter.current().delegate = self
         let state = FritzState.shared
         let agent = state.agent
         agent.start()
@@ -112,6 +140,7 @@ import SwiftUI
         case .shuttingDown: return .terminateCancel
         case .idle: termination = .shuttingDown
         }
+        FritzState.shared.inboxConditions.shutdown()
         FritzState.shared.integrations.stop()
         NotificationCenter.default.post(name: .closeFritzBrowser, object: nil)
         FritzState.shared.browserTabs.shutDown()
@@ -144,12 +173,52 @@ import SwiftUI
 @MainActor
 enum FritzMain {
     static func main() {
+        guard replaceRunningDebugApp() else { exit(EXIT_FAILURE) }
         #if FRITZ_CHROMIUM
         FritzChromiumApplication.prepare()
         let directory = FritzPaths.data.appendingPathComponent("Chromium", isDirectory: true)
         _ = FritzChromiumApplication.startBrowser(dataDirectory: directory)
         #endif
         FritzApp.main()
+    }
+
+    private static func replaceRunningDebugApp() -> Bool {
+        let bundle = Bundle.main
+        guard bundle.object(forInfoDictionaryKey: "FritzReplacesRunningDebugApp") as? Bool == true,
+              let identifier = bundle.bundleIdentifier else { return true }
+
+        let current = NSRunningApplication.current
+        let stagingDirectory = bundle.bundleURL.resolvingSymlinksInPath().deletingLastPathComponent()
+        var previous = NSRunningApplication.runningApplications(withBundleIdentifier: identifier).filter { app in
+            guard app != current, !app.isTerminated,
+                  let url = app.bundleURL?.resolvingSymlinksInPath(),
+                  url.pathExtension == "app", url.deletingLastPathComponent() == stagingDirectory else { return false }
+            // Concurrent launches only replace older instances, so they cannot wait on each other.
+            if let launched = app.launchDate, let started = current.launchDate, launched != started {
+                return launched < started
+            }
+            return app.processIdentifier < current.processIdentifier
+        }
+
+        let deadline = ProcessInfo.processInfo.systemUptime + 10
+        var requested = Set<NSRunningApplication>()
+        while !previous.isEmpty {
+            for app in previous where app.isFinishedLaunching && !requested.contains(app) {
+                if app.terminate() { requested.insert(app) }
+            }
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
+            previous.removeAll { $0.isTerminated }
+            if ProcessInfo.processInfo.systemUptime >= deadline, !previous.isEmpty {
+                let alert = NSAlert()
+                alert.messageText = "Couldn’t Restart Fritz"
+                alert.informativeText = "Close the previous debug instance of Fritz, then open this app again."
+                alert.alertStyle = .warning
+                NSApplication.shared.activate()
+                alert.runModal()
+                return false
+            }
+        }
+        return true
     }
 }
 
@@ -174,12 +243,14 @@ struct FritzApp: App {
                     state.agent.start()
                     state.localModels.startService()
                     await state.providers.refresh()
+                    state.inboxConditions.start()
                     await state.localModels.refresh()
                 }
         }
         .defaultSize(width: 1080, height: 760)
         .fritzWindowStyle()
         .commands {
+            SidebarCommands()
             CommandGroup(replacing: .appInfo) {
                 let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Fritz"
                 Button("About \(appName)") {
@@ -252,7 +323,8 @@ struct FritzApp: App {
         Settings {
             FritzSettingsView(state: state, updater: updater)
         }
-        .defaultSize(width: 900, height: 580)
+        .defaultSize(width: 840, height: 560)
+        .windowResizability(.contentMinSize)
         .fritzWindowStyle()
 
         MenuBarExtra(isInserted: $settings.showsMenuBarExtra) {
@@ -326,6 +398,14 @@ private struct FritzWorkspaceView: View {
         }
         .fritzWindowBackground()
         .frame(minWidth: 900, minHeight: 620)
+        .task { await state.workspace.restore() }
+        .onReceive(Timer.publish(every: 2, on: .main, in: .common).autoconnect()) { _ in
+            state.workspace.inbox.wakeDueRequests()
+            Task { await state.workspace.refreshAvailability() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { await state.workspace.refreshAvailability() }
+        }
         .onChange(of: browserTabs.session) { browserTabs.saveSession() }
         .onChange(of: state.isBrowserPresented ? browserTabs.selectedTab?.id : nil, initial: true) {
             if state.isBrowserPresented { browserTabs.selectedTab?.activate() }
@@ -348,11 +428,10 @@ private struct FritzWorkspaceView: View {
     }
 
     private var workspace: some View {
-        NavigationSplitView(columnVisibility: .constant(.all)) {
+        NavigationSplitView {
             ProjectsSidebar(workspace: state.workspace)
                 .frame(minWidth: 240, idealWidth: 280, maxWidth: 360)
                 .navigationSplitViewColumnWidth(min: 240, ideal: 280, max: 360)
-                .toolbar(removing: .sidebarToggle)
         } detail: {
             let trailingInset: CGFloat = 8
             VStack(spacing: 0) {
@@ -360,7 +439,11 @@ private struct FritzWorkspaceView: View {
                     Label(error, systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.orange).textSelection(.enabled).padding(12)
                 }
-                if let project = state.workspace.selectedProject,
+                if state.workspace.showsInbox {
+                    InboxView(state: state) { location in
+                        openWindow(id: location == .local ? "local-models" : "remote-models")
+                    }
+                } else if let project = state.workspace.selectedProject,
                    let thread = state.workspace.selectedThread, let chat = state.workspace.selectedChat {
                     let chatView = ChatView(store: chat, providers: state.providers,
                                             localModels: state.localModels,
@@ -373,6 +456,20 @@ private struct FritzWorkspaceView: View {
                                             calendar: state.calendar, integrations: state.integrations,
                                             openPastChat: { source in
                                                 Task { await state.workspace.openPastChat(source, from: thread.id) }
+                                            },
+                                            saveToInbox: { message in
+                                                guard state.inboxDefaultModel != nil, state.agent.isRunning else {
+                                                    state.workspace.showInbox()
+                                                    state.workspace.error = "Choose an available default chat model in New Request before saving messages to Inbox."
+                                                    return
+                                                }
+                                                let projectID = project.id == ProjectRepository.standaloneID ? nil : project.id
+                                                if state.workspace.inbox.capture(message.content, projectID: projectID,
+                                                                                 threadID: thread.id, entryID: message.id) {
+                                                    state.workspace.showInbox()
+                                                } else {
+                                                    state.workspace.error = state.workspace.inbox.error
+                                                }
                                             })
                         .task { await state.calendar.refresh() }
                         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in

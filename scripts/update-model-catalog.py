@@ -12,10 +12,15 @@ import re
 import struct
 import subprocess
 import sys
+import tempfile
+from urllib.parse import quote
 import urllib.request
 
 ROOT = Path(__file__).resolve().parent.parent
 CATALOG = Path("Sources/Fritz/ModelCatalog.json")
+RELEASE_FIELDS = ("release_date", "release_date_source_url", "release_date_basis")
+WEIGHT_FIELDS = ("weights_url", "weight_variants")
+OLLAMA_REVIEWED_FIELDS = (*RELEASE_FIELDS, *WEIGHT_FIELDS, "variants", "variants_source_url")
 PROVIDERS = {"openai": "openai", "anthropic": "anthropic", "gemini": "google", "openrouter": "openrouter"}
 OLLAMA_SITE = "https://ollama.com"
 OLLAMA_REGISTRY = "https://registry.ollama.ai/v2/library"
@@ -285,14 +290,90 @@ def add_native_ollama_pins(catalog, llama_source):
     return len(pins) != before
 
 
-def import_info(upstream):
+def estimate_cache(model, estimator):
+    is_chat = model["category"] == "llm"
+    if is_chat:
+        tokens = min(8192, model["limit"]["context"])
+        filename, size = model["file"], model["size"]
+        if "ollama_tag" in model:
+            url = f'{OLLAMA_REGISTRY}/{model["repository"].removeprefix("library/")}/blobs/sha256:{model["sha256"]}'
+        else:
+            url = f'https://huggingface.co/{model["repository"]}/resolve/{model["revision"]}/{quote(filename)}'
+    else:
+        tokens = model["limit"].get("context") or model["limit"]["input"]
+        file = next(file for file in model["files"] if file["file"] == model["entry_file"])
+        filename, size, url = file["file"], file["size"], file["url"]
+
+    def measure(header, mode):
+        return subprocess.run([estimator, header, str(tokens), mode], capture_output=True, text=True, timeout=60)
+
+    # llama.cpp's no-allocation measurement uses the header and tensor
+    # descriptors. The sparse tail advertises the full artifact size.
+    with tempfile.TemporaryDirectory() as directory:
+        header = Path(directory) / filename
+        for limit in (4 << 20, GGUF_HEADER_LIMIT):
+            request = urllib.request.Request(url, headers={"Range": f"bytes=0-{limit - 1}"})
+            with urllib.request.urlopen(request, timeout=30) as response:
+                payload = response.read(limit)
+            if not payload.startswith(b"GGUF"):
+                raise ValueError("URL did not return a GGUF prefix")
+            with header.open("wb") as output:
+                output.write(payload)
+                output.truncate(size)
+            result = measure(header, "standard")
+            if result.returncode == 0:
+                standard = int(result.stdout)
+                estimate = {"tokens": tokens, "standard_bytes": standard}
+                if is_chat:
+                    quantized = measure(header, "8-bit")
+                    if quantized.returncode == 0 and int(quantized.stdout) < standard:
+                        estimate["quantized_bytes"] = int(quantized.stdout)
+                return estimate
+        error = result.stderr.splitlines()
+        raise ValueError(error[0] if error else f"estimator exited with status {result.returncode}")
+
+
+def add_cache_estimates(catalog, estimator):
+    def measure(model):
+        try:
+            return estimate_cache(model, estimator)
+        except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+            print(f'{model["id"]}: {error}', file=sys.stderr)
+            return None
+
+    pins = catalog["local_chat"]["models"] + [
+        model for model in catalog["local_decision"]["models"] if model.get("entry_file", "").endswith(".gguf")
+    ]
+    models = [model for model in pins if "kv_cache_estimate" not in model]
+    measured = 0
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        for model, estimate in zip(models, pool.map(measure, models), strict=True):
+            if estimate is not None:
+                model["kv_cache_estimate"] = estimate
+                measured += 1
+    print(f"Added cache estimates for {measured} of {len(models)} models")
+    return measured > 0
+
+
+def import_info(upstream, previous):
     providers = {}
-    for rel_id, upstream_id in PROVIDERS.items():
+    for catalog_id, upstream_id in PROVIDERS.items():
         models = upstream[upstream_id]["models"]
         if not isinstance(models, dict) or not models:
             raise ValueError(f"Empty or invalid provider: {upstream_id}")
-        providers[rel_id] = {"models": models}
-    return providers
+        old_models = previous.get(catalog_id, {}).get("models", {})
+        for model_id, model in models.items():
+            known = old_models.get(model_id, {})
+            for field in (*WEIGHT_FIELDS, "catalog_only", "api_method"):
+                if field in known:
+                    model[field] = known[field]
+            if known.get("release_date_source_url") or not model.get("release_date"):
+                for field in RELEASE_FIELDS:
+                    if field in known:
+                        model[field] = known[field]
+        # Discovery determines availability. Keep metadata for IDs used by saved sessions.
+        providers[catalog_id] = {"models": old_models | models}
+    return previous | providers
 
 
 def check_version(base):
@@ -317,17 +398,28 @@ def main():
     mode.add_argument("--ollama", action="store_true", help="Refresh Ollama's local library listings")
     mode.add_argument("--ollama-native", type=Path, metavar="LLAMA_SOURCE",
                       help="Pin compatible chat GGUFs for the Ollama local library's reference variants")
+    mode.add_argument("--estimate-kv-cache", type=Path, metavar="ESTIMATOR",
+                      help="Measure missing KV cache estimates with fritz_cache_estimate")
     args = parser.parse_args()
     if args.check_version:
         check_version(args.check_version)
         return
     catalog_path = ROOT / CATALOG
     catalog = json.loads(catalog_path.read_text())
-    if args.ollama_native:
+    if args.estimate_kv_cache:
+        if not add_cache_estimates(catalog, args.estimate_kv_cache.resolve(strict=True)):
+            return
+    elif args.ollama_native:
         if not add_native_ollama_pins(catalog, args.ollama_native):
             return
     elif args.ollama:
         listings = ollama_local()
+        previous = {model["id"]: model for model in catalog.get("ollama_local", {}).get("models", [])}
+        for model in listings["models"]:
+            reviewed = previous.get(model["id"], {})
+            for field in OLLAMA_REVIEWED_FIELDS:
+                if field in reviewed:
+                    model[field] = reviewed[field]
         if catalog.get("ollama_local") == listings:
             return
         catalog["ollama_local"] = listings
@@ -338,15 +430,7 @@ def main():
             with urllib.request.urlopen("https://models.dev/api.json", timeout=30) as response:
                 upstream = json.load(response)
         previous = catalog["model_info"]["providers"]
-        imported = import_info(upstream)
-        for provider, entry in imported.items():
-            old_models = previous.get(provider, {}).get("models", {})
-            for model_id, model in entry["models"].items():
-                weights_url = old_models.get(model_id, {}).get("weights_url")
-                if weights_url:
-                    model["weights_url"] = weights_url
-        # Providers outside the Models.dev import map are sourced separately.
-        providers = previous | imported
+        providers = import_info(upstream, previous)
         if previous == providers:
             return
         catalog["model_info"] = {

@@ -41,23 +41,38 @@ have run in Automatic, the column's help shows the last measured fit for each.
 ## Compare models
 
 **Local Models** includes the families from [Ollama Local](https://ollama.com/search?c=local).
-When Fritz has a catalog variant of the same model, the Fritz row represents it.
-Its **Ollama Details** context-menu action shows the Ollama listing. The
-**Ollama Library** source filter shows models without a corresponding Fritz
-variant. Search by name, family, description, or ID, or use the **Ollama
-Capability** filter. The Description and Capabilities columns show information
+Ollama Library listings appear alongside Fritz variants in a single list. A
+matching Fritz variant takes the place of its Library listing and exposes it
+through **Ollama Details** in the row’s context menu.
+Choose **Ollama** for Library listings and Fritz builds downloaded from Ollama.
+Choose **Local** for other Fritz-managed models. Search by name, family,
+description, or ID, or use the model type buttons above the list. To filter
+Ollama results by capability, Control-click the table and choose **Filter
+Models** → **Ollama Capability**. Click a column header to sort and click it again to
+reverse the order.
+Model Details shows the listing description and capabilities
 from Ollama. For example, Ollama lists Vision for
 Inkling 2 Mini, and Fritz uses its GGUF weights for local text chat.
 Ollama Library rows show a local tag's download size and supported context.
 Fritz uses `:latest` when it has a local download and otherwise uses the first
-downloadable tag listed by Ollama. **Est. RAM / Needed** shows estimated
-weight memory and the recommended system RAM when available. Runtime memory
-also depends on context, cache settings, and compute buffers.
+downloadable tag listed by Ollama. **Est. RAM** shows approximate weights plus
+KV cache for the selected cache mode, rounded to the nearest half GiB. An
+8-bit estimate has a `≅` prefix. Chat estimates use up to 8,192 tokens as a
+common reference. Hover for the reference token count and available cache
+estimates. Compute buffers and other runtime allocations add memory. Rows
+without cache data, including Ollama Library listings, estimate weight memory
+from download size when available.
 Double-click an **Ollama Library** listing to check whether the displayed variant
 is installed in Ollama and to download it if needed. Use **Set Up Model** on a
 Fritz variant to download it to Model Storage for native text inference.
 
 Run `python3 scripts/update-model-catalog.py --ollama` to refresh the listings.
+The refresh preserves curated release dates, publisher weights, and published
+package tags by Ollama model ID. Use a
+dated public release or publisher weight publication at the precision the
+source supports. Record the evidence in `release_date_source_url`, and set
+`release_date_basis` to `weight_publication` when citing the publisher's
+weight history. Leave the fields absent when there is no reliable date.
 To add native Ollama chat pins, run the following in the repository:
 
 ```sh
@@ -70,6 +85,22 @@ quantization, and no external projector or adapter. Other variants remain
 available through the Ollama service. Existing pins stay available by their
 original ID and checksum. Check the resulting diff and smoke-test representative
 downloads on the bundled runtime.
+
+To add missing KV cache estimates for pinned GGUFs, build the catalog estimator
+on a Metal-capable Mac and run it against the catalog:
+
+```sh
+mise exec -- python3 scripts/build-cache.py sh -c '
+  cmake -S native -B "$FRITZ_SWIFT_BUILD/kv-estimator" -DFRITZ_LLAMA_SOURCE="$FRITZ_LLAMA_SOURCE" \
+    -DCMAKE_OSX_SYSROOT="$(xcrun --sdk macosx --show-sdk-path)" &&
+  cmake --build "$FRITZ_SWIFT_BUILD/kv-estimator" --target fritz_cache_estimate --parallel &&
+  python3 scripts/update-model-catalog.py --estimate-kv-cache "$FRITZ_SWIFT_BUILD/kv-estimator/fritz_cache_estimate"
+'
+```
+
+The estimator reads bounded GGUF prefixes and uses llama.cpp's no-allocation
+memory measurement. It uses the pinned engine and records an 8-bit endpoint
+when the engine reports a smaller cache with that mode.
 
 Click the **Score** column in Local Models or Download Local Model to sort by the
 [Artificial Analysis Intelligence Index v5.0.1](https://artificialanalysis.ai/methodology/intelligence-benchmarking).

@@ -48,7 +48,7 @@ public struct OllamaModelListing: Decodable, Identifiable, Sendable {
         }
     }
 
-    public enum Kind: String, Sendable {
+    public enum Kind: String, CaseIterable, Sendable {
         case llm = "LLM"
         case decision = "Decision"
         case embedding = "Embedding"
@@ -70,10 +70,12 @@ public struct OllamaModelListing: Decodable, Identifiable, Sendable {
     public let description: String?
     public let capabilities: [String]
     public let referenceVariant: Variant?
+    public let releaseDate: String?
 
     private enum CodingKeys: String, CodingKey {
         case id, name, family, description, capabilities
         case referenceVariant = "reference_variant"
+        case releaseDate = "release_date"
     }
 
     public var kind: Kind {
@@ -102,6 +104,7 @@ public struct NativeModelDescriptor: Decodable, Identifiable, Equatable, Sendabl
     public let memoryGB: Int
     public let licenseURL: URL
     public let benchmarkScore: BenchmarkScore?
+    public let kvCacheEstimate: KVCacheEstimate?
     private let abliterated: Bool?
     private let engine: String?
     private let limit: CatalogLimit?
@@ -109,10 +112,15 @@ public struct NativeModelDescriptor: Decodable, Identifiable, Equatable, Sendabl
     private let repository: String?
     private let ollamaTag: String?
     private let ollamaLibraryID: String?
+    private let catalogReleaseDate: String?
+
+    public var releaseDate: String? { catalogReleaseDate ?? ollamaListing?.releaseDate }
+
+    public var isFromOllama: Bool { ollamaTag != nil }
 
     private var linkedOllamaID: String? {
         if let ollamaLibraryID { return ollamaLibraryID }
-        guard ollamaTag != nil, let id = repository?.split(separator: "/").last else { return nil }
+        guard isFromOllama, let id = repository?.split(separator: "/").last else { return nil }
         return String(id)
     }
 
@@ -143,6 +151,18 @@ public struct NativeModelDescriptor: Decodable, Identifiable, Equatable, Sendabl
         }
     }
 
+    public struct KVCacheEstimate: Decodable, Equatable, Sendable {
+        public let tokens: UInt32
+        public let standardBytes: UInt64
+        public let quantizedBytes: UInt64?
+
+        private enum CodingKeys: String, CodingKey {
+            case tokens
+            case standardBytes = "standard_bytes"
+            case quantizedBytes = "quantized_bytes"
+        }
+    }
+
     public struct BenchmarkScore: Decodable, Equatable, Sendable {
         public let points: Int
         public let configuration: String
@@ -167,19 +187,23 @@ public struct NativeModelDescriptor: Decodable, Identifiable, Equatable, Sendabl
         self.licenseURL = licenseURL
         abliterated = isAbliterated ? true : nil
         benchmarkScore = nil
+        kvCacheEstimate = nil
         engine = nil
         limit = nil
         quantizedKVCacheRecommendedThroughGB = nil
         repository = nil
         ollamaTag = nil
         ollamaLibraryID = nil
+        catalogReleaseDate = nil
     }
 
     private enum CodingKeys: String, CodingKey {
         case id, name, family, category, size, abliterated, engine, limit, repository
         case ollamaTag = "ollama_tag"
         case ollamaLibraryID = "ollama_library_id"
+        case catalogReleaseDate = "release_date"
         case benchmarkScore = "benchmark_score"
+        case kvCacheEstimate = "kv_cache_estimate"
         case quantizedKVCacheRecommendedThroughGB = "quantized_kv_cache_recommended_through_gb"
         case memoryGB = "memory_gb", licenseURL = "license_url"
     }

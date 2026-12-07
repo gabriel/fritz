@@ -54,13 +54,29 @@ const ollamaURL = (id) => `https://ollama.com/library/${encodeURIComponent(id)}`
 const ollamaLink = (id) => `<a href="${ollamaURL(id)}">Ollama</a>`;
 
 function modelDetails(id, name, metadata) {
-  const weights = metadata.weights_url?.startsWith('https://huggingface.co/')
-    ? `<p><a href="${escape(metadata.weights_url)}">Weights on Hugging Face</a></p>` : '';
-  return `<details><summary>${escape(name || id)}<small>${escape(id)}</small></summary>${weights}<pre>${escape(JSON.stringify(metadata, null, 2))}</pre></details>`;
+  const sources = metadata.weight_variants ?? [{ url: metadata.weights_url }];
+  const weights = sources.filter(({ url }) => url?.startsWith('https://huggingface.co/'))
+    .map(({ format, url }) => `<p><a href="${escape(url)}">${format ? `${escape(format)} weights` : 'Weights'} on Hugging Face</a></p>`).join('');
+  const variants = metadata.variants?.map(({ tag, download_sizes: sizes }) =>
+    `<li><a href="${ollamaURL(`${id}:${tag}`)}">${escape(tag)}</a> · ${escape(sizes.join('–'))}</li>`).join('');
+  const tags = variants ? `<ul aria-label="Ollama tags">${variants}</ul>` : '';
+  return `<details><summary>${escape(name || id)}<small>${escape(id)}</small></summary>${weights}${tags}<pre>${escape(JSON.stringify(metadata, null, 2))}</pre></details>`;
 }
 
 function cell(value, format = escape) {
   return `<td data-value="${escape(value)}">${value == null ? '—' : format(value)}</td>`;
+}
+
+function releaseCell(model) {
+  const date = model.release_date;
+  if (typeof date !== 'string' || !/^\d{4}(?:-\d{2}(?:-\d{2})?)?$/.test(date)) return cell(null);
+  return cell(date, (value) => {
+    const label = /^\d{4}$/.test(value) ? escape(value) : `<time datetime="${escape(value)}">${escape(value)}</time>`;
+    const source = model.release_date_source_url;
+    const hint = model.release_date_basis === 'weight_publication' ? ' title="Publisher weight publication"' : '';
+    return typeof source === 'string' && source.startsWith('https://')
+      ? `<a href="${escape(source)}"${hint}>${label}</a>` : label;
+  });
 }
 
 function modelCell(id, name, metadata) {
@@ -108,19 +124,25 @@ function localRow(model) {
       cell(model.memory_gb, (memory) => `${number(memory)} GB`),
       cell(score?.points, (points) => `<a href="${escape(score.source_url)}" title="${escape(score.configuration)}">${points}</a>`),
       cell(model.limit?.context ?? model.limit?.input, number),
-      cell(capabilities.join(', ') || null),
+      cell(capabilities.join(', ') || null), releaseCell(model),
       model.ollama_tag && ollamaID ? cell('Ollama', () => ollamaLink(ollamaID)) : cell(null),
     ].join(''),
   });
 }
 
 function ollamaRow(model) {
-  const { id, capabilities } = model;
+  const { id, capabilities, reference_variant: variant } = model;
+  const sizes = variant?.download_sizes ?? [];
+  const size = /^(\d+(?:\.\d+)?) ([KMGT])B$/.exec(sizes[0]);
+  const bytes = size ? Number(size[1]) * 1000 ** ('KMGT'.indexOf(size[2]) + 1) : null;
+  const context = /^(\d+(?:\.\d+)?)([KM])?$/.exec(variant?.context_window);
+  const tokens = context ? Number(context[1]) * ({ K: 1e3, M: 1e6 }[context[2]] ?? 1) : null;
   return modelRow({
     id: `ollama:${id}`, creator: 'Ollama Library', type: '', capabilities,
     cells: [
-      modelCell(id, id, model), cell(null), cell(null), cell(null), cell(null), cell(null),
-      cell(capabilities.join(', ') || null), cell('Ollama', () => ollamaLink(id)),
+      modelCell(id, model.name, model), cell(null), cell(bytes, () => escape(sizes.join('–'))),
+      cell(null), cell(null), cell(tokens, number),
+      cell(capabilities.join(', ') || null), releaseCell(model), cell('Ollama', () => ollamaLink(id)),
     ].join(''),
   });
 }
@@ -132,7 +154,7 @@ function remoteCreator(provider, id) {
     `${boundary ? ' ' : ''}${letter.toUpperCase()}`);
 }
 
-function remoteRow(provider, id, model, { creator = model.creator ?? remoteCreator(provider, id), type = 'LLM' } = {}) {
+function remoteRow(provider, id, model, { creator = model.creator ?? remoteCreator(provider, id), type = model.api_method === 'BidiGenerateContent' ? 'Speech' : 'LLM' } = {}) {
   const capabilities = [
     model.reasoning && 'Reasoning', model.tool_call && 'Tools', model.attachment && 'Attachments',
     ...(model.modalities?.input ?? []).map((value) => `${value} input`),
@@ -144,8 +166,9 @@ function remoteRow(provider, id, model, { creator = model.creator ?? remoteCreat
     id, creator, type, capabilities,
     cells: [
       modelCell(id, model.name, metadata), cell(providerNames[provider] ?? provider), cell(type),
-      cell(model.cost?.input, price), cell(model.cost?.output, price), cell(model.cost?.cache_read, price),
-      cell((model.limit?.context || model.limit?.input) || null, number), cell(capabilities.join(', ') || null),
+      cell((model.cost ?? model.audio_cost)?.input, price), cell((model.cost ?? model.audio_cost)?.output, price),
+      cell(model.cost?.cache_read, price),
+      cell((model.limit?.context || model.limit?.input) || null, number), cell(capabilities.join(', ') || null), releaseCell(model),
     ].join(''),
   });
 }
@@ -176,7 +199,7 @@ function filters({ local = false, models }) {
   return `<form class="catalog-filters" hidden>
     <label class="catalog-search">Search models <input name="query" type="search" placeholder="Name, ID, creator, or capability"></label>
     ${creatorFilter}
-    ${select('Model type', 'type', [['', 'All model types'], ['LLM', 'LLMs'], ['Decision', 'Decision models']])}
+    ${select('Model type', 'type', [['', 'All model types'], ['LLM', 'LLMs'], ['Decision', 'Decision models'], ...(!local ? [['Speech', 'Speech models']] : [])])}
     ${(local ? localFilters : remoteFilters).join('')}
     ${select('Capability', 'capability', [['', 'All capabilities'],
       ...capabilities.map((value) => [value, value[0].toUpperCase() + value.slice(1)])])}
@@ -204,9 +227,9 @@ function renderPage() {
       creator: provider === 'openai-decisions' ? 'OpenAI' : model.provider_name, type: 'Decision',
     })));
   const localColumns = [['Model', 'text'], ['Type', 'text'], ['Download', 'number'], ['Recommended RAM', 'number'],
-    ['Score', 'number'], ['Model context (tokens)', 'number'], ['Ollama capabilities', 'text'], ['Source', 'text']];
+    ['Score', 'number'], ['Model context (tokens)', 'number'], ['Ollama capabilities', 'text'], ['Released', 'text'], ['Source', 'text']];
   const remoteColumns = [['Model', 'text'], ['Provider', 'text'], ['Type', 'text'], ['Input', 'number'],
-    ['Output', 'number'], ['Cache read', 'number'], ['Context tokens', 'number'], ['Capabilities', 'text']];
+    ['Output', 'number'], ['Cache read', 'number'], ['Context tokens', 'number'], ['Capabilities', 'text'], ['Released', 'text']];
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fritz model catalog</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/styles.css">
@@ -228,7 +251,7 @@ function renderPage() {
   </section>
   <section id="remote" data-catalog-location>
     <h2>Remote models</h2>
-    <p class="catalog-note">Pricing from <a href="https://models.dev">Models.dev</a> is shown in USD per million tokens. Context limits are published snapshots. Providers can apply different limits to your account or route.</p>
+    <p class="catalog-note">Pricing from provider documentation and <a href="https://models.dev">Models.dev</a> is shown in USD per million tokens. Context limits are published snapshots. Providers can apply different limits to your account or route.</p>
     ${filters({ models: remote })}
     ${table('Remote models by creator', remoteColumns, remote)}
   </section>

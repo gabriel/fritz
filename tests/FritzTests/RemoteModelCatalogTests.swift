@@ -19,7 +19,7 @@ final class RemoteModelCatalogTests: XCTestCase {
     func testBrowsableCatalogIncludesTextChatWithoutClaimingAConfiguredConnection() async throws {
         let session = makeSession()
         defer { session.invalidateAndCancel(); PricingURLProtocol.handler = nil }
-        let payload = Data(#"{"schema_version":1,"catalog_version":1000000,"model_info":{"currency":"USD","unit":"per_million_tokens","providers":{"anthropic":{"models":{"chat-fixture":{"name":"Catalog Chat","modalities":{"input":["text"],"output":["text"]},"limit":{"context":64}},"embedding-fixture":{"modalities":{"input":["text"],"output":["embedding"]},"limit":{"context":64}},"image-fixture":{"modalities":{"input":["text"],"output":["text","image"]},"limit":{"context":0}}}}}}}"#.utf8)
+        let payload = Data(#"{"schema_version":1,"catalog_version":1000000,"model_info":{"currency":"USD","unit":"per_million_tokens","providers":{"anthropic":{"models":{"chat-fixture":{"name":"Catalog Chat","modalities":{"input":["text"],"output":["text"]},"limit":{"context":64}},"embedding-fixture":{"modalities":{"input":["text"],"output":["embedding"]},"limit":{"context":64}},"live-fixture":{"catalog_only":true,"modalities":{"input":["text","audio"],"output":["text","audio"]},"limit":{"context":128}},"image-fixture":{"modalities":{"input":["text"],"output":["text","image"]},"limit":{"context":0}}}}}}}"#.utf8)
         PricingURLProtocol.handler = { _ in (200, [:], payload) }
         let catalog = RemoteModelCatalog(session: session)
         await catalog.refresh()
@@ -124,6 +124,8 @@ final class RemoteModelCatalogTests: XCTestCase {
         _ = await (first, second)
         XCTAssertNil(catalog.error)
         XCTAssertEqual(count.withLock { $0 }, 1)
+        XCTAssertEqual(catalog.releaseDate(provider: .adapter(.jev), modelID: "jev-latest"), "2026-09-15")
+        XCTAssertNil(catalog.releaseDate(provider: .adapter(.jev), modelID: "unlisted"))
         let call = usage(input: 100, output: 20)
         let result = catalog.summary(usage: ChatUsage(calls: [call]), provider: .openAI, modelID: "gpt-6-luna", modelName: "Luna")
         XCTAssertEqual(try XCTUnwrap(result.costUSD), 0.00002, accuracy: 0.00000001)

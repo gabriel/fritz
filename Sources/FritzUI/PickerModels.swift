@@ -12,6 +12,13 @@ public struct PickerProvider: Identifiable, Hashable, Sendable {
     self.displayName = displayName
     self.groupID = groupID
   }
+
+  public init(_ provider: AIProviderKind) {
+    self.init(id: provider.rawValue, displayName: provider.name, groupID: provider.rawValue)
+  }
+
+  var isFritzChatProvider: Bool { groupID == AIProviderKind.fritz.rawValue }
+  var modelSectionName: String { isFritzChatProvider ? "Local" : displayName }
 }
 
 public struct PickerBadge: Equatable, Sendable {
@@ -147,5 +154,76 @@ public struct ModelPickerLabel: View {
     .font(.body).foregroundStyle(.primary)
     .padding(.horizontal, 5).padding(.vertical, 4)
     .contentShape(Rectangle())
+  }
+}
+
+/// A labeled model picker for forms and sheets.
+public struct ModelPickerField<Value>: View {
+  let label: LocalizedStringKey
+  let placeholder: String
+  let models: [ModelPickerItem<Value>]
+  let recentModels: [ModelPickerItem<Value>]
+  let selectedModelID: String?
+  let defaultModel: ModelPickerItem<Value>?
+  let showsFilters: Bool
+  let configureModels: (() -> Void)?
+  let configureLocalModels: (() -> Void)?
+  let selectModel: (Value) -> Void
+  @State private var isPresented = false
+
+  public init(
+    _ label: LocalizedStringKey, models: [ModelPickerItem<Value>], selectedModelID: String?,
+    placeholder: String = "Choose Model…", recentModels: [ModelPickerItem<Value>] = [],
+    defaultModel: ModelPickerItem<Value>? = nil, showsFilters: Bool = true,
+    configureModels: (() -> Void)? = nil, configureLocalModels: (() -> Void)? = nil,
+    selectModel: @escaping (Value) -> Void
+  ) {
+    self.label = label
+    self.placeholder = placeholder
+    self.models = models
+    self.recentModels = recentModels
+    self.selectedModelID = selectedModelID
+    self.defaultModel = defaultModel
+    self.showsFilters = showsFilters
+    self.configureModels = configureModels
+    self.configureLocalModels = configureLocalModels
+    self.selectModel = selectModel
+  }
+
+  public var body: some View {
+    let selectedModel = models.first { $0.id == selectedModelID }
+      ?? defaultModel.flatMap { $0.id == selectedModelID ? $0 : nil }
+    let title = selectedModel?.displayName ?? placeholder
+    LabeledContent(label) {
+      Button {
+        isPresented = true
+      } label: {
+        ModelPickerLabel(title: title)
+      }
+      .buttonStyle(.plain)
+      .accessibilityLabel(Text(label))
+      .accessibilityValue(title)
+      .popover(isPresented: $isPresented) {
+        ModelPickerPopover(
+          models: models, recentModels: recentModels, modelProviders: [],
+          selectedModelID: selectedModelID, selectModel: { model in
+            isPresented = false
+            selectModel(model.value)
+          },
+          configureModels: dismissingAction(configureModels),
+          configureLocalModels: dismissingAction(configureLocalModels),
+          defaultModel: defaultModel, showsFilters: showsFilters
+        )
+      }
+    }
+  }
+
+  private func dismissingAction(_ action: (() -> Void)?) -> (() -> Void)? {
+    action.map { action in
+      {
+        isPresented = false
+        action()
+      }
+    }
   }
 }

@@ -144,21 +144,27 @@ the access key in the iPhone provider.
    selects that model in the conversation; cancellation preserves the draft.
 3. Use **File → New Local Model** or **File → New Remote Model**, the toolbar's
    CPU (local) and cloud (remote) buttons, or the **Models** menu to open the
-   separate lists. Local Models groups Fritz-managed models and Ollama Library
-   listings without a native equivalent in alphabetically sorted family folders. Expand a folder such as
-   Qwen to see its models, or search by model or family name to see matching
-   models directly. Use **Expand All** or **Collapse All**
-   in the toolbar’s model family menu to act on all families shown. **Use Model**
-   in a local setup sheet selects the model in the open conversation’s composer.
-   Configure API services such as Ollama in Remote Models, including when hosted on this Mac.
+   separate lists. Local Models shows Fritz-managed models and Ollama Library
+   listings without a matching Fritz variant in a single list, sorted by model
+   name by default. Search by model or family name. Choose **Ollama** for
+   Library listings and builds downloaded
+   from Ollama, or **Local** for other Fritz-managed models. Use the model type
+   buttons to show LLMs, decision models, embeddings, speech models, or OCR
+   models. Select an active filter button again to clear it.
+   **Use Model** in a local setup sheet selects the model in the open
+   conversation’s composer. Configure API services such as Ollama in Remote
+   Models, including when hosted on this Mac.
    Remote Models shows providers with a comma-separated model summary, recent
-   selections first. Use the filter menu in either window to show LLMs or
-   decision models. In Local Models, choose **Source** to show all models, Fritz
-   models, or the Ollama Library. Filter Fritz models by download status,
-   **Runnable on This Mac**, or **Abliterated**, and browse Ollama listings by
-   capability. In Remote Models, use **Show Ollama** to control whether the
-   Ollama provider appears. Choose **Clear** at the
-   top of the filter menu to reset active filters. **Download** shows file size.
+   selections first. Select a provider and choose **Show Models** to see
+   individual release dates. In Remote Models, use **Sort Models** to order
+   providers by their first model release in either direction. In Local Models,
+   click any column header to sort and click again to reverse the order.
+   Rows with unavailable values appear last. For download size ranges, sorting
+   uses the lower end of the range. Control-click the Local Models table and
+   choose **Filter Models** to filter by download status, **Runnable on This
+   Mac**, **Abliterated**, or Ollama capability. In Remote Models, filter by
+   model type or use **Show Ollama** to toggle the Ollama provider. Choose
+   **Clear** in either filter menu to reset active filters. **Download** shows file size.
    **Est. RAM / Needed** shows approximate weight memory and recommended system
    RAM. Actual memory also depends on the context and cache settings.
    **New Remote Model…** also supports custom endpoints and model
@@ -216,7 +222,7 @@ responses still depend on the model and prompt. The 3B Dolphin download is
 about 2.02 GB with 8 GB RAM recommended; both 8B downloads are about 4.92 GB
 with 16 GB recommended. Nemo is about 7.48 GB with 24 GB recommended.
 
-Fritz currently groups conversations under projects in the sidebar. Attaching a
+Fritz lists projects and standalone chats in the sidebar. Attaching a
 folder lets models with native tool support read and change files and run local
 processes. **These actions run with your macOS user permissions; the folder is
 not an OS sandbox.** Attach only folders you trust. This workflow is planned to
@@ -224,13 +230,44 @@ move toward narrower, permission-based personal sources. **Settings → Tools** 
 a model for chat’s decision tool or leave it on **Automatic**. Download decision
 models in **Local Models** or add a connection in **Remote Models**. See [folder access and limits](docs/folder-actions.md).
 
+## Inbox on Mac
+
+To get an alert about a live page, open it in Fritz and choose **Inbox → New Request**.
+Describe the condition (for example, “Notify me when pickup is available”), choose the
+page under **Check a tab**, select a model and interval, and click **Start Checking**.
+While Fritz is running, the model reads that tab’s current main document on each check.
+The page updates as it normally would in the browser. Checks do not reload it.
+The selected model receives the page observation and a short summary from the previous check.
+Fritz saves the first match in Inbox and posts a macOS notification if allowed.
+Use **Stop Checking** to end a request. An unavailable tab, missing WebKit Accessibility
+permission, or model error pauses the check and shows the reason in Inbox.
+
+Open **Inbox** above Projects to see requests across Fritz. Use the sidebar icon
+in the window toolbar to hide or show the left sidebar. Use **New Request**
+to submit a task using an available default chat model. Choose a project or leave
+it under **No project**. **Start Request** sends the request in a new chat.
+Check **Save for Later** and click **Save Request** to keep it in Inbox, then
+choose **Start in Chat** to prepare an editable draft. You can also use **Save to Inbox** on a chat
+message to capture it with a link back to the source.
+
+Fritz adds explicit questions and proposals to create reminders, open mail
+drafts, and send messages. Review the details and respond in Inbox or Chat.
+**Open in Chat** returns to the source conversation. The sidebar count tracks
+requests that need your attention, including those you haven’t opened yet.
+Resolved requests appear in **History**. Snoozed requests return at the selected
+time. If a turn ended before you could respond, **Review again in Chat**
+prepares a draft for a new turn.
+
 ## Chat instructions
 
 The built-in instructions are “You are Fritz, a helpful assistant.” Edit them
 in **Settings → Harness → Default Chat Instructions**. To add guidance for one
 project, open its sidebar context menu and choose **Project Instructions…**.
 Each new chat keeps the instructions it started with. Folder tool rules and
-the folder’s `AGENTS.md` also apply when a folder is attached.
+the folder’s `AGENTS.md` also apply when a folder is attached and project access
+is enabled. Choose access per chat in the composer. Set the default for chats
+that follow Settings in **Settings → Permissions → Default Project Access**.
+Fritz starts with Read Only.
 
 ## Chat attachments on Mac
 
@@ -322,6 +359,10 @@ within the app's browser profile. Type `@` in the chat composer and select an op
 or URL. Each selected tab appears as a capsule in the draft. Sending the message
 gives a tool-capable model access to up to four referenced tabs for the current response. Fritz can inspect visible text and controls,
 click a control, or fill a text field in the live page in either browser build.
+In either edition, ask a question such as “Which delivery options are selected?”
+The agent can read main-document text, control labels, and accessibility states
+through the browser’s accessibility tree without executing a script on the page.
+For the WebKit edition, allow the Fritz app you use in **System Settings → Privacy & Security → Accessibility**.
 Closing a tab ends access. If it moves to a different site, mention it again.
 The model receives the reference and any content it reads through a tool call,
 including when you use a remote model.
@@ -386,11 +427,17 @@ make dev-open BROWSER_ENGINE=chromium
 make build BROWSER_ENGINE=chromium CONFIGURATION=release
 ```
 
-The opt-in build downloads a pinned upstream CEF archive for the host
-architecture and checks its SHA-256 before compiling. The optimized app stages
+Apple silicon Chromium builds use the [pinned rel-tools framework and corresponding source](https://github.com/rel-me/rel-tools/releases/tag/cef-158.0.7-macos-arm64.1).
+Intel builds use the pinned upstream x86_64 CEF distribution. Both builds verify
+the archive SHA-256 before compiling. To use an existing compatible
+macOS CEF binary distribution, set `FRITZ_CEF_ROOT` to its extracted directory
+when running the Chromium build. The bridge builds against the supplied headers
+and the app bundles the matching framework. The build uses the distribution’s `CEFPreferenceDefaults.json` when present.
+To override its request-context preferences, set `FRITZ_CEF_PREFERENCES` to a JSON object mapping
+preference names to their typed defaults. Fritz bundles this file at build time. The optimized app stages
 at `dist/Fritz Chromium.app`. Chromium has its own app identity, settings, and
-website data. Debug app names use `FritzWebViewDebug{PR number}` and
-`FritzChromiumDebug{PR number}`, with a checkout hash when a linked branch has
+website data. Debug app names use `FritzDebug{PR number}` and
+`FritzCrDebug{PR number}`, with a checkout hash when a linked branch has
 no PR. Each Chromium Debug or ad-hoc rebuild receives its own encrypted browser
 profile and Keychain namespace. A certificate-signed Release build uses a
 stable Fritz Chromium namespace across updates. The [Fritz download page](https://fritz.rel.me/) offers a separate Apple silicon installer. Use that installer or rebuild from source to update Chromium. In-app automatic updates are available for the default WebKit edition.

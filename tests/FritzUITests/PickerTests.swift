@@ -29,7 +29,7 @@ final class PickerTests: XCTestCase {
     let sections = ModelPickerData.sections(
       from: models, recentModels: [models[0], model("deleted")],
       providerOrder: ["compatible", "rel"])
-    XCTAssertEqual(sections.map(\.title), ["Recent", "Installed", "compatible", "bedrock", "rel", "fritz"])
+    XCTAssertEqual(sections.map(\.title), ["Recent", "Installed", "compatible", "bedrock", "rel", "Local"])
     XCTAssertEqual(sections.first { $0.id == .installed }?.models.map(\.id), ["installed"])
     XCTAssertEqual(sections.last?.models.map(\.id), ["download"])
     XCTAssertEqual(sections.first?.models.map(\.id), ["local"])

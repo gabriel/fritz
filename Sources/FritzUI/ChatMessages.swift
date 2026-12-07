@@ -2,25 +2,44 @@ import SwiftUI
 
 public struct ChatUserMessage: View {
     let content: String
+    private let saveToInbox: (() -> Void)?
 
-    public init(content: String) { self.content = content }
+    public init(content: String, saveToInbox: (() -> Void)? = nil) {
+        self.content = content
+        self.saveToInbox = saveToInbox
+    }
 
     public var body: some View {
         HStack(alignment: .top) {
             Spacer(minLength: 52)
 
-            Text(content)
-                .font(.body)
-                .chatTextSelection()
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .background(
-                    Color.primary.opacity(0.055),
-                    in: RoundedRectangle(cornerRadius: 16, style: .continuous)
-                )
-                .frame(maxWidth: 620, alignment: .trailing)
+            HStack(spacing: 4) {
+                Text(content)
+                    .font(.body)
+                    .chatTextSelection()
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(
+                        Color.primary.opacity(0.055),
+                        in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    )
+
+                if let saveToInbox { SaveToInboxButton(action: saveToInbox) }
+            }
+            .frame(maxWidth: 620, alignment: .trailing)
         }
         .frame(maxWidth: .infinity)
+    }
+}
+
+struct SaveToInboxButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button("Save to Inbox", systemImage: "tray.and.arrow.down", action: action)
+            .modifier(FritzPanelIconControl())
+            .help("Save to Inbox")
+            .accessibilityInputLabels(["Save to Inbox"])
     }
 }
 

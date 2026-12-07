@@ -11,7 +11,8 @@ relevant light/dark, empty, populated, loading, and error states. For changes to
 the following surfaces, include these behaviors:
 
 - **Window and toolbar:** traffic lights, drag regions, resize/minimum width,
-  persistent sidebar without a toggle, + menu, New Project default folder creation,
+  the native left sidebar toggle in the toolbar and View menu, selection when hiding
+  and showing the sidebar in Chat and Inbox, + menu, New Project default folder creation,
   custom folder selection/cancel, and Settings
   opening with Command-comma. The toolbar CPU and cloud buttons open Local Models and Remote Models directly, without a dropdown.
   Enter and exit fullscreen in light and dark appearance; the toolbar background
@@ -20,6 +21,11 @@ the following surfaces, include these behaviors:
   a flat toolbar strip.
   Compare the toolbar with the exposed padding around the rounded detail corner:
   the color must remain continuous in fullscreen as well as in a normal window.
+- **Inbox:** Check that the table has square corners in light and dark appearance.
+  Verify the empty messages and select a populated row to reveal request details.
+  In New Request, open the shared model picker, search configured chat models,
+  select a default, and reopen the sheet to verify that selection persists.
+  Verify that the picker opens Local and Remote Models when no model is configured.
 - **Local model status bar:** Check the bottom of the main window while a local
   model starts, runs, and stops. Verify memory updates, idle and remote-only chats,
   the View menu toggle, and preference restoration after relaunch. The resident
@@ -124,18 +130,23 @@ the following surfaces, include these behaviors:
   Move Models/Keep Existing/Cancel with existing files, actual installed folder display,
   progress cancellation/retry, conflict and active-use errors, and Quit during a move.
 - **Settings:** exactly one app-menu Settings item and Command-comma reopening the
-  selected page. OpenUI is the final sidebar item. Check the shared title-free
+  selected page. Navigate the Chat, Integrations, and Advanced sidebar groups by
+  keyboard and confirm the visible controls or empty state track the selection.
+  OpenUI is the final sidebar item. Check the shared title-free
   unified toolbar, native traffic lights, a
-  persistent sidebar without a toggle, and a rounded detail surface that begins
-  below the toolbar in light/dark appearance. General appearance,
+  persistent sidebar without a toggle, and a detail background that fills its
+  column in light/dark appearance. Verify that pane names appear in the sidebar
+  and each detail starts with its controls or status. Check the row spacing
+  and borderless group fills. General appearance,
   update channel, and CLI install feedback. Click the label, blank space, and
   chevron in General’s Licenses row. Verify the sheet scrolls through the local
   model licenses and Ollama link and closes with Done. In Memory, verify the
-  native table and toolbar in empty and populated states, and exercise adding,
+  native list and toolbar in empty and populated states, and exercise adding,
   editing by double-click, and deleting a selected memory. In long Settings
   pages, check that overlay and always-visible scrollbars stay on the right
-  edge of the detail surface and clear its rounded corners at both ends.
-  In Decision, verify Automatic, setup guidance when empty, local and remote
+  edge of the detail column.
+  In Decision, verify the unboxed catalog links and their diagonal arrows.
+  Check Automatic, setup guidance when empty, local and remote
   choices, persistence after relaunch, and
   feedback when a selected model is removed. Open both catalogs and check the
   Decision Models filter on first open and when each window is already open.
@@ -155,29 +166,36 @@ the following surfaces, include these behaviors:
   record card, redundant Not installed status, fixed-height empty area, or separate
   destination footer. Check long names, wrapped errors, linear progress, memory
   warnings, Settings navigation, Escape, and Command-Q after presentation updates.
-  Local Models uses native disclosure rows for every family, including singleton
-  and filtered results, and sorts folders alphabetically by family name. Check
-  expanding and collapsing a family, searching by family and model name, and
-  opening setup from a child row. Search opens matching
-  families by default. Check the toolbar’s Expand All and Collapse All actions
-  with mixed disclosure states, filtered results, and a selected model row.
-  Folder rows have no model actions and show only the family name.
+  Local Models shows a flat table sorted by model name by default. Check
+  searching by family and model name and opening setup directly from a model
+  row. Click each column header twice and verify the sort direction changes.
+  Check numeric ordering for Download, Est. RAM, and Context, including mixed
+  units and unavailable values. Check that the Context sort uses the first
+  displayed value when Automatic and maximum differ. Check each model type filter, clearing it
+  by clicking again, and combining it with a source filter and search.
+  Resize the window and check the leading source filters, trailing model type
+  filters, and separator above the table.
   At the Local Models window's minimum width, verify the model columns fit
   without horizontal scrolling. Check that Model shows the name and type,
-  Download shows the rounded file size, and Est. RAM / Needed shows estimated
-  weight memory and the recommended system RAM or a dash when unavailable.
+  Download shows the rounded file size, and Est. RAM shows approximate weight
+  and KV cache memory where available. Check whole and half GiB totals, the
+  `≅` prefix when 8-bit is selected, and a weights-only estimate when cache data
+  is unavailable. Check the reference context and cache modes in the estimate's help.
   Double-click an Ollama Library row to verify its description and capability
   list are available in Model Details. Search for TinyLlama and PPLX Decider Flash
   and check that each appears through its Fritz row, with Ollama Details in
   its context menu. Search for Qwen 3.6 and check that the Ollama 35B reference
   remains alongside the Fritz 27B variant. Check that Install in Ollama appears for
   a missing variant, and that an installed variant shows its status on reopen.
-  Switch Local Models between All Sources, Fritz, and Ollama Library. Verify
-  that source changes clear inapplicable filters and that Ollama Capability
-  narrows the library. In Remote Models, toggle Show Ollama and check both
-  catalog and configured provider rows. In both windows, verify Clear appears first in the
-  filter menu. Choose it and check that the filters and toolbar indicator reset
-  and Clear disappears.
+  Verify that Local excludes Ollama Library listings, Fritz builds sourced from
+  Ollama, and the Ollama Capability menu item. Switch to Ollama and verify that
+  both Ollama row types appear and that capability filtering narrows the results.
+  Clear the source and verify that previous source changes cleared inapplicable
+  filters. In Remote Models, toggle Show Ollama and check both
+  catalog and configured provider rows. In Local Models, open Filter Models by
+  Control-clicking the table. In both filter menus, check that Clear appears
+  first while filters are active, resets them, and disappears afterward. In
+  Remote Models, check that the toolbar indicator resets.
   Check compact Context values, exact token counts in help, and the selected
   cache mode or 8-bit recommendation alongside the count.
   Check the Context column uses the latest measured Automatic fit for the
@@ -191,7 +209,11 @@ the following surfaces, include these behaviors:
   Remote Models shows providers with recent models first in comma-separated,
   tail-truncated summaries; setup/edit/remove acts on the selected provider.
   The composer always offers Choose Model; Local and Remote filters precede
-  providers and filter without opening setup. When provider chips overflow,
+  providers and filter without opening setup. In the chat and Inbox pickers,
+  verify that Local shows Fritz-managed models and Ollama remains a separate
+  provider filter. In mixed Recent results, check that installed Fritz models
+  show the drive icon alone and Ollama models show the provider name once.
+  When provider chips overflow,
   verify the ellipsis menu opens with Local Models and Remote Models first.
   Check that both shortcuts open their list windows and that an overflow
   provider can be selected and cleared while the picker stays open.

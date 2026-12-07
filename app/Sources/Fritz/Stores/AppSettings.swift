@@ -4,6 +4,28 @@ import Fritz
 import FritzUpdates
 import OpenUI
 
+enum ProjectAccess: String, Codable, CaseIterable {
+    case disabled, readOnly, readWrite, commands
+
+    var title: String {
+        switch self {
+        case .disabled: "Off"
+        case .readOnly: "Read Only"
+        case .readWrite: "Read & Write"
+        case .commands: "Read, Write & Run Commands"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .disabled: "Fritz does not open attached folders or read their AGENTS.md files."
+        case .readOnly: "Fritz can list and read files in attached project folders."
+        case .readWrite: "Fritz can also create and edit files and move files to Trash in attached project folders."
+        case .commands: "Shell commands run with your macOS user permissions and can reach files outside the attached folder."
+        }
+    }
+}
+
 struct HarnessSettings: Codable, Equatable, Sendable {
     var automaticCompaction = true
     var contextTokens = 0
@@ -27,7 +49,9 @@ struct HarnessSettings: Codable, Equatable, Sendable {
         + "\nIn Fritz, follow-up buttons and forms add editable text to the chat draft. The user sends it separately."
 
     private(set) var defaultInstructions = AppSettings.builtInInstructions
+    private(set) var inboxModelID: String?
     private(set) var openUIInstructions = AppSettings.builtInOpenUIInstructions
+    private(set) var defaultProjectAccess = ProjectAccess.readOnly
     var isOpenUIEnabled = false { didSet { save(isOpenUIEnabled, key: "openUIEnabled") } }
     var appearance = AppAppearance.system.rawValue { didSet { save(appearance, key: "appearance") } }
     var updateChannel = AppUpdateChannel.release.rawValue { didSet { save(updateChannel, key: "updateChannel") } }
@@ -54,7 +78,9 @@ struct HarnessSettings: Codable, Equatable, Sendable {
             showsMenuBarExtra = try database.setting("showsMenuBarExtra") ?? false
             decisionModel = try database.setting("decisionModel") ?? Self.automaticDecisionModel
             harness = try database.setting("harness") ?? HarnessSettings()
+            defaultProjectAccess = try database.setting("projectAccess") ?? .readOnly
             defaultInstructions = try database.setting("defaultInstructions") ?? Self.builtInInstructions
+            inboxModelID = try database.setting("inboxModelID")
             openUIInstructions = try database.setting("openUIInstructions") ?? Self.builtInOpenUIInstructions
             isOpenUIEnabled = try database.setting("openUIEnabled") ?? false
             quantizedKVCacheModelIDs = try database.setting("quantizedKVCacheModelIDs") ?? []
@@ -62,6 +88,12 @@ struct HarnessSettings: Codable, Equatable, Sendable {
             canSave = false
             self.error = "Could not restore settings: \(error.localizedDescription)"
         }
+    }
+
+    func setInboxModel(_ id: String) throws {
+        guard canSave else { throw AgentFailure(message: "Settings could not be loaded.") }
+        try database.set(id, for: "inboxModelID")
+        inboxModelID = id
     }
 
     func setDefaultInstructions(_ input: String) throws {
@@ -79,6 +111,12 @@ struct HarnessSettings: Codable, Equatable, Sendable {
         }
         try database.set(instructions, for: "openUIInstructions")
         openUIInstructions = instructions
+    }
+
+    func setDefaultProjectAccess(_ access: ProjectAccess) throws {
+        guard canSave else { throw AgentFailure(message: "Settings could not be loaded.") }
+        try database.set(access, for: "projectAccess")
+        defaultProjectAccess = access
     }
 
     nonisolated static func validatedInstructions(_ input: String) throws -> String {

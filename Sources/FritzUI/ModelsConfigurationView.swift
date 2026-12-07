@@ -272,15 +272,15 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
                 Section {
                     if let initialModel {
                         LabeledContent("Model", value: initialModel.displayName)
-                    } else { Picker("Model", selection: Binding(
-                        get: { nativeModel.selectedModelID },
-                        set: { nativeModel.select($0) }
-                    )) {
-                        ForEach(nativeModel.catalog) { model in
-                            Text(model.name).tag(model.id)
+                    } else {
+                        ModelPickerField("Model", models: nativeModel.catalog.map { model in
+                            .init(id: model.id, value: model.id, displayName: model.name,
+                                  modelID: model.id, provider: .init(preset.provider))
+                        }, selectedModelID: nativeModel.selectedModelID, showsFilters: false) {
+                            nativeModel.select($0)
                         }
+                        .disabled(nativeModel.state.isBusy)
                     }
-                    .disabled(nativeModel.state.isBusy) }
                     if let quantizedKVCache {
                         Toggle("8-bit Chat KV Cache", isOn: quantizedKVCache)
                             .disabled(isSaving || nativeModel.state.isBusy)
@@ -460,11 +460,27 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
             }
         }
         Section {
-            DisclosureGroup("Advanced", isExpanded: $showsAdvanced) {
+            Button {
+                showsAdvanced.toggle()
+            } label: {
+                HStack {
+                    Text("Advanced")
+                    Spacer()
+                    Image(systemName: showsAdvanced ? "chevron.down" : "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(showsAdvanced ? "Expanded" : "Collapsed")
+
+            if showsAdvanced {
                 if !requiresEndpoint { endpointField }
                 if category == .llm {
                     TextField("Connection name", text: $name)
-                    if initialModel == nil && !usesBedrockProfile {
+                    if showsManualModelID {
                         TextField("Manual Model ID", text: $modelID, prompt: Text("Optional")).autocorrectionDisabled()
                     }
                 }
@@ -496,6 +512,7 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
     private var usesBedrockProfile: Bool {
         AIProviderPreset.matching(provider: preset.provider, baseURL: resolvedEndpoint) == .amazonBedrockRuntime
     }
+    private var showsManualModelID: Bool { category == .llm && initialModel == nil && !usesBedrockProfile }
     private var resolvedEndpoint: String {
         let value = endpoint.trimmingCharacters(in: .whitespacesAndNewlines)
         return value.isEmpty ? preset.baseURL : value
@@ -511,12 +528,14 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
                 + (managesLocalAPI || nativeModel.state == .installed ? 65 : 0)
                 + (nativeModel.installedURL == nil ? 44 : 50)
         } else if category == .decision {
-            base = 350 + (showsAdvanced ? 100 : 0)
+            base = 350
         } else {
-            base = 370 + (requiresEndpoint ? 64 : 0) + (showsAdvanced ? (requiresEndpoint ? 150 : 210) : 0)
+            base = 370 + (requiresEndpoint ? 64 : 0)
                 + (discoveryError == nil ? 0 : 60)
         }
-        return base - (existing == nil ? 32 : 0) + (duplicateConnection == nil ? 0 : 44)
+        let advancedRows = (requiresEndpoint ? 0 : 1) + (category == .llm ? 1 : 0) + (showsManualModelID ? 1 : 0)
+        let advancedHeight: CGFloat = !managesLocalModels && showsAdvanced ? CGFloat(advancedRows) * 40 : 0
+        return base + advancedHeight - (existing == nil ? 32 : 0) + (duplicateConnection == nil ? 0 : 44)
     }
     private var canSubmit: Bool {
         if showsDecisionControls { return localSession.status != .stopping }
@@ -645,21 +664,62 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
     }
 }
 
+enum ModelReleaseSort: String, CaseIterable {
+    case defaultOrder
+    case newest = "Newest Release First"
+    case oldest = "Oldest Release First"
+
+    func sorted<Model>(_ models: [Model], date: (Model) -> String?) -> [Model] {
+        guard self != .defaultOrder else { return models }
+        return models.map { (model: $0, date: date($0)) }.sorted {
+            guard let left = $0.date else { return false }
+            guard let right = $1.date else { return true }
+            return self == .newest ? left > right : left < right
+        }.map(\.model)
+    }
+}
+
+struct ModelReleaseSortMenu: View {
+    @Binding var sort: ModelReleaseSort
+    let defaultTitle: String
+
+    var body: some View {
+        Menu {
+            Picker("Sort Models", selection: $sort) {
+                Text(defaultTitle).tag(ModelReleaseSort.defaultOrder)
+                Text(ModelReleaseSort.newest.rawValue).tag(ModelReleaseSort.newest)
+                Text(ModelReleaseSort.oldest.rawValue).tag(ModelReleaseSort.oldest)
+            }
+        } label: {
+            Label("Sort Models", systemImage: "arrow.up.arrow.down")
+        }
+        .help("Sort Models")
+    }
+}
+
 struct ProviderModelsSheet: View {
     @Environment(\.dismiss) private var dismiss
     let models: [DiscoveredAIModel]
     let recentModelIDs: [String]
-    let connectionID: UUID
+    let connectionID: UUID?
+    var title = "Models"
+    var releaseDate: ((String) -> String?)?
     @State private var searchText = ""
+    @State private var sort: ModelReleaseSort = .defaultOrder
+
     var body: some View {
         NavigationStack {
             FritzDialog {
                 List {
-                    if !recentModels.isEmpty {
-                        Section("Recent") { rows(recentModels) }
-                    }
-                    if !otherModels.isEmpty {
-                        Section(recentModels.isEmpty ? "Models" : "Other Models") { rows(otherModels) }
+                    if sort == .defaultOrder {
+                        if !recentModels.isEmpty {
+                            Section("Recent") { rows(recentModels) }
+                        }
+                        if !otherModels.isEmpty {
+                            Section(recentModels.isEmpty ? "Models" : "Other Models") { rows(otherModels) }
+                        }
+                    } else {
+                        rows(sort.sorted(filteredModels) { releaseDate?($0.id) })
                     }
                 }
                 .overlay {
@@ -668,8 +728,15 @@ struct ProviderModelsSheet: View {
             } actions: {
                 Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
             }
-            .navigationTitle("Models")
+            .navigationTitle(title)
             .searchable(text: $searchText, placement: .toolbar, prompt: "Search Models")
+            .toolbar {
+                if releaseDate != nil {
+                    ToolbarItem(placement: .primaryAction) {
+                        ModelReleaseSortMenu(sort: $sort, defaultTitle: "Provider Order")
+                    }
+                }
+            }
         }
         .frame(width: 420, height: 360)
         .buttonStyle(.automatic)
@@ -684,6 +751,7 @@ struct ProviderModelsSheet: View {
     }
 
     private var recentModels: [DiscoveredAIModel] {
+        guard let connectionID else { return [] }
         let prefix = "connection:\(connectionID.uuidString):"
         return recentModelIDs.compactMap { recentID in
             guard recentID.hasPrefix(prefix) else { return nil }
@@ -704,6 +772,10 @@ struct ProviderModelsSheet: View {
                 if model.id != model.displayName { Text(model.id).font(.caption).foregroundStyle(.secondary) }
                 Text(model.context?.summary ?? "Context limit unknown")
                     .font(.caption).foregroundStyle(.secondary)
+                if let releaseDate {
+                    Text(releaseDate(model.id).map { "Released \($0)" } ?? "Release date unknown")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
             .textSelection(.enabled)
         }

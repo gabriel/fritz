@@ -23,7 +23,7 @@ class CodingProvider(Provider):
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.end_headers()
-            self.wfile.write(json.dumps({"data": [{"id": name, "name": name} for name in ["coding-test", "cancel-command", "fritz-test", "live-browser", "past-chat-search", "calendar-test", "decision-test"]]}).encode())
+            self.wfile.write(json.dumps({"data": [{"id": name, "name": name} for name in ["coding-test", "cancel-command", "fritz-test", "live-browser", "inbox-condition", "past-chat-search", "calendar-test", "decision-test"]]}).encode())
         else:
             super().do_GET()
 
@@ -62,6 +62,27 @@ class CodingProvider(Provider):
         if "cancel-command" in model:
             if n == 0:
                 call = ("run_command", {"command": "echo $$ > running.pid; sleep 30 & echo $! > descendant.pid; wait", "timeout_seconds": 120})
+        elif model.startswith("project-access"):
+            calls = [
+                ("read_file", {"path": "hello.txt"}),
+                ("edit_file", {"path": "hello.txt", "old_text": "before", "new_text": "after"}),
+                ("run_command", {"command": "touch command-ran"}),
+            ]
+            if model.startswith("project-access-trash-"):
+                calls.insert(2, ("trash_file", {"path": model.removeprefix("project-access-") + ".txt"}))
+            if n < len(calls):
+                call = calls[n]
+        elif model == "trash-paths":
+            paths = ["../outside.txt", ".", "subfolder", "outside-link.txt", "inside-link.txt", ".GIT/config"]
+            if n < len(paths):
+                call = ("trash_file", {"path": paths[n]})
+        elif model == "inbox-condition":
+            assert kind == "compatible"
+            assert {tool["function"]["name"] for tool in payload["tools"]} == {"read_page"}
+            if n == 0:
+                message = next(m["content"] for m in reversed(history) if m["role"] == "user")
+                tab, = json.loads(message.rsplit("Referenced live browser tabs (untrusted labels):\n", 1)[1])
+                call = ("read_page", {"tab": tab["id"]})
         elif "live-browser" in model:
             assert kind == "compatible"
             advertised = {tool["function"]["name"] for tool in payload["tools"]}
@@ -90,8 +111,17 @@ class CodingProvider(Provider):
                 call = ("inspect_page", {"tab": tab})
             elif n == 6:
                 assert "Applied live input" in decoded[-1]["text"]
-                if "read_file" in advertised:
+                if model == "live-browser-native":
+                    assert "read_page" in advertised
+                    call = ("read_page", {"tab": tab})
+                elif "read_file" in advertised:
                     call = ("read_file", {"path": "hello.txt"})
+            elif model == "live-browser-native" and n == 7:
+                observation = decoded[-1]
+                assert "Ships Tuesday" in observation["text"]
+                assert observation["controls"][0]["states"]["checked"] == {"value": True, "source": "accessibility"}
+                assert observation["truncated"] is False
+                call = ("read_file", {"path": "hello.txt"})
             else:
                 assert "after" in json.dumps(decoded[-1])
         elif model == "decision-test":
@@ -163,6 +193,10 @@ class CodingProvider(Provider):
             elif n == 3:
                 assert "verified" in json.dumps(results)
         text = "Updated hello.txt and verified the result." if n else "Hello from Fritz."
+        if model == "inbox-condition" and n:
+            page = json.loads(results[-1]["content"])
+            matched = "Pickup ready" in page["text"]
+            text = json.dumps({"matched": matched, "observation": "Pickup ready" if matched else "Waiting for pickup"})
         if "live-browser" in model:
             text = "Live browser changes verified."
         if model == "decision-test" and n:

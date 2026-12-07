@@ -5,8 +5,8 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 branch="$(git -C "$root" symbolic-ref --short -q HEAD 2>/dev/null || true)"
 path_hash="$(printf '%s' "$root" | shasum -a 256 | awk '{print substr($1, 1, 8)}')"
 case "${BROWSER_ENGINE:-webkit}" in
-  webkit) debug_name=FritzWebViewDebug ;;
-  chromium) debug_name=FritzChromiumDebug ;;
+  webkit) debug_name=FritzDebug ;;
+  chromium) debug_name=FritzCrDebug ;;
   *) echo "error: BROWSER_ENGINE must be webkit or chromium" >&2; exit 1 ;;
 esac
 app_name="$debug_name"

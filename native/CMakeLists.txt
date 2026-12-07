@@ -12,3 +12,7 @@ add_library(fritz_llama STATIC bridge.cpp)
 target_compile_features(fritz_llama PRIVATE cxx_std_17)
 target_include_directories(fritz_llama PRIVATE "${FRITZ_LLAMA_SOURCE}")
 target_link_libraries(fritz_llama PRIVATE llama-common)
+
+add_executable(fritz_cache_estimate EXCLUDE_FROM_ALL cache-estimate.cpp)
+target_compile_features(fritz_cache_estimate PRIVATE cxx_std_17)
+target_link_libraries(fritz_cache_estimate PRIVATE llama-common)

@@ -76,6 +76,18 @@ reuse_settings=("configuration=$configuration" "name=$app_name" "bundle=$bundle_
   "feed=$feed_url" "public_key=$public_key" "data=${data_directory:-}"
   "models=${models_directory:-}" "keychain=${keychain_service:-}"
   "browser=$browser_engine")
+if [[ "$browser_engine" == chromium && -n "${FRITZ_CEF_ROOT:-}" ]]; then
+  reuse_settings+=("cef_root=$cef_root" "cef_digest=$cef_digest")
+  if [[ -z "${FRITZ_CEF_PREFERENCES:-}" && -f "$cef_root/CEFPreferenceDefaults.json" ]]; then
+    reuse_settings+=("cef_defaults=$(shasum -a 256 "$cef_root/CEFPreferenceDefaults.json" | cut -d' ' -f1)")
+  fi
+elif [[ "$browser_engine" == chromium ]]; then
+  reuse_settings+=("cef_archive=$cef_sha256")
+fi
+if [[ "$browser_engine" == chromium && -n "${FRITZ_CEF_PREFERENCES:-}" ]]; then
+  cef_preferences_digest=$(shasum -a 256 "$FRITZ_CEF_PREFERENCES" | cut -d' ' -f1)
+  reuse_settings+=("cef_preferences=$cef_preferences_digest")
+fi
 local_build_settings=()
 if [[ "${FRITZ_DISTRIBUTION:-0}" != 1 ]]; then
   local_build_settings=(ONLY_ACTIVE_ARCH=YES)
@@ -99,12 +111,18 @@ else
   rm -f "dist/.build-reuse-$configuration.json"
 fi
 if [[ "$browser_engine" == chromium ]]; then prepare_chromium; fi
+package_authorization=()
+if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+  # Public package downloads must not prompt for the runner's login Keychain.
+  package_authorization=(-packageAuthorizationProvider netrc)
+fi
 start_compiler_cache
 python3 scripts/parallel-build.py "$PWD/dist/build-logs" \
   cargo "${cargo_args[@]}" ::: \
   xcodebuild -quiet -project app/Fritz.xcodeproj -scheme Fritz \
   -configuration "$xcode_configuration" -derivedDataPath "$FRITZ_DERIVED_DATA" \
   -packageCachePath "$FRITZ_XCODE_CACHE" \
+  ${package_authorization[@]+"${package_authorization[@]}"} \
   -destination "platform=macOS,arch=$(uname -m)" \
   -onlyUsePackageVersionsFromResolvedFile \
   FRITZ_PRODUCT_NAME="$app_name" PRODUCT_BUNDLE_IDENTIFIER="$bundle_id" \
@@ -163,6 +181,9 @@ if [[ "$configuration" == debug || "$browser_engine" == chromium ]]; then
   plutil -insert FritzDataDirectory -string "$data_directory" "$plist"
   plutil -insert FritzModelsDirectory -string "$models_directory" "$plist"
   plutil -insert FritzKeychainService -string "$keychain_service" "$plist"
+fi
+if [[ "$configuration" == debug ]]; then
+  plutil -insert FritzReplacesRunningDebugApp -bool true "$plist"
 fi
 if [[ -n "$feed_url" ]]; then
   plutil -insert SUFeedURL -string "$feed_url" "$plist"

@@ -1,9 +1,13 @@
 import FritzUpdates
 import Fritz
 import FritzUI
+import SettingsUI
 import SwiftUI
 
-enum FritzSettingsTab: String, CaseIterable, Identifiable {
+private let settingsRowFontSize: CGFloat = 14
+private let settingsRowFont = Font.system(size: settingsRowFontSize)
+
+enum FritzSettingsTab: String, Identifiable {
     case general
     case harness
     case decision
@@ -13,13 +17,14 @@ enum FritzSettingsTab: String, CaseIterable, Identifiable {
     case telegram
     case integrations
     case tools
+    case permissions
     case service
     case archivedChats
     case openUI
 
     var id: String { rawValue }
 
-    var title: String {
+    var title: LocalizedStringKey {
         switch self {
         case .general: "General"
         case .openUI: "OpenUI"
@@ -31,6 +36,7 @@ enum FritzSettingsTab: String, CaseIterable, Identifiable {
         case .telegram: "Telegram"
         case .integrations: "Connected Apps"
         case .tools: "Tools"
+        case .permissions: "Permissions"
         case .service: "Service"
         case .archivedChats: "Archived Chats"
         }
@@ -48,6 +54,7 @@ enum FritzSettingsTab: String, CaseIterable, Identifiable {
         case .telegram: "paperplane"
         case .integrations: "app.connected.to.app.below.fill"
         case .tools: "wrench.and.screwdriver"
+        case .permissions: "lock.shield"
         case .service: "gearshape.2"
         case .archivedChats: "archivebox"
         }
@@ -57,79 +64,94 @@ enum FritzSettingsTab: String, CaseIterable, Identifiable {
 struct FritzSettingsView: View {
     @Bindable var state: FritzState
     @ObservedObject var updater: AppUpdater
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        GeometryReader { geometry in
-            NavigationSplitView(columnVisibility: .constant(.all)) {
-                List(selection: selection) {
-                    ForEach(FritzSettingsTab.allCases) { tab in
-                        Label(tab.title, systemImage: tab.systemImage).tag(tab)
-                    }
-                }
-                .listStyle(.sidebar)
-                .scrollContentBackground(.hidden)
-                .background(FritzWindowStyle.workspaceBackground)
-                .frame(minWidth: 190, idealWidth: 205, maxWidth: 280)
-                .navigationSplitViewColumnWidth(min: 190, ideal: 205, max: 280)
-                .toolbar(removing: .sidebarToggle)
-            } detail: {
-                Group {
-                    switch state.settingsTab {
-                    case .general:
-                        FritzGeneralSettingsView(updater: updater, settings: state.settings, modelStorage: state.providers.modelStorage)
-                    case .openUI:
-                        FritzOpenUISettingsView(settings: state.settings)
-                    case .harness:
-                        FritzHarnessSettingsView(settings: state.settings)
-                    case .decision:
-                        FritzDecisionSettingsView(agent: state.agent, settings: state.settings) { location in
-                            switch location {
-                            case .local: state.localDecisionCatalogRequest = UUID()
-                            case .remote: state.remoteDecisionCatalogRequest = UUID()
-                            }
-                        }
-                    case .memory:
-                        FritzMemorySettingsView(agent: state.agent)
-                    case .calendar:
-                        CalendarSettingsView(calendar: state.calendar)
-                    case .whatsapp:
-                        WhatsAppSettingsView(
-                            client: IntegrationClient(transport: state.agent), appName: "Fritz",
-                            capabilities: "Send /fritz followed by a message from the linked account. While Fritz is open, your default API-based chat model answers in the selected group.",
-                            contentBackground: FritzWindowStyle.contentBackground,
-                            testNotification: "This is a test notification from Fritz."
-                        )
-                    case .telegram:
-                        TelegramSettingsView(channel: state.integrations.telegram)
-                    case .integrations:
-                        PersonalIntegrationsSettingsView(integrations: state.integrations)
-                    case .tools:
-                        FritzToolsSettingsView(agent: state.agent)
-                    case .service:
-                        FritzServiceSettingsView(agent: state.agent, localModels: state.localModels)
-                    case .archivedChats:
-                        FritzArchivedChatsView(workspace: state.workspace)
-                    }
-                }
-                // Bound list-based pages to the window while reserving the bottom inset.
-                .frame(height: max(0, geometry.size.height - 8), alignment: .top)
-                .clipShape(RoundedRectangle(cornerRadius: FritzWindowStyle.cornerRadius, style: .continuous))
-                .padding(.leading, 4).padding(.trailing, 8).padding(.bottom, 8)
+        SettingsSplitView(
+            selection: selection,
+            sidebarBackground: FritzWindowStyle.workspaceBackground,
+            detailBackground: detailBackground
+        ) {
+            settingsRows([.general])
+
+            Section("Chat") {
+                settingsRows([.harness, .decision, .memory, .tools, .permissions, .archivedChats])
             }
-            .navigationSplitViewStyle(.prominentDetail)
-            // Keep a toolbar host so the unified titlebar retains the sidebar outline.
-            .toolbar {
-                if state.settingsTab != .memory {
-                    settingsToolbarHost
-                }
+            Section("Integrations") {
+                settingsRows([.integrations, .calendar, .whatsapp, .telegram])
             }
-            .frame(width: geometry.size.width, height: geometry.size.height)
+            Section("Advanced") {
+                settingsRows([.service, .openUI])
+            }
+        } detail: {
+            settingsPage
+                .font(settingsRowFont)
+        }
+        // Keep a toolbar host so the unified titlebar retains the sidebar outline.
+        .toolbar {
+            if state.settingsTab != .memory {
+                settingsToolbarHost
+            }
         }
         .onChange(of: state.providers.modelStorage.settingsRequestID, initial: true) { _, request in
             if request != nil { state.selectSettings(.general) }
         }
-        .fritzWindowBackground()
+        .fritzWindowBackground(resizable: true)
         .frame(minWidth: 800, minHeight: 500)
+    }
+
+    private var detailBackground: Color {
+        let background = FritzWindowStyle.contentBackground
+        return colorScheme == .dark ? background.mix(with: .indigo, by: 0.08, in: .device) : background
+    }
+
+    private func settingsRows(_ tabs: [FritzSettingsTab]) -> some View {
+        ForEach(tabs) { tab in
+            SettingsSidebarRow(tab.title, systemImage: tab.systemImage, value: tab)
+        }
+    }
+
+    @ViewBuilder
+    private var settingsPage: some View {
+        switch state.settingsTab {
+        case .memory:
+            FritzMemorySettingsView(agent: state.agent)
+        case .whatsapp:
+            WhatsAppSettingsView(
+                client: IntegrationClient(transport: state.agent), appName: "Fritz",
+                capabilities: "Send /fritz followed by a message from the linked account. While Fritz is open, your default API-based chat model answers in the selected group.",
+                contentBackground: .clear,
+                testNotification: "This is a test notification from Fritz.",
+                showsPageTitle: false
+            )
+        case .general:
+            FritzGeneralSettingsView(updater: updater, settings: state.settings, modelStorage: state.providers.modelStorage)
+        case .openUI:
+            FritzOpenUISettingsView(settings: state.settings)
+        case .harness:
+            FritzHarnessSettingsView(settings: state.settings)
+        case .decision:
+            FritzDecisionSettingsView(agent: state.agent, settings: state.settings) { location in
+                switch location {
+                case .local: state.localDecisionCatalogRequest = UUID()
+                case .remote: state.remoteDecisionCatalogRequest = UUID()
+                }
+            }
+        case .calendar:
+            CalendarSettingsView(calendar: state.calendar)
+        case .telegram:
+            TelegramSettingsView(channel: state.integrations.telegram)
+        case .integrations:
+            PersonalIntegrationsSettingsView(integrations: state.integrations)
+        case .tools:
+            FritzToolsSettingsView(agent: state.agent)
+        case .permissions:
+            FritzPermissionsSettingsView(settings: state.settings)
+        case .service:
+            FritzServiceSettingsView(agent: state.agent, localModels: state.localModels)
+        case .archivedChats:
+            FritzArchivedChatsView(workspace: state.workspace)
+        }
     }
 
     @ToolbarContentBuilder
@@ -160,6 +182,14 @@ private struct FritzDecisionSettingsView: View {
             let id: String
             let name: String
             let modelId: String
+
+            var pickerItem: ModelPickerItem<String> {
+                let isLocal = id.hasPrefix("local:")
+                let provider = isLocal ? PickerProvider(.ollaya)
+                    : PickerProvider(id: "remote-decision", displayName: "Remote Decision Models", groupID: "remote-decision")
+                return .init(id: id, value: id, displayName: isLocal ? name : "\(name) (\(modelId))",
+                             modelID: modelId, provider: provider, isInstalled: isLocal)
+            }
         }
 
         let models: [Model]
@@ -185,41 +215,31 @@ private struct FritzDecisionSettingsView: View {
                     Button("Retry") { refresh = UUID() }
                 }
             } else if let inventory {
-                Form {
+                SettingsForm {
                     Section {
-                        Picker("Decision Model", selection: $settings.decisionModel) {
-                            Text("Automatic").tag(AppSettings.automaticDecisionModel)
-                            if settings.decisionModel != AppSettings.automaticDecisionModel,
-                               !inventory.models.contains(where: { $0.id == settings.decisionModel }) {
-                                Text("Unavailable Model").tag(settings.decisionModel)
-                            }
-                            ForEach(inventory.models) { model in
-                                Text(model.id.hasPrefix("remote:") ? "\(model.name) (\(model.modelId))" : model.name)
-                                    .tag(model.id)
-                            }
-                        }
+                        ModelPickerField(
+                            "Decision Model", models: inventory.models.map(\.pickerItem),
+                            selectedModelID: settings.decisionModel, placeholder: "Unavailable Model",
+                            defaultModel: .init(id: AppSettings.automaticDecisionModel,
+                                                value: AppSettings.automaticDecisionModel, displayName: "Automatic",
+                                                modelID: AppSettings.automaticDecisionModel, provider: .init(.ollaya)),
+                            configureModels: { openModels(.remote) }, configureLocalModels: { openModels(.local) }
+                        ) { settings.decisionModel = $0 }
                     } footer: {
                         Text("Automatic uses the running local decision model first, then the smallest installed local model, then the first configured remote decision provider. Remote models receive the evidence used for each judgment.")
                         if let error = settings.error {
                             Text(error).foregroundStyle(.red)
                         }
-                    }
-                    Section {
-                        Button("Open Local Models") {
-                            requestDecisionFilter(.local)
-                            openWindow(id: "local-models")
-                        }
-                        Button("Open Remote Models") {
-                            requestDecisionFilter(.remote)
-                            openWindow(id: "remote-models")
-                        }
-                    } footer: {
                         if inventory.models.isEmpty {
                             Text(inventory.installGuidance)
                         }
+                        VStack(alignment: .leading, spacing: 8) {
+                            modelWindowLink("Open Local Models", location: .local)
+                            modelWindowLink("Open Remote Models", location: .remote)
+                        }
+                        .padding(.top, 4)
                     }
                 }
-                .fritzSettingsFormStyle()
             } else {
                 ProgressView("Loading Decision Models")
             }
@@ -240,6 +260,28 @@ private struct FritzDecisionSettingsView: View {
                 self.error = error.localizedDescription
             }
         }
+    }
+
+    private func modelWindowLink(_ title: LocalizedStringKey, location: ModelsLocation) -> some View {
+        Button {
+            openModels(location)
+        } label: {
+            HStack(spacing: 4) {
+                Text(title)
+                Image(systemName: "arrow.up.right")
+                    .font(.caption)
+                    .accessibilityHidden(true)
+            }
+            .font(settingsRowFont)
+        }
+        .buttonStyle(.link)
+        .accessibilityRemoveTraits(.isButton)
+        .accessibilityAddTraits(.isLink)
+    }
+
+    private func openModels(_ location: ModelsLocation) {
+        requestDecisionFilter(location)
+        openWindow(id: location == .local ? "local-models" : "remote-models")
     }
 }
 
@@ -268,15 +310,15 @@ private struct FritzMemorySettingsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Table(entries ?? [], selection: $selection) {
-                TableColumn("Saved Memory") { entry in
-                    Text(entry.text).lineLimit(1)
-                }
+            List(entries ?? [], selection: $selection) { entry in
+                Text(entry.text)
+                    .lineLimit(1)
+                    .listRowSeparator(.hidden)
             }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
             .accessibilityLabel("Saved Memories")
-            .alternatingRowBackgrounds(.disabled)
-            .scrollIndicators(.never, axes: .horizontal)
-            .fritzSettingsScrollIndicators()
+            .contentMargins(.trailing, -3, for: .scrollIndicators)
             .disabled(!canEdit)
             .contextMenu(forSelectionType: UUID.self) { ids in
                 if let id = ids.first, let entry = entries?.first(where: { $0.id == id }) {
@@ -289,6 +331,10 @@ private struct FritzMemorySettingsView: View {
             .overlay {
                 if loading {
                     ProgressView("Loading Memories").controlSize(.small)
+                } else if entries?.isEmpty == true {
+                    Text("No saved memories")
+                        .foregroundStyle(.secondary)
+                        .allowsHitTesting(false)
                 }
             }
 
@@ -357,7 +403,7 @@ private struct FritzMemorySettingsView: View {
                 Text(error).foregroundStyle(.orange).textSelection(.enabled)
             }
         }
-        .font(.callout)
+        .font(.footnote)
     }
 
     private func load() async {
@@ -392,14 +438,12 @@ private struct FritzHarnessSettingsView: View {
     @State private var editingInstructions = false
 
     var body: some View {
-        Form {
+        SettingsForm {
             Section {
                 LabeledContent("Default Chat Instructions") {
                     Button("Edit…") { editingInstructions = true }
                         .accessibilityLabel("Edit Default Chat Instructions")
                 }
-            } header: {
-                settingsTitle("Harness")
             }
             Section {
                 tokenPicker("Context Budget", selection: $settings.harness.contextTokens,
@@ -418,7 +462,6 @@ private struct FritzHarnessSettingsView: View {
                 Text("Compaction uses the selected model to summarize older messages. Remote models can incur an additional request charge. Your full transcript stays in Fritz.")
             }
         }
-        .fritzSettingsFormStyle()
         .sheet(isPresented: $editingInstructions) {
             ChatInstructionsSheet(title: "Default Chat Instructions", instructions: settings.defaultInstructions,
                                   resetValue: AppSettings.builtInInstructions, footer: "New chats start with these instructions.") {
@@ -432,11 +475,11 @@ private struct FritzHarnessSettingsView: View {
         }
     }
 
-    private func tokenPicker(_ title: String, selection: Binding<Int>, options: [Int]) -> some View {
-        Picker(title, selection: selection) {
-            Text("Automatic").tag(0)
+    private func tokenPicker(_ title: LocalizedStringKey, selection: Binding<Int>, options: [Int]) -> some View {
+        SettingsPicker(title, selection: selection) {
+            Text("Automatic").font(settingsRowFont).tag(0)
             ForEach(options, id: \.self) { value in
-                Text(value, format: .number).tag(value)
+                Text(value, format: .number).font(settingsRowFont).tag(value)
             }
         }
     }
@@ -447,7 +490,7 @@ private struct FritzOpenUISettingsView: View {
     @State private var editingInstructions = false
 
     var body: some View {
-        Form {
+        SettingsForm {
             Section {
                 Toggle("Enable OpenUI", isOn: $settings.isOpenUIEnabled)
                 LabeledContent("Prompt to Include") {
@@ -455,11 +498,8 @@ private struct FritzOpenUISettingsView: View {
                         .accessibilityLabel("Edit OpenUI Prompt")
                 }
                 .disabled(!settings.isOpenUIEnabled)
-            } header: {
-                settingsTitle("OpenUI")
             }
         }
-        .fritzSettingsFormStyle()
         .sheet(isPresented: $editingInstructions) {
             ChatInstructionsSheet(title: "OpenUI Prompt", instructions: settings.openUIInstructions,
                                   resetValue: AppSettings.builtInOpenUIInstructions, footer: nil) {
@@ -483,28 +523,24 @@ private struct FritzGeneralSettingsView: View {
 
     var body: some View {
         ScrollViewReader { proxy in
-            Form {
-                Section {
-                    LabeledContent("Appearance") {
-                        Picker("Appearance", selection: $settings.appearance) {
-                            ForEach(AppAppearance.allCases) { option in
-                                Text(option.title).tag(option.rawValue)
-                            }
+            SettingsForm {
+                Section("Interface") {
+                    SettingsPicker("Appearance", selection: $settings.appearance) {
+                        ForEach(AppAppearance.allCases) { option in
+                            Text(option.title).font(settingsRowFont).tag(option.rawValue)
                         }
-                        .labelsHidden()
-                        .pickerStyle(.segmented)
-                        .fixedSize()
                     }
                     Toggle("Show Fritz in Menu Bar", isOn: $settings.showsMenuBarExtra)
-                    LabeledContent("Update Channel") {
-                        Picker("Update Channel", selection: $settings.updateChannel) {
-                            ForEach(AppUpdateChannel.allCases) { option in
-                                Text(option.title).tag(option.rawValue)
-                            }
+                }
+                Section("Downloads") {
+                    ModelStorageLocation(storage: modelStorage, pathFontSize: settingsRowFontSize)
+                        .id("model-storage")
+                }
+                Section {
+                    SettingsPicker("Update Channel", selection: $settings.updateChannel) {
+                        ForEach(AppUpdateChannel.allCases) { option in
+                            Text(option.title).font(settingsRowFont).tag(option.rawValue)
                         }
-                        .labelsHidden()
-                        .pickerStyle(.segmented)
-                        .fixedSize()
                     }
                     LabeledContent("Fritz Command Line") {
                         Button("Install Command Line") {
@@ -512,7 +548,7 @@ private struct FritzGeneralSettingsView: View {
                         }
                     }
                 } header: {
-                    settingsTitle("General")
+                    Text("Maintenance")
                 } footer: {
                     if let installResult {
                         Label(installResult.message, systemImage: installResult.systemImage)
@@ -520,22 +556,15 @@ private struct FritzGeneralSettingsView: View {
                     }
                 }
                 Section {
-                    ModelStorageLocation(storage: modelStorage)
-                        .id("model-storage")
-                }
-                Section {
                     Button {
                         showsLicenses = true
                     } label: {
                         settingsActionLabel("Licenses", systemImage: "chevron.right")
-                            .frame(minHeight: 24)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .listRowInsets(EdgeInsets())
                 }
             }
-            .fritzSettingsFormStyle()
             .sheet(isPresented: $showsLicenses) {
                 FritzModelLicensesView()
             }
@@ -607,6 +636,40 @@ private func settingsActionLabel(_ title: String, systemImage: String) -> some V
     }
 }
 
+private struct FritzPermissionsSettingsView: View {
+    let settings: AppSettings
+    @State private var saveError: String?
+
+    var body: some View {
+        SettingsForm {
+            Section {
+                SettingsPicker("Default Project Access", selection: defaultProjectAccess) {
+                    ForEach(ProjectAccess.allCases, id: \.self) { access in
+                        Text(access.title).font(settingsRowFont).tag(access)
+                    }
+                }
+            } footer: {
+                Text(settings.defaultProjectAccess.detail)
+                Text("Used by chats that follow the Settings default.")
+                if let saveError {
+                    Text(saveError).foregroundStyle(.red)
+                }
+            }
+        }
+    }
+
+    private var defaultProjectAccess: Binding<ProjectAccess> {
+        Binding(get: { settings.defaultProjectAccess }) { access in
+            do {
+                try settings.setDefaultProjectAccess(access)
+                saveError = nil
+            } catch {
+                saveError = error.localizedDescription
+            }
+        }
+    }
+}
+
 private struct FritzToolsSettingsView: View {
     private struct Tool: Decodable, Identifiable {
         let name: String
@@ -623,21 +686,20 @@ private struct FritzToolsSettingsView: View {
 
     let agent: AgentClient
     @State private var catalog: Catalog?
-    @State private var error: String?
+    @State private var catalogError: String?
 
     var body: some View {
         Group {
             if let catalog {
-                Form {
+                SettingsForm {
                     toolSection("Decision", tools: catalog.decision, availability: "Available to tool-capable chat models when a decision model is installed or configured.")
                     toolSection("Integrations", tools: catalog.integrations, availability: "Available in desktop chats when the corresponding app or channel is connected in Settings.")
-                    toolSection("Project", tools: catalog.project, availability: "Available in chats with an attached project folder.")
+                    toolSection("Project", tools: catalog.project, availability: "For chats with an attached folder, choose access in the composer or set a default in Permissions.")
                     toolSection("Browser", tools: catalog.browser, availability: "Available when the sent message references an open tab with @.")
                 }
-                .fritzSettingsFormStyle()
-            } else if let error {
+            } else if let catalogError {
                 ContentUnavailableView("Tools Unavailable", systemImage: "wrench.and.screwdriver",
-                                       description: Text(error))
+                                       description: Text(catalogError))
             } else {
                 ProgressView("Loading Tools")
             }
@@ -646,10 +708,10 @@ private struct FritzToolsSettingsView: View {
         .task(id: agent.isRunning) {
             do {
                 catalog = try await agent.request("tools.list")
-                error = nil
+                catalogError = nil
             } catch is CancellationError {
             } catch {
-                self.error = error.localizedDescription
+                catalogError = error.localizedDescription
             }
         }
     }
@@ -658,14 +720,14 @@ private struct FritzToolsSettingsView: View {
         Section {
             ForEach(tools) { tool in
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(tool.name).font(.system(.body, design: .monospaced))
+                    Text(tool.name).font(.system(size: settingsRowFontSize, design: .monospaced))
                     Text(tool.description).foregroundStyle(.secondary)
                 }
                 .padding(.vertical, 3)
                 .accessibilityElement(children: .combine)
             }
         } header: {
-            settingsTitle(title)
+            Text(title)
         } footer: {
             Text(availability)
         }
@@ -677,7 +739,7 @@ private struct FritzServiceSettingsView: View {
     let localModels: LocalModelRuntimeStore
 
     var body: some View {
-        Form {
+        SettingsForm {
             Section {
                 LabeledContent("Status") {
                     Label(agent.isRunning ? "Connected" : "Stopped",
@@ -687,7 +749,7 @@ private struct FritzServiceSettingsView: View {
                 LabeledContent("Connection", value: "Private stdin/stdout pipes")
                 LabeledContent("Owner", value: "Fritz.app")
             } header: {
-                settingsTitle("Service")
+                Text("Agent")
             } footer: {
                 if let error = agent.startupError {
                     Text(error).foregroundStyle(.orange).textSelection(.enabled)
@@ -728,7 +790,6 @@ private struct FritzServiceSettingsView: View {
                 if let error = localModels.service.error { Text(error).foregroundStyle(.orange).textSelection(.enabled) }
             }
         }
-        .fritzSettingsFormStyle()
     }
 }
 
@@ -748,7 +809,7 @@ private struct FritzArchivedChatsView: View {
                 if isLoading { ProgressView() }
                 else if loadError == nil { ContentUnavailableView("No Archived Chats", systemImage: "archivebox") }
             } else {
-                Form {
+                SettingsForm {
                     Section {
                         ForEach(chats) { chat in
                             HStack {
@@ -776,8 +837,6 @@ private struct FritzArchivedChatsView: View {
                             }
                             .disabled(!workspace.canSave || workspace.isEditing)
                         }
-                    } header: {
-                        settingsTitle("Archived Chats")
                     } footer: {
                         if hasMore {
                             Button("Load More") { Task { await load(before: chats.last) } }
@@ -785,7 +844,6 @@ private struct FritzArchivedChatsView: View {
                         }
                     }
                 }
-                .fritzSettingsFormStyle()
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -824,14 +882,6 @@ private struct FritzArchivedChatsView: View {
             loadError = error.localizedDescription
         }
     }
-}
-
-private func settingsTitle(_ title: String) -> some View {
-    Text(title)
-        .font(.headline)
-        .foregroundStyle(.primary)
-        .accessibilityAddTraits(.isHeader)
-        .listRowBackground(Color.clear)
 }
 
 private extension CommandLineInstaller.InstallResult {

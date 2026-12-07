@@ -2,10 +2,12 @@
 import json
 import os
 from pathlib import Path
+from contextlib import ExitStack
 import queue
 import signal
 import sqlite3
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -66,7 +68,7 @@ def main():
     server = ThreadingHTTPServer(("127.0.0.1", 0), CodingProvider)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_address[1]}"
-    with tempfile.TemporaryDirectory(prefix="fritz-code-") as directory:
+    with tempfile.TemporaryDirectory(prefix="fritz-code-") as directory, ExitStack() as restore_trash:
         root = Path(directory)
         project = root / "project"
         project.mkdir()
@@ -76,7 +78,7 @@ def main():
         def request(kind="openai-compatible", model="coding-test", **overrides):
             return {"connectionId": connection_id, "model": model, "messages": [{"role": "user", "content": "Change before to after in hello.txt and verify it."}], "projectPath": str(project), **overrides}
         def config(kind="openai-compatible", model="coding-test", **overrides):
-            return {"request": request(kind, model, **overrides), "connection": {"id": connection_id, "name": "Mock", "provider": kind, "baseUrl": url if kind == "ollama" else url + "/v1", "modelId": model}, "apiKey": None}
+            return {"request": request(kind, model, **overrides), "connection": {"id": connection_id, "name": "Mock", "provider": kind, "baseUrl": url if kind == "ollama" else url + "/v1", "modelId": model}, "apiKey": None, "projectAccess": "commands"}
         def run(config):
             p = Process(["fritz-harness", "chat"], env)
             p.send(config)
@@ -145,13 +147,89 @@ def main():
         saved = subprocess.run([str(BIN / "fritz"), "add-provider", "--name", "Test", "--provider", "openai-compatible", "--base-url", config()["connection"]["baseUrl"], "--model", "coding-test", "--default"], capture_output=True, text=True, env=env, check=True)
         connection_id = json.loads(saved.stdout)["defaultConnectionId"]
         (project / "hello.txt").write_text("before\n")
-        cli = subprocess.run([str(BIN / "fritz"), "chat", "Fix hello.txt", "--project", str(project)], capture_output=True, text=True, env=env, timeout=15)
+        cli = subprocess.run([str(BIN / "fritz"), "chat", "Fix hello.txt", "--project", str(project), "--project-access", "commands"], capture_output=True, text=True, env=env, timeout=15)
         assert cli.returncode == 0 and "verified" in cli.stdout, cli.stderr
+        service = Process(["fritz", "--agent"], env)
+        # Exercise current request permissions through the agent and its child.
+        # The provider deliberately requests the same tools even when omitted.
+        reads = {"list_files", "read_file"}
+        write_tools = ["edit_file"]
+        if sys.platform == "darwin":
+            write_tools.append("trash_file")
+        writes = reads | {"create_file", *write_tools}
+        attempts = ["read_file", *write_tools, "run_command"]
+        sentinel = project / "command-ran"
+        for access, advertised, successful in [
+            (None, reads, ["read_file"]),
+            ("readWrite", writes, ["read_file", *write_tools]),
+            ("disabled", set(), []),
+            ("commands", writes | {"run_command"}, attempts),
+        ]:
+            (project / "hello.txt").write_text("before\n")
+            model = "project-access"
+            if sys.platform == "darwin":
+                name = f"trash-{uuid.uuid4()}"
+                source = project / f"{name}.txt"
+                trashed = Path.home() / ".Trash" / source.name
+                source.write_text("A recoverable Fritz test file.\n")
+                restore_trash.callback(trashed.unlink, missing_ok=True)
+                model += f"-{name}"
+            params = request(model=model)
+            if access is not None:
+                params["projectAccess"] = access
+            first_request = len(CodingProvider.requests)
+            service.send({"id": "permissions", "method": "chat", "params": params})
+            completed = []
+            while True:
+                event = service.receive()
+                assert event["id"] == "permissions", event
+                if event["type"] == "tool_end":
+                    completed.append((event["name"], event["success"]))
+                    if not event["success"]:
+                        assert "Project access does not allow" in event["details"], event
+                if event["type"] in ("result", "error", "cancelled"):
+                    assert event["type"] == "result", (access, event)
+                    break
+            assert completed == [
+                (name, name in successful) for name in attempts
+            ], (access, completed)
+            wire = CodingProvider.requests[first_request]
+            assert {tool["function"]["name"] for tool in wire.get("tools", [])} == advertised, access
+            assert ("Preserve unrelated files." in json.dumps(wire)) == (access != "disabled")
+            assert (project / "hello.txt").read_text() == ("after\n" if "edit_file" in successful else "before\n")
+            assert sentinel.exists() == ("run_command" in successful)
+            if sys.platform == "darwin":
+                assert source.exists() == ("trash_file" not in successful)
+                if "trash_file" in successful:
+                    assert trashed.read_text() == "A recoverable Fritz test file.\n"
+        print("PASS: project access controls advertisement, dispatch, and folder guidance")
+        if sys.platform == "darwin":
+            outside = root / "outside.txt"
+            outside.write_text("keep outside")
+            (project / "subfolder").mkdir()
+            (project / "subfolder" / "keep").write_text("keep folder")
+            (project / "outside-link.txt").symlink_to(outside)
+            (project / "inside-link.txt").symlink_to(project / "hello.txt")
+            (project / ".git").mkdir()
+            (project / ".git" / "config").write_text("keep metadata")
+            events = run(config(model="trash-paths"))
+            assert events[-1]["type"] == "result", events
+            failures = [e for e in events if e["type"] == "tool_end"]
+            assert len(failures) == 6 and all(not e["success"] for e in failures), failures
+            assert "relative project path" in failures[0]["details"]
+            assert all("regular project file" in e["details"] for e in failures[1:5]), failures
+            assert "relative project path" in failures[5]["details"]
+            assert outside.read_text() == "keep outside"
+            assert (project / "subfolder" / "keep").read_text() == "keep folder"
+            assert (project / "outside-link.txt").is_symlink()
+            assert (project / "inside-link.txt").is_symlink()
+            assert (project / "hello.txt").read_text() == "after\n"
+            assert (project / ".git" / "config").read_text() == "keep metadata"
+            print("PASS: Trash rejects project root, directories, symlinks, traversal and Git metadata")
         # Exercise the bidirectional service/harness wire with an app-side tab.
         # A mismatched reply cannot complete the pending invocation.
-        service = Process(["fritz", "--agent"], env)
         tab = {"id": str(uuid.uuid4()), "title": "Live Tool Fixture", "url": url + "/browser-fixture"}
-        service.send({"id": "browser", "method": "chat", "params": request(model="live-browser", browserTabs=[tab])})
+        service.send({"id": "browser", "method": "chat", "params": request(model="live-browser-native", browserTabs=[{**tab, "nativeObservation": True}])})
         host_actions = []
         receipt = "Waiting for input."
         value = ""
@@ -171,7 +249,14 @@ def main():
                     service.send({"id": "mismatch", "method": "chat.toolResult", "params": {
                         "requestId": "browser", "toolCallId": "wrong-call", "result": {"error": "misrouted"},
                     }})
-                if name == "inspect_page":
+                if name == "read_page":
+                    result = {"version": "1", "url": tab["url"], "title": "Delivery",
+                              "content": [{"kind": "paragraph", "text": "Ships Tuesday"}],
+                              "controls": [{"role": {"value": "checkbox", "source": "accessibility"},
+                                            "name": {"value": "Pickup", "source": "accessibility"},
+                                            "states": {"checked": {"value": True, "source": "accessibility"}}}],
+                              "truncated": False}
+                elif name == "inspect_page":
                     result = {"text": receipt, "elements": [
                         {"id": "note", "label": "Note"}, {"id": "apply", "label": "Apply note"},
                     ]}
@@ -189,8 +274,31 @@ def main():
             elif event["type"] in ("result", "error"):
                 assert event["type"] == "result", event
                 break
-        assert host_actions == ["inspect_page", "fill_field", "inspect_page", "click_element", "inspect_page"]
+        assert host_actions == ["inspect_page", "fill_field", "inspect_page", "click_element", "inspect_page", "read_page"]
         print("PASS: scoped live browser calls and replies alongside project tools")
+        # An unattended condition turn has just one tool, even with a provider
+        # that supports the interactive browser and project tools in normal chat.
+        condition = request(model="inbox-condition", projectPath=None, browserTabs=[
+            {**tab, "nativeObservation": True, "observationOnly": True}])
+        service.send({"id": "condition", "method": "chat", "params": condition})
+        answer = ""
+        while True:
+            event = service.receive()
+            if event["id"] != "condition":
+                continue
+            if event["type"] == "host_tool_call":
+                assert event["name"] == "read_page" and json.loads(event["details"]) == {"tab": tab["id"]}
+                service.send({"id": "page-result", "method": "chat.toolResult", "params": {
+                    "requestId": "condition", "toolCallId": event["toolCallId"], "result": {
+                        "version": "1", "url": tab["url"], "title": "Delivery", "controls": [],
+                        "content": [{"kind": "paragraph", "text": "Pickup ready"}], "truncated": False}}})
+            elif event["type"] == "delta":
+                answer += event["text"]
+            elif event["type"] in ("error", "result"):
+                assert event["type"] == "result", event
+                break
+        assert json.loads(answer) == {"matched": True, "observation": "Pickup ready"}
+        print("PASS: Inbox condition reads a tab through the shared Rust reader with only read_page available")
         transcript_path = data / "projects.sqlite"
         project_id, another_project, current, source, other, archived = (str(uuid.uuid4()).upper() for _ in range(6))
         source_url = f"fritz://past-chat/{source.lower()}"
@@ -327,7 +435,7 @@ def main():
         print("PASS: Calendar read is per-message, with a source link and redacted tool activity")
         for termination in ("cancel", "eof", "sigterm"):
             service = Process(["fritz", "--agent"], env)
-            service.send({"id": "run", "method": "chat", "params": request(model="cancel-command")})
+            service.send({"id": "run", "method": "chat", "params": request(model="cancel-command", projectAccess="commands")})
             shell = wait_file(project / "running.pid")
             descendant = wait_file(project / "descendant.pid")
             if termination == "cancel":

@@ -175,9 +175,10 @@ final class ModelTests: XCTestCase {
         agent.start()
         await store.refresh()
         XCTAssertTrue(store.discoveryErrors.isEmpty)
-        XCTAssertEqual(store.models.count, 12)
+        XCTAssertEqual(store.models.count, 11)
+        XCTAssertFalse(store.models.contains { $0.modelID == "o4-mini" })
         XCTAssertEqual(Array(store.models.prefix(3).map(\.modelID)), ["gpt-6-pro", "gpt-6", "gpt-6-mini"])
-        XCTAssertEqual(store.models.last?.modelID, "gpt-3.5-turbo")
+        XCTAssertTrue(store.models.contains { $0.modelID == "gpt-3.5-turbo" })
     }
 
     func testRecentModelsExcludeRemovedConnections() {
