@@ -10,6 +10,13 @@ struct ProjectsSidebar: View {
     @State private var deletingProject: FritzProject?
 
     var body: some View {
+        // Mount the outline with its restored rows and selection together.
+        if !workspace.isLoading {
+            sidebarList
+        }
+    }
+
+    private var sidebarList: some View {
         List(selection: Binding(
             get: { workspace.showsInbox ? Self.inboxTag : workspace.sidebarSelectionID },
             set: { id in
