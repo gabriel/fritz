@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "catalog_version": 20,
+  "catalog_version": 21,
   "generated_at": "2026-12-06T02:18:03+00:00",
   "minimum_rel_version": "0.1.11",
   "verification_contract": "A verified model completed REL's bounded text generation and synthetic tool-call round trip through the named provider adapter.",
@@ -31318,6 +31318,33 @@
         "release_date": "2024-11-13",
         "release_date_source_url": "https://huggingface.co/AIDC-AI/Marco-o1/commit/57eab065d1b117efb6cb05f4304269efeefc1c2c",
         "release_date_basis": "weight_publication"
+      },
+      {
+        "id": "ollama-flint-1.1-latest-bc381275acbc",
+        "name": "Flint 1.1 (Ollama)",
+        "family": "Flint 1.1",
+        "category": "llm",
+        "repository": "library/flint-1.1",
+        "revision": "30fdf40783d20f2dff249039dc7e55afa3121e68d82285824b8224b44460de28",
+        "file": "ollama-flint-1.1-latest-bc381275acbc.gguf",
+        "size": 24166841440,
+        "sha256": "bc381275acbcff657fa676f551f299d74e0a49953577c38d697a5dbdd09d30aa",
+        "architecture": "flint",
+        "quantization": "Q4_K_M",
+        "disable_thinking": false,
+        "memory_gb": 27,
+        "license_url": "https://ollama.com/library/flint-1.1:latest",
+        "limit": {
+          "context": 262144,
+          "automatic_target": 8192,
+          "source_url": "https://ollama.com/library/flint-1.1:latest"
+        },
+        "ollama_tag": "latest",
+        "kv_cache_estimate": {
+          "tokens": 8192,
+          "standard_bytes": 822083584,
+          "quantized_bytes": 440745984
+        }
       }
     ]
   },

@@ -45,7 +45,8 @@ Ollama Library listings appear alongside Fritz variants in a single list. A
 matching Fritz variant takes the place of its Library listing and exposes it
 through **Ollama Details** in the row’s context menu.
 Choose **Ollama** for Library listings and Fritz builds downloaded from Ollama.
-Choose **Local** for other Fritz-managed models. Search by name, family,
+Choose **Local** for all Fritz-managed models, including builds sourced from
+Ollama. Search by name, family,
 description, or ID, or use the model type buttons above the list. To filter
 Ollama results by capability, Control-click the table and choose **Filter
 Models** → **Ollama Capability**. Click a column header to sort and click it again to

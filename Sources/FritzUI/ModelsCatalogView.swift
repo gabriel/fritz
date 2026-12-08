@@ -229,8 +229,7 @@ public struct ModelsCatalogView: View {
         }
         return models.compactMap { model in
             let descriptor = descriptors[model.modelID]
-            let isFromOllama = descriptor?.isFromOllama == true
-            guard localSource == .all || isFromOllama == (localSource == .ollama),
+            guard localSource != .ollama || descriptor?.isFromOllama == true,
                   matchesOllamaCapability(descriptor?.ollamaListing),
                   !runnableOnly || descriptor.map(hardware.canRun) == true,
                   !abliteratedOnly || descriptor?.isAbliterated == true else { return nil }

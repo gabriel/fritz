@@ -197,9 +197,10 @@ the following surfaces, include these behaviors:
   its context menu. Search for Qwen 3.6 and check that the Ollama 35B reference
   remains alongside the Fritz 27B variant. Check that Install in Ollama appears for
   a missing variant, and that an installed variant shows its status on reopen.
-  Verify that Local excludes Ollama Library listings, Fritz builds sourced from
-  Ollama, and the Ollama Capability menu item. Switch to Ollama and verify that
-  both Ollama row types appear and that capability filtering narrows the results.
+  Verify that Local includes Fritz builds sourced from Ollama and hides
+  standalone Ollama Library listings and the Ollama Capability menu item.
+  Switch to Ollama and verify that both Ollama row types appear and that
+  capability filtering narrows the results.
   Clear the source and verify that previous source changes cleared inapplicable
   filters. In Remote Models, toggle Show Ollama and check both
   catalog and configured provider rows. In Local Models, open Filter Models by
