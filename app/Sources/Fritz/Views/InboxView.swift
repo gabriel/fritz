@@ -67,20 +67,12 @@ struct InboxView: View {
                     .foregroundStyle(.orange).textSelection(.enabled).padding(.horizontal, 14)
             }
 
-            Table(rows, selection: $selection) {
-                TableColumn("Request") { request in
-                    Text(request.title).lineLimit(1)
-                }.width(min: 140, ideal: 300)
-                TableColumn("Project") { request in
-                    Text(availableProject(request)?.name ?? "No project").lineLimit(1)
-                }.width(min: 84, ideal: 140)
-                TableColumn("Next Step") { request in
-                    Text(request.nextStep).lineLimit(1)
-                }.width(min: 115, ideal: 150)
-                TableColumn("Updated") { request in
-                    Text(request.updated, format: .relative(presentation: .named))
-                }.width(min: 65, ideal: 95)
+            List(rows, selection: $selection) { request in
+                requestRow(request)
+                    .tag(request.id)
             }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
             .alternatingRowBackgrounds(.disabled)
             .overlay {
                 if rows.isEmpty {
@@ -198,6 +190,24 @@ struct InboxView: View {
 
     private func availableProject(_ request: InboxRequest) -> FritzProject? {
         projects.first { $0.id == request.projectID }
+    }
+
+    private func requestRow(_ request: InboxRequest) -> some View {
+        let project = availableProject(request).map { Text($0.name) } ?? Text("No project")
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(request.title)
+                .lineLimit(2)
+            HStack {
+                Text("\(project) · \(request.nextStep)")
+                    .lineLimit(1)
+                Spacer()
+                Text(request.updated, format: .relative(presentation: .named))
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 4)
     }
 
     @ViewBuilder private func detail(_ request: InboxRequest) -> some View {
