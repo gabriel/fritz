@@ -17,3 +17,11 @@ The attached screenshot shows the Inbox error “This chat is no longer availabl
 ### CI snapshot diagnosis and repair follow-up
 
 > Diagnose the Mac mini failures from CI evidence, check whether the same snapshots failed on the exact base commit, and investigate the separate Libraries, app, and runtime job failure. Compare baseline, PR, and tracked images and review toolchain provenance. Refresh only the affected references if the differences are rendering-only, update the reference provenance in UI verification docs, commit and push the focused repair, and monitor the updated PR head. Do not merge the PR or change package tags.
+
+## Settings debug follow-up
+
+> In Settings Debug view add a way to add toasts for testing, have different content so we can see them all
+
+### Delegated prompt
+
+> Monitor Fritz PR #270 after the Settings Debug test-toast change. Verify all checks on its new head, diagnose and fix failures in scope, and monitor any replacement head through completion. Coordinate with the parent before editing the shared checkout. Do not merge the PR.

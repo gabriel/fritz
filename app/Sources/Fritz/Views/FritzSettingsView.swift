@@ -22,6 +22,7 @@ enum FritzSettingsTab: String, Identifiable {
     case service
     case archivedChats
     case openUI
+    case debug
 
     var id: String { rawValue }
 
@@ -39,6 +40,7 @@ enum FritzSettingsTab: String, Identifiable {
         case .tools: "Tools"
         case .permissions: "Permissions"
         case .service: "Service"
+        case .debug: "Debug"
         case .archivedChats: "Archived Chats"
         }
     }
@@ -57,6 +59,7 @@ enum FritzSettingsTab: String, Identifiable {
         case .tools: "wrench.and.screwdriver"
         case .permissions: "lock.shield"
         case .service: "gearshape.2"
+        case .debug: "ladybug"
         case .archivedChats: "archivebox"
         }
     }
@@ -66,7 +69,7 @@ struct FritzSettingsView: View {
     @Bindable var state: FritzState
     @ObservedObject var updater: AppUpdater
     @Environment(\.colorScheme) private var colorScheme
-    @State private var errorToasts = ToastCenter()
+    @State private var toasts = ToastCenter()
 
     var body: some View {
         SettingsSplitView(
@@ -84,7 +87,7 @@ struct FritzSettingsView: View {
                 settingsRows([.integrations, .calendar, .whatsapp, .telegram])
             }
             Section("Advanced") {
-                settingsRows([.service, .openUI])
+                settingsRows([.service, .openUI, .debug])
             }
         } detail: {
             settingsPage
@@ -101,7 +104,7 @@ struct FritzSettingsView: View {
         }
         .fritzWindowBackground(resizable: true)
         .frame(minWidth: 800, minHeight: 500)
-        .toastHost(errorToasts)
+        .toastHost(toasts)
     }
 
     private var detailBackground: Color {
@@ -154,8 +157,24 @@ struct FritzSettingsView: View {
         case .service:
             FritzServiceSettingsView(agent: state.agent, localModels: state.localModels)
         case .archivedChats:
-            FritzArchivedChatsView(workspace: state.workspace, errorToasts: errorToasts)
+            FritzArchivedChatsView(workspace: state.workspace, errorToasts: toasts)
+        case .debug:
+            SettingsForm {
+                Section("Toasts") {
+                    Button("Add Test Toasts", action: addTestToasts)
+                }
+            }
         }
+    }
+
+    private func addTestToasts() {
+        toasts.show(String(localized: "Test info: Settings are up to date."))
+        toasts.show(String(localized: "Test warning: The sample connection is taking longer than expected."),
+                    severity: .warning)
+        toasts.show(String(localized: """
+            Test error: The server closed the sample connection before returning a response.
+            Check the connection and retry when the service is available.
+            """), severity: .error)
     }
 
     @ToolbarContentBuilder
