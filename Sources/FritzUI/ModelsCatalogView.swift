@@ -23,15 +23,15 @@ public struct ModelsCatalogView: View {
     let onUseModel: ((ChatModelOption) -> Void)?
     @State private var query = ""
     @State private var modelSort: ModelReleaseSort = .defaultOrder
-    @State private var localSort = [LocalModelSort(column: .name)]
+    @AppStorage("localModels.sortOrder") private var localSortData: Data?
     @State private var category: AIModelCategory?
-    @State private var localKind: OllamaModelListing.Kind?
-    @State private var localSource: LocalSource = .all
+    @AppStorage("localModels.kind") private var localKind: OllamaModelListing.Kind?
+    @AppStorage("localModels.source") private var localSource: LocalSource = .all
     @State private var showsOllamaProvider = true
-    @State private var downloadFilter: DownloadFilter = .all
-    @State private var runnableOnly = false
-    @State private var abliteratedOnly = false
-    @State private var ollamaCapability: String?
+    @AppStorage("localModels.downloadFilter") private var downloadFilter: DownloadFilter = .all
+    @AppStorage("localModels.runnableOnly") private var runnableOnly = false
+    @AppStorage("localModels.abliteratedOnly") private var abliteratedOnly = false
+    @AppStorage("localModels.ollamaCapability") private var ollamaCapability: String?
     private let hardware = LocalModelHardware.current
     @State private var inventoryRevision = 0
     @State private var installedDecisionIDs: Set<String>?
@@ -71,7 +71,7 @@ public struct ModelsCatalogView: View {
         setup = LocalModelSetup(model: model, onUseModel: onUseModel)
     }
 
-    private enum LocalSource {
+    private enum LocalSource: String {
         case all, fritz, ollama
     }
 
@@ -172,8 +172,8 @@ public struct ModelsCatalogView: View {
         }
     }
 
-    private struct LocalModelSort: SortComparator {
-        enum Column {
+    private struct LocalModelSort: SortComparator, Codable {
+        enum Column: String, Codable {
             case name, released, status, download, memory, context
         }
 
@@ -201,6 +201,17 @@ public struct ModelsCatalogView: View {
             guard let lhs else { return rhs == nil ? .orderedSame : .orderedDescending }
             guard let rhs else { return .orderedAscending }
             return order == .forward ? compare(lhs, rhs) : compare(rhs, lhs)
+        }
+    }
+
+    private var localSortOrder: Binding<[LocalModelSort]> {
+        Binding {
+            if let localSortData, let sort = try? JSONDecoder().decode([LocalModelSort].self, from: localSortData) {
+                return sort
+            }
+            return [LocalModelSort(column: .released, order: .reverse)]
+        } set: { sort in
+            localSortData = try? JSONEncoder().encode(sort)
         }
     }
 
@@ -356,9 +367,10 @@ public struct ModelsCatalogView: View {
     private var localModelTable: some View {
         let rows = localRows
         let listings = ollamaRows
+        let sortOrder = localSortOrder
         let tableRows = (rows.map(LocalModelTableRow.model) + listings)
-            .sorted(using: localSort + [LocalModelSort(column: .name)])
-        return Table(tableRows, selection: $selection, sortOrder: $localSort) {
+            .sorted(using: sortOrder.wrappedValue + [LocalModelSort(column: .name)])
+        return Table(tableRows, selection: $selection, sortOrder: sortOrder) {
             TableColumn("Model", sortUsing: LocalModelSort(column: .name)) { row in
                 switch row {
                 case .model(let model):
@@ -559,11 +571,11 @@ public struct ModelsCatalogView: View {
         HStack(spacing: 0) {
             HStack(spacing: 6) {
                 ModelPickerFilterButton(title: "Local", isSelected: localSource == .fritz) {
-                    localSource = localSource == .fritz ? .all : .fritz
+                    setLocalSource(localSource == .fritz ? .all : .fritz)
                 }
                 .help("Filter Fritz-managed models")
                 ModelPickerFilterButton(title: "Ollama", isSelected: localSource == .ollama) {
-                    localSource = localSource == .ollama ? .all : .ollama
+                    setLocalSource(localSource == .ollama ? .all : .ollama)
                 }
                 .help("Filter Ollama-sourced models and Library listings")
             }
@@ -676,18 +688,6 @@ public struct ModelsCatalogView: View {
         .onChange(of: store.modelDownloads.completedDownloads) {
             if location == .local { inventoryRevision += 1 }
         }
-        .onChange(of: localSource) {
-            switch localSource {
-            case .all:
-                break
-            case .fritz:
-                ollamaCapability = nil
-            case .ollama:
-                downloadFilter = .all
-                runnableOnly = false
-                abliteratedOnly = false
-            }
-        }
         .sheet(item: $ollamaDetails) { listing in
             OllamaListingDetails(listing: listing, store: store) { ollamaDetails = nil }
         }
@@ -729,6 +729,20 @@ public struct ModelsCatalogView: View {
             Button("Cancel", role: .cancel) { removing = nil }
         } message: { Text("All models using this connection will need setup again.") }
         .task { await store.refresh() }
+    }
+
+    private func setLocalSource(_ source: LocalSource) {
+        switch source {
+        case .all:
+            break
+        case .fritz:
+            ollamaCapability = nil
+        case .ollama:
+            downloadFilter = .all
+            runnableOnly = false
+            abliteratedOnly = false
+        }
+        localSource = source
     }
 
     @ViewBuilder

@@ -166,13 +166,16 @@ the following surfaces, include these behaviors:
   record card, redundant Not installed status, fixed-height empty area, or separate
   destination footer. Check long names, wrapped errors, linear progress, memory
   warnings, Settings navigation, Escape, and Command-Q after presentation updates.
-  Local Models shows a flat table sorted by model name by default. Check
+  Local Models shows a flat table sorted by release date, newest first, by default. Check
   searching by family and model name and opening setup directly from a model
   row. Click each column header twice and verify the sort direction changes.
   Check numeric ordering for Download, Est. RAM, and Context, including mixed
   units and unavailable values. Check that the Context sort uses the first
   displayed value when Automatic and maximum differ. Check each model type filter, clearing it
   by clicking again, and combining it with a source filter and search.
+  Quit and relaunch with a different column sort and active source, model type,
+  and table-menu filters. Reopen Local Models and verify that the sort direction,
+  active filters, and matching rows are restored.
   Resize the window and check the leading source filters, trailing model type
   filters, and separator above the table.
   At the Local Models window's minimum width, verify the model columns fit
