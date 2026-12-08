@@ -162,10 +162,11 @@ the access key in the iPhone provider.
    newest first. Click any column header to sort and click again to reverse the
    order. Local Models remembers its sort and filters across app restarts.
    Rows with unavailable values appear last. For download size ranges, sorting
-   uses the lower end of the range. Control-click the Local Models table and
-   choose **Filter Models** to filter by download status, **Runnable on This
-   Mac**, **Abliterated**, or Ollama capability. In Remote Models, filter by
-   model type or use **Show Ollama** to toggle the Ollama provider. Choose
+   uses the lower end of the range. Use **Runnable** to show models that meet
+   this Mac’s recommended RAM and Metal requirements. Control-click the Local
+   Models table and choose **Filter Models** to filter by download status,
+   **Runnable on This Mac**, **Abliterated**, or Ollama capability. In Remote
+   Models, filter by model type or use **Show Ollama** to toggle the Ollama provider. Choose
    **Clear** in either filter menu to reset active filters. **Download** shows file size.
    **Est. RAM / Needed** shows approximate weight memory and recommended system
    RAM. Actual memory also depends on the context and cache settings.

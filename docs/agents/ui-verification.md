@@ -180,6 +180,11 @@ the following surfaces, include these behaviors:
   active filters, and matching rows are restored.
   Resize the window and check the leading source filters, trailing model type
   filters, and separator above the table.
+  Check that Runnable fits at minimum width and shows “Runnable on this Mac”
+  on hover. Toggle it from the filter row and from Filter Models and verify
+  both controls and the displayed rows track the same selection. Quit and
+  relaunch with Runnable selected, then switch to Ollama and verify it clears
+  and is disabled.
   At the Local Models window's minimum width, verify the model columns fit
   without horizontal scrolling. Check that Model shows the name and type,
   Download shows the rounded file size, and Est. RAM shows approximate weight

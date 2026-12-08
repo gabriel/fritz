@@ -582,6 +582,13 @@ public struct ModelsCatalogView: View {
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Source")
 
+            ModelPickerFilterButton(title: "Runnable", isSelected: runnableOnly) {
+                runnableOnly.toggle()
+            }
+            .disabled(localSource == .ollama)
+            .help("Runnable on this Mac")
+            .padding(.leading, 12)
+
             Spacer(minLength: 16)
 
             HStack(spacing: 6) {
