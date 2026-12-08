@@ -69,6 +69,7 @@ Fritz variant to download it to Model Storage for native text inference.
 
 **Qwen 4 35B-A3B** is available under **Local** for native text chat.
 Choose the **IQ1_M** build (20.42 GB) for a Mac with 32 GB of unified memory.
+The compact build uses Qwen 4’s non-thinking chat mode.
 Fritz recommends 64 GB for Ollama’s **Q4_K_M** build (36.08 GB).
 
 Run `python3 scripts/update-model-catalog.py --ollama` to refresh the listings.

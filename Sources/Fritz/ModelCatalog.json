@@ -31385,7 +31385,7 @@
         "sha256": "0c243c91b96f7c62ec0e8a6ba09934475bdc58155a577ca4f19fbc04f7c503d8",
         "architecture": "qwen4exp",
         "quantization": "IQ1_M",
-        "disable_thinking": false,
+        "disable_thinking": true,
         "memory_gb": 32,
         "license_url": "https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/e45bb9529f2e6c3f4c2c91984926a3e1619f296d/LICENSE",
         "limit": {

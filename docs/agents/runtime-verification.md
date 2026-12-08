@@ -437,9 +437,10 @@ Each model handle serializes access to its context. Rust task cancellation sets
 an atomic flag observed during model loading, prompt batches and token decoding;
 workers retain ownership until native calls exit. Automatic context fitting
 checks device buffers against the Metal working-set budget and checks the
-combined host and device buffers against available system memory. Chat uses
-llama.cpp's model Jinja template, tool grammar and response parser. Only complete, validated tool
-calls enter Fritz's existing action executor. Bosun retains its compiler,
+combined resident host and device buffers against available system memory.
+Qwen 4's large embedding table is mapped on demand when Metal supports it.
+Chat uses llama.cpp's model Jinja template, tool grammar and response parser.
+Only complete, validated tool calls enter Fritz's existing action executor. Bosun retains its compiler,
 slot mapping, probability normalization and typed answers, reading only the final
 position's eligible logits without sampling an answer token.
 
