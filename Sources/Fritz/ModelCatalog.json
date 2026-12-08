@@ -27007,6 +27007,11 @@
           "automatic_target": 8192,
           "source_url": "https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/e45bb9529f2e6c3f4c2c91984926a3e1619f296d/config.json"
         },
+        "kv_cache_estimate": {
+          "tokens": 8192,
+          "standard_bytes": 275873792,
+          "quantized_bytes": 182976512
+        },
         "release_date": "2026-12-04",
         "release_date_source_url": "https://github.com/QwenLM/Qwen4"
       },
