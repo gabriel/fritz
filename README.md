@@ -158,9 +158,9 @@ the access key in the iPhone provider.
    selections first. Select a provider and choose **Show Models** to see
    individual release dates. In Remote Models, use **Sort Models** to order
    providers by their first model release in either direction. Local Models
-   sorts by release date, newest first, by default. Click any column header to
-   sort and click again to reverse the order. Local Models remembers its sort
-   and filters across app restarts.
+   starts with the **Local** source filter selected and sorts by release date,
+   newest first. Click any column header to sort and click again to reverse the
+   order. Local Models remembers its sort and filters across app restarts.
    Rows with unavailable values appear last. For download size ranges, sorting
    uses the lower end of the range. Control-click the Local Models table and
    choose **Filter Models** to filter by download status, **Runnable on This

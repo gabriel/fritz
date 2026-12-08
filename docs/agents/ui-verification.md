@@ -166,7 +166,9 @@ the following surfaces, include these behaviors:
   record card, redundant Not installed status, fixed-height empty area, or separate
   destination footer. Check long names, wrapped errors, linear progress, memory
   warnings, Settings navigation, Escape, and Command-Q after presentation updates.
-  Local Models shows a flat table sorted by release date, newest first, by default. Check
+  With fresh preferences, Local Models selects Local and sorts the flat table
+  by release date, newest first. Verify Ollama entries are hidden by default.
+  Clear Local, quit and relaunch, and verify both sources appear. Check
   searching by family and model name and opening setup directly from a model
   row. Click each column header twice and verify the sort direction changes.
   Check numeric ordering for Download, Est. RAM, and Context, including mixed

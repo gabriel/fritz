@@ -26,7 +26,7 @@ public struct ModelsCatalogView: View {
     @AppStorage("localModels.sortOrder") private var localSortData: Data?
     @State private var category: AIModelCategory?
     @AppStorage("localModels.kind") private var localKind: OllamaModelListing.Kind?
-    @AppStorage("localModels.source") private var localSource: LocalSource = .all
+    @AppStorage("localModels.source") private var localSource: LocalSource = .fritz
     @State private var showsOllamaProvider = true
     @AppStorage("localModels.downloadFilter") private var downloadFilter: DownloadFilter = .all
     @AppStorage("localModels.runnableOnly") private var runnableOnly = false
