@@ -200,6 +200,8 @@ the following surfaces, include these behaviors:
   a missing variant, and that an installed variant shows its status on reopen.
   Verify that Local includes Fritz builds sourced from Ollama and hides
   standalone Ollama Library listings and the Ollama Capability menu item.
+  Search for Qwen 4 under Local and open its native setup sheet. Check the
+  download size and memory recommendation.
   Switch to Ollama and verify that both Ollama row types appear and that
   capability filtering narrows the results.
   Clear the source and verify that previous source changes cleared inapplicable

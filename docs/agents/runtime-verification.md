@@ -419,7 +419,7 @@ a retry merges and replaces matching records.
 ## Bundled llama.cpp runtime
 
 Chat and Bosun statically link llama.cpp at
-`b019be0c86e8adaf8b46627c091c24c1597b95f9` through `native/bridge.cpp`.
+`74e7f44650e264c311e777cd894e24f9847dc050` through `native/bridge.cpp`.
 CMake enables CPU and Metal with embedded shaders and Jinja chat support;
 servers, tools, examples, subprocess support, OpenSSL, BLAS and OpenMP are disabled.
 The native and opt-in Chromium builds pass an explicit macOS SDK to CMake,

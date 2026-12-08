@@ -59,9 +59,11 @@ test('browser catalog exposes prices, capabilities, metadata and conditional HTM
     const row = html.slice(start, html.indexOf('</tr>', start));
     assert.ok(row.includes(`datetime="${date}"`), `Expected a visible release date for ${id}`);
   }
-  const qwenStart = html.indexOf('data-model-id="ollama:qwen4"');
+  assert.ok(!html.includes('data-model-id="ollama:qwen4"'));
+  const qwenStart = html.indexOf('data-model-id="qwen4-35b-a3b-ollama-q4_k_m"');
   assert.notEqual(qwenStart, -1);
   const qwenRow = html.slice(qwenStart, html.indexOf('</tr>', qwenStart));
+  assert.ok(qwenRow.includes('datetime="2026-12-03"'));
   assert.match(qwenRow, /<a href="https:\/\/huggingface\.co\/Qwen\/Qwen4-35B-A3B-FP8">FP8 weights/);
   assert.match(qwenRow, /<a href="https:\/\/ollama\.com\/library\/qwen4%3A35b-a3b-nvfp4">35b-a3b-nvfp4<\/a> · 36 GB/);
   assert.ok(html.includes('href="#local"') && html.includes('href="#remote"'));

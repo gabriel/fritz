@@ -67,6 +67,10 @@ Double-click an **Ollama Library** listing to check whether the displayed varian
 is installed in Ollama and to download it if needed. Use **Set Up Model** on a
 Fritz variant to download it to Model Storage for native text inference.
 
+**Qwen 4 35B-A3B** is available under **Local** as Ollama’s Q4_K_M GGUF.
+Fritz uses the language weights for text chat and recommends a Mac with 64 GB
+of unified memory for this download.
+
 Run `python3 scripts/update-model-catalog.py --ollama` to refresh the listings.
 The refresh preserves curated release dates, publisher weights, and published
 package tags by Ollama model ID. Use a

@@ -53,12 +53,12 @@ const ollamaListings = new Map(catalog.ollama_local.models.map((model) => [model
 const ollamaURL = (id) => `https://ollama.com/library/${encodeURIComponent(id)}`;
 const ollamaLink = (id) => `<a href="${ollamaURL(id)}">Ollama</a>`;
 
-function modelDetails(id, name, metadata) {
-  const sources = metadata.weight_variants ?? [{ url: metadata.weights_url }];
+function modelDetails(id, name, metadata, listing = metadata) {
+  const sources = metadata.weight_variants ?? listing.weight_variants ?? [{ url: metadata.weights_url ?? listing.weights_url }];
   const weights = sources.filter(({ url }) => url?.startsWith('https://huggingface.co/'))
     .map(({ format, url }) => `<p><a href="${escape(url)}">${format ? `${escape(format)} weights` : 'Weights'} on Hugging Face</a></p>`).join('');
-  const variants = metadata.variants?.map(({ tag, download_sizes: sizes }) =>
-    `<li><a href="${ollamaURL(`${id}:${tag}`)}">${escape(tag)}</a> · ${escape(sizes.join('–'))}</li>`).join('');
+  const variants = listing.variants?.map(({ tag, download_sizes: sizes }) =>
+    `<li><a href="${ollamaURL(`${listing.id ?? id}:${tag}`)}">${escape(tag)}</a> · ${escape(sizes.join('–'))}</li>`).join('');
   const tags = variants ? `<ul aria-label="Ollama tags">${variants}</ul>` : '';
   return `<details><summary>${escape(name || id)}<small>${escape(id)}</small></summary>${weights}${tags}<pre>${escape(JSON.stringify(metadata, null, 2))}</pre></details>`;
 }
@@ -79,8 +79,8 @@ function releaseCell(model) {
   });
 }
 
-function modelCell(id, name, metadata) {
-  return `<td data-value="${escape(name || id)}">${modelDetails(id, name, metadata)}</td>`;
+function modelCell(id, name, metadata, listing) {
+  return `<td data-value="${escape(name || id)}">${modelDetails(id, name, metadata, listing)}</td>`;
 }
 
 function modelRow({ id, creator, type, abliterated, metal, capabilities = [], cells }) {
@@ -115,16 +115,17 @@ function localRow(model) {
   const type = model.category === 'decision' ? 'Decision' : 'LLM';
   const score = model.benchmark_score;
   const ollamaID = linkedOllamaID(model);
-  const capabilities = ollamaListings.get(ollamaID)?.capabilities ?? [];
+  const listing = ollamaListings.get(ollamaID);
+  const capabilities = listing?.capabilities ?? [];
   return modelRow({
     id: model.id, creator: model.family, type, capabilities,
     abliterated: model.abliterated === true, metal: type === 'LLM' || ['bosun', 'pplx'].includes(model.engine),
     cells: [
-      modelCell(model.id, model.name, model), cell(type), cell(model.size, gigabytes),
+      modelCell(model.id, model.name, model, listing), cell(type), cell(model.size, gigabytes),
       cell(model.memory_gb, (memory) => `${number(memory)} GB`),
       cell(score?.points, (points) => `<a href="${escape(score.source_url)}" title="${escape(score.configuration)}">${points}</a>`),
       cell(model.limit?.context ?? model.limit?.input, number),
-      cell(capabilities.join(', ') || null), releaseCell(model),
+      cell(capabilities.join(', ') || null), releaseCell(model.release_date ? model : listing ?? model),
       model.ollama_tag && ollamaID ? cell('Ollama', () => ollamaLink(ollamaID)) : cell(null),
     ].join(''),
   });
