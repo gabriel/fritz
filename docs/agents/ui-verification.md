@@ -21,8 +21,9 @@ the following surfaces, include these behaviors:
   a flat toolbar strip.
   Compare the toolbar with the exposed padding around the rounded detail corner:
   the color must remain continuous in fullscreen as well as in a normal window.
-- **Inbox:** Check that the table has square corners in light and dark appearance.
-  Verify the empty messages and select a populated row to reveal request details.
+- **Inbox:** Check that the list sits directly on the workspace background in
+  light and dark appearance. Verify the empty messages and select a populated
+  row with the mouse and keyboard to reveal request details.
   In New Request, open the shared model picker, search configured chat models,
   select a default, and reopen the sheet to verify that selection persists.
   Verify that the picker opens Local and Remote Models when no model is configured.
