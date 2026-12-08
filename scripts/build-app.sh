@@ -193,6 +193,10 @@ fi
 
 sign_options=(--sign "$signing_identity")
 if [[ "$signing_identity" != - ]]; then sign_options+=(--options runtime); fi
+if [[ "${FRITZ_DISTRIBUTION:-0}" == 1 ]]; then
+  fritz_open_release_keychain
+  sign_options+=(${fritz_release_keychain_options[@]+"${fritz_release_keychain_options[@]}"})
+fi
 if [[ "$browser_engine" == chromium ]]; then
   stage_chromium "$app_bundle" "$app_name" "$bundle_id" "${sign_options[@]}"
 fi

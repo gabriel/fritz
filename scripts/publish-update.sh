@@ -75,9 +75,6 @@ if [[ "$channel" != staging ]]; then
   python3 scripts/publish-github-release.py "$channel" --check
 fi
 
-sign_update="$(python3 scripts/build-cache.py --derived-data)/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update"
-test -x "$sign_update" || { echo "error: pinned Sparkle sign_update is unavailable" >&2; exit 1; }
-actual_signature="$("$sign_update" --account "$FRITZ_SPARKLE_KEY_ACCOUNT" -p "$archive")"
 expected_signature="$(python3 - "$appcast" <<'PY'
 import sys
 import xml.etree.ElementTree as ET
@@ -85,9 +82,17 @@ item = ET.parse(sys.argv[1]).getroot().find('./channel/item/enclosure')
 print(item.get('{http://www.andymatuschak.org/xml-namespaces/sparkle}edSignature'))
 PY
 )"
-[[ "$actual_signature" == "$expected_signature" ]] || {
-  echo "error: Sparkle signature does not match $archive" >&2; exit 1;
-}
+if [[ -n "${FRITZ_RELEASE_CREDENTIALS_DIR:-}" ]]; then
+  swift -suppress-warnings scripts/release-keychain.swift verify-sparkle \
+    "$FRITZ_SPARKLE_PUBLIC_ED_KEY" "$expected_signature" "$archive"
+else
+  sign_update="$(python3 scripts/build-cache.py --derived-data)/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update"
+  test -x "$sign_update" || { echo "error: pinned Sparkle sign_update is unavailable" >&2; exit 1; }
+  actual_signature="$(fritz_sparkle "$sign_update" -p "$archive")"
+  [[ "$actual_signature" == "$expected_signature" ]] || {
+    echo "error: Sparkle signature does not match $archive" >&2; exit 1;
+  }
+fi
 hdiutil verify "$archive" >/dev/null
 xcrun stapler validate "$archive" >/dev/null
 codesign --verify --deep --strict dist/Fritz.app

@@ -3,8 +3,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 channel="${1:-}"
 case "$channel" in
-  beta|staging|release) ;;
-  *) echo "error: use make beta, make staging, or make promote" >&2; exit 64 ;;
+  beta|staging|release|check-release-credentials) ;;
+  *) echo "error: use make beta, make staging, make promote, or make check-release-credentials" >&2; exit 64 ;;
 esac
 # Resolve the repository's Rust toolchain before release preparation or npm work.
 cargo --version
@@ -36,35 +36,39 @@ if [[ "$FRITZ_SPARKLE_FEED_URL" != https://* ||
   echo "error: the feed, download prefix, and homepage must be HTTPS URLs" >&2
   exit 1
 fi
-published_appcast="$(mktemp "${TMPDIR:-/tmp}/fritz-published-appcast.XXXXXX")"
-github_inventory="${published_appcast}.github.json"
-trap 'rm -f "$published_appcast" "$github_inventory"' EXIT
-status="$(curl --silent --show-error --location --retry 2 --max-time 30 \
-  --output "$published_appcast" --write-out '%{http_code}' "$FRITZ_SPARKLE_FEED_URL")"
-case "$status" in
-  200) ;;
-  404) rm -f "$published_appcast" ;; # First publication has no feed yet.
-  *) echo "error: cannot read published appcast (HTTP $status)" >&2; exit 1 ;;
-esac
-selection_args=("$FRITZ_VERSION" "$FRITZ_BUILD_NUMBER" "$published_appcast" --channel "$channel")
-if [[ -n "$explicit_version" ]]; then selection_args+=("$explicit_version"); fi
-if [[ -n "$explicit_build" ]]; then selection_args+=("$explicit_build"); fi
-if [[ "$channel" != staging ]]; then
-  python3 scripts/publish-github-release.py "$channel" --inventory "$github_inventory"
-  selection_args+=(--github-inventory "$github_inventory")
+if [[ "$channel" != check-release-credentials ]]; then
+  published_appcast="$(mktemp "${TMPDIR:-/tmp}/fritz-published-appcast.XXXXXX")"
+  github_inventory="${published_appcast}.github.json"
+  trap 'rm -f "$published_appcast" "$github_inventory"' EXIT
+  status="$(curl --silent --show-error --location --retry 2 --max-time 30 \
+    --output "$published_appcast" --write-out '%{http_code}' "$FRITZ_SPARKLE_FEED_URL")"
+  case "$status" in
+    200) ;;
+    404) rm -f "$published_appcast" ;; # First publication has no feed yet.
+    *) echo "error: cannot read published appcast (HTTP $status)" >&2; exit 1 ;;
+  esac
+  selection_args=("$FRITZ_VERSION" "$FRITZ_BUILD_NUMBER" "$published_appcast" --channel "$channel")
+  if [[ -n "$explicit_version" ]]; then selection_args+=("$explicit_version"); fi
+  if [[ -n "$explicit_build" ]]; then selection_args+=("$explicit_build"); fi
+  if [[ "$channel" != staging ]]; then
+    python3 scripts/publish-github-release.py "$channel" --inventory "$github_inventory"
+    selection_args+=(--github-inventory "$github_inventory")
+  fi
+  next="$(python3 scripts/next-release.py "${selection_args[@]}")"
+  read -r version build legacy_build <<< "$next"
+  if [[ "$version" == legacy ]]; then
+    ./scripts/promote-release.sh "$build" "$legacy_build"
+    exit 0
+  fi
+  export FRITZ_VERSION="$version" FRITZ_BUILD_NUMBER="$build"
+  archive="dist/updates/Fritz-$FRITZ_VERSION.dmg"
+  echo "Preparing Fritz $FRITZ_VERSION ($FRITZ_BUILD_NUMBER) for $channel."
 fi
-next="$(python3 scripts/next-release.py "${selection_args[@]}")"
-read -r version build legacy_build <<< "$next"
-if [[ "$version" == legacy ]]; then
-  ./scripts/promote-release.sh "$build" "$legacy_build"
-  exit 0
-fi
-export FRITZ_VERSION="$version" FRITZ_BUILD_NUMBER="$build"
-archive="dist/updates/Fritz-$FRITZ_VERSION.dmg"
-echo "Preparing Fritz $FRITZ_VERSION ($FRITZ_BUILD_NUMBER) for $channel."
 
 # Check credentials before spending time on the release build.
-xcrun notarytool history --keychain-profile "$FRITZ_NOTARY_PROFILE" >/dev/null
+fritz_open_release_keychain
+xcrun notarytool history --keychain-profile "$FRITZ_NOTARY_PROFILE" \
+  ${fritz_release_keychain_options[@]+"${fritz_release_keychain_options[@]}"} >/dev/null
 sparkle_bin="$(python3 scripts/build-cache.py --derived-data)/SourcePackages/artifacts/sparkle/Sparkle/bin"
 release_dependencies_ready() {
   [[ -x "$sparkle_bin/generate_keys" &&
@@ -75,17 +79,36 @@ if ! release_dependencies_ready; then
   ./scripts/setup-worktree.sh
   release_dependencies_ready || { echo "error: setup did not resolve the Sparkle tools" >&2; exit 1; }
 fi
-key_tool="$sparkle_bin/generate_keys"
-if ! public_key="$("$key_tool" --account "$FRITZ_SPARKLE_KEY_ACCOUNT" -p)"; then
+if [[ -n "${FRITZ_RELEASE_CREDENTIALS_DIR:-}" ]]; then
+  fritz_open_release_keychain
+  # A signature over this checkout's manifest proves that the dedicated key still
+  # matches the public key installed in existing copies of Fritz.
+  signature="$(fritz_sparkle "$sparkle_bin/sign_update" -p Cargo.toml)"
+  swift -suppress-warnings scripts/release-keychain.swift verify-sparkle \
+    "$FRITZ_SPARKLE_PUBLIC_ED_KEY" "$signature" Cargo.toml
+elif ! public_key="$("$sparkle_bin/generate_keys" --account "$FRITZ_SPARKLE_KEY_ACCOUNT" -p)"; then
   # Sparkle reports missing keys on stdout, which command substitution captures.
   if [[ -n "$public_key" ]]; then printf '%s\n' "$public_key" >&2; fi
   echo "error: cannot read the Sparkle public key for Keychain account '$FRITZ_SPARKLE_KEY_ACCOUNT'; unlock the Keychain or restore the existing Fritz signing key, then retry make $channel. Do not generate a replacement key for the published feed." >&2
   exit 1
-fi
-[[ "$public_key" == "$FRITZ_SPARKLE_PUBLIC_ED_KEY" ]] || {
+elif [[ "$public_key" != "$FRITZ_SPARKLE_PUBLIC_ED_KEY" ]]; then
   echo "error: Fritz's Sparkle Keychain key does not match the configured public key" >&2
   exit 1
-}
+fi
+if [[ -n "${FRITZ_RELEASE_CREDENTIALS_DIR:-}" || "$channel" == check-release-credentials ]]; then
+  (
+    probe="$(mktemp -t fritz-release-signing)"
+    trap 'rm -f "$probe"' EXIT
+    cp /usr/bin/true "$probe"
+    codesign --force --sign "$FRITZ_CODE_SIGN_IDENTITY" --timestamp=none \
+      ${fritz_release_keychain_options[@]+"${fritz_release_keychain_options[@]}"} "$probe"
+    codesign --verify --strict "$probe"
+  )
+fi
+if [[ "$channel" == check-release-credentials ]]; then
+  echo "Verified Apple notarization credentials, Fritz Sparkle signing, and Developer ID signing."
+  exit 0
+fi
 if [[ ! -f website/node_modules/.package-lock.json ||
       website/package-lock.json -nt website/node_modules/.package-lock.json ]]; then
   npm --prefix website ci
@@ -102,7 +125,9 @@ if [[ "$authority" != "Developer ID Application:"* ]]; then
   exit 1
 fi
 ./scripts/create-update-archive.sh
-xcrun notarytool submit "$archive" --keychain-profile "$FRITZ_NOTARY_PROFILE" --wait
+fritz_open_release_keychain
+xcrun notarytool submit "$archive" --keychain-profile "$FRITZ_NOTARY_PROFILE" \
+  ${fritz_release_keychain_options[@]+"${fritz_release_keychain_options[@]}"} --wait
 xcrun stapler staple "$archive"
 xcrun stapler validate "$archive"
 ./scripts/prepare-update.sh "$channel"

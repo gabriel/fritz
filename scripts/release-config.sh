@@ -18,4 +18,33 @@ if [[ "${FRITZ_DISTRIBUTION:-0}" == 1 ]]; then
   export FRITZ_RELEASE_BASE_URL FRITZ_CODE_SIGN_IDENTITY FRITZ_SPARKLE_FEED_URL
   export FRITZ_SPARKLE_PUBLIC_ED_KEY FRITZ_UPDATE_DOWNLOAD_URL_PREFIX
   export FRITZ_HOMEPAGE_URL FRITZ_NOTARY_PROFILE FRITZ_SPARKLE_KEY_ACCOUNT
+  default_release_credentials="$HOME/Library/Application Support/Fritz Release"
+  if [[ -z "${FRITZ_RELEASE_CREDENTIALS_DIR:-}" && -f "$default_release_credentials/enabled" ]]; then
+    FRITZ_RELEASE_CREDENTIALS_DIR="$default_release_credentials"
+  fi
+  export FRITZ_RELEASE_CREDENTIALS_DIR
 fi
+
+fritz_release_keychain_options=()
+
+fritz_open_release_keychain() {
+  if [[ -n "${FRITZ_RELEASE_CREDENTIALS_DIR:-}" ]]; then
+    if [[ "$FRITZ_RELEASE_CREDENTIALS_DIR" != /* ]]; then
+      echo "error: FRITZ_RELEASE_CREDENTIALS_DIR must be an absolute path" >&2
+      return 1
+    fi
+    swift -suppress-warnings scripts/release-keychain.swift unlock "$FRITZ_RELEASE_CREDENTIALS_DIR" || return
+    fritz_release_keychain_options=(--keychain "$FRITZ_RELEASE_CREDENTIALS_DIR/signing.keychain-db")
+  fi
+}
+
+fritz_sparkle() {
+  local tool="$1"
+  shift
+  if [[ -n "${FRITZ_RELEASE_CREDENTIALS_DIR:-}" ]]; then
+    security find-generic-password -a "$FRITZ_SPARKLE_KEY_ACCOUNT" -s https://sparkle-project.org \
+      -w "$FRITZ_RELEASE_CREDENTIALS_DIR/signing.keychain-db" | "$tool" --ed-key-file - "$@"
+  else
+    "$tool" --account "$FRITZ_SPARKLE_KEY_ACCOUNT" "$@"
+  fi
+}
