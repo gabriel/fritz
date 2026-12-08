@@ -1,5 +1,5 @@
 {
-  "originHash" : "387b874b27e1d66af1703dd6951d626153215f0240ab1fb1f6eea2b1590e1905",
+  "originHash" : "19a629727311fe04de24542ed4d87e60b950260539c08ee1bcb6cb049f56aac5",
   "pins" : [
     {
       "identity" : "inferno",
@@ -70,6 +70,15 @@
       "state" : {
         "revision" : "050f1a346fbbac0ca2cfb15a95274f7bd1cf0ccf",
         "version" : "604.0.0"
+      }
+    },
+    {
+      "identity" : "swift-toast",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/gabriel/swift-toast.git",
+      "state" : {
+        "revision" : "9b0b3bc663157fe80f55c4a68530c6bf9b855ddf",
+        "version" : "0.1.1"
       }
     },
     {

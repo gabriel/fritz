@@ -3,6 +3,7 @@ import FritzUI
 import FritzUpdates
 import Fritz
 import SwiftUI
+import ToastUI
 import UserNotifications
 
 @MainActor @Observable final class FritzState {
@@ -398,6 +399,7 @@ private struct FritzWorkspaceView: View {
         }
         .fritzWindowBackground()
         .frame(minWidth: 900, minHeight: 620)
+        .toastHost(state.workspace.errorToasts)
         .task { await state.workspace.restore() }
         .onReceive(Timer.publish(every: 2, on: .main, in: .common).autoconnect()) { _ in
             state.workspace.inbox.wakeDueRequests()
@@ -435,10 +437,6 @@ private struct FritzWorkspaceView: View {
         } detail: {
             let trailingInset: CGFloat = 8
             VStack(spacing: 0) {
-                if let error = state.workspace.error {
-                    Label(error, systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.orange).textSelection(.enabled).padding(12)
-                }
                 if state.workspace.showsInbox {
                     InboxView(state: state) { location in
                         openWindow(id: location == .local ? "local-models" : "remote-models")
