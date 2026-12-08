@@ -13,7 +13,7 @@ use std::{
 use tokio::sync::mpsc;
 
 #[cfg(test)]
-pub(crate) const REVISION: &str = "b019be0c86e8adaf8b46627c091c24c1597b95f9";
+pub(crate) const REVISION: &str = "1579b02545274244eb159d204218d8dfab37baf0";
 
 unsafe extern "C" {
     fn fl_model_load(
@@ -23,6 +23,7 @@ unsafe extern "C" {
         automatic_context: bool,
         chat: bool,
         inkling_loop: bool,
+        qwen4: bool,
         quantize_kv_cache: bool,
         cancel: extern "C" fn(*mut c_void) -> bool,
         data: *mut c_void,
@@ -191,6 +192,7 @@ impl Model {
         );
         let chat = chat_architecture.is_some();
         let inkling_loop = chat_architecture == Some("inkling2_loop");
+        let qwen4 = chat_architecture == Some("qwen4exp");
         let (output, mut updates) = mpsc::unbounded_channel::<f32>();
         let load = worker(move |flag| {
             let mut error = std::ptr::null_mut();
@@ -202,6 +204,7 @@ impl Model {
                     automatic_context,
                     chat,
                     inkling_loop,
+                    qwen4,
                     quantize_kv_cache,
                     cancelled,
                     flag_pointer(flag),

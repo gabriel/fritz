@@ -45,7 +45,8 @@ Ollama Library listings appear alongside Fritz variants in a single list. A
 matching Fritz variant takes the place of its Library listing and exposes it
 through **Ollama Details** in the row’s context menu.
 Choose **Ollama** for Library listings and Fritz builds downloaded from Ollama.
-Choose **Local** for other Fritz-managed models. Search by name, family,
+Choose **Local** for all Fritz-managed models, including builds sourced from
+Ollama. Search by name, family,
 description, or ID, or use the model type buttons above the list. To filter
 Ollama results by capability, Control-click the table and choose **Filter
 Models** → **Ollama Capability**. Click a column header to sort and click it again to
@@ -59,12 +60,20 @@ downloadable tag listed by Ollama. **Est. RAM** shows approximate weights plus
 KV cache for the selected cache mode, rounded to the nearest half GiB. An
 8-bit estimate has a `≅` prefix. Chat estimates use up to 8,192 tokens as a
 common reference. Hover for the reference token count and available cache
-estimates. Compute buffers and other runtime allocations add memory. Rows
-without cache data, including Ollama Library listings, estimate weight memory
-from download size when available.
+estimates. Compute buffers and other runtime allocations add memory. Where
+the catalog identifies weights read from disk on demand, the estimate uses
+the remaining weight size. Other rows without cache data, including Ollama
+Library listings, estimate weight memory from download size when available.
 Double-click an **Ollama Library** listing to check whether the displayed variant
 is installed in Ollama and to download it if needed. Use **Set Up Model** on a
 Fritz variant to download it to Model Storage for native text inference.
+
+**Qwen 4 35B-A3B** is available under **Local** for native text chat.
+Fritz recommends 32 GB of unified memory for **IQ1_M** (20.42 GB) and
+**IQ3_XXS** (27.92 GB). IQ1_M uses Qwen 4’s non-thinking chat mode.
+IQ3_XXS includes an 11.52 GB lookup table that the runtime reads from SSD on
+demand. Both start with an 8,192-token Automatic context target. Fritz recommends
+64 GB for Ollama’s **Q4_K_M** build (36.08 GB).
 
 Run `python3 scripts/update-model-catalog.py --ollama` to refresh the listings.
 The refresh preserves curated release dates, publisher weights, and published

@@ -113,8 +113,10 @@ public struct NativeModelDescriptor: Decodable, Identifiable, Equatable, Sendabl
     private let ollamaTag: String?
     private let ollamaLibraryID: String?
     private let catalogReleaseDate: String?
+    private let diskBackedWeightBytes: UInt64?
 
     public var releaseDate: String? { catalogReleaseDate ?? ollamaListing?.releaseDate }
+    public var residentWeightBytes: UInt64 { size - min(size, diskBackedWeightBytes ?? 0) }
 
     public var isFromOllama: Bool { ollamaTag != nil }
 
@@ -195,10 +197,12 @@ public struct NativeModelDescriptor: Decodable, Identifiable, Equatable, Sendabl
         ollamaTag = nil
         ollamaLibraryID = nil
         catalogReleaseDate = nil
+        diskBackedWeightBytes = nil
     }
 
     private enum CodingKeys: String, CodingKey {
         case id, name, family, category, size, abliterated, engine, limit, repository
+        case diskBackedWeightBytes = "disk_backed_weight_bytes"
         case ollamaTag = "ollama_tag"
         case ollamaLibraryID = "ollama_library_id"
         case catalogReleaseDate = "release_date"

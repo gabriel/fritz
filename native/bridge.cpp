@@ -56,6 +56,7 @@ struct Model {
     std::unique_ptr<llama_model, decltype(&llama_model_free)> weights{nullptr, llama_model_free};
     std::unique_ptr<llama_context, decltype(&llama_free)> context{nullptr, llama_free};
     common_chat_templates_ptr templates;
+    bool qwen4 = false;
     int capacity;
     std::vector<llama_token> cached_prompt;
     std::vector<uint8_t> checkpoint;
@@ -133,27 +134,49 @@ static size_t available_system_memory() {
     return physical - std::min(physical, occupied);
 }
 
+static size_t qwen4_lazy_table_bytes(const char * path, ggml_backend_dev_t gpu) {
+    if (!llama_supports_mmap()) return 0;
+    ggml_backend_dev_props props{};
+    ggml_backend_dev_get_props(gpu, &props);
+    if (!props.caps.mmap_support) return 0;
+    const std::unique_ptr<gguf_context, decltype(&gguf_free)> metadata{
+        gguf_init_from_file(path, {true, nullptr}), gguf_free
+    };
+    if (!metadata) return 0;
+    const auto tensor = gguf_find_tensor(metadata.get(), "per_layer_token_embd.weight");
+    const size_t bytes = tensor < 0 ? 0 : gguf_get_tensor_size(metadata.get(), tensor);
+    // llama.cpp's default lazy mode maps this table on demand above 4 GiB.
+    return bytes > (4ULL << 30) ? bytes : 0;
+}
+
 static bool fits_context(const char * path, const llama_model_params & model,
                          const llama_context_params & context, ggml_backend_dev_t gpu,
-                         bool automatic) {
+                         bool automatic, size_t lazy_table_bytes) {
     size_t available = 0, total = 0;
     ggml_backend_dev_memory(gpu, &available, &total);
     constexpr size_t gib = 1024ULL * 1024 * 1024;
     const size_t metal_headroom = automatic ? std::max(4 * gib, total / 4) : gib;
     if (available <= metal_headroom) return false;
-    size_t budget = available - metal_headroom;
+    const size_t metal_budget = available - metal_headroom;
+    size_t system_budget = 0;
     if (automatic) {
-        // Metal reports this process's allocation budget. Other apps also use
-        // unified memory, so leave system headroom independently.
         const size_t system_available = available_system_memory();
         if (system_available <= gib) return false;
-        budget = std::min(budget, system_available - gib);
+        system_budget = system_available - gib;
     }
     const auto rows = common_fit_measure({path}, &model, &context, nullptr, nullptr, GGML_LOG_LEVEL_ERROR);
     size_t bytes = 0;
-    // Apple silicon Metal and CPU buffers consume the same physical memory.
-    for (const auto & row : rows) bytes += row.model + row.context + row.compute;
-    return bytes <= budget;
+    size_t device_bytes = 0;
+    for (const auto & row : rows) {
+        size_t row_bytes = row.model + row.context + row.compute;
+        // The no-allocation estimate includes the full mapping as host weights.
+        if (row.kind == common_memory_breakdown_row::HOST) row_bytes -= std::min(row.model, lazy_table_bytes);
+        bytes += row_bytes;
+        if (row.kind != common_memory_breakdown_row::HOST) device_bytes += row_bytes;
+    }
+    // Host buffers also use unified memory, but do not consume Metal's working set.
+    if (automatic) return device_bytes <= metal_budget && bytes <= system_budget;
+    return bytes <= metal_budget;
 }
 
 extern "C" void fl_string_free(char * value) { delete[] value; }
@@ -188,7 +211,7 @@ extern "C" char * fl_gguf_metadata(const char * path) {
 }
 
 extern "C" Model * fl_model_load(const char * path, int context, int minimum_context, bool automatic, bool chat, bool inkling_loop,
-                                 bool quantize_kv_cache, Cancel cancel, void * data,
+                                 bool qwen4, bool quantize_kv_cache, Cancel cancel, void * data,
                                  ReportLoadProgress report, void * output, char ** error) {
     try {
         static std::once_flag initialized;
@@ -238,6 +261,7 @@ extern "C" Model * fl_model_load(const char * path, int context, int minimum_con
             const std::lock_guard<std::mutex> lock(measure_lock);
             const auto minimum = static_cast<uint32_t>(minimum_context);
             const uint32_t default_ubatch = config.n_ubatch;
+            const size_t lazy_table_bytes = qwen4 ? qwen4_lazy_table_bytes(path, gpu) : 0;
             // Inkling's full-attention layers need more compute memory at long
             // windows. A smaller physical batch leaves room for the KV cache.
             if (inkling_loop) config.n_ubatch = 128;
@@ -245,7 +269,7 @@ extern "C" Model * fl_model_load(const char * path, int context, int minimum_con
                 config.n_ctx = candidate;
                 control.check();
                 try {
-                    return fits_context(path, params, config, gpu, automatic);
+                    return fits_context(path, params, config, gpu, automatic, lazy_table_bytes);
                 } catch (const std::runtime_error & error) {
                     control.check();
                     if (std::strcmp(error.what(), "failed to create llama_context from model") != 0) throw;
@@ -299,6 +323,7 @@ extern "C" Model * fl_model_load(const char * path, int context, int minimum_con
             const auto * tmpl = llama_model_chat_template(result->weights.get(), nullptr);
             require(tmpl && *tmpl, "The local GGUF has no chat template");
             result->templates = common_chat_templates_init(result->weights.get(), "");
+            result->qwen4 = qwen4;
         }
         return result.release();
     } catch (const std::exception & e) {
@@ -434,6 +459,14 @@ extern "C" char * fl_chat(Model * model, const char * input, Cancel cancel, void
                 "The local conversation and requested output exceed the model context. Compact the conversation or reduce output size.");
         common_params_sampling sampling;
         sampling.temp = 0;
+        if (model->qwen4) {
+            // Qwen 4's published sampling defaults differ between chat modes.
+            sampling.temp = inputs.enable_thinking ? 1.0f : 0.7f;
+            sampling.top_p = inputs.enable_thinking ? 0.95f : 0.8f;
+            sampling.top_k = 20;
+            sampling.min_p = 0.0f;
+            sampling.penalty_present = inputs.enable_thinking ? 0.0f : 1.5f;
+        }
         session.apply_sampling(sampling);
         auto sampler = std::unique_ptr<common_sampler,decltype(&common_sampler_free)>(
             common_sampler_init(model->weights.get(),sampling), common_sampler_free);

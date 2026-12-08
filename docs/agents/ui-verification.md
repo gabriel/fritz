@@ -166,15 +166,26 @@ the following surfaces, include these behaviors:
   record card, redundant Not installed status, fixed-height empty area, or separate
   destination footer. Check long names, wrapped errors, linear progress, memory
   warnings, Settings navigation, Escape, and Command-Q after presentation updates.
-  Local Models shows a flat table sorted by model name by default. Check
+  With fresh preferences, Local Models selects Local and sorts the flat table
+  by release date, newest first. Verify standalone Ollama Library entries are
+  hidden by default.
+  Clear Local, quit and relaunch, and verify both sources appear. Check
   searching by family and model name and opening setup directly from a model
   row. Click each column header twice and verify the sort direction changes.
   Check numeric ordering for Download, Est. RAM, and Context, including mixed
   units and unavailable values. Check that the Context sort uses the first
   displayed value when Automatic and maximum differ. Check each model type filter, clearing it
   by clicking again, and combining it with a source filter and search.
+  Quit and relaunch with a different column sort and active source, model type,
+  and table-menu filters. Reopen Local Models and verify that the sort direction,
+  active filters, and matching rows are restored.
   Resize the window and check the leading source filters, trailing model type
   filters, and separator above the table.
+  Check that Runnable fits at minimum width and shows “Runnable on this Mac”
+  on hover. Toggle it from the filter row and from Filter Models and verify
+  both controls and the displayed rows track the same selection. Quit and
+  relaunch with Runnable selected, then switch to Ollama and verify it clears
+  and is disabled.
   At the Local Models window's minimum width, verify the model columns fit
   without horizontal scrolling. Check that Model shows the name and type,
   Download shows the rounded file size, and Est. RAM shows approximate weight
@@ -187,9 +198,12 @@ the following surfaces, include these behaviors:
   its context menu. Search for Qwen 3.6 and check that the Ollama 35B reference
   remains alongside the Fritz 27B variant. Check that Install in Ollama appears for
   a missing variant, and that an installed variant shows its status on reopen.
-  Verify that Local excludes Ollama Library listings, Fritz builds sourced from
-  Ollama, and the Ollama Capability menu item. Switch to Ollama and verify that
-  both Ollama row types appear and that capability filtering narrows the results.
+  Verify that Local includes Fritz builds sourced from Ollama and hides
+  standalone Ollama Library listings and the Ollama Capability menu item.
+  Search for Qwen 4 under Local and open its native setup sheet. Check the
+  download size and memory recommendation.
+  Switch to Ollama and verify that both Ollama row types appear and that
+  capability filtering narrows the results.
   Clear the source and verify that previous source changes cleared inapplicable
   filters. In Remote Models, toggle Show Ollama and check both
   catalog and configured provider rows. In Local Models, open Filter Models by

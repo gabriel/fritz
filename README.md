@@ -31,7 +31,7 @@ including Vision, Tools, and Thinking. Double-click an Ollama Library listing
 to see its description, capabilities, and a link to its source page. Choose
 **Install in Ollama** to download the displayed variant to Ollama on this Mac.
 The details show when that variant is already installed. To use an Ollama-hosted
-chat model, connect Ollama in **Remote Models**. The **Fritz** source also includes
+chat model, connect Ollama in **Remote Models**. The **Local** filter includes
 compatible, checksum-pinned Ollama GGUF downloads for native text chat.
 
 In **Local Models**, choose **Import from Hugging Face**, paste a public model
@@ -145,10 +145,10 @@ the access key in the iPhone provider.
 3. Use **File → New Local Model** or **File → New Remote Model**, the toolbar's
    CPU (local) and cloud (remote) buttons, or the **Models** menu to open the
    separate lists. Local Models shows Fritz-managed models and Ollama Library
-   listings without a matching Fritz variant in a single list, sorted by model
-   name by default. Search by model or family name. Choose **Ollama** for
-   Library listings and builds downloaded
-   from Ollama, or **Local** for other Fritz-managed models. Use the model type
+   listings without a matching Fritz variant in a single list. Search by model
+   or family name. Choose **Ollama** for Library listings and builds sourced
+   from Ollama. Choose **Local** for all Fritz-managed models, including builds
+   sourced from Ollama. Use the model type
    buttons to show LLMs, decision models, embeddings, speech models, or OCR
    models. Select an active filter button again to clear it.
    **Use Model** in a local setup sheet selects the model in the open
@@ -157,13 +157,16 @@ the access key in the iPhone provider.
    Remote Models shows providers with a comma-separated model summary, recent
    selections first. Select a provider and choose **Show Models** to see
    individual release dates. In Remote Models, use **Sort Models** to order
-   providers by their first model release in either direction. In Local Models,
-   click any column header to sort and click again to reverse the order.
+   providers by their first model release in either direction. Local Models
+   starts with the **Local** source filter selected and sorts by release date,
+   newest first. Click any column header to sort and click again to reverse the
+   order. Local Models remembers its sort and filters across app restarts.
    Rows with unavailable values appear last. For download size ranges, sorting
-   uses the lower end of the range. Control-click the Local Models table and
-   choose **Filter Models** to filter by download status, **Runnable on This
-   Mac**, **Abliterated**, or Ollama capability. In Remote Models, filter by
-   model type or use **Show Ollama** to toggle the Ollama provider. Choose
+   uses the lower end of the range. Use **Runnable** to show models that meet
+   this Mac’s recommended RAM and Metal requirements. Control-click the Local
+   Models table and choose **Filter Models** to filter by download status,
+   **Runnable on This Mac**, **Abliterated**, or Ollama capability. In Remote
+   Models, filter by model type or use **Show Ollama** to toggle the Ollama provider. Choose
    **Clear** in either filter menu to reset active filters. **Download** shows file size.
    **Est. RAM / Needed** shows approximate weight memory and recommended system
    RAM. Actual memory also depends on the context and cache settings.
