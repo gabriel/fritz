@@ -167,7 +167,8 @@ the following surfaces, include these behaviors:
   destination footer. Check long names, wrapped errors, linear progress, memory
   warnings, Settings navigation, Escape, and Command-Q after presentation updates.
   With fresh preferences, Local Models selects Local and sorts the flat table
-  by release date, newest first. Verify Ollama entries are hidden by default.
+  by release date, newest first. Verify standalone Ollama Library entries are
+  hidden by default.
   Clear Local, quit and relaunch, and verify both sources appear. Check
   searching by family and model name and opening setup directly from a model
   row. Click each column header twice and verify the sort direction changes.
