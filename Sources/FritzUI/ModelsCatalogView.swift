@@ -508,7 +508,7 @@ public struct ModelsCatalogView: View {
 
     private func localMemory(for model: NativeModelDescriptor, quantized: Bool) -> (title: String, details: String) {
         let gibibyte = 1_073_741_824.0
-        let weights = Double(model.size) / gibibyte
+        let weights = Double(model.residentWeightBytes) / gibibyte
         let weightsTitle = compactRAM(weights)
         let format = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(0...2))
         guard let cache = model.kvCacheEstimate else {
@@ -997,7 +997,7 @@ private struct OllamaListingDetails: View {
 private extension NativeModelDescriptor {
     func estimatedMemoryBytes(quantized: Bool) -> Double {
         let cacheBytes = quantized ? kvCacheEstimate?.quantizedBytes : kvCacheEstimate?.standardBytes
-        return Double(size) + Double(cacheBytes ?? 0)
+        return Double(residentWeightBytes) + Double(cacheBytes ?? 0)
     }
 }
 

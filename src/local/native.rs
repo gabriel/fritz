@@ -13,7 +13,7 @@ use std::{
 use tokio::sync::mpsc;
 
 #[cfg(test)]
-pub(crate) const REVISION: &str = "74e7f44650e264c311e777cd894e24f9847dc050";
+pub(crate) const REVISION: &str = "1579b02545274244eb159d204218d8dfab37baf0";
 
 unsafe extern "C" {
     fn fl_model_load(

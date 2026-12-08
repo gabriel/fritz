@@ -419,7 +419,7 @@ a retry merges and replaces matching records.
 ## Bundled llama.cpp runtime
 
 Chat and Bosun statically link llama.cpp at
-`74e7f44650e264c311e777cd894e24f9847dc050` through `native/bridge.cpp`.
+`1579b02545274244eb159d204218d8dfab37baf0` through `native/bridge.cpp`.
 CMake enables CPU and Metal with embedded shaders and Jinja chat support;
 servers, tools, examples, subprocess support, OpenSSL, BLAS and OpenMP are disabled.
 The native and opt-in Chromium builds pass an explicit macOS SDK to CMake,
@@ -438,7 +438,8 @@ an atomic flag observed during model loading, prompt batches and token decoding;
 workers retain ownership until native calls exit. Automatic context fitting
 checks device buffers against the Metal working-set budget and checks the
 combined resident host and device buffers against available system memory.
-Qwen 4's large embedding table is mapped on demand when Metal supports it.
+The fit check excludes Qwen 4's large embedding table when the runtime can
+memory-map it and read it on demand.
 Chat uses llama.cpp's model Jinja template, tool grammar and response parser.
 Only complete, validated tool calls enter Fritz's existing action executor. Bosun retains its compiler,
 slot mapping, probability normalization and typed answers, reading only the final

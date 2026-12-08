@@ -135,6 +135,7 @@ static size_t available_system_memory() {
 }
 
 static size_t qwen4_lazy_table_bytes(const char * path, ggml_backend_dev_t gpu) {
+    if (!llama_supports_mmap()) return 0;
     ggml_backend_dev_props props{};
     ggml_backend_dev_get_props(gpu, &props);
     if (!props.caps.mmap_support) return 0;
@@ -260,7 +261,7 @@ extern "C" Model * fl_model_load(const char * path, int context, int minimum_con
             const std::lock_guard<std::mutex> lock(measure_lock);
             const auto minimum = static_cast<uint32_t>(minimum_context);
             const uint32_t default_ubatch = config.n_ubatch;
-            const size_t lazy_table_bytes = automatic && qwen4 ? qwen4_lazy_table_bytes(path, gpu) : 0;
+            const size_t lazy_table_bytes = qwen4 ? qwen4_lazy_table_bytes(path, gpu) : 0;
             // Inkling's full-attention layers need more compute memory at long
             // windows. A smaller physical batch leaves room for the KV cache.
             if (inkling_loop) config.n_ubatch = 128;
