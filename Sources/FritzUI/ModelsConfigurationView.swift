@@ -175,7 +175,8 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
     }
 
     private var quantizedKVCache: Binding<Bool>? {
-        guard preset.provider == .fritz, let modelIDs = quantizedKVCacheModelIDs else { return nil }
+        guard preset.provider == .fritz, nativeModel.state == .installed,
+              let modelIDs = quantizedKVCacheModelIDs else { return nil }
         let id = nativeModel.selectedModelID
         return Binding(
             get: { kvCacheDraft[id] ?? modelIDs.wrappedValue.contains(id) },
