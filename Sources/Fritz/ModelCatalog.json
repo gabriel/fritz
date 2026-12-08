@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "catalog_version": 22,
+  "catalog_version": 23,
   "generated_at": "2026-12-06T02:18:03+00:00",
   "minimum_rel_version": "0.1.11",
   "verification_contract": "A verified model completed REL's bounded text generation and synthetic tool-call round trip through the named provider adapter.",
@@ -31367,6 +31367,34 @@
           "source_url": "https://ollama.com/library/qwen4:35b-a3b-q4_K_M"
         },
         "ollama_tag": "35b-a3b-q4_K_M",
+        "kv_cache_estimate": {
+          "tokens": 8192,
+          "standard_bytes": 275873792,
+          "quantized_bytes": 182976512
+        }
+      },
+      {
+        "id": "qwen4-35b-a3b-iq1_m",
+        "name": "Qwen 4 35B-A3B (IQ1_M)",
+        "family": "Qwen",
+        "category": "llm",
+        "repository": "ngquocvinh/Qwen4-35B-A3B-GGUF",
+        "revision": "c0ed44a4ed75bb02d04979975250f6de0ee31df0",
+        "file": "Qwen4-35B-A3B-IQ1_M.gguf",
+        "size": 20415053632,
+        "sha256": "0c243c91b96f7c62ec0e8a6ba09934475bdc58155a577ca4f19fbc04f7c503d8",
+        "architecture": "qwen4exp",
+        "quantization": "IQ1_M",
+        "disable_thinking": false,
+        "memory_gb": 32,
+        "license_url": "https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/e45bb9529f2e6c3f4c2c91984926a3e1619f296d/LICENSE",
+        "limit": {
+          "context": 1048576,
+          "automatic_target": 8192,
+          "source_url": "https://huggingface.co/ngquocvinh/Qwen4-35B-A3B-GGUF/tree/c0ed44a4ed75bb02d04979975250f6de0ee31df0"
+        },
+        "release_date": "2026-12-03",
+        "release_date_source_url": "https://huggingface.co/Qwen/Qwen4-35B-A3B/commit/42b50dc5d504e7678b5345558b45b2dad56ebeee",
         "kv_cache_estimate": {
           "tokens": 8192,
           "standard_bytes": 275873792,

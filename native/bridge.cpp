@@ -141,19 +141,24 @@ static bool fits_context(const char * path, const llama_model_params & model,
     constexpr size_t gib = 1024ULL * 1024 * 1024;
     const size_t metal_headroom = automatic ? std::max(4 * gib, total / 4) : gib;
     if (available <= metal_headroom) return false;
-    size_t budget = available - metal_headroom;
+    const size_t metal_budget = available - metal_headroom;
+    size_t system_budget = 0;
     if (automatic) {
-        // Metal reports this process's allocation budget. Other apps also use
-        // unified memory, so leave system headroom independently.
         const size_t system_available = available_system_memory();
         if (system_available <= gib) return false;
-        budget = std::min(budget, system_available - gib);
+        system_budget = system_available - gib;
     }
     const auto rows = common_fit_measure({path}, &model, &context, nullptr, nullptr, GGML_LOG_LEVEL_ERROR);
     size_t bytes = 0;
-    // Apple silicon Metal and CPU buffers consume the same physical memory.
-    for (const auto & row : rows) bytes += row.model + row.context + row.compute;
-    return bytes <= budget;
+    size_t device_bytes = 0;
+    for (const auto & row : rows) {
+        const size_t row_bytes = row.model + row.context + row.compute;
+        bytes += row_bytes;
+        if (row.kind != common_memory_breakdown_row::HOST) device_bytes += row_bytes;
+    }
+    // Host buffers also use unified memory, but do not consume Metal's working set.
+    if (automatic) return device_bytes <= metal_budget && bytes <= system_budget;
+    return bytes <= metal_budget;
 }
 
 extern "C" void fl_string_free(char * value) { delete[] value; }
