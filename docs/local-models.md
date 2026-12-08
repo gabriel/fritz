@@ -24,6 +24,11 @@ add or edit a **Fritz** provider in **Settings → Models** and select it. Insta
 models then become available in the chat model picker. Removing a provider leaves
 downloaded weights available for reuse.
 
+Qwen4 35B-A3B (IQ3_XXS) is available for local text chat on Apple silicon.
+Fritz recommends 32 GB of unified memory. The download is 27.92 GB,
+including an 11.52 GB lookup table that the runtime reads from SSD as needed.
+Automatic context starts at 8,192 tokens for this model.
+
 Inkling 2 Mini is available for local text chat under the Inkling family. The
 IQ4_NL download uses Ollama's 17.63 GB GGUF weights. Fritz recommends 24 GB of RAM. The weights are
 licensed under Apache 2.0. When Metal has less than 20 GiB of working-set space
@@ -59,9 +64,10 @@ downloadable tag listed by Ollama. **Est. RAM** shows approximate weights plus
 KV cache for the selected cache mode, rounded to the nearest half GiB. An
 8-bit estimate has a `≅` prefix. Chat estimates use up to 8,192 tokens as a
 common reference. Hover for the reference token count and available cache
-estimates. Compute buffers and other runtime allocations add memory. Rows
-without cache data, including Ollama Library listings, estimate weight memory
-from download size when available.
+estimates. Compute buffers and other runtime allocations add memory. Where
+the catalog identifies weights read from disk on demand, the estimate uses
+the remaining weight size. Other rows without cache data, including Ollama
+Library listings, estimate weight memory from download size when available.
 Double-click an **Ollama Library** listing to check whether the displayed variant
 is installed in Ollama and to download it if needed. Use **Set Up Model** on a
 Fritz variant to download it to Model Storage for native text inference.

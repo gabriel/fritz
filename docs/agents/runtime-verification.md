@@ -419,7 +419,7 @@ a retry merges and replaces matching records.
 ## Bundled llama.cpp runtime
 
 Chat and Bosun statically link llama.cpp at
-`b019be0c86e8adaf8b46627c091c24c1597b95f9` through `native/bridge.cpp`.
+`1579b02545274244eb159d204218d8dfab37baf0` through `native/bridge.cpp`.
 CMake enables CPU and Metal with embedded shaders and Jinja chat support;
 servers, tools, examples, subprocess support, OpenSSL, BLAS and OpenMP are disabled.
 The native and opt-in Chromium builds pass an explicit macOS SDK to CMake,
@@ -432,6 +432,10 @@ and CI install the checksum-verified archive declared in `mise.toml`. The mise
 environment points Cargo and CMake at that version's source directory outside
 the checkout. Update the archive's revision and SHA-256, Bosun catalog engine
 revision, and runtime qualification together when upgrading.
+
+Qwen4 loads its n-gram table from a memory-mapped GGUF on demand. The native
+context fit check excludes that table from the model allocation estimate while
+retaining the usual Metal and system memory headroom.
 
 Each model handle serializes access to its context. Rust task cancellation sets
 an atomic flag observed during model loading, prompt batches and token decoding;

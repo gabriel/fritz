@@ -2,7 +2,7 @@
 //!
 //! Compiler: Hanno-Labs/bosun-v3.1-0.6b@2afeaccc760165386c2dd52e78b851b1b53cb752.
 //! Typed mapping: Hanno-Labs/jev-compatible-server@431b8e1ecc501cdb76c118fe58907a0a004d6fc0.
-//! Native final-position logits: llama.cpp@b019be0c86e8adaf8b46627c091c24c1597b95f9.
+//! Native final-position logits: llama.cpp@1579b02545274244eb159d204218d8dfab37baf0.
 //! Bosun uses temperature 1 and maximum-option confidence for both Choice and Score.
 //! Those values have not been qualified as calibrated probabilities for Fritz workflows.
 use super::Manifest;

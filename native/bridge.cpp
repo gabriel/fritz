@@ -133,9 +133,22 @@ static size_t available_system_memory() {
     return physical - std::min(physical, occupied);
 }
 
+static size_t qwen4_disk_backed_weights(const char * path) {
+    if (!llama_supports_mmap()) return 0;
+    const std::unique_ptr<gguf_context, decltype(&gguf_free)> metadata{
+        gguf_init_from_file(path, {true, nullptr}), gguf_free
+    };
+    if (!metadata) return 0;
+    const auto arch = gguf_find_key(metadata.get(), "general.architecture");
+    if (arch < 0 || gguf_get_kv_type(metadata.get(), arch) != GGUF_TYPE_STRING
+            || std::strcmp(gguf_get_val_str(metadata.get(), arch), "qwen4exp") != 0) return 0;
+    const auto table = gguf_find_tensor(metadata.get(), "per_layer_token_embd.weight");
+    return table < 0 ? 0 : gguf_get_tensor_size(metadata.get(), table);
+}
+
 static bool fits_context(const char * path, const llama_model_params & model,
                          const llama_context_params & context, ggml_backend_dev_t gpu,
-                         bool automatic) {
+                         bool automatic, size_t disk_backed_weights) {
     size_t available = 0, total = 0;
     ggml_backend_dev_memory(gpu, &available, &total);
     constexpr size_t gib = 1024ULL * 1024 * 1024;
@@ -153,7 +166,8 @@ static bool fits_context(const char * path, const llama_model_params & model,
     size_t bytes = 0;
     // Apple silicon Metal and CPU buffers consume the same physical memory.
     for (const auto & row : rows) bytes += row.model + row.context + row.compute;
-    return bytes <= budget;
+    // llama.cpp includes the full n-gram mapping in its host buffer estimate.
+    return bytes - std::min(bytes, disk_backed_weights) <= budget;
 }
 
 extern "C" void fl_string_free(char * value) { delete[] value; }
@@ -205,6 +219,8 @@ extern "C" Model * fl_model_load(const char * path, int context, int minimum_con
         auto params = llama_model_default_params();
         params.devices = devices;
         params.n_gpu_layers = 999;
+        const size_t disk_backed_weights = chat ? qwen4_disk_backed_weights(path) : 0;
+        if (disk_backed_weights) params.lazy_mode = LLAMA_LAZY_MODE_ON;
         // Keep the six non-repeating prelude layers' experts in CPU memory on
         // smaller Metal devices, leaving room for the loop's KV and compute buffers.
         const llama_model_tensor_buft_override inkling_overrides[] = {
@@ -245,7 +261,7 @@ extern "C" Model * fl_model_load(const char * path, int context, int minimum_con
                 config.n_ctx = candidate;
                 control.check();
                 try {
-                    return fits_context(path, params, config, gpu, automatic);
+                    return fits_context(path, params, config, gpu, automatic, disk_backed_weights);
                 } catch (const std::runtime_error & error) {
                     control.check();
                     if (std::strcmp(error.what(), "failed to create llama_context from model") != 0) throw;

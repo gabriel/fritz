@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "catalog_version": 20,
+  "catalog_version": 21,
   "generated_at": "2026-12-06T02:18:03+00:00",
   "minimum_rel_version": "0.1.11",
   "verification_contract": "A verified model completed REL's bounded text generation and synthetic tool-call round trip through the named provider adapter.",
@@ -26986,6 +26986,31 @@
         "release_date_basis": "weight_publication"
       },
       {
+        "id": "qwen4-35b-a3b-iq3_xxs",
+        "name": "Qwen4 35B-A3B (IQ3_XXS)",
+        "family": "Qwen",
+        "category": "llm",
+        "repository": "bartowski/Qwen4-35B-A3B-GGUF",
+        "revision": "beca70cfdea28322e3ed11e224848936fb0ccfc6",
+        "file": "Qwen4-35B-A3B-IQ3_XXS.gguf",
+        "size": 27919995168,
+        "disk_backed_weight_bytes": 11520258048,
+        "sha256": "acae4d8c665486f639bea9dcc43f57a889d8a9c4f1a8b8f0b82cdfb7be005739",
+        "architecture": "qwen4exp",
+        "quantization": "IQ3_XXS",
+        "disable_thinking": false,
+        "memory_gb": 32,
+        "license_url": "https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/e45bb9529f2e6c3f4c2c91984926a3e1619f296d/LICENSE",
+        "repository_created": "2026-12-04",
+        "limit": {
+          "context": 1048576,
+          "automatic_target": 8192,
+          "source_url": "https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/e45bb9529f2e6c3f4c2c91984926a3e1619f296d/config.json"
+        },
+        "release_date": "2026-12-04",
+        "release_date_source_url": "https://github.com/QwenLM/Qwen4"
+      },
+      {
         "id": "qwen3.8-27b-ud-q4_k_m",
         "name": "Qwen3.8 27B",
         "family": "Qwen",
@@ -31467,7 +31492,7 @@
         "source_revision": "2afeaccc760165386c2dd52e78b851b1b53cb752",
         "compiler_sha256": "c04ab1c7929d41185d3c80e61ae0088a47a2c66438947f9dcc499b020f2b4cb5",
         "typed_mapping_revision": "431b8e1ecc501cdb76c118fe58907a0a004d6fc0",
-        "engine_revision": "b019be0c86e8adaf8b46627c091c24c1597b95f9",
+        "engine_revision": "1579b02545274244eb159d204218d8dfab37baf0",
         "max_prompt_tokens": 2048,
         "qualification": "Experimental; workflow qualification requires cohort-specific native parity and quality evidence.",
         "files": [

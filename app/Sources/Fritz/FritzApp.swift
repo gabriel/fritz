@@ -592,7 +592,7 @@ private struct FritzWorkspaceView: View {
         var total: UInt64 = 0
         for instance in instances {
             guard instance.phase != .starting,
-                  let weights = state.providers.nativeModelCatalog.first(where: { $0.id == instance.id })?.size else { return nil }
+                  let weights = state.providers.nativeModelCatalog.first(where: { $0.id == instance.id })?.residentWeightBytes else { return nil }
             total += weights
         }
         return total
