@@ -292,7 +292,7 @@ to submit a task using an available default chat model. Choose a project or leav
 it under **No project**. **Start Request** sends the request in a new chat.
 Check **Save for Later** and click **Save Request** to keep it in Inbox, then
 choose **Start in Chat** to prepare an editable draft. You can also use **Save to Inbox** on a chat
-message to capture it with a link back to the source.
+message to capture its full saved text with a link back to the source.
 
 Fritz adds explicit questions and proposals to create reminders, open mail
 drafts, and send messages. Review the details and respond in Inbox or Chat.

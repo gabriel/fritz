@@ -43,6 +43,28 @@ import FritzUpdates
         XCTAssertEqual(chats.rows.map(\.id), [chat.threadID])
     }
 
+    func testLongMessageCapturedInInboxBecomesACompleteDraft() async throws {
+        let root = try directory()
+        let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
+        await workspace.restore()
+        let projectID = try await workspace.createProject(name: "Notes", directory: root)
+        let threadID = try XCTUnwrap(workspace.selectedThreadID)
+        let text = String(repeating: "Synthetic lake note.\n", count: 300) + "Keep the ending."
+        let model = ChatModelOption(connection: ProviderConnection(name: "Fixture", provider: .openAICompatible, modelID: "fixture"))
+        _ = try await workspace.repository.beginTurn(thread: threadID, turn: UUID(), prompt: text,
+            preferences: .init(), model: model, projectPath: root.path)
+        let entries = try await workspace.repository.transcript(threadID)
+        let message = try XCTUnwrap(entries.first { $0.role == "user" })
+        XCTAssertTrue(message.hasMoreBody)
+
+        await workspace.captureChatMessage(message, projectID: projectID, threadID: threadID)
+        let request = try XCTUnwrap(workspace.inbox.requests.first)
+        XCTAssertEqual(request.entryID, message.id)
+        XCTAssertEqual(request.threadID, threadID)
+        await workspace.startInboxChat(request, projectID: projectID)
+        XCTAssertTrue(workspace.selectedChat?.draft == text, "The draft should include the complete saved message.")
+    }
+
     func testGitHubInboxKeepsReadAssignmentAcrossRestartAndAlertsOnReassignment() throws {
         let root = try directory()
         let alert = GitHubInboxAlert(accountID: 12, repositoryID: 4, pullID: "pull-42",
