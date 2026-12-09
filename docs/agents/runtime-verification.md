@@ -97,9 +97,11 @@ the worker. The log records that a worker reported an error without copying
 its message, which may contain paths or other private details.
 
 Inspect that artifact for packaging failures; a raw Swift executable omits
-required resources. `make dev-open` (also `make run`) builds the app, requests a normal quit for
-any instances of the same app edition staged in this checkout, then launches
-the fresh build. It waits for the old processes to exit before opening.
+required resources. `make dev-open` (also `make run`) compiles the app and requests a
+normal quit for running instances of the same app edition staged in this checkout.
+It waits for them to exit before replacing the bundle and launching the fresh build.
+If the staged build can be reused, it waits before relaunching it. If an instance
+doesn't quit within ten seconds, the command stops before replacing the bundle.
 Set `FRITZ_DATA_DIR` and `FRITZ_MODELS_DIR` on the command to isolate test data.
 Neither command installs to `/Applications`.
 

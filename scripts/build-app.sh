@@ -71,6 +71,24 @@ configure_compiler_cache
 mkdir -p dist
 app_bundle="$PWD/dist/$app_name.app"
 signing_identity="${FRITZ_CODE_SIGN_IDENTITY:--}"
+
+quit_staged_app() {
+  if [[ "${1:-}" == --open ]]; then
+    swift scripts/quit-staged-app.swift "$bundle_id" "$PWD/dist"
+  fi
+}
+
+open_staged_app() {
+  if [[ "${1:-}" == --open ]]; then
+    local args=(-n)
+    local name
+    for name in FRITZ_DATA_DIR FRITZ_MODELS_DIR; do
+      if [[ -n "${!name:-}" ]]; then args+=(--env "$name=${!name}"); fi
+    done
+    /usr/bin/open "${args[@]}" "$app_bundle"
+  fi
+}
+
 reuse_settings=("configuration=$configuration" "name=$app_name" "bundle=$bundle_id"
   "version=$FRITZ_VERSION" "build_number=$FRITZ_BUILD_NUMBER" "identity=$signing_identity"
   "feed=$feed_url" "public_key=$public_key" "data=${data_directory:-}"
@@ -92,7 +110,9 @@ local_build_settings=()
 if [[ "${FRITZ_DISTRIBUTION:-0}" != 1 ]]; then
   local_build_settings=(ONLY_ACTIVE_ARCH=YES)
   if python3 scripts/app-build-reuse.py check "$app_bundle" "${reuse_settings[@]}"; then
+    quit_staged_app "$@"
     printf '%s\n' "$app_bundle" > dist/.last-built-app
+    open_staged_app "$@"
     exit 0
   else
     status=$?
@@ -140,6 +160,7 @@ fi
 
 xcode_bundle="$FRITZ_DERIVED_DATA/Build/Products/$xcode_configuration/$app_name.app"
 test -d "$xcode_bundle" || { echo "error: missing $xcode_bundle" >&2; exit 1; }
+quit_staged_app "$@"
 if [ -d "$app_bundle" ]; then rm -rf "$app_bundle"; fi
 ditto "$xcode_bundle" "$app_bundle"
 cp "$CARGO_TARGET_DIR/$configuration/fritz" "$app_bundle/Contents/Resources/fritz"
@@ -226,3 +247,4 @@ Path(sys.argv[1]).write_text(json.dumps({
 PYSOURCE
 fi
 echo "Built $app_bundle"
+open_staged_app "$@"

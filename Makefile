@@ -35,8 +35,8 @@ build:
 release-build:
 	@CONFIGURATION=release $(MAKE) --no-print-directory build
 
-run dev-open: build
-	swift scripts/open-staged-app.swift "$$(cat dist/.last-built-app)"
+run dev-open:
+	./scripts/build-app.sh --open
 
 test: test-runtime test-swift
 
