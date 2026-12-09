@@ -21,3 +21,5 @@ No delegated prompts.
 > Open Linear in my browser and I’ll select the test workspace. Then run the before-and-after Inbox test and update the plan with the UUIDs you observe.
 
 > Ready, I’ve selected the test workspace. Run the before-and-after Inbox test and update the plan with the UUIDs you observe.
+
+> First mention sent on REL-5. Capture the Inbox notification UUID and tell me when to send the second mention.
