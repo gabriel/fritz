@@ -84,7 +84,7 @@ Fritz's catalog only. See [the website deployment
 procedure](releases.md#home-page) to publish catalog changes.
 
 Use official docs as evidence, not model-name guesses or automatic paid probes.
-Run `make test`, `make check`, UI snapshot comparisons, and the staged native
+Run `mise test`, `mise check`, UI snapshot comparisons, and the staged native
 picker workflow when changing capabilities or presentation.
 
 

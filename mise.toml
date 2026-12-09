@@ -1,6 +1,9 @@
 # Apple Swift, SDKs, signing, and packaging tools come from full Xcode/macOS.
 [tools]
-rust = { version = "1.100.0", profile = "minimal", components = ["rustfmt", "clippy"] }
+rust = { version = "1.100.0", profile = "minimal", components = [
+  "rustfmt",
+  "clippy",
+] }
 python = "3.12.14"
 cmake = "4.4.2"
 node = "24.22.2"
@@ -17,3 +20,187 @@ strip_components = 1
 
 [env]
 FRITZ_LLAMA_SOURCE = { value = "{{ tools['llama-cpp'].path }}", tools = true }
+
+[vars]
+locked_shell = "python3 scripts/build-cache.py /bin/bash -e -o pipefail -c"
+
+[tasks.setup]
+description = "Install pinned tools and resolve locked dependencies"
+shell = "python3 scripts/build-cache.py --setup /bin/bash -e -o pipefail -c"
+run = "./scripts/setup-worktree.sh"
+
+[tasks.build]
+description = "Build, stage, and sign the macOS app"
+shell = "{{ vars.locked_shell }}"
+run = "./scripts/build-app.sh"
+
+[tasks.release-build]
+description = "Stage an optimized local macOS app"
+run = "CONFIGURATION=release mise build"
+
+[tasks.dev-open]
+description = "Build and open this checkout's macOS app"
+alias = ["run"]
+shell = "{{ vars.locked_shell }}"
+run = "./scripts/build-app.sh --open"
+
+[tasks.ios-build]
+description = "Build for the iOS Simulator"
+shell = "{{ vars.locked_shell }}"
+run = "./scripts/build-ios.sh build"
+
+[tasks.ios-test]
+description = "Run iOS Simulator tests"
+shell = "{{ vars.locked_shell }}"
+run = "./scripts/test-ios.sh"
+
+[tasks.ios-archive]
+description = "Create a signed iOS archive"
+shell = "{{ vars.locked_shell }}"
+run = "./scripts/build-ios.sh archive"
+
+[tasks.ios-upload]
+description = "Upload the signed iOS archive to App Store Connect"
+shell = "{{ vars.locked_shell }}"
+run = "./scripts/build-ios.sh upload"
+
+[tasks.test]
+description = "Run Rust, runtime, and Swift tests"
+shell = "{{ vars.locked_shell }}"
+run = "mise run test-runtime ::: test-swift"
+
+# Compile before CI takes the account-wide Keychain/UI session lock.
+# Cargo rechecks freshness when the tests run inside the session lock.
+[tasks.ci-prepare]
+description = "Compile CI test binaries and check Rust"
+shell = "{{ vars.locked_shell }}"
+run = "mise run ci-prepare-runtime ::: ci-prepare-swift"
+
+[tasks.ci-prepare-runtime]
+description = "Compile Rust test binaries and check Rust"
+shell = "{{ vars.locked_shell }}"
+run = '''
+cargo test --workspace --all-features --locked --no-run
+cargo build --locked
+mise check
+'''
+
+[tasks.ci-prepare-swift]
+description = "Compile the Swift test packages"
+shell = "{{ vars.locked_shell }}"
+run = '''
+swift build --build-tests --scratch-path "$FRITZ_SWIFT_BUILD" --cache-path "$FRITZ_SWIFT_CACHE"
+swift build --build-tests --package-path app --scratch-path "$FRITZ_APP_SWIFT_BUILD" --cache-path "$FRITZ_SWIFT_CACHE"
+'''
+
+[tasks.test-runtime]
+description = "Run Rust and runtime integration tests"
+shell = "{{ vars.locked_shell }}"
+run = '''
+cargo test --workspace --all-features --locked
+cargo build --locked
+python3 tests/bundled_runtime.py
+python3 tests/test_release_tasks.py
+python3 tests/test_build_cache.py
+python3 tests/test_app_build_reuse.py
+python3 tests/test_parallel_build.py
+python3 tests/test_dev_runtime.py
+python3 tests/test_tool_evals.py
+python3 tests/test_local_decision_inference.py
+python3 tests/test_local_browser_pairing.py
+python3 tests/test_bosun_browser_pairing.py
+python3 tests/test_bosun_transport.py
+python3 tests/test_milestone_selection_eval.py
+'''
+
+[tasks.test-swift]
+description = "Run the Swift library and app tests"
+shell = "{{ vars.locked_shell }}"
+run = '''
+set -f
+set -- ${SWIFT_TEST_FLAGS:-}
+swift test "$@" --scratch-path "$FRITZ_SWIFT_BUILD" --cache-path "$FRITZ_SWIFT_CACHE"
+swift test "$@" --package-path app --scratch-path "$FRITZ_APP_SWIFT_BUILD" --cache-path "$FRITZ_SWIFT_CACHE"
+'''
+
+[tasks.check-ui-snapshots]
+description = "Compare Swift UI snapshots"
+shell = "{{ vars.locked_shell }}"
+run = "./scripts/check-ui-snapshots.sh"
+
+[tasks.check]
+description = "Check Rust formatting and lint with Clippy"
+shell = "{{ vars.locked_shell }}"
+run = '''
+cargo fmt --all --check
+cargo clippy --workspace --all-features --locked --all-targets -- -D warnings
+'''
+
+[tasks.install-cli]
+description = "Link the CLI from the optimized app into ~/.local/bin"
+shell = "{{ vars.locked_shell }}"
+run = '''
+mise release-build
+mkdir -p "$HOME/.local/bin"
+ln -sfn "$PWD/dist/Fritz.app/Contents/Resources/fritz" "$HOME/.local/bin/fritz"
+'''
+
+[tasks.update-archive]
+description = "Build the WebKit distribution and create its DMG"
+shell = "{{ vars.locked_shell }}"
+run = '''
+FRITZ_DISTRIBUTION=1 BROWSER_ENGINE=webkit mise release-build
+./scripts/create-update-archive.sh
+'''
+
+[tasks.chromium-archive]
+description = "Build the Chromium distribution and create its DMG"
+shell = "{{ vars.locked_shell }}"
+run = '''
+if [[ -z "${FRITZ_VERSION:-}" || -z "${FRITZ_BUILD_NUMBER:-}" ]]; then
+  echo "Set FRITZ_VERSION and FRITZ_BUILD_NUMBER" >&2
+  exit 1
+fi
+FRITZ_DISTRIBUTION=1 BROWSER_ENGINE=chromium mise release-build
+./scripts/create-update-archive.sh chromium
+'''
+
+[tasks.appcast]
+description = "Prepare an appcast for CHANNEL"
+shell = "{{ vars.locked_shell }}"
+run = './scripts/prepare-update.sh "${CHANNEL:-}"'
+
+[tasks.beta]
+description = "Build and publish a Beta"
+shell = "{{ vars.locked_shell }}"
+run = "./scripts/prerelease.sh beta"
+
+[tasks.staging]
+description = "Build and publish a Staging update"
+shell = "{{ vars.locked_shell }}"
+run = "./scripts/prerelease.sh staging"
+
+[tasks.check-release-credentials]
+description = "Verify release signing and notarization credentials"
+shell = "{{ vars.locked_shell }}"
+run = "./scripts/prerelease.sh check-release-credentials"
+
+[tasks.publish-beta]
+description = "Publish an already prepared Beta"
+shell = "{{ vars.locked_shell }}"
+run = "./scripts/publish-update.sh beta"
+
+[tasks.publish-staging]
+description = "Publish an already prepared Staging update"
+shell = "{{ vars.locked_shell }}"
+run = "./scripts/publish-update.sh staging"
+
+[tasks.publish-release]
+description = "Publish an already prepared Release"
+shell = "{{ vars.locked_shell }}"
+run = "./scripts/publish-update.sh release"
+
+[tasks.promote]
+description = "Publish the latest Beta as a stable Release"
+shell = "{{ vars.locked_shell }}"
+run = "./scripts/prerelease.sh release"
