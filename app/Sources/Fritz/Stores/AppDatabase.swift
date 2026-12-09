@@ -87,6 +87,12 @@ import FritzUI
             """, [.text(request.id.uuidString), try encode(request)])
     }
 
+    func saveInboxRequests(_ requests: [InboxRequest]) throws {
+        try storage.get().transaction {
+            for request in requests { try saveInboxRequest(request) }
+        }
+    }
+
     private func encode<T: Encodable>(_ value: T) throws -> SQLValue { .text(String(decoding: try JSONEncoder().encode(value), as: UTF8.self)) }
     private func decode<T: Decodable>(_ row: [String: SQLValue]) throws -> T {
         guard let payload = row["payload"]?.string else { throw StateDatabaseError("Missing state record.") }

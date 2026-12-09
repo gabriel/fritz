@@ -16,6 +16,7 @@ enum FritzSettingsTab: String, Identifiable {
     case calendar
     case whatsapp
     case telegram
+    case github
     case integrations
     case linear
     case tools
@@ -38,6 +39,7 @@ enum FritzSettingsTab: String, Identifiable {
         case .whatsapp: "WhatsApp"
         case .telegram: "Telegram"
         case .linear: "Linear"
+        case .github: "GitHub"
         case .integrations: "Connected Apps"
         case .tools: "Tools"
         case .permissions: "Permissions"
@@ -58,6 +60,7 @@ enum FritzSettingsTab: String, Identifiable {
         case .whatsapp: "phone.bubble"
         case .telegram: "paperplane"
         case .linear: "square.stack.3d.up"
+        case .github: "arrow.triangle.branch"
         case .integrations: "app.connected.to.app.below.fill"
         case .tools: "wrench.and.screwdriver"
         case .permissions: "lock.shield"
@@ -87,7 +90,7 @@ struct FritzSettingsView: View {
                 settingsRows([.harness, .decision, .memory, .tools, .permissions, .archivedChats])
             }
             Section("Integrations") {
-                settingsRows([.integrations, .calendar, .linear, .whatsapp, .telegram])
+                settingsRows([.integrations, .calendar, .github, .linear, .whatsapp, .telegram])
             }
             Section("Advanced") {
                 settingsRows([.service, .openUI, .debug])
@@ -153,6 +156,8 @@ struct FritzSettingsView: View {
             CalendarSettingsView(calendar: state.calendar)
         case .telegram:
             TelegramSettingsView(channel: state.integrations.telegram)
+        case .github:
+            GitHubSettingsView(github: state.github)
         case .integrations:
             PersonalIntegrationsSettingsView(integrations: state.integrations)
         case .tools:

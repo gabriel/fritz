@@ -18,6 +18,7 @@ import UserNotifications
     let browserTabs: BrowserTabs
     @ObservationIgnored lazy var inboxConditions = InboxConditionRunner(state: self)
     let linear: LinearStore
+    let github: GitHubIntegration
     let integrations: DesktopIntegrations
     var settingsTab: FritzSettingsTab {
         FritzSettingsTab(rawValue: settings.selectedTab) ?? .general
@@ -35,6 +36,7 @@ import UserNotifications
         workspace = WorkspaceStore(agent: agent, localChat: localChat)
         providers = ProviderStore(agent: agent, database: workspace.database, modelCatalog: workspace.modelCatalog)
         settings = workspace.appSettings
+        github = GitHubIntegration(database: workspace.database, inbox: workspace.inbox)
         browserTabs = BrowserTabs(database: workspace.database)
         calendar = CalendarAccess(database: workspace.database)
         linear = LinearStore(agent: agent, database: workspace.database)
@@ -145,6 +147,7 @@ import UserNotifications
         case .idle: termination = .shuttingDown
         }
         FritzState.shared.inboxConditions.shutdown()
+        FritzState.shared.github.stop()
         FritzState.shared.integrations.stop()
         NotificationCenter.default.post(name: .closeFritzBrowser, object: nil)
         FritzState.shared.browserTabs.shutDown()
@@ -246,6 +249,7 @@ struct FritzApp: App {
                     // The first SwiftUI task can run before the app delegate's launch callback.
                     state.agent.start()
                     state.localModels.startService()
+                    state.github.start()
                     await state.providers.refresh()
                     state.inboxConditions.start()
                     await state.localModels.refresh()
@@ -467,11 +471,9 @@ private struct FritzWorkspaceView: View {
                                                     return
                                                 }
                                                 let projectID = project.id == ProjectRepository.standaloneID ? nil : project.id
-                                                if state.workspace.inbox.capture(message.content, projectID: projectID,
-                                                                                 threadID: thread.id, entryID: message.id) {
-                                                    state.workspace.showInbox()
-                                                } else {
-                                                    state.workspace.error = state.workspace.inbox.error
+                                                Task {
+                                                    await state.workspace.captureChatMessage(
+                                                        message, projectID: projectID, threadID: thread.id)
                                                 }
                                             })
                         .task { await state.calendar.refresh() }

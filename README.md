@@ -236,6 +236,44 @@ move toward narrower, permission-based personal sources. **Settings → Tools** 
 a model for chat’s decision tool or leave it on **Automatic**. Download decision
 models in **Local Models** or add a connection in **Remote Models**. See [folder access and limits](docs/folder-actions.md).
 
+## GitHub on Mac
+
+Open **Settings → GitHub**, connect a GitHub.com personal access token, and select
+one or more organizations or individual repositories. An organization selection
+includes all repositories Fritz discovers for that organization. You can also
+select personal repositories and repositories you collaborate on. Use
+**Reload Repositories** after changing token access or organization membership.
+
+Use a fine-grained token for a single resource owner, with access to the
+repositories you want Fritz to see. Give it read access to **Pull requests**,
+**Checks**, **Commit statuses**, and **Actions** for the corresponding views.
+Add **Pull requests** write access for commenting, assignment, and review,
+**Contents** write access for merging, and **Actions** write access for reruns
+when you want those controls to succeed. For private access across several
+owners with one token, use a classic token with `repo` and `read:org` if the
+organizations allow it, and authorize SSO where required. Fritz stores the
+token in its macOS Keychain. [GitHub token setup](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)
+
+Open **Inbox → GitHub** to find open pull requests and filter by repository,
+authorship, assignment, review request, or failed checks. Fritz syncs while
+the app is running, about every five minutes. Direct assignments and direct
+review requests become Inbox items. Failed checks also create Inbox items for
+PRs you authored or are assigned to. Marking an item as read preserves that
+choice across syncs. A new assignment or failure can bring the PR back.
+
+From a pull request you can comment, assign or unassign yourself, submit a
+review, merge the displayed head commit, and rerun failed GitHub Actions jobs.
+GitHub applies its repository permissions and branch rules to these actions.
+
+To work on a PR with an agent, check out its head commit in a Fritz project
+whose Git origin points to the base or source repository. From the PR detail,
+choose that project and click **Prepare Repair in Chat**. Fritz checks the
+checkout and opens an editable draft with the PR URL, a short excerpt of the
+description, failing checks, and unresolved review comments. Review those
+excerpts before sending. Choose folder permissions in the composer to allow
+edits or local verification commands. Use the pull request's **Checks** link
+to open the full CI logs. GitHub writes in the PR view require a user action.
+
 ## Inbox on Mac
 
 To get an alert about a live page, open it in Fritz and choose **Inbox → New Request**.
@@ -254,7 +292,7 @@ to submit a task using an available default chat model. Choose a project or leav
 it under **No project**. **Start Request** sends the request in a new chat.
 Check **Save for Later** and click **Save Request** to keep it in Inbox, then
 choose **Start in Chat** to prepare an editable draft. You can also use **Save to Inbox** on a chat
-message to capture it with a link back to the source.
+message to capture its full saved text with a link back to the source.
 
 Fritz adds explicit questions and proposals to create reminders, open mail
 drafts, and send messages. Review the details and respond in Inbox or Chat.
@@ -285,7 +323,9 @@ message or on their own. Remove a file with its × button before sending.
 Fritz uses selectable text from PDFs and recognizes text in scanned pages on
 your Mac. It also reads UTF-8 and UTF-16 text files, including source code.
 Photos are resized for models that accept image input. Built-in Fritz chat
-models accept text. Other files in the project can be attached as paths for
+models accept text. If you try to send photos to a text-only model, Fritz keeps
+the draft. Removing all photos or selecting a compatible model clears the
+warning. Other files in the project can be attached as paths for
 models that can use the project’s file and command tools.
 
 Fritz saves attachments with the draft and conversation. Sending with a remote

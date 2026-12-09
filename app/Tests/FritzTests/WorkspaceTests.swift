@@ -43,6 +43,106 @@ import FritzUpdates
         XCTAssertEqual(chats.rows.map(\.id), [chat.threadID])
     }
 
+    func testLongMessageCapturedInInboxBecomesACompleteDraft() async throws {
+        let root = try directory()
+        let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
+        await workspace.restore()
+        let projectID = try await workspace.createProject(name: "Notes", directory: root)
+        let threadID = try XCTUnwrap(workspace.selectedThreadID)
+        let text = String(repeating: "Synthetic lake note.\n", count: 300) + "Keep the ending."
+        let model = ChatModelOption(connection: ProviderConnection(name: "Fixture", provider: .openAICompatible, modelID: "fixture"))
+        _ = try await workspace.repository.beginTurn(thread: threadID, turn: UUID(), prompt: text,
+            preferences: .init(), model: model, projectPath: root.path)
+        let entries = try await workspace.repository.transcript(threadID)
+        let message = try XCTUnwrap(entries.first { $0.role == "user" })
+        XCTAssertTrue(message.hasMoreBody)
+
+        await workspace.captureChatMessage(message, projectID: projectID, threadID: threadID)
+        let request = try XCTUnwrap(workspace.inbox.requests.first)
+        XCTAssertEqual(request.entryID, message.id)
+        XCTAssertEqual(request.threadID, threadID)
+        await workspace.startInboxChat(request, projectID: projectID)
+        XCTAssertTrue(workspace.selectedChat?.draft == text, "The draft should include the complete saved message.")
+    }
+
+    func testGitHubInboxKeepsReadAssignmentAcrossRestartAndAlertsOnReassignment() throws {
+        let root = try directory()
+        let alert = GitHubInboxAlert(accountID: 12, repositoryID: 4, pullID: "pull-42",
+                                     repository: "example/library", number: 42, reason: .assigned, head: nil)
+        let inbox = WorkspaceStore(agent: AgentClient(), dataDirectory: root).inbox
+        inbox.reconcileGitHub(accountID: 12, inScope: [4, 5], refreshed: [4], alerts: [(alert, "Fix tests")])
+        let originalID = try XCTUnwrap(inbox.requests.first?.id)
+        XCTAssertEqual(inbox.attentionCount, 1)
+        XCTAssertTrue(inbox.update(originalID, status: .finished))
+
+        let reopened = WorkspaceStore(agent: AgentClient(), dataDirectory: root).inbox
+        reopened.reconcileGitHub(accountID: 12, inScope: [4, 5], refreshed: [4], alerts: [(alert, "Fix tests")])
+        XCTAssertEqual(reopened.requests.map(\.id), [originalID])
+        XCTAssertEqual(reopened.attentionCount, 0)
+
+        // An incomplete sync of the selected repositories cannot imply unassignment.
+        reopened.reconcileGitHub(accountID: 12, inScope: [4, 5], refreshed: [5], alerts: [])
+        reopened.reconcileGitHub(accountID: 12, inScope: [4, 5], refreshed: [4], alerts: [(alert, "Fix tests")])
+        XCTAssertEqual(reopened.requests.map(\.id), [originalID])
+
+        reopened.reconcileGitHub(accountID: 12, inScope: [4, 5], refreshed: [4, 5], alerts: [])
+        reopened.reconcileGitHub(accountID: 12, inScope: [4, 5], refreshed: [4, 5], alerts: [(alert, "Fix tests")])
+        XCTAssertEqual(reopened.attentionCount, 1)
+        XCTAssertNotEqual(reopened.requests.first?.id, originalID)
+        XCTAssertEqual(reopened.requests.first?.github?.url.absoluteString, "https://github.com/example/library/pull/42")
+
+        reopened.reconcileGitHub(accountID: 12, inScope: [5], refreshed: [], alerts: [])
+        XCTAssertEqual(reopened.attentionCount, 0)
+    }
+
+    func testGitHubRepairRequiresMatchingOriginAndPullHead() async throws {
+        let root = try directory()
+        @discardableResult
+        func git(_ arguments: [String]) throws -> String {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
+            process.currentDirectoryURL = root
+            process.arguments = ["-c", "core.hooksPath=/dev/null", "-c", "commit.gpgSign=false",
+                                 "-c", "user.name=Fritz Test", "-c", "user.email=fritz@example.test"] + arguments
+            let output = Pipe()
+            process.standardOutput = output
+            try process.run()
+            let data = output.fileHandleForReading.readDataToEndOfFile()
+            process.waitUntilExit()
+            XCTAssertEqual(process.terminationStatus, 0)
+            return String(decoding: data, as: UTF8.self).trimmingCharacters(in: .newlines)
+        }
+
+        try git(["init", "--quiet"])
+        try git(["commit", "--allow-empty", "--quiet", "-m", "PR head"])
+        let head = try git(["rev-parse", "HEAD"])
+        let pull = try JSONDecoder().decode(GitHubPullRequest.self, from: Data("""
+            {
+                "id": "pr-fixture", "number": 42, "title": "Correct result", "updatedAt": "2026-12-09T01:00:00Z",
+                "headRefOid": "\(head)", "repository": {"nameWithOwner": "example/library"},
+                "headRepository": {"nameWithOwner": "contributor/library"},
+                "assignees": {"nodes": []}, "reviewRequests": {"nodes": []}
+            }
+            """.utf8))
+        try git(["remote", "add", "origin", "https://github.com/example/other.git"])
+        do {
+            try await GitHubRepair.verifyCheckout(for: pull, in: root.path)
+            XCTFail("A matching commit in the wrong repository must be rejected.")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("Git origin"))
+        }
+
+        try git(["remote", "set-url", "origin", "git@github.com:contributor/library.git"])
+        try await GitHubRepair.verifyCheckout(for: pull, in: root.path)
+        try git(["commit", "--allow-empty", "--quiet", "-m", "Different commit"])
+        do {
+            try await GitHubRepair.verifyCheckout(for: pull, in: root.path)
+            XCTFail("A matching repository on the wrong commit must be rejected.")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains(String(head.prefix(12))))
+        }
+    }
+
     func testInboxConditionPersistsEvidenceAndResolvesOnlyOnce() throws {
         let root = try directory()
         let inbox = WorkspaceStore(agent: AgentClient(), dataDirectory: root).inbox
@@ -288,6 +388,45 @@ import FritzUpdates
         let next = try await restored.beginTurn(thread: thread, turn: UUID(), prompt: "Which day?", preferences: .init(),
             model: model, projectPath: selection.project.directory)
         XCTAssertTrue(try XCTUnwrap(next.context.first).content.contains("Use the Tuesday schedule."))
+    }
+
+    func testUnsupportedPhotoWarningClearsWhenTheDraftCanBeSent() async throws {
+        let root = try directory()
+        let repository = ProjectRepository(directory: root)
+        let selection = try await repository.createProject(name: "Photos", directory: root, defaultDirectory: root)
+        let thread = selection.thread.id
+        let photo = ChatInputImage(mediaType: "image/jpeg", base64: "AA==")
+        let first = ChatAttachment(name: "first.jpg", payload: .image(photo))
+        let second = ChatAttachment(name: "second.jpg", payload: .image(photo))
+        let notes = ChatAttachment(name: "notes.txt", payload: .text("Test notes"))
+        try await repository.save(preferences: ChatPreferences(draft: "Read the attachments",
+            attachments: [first, second, notes]), for: thread)
+
+        let agent = AgentClient(executableURL: URL(fileURLWithPath: "/bin/cat"), arguments: [])
+        agent.start()
+        defer { agent.stop() }
+        let chat = ChatStore(agent: agent, repository: repository, threadID: thread)
+        await chat.restore()
+        let local = ChatModelOption(connection: ProviderConnection(name: "Local", provider: .fritz,
+            modelID: "ollama-stablelm2-latest-85fc69561fdc"))
+        let vision = ChatModelOption(connection: ProviderConnection(name: "Vision", provider: .openAI, modelID: "gpt-4o"))
+
+        chat.select(local)
+        chat.send()
+        XCTAssertNotNil(chat.error)
+        XCTAssertFalse(chat.isResponding)
+        chat.removeAttachment(first.id)
+        XCTAssertNotNil(chat.error)
+        chat.select(vision)
+        XCTAssertNil(chat.error)
+
+        chat.select(local)
+        chat.send()
+        XCTAssertNotNil(chat.error)
+        chat.removeAttachment(second.id)
+        XCTAssertNil(chat.error)
+        XCTAssertEqual(chat.draft, "Read the attachments")
+        XCTAssertEqual(chat.attachments, [notes])
     }
 
     func testArchiveRestoreAndDeletionPersistWithoutLosingOtherThreads() async throws {
