@@ -16,10 +16,7 @@ struct ChatComposer: View {
     let toggleLocalModel: () -> Void
     let isResponding: Bool
     let isFocused: FocusState<Bool>.Binding
-    let models: [ChatModelOption]
-    let recentModels: [ChatModelOption]
-    let installedLocalIDs: Set<String>
-    let modelProviders: [AIProviderKind]
+    let providers: ProviderStore
     let selectedModel: ChatModelOption?
     let selectedEffort: ChatReasoningEffort
     let selectedSpeed: ChatSpeed
@@ -122,10 +119,7 @@ struct ChatComposer: View {
                         .disabled(!canToggleLocalModel)
                 }
                 ChatModelPicker(
-                    models: models,
-                    recentModels: recentModels,
-                    installedLocalIDs: installedLocalIDs,
-                    modelProviders: modelProviders,
+                    providers: providers,
                     selectedModel: selectedModel,
                     selectedEffort: selectedEffort,
                     selectedSpeed: selectedSpeed,
@@ -209,10 +203,7 @@ private struct ChatLocalModelButtonSurface: ViewModifier {
 }
 
 private struct ChatModelPicker: View {
-    let models: [ChatModelOption]
-    let recentModels: [ChatModelOption]
-    let installedLocalIDs: Set<String>
-    let modelProviders: [AIProviderKind]
+    let providers: ProviderStore
     let selectedModel: ChatModelOption?
     let selectedEffort: ChatReasoningEffort
     let selectedSpeed: ChatSpeed
@@ -275,10 +266,10 @@ private struct ChatModelPicker: View {
     private var configurationPopover: some View {
         VStack(spacing: 0) {
             ChatModelPickerPopover(
-                models: models,
-                recentModels: recentModels,
-                installedLocalIDs: installedLocalIDs,
-                modelProviders: modelProviders,
+                models: providers.pickerModels,
+                recentModels: providers.recentModels,
+                installedLocalIDs: providers.installedLocalModelIDs,
+                modelProviders: providers.providerOrder,
                 selectedModelID: selectedModel?.id,
                 selectModel: { model in isChoosingModel = false; selectModel(model) },
                 configureModels: {
