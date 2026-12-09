@@ -44,7 +44,10 @@ the following surfaces, include these behaviors:
   clears when the model stops.
   Click each model's status to open its Model Status sheet. Check live startup
   progress as a whole percentage, Local API details, and the installed
-  file action. Stop a model from the sheet and start it again while the sheet stays
+  file action. In Edit Models, start the Local API and check that its status row
+  shows a linear bar, the weight-loading percentage when available, and
+  “Preparing context…” before Running. Check that stopping or failing clears
+  the progress bar. Stop a model from the sheet and start it again while the sheet stays
   open. Verify Stop cancels chats using that model,
   including in another thread. Check Escape and Command-Q with the sheet open.
   In the composer, check that an installed, stopped local model has a play
