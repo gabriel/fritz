@@ -6,7 +6,7 @@ source scripts/release-config.sh
 channel="${1:-}"
 case "$channel" in
   release|beta|staging) ;;
-  *) echo "error: use make appcast CHANNEL=release, beta, or staging" >&2; exit 64 ;;
+  *) echo "error: set CHANNEL to release, beta, or staging before running mise appcast" >&2; exit 64 ;;
 esac
 prefix="${FRITZ_UPDATE_DOWNLOAD_URL_PREFIX:-}"
 homepage="${FRITZ_HOMEPAGE_URL:-}"

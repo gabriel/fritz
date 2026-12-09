@@ -36,6 +36,13 @@ def main():
     if not command:
         raise SystemExit("usage: python3 scripts/build-cache.py [--setup] COMMAND [ARG ...]")
 
+    # Composite mise tasks share their parent's paths and locks.
+    if os.environ.get("FRITZ_BUILD_CACHE_ACTIVE") == str(ROOT):
+        if os.environ.get("FRITZ_BUILD_CACHE_MODE") == "setup" and not setup:
+            raise SystemExit("A Fritz build cannot run under the setup-only lock.")
+        os.chdir(ROOT)
+        os.execvp(command[0], command)
+
     CHECKOUT.mkdir(parents=True, exist_ok=True)
     # Setup mutates this checkout's SwiftPM/Xcode state. Package managers
     # protect their download caches; setup does not consume compiled outputs.
@@ -59,10 +66,10 @@ def main():
         path.mkdir(parents=True, exist_ok=True)
     environment = dict(os.environ, **{key: str(path) for key, path in paths.items()})
     environment.update(FRITZ_BUILD_ROOT=str(BUILD_ROOT), FRITZ_CACHE_ROOT=str(CACHE_ROOT),
-                       FRITZ_BUILD_CACHE_ACTIVE=str(ROOT))
+                       FRITZ_BUILD_CACHE_ACTIVE=str(ROOT),
+                       FRITZ_BUILD_CACHE_MODE="setup" if setup else "build")
     environment.setdefault("FRITZ_TEST_BIN_DIR", str(paths["CARGO_TARGET_DIR"] / "debug"))
-    # exec preserves jobserver descriptors and signal delivery. The build
-    # process owns this descriptor until it exits, including on cancellation.
+    # exec passes the lock descriptors to the task and its subprocesses.
     os.chdir(ROOT)
     os.execvpe(command[0], command, environment)
 

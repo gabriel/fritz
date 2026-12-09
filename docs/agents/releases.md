@@ -23,7 +23,7 @@ If prerelease preparation reports `No existing signing key found!`, unlock the
 Keychain containing the existing Fritz Sparkle signing key or restore that key
 from its secure backup into the configured `FRITZ_SPARKLE_KEY_ACCOUNT` (default
 `fritz`). Retry the public-key inspection above and confirm it matches the
-configured public key before rerunning `make beta` or `make staging`. Do not
+configured public key before rerunning `mise beta` or `mise staging`. Do not
 generate a replacement key for the published feed; existing installations trust
 the configured public key.
 
@@ -69,14 +69,14 @@ Populate `signing.keychain-db` with these existing Fritz credentials:
 swift -suppress-warnings scripts/release-keychain.swift import-sparkle \
   "$release_credentials" fritz < /secure/path/to/existing-sparkle-export
 xcrun notarytool store-credentials REL --keychain "$release_credentials/signing.keychain-db"
-FRITZ_RELEASE_CREDENTIALS_DIR="$release_credentials" make check-release-credentials
+FRITZ_RELEASE_CREDENTIALS_DIR="$release_credentials" mise check-release-credentials
 ```
 
 The check queries Apple's notarization service, verifies a test signature
 against the Sparkle public key already shipped with Fritz, and code-signs a
 temporary executable with the Developer ID identity. It exits before building
 or publishing a release. After it passes, enable the default directory for
-`make beta` and other release targets:
+`mise beta` and other release targets:
 
 ```sh
 touch "$release_credentials/enabled"
@@ -118,7 +118,7 @@ a clean, committed checkout with the release credentials configured:
 FRITZ_DISTRIBUTION=1
 source scripts/release-config.sh
 xcrun notarytool history --keychain-profile "$FRITZ_NOTARY_PROFILE"
-FRITZ_VERSION=0.1.20 FRITZ_BUILD_NUMBER=21 make chromium-archive
+FRITZ_VERSION=0.1.20 FRITZ_BUILD_NUMBER=21 mise chromium-archive
 ```
 
 Submit the resulting `dist/updates/Fritz-Chromium-0.1.20-arm64.dmg` to
@@ -211,7 +211,7 @@ xcrun notarytool history --keychain-profile "$FRITZ_NOTARY_PROFILE"
 ## Staging, Beta, and promotion
 
 The DMG contains `Fritz.app` and a shortcut to `/Applications`, arranged over
-Fritz's branded drag-to-install background. `make update-archive` creates this
+Fritz's branded drag-to-install background. `mise update-archive` creates this
 layout locally without publishing. `scripts/dmg-settings.py` controls the
 Finder window and icon positions; the artwork and export instructions live in
 [`design/dmg/`](../../design/dmg/README.md).
@@ -229,13 +229,13 @@ build without modifying source files. Run the affected tests and stage a Release
 app first:
 
 ```sh
-make test
-make check
-CONFIGURATION=release make build
-make beta
+mise test
+mise check
+CONFIGURATION=release mise build
+mise beta
 ```
 
-`make beta` increments the prerelease suffix, for example from `0.1.23-beta.1`
+`mise beta` increments the prerelease suffix, for example from `0.1.23-beta.1`
 to `0.1.23-beta.2`. Staging uses its own sequence, starting at `0.1.23-staging.1`
 on the same release base. Both targets advance to the next patch after a
 numeric release version is used. Previously published numeric Beta and
@@ -249,7 +249,7 @@ Published appcast items are merged into the local feed to preserve channel
 history. HTTP 404 allows an initial publication. Other HTTP failures,
 network errors, and malformed feeds stop the target before building.
 
-After testing the Beta, run `make promote` from the source commit you want
+After testing the Beta, run `mise promote` from the source commit you want
 to release. The target selects the latest Beta in the published Fritz appcast
 and builds its three-part version, for example `0.1.23` from
 `0.1.23-beta.2`, with a new build number. The next Beta starts at
@@ -263,7 +263,7 @@ local archives, then build, notarize, staple, sign the appcast, deploy the
 Worker, upload the DMG and appcast, and verify the live URLs. They run setup
 when the pinned tools or Sparkle release tools are missing.
 
-Use `make publish-beta`, `make publish-staging`, or `make publish-release` to
+Use `mise publish-beta`, `mise publish-staging`, or `mise publish-release` to
 retry publication once the notarized archive and appcast are ready. These
 targets read the version and build number from the staged app. Keep the
 staged app, archive, source metadata, and appcast together until publication
@@ -283,7 +283,7 @@ Beta and Release publications also publish the same notarized DMG and
 `SHA256SUMS.txt`, and per-version source metadata to [GitHub Releases](https://github.com/gabriel/fritz/releases).
 Staging stays on the Fritz update service. Authenticate GitHub CLI with
 `gh auth login` using an account with write access to `gabriel/fritz` before
-running `make beta`, `make publish-beta`, or `make promote`.
+running `mise beta`, `mise publish-beta`, or `mise promote`.
 
 Beta version selection includes GitHub releases as well as local artifacts and
 the published appcast, preventing reuse of GitHub-only versions and build numbers.
@@ -299,8 +299,8 @@ commit even if publication is retried from a later checkout. Archives prepared
 before source metadata was introduced need a new distribution build and version.
 The DMG is Developer ID signed before notarization.
 
-`make beta` and `make publish-beta` create prerelease tags such as
-`v0.1.23-beta.2`. `make promote` publishes a separate stable tag such as
+`mise beta` and `mise publish-beta` create prerelease tags such as
+`v0.1.23-beta.2`. `mise promote` publishes a separate stable tag such as
 `v0.1.23` and marks it latest. Legacy numeric Betas keep their existing tag
 when promoted. GitHub publication follows verification of the live Fritz
 appcast. If the GitHub step fails, retry the matching publication target

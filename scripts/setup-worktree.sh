@@ -5,16 +5,6 @@ if [[ "$(uname -s)" != Darwin ]]; then
   echo "Fritz development requires macOS and full Xcode (Swift 6.3+)." >&2
   exit 1
 fi
-if ! command -v mise >/dev/null 2>&1; then
-  echo "Missing mise. Install mise and full Xcode; see README.md." >&2
-  exit 1
-fi
-if [[ "${FRITZ_BUILD_CACHE_ACTIVE:-}" != "$PWD" ]]; then
-  mise trust mise.toml
-  mise install
-  exec mise exec -- python3 scripts/build-cache.py --setup "$PWD/scripts/setup-worktree.sh" "$@"
-fi
-
 for tool in swift xcodebuild; do
   if ! command -v "$tool" >/dev/null 2>&1; then
     echo "Missing $tool. Install full Xcode and select it with xcode-select." >&2
@@ -36,4 +26,4 @@ xcodebuild -resolvePackageDependencies \
   -derivedDataPath "$FRITZ_DERIVED_DATA" \
   -packageCachePath "$FRITZ_XCODE_CACHE" \
   -onlyUsePackageVersionsFromResolvedFile
-echo "Fritz dependencies are ready. Run make dev-open to build and launch."
+echo "Fritz dependencies are ready. Run mise dev-open to build and launch."

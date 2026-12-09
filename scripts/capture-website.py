@@ -160,7 +160,7 @@ def main():
     if app_pid():
         raise RuntimeError("This checkout's Release app is already running. Quit it before capturing.")
     if not args.skip_build:
-        run("make", "build", cwd=ROOT, env={**os.environ, "CONFIGURATION": "release"})
+        run("mise", "build", cwd=ROOT, env={**os.environ, "CONFIGURATION": "release"})
     with (app / "Contents/Info.plist").open("rb") as file:
         info = plistlib.load(file)
     if "FritzDataDirectory" in info or info["CFBundleIdentifier"] != "dev.fritz.app":

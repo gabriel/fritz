@@ -142,8 +142,8 @@ Never edit source or tests while a test run is using the checkout.
    `swift test --filter <Target>`, or `swift test --package-path app --filter <Target>`.
 2. For removed source greps or plan assertions, run the executable script or
    dry-run that owns the real contract.
-3. Run `make check`, then `git diff --check`.
-4. Run `make test` before reporting completion; add `make build` and the
+3. Run `mise check`, then `git diff --check`.
+4. Run `mise test` before reporting completion; add `mise build` and the
    affected workflow when runtime, agent, or packaging behavior changed.
 5. Inspect `git diff --numstat`; report production/tooling separately from
    tests and test support.

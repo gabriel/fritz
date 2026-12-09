@@ -1,6 +1,6 @@
 # Native UI verification
 
-Use `make build` for incremental Debug builds of the complete staged app during
+Use `mise build` for incremental Debug builds of the complete staged app during
 UI development and verification. Use the mock-provider setup in
 [runtime verification](runtime-verification.md). Inspect the actual native
 surface affected by the change; process launch and compilation do not verify
@@ -290,10 +290,10 @@ AppKit scroll views are also pinned to overlay scrollers.
 Native table column widths are rounded up to whole points before capture to avoid
 a half-point autosizing variation in header dividers across AppKit initialization contexts.
 
-Run `make check-ui-snapshots` before committing shared UI changes. CI enables
+Run `mise check-ui-snapshots` before committing shared UI changes. CI enables
 comparison mode in the full root Swift test suite after compiling it, and
 uploads mismatches from `dist/snapshot-failures`. Ordinary
-`make test` skips the visual suite so CLI/unit tests work without a GUI session.
+`mise test` skips the visual suite so CLI/unit tests work without a GUI session.
 A missing reference fails comparison without creating a new baseline. The
 comparison command rejects recording mode.
 
@@ -302,7 +302,7 @@ failure, then record only the affected tests:
 
 ```sh
 FRITZ_SNAPSHOT_MODE=record swift test --filter SharedControlSnapshots/testModelPickerPopulated
-make check-ui-snapshots
+mise check-ui-snapshots
 ```
 
 Use `FRITZ_SNAPSHOT_RECORD_PREFIX=models-download-` when recording that family
@@ -338,7 +338,7 @@ also retain their hosted-view snapshots. System file panels, native confirmation
 menus, keyboard routing, and actual window interaction require separate native
 workflow checks.
 
-`make check-ui-snapshots` compares both packages. To record reviewed app
+`mise check-ui-snapshots` compares both packages. To record reviewed app
 references for an intentional change, run the app suite through the build wrapper:
 
 ```sh
@@ -363,7 +363,7 @@ instead of committing blank baselines. App-specific loading/error, streaming,
 keyboard routing, and persistence
 still require the native workflow checks above. Hosted form fixtures cover form content. Use the attached-sheet fixtures for
 actual sheet sizing, and check shortcuts and modal shutdown in the staged app. Snapshot comparisons
-complement `make test`; they do not replace those interaction checks.
+complement `mise test`; they do not replace those interaction checks.
 
 If a task introduces snapshot tests, compare the affected suites before updating
 references. Inspect actual, expected, and diff images. Record only intentional

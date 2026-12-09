@@ -197,7 +197,7 @@ async fn supervise_harness(
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
-        .context("Could not start fritz-harness. Build both binaries with make build.")?;
+        .context("Could not start fritz-harness. Build both binaries with mise build.")?;
     // Do not SIGKILL the harness on drop: EOF gives it a chance to drop/kill
     // command groups. A reaper task owns the child through cancellation.
     let mut stdin = child.stdin.take().unwrap();
