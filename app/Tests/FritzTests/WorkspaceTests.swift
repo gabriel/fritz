@@ -43,6 +43,84 @@ import FritzUpdates
         XCTAssertEqual(chats.rows.map(\.id), [chat.threadID])
     }
 
+    func testGitHubInboxKeepsReadAssignmentAcrossRestartAndAlertsOnReassignment() throws {
+        let root = try directory()
+        let alert = GitHubInboxAlert(accountID: 12, repositoryID: 4, pullID: "pull-42",
+                                     repository: "example/library", number: 42, reason: .assigned, head: nil)
+        let inbox = WorkspaceStore(agent: AgentClient(), dataDirectory: root).inbox
+        inbox.reconcileGitHub(accountID: 12, inScope: [4, 5], refreshed: [4], alerts: [(alert, "Fix tests")])
+        let originalID = try XCTUnwrap(inbox.requests.first?.id)
+        XCTAssertEqual(inbox.attentionCount, 1)
+        XCTAssertTrue(inbox.update(originalID, status: .finished))
+
+        let reopened = WorkspaceStore(agent: AgentClient(), dataDirectory: root).inbox
+        reopened.reconcileGitHub(accountID: 12, inScope: [4, 5], refreshed: [4], alerts: [(alert, "Fix tests")])
+        XCTAssertEqual(reopened.requests.map(\.id), [originalID])
+        XCTAssertEqual(reopened.attentionCount, 0)
+
+        // An incomplete sync of the selected repositories cannot imply unassignment.
+        reopened.reconcileGitHub(accountID: 12, inScope: [4, 5], refreshed: [5], alerts: [])
+        reopened.reconcileGitHub(accountID: 12, inScope: [4, 5], refreshed: [4], alerts: [(alert, "Fix tests")])
+        XCTAssertEqual(reopened.requests.map(\.id), [originalID])
+
+        reopened.reconcileGitHub(accountID: 12, inScope: [4, 5], refreshed: [4, 5], alerts: [])
+        reopened.reconcileGitHub(accountID: 12, inScope: [4, 5], refreshed: [4, 5], alerts: [(alert, "Fix tests")])
+        XCTAssertEqual(reopened.attentionCount, 1)
+        XCTAssertNotEqual(reopened.requests.first?.id, originalID)
+        XCTAssertEqual(reopened.requests.first?.github?.url.absoluteString, "https://github.com/example/library/pull/42")
+
+        reopened.reconcileGitHub(accountID: 12, inScope: [5], refreshed: [], alerts: [])
+        XCTAssertEqual(reopened.attentionCount, 0)
+    }
+
+    func testGitHubRepairRequiresMatchingOriginAndPullHead() async throws {
+        let root = try directory()
+        @discardableResult
+        func git(_ arguments: [String]) throws -> String {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
+            process.currentDirectoryURL = root
+            process.arguments = ["-c", "core.hooksPath=/dev/null", "-c", "commit.gpgSign=false",
+                                 "-c", "user.name=Fritz Test", "-c", "user.email=fritz@example.test"] + arguments
+            let output = Pipe()
+            process.standardOutput = output
+            try process.run()
+            let data = output.fileHandleForReading.readDataToEndOfFile()
+            process.waitUntilExit()
+            XCTAssertEqual(process.terminationStatus, 0)
+            return String(decoding: data, as: UTF8.self).trimmingCharacters(in: .newlines)
+        }
+
+        try git(["init", "--quiet"])
+        try git(["commit", "--allow-empty", "--quiet", "-m", "PR head"])
+        let head = try git(["rev-parse", "HEAD"])
+        let pull = try JSONDecoder().decode(GitHubPullRequest.self, from: Data("""
+            {
+                "id": "pr-fixture", "number": 42, "title": "Correct result", "updatedAt": "2026-12-09T01:00:00Z",
+                "headRefOid": "\(head)", "repository": {"nameWithOwner": "example/library"},
+                "headRepository": {"nameWithOwner": "contributor/library"},
+                "assignees": {"nodes": []}, "reviewRequests": {"nodes": []}
+            }
+            """.utf8))
+        try git(["remote", "add", "origin", "https://github.com/example/other.git"])
+        do {
+            try await GitHubRepair.verifyCheckout(for: pull, in: root.path)
+            XCTFail("A matching commit in the wrong repository must be rejected.")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("Git origin"))
+        }
+
+        try git(["remote", "set-url", "origin", "git@github.com:contributor/library.git"])
+        try await GitHubRepair.verifyCheckout(for: pull, in: root.path)
+        try git(["commit", "--allow-empty", "--quiet", "-m", "Different commit"])
+        do {
+            try await GitHubRepair.verifyCheckout(for: pull, in: root.path)
+            XCTFail("A matching repository on the wrong commit must be rejected.")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains(String(head.prefix(12))))
+        }
+    }
+
     func testInboxConditionPersistsEvidenceAndResolvesOnlyOnce() throws {
         let root = try directory()
         let inbox = WorkspaceStore(agent: AgentClient(), dataDirectory: root).inbox

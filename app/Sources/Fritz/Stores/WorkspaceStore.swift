@@ -162,12 +162,12 @@ import ToastUI
     }
 
     func startInboxChat(_ request: InboxRequest, projectID: UUID?, model: ChatModelOption? = nil, send: Bool = false,
-                        calendar: CalendarAccess? = nil, integrations: DesktopIntegrations? = nil) async {
+                        calendar: CalendarAccess? = nil, integrations: DesktopIntegrations? = nil, draft: String? = nil) async {
         await run {
             guard self.inbox.requests.contains(where: { $0.id == request.id && $0.status == .captured }) else { return }
             try await self.flushSelectedPreferences()
             let selection = try await self.repository.startInboxChat(id: request.id, projectID: projectID,
-                draft: request.title, defaultInstructions: self.appSettings.defaultInstructions)
+                draft: draft ?? request.title, defaultInstructions: self.appSettings.defaultInstructions)
             await self.showNew(selection)
             guard let chat = self.selectedChat, chat.isReady else {
                 throw AgentFailure(message: "The request is saved. Fritz could not open its chat.")

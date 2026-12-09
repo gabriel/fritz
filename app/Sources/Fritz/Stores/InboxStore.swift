@@ -23,6 +23,7 @@ struct InboxRequest: Identifiable, Codable {
     var updated = Date()
     var snoozedUntil: Date?
     var condition: InboxCondition?
+    var github: GitHubInboxAlert?
 
     var isSnoozed: Bool { status.needsAttention && snoozedUntil != nil }
     var needsAttention: Bool { status.needsAttention && !isSnoozed }
@@ -110,6 +111,37 @@ struct InboxRequest: Identifiable, Codable {
         }
         row.condition = condition
         return save(row)
+    }
+
+    func reconcileGitHub(accountID: Int?, inScope: Set<Int>, refreshed: Set<Int>,
+                         alerts: [(GitHubInboxAlert, String)]) {
+        guard isAvailable else { return }
+        let active = requests.filter { $0.github?.active == true }
+        var changes: [InboxRequest] = []
+        for var row in active {
+            guard let alert = row.github else { continue }
+            let removed = alert.accountID != accountID || !inScope.contains(alert.repositoryID)
+            let ended = refreshed.contains(alert.repositoryID) && !alerts.contains { $0.0.matches(alert) }
+            guard removed || ended else { continue }
+            row.github?.active = false
+            if row.status == .captured {
+                row.status = .finished
+                row.outcome = removed ? "GitHub monitoring stopped." : "This item no longer needs attention on GitHub."
+                row.snoozedUntil = nil
+                row.updated = .now
+            }
+            changes.append(row)
+        }
+        for (alert, title) in alerts where !active.contains(where: { $0.github?.matches(alert) == true }) {
+            changes.append(.init(id: UUID(), title: title, projectID: nil, entryID: nil, approval: nil,
+                                 status: .captured, github: alert))
+        }
+        guard !changes.isEmpty else { return }
+        do {
+            try database.saveInboxRequests(changes)
+            let changedIDs = Set(changes.map(\.id))
+            requests = (requests.filter { !changedIDs.contains($0.id) } + changes).sorted { $0.updated > $1.updated }
+        } catch { self.error = error.localizedDescription }
     }
 
     @discardableResult
