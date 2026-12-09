@@ -27,3 +27,11 @@ The initial one-shot check stopped at macOS critical memory pressure. A resident
 ## Delegated prompt
 
 > Monitor the ready Fritz PR for `codex/muse-glimmer-local` until its required CI checks finish on the latest head. Diagnose and fix failures attributable to this change, commit and push any repair, and monitor the replacement head. Preserve the verified model pin and coordinate with me before any code edit that would invalidate native inference verification. Do not merge. Report the verified head and check outcomes or exact blocker.
+
+## Follow-up delegated prompts
+
+> Proceed with the focused snapshot refresh. Apply test-audit before changing snapshots, refresh the worktree `.active` marker before builds/tests, and verify the changed references against the rendered dialogs. Keep the verified runtime/catalog pin intact. Please monitor the updated head through all checks.
+
+> Please append the snapshot-refresh delegation to this change’s docs/prompts/20261208220855_muse-glimmer-local.md in the same commit. Record the preceding message and this instruction as follow-up delegated prompts.
+
+The download dialog snapshots render the bundled catalog, so the Muse row changes the available, installed, and error references in light and dark mode. Reviewed the before and after images and recorded only those six references. Each matched the corresponding CI-rendered image byte for byte.
