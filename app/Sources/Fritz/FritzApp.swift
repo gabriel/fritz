@@ -57,9 +57,26 @@ import UserNotifications
     func newThread() {
         guard workspace.canSave, !workspace.isEditing else { return }
         if let project = workspace.selectedProject ?? workspace.projects.first(where: { workspace.isAvailable($0) }) {
-            Task { await workspace.createThread(in: project.id) }
+            Task {
+                await workspace.createThread(in: project.id) {
+                    guard let model = runningChatModel else { return nil }
+                    if model.connectionID != nil { return model }
+                    let prepared = try await providers.prepareLocalModel(model)
+                    return runningChatModel?.modelID == model.modelID ? prepared : nil
+                }
+            }
         } else { isCreatingProject = true }
     }
+
+    private var runningChatModel: ChatModelOption? {
+        let residentID = localChat.current.flatMap { $0.isLoaded ? $0.status.id : nil }
+        return providers.availableModels.first { model in
+            guard model.provider == .fritz else { return false }
+            if let residentID { return model.modelID == residentID }
+            return localModels.sessions[model.modelID]?.status == .running
+        }
+    }
+
     func selectSettings(_ tab: FritzSettingsTab) {
         settings.selectedTab = tab.rawValue
     }
