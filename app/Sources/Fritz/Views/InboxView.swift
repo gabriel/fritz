@@ -14,6 +14,8 @@ struct InboxView: View {
     @State private var projects: [FritzProject] = []
     @State private var showsCapture = false
     @State private var projectError: String?
+    @State private var showsGitHub = false
+    @State private var gitHubPullID: String?
 
     private enum InboxTab: CaseIterable {
         case open, snoozed, history
@@ -55,6 +57,12 @@ struct InboxView: View {
                 Spacer()
                 statusSelector
                 projectSelector
+                Button("GitHub", systemImage: "arrow.triangle.branch") {
+                    gitHubPullID = nil
+                    showsGitHub = true
+                }
+                .buttonStyle(FritzButtonStyle(.floating))
+                .accessibilityLabel("GitHub Pull Requests")
                 Button("New Request", systemImage: "plus") { showsCapture = true }
                     .buttonStyle(FritzButtonStyle(.floatingPrimary))
                     .disabled(!workspace.inbox.isAvailable)
@@ -98,6 +106,9 @@ struct InboxView: View {
                     filter = .all
                 }
             } catch { projectError = error.localizedDescription }
+        }
+        .sheet(isPresented: $showsGitHub) {
+            GitHubPullRequestsView(state: state, projects: projects, selection: $gitHubPullID)
         }
         .sheet(isPresented: $showsCapture) {
             InboxCaptureSheet(projects: projects, state: state, openModels: openModels)
@@ -193,12 +204,13 @@ struct InboxView: View {
     }
 
     private func requestRow(_ request: InboxRequest) -> some View {
-        let project = availableProject(request).map { Text($0.name) } ?? Text("No project")
+        let subtitle = request.github.map { "\($0.repository)#\($0.number) · \($0.reason.label)" }
+            ?? "\(availableProject(request)?.name ?? "No project") · \(request.nextStep)"
         return VStack(alignment: .leading, spacing: 4) {
             Text(request.title)
                 .lineLimit(2)
             HStack {
-                Text("\(project) · \(request.nextStep)")
+                Text(subtitle)
                     .lineLimit(1)
                 Spacer()
                 Text(request.updated, format: .relative(presentation: .named))
@@ -261,7 +273,18 @@ struct InboxView: View {
             } else if request.status == .captured || request.status == .interrupted {
                 snoozeMenu(for: request)
             }
-            if request.status == .captured {
+            if let github = request.github {
+                Link("Open on GitHub", destination: github.url)
+                if github.active, state.github.pulls.contains(where: { $0.id == github.pullID }) {
+                    Button("View Pull Request") {
+                        gitHubPullID = github.pullID
+                        showsGitHub = true
+                    }
+                }
+                if request.status == .captured {
+                    Button("Mark as Read") { workspace.inbox.update(request.id, status: .finished) }
+                }
+            } else if request.status == .captured {
                 Button("Decline") { workspace.inbox.update(request.id, status: .declined) }
                 Button("Start in Chat") {
                     guard let model = state.inboxDefaultModel else { return }

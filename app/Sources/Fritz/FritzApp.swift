@@ -17,6 +17,7 @@ import UserNotifications
     let calendar: CalendarAccess
     let browserTabs: BrowserTabs
     @ObservationIgnored lazy var inboxConditions = InboxConditionRunner(state: self)
+    let github: GitHubIntegration
     let integrations: DesktopIntegrations
     var settingsTab: FritzSettingsTab {
         FritzSettingsTab(rawValue: settings.selectedTab) ?? .general
@@ -34,6 +35,7 @@ import UserNotifications
         workspace = WorkspaceStore(agent: agent, localChat: localChat)
         providers = ProviderStore(agent: agent, database: workspace.database, modelCatalog: workspace.modelCatalog)
         settings = workspace.appSettings
+        github = GitHubIntegration(database: workspace.database, inbox: workspace.inbox)
         browserTabs = BrowserTabs(database: workspace.database)
         calendar = CalendarAccess(database: workspace.database)
         integrations = DesktopIntegrations(database: workspace.database, agent: agent)
@@ -142,6 +144,7 @@ import UserNotifications
         case .idle: termination = .shuttingDown
         }
         FritzState.shared.inboxConditions.shutdown()
+        FritzState.shared.github.stop()
         FritzState.shared.integrations.stop()
         NotificationCenter.default.post(name: .closeFritzBrowser, object: nil)
         FritzState.shared.browserTabs.shutDown()
@@ -243,6 +246,7 @@ struct FritzApp: App {
                     // The first SwiftUI task can run before the app delegate's launch callback.
                     state.agent.start()
                     state.localModels.startService()
+                    state.github.start()
                     await state.providers.refresh()
                     state.inboxConditions.start()
                     await state.localModels.refresh()
