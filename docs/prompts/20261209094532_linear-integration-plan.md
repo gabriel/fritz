@@ -17,3 +17,7 @@ No delegated prompts.
 > open the auth and i will connect and then you check it
 
 > connected, run the Inbox test and update the plan with what you find
+
+> Open Linear in my browser and I’ll select the test workspace. Then run the before-and-after Inbox test and update the plan with the UUIDs you observe.
+
+> Ready, I’ve selected the test workspace. Run the before-and-after Inbox test and update the plan with the UUIDs you observe.
