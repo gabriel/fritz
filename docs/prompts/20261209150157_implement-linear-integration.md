@@ -15,3 +15,11 @@ When asked about registering a private test app:
 Delegated PR verification prompt:
 
 > Monitor the Linear integration PR through completion, investigate and fix failing required checks on this branch, and report final status. Follow repository verification instructions.
+
+During native sign-in verification, the user replied:
+
+> Connected in Fritz
+
+Follow-up to the PR monitor:
+
+> PR head updated to 81bc7bb with the token renewal correction. Please monitor the latest head.

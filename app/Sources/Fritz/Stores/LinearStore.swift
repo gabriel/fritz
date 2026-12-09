@@ -144,7 +144,7 @@ private struct LinearSnapshot: Codable {
             let start: Begin = try await agent.request(
                 "linear.begin", params: ["clientID": clientID.trimmingCharacters(in: .whitespacesAndNewlines)])
             let callback: URL = try await withCheckedThrowingContinuation { continuation in
-                let flow = ASWebAuthenticationSession(url: start.url, callbackURLScheme: "fritz") { url, error in
+                let flow = ASWebAuthenticationSession(url: start.url, callbackURLScheme: "fritz") { @Sendable url, error in
                     if let url {
                         continuation.resume(returning: url)
                     } else {
