@@ -299,6 +299,7 @@ struct ChatView: View {
                     activeTools: isActive ? store.activeTools : [],
                     repository: store.repository,
                     openBody: { bodyEntry = message },
+                    copyResponse: { await copyResponse(message, isStreaming: isActive) },
                     saveToInbox: isActive || message.content.isEmpty ? nil : { saveToInbox(message) },
                     addFollowUp: { message in
                         store.draft = store.draft.isEmpty ? message : store.draft + "\n\n" + message
@@ -375,6 +376,17 @@ struct ChatView: View {
         }
         if old.contentHeight != new.contentHeight || old.viewportHeight != new.viewportHeight {
             scrollToLatestIfFollowing()
+        }
+    }
+
+    private func copyResponse(_ message: ChatMessage, isStreaming: Bool) async -> Bool {
+        do {
+            return try await ChatResponseClipboard.copy(message, from: store.repository, isStreaming: isStreaming)
+        } catch is CancellationError {
+            return false
+        } catch {
+            store.error = "Could not copy the response: \(error.localizedDescription)"
+            return false
         }
     }
 
