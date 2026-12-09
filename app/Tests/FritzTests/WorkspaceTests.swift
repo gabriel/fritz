@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 import Fritz
 import FritzState
@@ -910,6 +911,11 @@ import FritzUpdates
         XCTAssertLessThan(chat.messages.reduce(0) { $0 + $1.content.utf8.count }, 256 * 1024)
         let body = try await workspace.repository.body(last.id, from: 12)
         XCTAssertEqual(body.reduce(0) { $0 + $1.utf8.count }, 4 * 64 * 1024)
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let copied = try await ChatResponseClipboard.copy(last, from: workspace.repository, to: pasteboard)
+        XCTAssertTrue(copied)
+        XCTAssertEqual(pasteboard.string(forType: .string)?.utf8.count, 1_048_576)
         let tool = try await workspace.repository.tool(last.id, callID: "fixture-tool")
         XCTAssertEqual(tool?.result?.utf8.count, 32000)
         for _ in 0..<6 { await chat.older() }

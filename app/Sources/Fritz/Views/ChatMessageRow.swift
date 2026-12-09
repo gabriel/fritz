@@ -10,6 +10,7 @@ struct ChatMessageRow: View {
     let activeTools: [ChatToolActivity]
     let repository: ProjectRepository
     let openBody: () -> Void
+    let copyResponse: @MainActor () async -> Bool
     let saveToInbox: (() -> Void)?
     let addFollowUp: (String) -> Void
 
@@ -43,6 +44,7 @@ struct ChatMessageRow: View {
                                          isStreaming: isActive, hasMoreBody: message.hasMoreBody,
                                          isOpenUIEnabled: isOpenUIEnabled,
                                          allowsActions: !isActive && message.isComplete,
+                                         copy: copyResponse,
                                          saveToInbox: saveToInbox, addFollowUp: addFollowUp)
                 }
                 if !isActive && !message.isComplete && !wasStopped {

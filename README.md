@@ -77,8 +77,8 @@ alongside Markdown. Fritz uses [Swift OpenUI](https://github.com/gabriel/swift-o
 to render cards, metrics, tables, charts, disclosures, buttons, and forms as
 native controls. On macOS 26 and later, generated buttons use Liquid Glass. Saved
 responses render as interactive controls whenever OpenUI is enabled. With OpenUI
-off, Fritz shows the original Markdown and OpenUI source. **Copy response** also
-copies the original source.
+off, Fritz shows the original Markdown and OpenUI source. **Copy response**
+copies the full saved source, including text beyond the transcript preview.
 
 A follow-up button or form submission adds text to the current chat draft. You
 can edit it before you send. Form field edits are kept while the form is on
