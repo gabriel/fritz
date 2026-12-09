@@ -75,7 +75,9 @@ models on official endpoints when live metadata is absent.
 The optional `context` object accepts `automaticCompaction` (defaults to true),
 `contextTokens`, `reserveTokens`, and `keepRecentTokens`. Omitted token settings
 adapt to the model. Local budgeting uses the window actually allocated by
-llama.cpp. Automatic measures candidate windows up to the catalog startup
+llama.cpp. Without an explicit reply budget, native chat reserves up to 2,048
+tokens or half the loaded model’s context window, whichever is smaller.
+Automatic measures candidate windows up to the catalog startup
 ceiling or the model’s published limit and accounts for model weights, KV cache,
 compute buffers, and runtime headroom. Inkling can use smaller prompt-processing
 batches to fit a larger window. Automatic reserves at least 4 GiB or one quarter
