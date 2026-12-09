@@ -87,8 +87,12 @@ jobs:
                   version = tuple(int(part or 0) for part in match.groups())
                   if version >= (6, 3, 0):
                       candidates.append((version, developer, swift.stdout.strip()))
-          # Swift 6.3 uses the dependency graph recorded in the committed locks.
-          candidates.sort(key=lambda candidate: (candidate[0][:2] != (6, 3), tuple(-part for part in candidate[0])))
+          # Swift 6.4.2 (Xcode 27.2) matches the Models editor snapshot baselines.
+          # Keep the Swift 6.3 lockfile preference when that toolchain is unavailable.
+          candidates.sort(key=lambda candidate: (
+              candidate[0] != (6, 4, 2), candidate[0][:2] != (6, 3),
+              tuple(-part for part in candidate[0]),
+          ))
 
           # SwiftPM needs to build a package that processes Metal resources (Inferno).
           # Resolving metal through xcrun also activates Xcode's optional Metal Toolchain.
@@ -158,7 +162,7 @@ jobs:
           xcodegen --version
           gh --version
       - name: Compile tests and check Rust outside the session lock
-        run: make -j2 ci-prepare
+        run: mise ci-prepare
       - name: Report macOS graphical session
         run: |
           sw_vers -productVersion
@@ -173,12 +177,13 @@ jobs:
           '
       - name: Test Rust, runtime, libraries, application, and snapshots
         env:
+          SWIFT_TEST_FLAGS: --skip-build
           FRITZ_SNAPSHOT_MODE: compare
           SNAPSHOT_ARTIFACTS: ${{ github.workspace }}/dist/snapshot-failures
         # Compile first, then serialize only execution in the login session.
         # Take the session lock before the build-cache lock, matching other jobs.
         # Swift scratch state is checkout-specific and protected by that lock.
-        run: lockf -k "$HOME/Library/Caches/runner-mac-mini-session.lock" python3 scripts/with-test-keychain.py make -j2 test SWIFT_TEST_FLAGS=--skip-build
+        run: lockf -k "$HOME/Library/Caches/runner-mac-mini-session.lock" python3 scripts/with-test-keychain.py mise test
       - name: Upload snapshot failures
         if: failure()
         uses: actions/upload-artifact@v4
@@ -188,10 +193,10 @@ jobs:
           if-no-files-found: ignore
       - name: Build both browser editions
         run: |
-          make build
+          mise build
           webkit_app=$(cat dist/.last-built-app)
           test ! -e "$webkit_app/Contents/Frameworks/Chromium Embedded Framework.framework"
-          make build BROWSER_ENGINE=chromium
+          BROWSER_ENGINE=chromium mise build
           chromium_app=$(cat dist/.last-built-app)
           test -d "$chromium_app/Contents/Frameworks/Chromium Embedded Framework.framework"
 

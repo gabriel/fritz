@@ -33,7 +33,7 @@ def main():
         raise SystemExit(
             "Refusing to change account-wide Keychain preferences. "
             "Run CI under the dedicated runner-ci macOS account; "
-            "ordinary local tests use make test without this wrapper."
+            "ordinary local tests use mise test without this wrapper."
         )
     original_default = shlex.split(security("default-keychain", "-d", "user"))
     original_search = shlex.split(security("list-keychains", "-d", "user"))

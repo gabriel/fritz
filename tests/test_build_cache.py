@@ -22,12 +22,15 @@ class BuildCacheTests(unittest.TestCase):
         self.root = Path(directory.name).resolve()
         self.environment = dict(os.environ, FRITZ_BUILD_ROOT=str(self.root / "shared cache"))
         self.environment.pop("FRITZ_CACHE_ROOT", None)
+        self.environment["MISE_TRUSTED_CONFIG_PATHS"] = str(self.root)
         self.scripts = []
         for name in ("main", "worktree"):
             script = self.root / name / "scripts/build-cache.py"
             script.parent.mkdir(parents=True)
             shutil.copyfile(SCRIPT, script)
-            shutil.copyfile(ROOT / "Makefile", script.parent.parent / "Makefile")
+            # Exercise the repository tasks without installing tools in the fixture.
+            config = (ROOT / "mise.toml").read_text()
+            (script.parent.parent / "mise.toml").write_text(config[config.index("[vars]"):])
             shutil.copyfile(ROOT / "scripts/setup-worktree.sh", script.parent / "setup-worktree.sh")
             (script.parent / "setup-worktree.sh").chmod(0o755)
             self.scripts.append(script)
@@ -121,7 +124,7 @@ class BuildCacheTests(unittest.TestCase):
         self.assertIn(f"COMPILATION_CACHE_CAS_PATH={self.root / 'shared downloads/compiler-cache/xcode'}",
                       results[0]["xcode"])
 
-    def test_lock_spans_make_command_and_releases_after_failure(self):
+    def test_lock_spans_nested_mise_task_and_releases_after_failure(self):
         started = self.root / "started"
         release = self.root / "release"
         consumed = self.root / "consumed"
@@ -130,9 +133,12 @@ class BuildCacheTests(unittest.TestCase):
                           "pathlib.Path(sys.argv[1]).touch()\n"
                           "while not pathlib.Path(sys.argv[2]).exists(): time.sleep(0.02)\n"
                           "sys.exit(7)\n")
-        makefile = self.root / "Makefile"
-        makefile.write_text(f'all:\n\t@"{sys.executable}" "{worker}" "{started}" "{release}"\n')
-        first = subprocess.Popen(self.command(0, "make", "-f", str(makefile)),
+        checkout = self.scripts[0].parent.parent
+        with (checkout / "mise.toml").open("a") as config:
+            config.write('\n[tasks.probe]\nshell = "{{ vars.locked_shell }}"\nrun = "mise worker"\n'
+                         '\n[tasks.worker]\nshell = "{{ vars.locked_shell }}"\nrun = ')
+            config.write(json.dumps(f'"{sys.executable}" "{worker}" "{started}" "{release}"') + "\n")
+        first = subprocess.Popen(["mise", "probe"], cwd=checkout,
                                  env=self.environment, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         second = None
         try:
@@ -148,7 +154,7 @@ class BuildCacheTests(unittest.TestCase):
             self.assertFalse(consumed.exists(), "competing worktree entered an active build")
             release.touch()
             first.communicate(timeout=10)
-            self.assertNotEqual(first.returncode, 0)
+            self.assertEqual(first.returncode, 7)
             second.communicate(timeout=10)
             self.assertEqual(second.returncode, 0)
             self.assertTrue(consumed.exists())
@@ -160,19 +166,13 @@ class BuildCacheTests(unittest.TestCase):
 
     @unittest.skipUnless(sys.platform == "darwin", "worktree setup requires macOS")
     def test_setup_waits_for_its_checkout_but_not_another_worktrees_build(self):
-        # Toolchain work is outside this lock-routing test; run the real Make
-        # and setup entry points with successful dependency-tool commands.
-        for script in self.scripts:
-            subprocess.run(["git", "init", "-q", str(script.parent.parent)], check=True)
+        # Run the real setup task with successful dependency-tool commands.
         tools = self.root / "tools"
         tools.mkdir()
         for name in ("cargo", "swift", "xcodebuild", "cmake"):
             tool = tools / name
             tool.write_text("#!/bin/sh\nexit 0\n")
             tool.chmod(0o755)
-        mise = tools / "mise"
-        mise.write_text('#!/bin/sh\nif [ "$1" = exec ]; then shift 2; exec "$@"; fi\nexit 0\n')
-        mise.chmod(0o755)
         environment = dict(self.environment, PATH=f"{tools}{os.pathsep}{os.environ['PATH']}")
         started = self.root / "build-started"
         release = self.root / "build-release"
@@ -188,7 +188,7 @@ class BuildCacheTests(unittest.TestCase):
                 time.sleep(0.02)
             self.assertTrue(started.exists(), "build never started")
             for script in self.scripts:
-                setups.append(subprocess.Popen(["make", "--no-print-directory", "setup"],
+                setups.append(subprocess.Popen(["mise", "setup"],
                     cwd=script.parent.parent, env=environment,
                     stdout=subprocess.PIPE, stderr=subprocess.PIPE))
             with self.assertRaises(subprocess.TimeoutExpired):

@@ -54,9 +54,9 @@ or sends SIGTERM. The initial implementation intermittently segfaulted after
 emitting cancellation (3 of 6 reproductions); exiting without native global
 teardown fixed all six repeated checks. This process performs no model-cache writes.
 
-The deterministic `make test` suite covers provider boundaries, missing models,
+The deterministic `mise test` suite covers provider boundaries, missing models,
 credentials/endpoints, chat/default exclusion, download integrity/cancellation,
-and the Jev-shaped transport. It does not download model weights. `make check`
+and the Jev-shaped transport. It does not download model weights. `mise check`
 checks formatting and Clippy. The opt-in evaluation deliberately fails its quality
 gate when the model does not qualify; runtime success is reported separately.
 

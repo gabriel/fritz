@@ -14,8 +14,8 @@ to the pinned toolchain:
 ```sh
 mise install
 rustup target add --toolchain "$(mise current rust)" aarch64-apple-ios aarch64-apple-ios-sim
-make ios-build
-make ios-test
+mise ios-build
+mise ios-test
 ```
 
 Use the **Fritz-iOS** scheme in `app/Fritz.xcodeproj` to run the app in a
@@ -39,12 +39,12 @@ Keep the private key outside the checkout.
 ```sh
 export FRITZ_IOS_TEAM=U2622K69A6
 export FRITZ_IOS_BUILD_NUMBER=1  # Use the next unused build number.
-make ios-archive
-make ios-upload
+mise ios-archive
+mise ios-upload
 ```
 
-`make ios-archive` creates a signed device archive at
-`dist/ios/Fritz.xcarchive`. `make ios-upload` uploads that archive as a
+`mise ios-archive` creates a signed device archive at
+`dist/ios/Fritz.xcarchive`. `mise ios-upload` uploads that archive as a
 TestFlight Internal Only build. An upload can be retried with the same archive
 if Apple has not accepted its build number.
 

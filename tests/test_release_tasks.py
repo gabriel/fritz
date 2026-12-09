@@ -78,7 +78,9 @@ class PrereleaseVersionTests(unittest.TestCase):
         for name in ("prerelease.sh", "release-config.sh", "build-cache.py", "next-release.py",
                      "promote-release.sh", "promote-update.py", "publish-github-release.py"):
             shutil.copy2(SCRIPT.parent / name, scripts / name)
-        shutil.copy2(SCRIPT.parent.parent / "Makefile", self.root / "Makefile")
+        # Use the real release tasks with mocked tools supplied on PATH.
+        config = (SCRIPT.parent.parent / "mise.toml").read_text()
+        (self.root / "mise.toml").write_text(config[config.index("[vars]"):])
         (self.root / "Cargo.toml").write_text('version = "0.1.1"\n')
         (self.root / "app").mkdir()
         (self.root / "app/project.yml").write_text('CURRENT_PROJECT_VERSION: 2\n')
@@ -86,8 +88,10 @@ class PrereleaseVersionTests(unittest.TestCase):
         self.updates.mkdir(parents=True)
         self.bin = self.root / "bin"
         self.bin.mkdir()
+        (self.bin / "python3").symlink_to(sys.executable)
         self.environment = dict(os.environ, HOME=str(self.root), PATH=f"{self.bin}:{os.environ['PATH']}",
-                                FRITZ_BUILD_ROOT=str(self.root / "cache"))
+                                FRITZ_BUILD_ROOT=str(self.root / "cache"),
+                                MISE_TRUSTED_CONFIG_PATHS=str(self.root))
         for key in ("FRITZ_VERSION", "FRITZ_BUILD_NUMBER", "FRITZ_DISTRIBUTION",
                     "FRITZ_BUILD_CACHE_ACTIVE", "FRITZ_RELEASE_CREDENTIALS_DIR"):
             self.environment.pop(key, None)
@@ -100,18 +104,6 @@ class PrereleaseVersionTests(unittest.TestCase):
         self.executable(key_tool, "import os\nprint(os.environ['FRITZ_SPARKLE_PUBLIC_ED_KEY'])\n")
         for name in ("generate_appcast", "sign_update"):
             self.executable(key_tool.with_name(name), "")
-        self.executable(self.bin / "mise", """import os, sys
-from pathlib import Path
-tools_missing = Path('tools-missing').exists()
-if sys.argv[1] == 'ls':
-    if tools_missing:
-        print('llama-cpp (missing)')
-else:
-    assert sys.argv[1:3] == ['exec', '--']
-    if tools_missing:
-        sys.exit('mise: pinned tools are missing')
-    os.execvp(sys.argv[3], sys.argv[3:])
-""")
         self.executable(self.bin / "cargo", "")
         website = self.root / "website"
         (website / "node_modules").mkdir(parents=True)
@@ -174,7 +166,7 @@ Path('prepared.json').write_text(json.dumps([sys.argv[1], Path('dist/updates/app
         return f'<rss xmlns:sparkle="{release.SPARKLE}"><channel>{records}</channel></rss>'
 
     def run_release(self, channel, **overrides):
-        return subprocess.run(["make", "--no-print-directory", channel], cwd=self.root,
+        return subprocess.run(["mise", channel], cwd=self.root,
                               env=dict(self.environment, **overrides), capture_output=True, text=True,
                               timeout=30)
 
@@ -184,20 +176,16 @@ Path('prepared.json').write_text(json.dumps([sys.argv[1], Path('dist/updates/app
 key_tool = Path({str(self.key_tool)!r})
 key_tool.write_text({self.key_tool.read_text()!r})
 key_tool.chmod(0o755)
-Path('tools-missing').unlink(missing_ok=True)
 with Path('setup-receipts').open('a') as receipts:
     receipts.write('setup\\n')
 """)
-        for missing, expected_setups in (("mise tools", 1), ("Sparkle", 2), (None, 2)):
-            with self.subTest(missing=missing):
-                if missing == "mise tools":
-                    (self.root / "tools-missing").touch()
-                if missing == "Sparkle":
-                    self.key_tool.unlink()
+        self.key_tool.unlink()
+        for attempt in ("missing Sparkle", "Sparkle ready"):
+            with self.subTest(attempt=attempt):
                 result = self.run_release("beta")
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual((self.root / "published").read_text(), "beta")
-                self.assertEqual(setup_receipts.read_text().splitlines(), ["setup"] * expected_setups)
+                self.assertEqual(setup_receipts.read_text().splitlines(), ["setup"])
 
     def test_missing_sparkle_key_reports_recovery_before_building(self):
         self.executable(self.key_tool,
@@ -288,7 +276,7 @@ with Path('setup-receipts').open('a') as receipts:
                 self.assertEqual((self.root / "published").read_text(), publication)
         result = self.run_release("promote")
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("make publish-release", result.stderr)
+        self.assertIn("mise publish-release", result.stderr)
         self.assertEqual(json.loads((self.root / "built.json").read_text()), ["0.1.3-beta.1", "8"])
 
     def test_rejects_collisions_and_unreadable_feed_before_building(self):

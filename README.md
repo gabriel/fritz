@@ -89,7 +89,7 @@ disk image, then open Fritz from Applications.
 
 If Fritz reports a newer state database schema, reopen the profile with the Fritz
 build that last used it or a later compatible build. Keep the database files to
-preserve your saved state. For local development, `make dev-open` uses a Debug
+preserve your saved state. For local development, `mise dev-open` uses a Debug
 profile specific to the checkout. When testing a local Release build, set
 `FRITZ_DATA_DIR` to an isolated directory to protect your regular profile from
 schema upgrades.
@@ -402,23 +402,24 @@ fritz models
 fritz chat "Help me plan a quiet weekend" --connection Fritz
 ```
 
-For a checkout-local CLI, run `make install-cli`. See the [CLI guide](docs/cli.md)
+For a checkout-local CLI, run `mise install-cli`. See the [CLI guide](docs/cli.md)
 for provider setup, local models, stdin input, and folder actions.
 
 ## Build and run
 
 Requires macOS 15+, full Xcode with Swift 6.3+, and [mise](https://mise.jdx.dev/getting-started.html).
-`make setup` installs the development tools pinned in `mise.toml`: Rust with
+`mise setup` installs the development tools pinned in `mise.toml`: Rust with
 rustfmt and Clippy, Python, CMake, Node/npm, XcodeGen, GitHub CLI, and sccache.
 It also installs the pinned llama.cpp source archive used by the macOS build.
 Swift, SDKs, signing, and system utilities come from Xcode and macOS.
 
 ```sh
-make setup     # check tools and resolve committed dependencies
-make dev-open  # build and launch this checkout's Debug app
+mise trust mise.toml  # first checkout setup
+mise setup           # check tools and resolve committed dependencies
+mise dev-open        # build and launch this checkout's Debug app
 ```
 
-`CONFIGURATION=release make build` stages an optimized app at `dist/Fritz.app`.
+`CONFIGURATION=release mise build` stages an optimized app at `dist/Fritz.app`.
 Builds bundle the Rust runtime and Markdown resources and are locally signed by
 default. See [building Fritz](docs/agents/building.md) for toolchain setup,
 Debug app naming, build caches, and Xcode project details.
@@ -427,8 +428,8 @@ The default app uses system WebKit. To build the Chromium edition from the same
 source, run:
 
 ```sh
-make dev-open BROWSER_ENGINE=chromium
-make build BROWSER_ENGINE=chromium CONFIGURATION=release
+BROWSER_ENGINE=chromium mise dev-open
+BROWSER_ENGINE=chromium CONFIGURATION=release mise build
 ```
 
 Apple silicon Chromium builds use the [pinned rel-tools framework and corresponding source](https://github.com/rel-me/rel-tools/releases/tag/cef-158.0.7-macos-arm64.1).
@@ -449,8 +450,8 @@ stable Fritz Chromium namespace across updates. The [Fritz download page](https:
 Run the local checks with:
 
 ```sh
-make test
-make check
+mise test
+mise check
 ```
 
 See [runtime verification](docs/agents/runtime-verification.md),

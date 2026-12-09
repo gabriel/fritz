@@ -4,8 +4,10 @@ cd "$(dirname "$0")/.."
 channel="${1:-}"
 case "$channel" in
   beta|staging|release|check-release-credentials) ;;
-  *) echo "error: use make beta, make staging, make promote, or make check-release-credentials" >&2; exit 64 ;;
+  *) echo "error: use mise beta, mise staging, mise promote, or mise check-release-credentials" >&2; exit 64 ;;
 esac
+task="$channel"
+if [[ "$channel" == release ]]; then task=promote; fi
 # Resolve the repository's Rust toolchain before release preparation or npm work.
 cargo --version
 export FRITZ_DISTRIBUTION=1 BROWSER_ENGINE=webkit
@@ -17,7 +19,7 @@ for variable in FRITZ_VERSION FRITZ_BUILD_NUMBER FRITZ_CODE_SIGN_IDENTITY \
   FRITZ_SPARKLE_FEED_URL FRITZ_SPARKLE_PUBLIC_ED_KEY \
   FRITZ_UPDATE_DOWNLOAD_URL_PREFIX FRITZ_HOMEPAGE_URL FRITZ_NOTARY_PROFILE; do
   if [[ -z "${!variable:-}" ]]; then
-    echo "error: $variable is required for make $channel" >&2
+    echo "error: $variable is required for mise $task" >&2
     exit 1
   fi
 done
@@ -75,8 +77,8 @@ release_dependencies_ready() {
      -x "$sparkle_bin/generate_appcast" && -x "$sparkle_bin/sign_update" ]]
 }
 if ! release_dependencies_ready; then
-  # The Make target already holds the checkout lock. Setup reuses its paths.
-  ./scripts/setup-worktree.sh
+  # Setup reuses the paths and lock held by the release task.
+  mise setup
   release_dependencies_ready || { echo "error: setup did not resolve the Sparkle tools" >&2; exit 1; }
 fi
 if [[ -n "${FRITZ_RELEASE_CREDENTIALS_DIR:-}" ]]; then
@@ -89,7 +91,7 @@ if [[ -n "${FRITZ_RELEASE_CREDENTIALS_DIR:-}" ]]; then
 elif ! public_key="$("$sparkle_bin/generate_keys" --account "$FRITZ_SPARKLE_KEY_ACCOUNT" -p)"; then
   # Sparkle reports missing keys on stdout, which command substitution captures.
   if [[ -n "$public_key" ]]; then printf '%s\n' "$public_key" >&2; fi
-  echo "error: cannot read the Sparkle public key for Keychain account '$FRITZ_SPARKLE_KEY_ACCOUNT'; unlock the Keychain or restore the existing Fritz signing key, then retry make $channel. Do not generate a replacement key for the published feed." >&2
+  echo "error: cannot read the Sparkle public key for Keychain account '$FRITZ_SPARKLE_KEY_ACCOUNT'; unlock the Keychain or restore the existing Fritz signing key, then retry mise $task. Do not generate a replacement key for the published feed." >&2
   exit 1
 elif [[ "$public_key" != "$FRITZ_SPARKLE_PUBLIC_ED_KEY" ]]; then
   echo "error: Fritz's Sparkle Keychain key does not match the configured public key" >&2
