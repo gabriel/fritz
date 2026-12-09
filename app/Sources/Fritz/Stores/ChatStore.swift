@@ -15,6 +15,7 @@ struct ChatMessage: Identifiable, Equatable, Sendable {
     var elapsedTime: TimeInterval?
     var usageSummary: ChatResponseUsageSummary?
     var contextUsage: ChatContextUsage?
+    var failureMessage: String?
     var attachmentNames: [String] = []
 }
 
@@ -58,6 +59,7 @@ struct TurnMetadata: Codable, Sendable {
     var usageSummary: ChatResponseUsageSummary?
     var wasStoppedByUser: Bool?
     var contextUsage: ChatContextUsage?
+    var failureMessage: String?
 }
 
 struct ContextToolExchange: Codable, Sendable {
@@ -197,7 +199,7 @@ private struct CompactionReceipt: Decodable {
             speed = preferences.speed
             projectAccessOverride = preferences.projectAccessOverride
             setLatest(page)
-            lastContextUsage = page.first { $0.role == "assistant" }?.contextUsage
+            lastContextUsage = page.lazy.compactMap(\.contextUsage).first
             isReady = true
         } catch { self.error = "Could not restore the conversation: \(error.localizedDescription)" }
     }
@@ -361,6 +363,7 @@ private struct CompactionReceipt: Decodable {
             let started = Date()
             var complete = false
             var persisted = false
+            var turnFailure: String?
             var turnContextUsage: ChatContextUsage?
             do {
                 if let run {
@@ -499,12 +502,18 @@ private struct CompactionReceipt: Decodable {
                         }
                     }
                     complete = !stopRequested && activeMessage?.content.isEmpty == false
-                    if !stopRequested && !complete { error = "The provider returned an empty response. Try another model." }
+                    if !stopRequested && !complete {
+                        turnFailure = "The provider returned an empty response. Try another model."
+                    }
                 }
             } catch is CancellationError where model.provider == .fritz && !persisted {
             } catch {
-                if !stopRequested || !persisted { self.error = error.localizedDescription }
-                if persisted && !stopRequested { agent.cancel(turn.uuidString) }
+                if !persisted {
+                    self.error = error.localizedDescription
+                } else if !stopRequested {
+                    turnFailure = error.localizedDescription
+                    agent.cancel(turn.uuidString)
+                }
             }
             run?.endTurn(turn)
             responseModel = nil
@@ -520,7 +529,8 @@ private struct CompactionReceipt: Decodable {
                 let terminal = TurnMetadata(complete: complete, provider: model.provider, modelID: model.modelID,
                                             elapsedTime: elapsed, usageSummary: usage,
                                             wasStoppedByUser: wasStoppedByUser ? true : nil,
-                                            contextUsage: complete ? turnContextUsage : nil)
+                                            contextUsage: complete ? turnContextUsage : nil,
+                                            failureMessage: turnFailure)
                 do {
                     try await flush(turn: turn, terminal: terminal)
                 } catch {
@@ -532,6 +542,7 @@ private struct CompactionReceipt: Decodable {
                 activeMessage?.wasStoppedByUser = wasStoppedByUser
                 activeMessage?.elapsedTime = elapsed
                 activeMessage?.usageSummary = usage
+                activeMessage?.failureMessage = turnFailure
                 publishActive()
             }
             activeMessage = nil
