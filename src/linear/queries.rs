@@ -1,6 +1,8 @@
-//! Fixed public API reads. Client parameters are GraphQL variables only.
+//! Fixed Linear operations with explicit mutation fields.
 use anyhow::{Result, bail};
-use serde_json::Value;
+use serde_json::{Value, json};
+
+use super::field;
 
 const PAGE: &str = "pageInfo { hasNextPage endCursor }";
 const ISSUE: &str = "id name:title identifier url";
@@ -49,4 +51,42 @@ pub(super) fn operation(method: &str, params: &Value) -> Result<String> {
         _ => bail!("Unknown Linear operation"),
     };
     Ok(result)
+}
+
+pub(super) fn mutation(method: &str, fields: &Value) -> Result<Option<(&'static str, Value)>> {
+    let (query, variables) = match method {
+        "linear.createIssue" => (
+            "mutation($input:IssueCreateInput!) { write:issueCreate(input:$input) { success item:issue { id } } }",
+            json!({"input": {
+                "id": field(fields, "draftID")?,
+                "teamId": field(fields, "teamID")?,
+                "title": field(fields, "title")?,
+                "description": fields["description"].as_str().unwrap_or_default()
+            }}),
+        ),
+        "linear.updateIssue" => (
+            "mutation($id:String!, $input:IssueUpdateInput!) { write:issueUpdate(id:$id, input:$input) { success item:issue { id } } }",
+            {
+                let mut updates = serde_json::Map::new();
+                if fields.get("title").is_some() {
+                    updates.insert("title".into(), json!(field(fields, "title")?));
+                }
+                if let Some(description) = fields["description"].as_str() {
+                    updates.insert("description".into(), json!(description));
+                }
+                anyhow::ensure!(!updates.is_empty(), "No Linear issue changes supplied");
+                json!({"id": field(fields, "id")?, "input": updates})
+            },
+        ),
+        "linear.createComment" => (
+            "mutation($input:CommentCreateInput!) { write:commentCreate(input:$input) { success item:comment { id } } }",
+            json!({"input": {
+                "id": field(fields, "draftID")?,
+                "issueId": field(fields, "id")?,
+                "body": field(fields, "body")?
+            }}),
+        ),
+        _ => return Ok(None),
+    };
+    Ok(Some((query, variables)))
 }

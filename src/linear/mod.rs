@@ -38,6 +38,26 @@ struct Tokens {
     access_token: String,
     refresh_token: String,
     expires_in: i64,
+    #[serde(default)]
+    scope: Option<Scope>,
+}
+#[derive(Deserialize, Serialize)]
+#[serde(untagged)]
+enum Scope {
+    Text(String),
+    List(Vec<String>),
+}
+impl Tokens {
+    fn can_write(&self) -> bool {
+        let has = |scope: &str| match &self.scope {
+            Some(Scope::Text(text)) => text
+                .split(|c: char| c.is_whitespace() || c == ',')
+                .any(|s| s == scope),
+            Some(Scope::List(scopes)) => scopes.iter().any(|s| s == scope),
+            None => false,
+        };
+        has("write") || (has("issues:create") && has("comments:create"))
+    }
 }
 #[derive(Deserialize, Serialize)]
 struct Connection {
@@ -181,16 +201,28 @@ pub async fn request(method: &str, params: &Value) -> Result<Value> {
     let _guard = LOCK.lock().await;
     let _credential_lock = credential_lock()?;
     match method {
-        "linear.status" => return Ok(json!({"connection":load()?.map(|c|c.identity)})),
+        "linear.status" => {
+            let connection = load()?;
+            return Ok(json!({
+                "canWrite": connection.as_ref().is_some_and(|c| c.tokens.can_write()),
+                "connection": connection.map(|c| c.identity)
+            }));
+        }
         "linear.begin" => {
             let client_id = field(params, "clientID")?.to_owned();
             let state = Uuid::new_v4().to_string();
             let verifier = format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
             let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));
             let mut url = Url::parse("https://linear.app/oauth/authorize")?;
+            let scope = if params["enableWriting"] == true {
+                url.query_pairs_mut().append_pair("prompt", "consent");
+                "read,issues:create,comments:create"
+            } else {
+                "read"
+            };
             url.query_pairs_mut().extend_pairs([
                 ("response_type", "code"),
-                ("scope", "read"),
+                ("scope", scope),
                 ("redirect_uri", CALLBACK),
                 ("client_id", &client_id),
                 ("state", &state),
@@ -231,13 +263,14 @@ pub async fn request(method: &str, params: &Value) -> Result<Value> {
             )
             .await?;
             let identity = json!({"viewer":field(&data["viewer"],"id")?,"organization":field(&data["organization"],"id")?,"name":field(&data["organization"],"name")?});
+            let can_write = tokens.can_write();
             save(&Connection {
                 client_id: consent.client_id,
                 expires_at: chrono::Utc::now().timestamp() + tokens.expires_in,
                 tokens,
                 identity: identity.clone(),
             })?;
-            return Ok(json!({"connection":identity}));
+            return Ok(json!({"connection":identity,"canWrite":can_write}));
         }
         "linear.disconnect" => {
             *PENDING.lock().await = None;
@@ -262,7 +295,15 @@ pub async fn request(method: &str, params: &Value) -> Result<Value> {
         }
         _ => {}
     }
-    let query = queries::operation(method, params)?;
+    let mutation = queries::mutation(method, &params["variables"])?;
+    let (query, variables, writing) = match mutation {
+        Some((query, variables)) => (query.to_owned(), variables, true),
+        None => (
+            queries::operation(method, params)?,
+            params["variables"].clone(),
+            false,
+        ),
+    };
     let mut connection = load()?.context("Connect Linear in Settings.")?;
     ensure!(
         params["connection"] == connection.identity,
@@ -296,17 +337,17 @@ pub async fn request(method: &str, params: &Value) -> Result<Value> {
         connection.tokens = tokens;
         save(&connection)?;
     }
-    let result = graphql(
-        &connection.tokens.access_token,
-        &query,
-        &params["variables"],
-    )
-    .await;
+    ensure!(
+        !writing || connection.tokens.can_write(),
+        "Enable Linear writing in Settings."
+    );
+    let result = graphql(&connection.tokens.access_token, &query, &variables).await;
     match result {
         Ok(data) => Ok(json!({"data":data})),
         Err(e)
-            if e.downcast_ref::<reqwest::Error>()
-                .is_some_and(|e| e.is_connect() || e.is_timeout()) =>
+            if !writing
+                && e.downcast_ref::<reqwest::Error>()
+                    .is_some_and(|e| e.is_connect() || e.is_timeout()) =>
         {
             Ok(json!({"failure":"offline"}))
         }
@@ -315,6 +356,11 @@ pub async fn request(method: &str, params: &Value) -> Result<Value> {
         }
         Err(e) if e.to_string() == "Linear resource unavailable." => {
             Ok(json!({"failure":"unavailable"}))
+        }
+        Err(e) if writing && e.downcast_ref::<reqwest::Error>().is_some() => {
+            bail!(
+                "Linear did not confirm the write. Check the issue in Linear before trying again."
+            )
         }
         Err(e) => Err(e),
     }

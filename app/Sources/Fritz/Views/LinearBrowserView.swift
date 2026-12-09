@@ -10,7 +10,15 @@ struct LinearSettingsView: View {
             Section {
                 if let connection = store.connection {
                     LabeledContent("Workspace", value: connection.name)
-                    Button("Reconnect Linear…") { Task { await store.connect(clientID: clientID) } }
+                    LabeledContent("Access", value: store.canWrite ? "Read and write" : "Read only")
+                    Button("Reconnect Linear…") {
+                        Task { await store.connect(clientID: clientID, enableWriting: store.canWrite) }
+                    }
+                    if !store.canWrite {
+                        Button("Enable Writing…") {
+                            Task { await store.connect(clientID: clientID, enableWriting: true) }
+                        }
+                    }
                     Button("Disconnect Linear") { Task { await store.disconnect() } }
                 } else {
                     Button("Connect Linear…") { Task { await store.connect(clientID: clientID) } }
@@ -51,6 +59,7 @@ struct LinearBrowserView: View {
     @State private var search = ""
     @State private var filters = LinearIssueFilters()
     @State private var showsFilters = false
+    @State private var showsNewIssue = false
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -65,16 +74,21 @@ struct LinearBrowserView: View {
                         HStack {
                             TextField("Search \(category.rawValue.lowercased())", text: $search)
                             if category == .issues {
-                                Button("Filter", systemImage: "line.3.horizontal.decrease") { showsFilters.toggle() }
-                                    .popover(isPresented: $showsFilters) {
-                                        Form {
-                                            TextField("Team key", text: $filters.team)
-                                            TextField("Project", text: $filters.project)
-                                            TextField("Status", text: $filters.status)
-                                            TextField("Assignee", text: $filters.assignee)
-                                            Button("Clear Filters") { filters = .init() }
-                                        }.padding().frame(width: 290)
-                                    }
+                                if store.canWrite {
+                                    Button("New Issue", systemImage: "plus") { showsNewIssue = true }
+                                }
+                                Button("Filter", systemImage: "line.3.horizontal.decrease") {
+                                    showsFilters.toggle()
+                                }
+                                .popover(isPresented: $showsFilters) {
+                                    Form {
+                                        TextField("Team key", text: $filters.team)
+                                        TextField("Project", text: $filters.project)
+                                        TextField("Status", text: $filters.status)
+                                        TextField("Assignee", text: $filters.assignee)
+                                        Button("Clear Filters") { filters = .init() }
+                                    }.padding().frame(width: 290)
+                                }
                             }
                         }
                         LinearRecordsView(store: store, category: category, search: search, filters: filters)
@@ -85,8 +99,17 @@ struct LinearBrowserView: View {
                 LinearDetailView(store: store, route: route)
             }
         }
+        .sheet(isPresented: $showsNewIssue) {
+            if let author = store.connection {
+                LinearWriteSheet(store: store, author: author, action: .create) { id in
+                    path.append(.issue(id, nil))
+                }
+            }
+        }
         .safeAreaInset(edge: .bottom) {
-            if let date = store.offlineAsOf { Text("Offline · Cached \(date.formatted())").font(.caption).padding(6) }
+            if let date = store.offlineAsOf {
+                Text("Offline · Cached \(date.formatted())").font(.caption).padding(6)
+            }
         }
         .id(store.connection)
     }
@@ -126,9 +149,12 @@ private struct LinearRecordsView: View {
         var filters: LinearIssueFilters
         var parentID: String?
         var relation: String?
+        var writeRevision: UUID
     }
     private var request: Request {
-        Request(category: category, search: search, filters: filters, parentID: parentID, relation: relation)
+        Request(
+            category: category, search: search, filters: filters, parentID: parentID,
+            relation: relation, writeRevision: store.writeRevision)
     }
 
     var body: some View {
@@ -186,13 +212,16 @@ private struct LinearRecordsView: View {
                 if category == .issues {
                     filter = filters.fields
                     if !search.isEmpty { vars["term"] = search }
-                    if let parentID, let parentIssueFilter { filter[parentIssueFilter] = ["id": ["eq": parentID]] }
+                    if let parentID, let parentIssueFilter {
+                        filter[parentIssueFilter] = ["id": ["eq": parentID]]
+                    }
                 } else if !search.isEmpty {
                     let match = ["containsIgnoreCase": search]
                     filter = category == .teams ? ["or": [["name": match], ["key": match]]] : ["name": match]
                 }
                 vars["filter"] = filter
-                let result: LinearPageResponse<LinearRecord> = try await store.read(category.method, variables: vars)
+                let result: LinearPageResponse<LinearRecord> = try await store.read(
+                    category.method, variables: vars)
                 page = result.page
             }
             guard revision == original else { return }
@@ -200,7 +229,9 @@ private struct LinearRecordsView: View {
             records += page.nodes.filter { !existing.contains($0.id) }
             cursor = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : nil
             error = nil
-        } catch { if original == revision && !Task.isCancelled { self.error = error.localizedDescription } }
+        } catch {
+            if original == revision && !Task.isCancelled { self.error = error.localizedDescription }
+        }
     }
 }
 
@@ -230,6 +261,7 @@ private struct LinearDetailView: View {
     @State private var cursor: String?
     @State private var commentsLoading = false
     @State private var collection: LinearCollection = .issues
+    @State private var writeAction: LinearWriteAction?
     private var target: (String, String) {
         switch route {
         case .issue(let id, _): ("issue", id)
@@ -242,21 +274,36 @@ private struct LinearDetailView: View {
         VStack(alignment: .leading, spacing: 10) {
             if let detail {
                 HStack {
-                    Text([detail.identifier ?? detail.key, detail.name].compactMap { $0 }.joined(separator: " · "))
-                        .font(.headline)
+                    Text(
+                        [detail.identifier ?? detail.key, detail.name].compactMap { $0 }.joined(
+                            separator: " · ")
+                    )
+                    .font(.headline)
                     Spacer()
-                    if let url = detail.url, url.scheme == "https" { Link("Open in Linear", destination: url) }
+                    if target.0 == "issue", store.canWrite {
+                        Button("Edit…") { writeAction = .edit(target.1, detail.name, detail.description ?? "") }
+                        Button("Add Comment…") { writeAction = .comment(target.1) }
+                    }
+                    if let url = detail.url, url.scheme == "https" {
+                        Link("Open in Linear", destination: url)
+                    }
                 }
                 ScrollView {
                     VStack(alignment: .leading, spacing: 8) {
-                        if let value = detail.description, !value.isEmpty { Text(value).textSelection(.enabled) }
-                        if let status = detail.state ?? detail.status { LabeledContent("Status", value: status.name) }
+                        if let value = detail.description, !value.isEmpty {
+                            Text(value).textSelection(.enabled)
+                        }
+                        if let status = detail.state ?? detail.status {
+                            LabeledContent("Status", value: status.name)
+                        }
                         if let value = detail.priorityLabel { LabeledContent("Priority", value: value) }
                         if let owner = detail.assignee { LabeledContent("Assignee", value: owner.name) }
                         if let lead = detail.lead { LabeledContent("Lead", value: lead.name) }
                         if let value = detail.startDate { LabeledContent("Start", value: value) }
                         if let value = detail.targetDate { LabeledContent("Target", value: value) }
-                        if let team = detail.team { NavigationLink(team.name, value: LinearRoute.team(team.id)) }
+                        if let team = detail.team {
+                            NavigationLink(team.name, value: LinearRoute.team(team.id))
+                        }
                         if let project = detail.project {
                             NavigationLink(project.name, value: LinearRoute.project(project.id))
                         }
@@ -290,7 +337,12 @@ private struct LinearDetailView: View {
             }
         }
         .padding()
-        .task(id: route) { await load() }
+        .task(id: store.writeRevision) { await load() }
+        .sheet(item: $writeAction) { action in
+            if let author = store.connection {
+                LinearWriteSheet(store: store, author: author, action: action) { _ in }
+            }
+        }
     }
 
     private func commentRow(_ comment: LinearComment) -> some View {
@@ -305,7 +357,8 @@ private struct LinearDetailView: View {
         comments = []
         cursor = nil
         do {
-            let result: LinearItemResponse<LinearDetail> = try await store.read(target.0, variables: ["id": target.1])
+            let result: LinearItemResponse<LinearDetail> = try await store.read(
+                target.0, variables: ["id": target.1])
             detail = result.item
             if target.0 == "issue" { await loadComments() }
         } catch { if !Task.isCancelled { self.error = error.localizedDescription } }
@@ -317,9 +370,140 @@ private struct LinearDetailView: View {
         do {
             var vars = ["id": target.1]
             vars["after"] = cursor
-            let result: LinearParentPage<LinearComment> = try await store.read("comments", variables: vars)
+            let result: LinearParentPage<LinearComment> = try await store.read(
+                "comments", variables: vars)
             comments += result.parent.page.nodes
             cursor = result.parent.page.pageInfo.hasNextPage ? result.parent.page.pageInfo.endCursor : nil
         } catch { if !Task.isCancelled { self.error = error.localizedDescription } }
+    }
+}
+
+private enum LinearWriteAction: Identifiable {
+    case create
+    case edit(String, String, String)
+    case comment(String)
+
+    var id: String {
+        switch self {
+        case .create: "New Issue"
+        case .edit: "Edit Issue"
+        case .comment: "Add Comment"
+        }
+    }
+}
+
+private struct LinearWriteSheet: View {
+    let store: LinearStore
+    let author: LinearIdentity
+    let action: LinearWriteAction
+    let onSave: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var title = ""
+    @State private var bodyText = ""
+    @State private var teams: [LinearRecord] = []
+    @State private var teamID = ""
+    @State private var draftID = UUID()
+    @State private var error: String?
+    @State private var saving = false
+
+    private var isComment: Bool { if case .comment = action { true } else { false } }
+    private var isCreate: Bool { if case .create = action { true } else { false } }
+    private var valid: Bool {
+        if isComment { return !bodyText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        return !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && (!isCreate || !teamID.isEmpty)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(action.id).font(.headline)
+            Form {
+                if isCreate {
+                    Picker("Team", selection: $teamID) {
+                        Text("Select a team").tag("")
+                        ForEach(teams) { Text($0.name).tag($0.id) }
+                    }
+                }
+                if !isComment { TextField("Title", text: $title) }
+                LabeledContent(isComment ? "Comment" : "Description") {
+                    TextEditor(text: $bodyText)
+                        .frame(minHeight: 110)
+                        .accessibilityLabel(isComment ? "Comment" : "Description")
+                }
+            }.disabled(saving)
+            if let error { Text(error).foregroundStyle(.secondary) }
+            HStack {
+                Spacer()
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).disabled(saving)
+                Button(isCreate ? "Create Issue" : isComment ? "Post Comment" : "Save Changes") {
+                    Task { await save() }
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(!valid || saving || !store.canWrite || store.connection != author)
+            }
+        }
+        .padding()
+        .frame(width: 460)
+        .interactiveDismissDisabled(saving)
+        .task {
+            switch action {
+            case .create: await loadTeams()
+            case .edit(_, let name, let description):
+                title = name
+                bodyText = description
+            case .comment: break
+            }
+        }
+    }
+
+    private func loadTeams() async {
+        do {
+            var cursor: String?
+            var seen = Set<String>()
+            repeat {
+                let result: LinearPageResponse<LinearRecord> = try await store.read(
+                    "teams", variables: cursor.map { ["after": $0] } ?? [:])
+                let existing = Set(teams.map(\.id))
+                teams += result.page.nodes.filter { !existing.contains($0.id) }
+                cursor = result.page.pageInfo.hasNextPage ? result.page.pageInfo.endCursor : nil
+            } while cursor.map({ seen.insert($0).inserted }) == true
+            if teams.count == 1 { teamID = teams[0].id }
+            if teams.isEmpty { error = "No accessible Linear teams." }
+        } catch { if !Task.isCancelled { self.error = error.localizedDescription } }
+    }
+
+    private func save() async {
+        guard !saving, valid else { return }
+        saving = true
+        error = nil
+        defer { saving = false }
+        do {
+            let method: String
+            let fields: [String: String]
+            switch action {
+            case .create:
+                method = "createIssue"
+                fields = [
+                    "draftID": draftID.uuidString.lowercased(), "teamID": teamID, "title": title,
+                    "description": bodyText,
+                ]
+            case .edit(let id, let originalTitle, let originalDescription):
+                method = "updateIssue"
+                var changes = ["id": id]
+                if title != originalTitle { changes["title"] = title }
+                if bodyText != originalDescription { changes["description"] = bodyText }
+                guard changes.count > 1 else {
+                    dismiss()
+                    return
+                }
+                fields = changes
+            case .comment(let id):
+                method = "createComment"
+                fields = ["id": id, "draftID": draftID.uuidString.lowercased(), "body": bodyText]
+            }
+            let id = try await store.write(method, fields: fields, as: author)
+            onSave(id)
+            dismiss()
+        } catch { self.error = error.localizedDescription }
     }
 }
