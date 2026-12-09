@@ -125,7 +125,22 @@ private struct CompactionReceipt: Decodable {
     private(set) var hasOlder = false
     private(set) var hasNewer = false
     private(set) var windowRevision = 0
-    var error: String?
+    private enum ChatError {
+        case message(String)
+        case unsupportedPhotos
+    }
+    private var displayedError: ChatError?
+    var error: String? {
+        get {
+            switch displayedError {
+            case .message(let message): return message
+            case .unsupportedPhotos where hasUnsupportedPhotos:
+                return "This Fritz model accepts text. Choose a model that supports images or remove the photos."
+            default: return nil
+            }
+        }
+        set { displayedError = newValue.map(ChatError.message) }
+    }
     var selectedModel: ChatModelOption?
     var effort: ChatReasoningEffort = .medium { didSet { schedulePreferences() } }
     var speed: ChatSpeed = .standard { didSet { schedulePreferences() } }
@@ -229,6 +244,10 @@ private struct CompactionReceipt: Decodable {
         isReady && !storageFailure && !isImportingAttachments
             && (!draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !attachments.isEmpty)
             && selectedModel?.connectionID != nil && agent.isRunning && !isResponding
+    }
+
+    private var hasUnsupportedPhotos: Bool {
+        selectedModel?.provider == .fritz && attachments.contains { $0.image != nil }
     }
 
     func addAttachments(_ urls: [URL]) {
@@ -371,8 +390,8 @@ private struct CompactionReceipt: Decodable {
               allowMemoryOvercommit: Bool = false) {
         let calendarScope = calendar?.scope()
         guard canSend, let model = selectedModel, let connectionID = model.connectionID else { return }
-        if model.provider == .fritz, attachments.contains(where: { $0.image != nil }) {
-            error = "This Fritz model accepts text. Choose a model that supports images or remove the photos."
+        if hasUnsupportedPhotos {
+            displayedError = .unsupportedPhotos
             return
         }
         error = nil
