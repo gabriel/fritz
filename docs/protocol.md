@@ -144,6 +144,8 @@ Provider migration is a one-time host import with no API keys in its payload or 
 
 Events are `delta` with `text`, `usage` with one merged provider usage record and a 1-based `model_call` per model turn, `result` with `result`, `error` with `message`, or `cancelled`. `result`, `error`, and `cancelled` terminate the corresponding request. Registry writes run in arrival order; discovery and chat run asynchronously. The protocol never returns a saved API key. Credentials are passed only over the private input pipe.
 
+Delta boundaries have no semantic meaning. The Swift client can deliver adjacent deltas for the same request together when they are available in one pipe read. It delivers text in order and flushes it before the next event.
+
 Local installs also emit `progress` with `status` (`checking`, `downloading`,
 `ready`), `downloaded`, and `total` byte counts. Once sampled, downloading events
 include `bytesPerSecond` for bytes transferred during the current attempt.
