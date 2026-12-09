@@ -21,3 +21,12 @@ results and any remaining blockers.
 Monitor the repaired PR #277 through completion. Diagnose any failures
 from the repaired head and distinguish snapshot failures from runner problems.
 Coordinate any checkout edits before making them. Report the final checks.
+
+## Follow-up
+
+> Add a check for the correct xcode version (specified in mise? or somethwhere checked in)
+
+## Delegated follow-up prompt
+
+Monitor PR #277 on the Xcode-pin commit. Report its final GitHub checks
+and distinguish any runner failure from the new version check.
