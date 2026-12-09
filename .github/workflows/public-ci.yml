@@ -87,8 +87,12 @@ jobs:
                   version = tuple(int(part or 0) for part in match.groups())
                   if version >= (6, 3, 0):
                       candidates.append((version, developer, swift.stdout.strip()))
-          # Swift 6.3 uses the dependency graph recorded in the committed locks.
-          candidates.sort(key=lambda candidate: (candidate[0][:2] != (6, 3), tuple(-part for part in candidate[0])))
+          # Swift 6.4.2 (Xcode 27.2) matches the Models editor snapshot baselines.
+          # Keep the Swift 6.3 lockfile preference when that toolchain is unavailable.
+          candidates.sort(key=lambda candidate: (
+              candidate[0] != (6, 4, 2), candidate[0][:2] != (6, 3),
+              tuple(-part for part in candidate[0]),
+          ))
 
           # SwiftPM needs to build a package that processes Metal resources (Inferno).
           # Resolving metal through xcrun also activates Xcode's optional Metal Toolchain.
