@@ -42,10 +42,7 @@ run = "CONFIGURATION=release mise build"
 description = "Build and open this checkout's macOS app"
 alias = ["run"]
 shell = "{{ vars.locked_shell }}"
-run = '''
-mise build
-swift scripts/open-staged-app.swift "$(cat dist/.last-built-app)"
-'''
+run = "./scripts/build-app.sh --open"
 
 [tasks.ios-build]
 description = "Build for the iOS Simulator"
