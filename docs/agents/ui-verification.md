@@ -93,6 +93,11 @@ the following surfaces, include these behaviors:
   Shift-Return for a newline, Escape to stop, Markdown rendering, scrolling,
   error feedback, and switching threads while a response streams. A new thread
   shows only the composer, without an empty conversation message.
+  Ask a fast local model for a long Markdown list. While it streams, scroll
+  away from the bottom and confirm the Jump button returns to the latest text.
+  Stop one attempt while it streams and let another reach its terminal status.
+  Confirm the final visible text and saved transcript include the last received
+  text in both cases.
   Use the paperclip to open the project folder, cancel the picker, then attach
   a photo, PDF and text file. Check removal, attachment-only sending, filename
   display in the transcript, and independent attachment drafts after switching

@@ -158,6 +158,7 @@ private struct CompactionReceipt: Decodable {
     private var stopRequested: Bool { stopReason != nil }
     private var isStartingTurn = false
     @ObservationIgnored private var pendingText = ""
+    @ObservationIgnored private var publishTask: Task<Void, Never>?
     @ObservationIgnored private var flushTask: Task<Void, Never>?
     @ObservationIgnored private var activeMessage: ChatMessage?
     @ObservationIgnored private var responseUsage = ChatUsage()
@@ -509,6 +510,8 @@ private struct CompactionReceipt: Decodable {
             run?.endTurn(turn)
             responseModel = nil
             isStartingTurn = false
+            publishTask?.cancel()
+            publishTask = nil
             flushTask?.cancel()
             if let flushTask { await flushTask.value }
             flushTask = nil
@@ -751,7 +754,7 @@ private struct CompactionReceipt: Decodable {
                 let visible = ProjectRepository.prefix(text, bytes: max(room, 0))
                 activeMessage?.content += visible
                 activeMessage?.hasMoreBody = visible.utf8.count < text.utf8.count
-                publishActive()
+                schedulePublication()
             }
             if pendingText.utf8.count >= ProjectRepository.bodyChunkBytes {
                 try await drainScheduledFlush(turn: turn)
@@ -823,6 +826,17 @@ private struct CompactionReceipt: Decodable {
     private func publishActive() {
         if let activeMessage, let index = messages.lastIndex(where: { $0.id == activeMessage.id }) {
             messages[index] = activeMessage
+        }
+    }
+
+    private func schedulePublication() {
+        guard publishTask == nil else { return }
+        // Batch visible deltas so fast streams do not reparse and lay out Markdown for each token.
+        publishTask = Task {
+            do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+            guard !Task.isCancelled else { return }
+            publishTask = nil
+            publishActive()
         }
     }
 
