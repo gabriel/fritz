@@ -27,3 +27,5 @@ No delegated prompts.
 > Second mention sent on REL-5. Check which notification UUID the Inbox uses now, compare it with the first, and update the plan.
 
 > Query `inboxNotifications` directly for REL-5 in the test workspace. Check which of the two UUIDs it returns for the grouped row and update the plan with the result. Don’t implement yet.
+
+> Ready. Check which UUID `inboxNotifications` returned for REL-5 and update the plan with the result.
