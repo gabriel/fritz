@@ -287,7 +287,7 @@ def main():
         parser.error("Unknown case ID; use --list")
     binary = args.bin_dir.resolve() / "fritz-harness"
     if not binary.is_file():
-        parser.error("Staged harness missing; run CONFIGURATION=release make build first")
+        parser.error("Staged harness missing; run CONFIGURATION=release mise build first")
     key = read_key(args.key_file)
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
     output = (args.output or ROOT / "dist/evals" / run_id).resolve()

@@ -48,7 +48,7 @@ def next_prerelease(base, channel, versions, explicit):
         minimum = (major, minor, patch + 1)
     if explicit and base < minimum:
         raise ValueError("FRITZ_VERSION must be at least the next available release base; "
-                         "use make publish-beta or make publish-staging to retry a prepared update")
+                         "use mise publish-beta or mise publish-staging to retry a prepared update")
     base = max(base, minimum)
     sequence = max((number for known, suffix, number in versions
                     if (known, suffix) == (base, channel)), default=0) + 1
@@ -69,7 +69,7 @@ def main() -> None:
     if suffix is not None:
         raise ValueError("FRITZ_VERSION must be a three-part release base")
     if args.channel == "release" and args.explicit_version:
-        raise ValueError("make promote selects the version from the published Beta; remove FRITZ_VERSION")
+        raise ValueError("mise promote selects the version from the published Beta; remove FRITZ_VERSION")
     build = build_number(args.build)
     updates = Path("dist/updates")
     appcast = updates / "appcast.xml"
@@ -117,7 +117,7 @@ def main() -> None:
             raise ValueError(f"invalid published Beta version: {beta_version}")
         if any(known >= base for known, suffix, _ in versions if suffix is None):
             raise ValueError("An equal or newer Release version is already reserved; "
-                             "use make publish-release to retry a prepared Release")
+                             "use mise publish-release to retry a prepared Release")
         version = ".".join(map(str, base))
     else:
         version = next_prerelease(base, args.channel, versions, args.explicit_version)

@@ -23,7 +23,7 @@ fn main() {
     let source = env::var_os("FRITZ_LLAMA_SOURCE")
         .map(PathBuf::from)
         .filter(|path| path.is_absolute() && path.join("CMakeLists.txt").is_file())
-        .expect("llama.cpp sources are missing. Run make setup and build through mise.");
+        .expect("llama.cpp sources are missing. Run mise setup and build with mise build.");
     println!("cargo:rerun-if-changed=native");
     println!("cargo:rerun-if-changed={}", source.display());
     // Cargo can reuse OUT_DIR across worktrees. CMake caches absolute source

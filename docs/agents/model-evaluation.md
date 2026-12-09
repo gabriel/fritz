@@ -13,7 +13,7 @@ provider calls are never part of automatic CI.
 Build the current checkout and explicitly start a paid live run:
 
 ```sh
-CONFIGURATION=release make build
+CONFIGURATION=release mise build
 python3 evals/run_tools.py --list
 python3 evals/run_tools.py --model gpt-6-luna --key-file ~/.aikeys
 ```
@@ -75,7 +75,7 @@ require the failed tool call followed by the successful corrective call. Any
 failed or incomplete attempt produces a nonzero exit code; reruns create new
 reports and do not replace previous failures.
 
-`make test` includes offline evaluator checks for false-positive grading,
+`mise test` includes offline evaluator checks for false-positive grading,
 credential parsing/redaction, and cancellation with partial measurements.
 `tests/coding_integration.py` remains the primary owner of deterministic tool
 runtime and provider-wire behavior; live checks add evidence about model choice

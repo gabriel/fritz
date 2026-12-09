@@ -70,7 +70,7 @@ Source SKILL.md SHA-256 values identify the upstream inputs:
   CAMPAIGN.md `6c278ec5c4c0a9f7555e348992b5d9c4df3264c4aec115967e98d1c9a50e2737`.
   CAMPAIGN.md is unchanged. SKILL.md keeps the upstream gate, junk patterns,
   and retention bar; its discovery lanes, validation, and landing sections now
-  use Fritz's directories, Make targets, and AGENTS.md rules instead of
+  use Fritz's directories, mise tasks, and AGENTS.md rules instead of
   OpenClaw's Vitest and PR tooling.
 
 These additions are repository-owned and require no global plugin or skill.
@@ -91,7 +91,7 @@ Added to Fritz on 2026-09-22. The upstream attribution, source hashes,
 concurrency license, and interface assets above are retained.
 
 Entry points and project-specific references now describe Fritz's actual
-SwiftUI/AppKit scenes, stores, private-pipe agent, Make targets, and tests.
+SwiftUI/AppKit scenes, stores, private-pipe agent, mise tasks, and tests.
 UI verification combines shared FritzUI snapshot comparisons with manual
 mock-provider workflows for app-specific behavior; see
 [UI verification](ui-verification.md) for coverage and commands. Generic upstream

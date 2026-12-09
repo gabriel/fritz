@@ -10,7 +10,7 @@ enum DialogSnapshot {
 
     static func requireEnabled() throws {
         guard ["compare", "record"].contains(ProcessInfo.processInfo.environment["FRITZ_SNAPSHOT_MODE"]) else {
-            throw XCTSkip("Run make check-ui-snapshots to compare visual references.")
+            throw XCTSkip("Run mise check-ui-snapshots to compare visual references.")
         }
     }
 

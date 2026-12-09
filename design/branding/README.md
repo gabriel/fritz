@@ -6,4 +6,4 @@
 
 After editing `FritzRaven.svg`, run `python3 design/branding/export.py` from the repository root on macOS with librsvg installed. The script builds the ICNS with `iconutil`, exports the light and dark SVG logos and marks, and writes the home page's raven mask, adaptive favicon, transparent touch icon, and social card to `website/public/`. The wordmarks use Avenir Next with Avenir and sans-serif fallbacks.
 
-Build with `make build` to include the exported ICNS in the staged app.
+Build with `mise build` to include the exported ICNS in the staged app.
