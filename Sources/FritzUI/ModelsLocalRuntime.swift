@@ -38,6 +38,23 @@ import Security
 @MainActor @Observable public final class ModelsLocalRuntime: ModelsRuntimeStore {
     public typealias Session = ModelsRuntimeSession
 
+    /// The desktop app can publish its existing chat worker through the Local API.
+    @MainActor public struct SharedChat {
+        public typealias WaitForWorker = @MainActor (@escaping (Double) -> Void) async throws -> String
+
+        let confirm: (String, @escaping () -> Void) -> Void
+        let start: (String) -> WaitForWorker
+        let stop: (String) -> Void
+
+        public init(confirm: @escaping (String, @escaping () -> Void) -> Void,
+                    start: @escaping (String) -> WaitForWorker,
+                    stop: @escaping (String) -> Void) {
+            self.confirm = confirm
+            self.start = start
+            self.stop = stop
+        }
+    }
+
     public private(set) var installedIDs: Set<String> = []
     private(set) var hasCheckedInventory = false
     public private(set) var importedModels: [NativeModelDescriptor] = []
@@ -51,6 +68,7 @@ import Security
     @ObservationIgnored private var modelTasks: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private var modelCompletions: [String: CheckedContinuation<Void, Never>] = [:]
     private let modelSlot: LocalModelSlot
+    private let sharedChat: SharedChat?
     @ObservationIgnored private let agent: AgentClient
     private let executableURL: URL?
     private let environment: [String: String]
@@ -63,7 +81,8 @@ import Security
     @ObservationIgnored private var pendingData = Data()
     @ObservationIgnored private var generation: UUID?
 
-    public convenience init(agent: AgentClient, modelSlot: LocalModelSlot = LocalModelSlot()) {
+    public convenience init(agent: AgentClient, modelSlot: LocalModelSlot = LocalModelSlot(),
+                            sharedChat: SharedChat? = nil) {
         var environment = ProcessInfo.processInfo.environment
         if environment["FRITZ_DATA_DIR"] == nil,
            let directory = Bundle.main.object(forInfoDictionaryKey: "FritzDataDirectory") as? String {
@@ -73,15 +92,17 @@ import Security
             environment["FRITZ_MODELS_DIR"] = NSString(string: directory).expandingTildeInPath
         }
         self.init(agent: agent,
-            executableURL: Bundle.main.resourceURL?.appendingPathComponent("fritz"), environment: environment, modelSlot: modelSlot)
+            executableURL: Bundle.main.resourceURL?.appendingPathComponent("fritz"),
+            environment: environment, modelSlot: modelSlot, sharedChat: sharedChat)
     }
     public init(agent: AgentClient, executableURL: URL?, environment: [String: String], arguments: [String] = ["local-models", "serve", "--port", "0", "--managed"],
-                modelSlot: LocalModelSlot = LocalModelSlot()) {
+                modelSlot: LocalModelSlot = LocalModelSlot(), sharedChat: SharedChat? = nil) {
         self.agent = agent
         self.executableURL = executableURL
         self.environment = environment
         self.arguments = arguments
         self.modelSlot = modelSlot
+        self.sharedChat = sharedChat
     }
 
     public func refresh() async {
@@ -112,28 +133,53 @@ import Security
             return
         }
         guard modelTasks[modelID] == nil else { return }
+        if let sharedChat {
+            sharedChat.confirm(modelID) { [weak self] in
+                self?.startLanguageModel(modelID)
+            }
+        } else {
+            startLanguageModel(modelID)
+        }
+    }
+
+    private func startLanguageModel(_ modelID: String) {
+        guard !isShuttingDown, modelTasks[modelID] == nil, installedIDs.contains(modelID) else { return }
         let id = UUID()
-        modelSlot.request(id)
+        if sharedChat == nil { modelSlot.request(id) }
         sessions[modelID] = Session(status: .starting)
+        let waitForWorker = sharedChat?.start(modelID)
         modelTasks[modelID] = Task { [self] in
             defer {
-                modelSlot.release(id)
+                if sharedChat == nil { modelSlot.release(id) }
                 modelTasks[modelID] = nil
             }
             do {
-                try await modelSlot.acquire(id) { [weak self] in
-                    self?.stop(modelID)
-                    return self?.modelTasks[modelID]
+                let control: [String: String]
+                if let waitForWorker {
+                    let socket = try await waitForWorker { [weak self] progress in
+                        guard self?.sessions[modelID]?.status == .starting else { return }
+                        self?.sessions[modelID]?.loadProgress = progress
+                    }
+                    try Task.checkCancellation()
+                    control = ["action": "attach", "modelId": modelID, "socket": socket]
+                } else {
+                    try await modelSlot.acquire(id) { [weak self] in
+                        self?.stop(modelID)
+                        return self?.modelTasks[modelID]
+                    }
+                    control = ["action": "start", "modelId": modelID]
                 }
                 startService()
-                guard command("start", modelID) else {
+                guard sendControl(control) else {
                     sessions[modelID] = Session(status: .failed, error: service.error ?? "Local API is unavailable.")
                     return
                 }
                 sessions[modelID]?.processID = service.processID
                 await withCheckedContinuation { modelCompletions[modelID] = $0 }
-            } catch {
+            } catch is CancellationError {
                 sessions[modelID] = Session()
+            } catch {
+                sessions[modelID] = Session(status: .failed, error: error.localizedDescription)
             }
         }
     }
@@ -305,6 +351,18 @@ import Security
             agent.cancel(decisionRequest.id, waitForCompletion: true)
             return
         }
+        sharedChat?.stop(modelID)
+        stopAPIModel(modelID, task: task)
+    }
+
+    public func sharedChatStopped(_ modelID: String) {
+        guard let task = modelTasks[modelID], modelCompletions[modelID] != nil,
+              sessions[modelID]?.status != .stopping else { return }
+        sessions[modelID]?.status = .stopping
+        stopAPIModel(modelID, task: task)
+    }
+
+    private func stopAPIModel(_ modelID: String, task: Task<Void, Never>) {
         guard modelCompletions[modelID] != nil else {
             task.cancel()
             return

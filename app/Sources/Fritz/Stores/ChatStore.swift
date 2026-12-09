@@ -298,7 +298,15 @@ private struct CompactionReceipt: Decodable {
     }
 
     func startLocalModel() {
-        guard let model = selectedModel, model.provider == .fritz, let connectionID = model.connectionID,
+        guard let model = selectedModel, model.provider == .fritz, model.connectionID != nil,
+              agent.isRunning, !isResponding else { return }
+        localChat.confirmStart(model.modelID, name: model.displayName) { [weak self] in
+            self?.startLocalModel(model)
+        }
+    }
+
+    private func startLocalModel(_ model: ChatModelOption) {
+        guard selectedModel?.id == model.id, let connectionID = model.connectionID,
               agent.isRunning, !isResponding else { return }
         error = nil
         let run = loadLocalModel(model, connectionID: connectionID, harness: appSettings?.harness ?? HarnessSettings())
@@ -325,12 +333,24 @@ private struct CompactionReceipt: Decodable {
 
     func send(resolveMentions: ((ChatMentionDraft) -> BrowserToolScope)? = nil, recallPastChats: Bool = false,
               calendar: CalendarAccess? = nil, integrations: DesktopIntegrations? = nil) {
-        let calendarScope = calendar?.scope()
-        guard canSend, let model = selectedModel, let connectionID = model.connectionID else { return }
-        if model.provider == .fritz, attachments.contains(where: { $0.image != nil }) {
-            error = "This Fritz model accepts text. Choose a model that supports images or remove the photos."
-            return
+        guard canSend, let model = selectedModel, validateAttachments(for: model) else { return }
+        if model.provider == .fritz {
+            localChat.confirmStart(model.modelID, name: model.displayName) { [weak self] in
+                guard self?.selectedModel?.id == model.id else { return }
+                self?.sendTurn(resolveMentions: resolveMentions, recallPastChats: recallPastChats,
+                               calendar: calendar, integrations: integrations)
+            }
+        } else {
+            sendTurn(resolveMentions: resolveMentions, recallPastChats: recallPastChats,
+                     calendar: calendar, integrations: integrations)
         }
+    }
+
+    private func sendTurn(resolveMentions: ((ChatMentionDraft) -> BrowserToolScope)?, recallPastChats: Bool,
+                          calendar: CalendarAccess?, integrations: DesktopIntegrations?) {
+        let calendarScope = calendar?.scope()
+        guard canSend, let model = selectedModel, let connectionID = model.connectionID,
+              validateAttachments(for: model) else { return }
         error = nil
         responseTokens = nil
         activity = .status("Starting…")
@@ -543,6 +563,14 @@ private struct CompactionReceipt: Decodable {
             schedulePreferences()
             onIdle?()
         }
+    }
+
+    private func validateAttachments(for model: ChatModelOption) -> Bool {
+        if model.provider == .fritz, attachments.contains(where: { $0.image != nil }) {
+            error = "This Fritz model accepts text. Choose a model that supports images or remove the photos."
+            return false
+        }
+        return true
     }
 
     private func searchPastChats(_ event: AgentEvent, allowed: Bool) async -> [String: Any] {

@@ -382,7 +382,7 @@ struct ChatView: View {
     }
 
     private func chooseModel(_ model: ChatModelOption) {
-        guard !store.isResponding, selectionTask == nil else { return }
+        guard model.id != store.selectedModel?.id, !store.isResponding, selectionTask == nil else { return }
         guard model.provider == .fritz else {
             if model.connectionID != nil { store.select(model); providers.record(model) }
             else { setupModel = model }

@@ -145,6 +145,7 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
     @State private var activeDiscoveryID = UUID()
     @State private var nativeModel: ConfigurationNativeModel<Store>
     @State private var saveTask: Task<Void, Never>?
+    @State private var pendingSave: ProviderConnection?
 
     public init(store: Store, localModels: Runtime, existing: ProviderConnection?, initialPreset: AIProviderPreset? = nil, initialModel: ChatModelOption? = nil,
                 remoteOnly: Bool = false, providerOptions: [AIProviderPreset]? = nil,
@@ -247,6 +248,16 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
         }
         .onDisappear { saveTask?.cancel() }
         .task(id: discoveryKey) { await discover() }
+        .alert("Stop Running Model?", isPresented: Binding(
+            get: { pendingSave != nil },
+            set: { if !$0 { pendingSave = nil } }
+        ), presenting: pendingSave) { saved in
+            Button("Stop and Save") { persist(saved) }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            let name = nativeModel.catalog.first { $0.id == existing?.modelID }?.name ?? existing?.modelID ?? "the current model"
+            Text("Saving this change will stop \(name) and cancel any active requests.")
+        }
     }
 
     private var editorForm: some View {
@@ -643,6 +654,17 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
     private func save() {
         guard canSave else { return }
         let saved = connection
+        if let existing, existing.provider == .fritz,
+           saved.provider != .fritz || saved.modelID != existing.modelID,
+           let status = localModels.sessions[existing.modelID]?.status,
+           status == .running || status == .starting {
+            pendingSave = saved
+        } else {
+            persist(saved)
+        }
+    }
+
+    private func persist(_ saved: ProviderConnection) {
         let quantize = saved.provider == .fritz ? kvCacheDraft[saved.modelID] : nil
         isSaving = true; error = nil
         saveTask = Task {

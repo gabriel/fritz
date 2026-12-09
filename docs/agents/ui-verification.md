@@ -56,7 +56,10 @@ the following surfaces, include these behaviors:
   verify the next turn reuses the loaded model. Select another model and verify
   the allocation remains. Start that model and check that the old allocation
   is released before the new one loads. Check
-  handoffs between chat and the Local API in both directions.
+  reuse between chat and the Local API in both directions. The worker and
+  weight estimate should stay the same when using the same model. Try Start
+  and Send with a different model. Check that Cancel keeps the existing
+  worker and draft, and that confirming releases the previous worker.
 - **Browser:** Run the same flow in the staged default and
   `BROWSER_ENGINE=chromium` apps. Open Browser with Command-2, visit an HTTP or
   HTTPS test page, follow a link, and exercise back, forward, reload, and stop.
