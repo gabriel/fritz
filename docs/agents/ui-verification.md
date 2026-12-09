@@ -44,7 +44,10 @@ the following surfaces, include these behaviors:
   clears when the model stops.
   Click each model's status to open its Model Status sheet. Check live startup
   progress as a whole percentage, Local API details, and the installed
-  file action. Stop a model from the sheet and start it again while the sheet stays
+  file action. In Edit Models, start the Local API and check that its status row
+  shows a linear bar, the weight-loading percentage when available, and
+  “Preparing context…” before Running. Check that stopping or failing clears
+  the progress bar. Stop a model from the sheet and start it again while the sheet stays
   open. Verify Stop cancels chats using that model,
   including in another thread. Check Escape and Command-Q with the sheet open.
   In the composer, check that an installed, stopped local model has a play
@@ -315,8 +318,9 @@ comparison run. Never use recording in CI or relax precision to accept a change.
 Most references use macOS 27.2.1 (26B131), Xcode 26.6 (17F113), and
 Swift 6.3.3 on Apple Silicon. The Models editor and remote model Advanced
 disclosure references use Xcode 27.2 (27B52) and Swift 6.4.2 on the same
-macOS build. CI prefers this toolchain for snapshot comparisons. The initial
-set used macOS 26.6.2 (25G83).
+macOS build. CI requires the exact Xcode version and build recorded in
+`mise.toml`. Use that toolchain to compare or record references.
+The initial set used macOS 26.6.2 (25G83).
 The macOS 27 refresh was reviewed against the unchanged application at 9c076a1:
 image dimensions and fixture content stayed unchanged; native control tint,
 disabled appearance, and glyph rendering changed. Native rendering depends on

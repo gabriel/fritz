@@ -19,6 +19,9 @@ format = "tar.gz"
 strip_components = 1
 
 [env]
+# Keep CI on the Xcode build used by the Models editor snapshot references.
+FRITZ_CI_XCODE_VERSION = "27.2"
+FRITZ_CI_XCODE_BUILD = "27B52"
 FRITZ_LLAMA_SOURCE = { value = "{{ tools['llama-cpp'].path }}", tools = true }
 
 [vars]

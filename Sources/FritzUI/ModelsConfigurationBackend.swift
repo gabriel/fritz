@@ -46,6 +46,18 @@ public struct ModelsRuntimeSession {
     public var address: String?
     public var error: String?
     public var loadProgress: Double?
+
+    var displayTitle: String {
+        status == .starting ? Self.startupTitle(loadProgress: loadProgress) : status.title
+    }
+
+    public static func startupTitle(loadProgress: Double?) -> String {
+        guard let loadProgress else { return "Starting…" }
+        if loadProgress >= 1 { return "Preparing context…" }
+        let percent = loadProgress.formatted(.percent.precision(.fractionLength(0)).rounded(rule: .down))
+        return "Loading weights \(percent)"
+    }
+
     public init(status: Status = .stopped, processID: Int32? = nil,
                 address: String? = nil, error: String? = nil, loadProgress: Double? = nil) {
         self.status = status; self.processID = processID
