@@ -75,6 +75,9 @@ targets:
       properties:
         CFBundleName: Fritz
         CFBundleDisplayName: Fritz
+        CFBundleURLTypes:
+          - CFBundleURLName: dev.fritz.linear
+            CFBundleURLSchemes: [fritz]
         CFBundleIconFile: FritzRaven.icns
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"

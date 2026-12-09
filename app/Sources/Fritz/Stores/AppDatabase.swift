@@ -30,6 +30,10 @@ import FritzUI
         try storage.get().execute("INSERT INTO settings VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET payload = excluded.payload", [.text(key), try encode(value)])
     }
 
+    func deleteSetting(_ key: String) throws {
+        try storage.get().execute("DELETE FROM settings WHERE key = ?", [.text(key)])
+    }
+
     func recordCalendarSources(_ events: [CalendarEventSource]) throws -> [(UUID, CalendarEventSource)] {
         let database = try storage.get()
         return try database.transaction {

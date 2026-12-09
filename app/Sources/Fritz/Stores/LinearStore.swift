@@ -1,0 +1,215 @@
+import AppKit
+import AuthenticationServices
+import Fritz
+import Network
+import Observation
+
+struct LinearIdentity: Codable, Equatable {
+    let organization: String
+    let viewer: String
+    let name: String
+    var parameters: [String: String] { ["organization": organization, "viewer": viewer, "name": name] }
+}
+
+struct LinearPage<Element: Decodable>: Decodable {
+    struct Info: Decodable { let hasNextPage: Bool; let endCursor: String? }
+    let pageInfo: Info
+    let nodes: [Element]
+}
+struct LinearPageResponse<T: Decodable>: Decodable { let page: LinearPage<T> }
+struct LinearParentPage<T: Decodable>: Decodable { let parent: LinearPageResponse<T> }
+struct LinearItemResponse<T: Decodable>: Decodable { let item: T }
+struct LinearRecord: Codable, Hashable, Identifiable {
+    let id: String
+    let name: String
+    let identifier: String?
+    let key: String?
+    let url: URL?
+    var title: String { identifier.map { "\($0) · \(name)" } ?? name }
+}
+struct LinearName: Codable, Hashable { let name: String }
+struct LinearComment: Codable, Hashable, Identifiable {
+    let id: String
+    let body: String
+    let url: URL?
+    let user: LinearName?
+    let createdAt: String
+}
+struct LinearNotification: Codable, Identifiable {
+    let id: UUID
+    let type: String
+    let actor: LinearName?
+    let createdAt: String
+    let updatedAt: String
+    let readAt: String?
+    let issue: LinearRecord?
+    let project: LinearRecord?
+    let comment: LinearComment?
+    var title: String { issue?.title ?? project?.name ?? type }
+    var destination: LinearRoute? {
+        if let issue { return .issue(issue.id, comment) }
+        if let project { return .project(project.id) }
+        return nil
+    }
+}
+
+enum LinearRoute: Hashable {
+    case issue(String, LinearComment?), project(String), team(String)
+}
+
+private struct LinearSnapshot: Codable {
+    var identity: LinearIdentity
+    var rows: [LinearNotification] = []
+    var syncedAt: Date?
+    var read: Set<UUID> = []
+    var snoozed: [UUID: Date] = [:]
+}
+
+@MainActor @Observable final class LinearStore: NSObject, ASWebAuthenticationPresentationContextProviding {
+    private let agent: AgentClient
+    private let database: AppDatabase
+    private var snapshot: LinearSnapshot?
+    private(set) var ready = false
+    private(set) var authorizing = false
+    private(set) var refreshing = false
+    private var generation = UUID()
+    private var session: ASWebAuthenticationSession?
+    private var refreshTask: Task<Void, Never>?
+    var error: String?
+    var connection: LinearIdentity? { snapshot?.identity }
+    var rows: [LinearNotification] { snapshot?.rows ?? [] }
+    var syncedAt: Date? { snapshot?.syncedAt }
+    var unreadCount: Int { rows.filter { !isRead($0) && !isSnoozed($0) }.count }
+
+    init(agent: AgentClient, database: AppDatabase) {
+        self.agent = agent
+        self.database = database
+    }
+    private struct Status: Decodable { let connection: LinearIdentity? }
+    private struct Begin: Decodable { let url: URL }
+    private struct Empty: Decodable {}
+
+    func restore() async {
+        do {
+            let status: Status = try await agent.request("linear.status")
+            let saved = try database.setting("linearInbox", as: LinearSnapshot.self)
+            if saved?.identity == status.connection { snapshot = saved }
+            else { try replace(status.connection.map { LinearSnapshot(identity: $0) }) }
+            ready = true
+            error = nil
+        } catch { self.error = error.localizedDescription }
+    }
+
+    private func replace(_ value: LinearSnapshot?) throws {
+        if let value { try database.set(value, for: "linearInbox") }
+        else { try database.deleteSetting("linearInbox") }
+        snapshot = value
+    }
+
+    func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
+        NSApp.keyWindow ?? NSApp.mainWindow ?? ASPresentationAnchor()
+    }
+    func connect() async {
+        guard !authorizing else { return }
+        authorizing = true
+        defer { authorizing = false; session = nil }
+        do {
+            let start: Begin = try await agent.request("linear.begin", params: ["clientID": "fb21f47aebbf6016680d40f50aa73444"])
+            let callback: URL = try await withCheckedThrowingContinuation { continuation in
+                let flow = ASWebAuthenticationSession(url: start.url, callbackURLScheme: "fritz") { url, error in
+                    if let url { continuation.resume(returning: url) }
+                    else { continuation.resume(throwing: error ?? AgentFailure(message: "Linear sign-in ended.")) }
+                }
+                session = flow
+                flow.presentationContextProvider = self
+                if !flow.start() { continuation.resume(throwing: AgentFailure(message: "Could not open Linear sign-in.")) }
+            }
+            let parts = URLComponents(url: callback, resolvingAgainstBaseURL: false)
+            guard callback.scheme == "fritz", callback.host == "linear", callback.path == "/oauth/callback",
+                  let code = parts?.queryItems?.first(where: { $0.name == "code" })?.value,
+                  let state = parts?.queryItems?.first(where: { $0.name == "state" })?.value else {
+                throw AgentFailure(message: "Linear did not authorize this connection.")
+            }
+            let result: Status = try await agent.request("linear.finish", params: ["code": code, "state": state])
+            guard let identity = result.connection else { throw AgentFailure(message: "Missing Linear account.") }
+            resetTasks()
+            if connection != identity { try replace(LinearSnapshot(identity: identity)) }
+            ready = true
+            await refresh(manual: true)
+        } catch let failure as ASWebAuthenticationSessionError where failure.code == .canceledLogin {
+            error = nil
+        } catch { self.error = error.localizedDescription }
+    }
+
+    func disconnect() async {
+        resetTasks()
+        session?.cancel()
+        do {
+            let _: Empty = try await agent.request("linear.disconnect")
+            snapshot = nil
+            try replace(nil)
+            error = nil
+        } catch { self.error = error.localizedDescription }
+    }
+
+    private func resetTasks() {
+        generation = UUID()
+        refreshTask?.cancel()
+        refreshTask = nil
+        refreshing = false
+    }
+
+    func read<T: Decodable>(_ method: String, variables: [String: Any] = [:]) async throws -> T {
+        guard let connection else { throw AgentFailure(message: "Connect Linear in Settings.") }
+        let original = generation
+        let response: T = try await agent.request("linear." + method, params: [
+            "connection": connection.parameters, "variables": variables,
+        ])
+        guard original == generation else { throw CancellationError() }
+        try Task.checkCancellation()
+        return response
+    }
+
+    func refresh(manual: Bool = false) async {
+        guard let identity = connection else { return }
+        if let refreshTask { await refreshTask.value; return }
+        if !manual, let syncedAt, Date().timeIntervalSince(syncedAt) < 10 { return }
+        let original = generation
+        refreshing = true
+        let task = Task {
+            defer { if original == generation { refreshing = false; refreshTask = nil } }
+            do {
+                var cursor: String?
+                var cursors = Set<String>()
+                var fetched: [UUID: LinearNotification] = [:]
+                repeat {
+                    let response: LinearPageResponse<LinearNotification> = try await read("inbox", variables: cursor.map { ["after": $0] } ?? [:])
+                    for row in response.page.nodes { fetched[row.id] = row }
+                    guard response.page.pageInfo.hasNextPage else { break }
+                    guard let next = response.page.pageInfo.endCursor, cursors.insert(next).inserted else {
+                        throw AgentFailure(message: "Linear returned an incomplete Inbox page.")
+                    }
+                    cursor = next
+                } while true
+                guard original == generation, var updated = snapshot, updated.identity == identity else { return }
+                updated.rows = fetched.values.sorted { $0.updatedAt > $1.updatedAt }
+                updated.syncedAt = .now
+                updated.read.formIntersection(fetched.keys)
+                updated.snoozed = updated.snoozed.filter { fetched[$0.key] != nil && $0.value > .now }
+                try replace(updated)
+                error = nil
+            } catch { if original == generation { self.error = error.localizedDescription } }
+        }
+        refreshTask = task
+        await task.value
+    }
+
+    func isRead(_ row: LinearNotification) -> Bool { row.readAt != nil || snapshot?.read.contains(row.id) == true }
+    func isSnoozed(_ row: LinearNotification) -> Bool { (snapshot?.snoozed[row.id] ?? .distantPast) > .now }
+    func triage(_ row: LinearNotification, read: Bool = false, until: Date? = nil) {
+        guard var updated = snapshot else { return }
+        if read { updated.read.insert(row.id) }
+        updated.snoozed[row.id] = until
+        do { try replace(updated) } catch { self.error = error.localizedDescription }
+    }
+}

@@ -1,6 +1,7 @@
 import Fritz
 import FritzUI
 import SwiftUI
+import Network
 import UserNotifications
 
 struct InboxView: View {
@@ -14,6 +15,24 @@ struct InboxView: View {
     @State private var projects: [FritzProject] = []
     @State private var showsCapture = false
     @State private var projectError: String?
+    @State private var source: Source = .all
+    @State private var linearDetail: LinearNotification?
+    @Environment(\.scenePhase) private var phase
+
+    private enum Source: String, CaseIterable { case all = "All Sources", fritz = "Fritz", linear = "Linear" }
+
+    private var linearRows: [LinearNotification] {
+        guard source != .fritz else { return [] }
+        if case .project = filter { return [] }
+        return state.linear.rows.filter { row in
+            let snoozed = state.linear.isSnoozed(row)
+            switch tab {
+            case .open: return !snoozed && !state.linear.isRead(row)
+            case .history: return !snoozed && state.linear.isRead(row)
+            case .snoozed: return snoozed
+            }
+        }
+    }
 
     private enum InboxTab: CaseIterable {
         case open, snoozed, history
@@ -32,7 +51,8 @@ struct InboxView: View {
     }
 
     private var rows: [InboxRequest] {
-        workspace.inbox.requests.filter { request in
+        guard source != .linear || state.linear.connection == nil else { return [] }
+        return workspace.inbox.requests.filter { request in
             let project = availableProject(request)
             let includesStatus = switch tab {
             case .open: request.needsAttention || request.status == .acting || request.status == .monitoring
@@ -54,6 +74,11 @@ struct InboxView: View {
                 Text("Inbox").font(.headline).accessibilityAddTraits(.isHeader)
                 Spacer()
                 statusSelector
+                if state.linear.connection != nil {
+                    Picker("Source", selection: $source) {
+                        ForEach(Source.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    }.labelsHidden().fixedSize()
+                }
                 projectSelector
                 Button("New Request", systemImage: "plus") { showsCapture = true }
                     .buttonStyle(FritzButtonStyle(.floatingPrimary))
@@ -62,32 +87,89 @@ struct InboxView: View {
             .modifier(FritzGlassControlGroup())
             .padding(14)
 
-            if let error = workspace.inbox.error ?? projectError {
+            if let error = workspace.inbox.error ?? projectError ?? state.linear.error {
                 Label(error, systemImage: "exclamationmark.triangle")
                     .foregroundStyle(.orange).textSelection(.enabled).padding(.horizontal, 14)
             }
 
-            List(rows, selection: $selection) { request in
-                requestRow(request)
-                    .tag(request.id)
+            List(selection: $selection) {
+                ForEach(linearRows) { row in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(row.title)
+                        Text(["Linear", row.actor?.name, row.type].compactMap { $0 }.joined(separator: " · "))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }.padding(.vertical, 4).tag(row.id)
+                }
+                ForEach(rows) { request in requestRow(request).tag(request.id) }
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .alternatingRowBackgrounds(.disabled)
             .overlay {
-                if rows.isEmpty {
+                if rows.isEmpty && linearRows.isEmpty {
                     Text(tab == .history ? "No resolved requests" : tab == .snoozed ? "No snoozed requests" : "No open requests")
                         .foregroundStyle(.secondary)
                         .allowsHitTesting(false)
                 }
             }
 
+            if let row = linearRows.first(where: { $0.id == selection }) {
+                Divider()
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(row.title).font(.headline)
+                    if let comment = row.comment { Text(comment.body).lineLimit(5).textSelection(.enabled) }
+                    Text(row.createdAt).font(.caption).foregroundStyle(.secondary)
+                    HStack {
+                        if row.destination != nil { Button("View Details") { linearDetail = row } }
+                        if let url = row.comment?.url ?? row.issue?.url ?? row.project?.url, url.scheme == "https" {
+                            Link("Open in Linear", destination: url)
+                        }
+                        if !state.linear.isRead(row) { Button("Mark as Read in Fritz") { state.linear.triage(row, read: true) } }
+                        if state.linear.isSnoozed(row) { Button("Unsnooze") { state.linear.triage(row) } }
+                        else { Button("Snooze for One Hour") { state.linear.triage(row, until: .now.addingTimeInterval(3600)) } }
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading).padding(14)
+            }
             if let request = rows.first(where: { $0.id == selection }) {
                 Divider()
                 detail(request)
                     .id(request.id)
                     .padding(14)
             }
+            if state.linear.connection != nil {
+                HStack {
+                    if let date = state.linear.syncedAt { Text("Linear updated \(date, style: .relative) ago").font(.caption).foregroundStyle(.secondary) }
+                    Spacer()
+                    Button("Refresh Linear", systemImage: "arrow.clockwise") { Task { await state.linear.refresh(manual: true) } }
+                        .disabled(state.linear.refreshing)
+                }.padding(.horizontal, 14).padding(.vertical, 6)
+            }
+        }
+        .sheet(item: $linearDetail) { row in
+            if let route = row.destination, state.linear.connection != nil {
+                LinearBrowserView(store: state.linear, initial: route).frame(minWidth: 540, minHeight: 420)
+            }
+        }
+        .task(id: state.linear.connection?.viewer) {
+            guard state.linear.connection != nil else { source = .all; linearDetail = nil; return }
+            await state.linear.refresh()
+            let monitor = NWPathMonitor()
+            let paths = AsyncStream<NWPath.Status> { continuation in
+                monitor.pathUpdateHandler = { continuation.yield($0.status) }
+                continuation.onTermination = { _ in monitor.cancel() }
+                monitor.start(queue: DispatchQueue(label: "dev.fritz.linear.reachability"))
+            }
+            var previous: NWPath.Status?
+            for await status in paths {
+                if let previous, previous != .satisfied, status == .satisfied { await state.linear.refresh() }
+                previous = status
+            }
+        }
+        .onChange(of: phase) { _, next in
+            if next == .active { Task { await state.linear.refresh() } }
+        }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)) { _ in
+            Task { await state.linear.refresh() }
         }
         .background(FritzWindowStyle.workspaceBackground)
         .task(id: workspace.inboxProjectRevision) {

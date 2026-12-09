@@ -30,6 +30,7 @@ import ToastUI
     }
 
     let inbox: InboxStore
+    private(set) var showsLinear = false
     private(set) var showsInbox = false
     private(set) var hasStandaloneChats = false
     private(set) var inboxProjectRevision = 0
@@ -140,7 +141,13 @@ import ToastUI
         await run { try await self.loadThreads(in: projectID, cursors: cursors) }
     }
 
+    func showLinear() {
+        showInbox()
+        showsLinear = true
+    }
+
     func showInbox() {
+        showsLinear = false
         requestedSidebarThreadID = nil
         pendingSelection = nil
         showsInbox = true
@@ -236,13 +243,14 @@ import ToastUI
         defer {
             if requestedSidebarThreadID == id { requestedSidebarThreadID = nil }
         }
-        if id == selectedThreadID { showsInbox = false; return }
+        if id == selectedThreadID { showsInbox = false; showsLinear = false; return }
         await run {
             guard let selection = try await self.repository.lookup(id) else { return }
             try await self.flushSelectedPreferences()
             try await self.repository.select(id)
             await self.show(selection)
             self.showsInbox = false
+            self.showsLinear = false
         }
     }
 
@@ -297,6 +305,7 @@ import ToastUI
         await show(selection)
         await refreshAvailability()
         showsInbox = false
+        showsLinear = false
     }
 
     func renameProject(_ id: UUID, to input: String) async {
