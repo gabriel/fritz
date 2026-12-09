@@ -23,3 +23,13 @@ During native sign-in verification, the user replied:
 Follow-up to the PR monitor:
 
 > PR head updated to 81bc7bb with the token renewal correction. Please monitor the latest head.
+
+After the corrected native sign-in, the user replied:
+
+> it connected
+
+Follow-ups to the PR monitor:
+
+> Monitor latest callback fix ce5a2ac.
+
+> Monitor the final PR head including the observed REL-5 result.
