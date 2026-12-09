@@ -94,6 +94,9 @@ fn client() -> Result<Client> {
 }
 async fn token(params: &[(&str, &str)]) -> Result<Tokens> {
     let response = client()?.post(TOKEN_URL).form(params).send().await?;
+    if let Err(error) = response.error_for_status_ref() {
+        return Err(error).context("Linear authorization failed. Reconnect in Settings.");
+    }
     ensure!(
         response.status().is_success(),
         "Linear authorization failed ({}). Reconnect in Settings.",
@@ -274,6 +277,13 @@ pub async fn request(method: &str, params: &Value) -> Result<Value> {
         .await;
         let tokens = match tokens {
             Ok(tokens) => tokens,
+            Err(e)
+                if e.downcast_ref::<reqwest::Error>()
+                    .and_then(reqwest::Error::status)
+                    .is_some_and(|status| matches!(status.as_u16(), 400 | 401 | 403)) =>
+            {
+                return Ok(json!({"failure":"reconnect"}));
+            }
             Err(e)
                 if e.downcast_ref::<reqwest::Error>()
                     .is_some_and(|e| e.is_connect() || e.is_timeout()) =>
