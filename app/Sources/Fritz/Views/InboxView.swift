@@ -19,10 +19,10 @@ struct InboxView: View {
     @State private var linearDetail: LinearNotification?
     @Environment(\.scenePhase) private var phase
 
-    private enum Source: String, CaseIterable { case all = "All Sources", fritz = "Fritz", linear = "Linear" }
+    private enum Source: String, CaseIterable { case all = "All Sources", fritz = "Fritz", github = "GitHub", linear = "Linear" }
 
     private var linearRows: [LinearNotification] {
-        guard source != .fritz else { return [] }
+        guard source == .all || source == .linear else { return [] }
         if case .project = filter { return [] }
         return state.linear.rows.filter { row in
             let snoozed = state.linear.isSnoozed(row)
@@ -55,6 +55,8 @@ struct InboxView: View {
     private var rows: [InboxRequest] {
         guard source != .linear || state.linear.connection == nil else { return [] }
         return workspace.inbox.requests.filter { request in
+            if source == .github && request.github == nil { return false }
+            if source == .fritz && request.github != nil { return false }
             let project = availableProject(request)
             let includesStatus = switch tab {
             case .open: request.needsAttention || request.status == .acting || request.status == .monitoring

@@ -274,6 +274,14 @@ excerpts before sending. Choose folder permissions in the composer to allow
 edits or local verification commands. Use the pull request's **Checks** link
 to open the full CI logs. GitHub writes in the PR view require a user action.
 
+## Linear on Mac
+
+Open Settings → Integrations → Linear and choose **Connect Linear**. Sign in as the person whose Inbox you want to see. The bundled registration is private to the rel-me test workspace. Workspace administrators can register their own OAuth application with the redirect URI `fritz://linear/oauth/callback` and enter its public client ID in Linear settings. Fritz requests read access and keeps rotating credentials in its Keychain namespace.
+
+The Linear sidebar destination opens Issues, Projects, and Teams. Search and filter issues, follow project and team links, and open a record in Linear. The shared Inbox includes the signed-in user’s grouped notifications. Read and snooze actions in Fritz are local. The badge and last sync time reflect the last complete snapshot. Opening the Inbox, returning to it, or choosing **Refresh Linear** retrieves changes. The app makes no periodic Inbox requests while idle.
+
+Disconnect in Linear settings to remove the workspace’s cached data and credentials. Fritz attempts to revoke the authorization with Linear and reports if revocation could not be confirmed.
+
 ## Inbox on Mac
 
 To get an alert about a live page, open it in Fritz and choose **Inbox → New Request**.

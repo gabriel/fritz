@@ -4,26 +4,35 @@ import SwiftUI
 
 struct LinearSettingsView: View {
     let store: LinearStore
+    @AppStorage("linearOAuthClientID") private var clientID = LinearStore.testClientID
     var body: some View {
         SettingsForm {
             Section {
                 if let connection = store.connection {
                     LabeledContent("Workspace", value: connection.name)
+                    Button("Reconnect Linear…") { Task { await store.connect(clientID: clientID) } }
                     Button("Disconnect Linear") { Task { await store.disconnect() } }
                 } else {
-                    Button("Connect Linear…") { Task { await store.connect() } }
+                    Button("Connect Linear…") { Task { await store.connect(clientID: clientID) } }
                         .disabled(store.authorizing || !store.ready)
+                }
+                DisclosureGroup("OAuth Application") {
+                    TextField("Client ID", text: $clientID)
+                        .textFieldStyle(.roundedBorder)
                 }
             } footer: {
                 if let error = store.error { Text(error).foregroundStyle(.secondary) }
             }
         }
+        .disabled(store.authorizing || store.disconnecting)
         .task { if !store.ready { await store.restore() } }
     }
 }
 
 private enum LinearCollection: String, CaseIterable {
-    case issues = "Issues", projects = "Projects", teams = "Teams"
+    case issues = "Issues"
+    case projects = "Projects"
+    case teams = "Teams"
     var method: String { rawValue.lowercased() }
     func route(_ record: LinearRecord) -> LinearRoute {
         switch self {
@@ -46,8 +55,9 @@ struct LinearBrowserView: View {
     var body: some View {
         NavigationStack(path: $path) {
             Group {
-                if let initial { LinearDetailView(store: store, route: initial) }
-                else {
+                if let initial {
+                    LinearDetailView(store: store, route: initial)
+                } else {
                     VStack {
                         Picker("Browse", selection: $category) {
                             ForEach(LinearCollection.allCases, id: \.self) { Text($0.rawValue).tag($0) }
@@ -74,7 +84,11 @@ struct LinearBrowserView: View {
             .navigationDestination(for: LinearRoute.self) { route in
                 LinearDetailView(store: store, route: route)
             }
-        }.id(store.connection?.organization)
+        }
+        .safeAreaInset(edge: .bottom) {
+            if let date = store.offlineAsOf { Text("Offline · Cached \(date.formatted())").font(.caption).padding(6) }
+        }
+        .id(store.connection)
     }
 }
 
@@ -82,8 +96,10 @@ private struct LinearIssueFilters: Hashable {
     var team = "", project = "", status = "", assignee = ""
     var fields: [String: Any] {
         var filter: [String: Any] = [:]
-        for (relation, key, value) in [("team", "key", team), ("project", "name", project),
-                                      ("state", "name", status), ("assignee", "displayName", assignee)] where !value.isEmpty {
+        for (relation, key, value) in [
+            ("team", "key", team), ("project", "name", project),
+            ("state", "name", status), ("assignee", "displayName", assignee),
+        ] where !value.isEmpty {
             filter[relation] = [key: ["containsIgnoreCase": value]]
         }
         return filter
@@ -105,10 +121,15 @@ private struct LinearRecordsView: View {
     @State private var revision = UUID()
 
     private struct Request: Hashable {
-        var category: LinearCollection; var search: String; var filters: LinearIssueFilters
-        var parentID: String?; var relation: String?
+        var category: LinearCollection
+        var search: String
+        var filters: LinearIssueFilters
+        var parentID: String?
+        var relation: String?
     }
-    private var request: Request { Request(category: category, search: search, filters: filters, parentID: parentID, relation: relation) }
+    private var request: Request {
+        Request(category: category, search: search, filters: filters, parentID: parentID, relation: relation)
+    }
 
     var body: some View {
         List {
@@ -120,13 +141,26 @@ private struct LinearRecordsView: View {
             }
         }
         .overlay {
-            if loading && records.isEmpty { ProgressView() }
-            else if let error { ContentUnavailableView { Text("Couldn’t load \(category.rawValue.lowercased())") } description: { Text(error) } actions: { Button("Retry") { Task { await load(next: cursor != nil) } } } }
-            else if records.isEmpty { Text("No \(category.rawValue.lowercased())").foregroundStyle(.secondary) }
+            if loading && records.isEmpty {
+                ProgressView()
+            } else if let error {
+                ContentUnavailableView {
+                    Text("Couldn’t load \(category.rawValue.lowercased())")
+                } description: {
+                    Text(error)
+                } actions: {
+                    Button("Retry") { Task { await load(next: cursor != nil) } }
+                }
+            } else if records.isEmpty {
+                Text("No \(category.rawValue.lowercased())").foregroundStyle(.secondary)
+            }
         }
         .task(id: request) {
             revision = UUID()
-            records = []; cursor = nil; loading = false; error = nil
+            records = []
+            cursor = nil
+            loading = false
+            error = nil
             if !search.isEmpty || filters != LinearIssueFilters() {
                 do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
             }
@@ -208,7 +242,8 @@ private struct LinearDetailView: View {
         VStack(alignment: .leading, spacing: 10) {
             if let detail {
                 HStack {
-                    Text([detail.identifier ?? detail.key, detail.name].compactMap { $0 }.joined(separator: " · ")).font(.headline)
+                    Text([detail.identifier ?? detail.key, detail.name].compactMap { $0 }.joined(separator: " · "))
+                        .font(.headline)
                     Spacer()
                     if let url = detail.url, url.scheme == "https" { Link("Open in Linear", destination: url) }
                 }
@@ -222,11 +257,15 @@ private struct LinearDetailView: View {
                         if let value = detail.startDate { LabeledContent("Start", value: value) }
                         if let value = detail.targetDate { LabeledContent("Target", value: value) }
                         if let team = detail.team { NavigationLink(team.name, value: LinearRoute.team(team.id)) }
-                        if let project = detail.project { NavigationLink(project.name, value: LinearRoute.project(project.id)) }
+                        if let project = detail.project {
+                            NavigationLink(project.name, value: LinearRoute.project(project.id))
+                        }
                         if case .issue(_, let mention) = route {
                             if let mention { commentRow(mention) }
                             ForEach(comments.filter { $0.id != mention?.id }) { commentRow($0) }
-                            if cursor != nil { Button("More Comments") { Task { await loadComments() } }.disabled(commentsLoading) }
+                            if cursor != nil {
+                                Button("More Comments") { Task { await loadComments() } }.disabled(commentsLoading)
+                            }
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -236,12 +275,19 @@ private struct LinearDetailView: View {
                         Text("Issues").tag(LinearCollection.issues)
                         Text(children.rawValue).tag(children)
                     }.pickerStyle(.segmented)
-                    LinearRecordsView(store: store, category: collection, parentID: target.1,
-                                      relation: collection == .issues ? nil : (target.0 == "project" ? "projectTeams" : "teamProjects"),
-                                      parentIssueFilter: target.0)
+                    LinearRecordsView(
+                        store: store, category: collection, parentID: target.1,
+                        relation: collection == .issues
+                            ? nil : (target.0 == "project" ? "projectTeams" : "teamProjects"),
+                        parentIssueFilter: target.0)
                 }
-            } else if error == nil { ProgressView() }
-            if let error { Text(error).foregroundStyle(.secondary); Button("Retry") { Task { await load() } } }
+            } else if error == nil {
+                ProgressView()
+            }
+            if let error {
+                Text(error).foregroundStyle(.secondary)
+                Button("Retry") { Task { await load() } }
+            }
         }
         .padding()
         .task(id: route) { await load() }
@@ -254,7 +300,10 @@ private struct LinearDetailView: View {
         }.padding(.vertical, 4)
     }
     private func load() async {
-        detail = nil; error = nil; comments = []; cursor = nil
+        detail = nil
+        error = nil
+        comments = []
+        cursor = nil
         do {
             let result: LinearItemResponse<LinearDetail> = try await store.read(target.0, variables: ["id": target.1])
             detail = result.item

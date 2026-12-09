@@ -591,3 +591,19 @@ cleanup error returns the new setting with an actionable `warning`; it does not
 pretend the setting change rolled back. Setting changes exclude active downloads;
 relocation additionally takes file/directory use locks so affected loaded models
 must stop first. Cancellation and stdin closure release locks normally.
+
+## Linear on macOS
+
+The desktop app sends these private pipe requests to its bundled agent. They are unavailable to chat tools. Only the system browser and the agent participate in OAuth. Tokens stay in Keychain.
+
+| Method | Parameters | Result |
+| --- | --- | --- |
+| `linear.status` | None | Optional connection with organization UUID, viewer UUID and workspace name |
+| `linear.begin` | Public `clientID` | Authorization URL with read scope, state and an S256 challenge |
+| `linear.finish` | Callback `code` and `state` | Connection identity after exchange and viewer lookup |
+| `linear.disconnect` | None | `revoked` indicates whether remote revocation was confirmed |
+| `linear.inbox`, `linear.issues`, `linear.projects`, `linear.teams` | Expected `connection` and GraphQL `variables` | Paginated `data.page` |
+| `linear.issue`, `linear.project`, `linear.team` | Expected connection and variables containing the record ID | `data.item` |
+| `linear.comments`, `linear.projectTeams`, `linear.teamProjects` | Expected connection and variables containing the parent ID and optional cursor | Paginated `data.parent.page` |
+
+The agent selects a fixed query for each read and validates the expected connection against Keychain. Resource reads can report `offline`, `unavailable`, or `reconnect` in the failure field. Other errors use the normal protocol error envelope. The app uses cached pages after connectivity failures and clears affected previews when access is lost. Disconnect invalidates outstanding app reads. The client initiates Inbox reads on user interaction and lifecycle events, with no recurring synchronization timer.

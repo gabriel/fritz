@@ -4,7 +4,7 @@ Proposed first release for Fritz on Mac. A person connects one Linear workspace,
 
 ## 1. Prove the connection and Inbox contract
 
-Add Connect Linear under Settings → Integrations. Use user-delegated OAuth with the read scope, the system browser, authorization code with PKCE, and a verified state value. Prototype the registered native callback, token refresh, and revocation with a dedicated test workspace before building the views. Keep tokens in Fritz’s Keychain namespace. Identify a connection by Linear organization and viewer IDs so reconnecting as someone else cannot reuse their cache. [Linear OAuth](https://linear.app/developers/oauth-2-0-authentication)
+Add Connect Linear under Settings → Integrations. Use user-delegated OAuth with the read scope, the system browser, authorization code with PKCE, and a verified state value. The private Fritz OAuth application in the rel-me test workspace uses the registered callback `fritz://linear/oauth/callback`. Verify native authorization, token refresh, and revocation against that registration. Keep tokens in Fritz’s Keychain namespace. Identify a connection by Linear organization and viewer IDs so reconnecting as someone else cannot reuse their cache. [Linear OAuth](https://linear.app/developers/oauth-2-0-authentication)
 
 ### How Linear identifies a group
 

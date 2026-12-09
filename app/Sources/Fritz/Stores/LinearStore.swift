@@ -1,24 +1,27 @@
 import AppKit
 import AuthenticationServices
+import CryptoKit
 import Fritz
-import Network
 import Observation
 
-struct LinearIdentity: Codable, Equatable {
+struct LinearIdentity: Codable, Hashable {
     let organization: String
     let viewer: String
     let name: String
     var parameters: [String: String] { ["organization": organization, "viewer": viewer, "name": name] }
 }
 
-struct LinearPage<Element: Decodable>: Decodable {
-    struct Info: Decodable { let hasNextPage: Bool; let endCursor: String? }
+struct LinearPage<Element: Codable>: Codable {
+    struct Info: Codable {
+        let hasNextPage: Bool
+        let endCursor: String?
+    }
     let pageInfo: Info
     let nodes: [Element]
 }
-struct LinearPageResponse<T: Decodable>: Decodable { let page: LinearPage<T> }
-struct LinearParentPage<T: Decodable>: Decodable { let parent: LinearPageResponse<T> }
-struct LinearItemResponse<T: Decodable>: Decodable { let item: T }
+struct LinearPageResponse<T: Codable>: Codable { let page: LinearPage<T> }
+struct LinearParentPage<T: Codable>: Codable { let parent: LinearPageResponse<T> }
+struct LinearItemResponse<T: Codable>: Codable { let item: T }
 struct LinearRecord: Codable, Hashable, Identifiable {
     let id: String
     let name: String
@@ -54,11 +57,24 @@ struct LinearNotification: Codable, Identifiable {
 }
 
 enum LinearRoute: Hashable {
-    case issue(String, LinearComment?), project(String), team(String)
+    case issue(String, LinearComment?)
+    case project(String)
+    case team(String)
+}
+
+private struct LinearCachedPage: Codable {
+    let fetchedAt: Date
+    let data: Data
+}
+
+private struct LinearReadResult<T: Decodable>: Decodable {
+    let data: T?
+    let failure: String?
 }
 
 private struct LinearSnapshot: Codable {
     var identity: LinearIdentity
+    var browseCache: [String: LinearCachedPage]?
     var rows: [LinearNotification] = []
     var syncedAt: Date?
     var read: Set<UUID> = []
@@ -69,6 +85,8 @@ private struct LinearSnapshot: Codable {
     private let agent: AgentClient
     private let database: AppDatabase
     private var snapshot: LinearSnapshot?
+    private(set) var offlineAsOf: Date?
+    private(set) var disconnecting = false
     private(set) var ready = false
     private(set) var authorizing = false
     private(set) var refreshing = false
@@ -87,47 +105,63 @@ private struct LinearSnapshot: Codable {
     }
     private struct Status: Decodable { let connection: LinearIdentity? }
     private struct Begin: Decodable { let url: URL }
-    private struct Empty: Decodable {}
+    private struct DisconnectResult: Decodable { let revoked: Bool }
 
     func restore() async {
+        let original = generation
         do {
             let status: Status = try await agent.request("linear.status")
+            guard generation == original, !disconnecting else { return }
             let saved = try database.setting("linearInbox", as: LinearSnapshot.self)
-            if saved?.identity == status.connection { snapshot = saved }
-            else { try replace(status.connection.map { LinearSnapshot(identity: $0) }) }
+            if saved?.identity == status.connection {
+                snapshot = saved
+            } else {
+                try replace(status.connection.map { LinearSnapshot(identity: $0) })
+            }
             ready = true
             error = nil
         } catch { self.error = error.localizedDescription }
     }
 
     private func replace(_ value: LinearSnapshot?) throws {
-        if let value { try database.set(value, for: "linearInbox") }
-        else { try database.deleteSetting("linearInbox") }
+        if let value { try database.set(value, for: "linearInbox") } else { try database.deleteSetting("linearInbox") }
         snapshot = value
     }
 
     func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
         NSApp.keyWindow ?? NSApp.mainWindow ?? ASPresentationAnchor()
     }
-    func connect() async {
+    static let testClientID = "fb21f47aebbf6016680d40f50aa73444"
+
+    func connect(clientID: String) async {
         guard !authorizing else { return }
         authorizing = true
-        defer { authorizing = false; session = nil }
+        defer {
+            authorizing = false
+            session = nil
+        }
         do {
-            let start: Begin = try await agent.request("linear.begin", params: ["clientID": "fb21f47aebbf6016680d40f50aa73444"])
+            let start: Begin = try await agent.request(
+                "linear.begin", params: ["clientID": clientID.trimmingCharacters(in: .whitespacesAndNewlines)])
             let callback: URL = try await withCheckedThrowingContinuation { continuation in
                 let flow = ASWebAuthenticationSession(url: start.url, callbackURLScheme: "fritz") { url, error in
-                    if let url { continuation.resume(returning: url) }
-                    else { continuation.resume(throwing: error ?? AgentFailure(message: "Linear sign-in ended.")) }
+                    if let url {
+                        continuation.resume(returning: url)
+                    } else {
+                        continuation.resume(throwing: error ?? AgentFailure(message: "Linear sign-in ended."))
+                    }
                 }
                 session = flow
                 flow.presentationContextProvider = self
-                if !flow.start() { continuation.resume(throwing: AgentFailure(message: "Could not open Linear sign-in.")) }
+                if !flow.start() {
+                    continuation.resume(throwing: AgentFailure(message: "Could not open Linear sign-in."))
+                }
             }
             let parts = URLComponents(url: callback, resolvingAgainstBaseURL: false)
             guard callback.scheme == "fritz", callback.host == "linear", callback.path == "/oauth/callback",
-                  let code = parts?.queryItems?.first(where: { $0.name == "code" })?.value,
-                  let state = parts?.queryItems?.first(where: { $0.name == "state" })?.value else {
+                let code = parts?.queryItems?.first(where: { $0.name == "code" })?.value,
+                let state = parts?.queryItems?.first(where: { $0.name == "state" })?.value
+            else {
                 throw AgentFailure(message: "Linear did not authorize this connection.")
             }
             let result: Status = try await agent.request("linear.finish", params: ["code": code, "state": state])
@@ -142,48 +176,106 @@ private struct LinearSnapshot: Codable {
     }
 
     func disconnect() async {
+        guard !disconnecting else { return }
+        disconnecting = true
+        defer { disconnecting = false }
         resetTasks()
         session?.cancel()
         do {
-            let _: Empty = try await agent.request("linear.disconnect")
+            let result: DisconnectResult = try await agent.request("linear.disconnect")
             snapshot = nil
             try replace(nil)
-            error = nil
+            error =
+                result.revoked ? nil : "Disconnected locally. Check the authorization in Linear’s application settings."
         } catch { self.error = error.localizedDescription }
     }
 
     private func resetTasks() {
+        offlineAsOf = nil
         generation = UUID()
         refreshTask?.cancel()
         refreshTask = nil
         refreshing = false
     }
 
-    func read<T: Decodable>(_ method: String, variables: [String: Any] = [:]) async throws -> T {
-        guard let connection else { throw AgentFailure(message: "Connect Linear in Settings.") }
+    func read<T: Codable>(_ method: String, variables: [String: Any] = [:]) async throws -> T {
+        guard !disconnecting, let connection else { throw AgentFailure(message: "Connect Linear in Settings.") }
         let original = generation
-        let response: T = try await agent.request("linear." + method, params: [
-            "connection": connection.parameters, "variables": variables,
-        ])
-        guard original == generation else { throw CancellationError() }
+        let response: LinearReadResult<T> = try await agent.request(
+            "linear." + method,
+            params: [
+                "connection": connection.parameters, "variables": variables,
+            ])
+        guard original == generation, var current = snapshot else { throw CancellationError() }
         try Task.checkCancellation()
-        return response
+        let signature = try JSONSerialization.data(withJSONObject: [method, variables], options: [.sortedKeys])
+        let key = Data(SHA256.hash(data: signature)).base64EncodedString()
+        if response.failure == "reconnect" {
+            try replace(LinearSnapshot(identity: connection))
+            throw AgentFailure(message: "Linear authorization expired. Reconnect in Settings.")
+        }
+        if response.failure == "unavailable" {
+            current.browseCache = nil
+            if let id = variables["id"] as? String {
+                current.rows.removeAll { $0.issue?.id == id || $0.project?.id == id }
+            }
+            try replace(current)
+            throw AgentFailure(message: "This Linear resource is no longer accessible.")
+        }
+        if response.failure == "offline" {
+            if method != "inbox", let cached = current.browseCache?[key] {
+                offlineAsOf = cached.fetchedAt
+                return try JSONDecoder().decode(T.self, from: cached.data)
+            }
+            throw AgentFailure(message: "Couldn’t reach Linear. Check your connection and refresh.")
+        }
+        guard let data = response.data else { throw AgentFailure(message: "Linear returned an incomplete response.") }
+        offlineAsOf = nil
+        if method != "inbox" {
+            let encoded = try JSONEncoder().encode(data)
+            var cache = current.browseCache ?? [:]
+            cache[key] = nil
+            if encoded.count <= 256 * 1024 {
+                cache[key] = LinearCachedPage(fetchedAt: .now, data: encoded)
+            }
+            if cache.count > 32, let oldest = cache.min(by: { $0.value.fetchedAt < $1.value.fetchedAt }) {
+                cache[oldest.key] = nil
+            }
+            current.browseCache = cache
+            try replace(current)
+        }
+        return data
+    }
+
+    func wakeDueSnoozes() {
+        guard var current = snapshot, current.snoozed.values.contains(where: { $0 <= .now }) else { return }
+        current.snoozed = current.snoozed.filter { $0.value > .now }
+        do { try replace(current) } catch { self.error = error.localizedDescription }
     }
 
     func refresh(manual: Bool = false) async {
-        guard let identity = connection else { return }
-        if let refreshTask { await refreshTask.value; return }
+        guard !disconnecting, let identity = connection else { return }
+        if let refreshTask {
+            await refreshTask.value
+            return
+        }
         if !manual, let syncedAt, Date().timeIntervalSince(syncedAt) < 10 { return }
         let original = generation
         refreshing = true
         let task = Task {
-            defer { if original == generation { refreshing = false; refreshTask = nil } }
+            defer {
+                if original == generation {
+                    refreshing = false
+                    refreshTask = nil
+                }
+            }
             do {
                 var cursor: String?
                 var cursors = Set<String>()
                 var fetched: [UUID: LinearNotification] = [:]
                 repeat {
-                    let response: LinearPageResponse<LinearNotification> = try await read("inbox", variables: cursor.map { ["after": $0] } ?? [:])
+                    let response: LinearPageResponse<LinearNotification> = try await read(
+                        "inbox", variables: cursor.map { ["after": $0] } ?? [:])
                     for row in response.page.nodes { fetched[row.id] = row }
                     guard response.page.pageInfo.hasNextPage else { break }
                     guard let next = response.page.pageInfo.endCursor, cursors.insert(next).inserted else {

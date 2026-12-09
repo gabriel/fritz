@@ -10,13 +10,20 @@ use security_framework::passwords::{
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
+use std::sync::Mutex as SyncMutex;
 use std::time::{Duration, Instant};
+use std::{
+    fs::{File, OpenOptions},
+    os::unix::fs::OpenOptionsExt,
+    path::PathBuf,
+};
 use tokio::sync::Mutex;
 use uuid::Uuid;
 
 const CALLBACK: &str = "fritz://linear/oauth/callback";
 const ACCOUNT: &str = "oauth-v1";
 const TOKEN_URL: &str = "https://api.linear.app/oauth/token";
+static RATE_RESET: SyncMutex<i64> = SyncMutex::new(0);
 static LOCK: Mutex<()> = Mutex::const_new(());
 static PENDING: Mutex<Option<Consent>> = Mutex::const_new(None);
 
@@ -42,6 +49,23 @@ struct Connection {
 
 fn service() -> String {
     format!("{}.linear", fritz::config::keychain_service())
+}
+// Every Fritz agent sharing this Keychain service must serialize rotation and revocation,
+// even when the app's SQLite data directory is overridden.
+fn credential_lock() -> Result<File> {
+    let directory = PathBuf::from(std::env::var_os("HOME").context("Missing user home directory")?)
+        .join("Library/Caches/dev.fritz.linear");
+    std::fs::create_dir_all(&directory)?;
+    let file = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .mode(0o600)
+        .open(directory.join(service()))?;
+    fs2::FileExt::try_lock_exclusive(&file)
+        .context("Another Fritz process is using this Linear account. Try again.")?;
+    Ok(file)
 }
 fn load() -> Result<Option<Connection>> {
     match get_generic_password(&service(), ACCOUNT) {
@@ -78,6 +102,13 @@ async fn token(params: &[(&str, &str)]) -> Result<Tokens> {
     Ok(response.json().await?)
 }
 async fn graphql(access: &str, query: &str, variables: &Value) -> Result<Value> {
+    let now = chrono::Utc::now().timestamp();
+    let reset = *RATE_RESET.lock().expect("rate limit lock");
+    ensure!(
+        now >= reset,
+        "Linear rate limit reached. Retry after {}.",
+        chrono::DateTime::from_timestamp(reset, 0).unwrap_or_default()
+    );
     let response = client()?
         .post("https://api.linear.app/graphql")
         .bearer_auth(access)
@@ -89,20 +120,51 @@ async fn graphql(access: &str, query: &str, variables: &Value) -> Result<Value> 
         .headers()
         .get("x-ratelimit-requests-reset")
         .and_then(|h| h.to_str().ok())
-        .unwrap_or("")
-        .to_owned();
+        .and_then(|s| s.parse::<i64>().ok())
+        .map(|ms| ms / 1000 + 1);
+    let retry_after = response
+        .headers()
+        .get("retry-after")
+        .and_then(|h| h.to_str().ok())
+        .and_then(|s| s.parse::<i64>().ok())
+        .and_then(|delay| now.checked_add(delay));
+    let limited = || {
+        let until = retry_after
+            .or(reset)
+            .filter(|t| *t > now)
+            .unwrap_or(now + 60);
+        *RATE_RESET.lock().expect("rate limit lock") = until;
+        anyhow::anyhow!(
+            "Linear rate limit reached. Retry after {}.",
+            chrono::DateTime::from_timestamp(until, 0).unwrap_or_default()
+        )
+    };
+    if status.as_u16() == 429 {
+        return Err(limited());
+    }
     if status.as_u16() == 401 {
-        bail!("Linear authorization expired. Reconnect in Settings.")
+        bail!("Linear authorization expired. Reconnect in Settings.");
+    }
+    if status.as_u16() == 403 || status.as_u16() == 404 {
+        bail!("Linear resource unavailable.");
     }
     let body: Value = response.json().await?;
-    if status.as_u16() == 429
-        || body["errors"].as_array().is_some_and(|errors| {
-            errors
-                .iter()
-                .any(|e| e["extensions"]["code"] == "RATELIMITED")
-        })
-    {
-        bail!("Linear rate limit reached. Retry after the limit resets. {reset}");
+    if let Some(errors) = body["errors"].as_array() {
+        for error in errors {
+            match error["extensions"]["code"].as_str() {
+                Some("RATELIMITED") => return Err(limited()),
+                Some("FORBIDDEN" | "NOT_FOUND" | "ENTITY_NOT_FOUND") => {
+                    bail!("Linear resource unavailable.")
+                }
+                Some("AUTHENTICATION_ERROR") => {
+                    bail!("Linear authorization expired. Reconnect in Settings.")
+                }
+                _ => {}
+            }
+            if error["extensions"]["type"] == "entity not found" {
+                bail!("Linear resource unavailable.");
+            }
+        }
     }
     ensure!(
         status.is_success() && body.get("errors").is_none() && body["data"].is_object(),
@@ -114,6 +176,7 @@ async fn graphql(access: &str, query: &str, variables: &Value) -> Result<Value> 
 pub async fn request(method: &str, params: &Value) -> Result<Value> {
     // Serialize rotating tokens, account replacement and disconnect in this agent.
     let _guard = LOCK.lock().await;
+    let _credential_lock = credential_lock()?;
     match method {
         "linear.status" => return Ok(json!({"connection":load()?.map(|c|c.identity)})),
         "linear.begin" => {
@@ -175,12 +238,24 @@ pub async fn request(method: &str, params: &Value) -> Result<Value> {
         }
         "linear.disconnect" => {
             *PENDING.lock().await = None;
+            let mut revoked = true;
+            if let Some(connection) = load()? {
+                revoked = client()?
+                    .post("https://api.linear.app/oauth/revoke")
+                    .form(&[
+                        ("token", connection.tokens.refresh_token.as_str()),
+                        ("token_type_hint", "refresh_token"),
+                    ])
+                    .send()
+                    .await
+                    .is_ok_and(|response| response.status().is_success());
+            }
             match delete_generic_password(&service(), ACCOUNT) {
                 Ok(()) => {}
                 Err(e) if e.code() == -25300 => {}
                 Err(e) => return Err(e.into()),
             }
-            return Ok(json!({}));
+            return Ok(json!({"revoked":revoked}));
         }
         _ => {}
     }
@@ -196,15 +271,41 @@ pub async fn request(method: &str, params: &Value) -> Result<Value> {
             ("client_id", &connection.client_id),
             ("refresh_token", &connection.tokens.refresh_token),
         ])
-        .await?;
+        .await;
+        let tokens = match tokens {
+            Ok(tokens) => tokens,
+            Err(e)
+                if e.downcast_ref::<reqwest::Error>()
+                    .is_some_and(|e| e.is_connect() || e.is_timeout()) =>
+            {
+                return Ok(json!({"failure":"offline"}));
+            }
+            Err(e) => return Err(e),
+        };
         connection.expires_at = chrono::Utc::now().timestamp() + tokens.expires_in;
         connection.tokens = tokens;
         save(&connection)?;
     }
-    graphql(
+    let result = graphql(
         &connection.tokens.access_token,
         &query,
         &params["variables"],
     )
-    .await
+    .await;
+    match result {
+        Ok(data) => Ok(json!({"data":data})),
+        Err(e)
+            if e.downcast_ref::<reqwest::Error>()
+                .is_some_and(|e| e.is_connect() || e.is_timeout()) =>
+        {
+            Ok(json!({"failure":"offline"}))
+        }
+        Err(e) if e.to_string() == "Linear authorization expired. Reconnect in Settings." => {
+            Ok(json!({"failure":"reconnect"}))
+        }
+        Err(e) if e.to_string() == "Linear resource unavailable." => {
+            Ok(json!({"failure":"unavailable"}))
+        }
+        Err(e) => Err(e),
+    }
 }

@@ -410,6 +410,7 @@ private struct FritzWorkspaceView: View {
         .task { await state.workspace.restore() }
         .onReceive(Timer.publish(every: 2, on: .main, in: .common).autoconnect()) { _ in
             state.workspace.inbox.wakeDueRequests()
+            state.linear.wakeDueSnoozes()
             Task { await state.workspace.refreshAvailability() }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
