@@ -9,3 +9,11 @@ No delegated prompts.
 ## Follow-up
 
 > Verify how Linear identifies grouped Inbox notifications when new activity arrives, and update the plan with what you find. Don’t implement yet.
+
+## Live test requests
+
+> Run the before-and-after test in a Linear test workspace. Check which notification UUID the Inbox returns when a second event joins the same group, and update the plan with the result. Don’t implement yet.
+
+> open the auth and i will connect and then you check it
+
+> connected, run the Inbox test and update the plan with what you find

@@ -12,6 +12,7 @@ Linear groups notifications on its server. The signed-in user's `inboxNotificati
 
 On December 9, 2026, public GraphQL introspection showed no group or stack identifier on `Notification` or any of its 15 concrete types, including deprecated fields. An older SDK exposed an alpha `groupingKey` for notifications that Linear grouped together. The current public schema omits it. Fritz can identify a returned member across polls, but cannot establish that two different representatives belong to the same group from their IDs. [Current notification fields](https://github.com/linear/linear/blob/c63e12e087dbdb34deb75bda112d2afbea0e94fe/packages/sdk/src/schema.graphql#L23520-L23585) · [Historical SDK schema](https://github.com/linear/linear/blob/%40linear%2Fsdk%4024.0.0/packages/sdk/src/schema.graphql)
 
+**Live test status, December 9, 2026.** The Linear connector returned `UNAUTHORIZED` for both workspace identity and the recipient’s Inbox after reconnection. The test stopped before the first event. Neither a baseline nor a follow-up UUID was observed, so representative selection on new activity remains unverified.
 
 ## 2. Deliver Linear notifications into the existing Inbox
 
