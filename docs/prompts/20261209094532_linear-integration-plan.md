@@ -29,3 +29,5 @@ No delegated prompts.
 > Query `inboxNotifications` directly for REL-5 in the test workspace. Check which of the two UUIDs it returns for the grouped row and update the plan with the result. Don’t implement yet.
 
 > Ready. Check which UUID `inboxNotifications` returned for REL-5 and update the plan with the result.
+
+> update the plan to try to avoid polling
