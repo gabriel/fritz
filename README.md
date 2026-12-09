@@ -285,7 +285,9 @@ message or on their own. Remove a file with its × button before sending.
 Fritz uses selectable text from PDFs and recognizes text in scanned pages on
 your Mac. It also reads UTF-8 and UTF-16 text files, including source code.
 Photos are resized for models that accept image input. Built-in Fritz chat
-models accept text. Other files in the project can be attached as paths for
+models accept text. If you try to send photos to a text-only model, Fritz keeps
+the draft. Removing all photos or selecting a compatible model clears the
+warning. Other files in the project can be attached as paths for
 models that can use the project’s file and command tools.
 
 Fritz saves attachments with the draft and conversation. Sending with a remote

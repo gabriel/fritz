@@ -290,6 +290,45 @@ import FritzUpdates
         XCTAssertTrue(try XCTUnwrap(next.context.first).content.contains("Use the Tuesday schedule."))
     }
 
+    func testUnsupportedPhotoWarningClearsWhenTheDraftCanBeSent() async throws {
+        let root = try directory()
+        let repository = ProjectRepository(directory: root)
+        let selection = try await repository.createProject(name: "Photos", directory: root, defaultDirectory: root)
+        let thread = selection.thread.id
+        let photo = ChatInputImage(mediaType: "image/jpeg", base64: "AA==")
+        let first = ChatAttachment(name: "first.jpg", payload: .image(photo))
+        let second = ChatAttachment(name: "second.jpg", payload: .image(photo))
+        let notes = ChatAttachment(name: "notes.txt", payload: .text("Test notes"))
+        try await repository.save(preferences: ChatPreferences(draft: "Read the attachments",
+            attachments: [first, second, notes]), for: thread)
+
+        let agent = AgentClient(executableURL: URL(fileURLWithPath: "/bin/cat"), arguments: [])
+        agent.start()
+        defer { agent.stop() }
+        let chat = ChatStore(agent: agent, repository: repository, threadID: thread)
+        await chat.restore()
+        let local = ChatModelOption(connection: ProviderConnection(name: "Local", provider: .fritz,
+            modelID: "ollama-stablelm2-latest-85fc69561fdc"))
+        let vision = ChatModelOption(connection: ProviderConnection(name: "Vision", provider: .openAI, modelID: "gpt-4o"))
+
+        chat.select(local)
+        chat.send()
+        XCTAssertNotNil(chat.error)
+        XCTAssertFalse(chat.isResponding)
+        chat.removeAttachment(first.id)
+        XCTAssertNotNil(chat.error)
+        chat.select(vision)
+        XCTAssertNil(chat.error)
+
+        chat.select(local)
+        chat.send()
+        XCTAssertNotNil(chat.error)
+        chat.removeAttachment(second.id)
+        XCTAssertNil(chat.error)
+        XCTAssertEqual(chat.draft, "Read the attachments")
+        XCTAssertEqual(chat.attachments, [notes])
+    }
+
     func testArchiveRestoreAndDeletionPersistWithoutLosingOtherThreads() async throws {
         let root = try directory()
         let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
