@@ -353,12 +353,26 @@ private struct InboxCaptureSheet: View {
     @Binding var projectID: UUID?
     let didCapture: (UUID?) -> Void
     @State private var saveForLater = false
-    @State private var reference: ChatMentionItem?
+    @State private var reference: TabSelection?
     @State private var minutes = 5
     @State private var isSubmitting = false
     @State private var modelError: String?
 
     private var request: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private struct TabSelection: Hashable {
+        let id: ChatMentionItem.ID
+        let address: String
+
+        init(_ item: ChatMentionItem) {
+            id = item.id
+            address = item.detail
+        }
+    }
+
+    private var selectedTab: ChatMentionItem? {
+        state.browserTabs.mentionItems.first { TabSelection($0) == reference }
+    }
 
     private var needsModel: Bool { reference != nil || !saveForLater }
 
@@ -392,9 +406,12 @@ private struct InboxCaptureSheet: View {
                 }
             }
             Picker("Check a tab", selection: $reference) {
-                Text("None").tag(nil as ChatMentionItem?)
+                Text("None").tag(nil as TabSelection?)
+                if let reference, selectedTab == nil {
+                    Text("Tab unavailable").tag(Optional(reference))
+                }
                 ForEach(state.browserTabs.mentionItems) { item in
-                    Text("\(item.name) — \(item.detail)").tag(Optional(item))
+                    Text("\(item.name) — \(item.detail)").tag(Optional(TabSelection(item)))
                 }
             }
             modelPicker
@@ -425,7 +442,8 @@ private struct InboxCaptureSheet: View {
                 Button(reference != nil ? "Start Checking" : saveForLater ? "Save Request" : "Start Request", action: submit)
                     .buttonStyle(FritzButtonStyle(.floatingPrimary))
                     .keyboardShortcut(.defaultAction)
-                    .disabled(request.isEmpty || (needsModel && (state.inboxDefaultModel == nil || !state.agent.isRunning))
+                    .disabled(request.isEmpty || (reference != nil && selectedTab == nil)
+                        || (needsModel && (state.inboxDefaultModel == nil || !state.agent.isRunning))
                         || !state.workspace.canSave || state.workspace.isEditing)
             }
             .modifier(FritzGlassControlGroup())
@@ -439,7 +457,7 @@ private struct InboxCaptureSheet: View {
     private func submit() {
         guard !isSubmitting else { return }
         let model = state.inboxDefaultModel
-        if let reference {
+        if reference != nil {
             guard let model else { return }
             isSubmitting = true
             Task {
@@ -447,11 +465,11 @@ private struct InboxCaptureSheet: View {
                 // Finish the system permission sheet before the first check can match.
                 do { _ = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) }
                 catch { state.workspace.inbox.error = error.localizedDescription }
-                guard state.browserTabs.mentionItems.contains(reference), let url = URL(string: reference.detail) else {
+                guard let tab = selectedTab, let url = URL(string: tab.detail) else {
                     modelError = "The referenced tab changed. Choose the tab again."
                     return
                 }
-                let condition = InboxCondition(tab: .init(id: reference.id.value, title: reference.name, url: url),
+                let condition = InboxCondition(tab: .init(id: tab.id.value, title: tab.name, url: url),
                                                modelID: model.id, minutes: minutes)
                 state.browserTabs.saveSession()
                 guard state.browserTabs.sessionError == nil else {
