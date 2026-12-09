@@ -45,8 +45,12 @@ struct ChatMessageRow: View {
                                          allowsActions: !isActive && message.isComplete,
                                          saveToInbox: saveToInbox, addFollowUp: addFollowUp)
                 }
-                if !wasStopped && !message.isComplete && !isActive && message.elapsedTime == nil {
-                    ChatStatusMessage(content: "Response interrupted")
+                if !isActive && !message.isComplete && !wasStopped {
+                    if let failure = message.failureMessage {
+                        ChatErrorMessage(content: failure)
+                    } else if message.elapsedTime == nil {
+                        ChatStatusMessage(content: "Response interrupted")
+                    }
                 }
             }
             if message.hasMoreBody {

@@ -786,7 +786,7 @@ import FritzUpdates
         XCTAssertTrue(chat.canSend)
     }
 
-    func testUserStopRemainsDistinctFromProviderInterruptionAfterReload() async throws {
+    func testUserStopAndProviderFailureRemainDistinctAfterReload() async throws {
         let root = try directory()
         let repository = ProjectRepository(directory: root)
         let selection = try await repository.createProject(name: "Test", directory: root, defaultDirectory: root)
@@ -795,7 +795,19 @@ import FritzUpdates
         for line in sys.stdin:
             request = json.loads(line)
             if request["method"] == "chat":
-                print(json.dumps({"id": request["id"], "type": "error", "message": "Provider disconnected"}), flush=True)
+                if request["params"]["messages"][-1]["content"] == "Measure context":
+                    events = [
+                        {"type": "delta", "text": "Completed reply"},
+                        {"type": "context_usage", "usedContextTokens": 512, "contextTokens": 4096},
+                        {"type": "result", "result": {}},
+                    ]
+                else:
+                    events = [
+                        {"type": "delta", "text": "Saved partial reply"},
+                        {"type": "error", "message": "Provider disconnected"},
+                    ]
+                for event in events:
+                    print(json.dumps(dict(event, id=request["id"])), flush=True)
         """#
         let agent = AgentClient(executableURL: URL(fileURLWithPath: "/usr/bin/python3"),
                                 arguments: ["-u", "-c", script], environment: ["PATH": "/usr/bin:/bin"])
@@ -805,7 +817,14 @@ import FritzUpdates
         let chat = ChatStore(agent: agent, repository: repository, threadID: selection.thread.id,
                              projectPath: selection.project.directory)
         await chat.restore()
-        chat.select(ChatModelOption(connection: ProviderConnection(name: "Mock", provider: .openAICompatible, modelID: "fixture")))
+        let model = ChatModelOption(connection: ProviderConnection(name: "Mock", provider: .openAICompatible, modelID: "fixture"))
+        chat.select(model)
+        let measured = expectation(description: "Context was measured on a completed reply")
+        chat.onIdle = { measured.fulfill() }
+        chat.draft = "Measure context"
+        chat.send()
+        await fulfillment(of: [measured], timeout: 2)
+        XCTAssertEqual(chat.contextUsage?.used, 512)
 
         for stopsByUser in [true, false] {
             let completed = expectation(description: stopsByUser ? "User stop was saved" : "Provider interruption was saved")
@@ -815,14 +834,18 @@ import FritzUpdates
             chat.send()
             await fulfillment(of: [completed], timeout: 2)
             XCTAssertEqual(chat.messages.last?.wasStoppedByUser, stopsByUser)
-            XCTAssertEqual(chat.error, stopsByUser ? nil : "Provider disconnected")
         }
 
-        let restored = ProjectRepository(directory: root)
-        let messages = try await restored.transcript(selection.thread.id)
-        let responses = messages.filter { $0.role == "assistant" }
-        XCTAssertEqual(responses.map(\.wasStoppedByUser), [false, true])
-        XCTAssertTrue(responses.allSatisfy { !$0.isComplete && $0.elapsedTime != nil })
+        let restored = ChatStore(agent: agent, repository: ProjectRepository(directory: root),
+                                 threadID: selection.thread.id, projectPath: selection.project.directory)
+        await restored.restore()
+        restored.synchronizeModel(models: [model])
+        let responses = restored.messages.filter { $0.role == "assistant" && !$0.isComplete }
+        XCTAssertEqual(responses.map(\.wasStoppedByUser), [true, false])
+        XCTAssertEqual(responses.map(\.failureMessage), [nil, "Provider disconnected"])
+        XCTAssertEqual(responses.map(\.content), ["", "Saved partial reply"])
+        XCTAssertTrue(responses.allSatisfy { $0.elapsedTime != nil })
+        XCTAssertEqual(restored.contextUsage?.used, 512)
     }
 
     func testInterruptedTurnRetainsTextAndReceiptsAndDoesNotReplayUnknownOutcome() async throws {

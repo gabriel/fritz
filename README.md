@@ -64,6 +64,9 @@ a chat’s model selection. Starting a different local model replaces it.
 Stopping a response keeps the model loaded. Stopping the model itself during
 startup releases it and keeps your draft.
 
+If a response fails after the turn starts, Fritz saves the partial reply and
+shows the reason with it when you reopen the chat.
+
 ## Interactive chat responses on Mac
 
 OpenUI is off by default. Turn on **Enable OpenUI** under **Settings → OpenUI**
