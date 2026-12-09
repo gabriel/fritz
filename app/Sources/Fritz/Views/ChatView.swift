@@ -117,6 +117,18 @@ struct ChatView: View {
             }
             return .handled
         })
+        .alert("Low Memory for Local Model", isPresented: Binding(
+            get: { canCompose && store.localMemoryWarning != nil },
+            set: { if !$0 { store.localMemoryWarning = nil } }
+        ), presenting: store.localMemoryWarning) { warning in
+            if warning.canUse8BitKVCache {
+                Button("Use 8-bit KV Cache") { retryLocalModel(warning, use8BitKVCache: true) }
+            }
+            Button("Load Anyway") { retryLocalModel(warning, use8BitKVCache: false) }
+            Button("Cancel", role: .cancel) {}
+        } message: { warning in
+            Text(warning.message)
+        }
         .onExitCommand(perform: store.stopByUser)
         .defaultFocus($isFocused, true)
         .task {
@@ -157,6 +169,12 @@ struct ChatView: View {
             ChatStoredBody(entry: entry, repository: store.repository)
         }
         .onChange(of: store.isResponding) { _, responding in if !responding { synchronizeModel() } }
+    }
+
+    private func retryLocalModel(_ warning: ChatStore.LocalMemoryWarning, use8BitKVCache: Bool) {
+        guard canCompose, !isPreparingModel else { return }
+        store.retryLocalModel(warning, use8BitKVCache: use8BitKVCache, resolveMentions: browserTabs.chatScope,
+                              calendar: calendar, integrations: integrations)
     }
 
     private var composer: ChatComposer {

@@ -156,13 +156,11 @@ static bool fits_context(const char * path, const llama_model_params & model,
     ggml_backend_dev_memory(gpu, &available, &total);
     constexpr size_t gib = 1024ULL * 1024 * 1024;
     const size_t metal_headroom = automatic ? std::max(4 * gib, total / 4) : gib;
-    if (available <= metal_headroom) return false;
-    const size_t metal_budget = available - metal_headroom;
+    const size_t metal_budget = available - std::min(available, metal_headroom);
     size_t system_budget = 0;
     if (automatic) {
         const size_t system_available = available_system_memory();
-        if (system_available <= gib) return false;
-        system_budget = system_available - gib;
+        system_budget = system_available - std::min(system_available, gib);
     }
     const auto rows = common_fit_measure({path}, &model, &context, nullptr, nullptr, GGML_LOG_LEVEL_ERROR);
     size_t bytes = 0;
@@ -210,9 +208,11 @@ extern "C" char * fl_gguf_metadata(const char * path) {
     }
 }
 
+enum MemoryWarning { over_budget = 1, over_budget_with_8_bit_kv = 2 };
+
 extern "C" Model * fl_model_load(const char * path, int context, int minimum_context, bool automatic, bool chat, bool inkling_loop,
-                                 bool qwen4, bool quantize_kv_cache, Cancel cancel, void * data,
-                                 ReportLoadProgress report, void * output, char ** error) {
+                                 bool qwen4, bool quantize_kv_cache, bool allow_memory_overcommit, Cancel cancel, void * data,
+                                 ReportLoadProgress report, void * output, int * memory_warning, char ** error) {
     try {
         static std::once_flag initialized;
         std::call_once(initialized, [] {
@@ -265,7 +265,7 @@ extern "C" Model * fl_model_load(const char * path, int context, int minimum_con
             // Inkling's full-attention layers need more compute memory at long
             // windows. A smaller physical batch leaves room for the KV cache.
             if (inkling_loop) config.n_ubatch = 128;
-            auto fits = [&](uint32_t candidate) {
+            auto fits = [&](uint32_t candidate, bool required = true) {
                 config.n_ctx = candidate;
                 control.check();
                 try {
@@ -273,8 +273,11 @@ extern "C" Model * fl_model_load(const char * path, int context, int minimum_con
                 } catch (const std::runtime_error & error) {
                     control.check();
                     if (std::strcmp(error.what(), "failed to create llama_context from model") != 0) throw;
-                    if (quantize_kv_cache && candidate == minimum) {
-                        throw std::runtime_error("llama.cpp could not initialize the 8-bit KV cache. Turn off 8-bit Chat KV Cache in Local Models or choose a smaller Context Budget.");
+                    if (candidate == minimum && required) {
+                        if (quantize_kv_cache) {
+                            throw std::runtime_error("llama.cpp could not initialize the 8-bit KV cache. Turn off 8-bit Chat KV Cache in Local Models or choose a smaller Context Budget.");
+                        }
+                        if (automatic) throw;
                     }
                     return false;
                 }
@@ -282,9 +285,28 @@ extern "C" Model * fl_model_load(const char * path, int context, int minimum_con
             uint32_t fitting = config.n_ctx;
             uint32_t too_large = fitting;
             while (!fits(fitting)) {
-                require(fitting > minimum, automatic
-                        ? "The model and its minimum context do not fit the Automatic memory budget. Close other apps or models, choose a smaller model, or set a fixed Context Budget."
-                        : "The local context does not fit available Metal memory. Choose a smaller Context Budget, a smaller model, or close other models.");
+                if (fitting == minimum) {
+                    require(automatic, "The local context does not fit available Metal memory. Choose a smaller Context Budget, a smaller model, or close other models.");
+                    if (allow_memory_overcommit) {
+                        too_large = fitting;
+                        break;
+                    }
+                    // Measure the 8-bit context before offering it, including for imported GGUFs.
+                    *memory_warning = over_budget;
+                    if (!quantize_kv_cache) {
+                        auto quantized = config;
+                        quantized.type_k = quantized.type_v = GGML_TYPE_Q8_0;
+                        quantized.flash_attn_type = LLAMA_FLASH_ATTN_TYPE_ENABLED;
+                        try {
+                            fits_context(path, params, quantized, gpu, automatic, lazy_table_bytes);
+                            *memory_warning = over_budget_with_8_bit_kv;
+                        } catch (const std::runtime_error &) {
+                            // A failed probe leaves the original cache mode as the only choice.
+                        }
+                    }
+                    control.check();
+                    return nullptr;
+                }
                 too_large = fitting;
                 fitting = std::max(fitting / 2, minimum);
             }
@@ -299,7 +321,7 @@ extern "C" Model * fl_model_load(const char * path, int context, int minimum_con
             if (inkling_loop) {
                 const uint32_t smaller_ubatch = config.n_ubatch;
                 config.n_ubatch = default_ubatch;
-                if (!fits(fitting)) config.n_ubatch = smaller_ubatch;
+                if (!fits(fitting, false)) config.n_ubatch = smaller_ubatch;
             }
             config.n_ctx = fitting;
         }

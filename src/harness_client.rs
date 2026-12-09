@@ -361,8 +361,17 @@ async fn resolve_host_tool(
 pub fn terminal(result: Result<()>) -> Value {
     match result {
         Ok(()) => json!({"type":"result","result":{}}),
-        Err(error) => json!({"type":"error","message":error.to_string()}),
+        Err(error) => error_event(&error),
     }
+}
+
+#[doc(hidden)]
+pub fn error_event(error: &anyhow::Error) -> Value {
+    let mut event = json!({"type":"error","message":error.to_string()});
+    if let Some(warning) = error.downcast_ref::<crate::local::inference::LocalMemoryWarning>() {
+        event["canUse8BitKVCache"] = json!(warning.can_use_8_bit_kv_cache);
+    }
+    event
 }
 
 #[cfg(test)]

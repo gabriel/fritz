@@ -283,12 +283,14 @@ private struct CompactionReceipt: Decodable {
             select(saved, restoring: true)
         } else {
             selectedModel = nil
+            localMemoryWarning = nil
         }
     }
 
     func select(_ model: ChatModelOption, restoring: Bool = false) {
         guard model.category == .llm, !isResponding else { return }
         let initial = loadedPreferences.modelID == nil && !restoring
+        if selectedModel?.id != model.id { localMemoryWarning = nil }
         selectedModel = model
         loadedPreferences.connectionID = model.connectionID
         loadedPreferences.modelID = model.modelID
@@ -299,24 +301,63 @@ private struct CompactionReceipt: Decodable {
         schedulePreferences()
     }
 
-    func startLocalModel() {
+    struct LocalMemoryWarning {
+        let modelID: String
+        let message: String
+        let canUse8BitKVCache: Bool
+        let wasSending: Bool
+    }
+
+    var localMemoryWarning: LocalMemoryWarning?
+
+    func startLocalModel(allowMemoryOvercommit: Bool = false) {
         guard let model = selectedModel, model.provider == .fritz, let connectionID = model.connectionID,
               agent.isRunning, !isResponding else { return }
         error = nil
-        let run = loadLocalModel(model, connectionID: connectionID, harness: appSettings?.harness ?? HarnessSettings())
+        localMemoryWarning = nil
+        let run = loadLocalModel(model, connectionID: connectionID, harness: appSettings?.harness ?? HarnessSettings(),
+                                 allowMemoryOvercommit: allowMemoryOvercommit)
         Task { [weak self] in
             do {
                 try await run.waitUntilLoaded(UUID())
             } catch is CancellationError {
             } catch {
-                if self?.selectedModel?.id == model.id { self?.error = error.localizedDescription }
+                guard let self, !isResponding, localMemoryWarning?.wasSending != true else { return }
+                handleStartupFailure(error, model: model, wasSending: false)
             }
         }
     }
 
-    private func loadLocalModel(_ model: ChatModelOption, connectionID: UUID, harness: HarnessSettings) -> LocalChatRuntime.Run {
+    private func loadLocalModel(_ model: ChatModelOption, connectionID: UUID, harness: HarnessSettings,
+                                allowMemoryOvercommit: Bool) -> LocalChatRuntime.Run {
         localChat.start(model, connectionID: connectionID, harness: harness,
-                        quantized: appSettings?.quantizedKVCacheModelIDs.contains(model.modelID) == true)
+                        quantized: appSettings?.quantizedKVCacheModelIDs.contains(model.modelID) == true,
+                        allowMemoryOvercommit: allowMemoryOvercommit)
+    }
+
+    private func handleStartupFailure(_ error: any Error, model: ChatModelOption, wasSending: Bool) {
+        guard selectedModel?.id == model.id else { return }
+        if let failure = error as? AgentFailure, let canUse8BitKVCache = failure.canUse8BitKVCache {
+            localMemoryWarning = LocalMemoryWarning(modelID: model.id, message: failure.message,
+                                                   canUse8BitKVCache: canUse8BitKVCache, wasSending: wasSending)
+        } else {
+            self.error = error.localizedDescription
+        }
+    }
+
+    func retryLocalModel(_ warning: LocalMemoryWarning, use8BitKVCache: Bool,
+                         resolveMentions: @escaping (ChatMentionDraft) -> BrowserToolScope,
+                         calendar: CalendarAccess, integrations: DesktopIntegrations) {
+        guard let model = selectedModel, model.id == warning.modelID, !isResponding, agent.isRunning else { return }
+        if use8BitKVCache {
+            appSettings?.quantizedKVCacheModelIDs.insert(model.modelID)
+        }
+        if warning.wasSending {
+            send(resolveMentions: resolveMentions, calendar: calendar, integrations: integrations,
+                 allowMemoryOvercommit: !use8BitKVCache)
+        } else {
+            startLocalModel(allowMemoryOvercommit: !use8BitKVCache)
+        }
     }
 
     func stopLocalModel() {
@@ -326,7 +367,8 @@ private struct CompactionReceipt: Decodable {
     }
 
     func send(resolveMentions: ((ChatMentionDraft) -> BrowserToolScope)? = nil, recallPastChats: Bool = false,
-              calendar: CalendarAccess? = nil, integrations: DesktopIntegrations? = nil) {
+              calendar: CalendarAccess? = nil, integrations: DesktopIntegrations? = nil,
+              allowMemoryOvercommit: Bool = false) {
         let calendarScope = calendar?.scope()
         guard canSend, let model = selectedModel, let connectionID = model.connectionID else { return }
         if model.provider == .fritz, attachments.contains(where: { $0.image != nil }) {
@@ -334,6 +376,7 @@ private struct CompactionReceipt: Decodable {
             return
         }
         error = nil
+        localMemoryWarning = nil
         responseTokens = nil
         activity = .status("Starting…")
         responseUsage = ChatUsage()
@@ -356,7 +399,9 @@ private struct CompactionReceipt: Decodable {
         isResponding = true
         isStartingTurn = true
         preferenceTask?.cancel()
-        let run = model.provider == .fritz ? loadLocalModel(model, connectionID: connectionID, harness: harness) : nil
+        let run = model.provider == .fritz
+            ? loadLocalModel(model, connectionID: connectionID, harness: harness, allowMemoryOvercommit: allowMemoryOvercommit)
+            : nil
         responseModel = run
         if run?.status.phase == .starting { activity = .status("Loading model…") }
         responseTask = Task {
@@ -509,7 +554,7 @@ private struct CompactionReceipt: Decodable {
             } catch is CancellationError where model.provider == .fritz && !persisted {
             } catch {
                 if !persisted {
-                    self.error = error.localizedDescription
+                    handleStartupFailure(error, model: model, wasSending: true)
                 } else if !stopRequested {
                     turnFailure = error.localizedDescription
                     agent.cancel(turn.uuidString)

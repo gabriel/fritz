@@ -25,10 +25,12 @@ unsafe extern "C" {
         inkling_loop: bool,
         qwen4: bool,
         quantize_kv_cache: bool,
+        allow_memory_overcommit: bool,
         cancel: extern "C" fn(*mut c_void) -> bool,
         data: *mut c_void,
         report: extern "C" fn(f32, *mut c_void),
         output: *mut c_void,
+        memory_warning: *mut i32,
         error: *mut *mut c_char,
     ) -> *mut c_void;
     fn fl_model_free(model: *mut c_void);
@@ -168,9 +170,20 @@ impl Model {
         context: usize,
         chat_architecture: Option<&str>,
     ) -> Result<Arc<Self>> {
-        Self::load_with_context_fit(path, context, 0, false, chat_architecture, false, |_| {}).await
+        Self::load_with_context_fit(
+            path,
+            context,
+            0,
+            false,
+            chat_architecture,
+            false,
+            false,
+            |_| {},
+        )
+        .await
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub(crate) async fn load_with_context_fit(
         path: &Path,
         context: usize,
@@ -178,6 +191,7 @@ impl Model {
         automatic_context: bool,
         chat_architecture: Option<&str>,
         quantize_kv_cache: bool,
+        allow_memory_overcommit: bool,
         mut progress: impl FnMut(f32),
     ) -> Result<Arc<Self>> {
         let storage_use = crate::model_storage::use_file(path)?;
@@ -196,6 +210,7 @@ impl Model {
         let (output, mut updates) = mpsc::unbounded_channel::<f32>();
         let load = worker(move |flag| {
             let mut error = std::ptr::null_mut();
+            let mut memory_warning = 0;
             let value = unsafe {
                 fl_model_load(
                     path.as_ptr(),
@@ -206,16 +221,24 @@ impl Model {
                     inkling_loop,
                     qwen4,
                     quantize_kv_cache,
+                    allow_memory_overcommit,
                     cancelled,
                     flag_pointer(flag),
                     report_load_progress,
                     (&output as *const mpsc::UnboundedSender<f32>)
                         .cast_mut()
                         .cast(),
+                    &mut memory_warning,
                     &mut error,
                 )
             };
             let Some(value) = NonNull::new(value) else {
+                if memory_warning != 0 && error.is_null() {
+                    return Err(super::inference::LocalMemoryWarning {
+                        can_use_8_bit_kv_cache: memory_warning == 2,
+                    }
+                    .into());
+                }
                 bail!(
                     "{}",
                     text(error).unwrap_or_else(|_| "Local model loading failed".into())
