@@ -30,11 +30,10 @@ struct ProjectsSidebar: View {
                 .accessibilityValue(Text("\(workspace.inbox.attentionCount) requests need attention"))
                 .tag(Self.inboxTag)
             if workspace.hasStandaloneChats {
-                DisclosureGroup(isExpanded: Binding(
-                    get: { workspace.expandedProjectID == ProjectRepository.standaloneID },
-                    set: { expanded in Task { await workspace.expand(ProjectRepository.standaloneID, expanded: expanded) } }
-                )) {
-                    ForEach(workspace.expandedProjectID == ProjectRepository.standaloneID ? workspace.sidebarThreads : []) { thread in
+                let id = ProjectRepository.standaloneID
+                let page = workspace.sidebarThreadPage(in: id)
+                DisclosureGroup(isExpanded: expansion(for: id)) {
+                    ForEach(page.rows) { thread in
                         threadRow(thread)
                             .contextMenu {
                                 Button("Rename Thread", systemImage: "pencil") {
@@ -46,10 +45,7 @@ struct ProjectsSidebar: View {
                                 Button("Delete Thread…", systemImage: "trash", role: .destructive) { deleting = thread }
                             }
                     }
-                    if workspace.expandedProjectID == ProjectRepository.standaloneID {
-                        pageControls(label: "Chats", previous: workspace.threadCursors.count > 1,
-                                     next: workspace.hasMoreThreads, page: workspace.pageThreads)
-                    }
+                    threadPageControls(page, projectID: id, label: "Chats")
                 } label: {
                     Label("Chats", systemImage: "bubble.left.and.bubble.right")
                 }
@@ -58,11 +54,9 @@ struct ProjectsSidebar: View {
                 Section("Projects") {
                     ForEach(workspace.sidebarProjects) { project in
                         let isAvailable = workspace.isAvailable(project)
-                        DisclosureGroup(isExpanded: Binding(
-                            get: { workspace.expandedProjectID == project.id },
-                            set: { expanded in Task { await workspace.expand(project.id, expanded: expanded) } }
-                        )) {
-                            ForEach(workspace.expandedProjectID == project.id ? workspace.sidebarThreads : []) { thread in
+                        let page = workspace.sidebarThreadPage(in: project.id)
+                        DisclosureGroup(isExpanded: expansion(for: project.id)) {
+                            ForEach(page.rows) { thread in
                                 threadRow(thread)
                                 .contextMenu {
                                     Button("Rename Thread", systemImage: "pencil") {
@@ -78,10 +72,7 @@ struct ProjectsSidebar: View {
                                     Button("Delete Thread…", systemImage: "trash", role: .destructive) { deleting = thread }
                                 }
                             }
-                            if workspace.expandedProjectID == project.id {
-                                pageControls(label: "Threads", previous: workspace.threadCursors.count > 1,
-                                             next: workspace.hasMoreThreads, page: workspace.pageThreads)
-                            }
+                            threadPageControls(page, projectID: project.id, label: "Threads")
                         } label: {
                             Label(project.name, systemImage: "folder")
                                 .lineLimit(1).help(project.directory ?? project.name)
@@ -149,6 +140,17 @@ struct ProjectsSidebar: View {
                     else { await workspace.renameThread(item.id, to: name) }
                 }
             }
+        }
+    }
+
+    private func expansion(for projectID: UUID) -> Binding<Bool> {
+        Binding(get: { workspace.isExpanded(projectID) },
+                set: { workspace.setExpanded($0, projectID: projectID) })
+    }
+
+    private func threadPageControls(_ page: WorkspaceStore.ThreadPage, projectID: UUID, label: String) -> some View {
+        pageControls(label: label, previous: page.cursors.count > 1, next: page.hasMore) {
+            await workspace.pageThreads(in: projectID, forward: $0)
         }
     }
 
