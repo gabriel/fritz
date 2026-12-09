@@ -13,6 +13,7 @@ struct InboxView: View {
     @State private var filter: ProjectFilter = .all
     @State private var projects: [FritzProject] = []
     @State private var showsCapture = false
+    @State private var captureProjectID: UUID?
     @State private var projectError: String?
     @State private var showsGitHub = false
     @State private var gitHubPullID: String?
@@ -63,7 +64,11 @@ struct InboxView: View {
                 }
                 .buttonStyle(FritzButtonStyle(.floating))
                 .accessibilityLabel("GitHub Pull Requests")
-                Button("New Request", systemImage: "plus") { showsCapture = true }
+                Button("New Request", systemImage: "plus") {
+                    if case .project(let id) = filter { captureProjectID = id }
+                    else { captureProjectID = nil }
+                    showsCapture = true
+                }
                     .buttonStyle(FritzButtonStyle(.floatingPrimary))
                     .disabled(!workspace.inbox.isAvailable)
             }
@@ -111,7 +116,11 @@ struct InboxView: View {
             GitHubPullRequestsView(state: state, projects: projects, selection: $gitHubPullID)
         }
         .sheet(isPresented: $showsCapture) {
-            InboxCaptureSheet(projects: projects, state: state, openModels: openModels)
+            InboxCaptureSheet(projects: projects, state: state, openModels: openModels, projectID: $captureProjectID) { projectID in
+                tab = .open
+                if filter != .all { filter = projectID.map(ProjectFilter.project) ?? .standalone }
+                selection = nil
+            }
         }
     }
 
@@ -341,7 +350,8 @@ private struct InboxCaptureSheet: View {
     @Environment(\.dismiss) private var dismiss
     @FocusState private var focused: Bool
     @State private var text = ""
-    @State private var projectID: UUID?
+    @Binding var projectID: UUID?
+    let didCapture: (UUID?) -> Void
     @State private var saveForLater = false
     @State private var reference: ChatMentionItem?
     @State private var minutes = 5
@@ -349,6 +359,8 @@ private struct InboxCaptureSheet: View {
     @State private var modelError: String?
 
     private var request: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private var needsModel: Bool { reference != nil || !saveForLater }
 
     private var modelPicker: some View {
         let installedIDs = state.providers.installedLocalModelIDs
@@ -386,11 +398,11 @@ private struct InboxCaptureSheet: View {
                 }
             }
             modelPicker
-            if state.inboxModels.isEmpty {
+            if needsModel && state.inboxModels.isEmpty {
                 if state.providers.isLoading {
                     ProgressView("Loading models…").controlSize(.small)
                 } else {
-                    Text("Set up a chat model to accept requests.").foregroundStyle(.secondary)
+                    Text("Set up a chat model to start requests.").foregroundStyle(.secondary)
                 }
             }
             if reference != nil {
@@ -413,7 +425,7 @@ private struct InboxCaptureSheet: View {
                 Button(reference != nil ? "Start Checking" : saveForLater ? "Save Request" : "Start Request", action: submit)
                     .buttonStyle(FritzButtonStyle(.floatingPrimary))
                     .keyboardShortcut(.defaultAction)
-                    .disabled(request.isEmpty || state.inboxDefaultModel == nil || !state.agent.isRunning
+                    .disabled(request.isEmpty || (needsModel && (state.inboxDefaultModel == nil || !state.agent.isRunning))
                         || !state.workspace.canSave || state.workspace.isEditing)
             }
             .modifier(FritzGlassControlGroup())
@@ -425,8 +437,10 @@ private struct InboxCaptureSheet: View {
     }
 
     private func submit() {
-        guard !isSubmitting, let model = state.inboxDefaultModel else { return }
+        guard !isSubmitting else { return }
+        let model = state.inboxDefaultModel
         if let reference {
+            guard let model else { return }
             isSubmitting = true
             Task {
                 defer { isSubmitting = false }
@@ -446,6 +460,7 @@ private struct InboxCaptureSheet: View {
                 }
                 guard state.workspace.inbox.monitor(request, projectID: projectID, condition: condition) else { return }
                 state.inboxConditions.start()
+                didCapture(projectID)
                 dismiss()
             }
             return
@@ -458,6 +473,7 @@ private struct InboxCaptureSheet: View {
             defer { isSubmitting = false }
             if await state.workspace.submitInboxRequest(text, projectID: project, model: model, autoStart: start,
                                                         calendar: state.calendar, integrations: state.integrations) {
+                if !start { didCapture(project) }
                 dismiss()
             }
         }
