@@ -23,3 +23,5 @@ No delegated prompts.
 > Ready, I’ve selected the test workspace. Run the before-and-after Inbox test and update the plan with the UUIDs you observe.
 
 > First mention sent on REL-5. Capture the Inbox notification UUID and tell me when to send the second mention.
+
+> Second mention sent on REL-5. Check which notification UUID the Inbox uses now, compare it with the first, and update the plan.

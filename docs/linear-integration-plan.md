@@ -12,7 +12,14 @@ Linear groups notifications on its server. The signed-in user's `inboxNotificati
 
 On December 9, 2026, public GraphQL introspection showed no group or stack identifier on `Notification` or any of its 15 concrete types, including deprecated fields. An older SDK exposed an alpha `groupingKey` for notifications that Linear grouped together. The current public schema omits it. Fritz can identify a returned member across polls, but cannot establish that two different representatives belong to the same group from their IDs. [Current notification fields](https://github.com/linear/linear/blob/c63e12e087dbdb34deb75bda112d2afbea0e94fe/packages/sdk/src/schema.graphql#L23520-L23585) · [Historical SDK schema](https://github.com/linear/linear/blob/%40linear%2Fsdk%4024.0.0/packages/sdk/src/schema.graphql)
 
-**First event observed, December 9, 2026.** The browser Inbox went from a welcome message only to one unread REL-5 row labeled as a comment from the test sender. Opening that row triggered a Linear web client `NotificationUpdate` mutation with notification ID `c7c1e8d9-da51-4232-b625-00c69616251f`. The row linked to comment anchor `#comment-53666a30`. Opening it marked it read, and the tester restored and verified unread state before the second event. This establishes the browser-side baseline. The public grouped query was not sampled because the connector required reauthentication. The second observation is pending.
+**REL-5 browser test, December 9, 2026.** The Inbox displayed one REL-5 row at both checkpoints. Its link moved to the second comment. Opening the row after the reply marked both underlying notifications read in one request.
+
+| Checkpoint | Visible row destination | Notification UUIDs updated on open |
+| --- | --- | --- |
+| First comment | `#comment-53666a30` | `c7c1e8d9-da51-4232-b625-00c69616251f` |
+| Second event, displayed as a reply | `#comment-cbf21d0b` | Original UUID plus `4653420b-46a7-4e6a-b638-50ba33a36302` |
+
+The first opening triggered `NotificationUpdate`. The tester restored unread state afterward. At the second checkpoint the refreshed row showed the reply as read. The tester marked it unread and opened it again. Linear sent `NotificationUpdates` with the same `readAt` timestamp for both UUIDs and the row returned to read state. For Fritz, count the visible group once even when multiple member notifications change. The batch identifies the members touched by the web client. Which single UUID the public `inboxNotifications` query returned at that checkpoint remains unverified because the connector required reauthentication.
 
 ## 2. Deliver Linear notifications into the existing Inbox
 
