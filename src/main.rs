@@ -400,7 +400,11 @@ async fn agent() -> Result<()> {
 fn envelope(id: &str, result: Result<Value>) -> Value {
     match result {
         Ok(result) => json!({"id":id,"type":"result","result":result}),
-        Err(error) => json!({"id":id,"type":"error","message":error.to_string()}),
+        Err(error) => {
+            let mut event = harness_client::error_event(&error);
+            event["id"] = json!(id);
+            event
+        }
     }
 }
 
