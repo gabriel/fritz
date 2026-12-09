@@ -466,11 +466,9 @@ private struct FritzWorkspaceView: View {
                                                     return
                                                 }
                                                 let projectID = project.id == ProjectRepository.standaloneID ? nil : project.id
-                                                if state.workspace.inbox.capture(message.content, projectID: projectID,
-                                                                                 threadID: thread.id, entryID: message.id) {
-                                                    state.workspace.showInbox()
-                                                } else {
-                                                    state.workspace.error = state.workspace.inbox.error
+                                                Task {
+                                                    await state.workspace.captureChatMessage(
+                                                        message, projectID: projectID, threadID: thread.id)
                                                 }
                                             })
                         .task { await state.calendar.refresh() }
