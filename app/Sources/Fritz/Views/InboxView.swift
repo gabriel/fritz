@@ -1,6 +1,7 @@
 import Fritz
 import FritzUI
 import SwiftUI
+import Network
 import UserNotifications
 
 struct InboxView: View {
@@ -13,7 +14,28 @@ struct InboxView: View {
     @State private var filter: ProjectFilter = .all
     @State private var projects: [FritzProject] = []
     @State private var showsCapture = false
+    @State private var captureProjectID: UUID?
     @State private var projectError: String?
+    @State private var source: Source = .all
+    @State private var linearDetail: LinearNotification?
+    @Environment(\.scenePhase) private var phase
+
+    private enum Source: String, CaseIterable { case all = "All Sources", fritz = "Fritz", github = "GitHub", linear = "Linear" }
+
+    private var linearRows: [LinearNotification] {
+        guard source == .all || source == .linear else { return [] }
+        if case .project = filter { return [] }
+        return state.linear.rows.filter { row in
+            let snoozed = state.linear.isSnoozed(row)
+            switch tab {
+            case .open: return !snoozed && !state.linear.isRead(row)
+            case .history: return !snoozed && state.linear.isRead(row)
+            case .snoozed: return snoozed
+            }
+        }
+    }
+    @State private var showsGitHub = false
+    @State private var gitHubPullID: String?
 
     private enum InboxTab: CaseIterable {
         case open, snoozed, history
@@ -32,7 +54,10 @@ struct InboxView: View {
     }
 
     private var rows: [InboxRequest] {
-        workspace.inbox.requests.filter { request in
+        guard source != .linear || state.linear.connection == nil else { return [] }
+        return workspace.inbox.requests.filter { request in
+            if source == .github && request.github == nil { return false }
+            if source == .fritz && request.github != nil { return false }
             let project = availableProject(request)
             let includesStatus = switch tab {
             case .open: request.needsAttention || request.status == .acting || request.status == .monitoring
@@ -54,40 +79,127 @@ struct InboxView: View {
                 Text("Inbox").font(.headline).accessibilityAddTraits(.isHeader)
                 Spacer()
                 statusSelector
+                if state.linear.connection != nil {
+                    Picker("Source", selection: $source) {
+                        ForEach(Source.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    }.labelsHidden().fixedSize()
+                }
                 projectSelector
-                Button("New Request", systemImage: "plus") { showsCapture = true }
+                Button("GitHub", systemImage: "arrow.triangle.branch") {
+                    gitHubPullID = nil
+                    showsGitHub = true
+                }
+                .buttonStyle(FritzButtonStyle(.floating))
+                .accessibilityLabel("GitHub Pull Requests")
+                Button("New Request", systemImage: "plus") {
+                    if case .project(let id) = filter { captureProjectID = id }
+                    else { captureProjectID = nil }
+                    showsCapture = true
+                }
                     .buttonStyle(FritzButtonStyle(.floatingPrimary))
                     .disabled(!workspace.inbox.isAvailable)
             }
             .modifier(FritzGlassControlGroup())
             .padding(14)
 
-            if let error = workspace.inbox.error ?? projectError {
+            if let error = workspace.inbox.error ?? projectError ?? state.linear.error {
                 Label(error, systemImage: "exclamationmark.triangle")
                     .foregroundStyle(.orange).textSelection(.enabled).padding(.horizontal, 14)
             }
 
-            List(rows, selection: $selection) { request in
-                requestRow(request)
-                    .tag(request.id)
+            List(selection: $selection) {
+                ForEach(linearRows) { row in linearRow(row).tag(row.id) }
+                ForEach(rows) { request in requestRow(request).tag(request.id) }
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .alternatingRowBackgrounds(.disabled)
             .overlay {
-                if rows.isEmpty {
+                if rows.isEmpty && linearRows.isEmpty {
                     Text(tab == .history ? "No resolved requests" : tab == .snoozed ? "No snoozed requests" : "No open requests")
                         .foregroundStyle(.secondary)
                         .allowsHitTesting(false)
                 }
             }
 
+            if let row = linearRows.first(where: { $0.id == selection }) {
+                Divider()
+                VStack(alignment: .leading, spacing: 8) {
+                    Label(row.title, systemImage: row.eventIcon).font(.headline)
+                    HStack(spacing: 8) {
+                        Text(linearSubtitle(row, includeIssue: true))
+                        if let date = row.timestamp { Text(date.formatted(date: .abbreviated, time: .shortened)) }
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    if let comment = row.comment { Text(comment.body).lineLimit(5).textSelection(.enabled) }
+                    HStack {
+                        if row.destination != nil {
+                            Button(row.issue == nil ? "View Project" : "View Issue") { linearDetail = row }
+                                .buttonStyle(FritzButtonStyle(.floatingPrimary))
+                        }
+                        if let url = row.comment?.url ?? row.issue?.url ?? row.project?.url, url.scheme == "https" {
+                            Link("Open in Linear", destination: url)
+                        }
+                        if !state.linear.isRead(row) { Button("Mark as Read in Fritz") { state.linear.triage(row, read: true) } }
+                        Menu("More") {
+                            if state.linear.isSnoozed(row) { Button("Unsnooze") { state.linear.triage(row) } }
+                            else {
+                                Button("Snooze for One Hour") {
+                                    state.linear.triage(row, until: .now.addingTimeInterval(3600))
+                                }
+                            }
+                        }
+                        .menuStyle(.borderlessButton)
+                        .padding(.horizontal, 6)
+                        .fixedSize()
+                        .modifier(LinearGlassSurface(interactive: true))
+                    }
+                    .buttonStyle(FritzButtonStyle(.floating))
+                    .modifier(FritzGlassControlGroup())
+                }.frame(maxWidth: .infinity, alignment: .leading).padding(14)
+            }
             if let request = rows.first(where: { $0.id == selection }) {
                 Divider()
                 detail(request)
                     .id(request.id)
                     .padding(14)
             }
+            if state.linear.connection != nil {
+                HStack {
+                    if let date = state.linear.syncedAt { Text("Linear updated \(date, style: .relative) ago").font(.caption).foregroundStyle(.secondary) }
+                    Spacer()
+                    Button("Refresh Linear", systemImage: "arrow.clockwise") { Task { await state.linear.refresh(manual: true) } }
+                        .buttonStyle(FritzButtonStyle(.floating, size: .small))
+                        .disabled(state.linear.refreshing)
+                }.padding(.horizontal, 14).padding(.vertical, 6)
+            }
+        }
+        .sheet(item: $linearDetail) { row in
+            if let route = row.destination, state.linear.connection != nil {
+                LinearBrowserView(store: state.linear, initial: route).frame(minWidth: 540, minHeight: 420)
+            }
+        }
+        .task(id: state.linear.connection?.viewer) {
+            guard state.linear.connection != nil else { source = .all; linearDetail = nil; return }
+            await state.linear.refresh()
+            let monitor = NWPathMonitor()
+            let paths = AsyncStream<NWPath.Status> { continuation in
+                monitor.pathUpdateHandler = { continuation.yield($0.status) }
+                continuation.onTermination = { _ in monitor.cancel() }
+                monitor.start(queue: DispatchQueue(label: "dev.fritz.linear.reachability"))
+            }
+            var previous: NWPath.Status?
+            for await status in paths {
+                if let previous, previous != .satisfied, status == .satisfied { await state.linear.refresh() }
+                previous = status
+            }
+        }
+        .onChange(of: phase) { _, next in
+            if next == .active { Task { await state.linear.refresh() } }
+        }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)) { _ in
+            Task { await state.linear.refresh() }
         }
         .background(FritzWindowStyle.workspaceBackground)
         .task(id: workspace.inboxProjectRevision) {
@@ -99,8 +211,15 @@ struct InboxView: View {
                 }
             } catch { projectError = error.localizedDescription }
         }
+        .sheet(isPresented: $showsGitHub) {
+            GitHubPullRequestsView(state: state, projects: projects, selection: $gitHubPullID)
+        }
         .sheet(isPresented: $showsCapture) {
-            InboxCaptureSheet(projects: projects, state: state, openModels: openModels)
+            InboxCaptureSheet(projects: projects, state: state, openModels: openModels, projectID: $captureProjectID) { projectID in
+                tab = .open
+                if filter != .all { filter = projectID.map(ProjectFilter.project) ?? .standalone }
+                selection = nil
+            }
         }
     }
 
@@ -188,17 +307,60 @@ struct InboxView: View {
         }
     }
 
+    private func linearRow(_ row: LinearNotification) -> some View {
+        let unread = !state.linear.isRead(row)
+        return HStack(alignment: .top, spacing: 10) {
+            Image(systemName: row.eventIcon)
+                .foregroundStyle(unread ? Color.accentColor : .secondary)
+                .frame(width: 18)
+                .padding(.top, 2)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    if let issue = row.issue?.identifier {
+                        Text(issue).font(.caption.monospaced()).foregroundStyle(.secondary)
+                    }
+                    Text(row.title).fontWeight(unread ? .semibold : .regular).lineLimit(1)
+                }
+                Text(linearSubtitle(row)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                if let comment = row.comment {
+                    Text(comment.body).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
+            Spacer(minLength: 4)
+            if let date = row.timestamp {
+                Text(date, style: .relative)
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .fixedSize()
+            }
+            if unread {
+                Circle().fill(Color.accentColor).frame(width: 6, height: 6).padding(.top, 5)
+                    .accessibilityLabel("Unread")
+            }
+        }
+        .padding(.vertical, 5)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func linearSubtitle(_ row: LinearNotification, includeIssue: Bool = false) -> String {
+        ["Linear", includeIssue ? row.issue?.identifier : nil, row.actor?.name,
+         row.issue == nil && row.project == nil ? nil : row.eventName]
+            .compactMap { $0 }.joined(separator: " · ")
+    }
+
     private func availableProject(_ request: InboxRequest) -> FritzProject? {
         projects.first { $0.id == request.projectID }
     }
 
     private func requestRow(_ request: InboxRequest) -> some View {
-        let project = availableProject(request).map { Text($0.name) } ?? Text("No project")
+        let subtitle = request.github.map { "\($0.repository)#\($0.number) · \($0.reason.label)" }
+            ?? "\(availableProject(request)?.name ?? "No project") · \(request.nextStep)"
         return VStack(alignment: .leading, spacing: 4) {
             Text(request.title)
                 .lineLimit(2)
             HStack {
-                Text("\(project) · \(request.nextStep)")
+                Text(subtitle)
                     .lineLimit(1)
                 Spacer()
                 Text(request.updated, format: .relative(presentation: .named))
@@ -261,7 +423,18 @@ struct InboxView: View {
             } else if request.status == .captured || request.status == .interrupted {
                 snoozeMenu(for: request)
             }
-            if request.status == .captured {
+            if let github = request.github {
+                Link("Open on GitHub", destination: github.url)
+                if github.active, state.github.pulls.contains(where: { $0.id == github.pullID }) {
+                    Button("View Pull Request") {
+                        gitHubPullID = github.pullID
+                        showsGitHub = true
+                    }
+                }
+                if request.status == .captured {
+                    Button("Mark as Read") { workspace.inbox.update(request.id, status: .finished) }
+                }
+            } else if request.status == .captured {
                 Button("Decline") { workspace.inbox.update(request.id, status: .declined) }
                 Button("Start in Chat") {
                     guard let model = state.inboxDefaultModel else { return }
@@ -318,14 +491,31 @@ private struct InboxCaptureSheet: View {
     @Environment(\.dismiss) private var dismiss
     @FocusState private var focused: Bool
     @State private var text = ""
-    @State private var projectID: UUID?
+    @Binding var projectID: UUID?
+    let didCapture: (UUID?) -> Void
     @State private var saveForLater = false
-    @State private var reference: ChatMentionItem?
+    @State private var reference: TabSelection?
     @State private var minutes = 5
     @State private var isSubmitting = false
     @State private var modelError: String?
 
     private var request: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private struct TabSelection: Hashable {
+        let id: ChatMentionItem.ID
+        let address: String
+
+        init(_ item: ChatMentionItem) {
+            id = item.id
+            address = item.detail
+        }
+    }
+
+    private var selectedTab: ChatMentionItem? {
+        state.browserTabs.mentionItems.first { TabSelection($0) == reference }
+    }
+
+    private var needsModel: Bool { reference != nil || !saveForLater }
 
     private var modelPicker: some View {
         let installedIDs = state.providers.installedLocalModelIDs
@@ -357,17 +547,20 @@ private struct InboxCaptureSheet: View {
                 }
             }
             Picker("Check a tab", selection: $reference) {
-                Text("None").tag(nil as ChatMentionItem?)
+                Text("None").tag(nil as TabSelection?)
+                if let reference, selectedTab == nil {
+                    Text("Tab unavailable").tag(Optional(reference))
+                }
                 ForEach(state.browserTabs.mentionItems) { item in
-                    Text("\(item.name) — \(item.detail)").tag(Optional(item))
+                    Text("\(item.name) — \(item.detail)").tag(Optional(TabSelection(item)))
                 }
             }
             modelPicker
-            if state.inboxModels.isEmpty {
+            if needsModel && state.inboxModels.isEmpty {
                 if state.providers.isLoading {
                     ProgressView("Loading models…").controlSize(.small)
                 } else {
-                    Text("Set up a chat model to accept requests.").foregroundStyle(.secondary)
+                    Text("Set up a chat model to start requests.").foregroundStyle(.secondary)
                 }
             }
             if reference != nil {
@@ -390,7 +583,8 @@ private struct InboxCaptureSheet: View {
                 Button(reference != nil ? "Start Checking" : saveForLater ? "Save Request" : "Start Request", action: submit)
                     .buttonStyle(FritzButtonStyle(.floatingPrimary))
                     .keyboardShortcut(.defaultAction)
-                    .disabled(request.isEmpty || state.inboxDefaultModel == nil || !state.agent.isRunning
+                    .disabled(request.isEmpty || (reference != nil && selectedTab == nil)
+                        || (needsModel && (state.inboxDefaultModel == nil || !state.agent.isRunning))
                         || !state.workspace.canSave || state.workspace.isEditing)
             }
             .modifier(FritzGlassControlGroup())
@@ -402,19 +596,21 @@ private struct InboxCaptureSheet: View {
     }
 
     private func submit() {
-        guard !isSubmitting, let model = state.inboxDefaultModel else { return }
-        if let reference {
+        guard !isSubmitting else { return }
+        let model = state.inboxDefaultModel
+        if reference != nil {
+            guard let model else { return }
             isSubmitting = true
             Task {
                 defer { isSubmitting = false }
                 // Finish the system permission sheet before the first check can match.
                 do { _ = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) }
                 catch { state.workspace.inbox.error = error.localizedDescription }
-                guard state.browserTabs.mentionItems.contains(reference), let url = URL(string: reference.detail) else {
+                guard let tab = selectedTab, let url = URL(string: tab.detail) else {
                     modelError = "The referenced tab changed. Choose the tab again."
                     return
                 }
-                let condition = InboxCondition(tab: .init(id: reference.id.value, title: reference.name, url: url),
+                let condition = InboxCondition(tab: .init(id: tab.id.value, title: tab.name, url: url),
                                                modelID: model.id, minutes: minutes)
                 state.browserTabs.saveSession()
                 guard state.browserTabs.sessionError == nil else {
@@ -423,6 +619,7 @@ private struct InboxCaptureSheet: View {
                 }
                 guard state.workspace.inbox.monitor(request, projectID: projectID, condition: condition) else { return }
                 state.inboxConditions.start()
+                didCapture(projectID)
                 dismiss()
             }
             return
@@ -435,6 +632,7 @@ private struct InboxCaptureSheet: View {
             defer { isSubmitting = false }
             if await state.workspace.submitInboxRequest(text, projectID: project, model: model, autoStart: start,
                                                         calendar: state.calendar, integrations: state.integrations) {
+                if !start { didCapture(project) }
                 dismiss()
             }
         }

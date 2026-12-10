@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 import Fritz
 import FritzState
@@ -40,6 +41,221 @@ import FritzUpdates
         XCTAssertEqual(reopened.selectedChat?.draft, "Compare Saturday trains")
         let chats = try await reopened.repository.threads(in: ProjectRepository.standaloneID, includeArchived: false)
         XCTAssertEqual(chats.rows.map(\.id), [chat.threadID])
+    }
+
+    func testLongMessageCapturedInInboxBecomesACompleteDraft() async throws {
+        let root = try directory()
+        let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
+        await workspace.restore()
+        let projectID = try await workspace.createProject(name: "Notes", directory: root)
+        let threadID = try XCTUnwrap(workspace.selectedThreadID)
+        let text = String(repeating: "Synthetic lake note.\n", count: 300) + "Keep the ending."
+        let model = ChatModelOption(connection: ProviderConnection(name: "Fixture", provider: .openAICompatible, modelID: "fixture"))
+        _ = try await workspace.repository.beginTurn(thread: threadID, turn: UUID(), prompt: text,
+            preferences: .init(), model: model, projectPath: root.path)
+        let entries = try await workspace.repository.transcript(threadID)
+        let message = try XCTUnwrap(entries.first { $0.role == "user" })
+        XCTAssertTrue(message.hasMoreBody)
+
+        await workspace.captureChatMessage(message, projectID: projectID, threadID: threadID)
+        let request = try XCTUnwrap(workspace.inbox.requests.first)
+        XCTAssertEqual(request.entryID, message.id)
+        XCTAssertEqual(request.threadID, threadID)
+        await workspace.startInboxChat(request, projectID: projectID)
+        XCTAssertTrue(workspace.selectedChat?.draft == text, "The draft should include the complete saved message.")
+    }
+
+    func testLinearInboxKeepsLastCompleteSnapshotUntilAReplacementFinishes() async throws {
+        let root = try directory()
+        let scenario = root.appendingPathComponent("scenario")
+        let original = UUID(), replacement = UUID()
+        let script = #"""
+        import json, pathlib, sys
+        scenario, first, second = sys.argv[1:]
+        for line in sys.stdin:
+            request = json.loads(line)
+            mode = pathlib.Path(scenario).read_text()
+            reply = {"id": request["id"], "type": "result"}
+            if request["method"] == "linear.status":
+                reply["result"] = {"connection": {"organization": "org", "viewer": mode if mode == "other" else "me", "name": "Test"}}
+            elif request["params"]["variables"].get("after"):
+                reply.update(type="error", message="Page interrupted")
+            else:
+                node = {"id": first if mode == "first" else second, "type": "issueMention",
+                        "updatedAt": "2026-12-09T15:00:00Z", "createdAt": "2026-12-09T15:00:00Z"}
+                page = {"nodes": [node], "pageInfo": {"hasNextPage": mode == "partial", "endCursor": "next"}}
+                reply["result"] = {"data": {"page": page}}
+            print(json.dumps(reply), flush=True)
+        """#
+        func select(_ scenarioName: String) throws {
+            try scenarioName.write(to: scenario, atomically: true, encoding: .utf8)
+        }
+        try select("first")
+        let agent = AgentClient(executableURL: URL(fileURLWithPath: "/usr/bin/python3"),
+                                arguments: ["-u", "-c", script, scenario.path, original.uuidString, replacement.uuidString])
+        agent.start()
+        defer { agent.stop() }
+        let database = AppDatabase(directory: root)
+        let store = LinearStore(agent: agent, database: database)
+        await store.restore()
+        await store.refresh()
+        let first = try XCTUnwrap(store.rows.first)
+        XCTAssertEqual(first.id, original)
+        store.triage(first, read: true)
+        try select("partial")
+        await store.refresh(manual: true)
+        XCTAssertNotNil(store.error)
+        let reopened = LinearStore(agent: agent, database: database)
+        await reopened.restore()
+        XCTAssertEqual(reopened.rows.map(\.id), [original])
+        XCTAssertEqual(reopened.unreadCount, 0)
+        try select("second")
+        await reopened.refresh(manual: true)
+        XCTAssertEqual(reopened.rows.map(\.id), [replacement])
+        XCTAssertEqual(reopened.unreadCount, 1)
+        try select("other")
+        await reopened.restore()
+        XCTAssertTrue(reopened.rows.isEmpty)
+        XCTAssertNil(reopened.syncedAt)
+    }
+
+    func testLinearChatWritesRequireApprovalForTheCapturedConnection() async throws {
+        let root = try directory()
+        let log = root.appendingPathComponent("linear-writes")
+        let script = #"""
+        import json, pathlib, sys
+
+        writes = pathlib.Path(sys.argv[1])
+        identity = {"organization": "org", "viewer": "viewer", "name": "Test"}
+        for line in sys.stdin:
+            request = json.loads(line)
+            method = request["method"]
+            if method == "linear.status":
+                result = {"connection": identity, "canWrite": identity is not None}
+            elif method == "linear.issue":
+                result = {"data": {"item": {"id": "issue-id", "identifier": "TEST-12", "name": "Target"}}}
+            elif method == "linear.disconnect":
+                identity = None
+                result = {"revoked": True}
+            elif method == "linear.createComment":
+                with writes.open("a") as output:
+                    output.write(json.dumps(request["params"]["variables"]) + "\n")
+                result = {"data": {"write": {"success": True, "item": {"id": "comment-id"}}}}
+            else:
+                print(json.dumps({"type": "error", "id": request["id"], "message": "No fixture for " + method}), flush=True)
+                continue
+            print(json.dumps({"type": "result", "id": request["id"], "result": result}), flush=True)
+        """#
+        let database = AppDatabase(directory: root)
+        let agent = AgentClient(executableURL: URL(fileURLWithPath: "/usr/bin/python3"),
+                                arguments: ["-u", "-c", script, log.path])
+        agent.start()
+        defer { agent.stop() }
+        let linear = LinearStore(agent: agent, database: database)
+        let integrations = DesktopIntegrations(database: database, agent: agent, linear: linear)
+        await linear.restore()
+        let scope = await integrations.scope()
+        let arguments = #"{"issue":"TEST-12","body":"Synthetic test comment"}"#
+
+        let declined = await integrations.execute(.postLinearComment, details: arguments, scope: scope) { approval in
+            XCTAssertEqual(approval.destination, "Test · TEST-12 · Target")
+            XCTAssertEqual(approval.content, "Synthetic test comment")
+            return false
+        }
+        XCTAssertEqual(declined["error"] as? String, "The Linear change was not approved. Do not retry.")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: log.path))
+
+        let approved = await integrations.execute(.postLinearComment, details: arguments, scope: scope) { _ in true }
+        XCTAssertEqual(approved["id"] as? String, "comment-id")
+        let writes = try String(contentsOf: log, encoding: .utf8)
+        let fields = try JSONDecoder().decode([String: String].self, from: Data(writes.utf8))
+        XCTAssertEqual(fields["id"], "issue-id")
+        XCTAssertEqual(fields["body"], "Synthetic test comment")
+
+        let disconnected = await integrations.execute(.postLinearComment, details: arguments, scope: scope) { _ in
+            await linear.disconnect()
+            return true
+        }
+        XCTAssertEqual(disconnected["error"] as? String, "Linear write access changed. Start a new turn.")
+        XCTAssertEqual(try String(contentsOf: log, encoding: .utf8), writes)
+    }
+
+    func testGitHubInboxKeepsReadAssignmentAcrossRestartAndAlertsOnReassignment() throws {
+        let root = try directory()
+        let alert = GitHubInboxAlert(accountID: 12, repositoryID: 4, pullID: "pull-42",
+                                     repository: "example/library", number: 42, reason: .assigned, head: nil)
+        let inbox = WorkspaceStore(agent: AgentClient(), dataDirectory: root).inbox
+        inbox.reconcileGitHub(accountID: 12, inScope: [4, 5], refreshed: [4], alerts: [(alert, "Fix tests")])
+        let originalID = try XCTUnwrap(inbox.requests.first?.id)
+        XCTAssertEqual(inbox.attentionCount, 1)
+        XCTAssertTrue(inbox.update(originalID, status: .finished))
+
+        let reopened = WorkspaceStore(agent: AgentClient(), dataDirectory: root).inbox
+        reopened.reconcileGitHub(accountID: 12, inScope: [4, 5], refreshed: [4], alerts: [(alert, "Fix tests")])
+        XCTAssertEqual(reopened.requests.map(\.id), [originalID])
+        XCTAssertEqual(reopened.attentionCount, 0)
+
+        // An incomplete sync of the selected repositories cannot imply unassignment.
+        reopened.reconcileGitHub(accountID: 12, inScope: [4, 5], refreshed: [5], alerts: [])
+        reopened.reconcileGitHub(accountID: 12, inScope: [4, 5], refreshed: [4], alerts: [(alert, "Fix tests")])
+        XCTAssertEqual(reopened.requests.map(\.id), [originalID])
+
+        reopened.reconcileGitHub(accountID: 12, inScope: [4, 5], refreshed: [4, 5], alerts: [])
+        reopened.reconcileGitHub(accountID: 12, inScope: [4, 5], refreshed: [4, 5], alerts: [(alert, "Fix tests")])
+        XCTAssertEqual(reopened.attentionCount, 1)
+        XCTAssertNotEqual(reopened.requests.first?.id, originalID)
+        XCTAssertEqual(reopened.requests.first?.github?.url.absoluteString, "https://github.com/example/library/pull/42")
+
+        reopened.reconcileGitHub(accountID: 12, inScope: [5], refreshed: [], alerts: [])
+        XCTAssertEqual(reopened.attentionCount, 0)
+    }
+
+    func testGitHubRepairRequiresMatchingOriginAndPullHead() async throws {
+        let root = try directory()
+        @discardableResult
+        func git(_ arguments: [String]) throws -> String {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
+            process.currentDirectoryURL = root
+            process.arguments = ["-c", "core.hooksPath=/dev/null", "-c", "commit.gpgSign=false",
+                                 "-c", "user.name=Fritz Test", "-c", "user.email=fritz@example.test"] + arguments
+            let output = Pipe()
+            process.standardOutput = output
+            try process.run()
+            let data = output.fileHandleForReading.readDataToEndOfFile()
+            process.waitUntilExit()
+            XCTAssertEqual(process.terminationStatus, 0)
+            return String(decoding: data, as: UTF8.self).trimmingCharacters(in: .newlines)
+        }
+
+        try git(["init", "--quiet"])
+        try git(["commit", "--allow-empty", "--quiet", "-m", "PR head"])
+        let head = try git(["rev-parse", "HEAD"])
+        let pull = try JSONDecoder().decode(GitHubPullRequest.self, from: Data("""
+            {
+                "id": "pr-fixture", "number": 42, "title": "Correct result", "updatedAt": "2026-12-09T01:00:00Z",
+                "headRefOid": "\(head)", "repository": {"nameWithOwner": "example/library"},
+                "headRepository": {"nameWithOwner": "contributor/library"},
+                "assignees": {"nodes": []}, "reviewRequests": {"nodes": []}
+            }
+            """.utf8))
+        try git(["remote", "add", "origin", "https://github.com/example/other.git"])
+        do {
+            try await GitHubRepair.verifyCheckout(for: pull, in: root.path)
+            XCTFail("A matching commit in the wrong repository must be rejected.")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("Git origin"))
+        }
+
+        try git(["remote", "set-url", "origin", "git@github.com:contributor/library.git"])
+        try await GitHubRepair.verifyCheckout(for: pull, in: root.path)
+        try git(["commit", "--allow-empty", "--quiet", "-m", "Different commit"])
+        do {
+            try await GitHubRepair.verifyCheckout(for: pull, in: root.path)
+            XCTFail("A matching repository on the wrong commit must be rejected.")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains(String(head.prefix(12))))
+        }
     }
 
     func testInboxConditionPersistsEvidenceAndResolvesOnlyOnce() throws {
@@ -105,18 +321,18 @@ import FritzUpdates
         """#
         let agent = AgentClient(executableURL: URL(fileURLWithPath: "/usr/bin/python3"),
                                 arguments: ["-u", "-c", script], environment: ["PATH": "/usr/bin:/bin"])
-        agent.start()
         defer { agent.stop() }
         let workspace = WorkspaceStore(agent: agent, dataDirectory: try directory())
         await workspace.restore()
         let model = ChatModelOption(connection: ProviderConnection(name: "Fixture",
                                                                    provider: .openAICompatible, modelID: "inbox-model"))
         let captured = await workspace.submitInboxRequest("Compare train options", projectID: nil,
-                                                          model: model, autoStart: false)
+                                                          model: nil, autoStart: false)
         XCTAssertTrue(captured)
         XCTAssertEqual(workspace.inbox.requests.first?.status, .captured)
         XCTAssertNil(workspace.selectedChat)
 
+        agent.start()
         let started = await workspace.submitInboxRequest("Compare buses", projectID: nil,
                                                          model: model, autoStart: true)
         XCTAssertTrue(started)
@@ -130,6 +346,43 @@ import FritzUpdates
         XCTAssertEqual(transcript.first?.content, "inbox-model")
         XCTAssertTrue(transcript.first?.isComplete == true)
         XCTAssertEqual(workspace.inbox.requests.first?.startedThreadID, chat.threadID)
+    }
+
+    func testFolderlessChatCanResearchWithoutMentioningATab() async throws {
+        let script = #"""
+        import json, sys
+        def emit(request, **event):
+            print(json.dumps(dict(event, id=request)), flush=True)
+        for line in sys.stdin:
+            request = json.loads(line)
+            params = request["params"]
+            if request["method"] == "chat":
+                tools = params.get("desktopTools", [])
+                if "search_web" in tools and "read_web_result" in tools and not params.get("browserTabs"):
+                    emit(request["id"], type="host_tool_call", toolCallId="stale", name="read_web_result",
+                         details=json.dumps({"id": "previous-turn-result"}))
+                else:
+                    emit(request["id"], type="delta", text="Missing web research tools")
+                    emit(request["id"], type="result", result={})
+            elif request["method"] == "chat.toolResult":
+                emit(params["requestId"], type="delta", text=params["result"]["error"])
+                emit(params["requestId"], type="result", result={})
+        """#
+        let agent = AgentClient(executableURL: URL(fileURLWithPath: "/usr/bin/python3"),
+                                arguments: ["-u", "-c", script], environment: ["PATH": "/usr/bin:/bin"])
+        agent.start()
+        defer { agent.stop() }
+        let workspace = WorkspaceStore(agent: agent, dataDirectory: try directory())
+        await workspace.restore()
+        let model = ChatModelOption(connection: ProviderConnection(name: "Fixture",
+                                                                   provider: .openAICompatible, modelID: "fixture"))
+        _ = await workspace.submitInboxRequest("Find new indie music on the web", projectID: nil,
+                                               model: model, autoStart: true)
+        let chat = try XCTUnwrap(workspace.selectedChat)
+        let deadline = ContinuousClock.now + .seconds(3)
+        while chat.isResponding && ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertNil(chat.projectPath)
+        XCTAssertEqual(chat.messages.last?.content, "Choose a result ID from this turn.")
     }
 
     func testInboxAnswerResumesOnlyAnActiveTurnOnce() async throws {
@@ -289,6 +542,45 @@ import FritzUpdates
         XCTAssertTrue(try XCTUnwrap(next.context.first).content.contains("Use the Tuesday schedule."))
     }
 
+    func testUnsupportedPhotoWarningClearsWhenTheDraftCanBeSent() async throws {
+        let root = try directory()
+        let repository = ProjectRepository(directory: root)
+        let selection = try await repository.createProject(name: "Photos", directory: root, defaultDirectory: root)
+        let thread = selection.thread.id
+        let photo = ChatInputImage(mediaType: "image/jpeg", base64: "AA==")
+        let first = ChatAttachment(name: "first.jpg", payload: .image(photo))
+        let second = ChatAttachment(name: "second.jpg", payload: .image(photo))
+        let notes = ChatAttachment(name: "notes.txt", payload: .text("Test notes"))
+        try await repository.save(preferences: ChatPreferences(draft: "Read the attachments",
+            attachments: [first, second, notes]), for: thread)
+
+        let agent = AgentClient(executableURL: URL(fileURLWithPath: "/bin/cat"), arguments: [])
+        agent.start()
+        defer { agent.stop() }
+        let chat = ChatStore(agent: agent, repository: repository, threadID: thread)
+        await chat.restore()
+        let local = ChatModelOption(connection: ProviderConnection(name: "Local", provider: .fritz,
+            modelID: "ollama-stablelm2-latest-85fc69561fdc"))
+        let vision = ChatModelOption(connection: ProviderConnection(name: "Vision", provider: .openAI, modelID: "gpt-4o"))
+
+        chat.select(local)
+        chat.send()
+        XCTAssertNotNil(chat.error)
+        XCTAssertFalse(chat.isResponding)
+        chat.removeAttachment(first.id)
+        XCTAssertNotNil(chat.error)
+        chat.select(vision)
+        XCTAssertNil(chat.error)
+
+        chat.select(local)
+        chat.send()
+        XCTAssertNotNil(chat.error)
+        chat.removeAttachment(second.id)
+        XCTAssertNil(chat.error)
+        XCTAssertEqual(chat.draft, "Read the attachments")
+        XCTAssertEqual(chat.attachments, [notes])
+    }
+
     func testArchiveRestoreAndDeletionPersistWithoutLosingOtherThreads() async throws {
         let root = try directory()
         let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
@@ -304,10 +596,10 @@ import FritzUpdates
         XCTAssertEqual(archived.rows.map(\.id), [first])
         await restored.select(first)
         XCTAssertEqual(restored.selectedThread?.isArchived, true)
-        XCTAssertTrue(restored.sidebarThreads.isEmpty)
+        XCTAssertTrue(restored.sidebarThreadPage(in: project).rows.isEmpty)
         await restored.setArchived(first, false)
         XCTAssertEqual(restored.selectedThread?.isArchived, false)
-        XCTAssertEqual(restored.sidebarThreads.map(\.id), [first])
+        XCTAssertEqual(restored.sidebarThreadPage(in: project).rows.map(\.id), [first])
         let afterRestore = try await restored.repository.archivedChats()
         XCTAssertTrue(afterRestore.rows.isEmpty)
         XCTAssertEqual(restored.selectedChat?.draft, "Keep this draft")
@@ -420,12 +712,12 @@ import FritzUpdates
         await workspace.refreshAvailability()
         XCTAssertFalse(workspace.canCreateThread)
         await workspace.createThread(in: id)
-        XCTAssertEqual(workspace.sidebarThreads.map(\.id), [first, second])
+        XCTAssertEqual(workspace.sidebarThreadPage(in: id).rows.map(\.id), [first, second])
         await workspace.select(first)
         XCTAssertEqual(workspace.selectedThreadID, first)
         XCTAssertEqual(workspace.selectedChat?.draft, "Retained")
         await workspace.deleteThread(second)
-        XCTAssertEqual(workspace.sidebarThreads.map(\.id), [first])
+        XCTAssertEqual(workspace.sidebarThreadPage(in: id).rows.map(\.id), [first])
 
         let missingFolderWorkspace = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
         await missingFolderWorkspace.restore()
@@ -469,8 +761,8 @@ import FritzUpdates
 
         XCTAssertEqual(workspace.sidebarProjects.map(\.id), [other])
         XCTAssertNil(workspace.selectedThreadID)
-        XCTAssertNil(workspace.expandedProjectID)
-        XCTAssertTrue(workspace.sidebarThreads.isEmpty)
+        XCTAssertTrue(workspace.sidebarThreadPage(in: project).rows.isEmpty)
+        XCTAssertEqual(workspace.sidebarThreadPage(in: other).rows.map(\.id), [otherThread])
         XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "Keep me")
 
         let restored = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
@@ -508,14 +800,50 @@ import FritzUpdates
         await workspace.shutdown()
         let restored = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
         await restored.restore()
-        XCTAssertEqual(restored.threads.count, 2)
+        XCTAssertEqual(restored.sidebarThreadPage(in: projectID).rows.count, 2)
         XCTAssertEqual(restored.selectedThreadID, first)
-        XCTAssertEqual(restored.threads.last?.title, "Investigate a failure")
+        XCTAssertEqual(restored.sidebarThreadPage(in: projectID).rows.last?.title, "Investigate a failure")
         XCTAssertEqual(restored.selectedChat?.draft, "First draft")
         restored.selectedChat?.synchronizeModel(models: [model])
         XCTAssertEqual(restored.selectedChat?.selectedModel, model)
         await restored.select(second)
         XCTAssertEqual(restored.selectedChat?.draft, "Second draft")
+    }
+
+    func testProjectChatListsStayVisibleUntilIndividuallyCollapsed() async throws {
+        let root = try directory()
+        let secondFolder = root.appendingPathComponent("Second", isDirectory: true)
+        try FileManager.default.createDirectory(at: secondFolder, withIntermediateDirectories: true)
+        let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
+        await workspace.restore()
+        let first = try await workspace.createProject(name: "First", directory: root)
+        let firstChat = try XCTUnwrap(workspace.selectedThreadID)
+        let second = try await workspace.createProject(name: "Second", directory: secondFolder)
+        let secondChat = try XCTUnwrap(workspace.selectedThreadID)
+
+        XCTAssertEqual(workspace.sidebarThreadPage(in: first).rows.map(\.id), [firstChat])
+        XCTAssertEqual(workspace.sidebarThreadPage(in: second).rows.map(\.id), [secondChat])
+
+        workspace.setExpanded(false, projectID: second)
+        XCTAssertEqual(workspace.selectedThreadID, secondChat)
+        XCTAssertTrue(workspace.sidebarThreadPage(in: second).rows.isEmpty)
+        workspace.setExpanded(true, projectID: second)
+        XCTAssertEqual(workspace.sidebarThreadPage(in: second).rows.map(\.id), [secondChat])
+
+        workspace.setExpanded(false, projectID: first)
+        await workspace.select(firstChat)
+        XCTAssertEqual(workspace.selectedThreadID, firstChat)
+        XCTAssertTrue(workspace.sidebarThreadPage(in: first).rows.isEmpty)
+        XCTAssertEqual(workspace.sidebarThreadPage(in: second).rows.map(\.id), [secondChat])
+
+        let restored = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
+        await restored.restore()
+        XCTAssertEqual(restored.selectedThreadID, firstChat)
+        XCTAssertTrue(restored.sidebarThreadPage(in: first).rows.isEmpty)
+        XCTAssertEqual(restored.sidebarThreadPage(in: second).rows.map(\.id), [secondChat])
+        restored.setExpanded(true, projectID: first)
+        XCTAssertEqual(restored.sidebarThreadPage(in: first).rows.map(\.id), [firstChat])
+        XCTAssertEqual(restored.sidebarThreadPage(in: second).rows.map(\.id), [secondChat])
     }
 
     func testLegacyWorkspaceDataIsIgnoredButSettingsSurvive() async throws {
@@ -750,7 +1078,7 @@ import FritzUpdates
         XCTAssertTrue(chat.canSend)
     }
 
-    func testUserStopRemainsDistinctFromProviderInterruptionAfterReload() async throws {
+    func testUserStopAndProviderFailureRemainDistinctAfterReload() async throws {
         let root = try directory()
         let repository = ProjectRepository(directory: root)
         let selection = try await repository.createProject(name: "Test", directory: root, defaultDirectory: root)
@@ -759,7 +1087,19 @@ import FritzUpdates
         for line in sys.stdin:
             request = json.loads(line)
             if request["method"] == "chat":
-                print(json.dumps({"id": request["id"], "type": "error", "message": "Provider disconnected"}), flush=True)
+                if request["params"]["messages"][-1]["content"] == "Measure context":
+                    events = [
+                        {"type": "delta", "text": "Completed reply"},
+                        {"type": "context_usage", "usedContextTokens": 512, "contextTokens": 4096},
+                        {"type": "result", "result": {}},
+                    ]
+                else:
+                    events = [
+                        {"type": "delta", "text": "Saved partial reply"},
+                        {"type": "error", "message": "Provider disconnected"},
+                    ]
+                for event in events:
+                    print(json.dumps(dict(event, id=request["id"])), flush=True)
         """#
         let agent = AgentClient(executableURL: URL(fileURLWithPath: "/usr/bin/python3"),
                                 arguments: ["-u", "-c", script], environment: ["PATH": "/usr/bin:/bin"])
@@ -769,7 +1109,14 @@ import FritzUpdates
         let chat = ChatStore(agent: agent, repository: repository, threadID: selection.thread.id,
                              projectPath: selection.project.directory)
         await chat.restore()
-        chat.select(ChatModelOption(connection: ProviderConnection(name: "Mock", provider: .openAICompatible, modelID: "fixture")))
+        let model = ChatModelOption(connection: ProviderConnection(name: "Mock", provider: .openAICompatible, modelID: "fixture"))
+        chat.select(model)
+        let measured = expectation(description: "Context was measured on a completed reply")
+        chat.onIdle = { measured.fulfill() }
+        chat.draft = "Measure context"
+        chat.send()
+        await fulfillment(of: [measured], timeout: 2)
+        XCTAssertEqual(chat.contextUsage?.used, 512)
 
         for stopsByUser in [true, false] {
             let completed = expectation(description: stopsByUser ? "User stop was saved" : "Provider interruption was saved")
@@ -779,14 +1126,18 @@ import FritzUpdates
             chat.send()
             await fulfillment(of: [completed], timeout: 2)
             XCTAssertEqual(chat.messages.last?.wasStoppedByUser, stopsByUser)
-            XCTAssertEqual(chat.error, stopsByUser ? nil : "Provider disconnected")
         }
 
-        let restored = ProjectRepository(directory: root)
-        let messages = try await restored.transcript(selection.thread.id)
-        let responses = messages.filter { $0.role == "assistant" }
-        XCTAssertEqual(responses.map(\.wasStoppedByUser), [false, true])
-        XCTAssertTrue(responses.allSatisfy { !$0.isComplete && $0.elapsedTime != nil })
+        let restored = ChatStore(agent: agent, repository: ProjectRepository(directory: root),
+                                 threadID: selection.thread.id, projectPath: selection.project.directory)
+        await restored.restore()
+        restored.synchronizeModel(models: [model])
+        let responses = restored.messages.filter { $0.role == "assistant" && !$0.isComplete }
+        XCTAssertEqual(responses.map(\.wasStoppedByUser), [true, false])
+        XCTAssertEqual(responses.map(\.failureMessage), [nil, "Provider disconnected"])
+        XCTAssertEqual(responses.map(\.content), ["", "Saved partial reply"])
+        XCTAssertTrue(responses.allSatisfy { $0.elapsedTime != nil })
+        XCTAssertEqual(restored.contextUsage?.used, 512)
     }
 
     func testInterruptedTurnRetainsTextAndReceiptsAndDoesNotReplayUnknownOutcome() async throws {
@@ -838,7 +1189,8 @@ import FritzUpdates
         XCTAssertNil(workspace.error)
         XCTAssertEqual(workspace.projects.count, 50)
         XCTAssertTrue(workspace.hasMoreProjects)
-        XCTAssertTrue(workspace.hasMoreThreads)
+        let selectedProjectID = try XCTUnwrap(workspace.selectedProject?.id)
+        XCTAssertTrue(workspace.sidebarThreadPage(in: selectedProjectID).hasMore)
         XCTAssertEqual(workspace.selectedProject?.name, "Fixture Project 5000")
         let chat = try XCTUnwrap(workspace.selectedChat)
         XCTAssertEqual(chat.draft, "Fixture draft")
@@ -850,6 +1202,11 @@ import FritzUpdates
         XCTAssertLessThan(chat.messages.reduce(0) { $0 + $1.content.utf8.count }, 256 * 1024)
         let body = try await workspace.repository.body(last.id, from: 12)
         XCTAssertEqual(body.reduce(0) { $0 + $1.utf8.count }, 4 * 64 * 1024)
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let copied = try await ChatResponseClipboard.copy(last, from: workspace.repository, to: pasteboard)
+        XCTAssertTrue(copied)
+        XCTAssertEqual(pasteboard.string(forType: .string)?.utf8.count, 1_048_576)
         let tool = try await workspace.repository.tool(last.id, callID: "fixture-tool")
         XCTAssertEqual(tool?.result?.utf8.count, 32000)
         for _ in 0..<6 { await chat.older() }
@@ -873,8 +1230,10 @@ import FritzUpdates
         await workspace.pageProjects(forward: true)
         XCTAssertEqual(workspace.projects.first?.position, 51)
         XCTAssertEqual(workspace.selectedThreadID, thread)
-        await workspace.pageThreads(forward: true)
-        XCTAssertTrue(workspace.threads.allSatisfy { !$0.isArchived })
+        await workspace.pageThreads(in: selectedProjectID, forward: true)
+        let nextPage = workspace.sidebarThreadPage(in: selectedProjectID)
+        XCTAssertEqual(nextPage.cursors.count, 2)
+        XCTAssertTrue(nextPage.rows.allSatisfy { !$0.isArchived })
 
         let model = ChatModelOption(connection: ProviderConnection(name: "Mock", provider: .openAICompatible, modelID: "fixture"))
         let prepared = try await workspace.repository.beginTurn(thread: thread, turn: UUID(), prompt: "Continue",
@@ -976,6 +1335,7 @@ import FritzUpdates
         let database = AppDatabase(directory: root)
         let settings = AppSettings(database: database)
         settings.appearance = "dark"
+        settings.webSearchEngine = .google
         settings.updateChannel = "beta"
         settings.selectedTab = "harness"
         settings.harness.automaticCompaction = false
@@ -991,6 +1351,7 @@ import FritzUpdates
         let restoredDatabase = AppDatabase(directory: root)
         let restored = AppSettings(database: restoredDatabase)
         XCTAssertEqual(restored.appearance, "dark")
+        XCTAssertEqual(restored.webSearchEngine, .google)
         XCTAssertEqual(restored.updateChannel, "beta")
         XCTAssertEqual(restored.selectedTab, "harness")
         XCTAssertEqual(restored.harness, settings.harness)
@@ -998,6 +1359,7 @@ import FritzUpdates
         XCTAssertEqual(ProviderStore(agent: AgentClient(), database: restoredDatabase).recentIDs, ["chosen"])
         let separate = AppSettings(database: AppDatabase(directory: try directory()))
         XCTAssertEqual(separate.appearance, "system")
+        XCTAssertEqual(separate.webSearchEngine, .duckDuckGo)
         XCTAssertEqual(separate.updateChannel, "release")
         XCTAssertTrue(separate.quantizedKVCacheModelIDs.isEmpty)
     }

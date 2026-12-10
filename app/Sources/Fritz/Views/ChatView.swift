@@ -117,6 +117,18 @@ struct ChatView: View {
             }
             return .handled
         })
+        .alert("Low Memory for Local Model", isPresented: Binding(
+            get: { canCompose && store.localMemoryWarning != nil },
+            set: { if !$0 { store.localMemoryWarning = nil } }
+        ), presenting: store.localMemoryWarning) { warning in
+            if warning.canUse8BitKVCache {
+                Button("Use 8-bit KV Cache") { retryLocalModel(warning, use8BitKVCache: true) }
+            }
+            Button("Load Anyway") { retryLocalModel(warning, use8BitKVCache: false) }
+            Button("Cancel", role: .cancel) {}
+        } message: { warning in
+            Text(warning.message)
+        }
         .onExitCommand(perform: store.stopByUser)
         .defaultFocus($isFocused, true)
         .task {
@@ -159,6 +171,12 @@ struct ChatView: View {
         .onChange(of: store.isResponding) { _, responding in if !responding { synchronizeModel() } }
     }
 
+    private func retryLocalModel(_ warning: ChatStore.LocalMemoryWarning, use8BitKVCache: Bool) {
+        guard canCompose, !isPreparingModel else { return }
+        store.retryLocalModel(warning, use8BitKVCache: use8BitKVCache, resolveMentions: browserTabs.chatScope,
+                              calendar: calendar, integrations: integrations)
+    }
+
     private var composer: ChatComposer {
         ChatComposer(
             draft: $store.mentionDraft,
@@ -172,10 +190,7 @@ struct ChatView: View {
             toggleLocalModel: toggleLocalModel,
             isResponding: store.isResponding,
             isFocused: $isFocused,
-            models: providers.pickerModels,
-            recentModels: providers.recentModels,
-            installedLocalIDs: providers.installedLocalModelIDs,
-            modelProviders: providers.providerOrder,
+            providers: providers,
             selectedModel: store.selectedModel,
             selectedEffort: store.effort,
             selectedSpeed: store.speed,
@@ -302,6 +317,7 @@ struct ChatView: View {
                     activeTools: isActive ? store.activeTools : [],
                     repository: store.repository,
                     openBody: { bodyEntry = message },
+                    copyResponse: { await copyResponse(message, isStreaming: isActive) },
                     saveToInbox: isActive || message.content.isEmpty ? nil : { saveToInbox(message) },
                     addFollowUp: { message in
                         store.draft = store.draft.isEmpty ? message : store.draft + "\n\n" + message
@@ -378,6 +394,17 @@ struct ChatView: View {
         }
         if old.contentHeight != new.contentHeight || old.viewportHeight != new.viewportHeight {
             scrollToLatestIfFollowing()
+        }
+    }
+
+    private func copyResponse(_ message: ChatMessage, isStreaming: Bool) async -> Bool {
+        do {
+            return try await ChatResponseClipboard.copy(message, from: store.repository, isStreaming: isStreaming)
+        } catch is CancellationError {
+            return false
+        } catch {
+            store.error = "Could not copy the response: \(error.localizedDescription)"
+            return false
         }
     }
 

@@ -15,6 +15,7 @@ struct ChatMessage: Identifiable, Equatable, Sendable {
     var elapsedTime: TimeInterval?
     var usageSummary: ChatResponseUsageSummary?
     var contextUsage: ChatContextUsage?
+    var failureMessage: String?
     var attachmentNames: [String] = []
 }
 
@@ -58,6 +59,7 @@ struct TurnMetadata: Codable, Sendable {
     var usageSummary: ChatResponseUsageSummary?
     var wasStoppedByUser: Bool?
     var contextUsage: ChatContextUsage?
+    var failureMessage: String?
 }
 
 struct ContextToolExchange: Codable, Sendable {
@@ -123,7 +125,22 @@ private struct CompactionReceipt: Decodable {
     private(set) var hasOlder = false
     private(set) var hasNewer = false
     private(set) var windowRevision = 0
-    var error: String?
+    private enum ChatError {
+        case message(String)
+        case unsupportedPhotos
+    }
+    private var displayedError: ChatError?
+    var error: String? {
+        get {
+            switch displayedError {
+            case .message(let message): return message
+            case .unsupportedPhotos where hasUnsupportedPhotos:
+                return "This Fritz model accepts text. Choose a model that supports images or remove the photos."
+            default: return nil
+            }
+        }
+        set { displayedError = newValue.map(ChatError.message) }
+    }
     var selectedModel: ChatModelOption?
     var effort: ChatReasoningEffort = .medium { didSet { schedulePreferences() } }
     var speed: ChatSpeed = .standard { didSet { schedulePreferences() } }
@@ -197,7 +214,7 @@ private struct CompactionReceipt: Decodable {
             speed = preferences.speed
             projectAccessOverride = preferences.projectAccessOverride
             setLatest(page)
-            lastContextUsage = page.first { $0.role == "assistant" }?.contextUsage
+            lastContextUsage = page.lazy.compactMap(\.contextUsage).first
             isReady = true
         } catch { self.error = "Could not restore the conversation: \(error.localizedDescription)" }
     }
@@ -227,6 +244,10 @@ private struct CompactionReceipt: Decodable {
         isReady && !storageFailure && !isImportingAttachments
             && (!draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !attachments.isEmpty)
             && selectedModel?.connectionID != nil && agent.isRunning && !isResponding
+    }
+
+    private var hasUnsupportedPhotos: Bool {
+        selectedModel?.provider == .fritz && attachments.contains { $0.image != nil }
     }
 
     func addAttachments(_ urls: [URL]) {
@@ -281,12 +302,14 @@ private struct CompactionReceipt: Decodable {
             select(saved, restoring: true)
         } else {
             selectedModel = nil
+            localMemoryWarning = nil
         }
     }
 
     func select(_ model: ChatModelOption, restoring: Bool = false) {
         guard model.category == .llm, !isResponding else { return }
         let initial = loadedPreferences.modelID == nil && !restoring
+        if selectedModel?.id != model.id { localMemoryWarning = nil }
         selectedModel = model
         loadedPreferences.connectionID = model.connectionID
         loadedPreferences.modelID = model.modelID
@@ -297,24 +320,63 @@ private struct CompactionReceipt: Decodable {
         schedulePreferences()
     }
 
-    func startLocalModel() {
+    struct LocalMemoryWarning {
+        let modelID: String
+        let message: String
+        let canUse8BitKVCache: Bool
+        let wasSending: Bool
+    }
+
+    var localMemoryWarning: LocalMemoryWarning?
+
+    func startLocalModel(allowMemoryOvercommit: Bool = false) {
         guard let model = selectedModel, model.provider == .fritz, let connectionID = model.connectionID,
               agent.isRunning, !isResponding else { return }
         error = nil
-        let run = loadLocalModel(model, connectionID: connectionID, harness: appSettings?.harness ?? HarnessSettings())
+        localMemoryWarning = nil
+        let run = loadLocalModel(model, connectionID: connectionID, harness: appSettings?.harness ?? HarnessSettings(),
+                                 allowMemoryOvercommit: allowMemoryOvercommit)
         Task { [weak self] in
             do {
                 try await run.waitUntilLoaded(UUID())
             } catch is CancellationError {
             } catch {
-                if self?.selectedModel?.id == model.id { self?.error = error.localizedDescription }
+                guard let self, !isResponding, localMemoryWarning?.wasSending != true else { return }
+                handleStartupFailure(error, model: model, wasSending: false)
             }
         }
     }
 
-    private func loadLocalModel(_ model: ChatModelOption, connectionID: UUID, harness: HarnessSettings) -> LocalChatRuntime.Run {
+    private func loadLocalModel(_ model: ChatModelOption, connectionID: UUID, harness: HarnessSettings,
+                                allowMemoryOvercommit: Bool) -> LocalChatRuntime.Run {
         localChat.start(model, connectionID: connectionID, harness: harness,
-                        quantized: appSettings?.quantizedKVCacheModelIDs.contains(model.modelID) == true)
+                        quantized: appSettings?.quantizedKVCacheModelIDs.contains(model.modelID) == true,
+                        allowMemoryOvercommit: allowMemoryOvercommit)
+    }
+
+    private func handleStartupFailure(_ error: any Error, model: ChatModelOption, wasSending: Bool) {
+        guard selectedModel?.id == model.id else { return }
+        if let failure = error as? AgentFailure, let canUse8BitKVCache = failure.canUse8BitKVCache {
+            localMemoryWarning = LocalMemoryWarning(modelID: model.id, message: failure.message,
+                                                   canUse8BitKVCache: canUse8BitKVCache, wasSending: wasSending)
+        } else {
+            self.error = error.localizedDescription
+        }
+    }
+
+    func retryLocalModel(_ warning: LocalMemoryWarning, use8BitKVCache: Bool,
+                         resolveMentions: @escaping (ChatMentionDraft) -> BrowserToolScope,
+                         calendar: CalendarAccess, integrations: DesktopIntegrations) {
+        guard let model = selectedModel, model.id == warning.modelID, !isResponding, agent.isRunning else { return }
+        if use8BitKVCache {
+            appSettings?.quantizedKVCacheModelIDs.insert(model.modelID)
+        }
+        if warning.wasSending {
+            send(resolveMentions: resolveMentions, calendar: calendar, integrations: integrations,
+                 allowMemoryOvercommit: !use8BitKVCache)
+        } else {
+            startLocalModel(allowMemoryOvercommit: !use8BitKVCache)
+        }
     }
 
     func stopLocalModel() {
@@ -324,14 +386,16 @@ private struct CompactionReceipt: Decodable {
     }
 
     func send(resolveMentions: ((ChatMentionDraft) -> BrowserToolScope)? = nil, recallPastChats: Bool = false,
-              calendar: CalendarAccess? = nil, integrations: DesktopIntegrations? = nil) {
+              calendar: CalendarAccess? = nil, integrations: DesktopIntegrations? = nil,
+              allowMemoryOvercommit: Bool = false) {
         let calendarScope = calendar?.scope()
         guard canSend, let model = selectedModel, let connectionID = model.connectionID else { return }
-        if model.provider == .fritz, attachments.contains(where: { $0.image != nil }) {
-            error = "This Fritz model accepts text. Choose a model that supports images or remove the photos."
+        if hasUnsupportedPhotos {
+            displayedError = .unsupportedPhotos
             return
         }
         error = nil
+        localMemoryWarning = nil
         responseTokens = nil
         activity = .status("Starting…")
         responseUsage = ChatUsage()
@@ -345,6 +409,7 @@ private struct CompactionReceipt: Decodable {
         let originalDraft = mentionDraft
         let originalAttachments = attachments
         let browserScope = resolveMentions?(originalDraft)
+        let webResearch = WebResearch(engine: appSettings?.webSearchEngine ?? .duckDuckGo)
         var committedPreferences = preferences
         committedPreferences.draft = ""
         committedPreferences.mentionDraft = nil
@@ -354,13 +419,16 @@ private struct CompactionReceipt: Decodable {
         isResponding = true
         isStartingTurn = true
         preferenceTask?.cancel()
-        let run = model.provider == .fritz ? loadLocalModel(model, connectionID: connectionID, harness: harness) : nil
+        let run = model.provider == .fritz
+            ? loadLocalModel(model, connectionID: connectionID, harness: harness, allowMemoryOvercommit: allowMemoryOvercommit)
+            : nil
         responseModel = run
         if run?.status.phase == .starting { activity = .status("Loading model…") }
         responseTask = Task {
             let started = Date()
             var complete = false
             var persisted = false
+            var turnFailure: String?
             var turnContextUsage: ChatContextUsage?
             do {
                 if let run {
@@ -431,6 +499,7 @@ private struct CompactionReceipt: Decodable {
                     try Task.checkCancellation()
                     guard !stopRequested else { throw CancellationError() }
                     var desktopTools = integrationScope?.tools.map(\.rawValue) ?? []
+                    desktopTools += WebResearch.Tool.allCases.map(\.rawValue)
                     if inbox?.isAvailable == true { desktopTools.append("ask_user") }
                     if !desktopTools.isEmpty { params["desktopTools"] = desktopTools.sorted() }
                     if let integrationScope {
@@ -460,6 +529,8 @@ private struct CompactionReceipt: Decodable {
                                     } else {
                                         result = ["error": "Calendar is disabled for this message."]
                                     }
+                                } else if let name = event.name, let tool = WebResearch.Tool(rawValue: name) {
+                                    result = await webResearch.execute(tool, details: event.details)
                                 } else if let name = event.name, let tool = DesktopIntegrations.Tool(rawValue: name),
                                           let integrations, let integrationScope {
                                     var approvalID: UUID?
@@ -499,12 +570,18 @@ private struct CompactionReceipt: Decodable {
                         }
                     }
                     complete = !stopRequested && activeMessage?.content.isEmpty == false
-                    if !stopRequested && !complete { error = "The provider returned an empty response. Try another model." }
+                    if !stopRequested && !complete {
+                        turnFailure = "The provider returned an empty response. Try another model."
+                    }
                 }
             } catch is CancellationError where model.provider == .fritz && !persisted {
             } catch {
-                if !stopRequested || !persisted { self.error = error.localizedDescription }
-                if persisted && !stopRequested { agent.cancel(turn.uuidString) }
+                if !persisted {
+                    handleStartupFailure(error, model: model, wasSending: true)
+                } else if !stopRequested {
+                    turnFailure = error.localizedDescription
+                    agent.cancel(turn.uuidString)
+                }
             }
             run?.endTurn(turn)
             responseModel = nil
@@ -520,7 +597,8 @@ private struct CompactionReceipt: Decodable {
                 let terminal = TurnMetadata(complete: complete, provider: model.provider, modelID: model.modelID,
                                             elapsedTime: elapsed, usageSummary: usage,
                                             wasStoppedByUser: wasStoppedByUser ? true : nil,
-                                            contextUsage: complete ? turnContextUsage : nil)
+                                            contextUsage: complete ? turnContextUsage : nil,
+                                            failureMessage: turnFailure)
                 do {
                     try await flush(turn: turn, terminal: terminal)
                 } catch {
@@ -532,6 +610,7 @@ private struct CompactionReceipt: Decodable {
                 activeMessage?.wasStoppedByUser = wasStoppedByUser
                 activeMessage?.elapsedTime = elapsed
                 activeMessage?.usageSummary = usage
+                activeMessage?.failureMessage = turnFailure
                 publishActive()
             }
             activeMessage = nil

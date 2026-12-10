@@ -58,8 +58,10 @@ local models.
 The message field receives focus when opening or switching threads, without a focus
 border. Return sends; Shift-Return inserts a newline. Escape stops generation. ⌘N
 creates a chat, ⇧⌘N opens New Project, and ⌘, opens Settings. The toolbar opens its
-Models page directly. Projects and the selected thread are restored on the next launch. Large sidebars
-page projects and the expanded project's threads independently.
+Models page directly. Project chat lists start expanded. Use a folder’s disclosure
+arrow to show or hide its chats. Each folder keeps its own visibility across chat
+switches and relaunches. Fritz also restores the selected thread. Large sidebars
+page projects and each project’s chats independently.
 Switching threads keeps an in-progress response attached to its original thread.
 
 ## Activity and usage

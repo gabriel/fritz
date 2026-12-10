@@ -36,6 +36,6 @@ do not invent an alternate app launch or agent transport. Split unrelated
 responsibilities when needed for the requested change, without reorganizing the
 project or scaffolding a new app.
 
-Follow root AGENTS.md for `make dev-open` and affected UI checks.
+Follow root AGENTS.md for `mise dev-open` and affected UI checks.
 A successful build alone does not verify a visual change. These local references
 are self-contained and require no globally installed macOS skills.

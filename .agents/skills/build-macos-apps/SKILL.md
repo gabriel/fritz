@@ -9,15 +9,15 @@ metadata:
 
 # Build macOS apps in Fritz
 
-Read the affected Make target and nearby implementation before changing the
+Read the affected mise task and nearby implementation before changing the
 build or runtime. Fritz already has an app, bundle staging, and test harnesses.
 Use those entry points and declared platform/toolchain settings.
 
 ## Build and debug
 
 Read [runtime verification](../../../docs/agents/runtime-verification.md).
-`make setup` resolves locked dependencies; `make build` stages and signs
-`dist/Fritz.app`, and `make dev-open` builds and opens it for normal use. For
+`mise setup` resolves locked dependencies; `mise build` stages and signs
+`dist/Fritz.app`, and `mise dev-open` builds and opens it for normal use. For
 verification, launch that artifact with the documented isolated data directory
 and mock provider. Use its bundled `Contents/Resources/fritz` for CLI checks.
 The app supervises `fritz --agent` through private pipes.
@@ -33,14 +33,13 @@ process teardown for agent failures. Never use broad process-name killing or
 attach to an installed app or another checkout's processes.
 
 Keep the checked-in Xcode project synchronized with `app/project.yml` using
-XcodeGen when structure changes. Use the existing Make/build path rather than
-launching a raw GUI executable or hand-staging a second bundle. Optimized local
-builds use `CONFIGURATION=release make build`; installing or distributing an app
+XcodeGen when structure changes. Stage the app with `mise build`. Optimized local
+builds use `CONFIGURATION=release mise build`; installing or distributing an app
 requires the corresponding user request.
 
 ## Tests, logging, and signing
 
-Run the affected repository checks (`make test` and `make check` for runtime
+Run the affected repository checks (`mise test` and `mise check` for runtime
 changes). Distinguish setup/fixture failures, compiler errors, assertions,
 crashes, and async timing failures. Narrow reruns around the failing case; a
 suspected flake needs evidence. Visual changes also require

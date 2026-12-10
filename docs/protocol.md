@@ -21,7 +21,7 @@ The app launches the bundled `fritz --agent`. Each stdin line is a JSON request 
 | `localModels.install` | `modelId`, optional absolute `directory` | Download progress, then `modelId` and `installed: true`; saves the selected folder after success |
 | `localModels.huggingFaceLookup` | `repository` model URL or `owner/model` | Public repository, pinned commit, and checksummed single-file GGUF choices |
 | `localModels.huggingFaceImport` | `repository`, `revision`, `file` from lookup | Download progress, then `modelId` and `installed: true`; registers GGUF context metadata after verification |
-| `chat.startLocal` | `connectionId`, `model`, optional `context` and `quantizeKVCache` | Loading progress and an allocation activity event. The request ID identifies the live session until cancellation or error. |
+| `chat.startLocal` | `connectionId`, `model`, optional `context`, `quantizeKVCache`, and `allowMemoryOvercommit` | Loading progress and an allocation activity event. The request ID identifies the live session until cancellation or error. |
 | `chat` | `connectionId`, `model`, `messages`, optional `effort`, `speed`, `context`, `localSessionId` | Stream, then empty result |
 | `decisionModels.list` | Optional `modelId`; optional absolute `directory` requires `modelId` | Pinned local decision catalog, download `directory`, file-presence installation status, and `path` (installed ONNX graph path or null) |
 | `decisionModels.install` | `modelId`, optional absolute `directory` | Explicit verified download, progress events, and installed result; saves the selected folder after success |
@@ -75,7 +75,9 @@ models on official endpoints when live metadata is absent.
 The optional `context` object accepts `automaticCompaction` (defaults to true),
 `contextTokens`, `reserveTokens`, and `keepRecentTokens`. Omitted token settings
 adapt to the model. Local budgeting uses the window actually allocated by
-llama.cpp. Automatic measures candidate windows up to the catalog startup
+llama.cpp. Without an explicit reply budget, native chat reserves up to 2,048
+tokens or half the loaded model’s context window, whichever is smaller.
+Automatic measures candidate windows up to the catalog startup
 ceiling or the model’s published limit and accounts for model weights, KV cache,
 compute buffers, and runtime headroom. Inkling can use smaller prompt-processing
 batches to fit a larger window. Automatic reserves at least 4 GiB or one quarter
@@ -86,7 +88,15 @@ For a fixed budget Fritz caps the request at the model’s limit and reports
 an allocation error if the window cannot fit. A local `activity` event reports
 the selected window in `contextTokens`. Set `quantizeKVCache` on
 `chat.startLocal` to use an 8-bit key and value cache for that model session.
-The memory estimate and the allocated context use the same cache format. The app agent and CLI
+The memory estimate and the allocated context use the same cache format. If
+the minimum Automatic context exceeds the budget, `chat.startLocal` returns
+an error event with `canUse8BitKVCache`. The Boolean indicates whether the
+8-bit alternative was measured successfully and differs from the current cache
+mode. After user approval, a new `chat.startLocal` request can set
+`allowMemoryOvercommit` to attempt the minimum Automatic context if it still
+exceeds the estimate. A fixed budget still uses its normal admission check.
+
+The app agent and CLI
 supervisor allow local chat to start at normal or warning-level macOS memory
 pressure. They sample pressure every 500 ms during loading, inference, and idle
 time. Warning-level pressure and swap growth let the chat continue. Critical
@@ -143,6 +153,8 @@ Import and export text uses cURL only; JSON envelopes are not supported. Export 
 Provider migration is a one-time host import with no API keys in its payload or result. Rust copies the referenced Keychain items into the destination namespace without deleting the sources or replacing existing destination keys. The full batch is validated before copying. Provider records, default selection, UUID mappings, and completion commit in one SQLite transaction. A credential/storage failure leaves the migration incomplete and retryable. Already configured connections are preserved; duplicate targets map to the existing UUID. Name or identity conflicts with a different target stop the migration. An existing default is preserved; otherwise the imported LLM default is selected. Retrying a completed `migrationId` returns the original mapping without reading source credentials or overwriting subsequent user changes.
 
 Events are `delta` with `text`, `usage` with one merged provider usage record and a 1-based `model_call` per model turn, `result` with `result`, `error` with `message`, or `cancelled`. `result`, `error`, and `cancelled` terminate the corresponding request. Registry writes run in arrival order; discovery and chat run asynchronously. The protocol never returns a saved API key. Credentials are passed only over the private input pipe.
+
+Delta boundaries have no semantic meaning. The Swift client can deliver adjacent deltas for the same request together when they are available in one pipe read. It delivers text in order and flushes it before the next event.
 
 Local installs also emit `progress` with `status` (`checking`, `downloading`,
 `ready`), `downloaded`, and `total` byte counts. Once sampled, downloading events
@@ -273,11 +285,19 @@ array enables `inspect_page(tab)`, `click_element(tab, element)`, and
 scoped to a current inspection and document. The app rejects actions outside
 the referenced origin and treats page text as untrusted tool output.
 
+Desktop chat also advertises `search_web(query)` and `read_web_result(id)`
+through `desktopTools`, independently of tab mentions. The app host searches
+the engine selected in General Settings (DuckDuckGo by default) using a nonpersistent WebKit session and returns up to eight result
+IDs and titles. A read accepts an ID issued within that chat turn and returns
+the final URL, title, up to 10,000 UTF-16 code units of page text, and a
+truncation flag. The search snippet, when present, is labeled separately. Both calls use the existing host tool reply and cancellation
+path. Inbox tab conditions do not advertise research tools.
+
 A tab descriptor can also advertise `nativeObservation: true`. For these tabs,
 `read_page(tab)` reads the referenced WebKit or Chromium tab’s main-document accessibility tree and checks
-the origin and document identity around capture. The host returns a versioned
-`page-observation` snapshot. The Rust harness returns the URL, semantic Markdown
-in `text`, labeled controls with accessibility-sourced state, and a `truncated`
+the origin and document identity around capture. The host returns a page-observation 0.2.0 tree with a fresh `snapshot_id` and ordered `nodes`.
+The Rust harness returns the URL, the rendered tree in `text` (including
+observed control labels and states), and a `truncated`
 flag for incomplete captures. Unreported state is unknown. Subframes and field
 values are outside the capture. This tool supplies observations without running
 page scripts. WebKit reads require macOS Accessibility permission for Fritz.
@@ -579,3 +599,27 @@ cleanup error returns the new setting with an actionable `warning`; it does not
 pretend the setting change rolled back. Setting changes exclude active downloads;
 relocation additionally takes file/directory use locks so affected loaded models
 must stop first. Cancellation and stdin closure release locks normally.
+
+## Linear on macOS
+
+The desktop app sends these private pipe requests to its bundled agent. Native desktop chat relays approved issue and comment actions through these methods. OAuth operations remain private to the app and agent. Only the system browser and the agent participate in OAuth. Tokens stay in Keychain.
+
+| Method | Parameters | Result |
+| --- | --- | --- |
+| `linear.status` | None | Optional connection with organization UUID, viewer UUID and workspace name, plus granted `canWrite` |
+| `linear.begin` | Public `clientID` and optional `enableWriting` | Authorization URL with read scope, state and an S256 challenge. Writing adds the issue and comment scopes. |
+| `linear.finish` | Callback `code` and `state` | Connection identity and granted `canWrite` after exchange and viewer lookup |
+| `linear.disconnect` | None | `revoked` indicates whether remote revocation was confirmed |
+| `linear.inbox`, `linear.issues`, `linear.projects`, `linear.teams` | Expected `connection` and GraphQL `variables` | Paginated `data.page` |
+| `linear.issue`, `linear.project`, `linear.team` | Expected connection and variables containing the record ID | `data.item` |
+| `linear.comments`, `linear.projectTeams`, `linear.teamProjects` | Expected connection and variables containing the parent ID and optional cursor | Paginated `data.parent.page` |
+| `linear.createIssue` | Expected connection, with `draftID`, `teamID`, `title` and optional `description` in variables | `data.write` with success and created issue ID |
+| `linear.updateIssue` | Expected connection, with issue `id` and at least one of `title` or `description` in variables | `data.write` with success and updated issue ID |
+| `linear.createComment` | Expected connection, with issue `id`, `draftID` and `body` in variables | `data.write` with success and created comment ID |
+
+The agent checks scopes after any token rotation and builds mutation inputs from the listed fields. Each create draft keeps its UUID across retries. Writes require explicit submission from a native form.
+
+The agent selects a fixed query for each read and validates the expected connection against Keychain. Resource reads can report `offline`, `unavailable`, or `reconnect` in the failure field. Other errors use the normal protocol error envelope. The app uses cached pages after connectivity failures and clears affected previews when access is lost. Disconnect invalidates outstanding app reads. The client initiates Inbox reads on user interaction and lifecycle events, with no recurring synchronization timer.
+
+
+Desktop Chat offers `linear_create_issue`, `linear_update_issue`, and `linear_post_comment` when the current Linear connection has write access. The app resolves the team key or issue identifier with a fresh read, shows a review in Chat and Inbox, and checks the captured connection again after approval. The model receives a success receipt with the item ID and available Linear link. A declined, timed-out, or stale approval cannot submit a mutation.

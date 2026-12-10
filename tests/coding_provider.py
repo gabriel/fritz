@@ -119,7 +119,7 @@ class CodingProvider(Provider):
             elif model == "live-browser-native" and n == 7:
                 observation = decoded[-1]
                 assert "Ships Tuesday" in observation["text"]
-                assert observation["controls"][0]["states"]["checked"] == {"value": True, "source": "accessibility"}
+                assert 'checkbox "Pickup" [state.checked=true]' in observation["text"]
                 assert observation["truncated"] is False
                 call = ("read_file", {"path": "hello.txt"})
             else:

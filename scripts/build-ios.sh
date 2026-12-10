@@ -38,7 +38,7 @@ case "$action" in
     ;;
   upload)
     if [[ ! -d "$archive" ]]; then
-      echo "Missing signed archive. Run make ios-archive first." >&2
+      echo "Missing signed archive. Run mise ios-archive first." >&2
       exit 1
     fi
     options="$(mktemp)"

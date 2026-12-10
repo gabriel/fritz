@@ -35,6 +35,8 @@ targets:
     platform: macOS
     sources:
       - path: Sources/Fritz
+      - path: ../design/branding/FritzMark.svg
+        buildPhase: resources
       - path: Resources/FritzRaven.icns
         buildPhase: resources
     dependencies:
@@ -75,6 +77,9 @@ targets:
       properties:
         CFBundleName: Fritz
         CFBundleDisplayName: Fritz
+        CFBundleURLTypes:
+          - CFBundleURLName: dev.fritz.linear
+            CFBundleURLSchemes: [fritz]
         CFBundleIconFile: FritzRaven.icns
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"

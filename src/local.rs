@@ -157,7 +157,7 @@ pub(crate) struct Session {
     pending_text: String,
     initial: Vec<crate::provider::Message>,
     rounds: Vec<Record>,
-    output_limit: usize,
+    output_limit: Option<usize>,
     system: String,
 }
 
@@ -201,7 +201,7 @@ impl Session {
             pending_text: String::new(),
             initial: request.messages.clone(),
             rounds: Vec::new(),
-            output_limit: 2048,
+            output_limit: None,
             system: system.into(),
         })
     }
@@ -251,7 +251,7 @@ impl Session {
     }
 
     pub(crate) fn rebuild(&mut self) {
-        self.configure(&self.system.clone(), Some(self.output_limit));
+        self.configure(&self.system.clone(), self.output_limit);
     }
 
     pub(crate) fn replace_result(
@@ -293,7 +293,7 @@ impl Session {
             }
         }
         self.messages = messages;
-        self.output_limit = output_limit.unwrap_or(2048);
+        self.output_limit = output_limit;
     }
 
     pub(crate) fn append_user(&mut self, content: &str) {
@@ -345,13 +345,15 @@ impl Session {
                     .expect("escaping literal delimiters preserves JSON")
             }
         })).collect();
-        let result = self
-            .engine
-            .model()
-            .await?
+        let model = self.engine.model().await?;
+        // Leave room for the prompt when no explicit reply budget was supplied.
+        let output_limit = self
+            .output_limit
+            .unwrap_or_else(|| (model.context_size / 2).clamp(1, 2048));
+        let result = model
             .chat(
                 json!({
-                    "messages":self.messages,"tools":tools,"limit":self.output_limit,
+                    "messages":self.messages,"tools":tools,"limit":output_limit,
                     "reuse_prompt":self.reuse_prompt,
                     "disable_thinking":models::manifest(self.engine.model_id())?.disable_thinking
                 }),

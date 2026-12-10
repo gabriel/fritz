@@ -6,8 +6,9 @@ import ToastUI
 
 @MainActor @Observable final class WorkspaceStore {
     private(set) var projects: [FritzProject] = []
-    private(set) var threads: [ProjectThread] = []
-    private(set) var expandedProjectID: UUID?
+    private var collapsedProjects: Set<UUID> = []
+    private var threadPages: [UUID: ThreadPage] = [:]
+    private static let collapsedProjectsKey = "collapsedSidebarProjects"
     private(set) var selectedProject: FritzProject?
     private(set) var selectedThread: ProjectThread?
     private(set) var selectedChat: ChatStore?
@@ -16,9 +17,7 @@ import ToastUI
     private(set) var isLoading = true
     private(set) var archiveRevision = 0
     private(set) var hasMoreProjects = false
-    private(set) var hasMoreThreads = false
     private(set) var projectCursors: [Int64] = [0]
-    private(set) var threadCursors: [Int64] = [0]
     // Shared workspace operations can originate in a different window, such as Settings.
     @TaskLocal static var errorToastTarget: ToastCenter?
     let errorToasts = ToastCenter()
@@ -31,6 +30,7 @@ import ToastUI
     }
 
     let inbox: InboxStore
+    private(set) var showsLinear = false
     private(set) var showsInbox = false
     private(set) var hasStandaloneChats = false
     private(set) var inboxProjectRevision = 0
@@ -44,11 +44,11 @@ import ToastUI
     @ObservationIgnored private var availabilityCheck = false
     @ObservationIgnored private var projectRevision = 0
     @ObservationIgnored private var threadRevision = 0
+    @ObservationIgnored private var threadPageRequests: [UUID: (revision: Int, cursors: [Int64])] = [:]
     @ObservationIgnored private var pendingSelection: UUID?
     private var requestedSidebarThreadID: UUID?
     private var unavailableProjects: Set<UUID> = []
     private var projectPageEnd: Int64?
-    private var threadPageEnd: Int64?
 
     init(agent: AgentClient, dataDirectory: URL = FritzPaths.data, localChat: LocalChatRuntime? = nil) {
         self.agent = agent
@@ -67,12 +67,13 @@ import ToastUI
         isEditing = true
         defer { isEditing = false; isLoading = false }
         do {
+            collapsedProjects = try database.setting(Self.collapsedProjectsKey) ?? []
+        } catch { self.error = "Could not restore sidebar visibility: \(error.localizedDescription)" }
+        do {
             let selection = try await repository.selection()
             selectedProject = selection?.project
             selectedThread = selection?.thread
-            expandedProjectID = selection?.project.id
             try await loadProjects()
-            try await loadThreads()
             try await refreshStandaloneChats()
             await refreshAvailability()
             await show(selection)
@@ -107,13 +108,16 @@ import ToastUI
         for (id, chat) in Array(chats.values) where unavailable.contains(id) { chat.stop() }
     }
 
-    func expand(_ projectID: UUID, expanded: Bool) async {
-        guard !isEditing, expanded || expandedProjectID == projectID else { return }
-        await run {
-            self.expandedProjectID = expanded ? projectID : nil
-            self.threadCursors = [0]
-            try await self.loadThreads()
-        }
+    func isExpanded(_ projectID: UUID) -> Bool {
+        !collapsedProjects.contains(projectID)
+    }
+
+    func setExpanded(_ expanded: Bool, projectID: UUID) {
+        guard expanded != isExpanded(projectID) else { return }
+        if expanded { collapsedProjects.remove(projectID) }
+        else { collapsedProjects.insert(projectID) }
+        do { try database.set(collapsedProjects, for: Self.collapsedProjectsKey) }
+        catch { self.error = "Could not save sidebar visibility: \(error.localizedDescription)" }
     }
 
     func pageProjects(forward: Bool) async {
@@ -128,30 +132,53 @@ import ToastUI
         }
     }
 
-    func pageThreads(forward: Bool) async {
-        guard !isEditing else { return }
-        var cursors = threadCursors
-        if forward, hasMoreThreads, let threadPageEnd { cursors.append(threadPageEnd) }
+    func pageThreads(in projectID: UUID, forward: Bool) async {
+        guard !isEditing, let page = threadPages[projectID] else { return }
+        var cursors = page.cursors
+        if forward, page.hasMore, let end = page.rows.last?.position { cursors.append(end) }
         else if !forward, cursors.count > 1 { cursors.removeLast() }
         else { return }
-        await run { try await self.loadThreads(cursors: cursors) }
+        await run { try await self.loadThreads(in: projectID, cursors: cursors) }
+    }
+
+    func showLinear() {
+        showInbox()
+        showsLinear = true
     }
 
     func showInbox() {
+        showsLinear = false
         requestedSidebarThreadID = nil
         pendingSelection = nil
         showsInbox = true
     }
 
-    func submitInboxRequest(_ text: String, projectID: UUID?, model: ChatModelOption, autoStart: Bool,
+    func captureChatMessage(_ message: ChatMessage, projectID: UUID?, threadID: UUID) async {
+        guard canSave else { return }
+        do {
+            let text = message.hasMoreBody ? try await repository.fullBody(message.id) : message.content
+            guard canSave else { return }
+            guard !text.isEmpty else { throw AgentFailure(message: "The saved message is unavailable.") }
+            guard inbox.capture(text, projectID: projectID, threadID: threadID, entryID: message.id) else {
+                throw AgentFailure(message: inbox.error ?? "Inbox is unavailable.")
+            }
+            if selectedThreadID == threadID, !isEditing { showInbox() }
+        } catch {
+            self.error = "Could not save the message to Inbox: \(error.localizedDescription)"
+        }
+    }
+
+    func submitInboxRequest(_ text: String, projectID: UUID?, model: ChatModelOption?, autoStart: Bool,
                             calendar: CalendarAccess? = nil, integrations: DesktopIntegrations? = nil) async -> Bool {
-        guard canSave, !isEditing, agent.isRunning, model.category == .llm, model.connectionID != nil else {
-            inbox.error = "An available default chat model is required to create a request."
+        guard canSave, !isEditing else { return false }
+        if !autoStart { return inbox.capture(text, projectID: projectID) }
+        guard agent.isRunning, let model, model.category == .llm, model.connectionID != nil else {
+            inbox.error = "An available default chat model is required to start a request."
             return false
         }
         let id = UUID()
         guard inbox.capture(text, projectID: projectID, id: id) else { return false }
-        if autoStart, let request = inbox.requests.first(where: { $0.id == id }) {
+        if let request = inbox.requests.first(where: { $0.id == id }) {
             await startInboxChat(request, projectID: projectID, model: model, send: true,
                                  calendar: calendar, integrations: integrations)
         }
@@ -159,12 +186,12 @@ import ToastUI
     }
 
     func startInboxChat(_ request: InboxRequest, projectID: UUID?, model: ChatModelOption? = nil, send: Bool = false,
-                        calendar: CalendarAccess? = nil, integrations: DesktopIntegrations? = nil) async {
+                        calendar: CalendarAccess? = nil, integrations: DesktopIntegrations? = nil, draft: String? = nil) async {
         await run {
             guard self.inbox.requests.contains(where: { $0.id == request.id && $0.status == .captured }) else { return }
             try await self.flushSelectedPreferences()
             let selection = try await self.repository.startInboxChat(id: request.id, projectID: projectID,
-                draft: request.title, defaultInstructions: self.appSettings.defaultInstructions)
+                draft: draft ?? request.title, defaultInstructions: self.appSettings.defaultInstructions)
             await self.showNew(selection)
             guard let chat = self.selectedChat, chat.isReady else {
                 throw AgentFailure(message: "The request is saved. Fritz could not open its chat.")
@@ -233,13 +260,14 @@ import ToastUI
         defer {
             if requestedSidebarThreadID == id { requestedSidebarThreadID = nil }
         }
-        if id == selectedThreadID { showsInbox = false; return }
+        if id == selectedThreadID { showsInbox = false; showsLinear = false; return }
         await run {
             guard let selection = try await self.repository.lookup(id) else { return }
             try await self.flushSelectedPreferences()
             try await self.repository.select(id)
-            await self.show(selection, revealOnFirstPage: self.expandedProjectID != selection.project.id)
+            await self.show(selection)
             self.showsInbox = false
+            self.showsLinear = false
         }
     }
 
@@ -292,10 +320,12 @@ import ToastUI
         if selection.project.id == ProjectRepository.standaloneID { hasStandaloneChats = true }
         do {
             try await loadProjects()
+            try await loadThreads(in: selection.project.id)
         } catch { self.error = error.localizedDescription }
-        await show(selection, revealOnFirstPage: true, initialModel: initialModel)
+        await show(selection, initialModel: initialModel)
         await refreshAvailability()
         showsInbox = false
+        showsLinear = false
     }
 
     func renameProject(_ id: UUID, to input: String) async {
@@ -336,6 +366,7 @@ import ToastUI
 
     func setArchived(_ id: UUID, _ archived: Bool) async {
         await run {
+            guard let projectID = try await self.repository.lookup(id)?.project.id else { return }
             await self.chats[id]?.1.finish()
             try await self.repository.archive(id, archived: archived)
             self.archiveRevision += 1
@@ -343,8 +374,7 @@ import ToastUI
                 if archived { await self.show(nil) }
                 else { self.selectedThread = try await self.repository.lookup(id)?.thread }
             }
-            try await self.loadThreads()
-            try await self.refreshStandaloneChats()
+            try await self.refreshThreadPage(in: projectID)
         }
     }
 
@@ -370,11 +400,7 @@ import ToastUI
             for chat in projectChats { self.chats.removeValue(forKey: chat.threadID) }
             self.unavailableProjects.remove(id)
             if deletingSelection { await self.show(nil) }
-            if self.expandedProjectID == id {
-                self.expandedProjectID = nil
-                self.threadCursors = [0]
-                try await self.loadThreads()
-            }
+            self.setExpanded(true, projectID: id)
             try await self.loadProjects()
             if self.projects.isEmpty, self.projectCursors.count > 1 {
                 try await self.loadProjects(cursors: [0])
@@ -384,6 +410,7 @@ import ToastUI
 
     func deleteThread(_ id: UUID) async {
         await run {
+            guard let projectID = try await self.repository.lookup(id)?.project.id else { return }
             await self.chats[id]?.1.finish()
             try await self.repository.delete(id)
             self.archiveRevision += 1
@@ -392,8 +419,7 @@ import ToastUI
                 self.selectedChat = nil
                 await self.show(nil)
             }
-            try await self.loadThreads()
-            try await self.refreshStandaloneChats()
+            try await self.refreshThreadPage(in: projectID)
         }
     }
 
@@ -422,7 +448,7 @@ import ToastUI
         for chat in pending { await chat.finish() }
     }
 
-    private func show(_ selection: ProjectSelection?, revealOnFirstPage: Bool = false, initialModel: ChatModelOption? = nil) async {
+    private func show(_ selection: ProjectSelection?, initialModel: ChatModelOption? = nil) async {
         let priorChat = selectedChat
         let chat: ChatStore?
         if let selection {
@@ -448,21 +474,16 @@ import ToastUI
 
         await chat?.restore()
         if let chat, chat.isReady, let initialModel { chat.select(initialModel) }
-        if let selection, revealOnFirstPage {
-            do {
-                let projectID = selection.project.id
-                let page = try await repository.threads(in: projectID, includeArchived: false)
-                // Discard refreshes that started against the previous sidebar page.
-                threadRevision += 1
-                expandedProjectID = projectID
-                applyThreadPage(page, cursors: [0])
-            } catch { self.error = error.localizedDescription }
+        if let id = selection?.project.id, threadPages[id] == nil {
+            do { try await loadThreads(in: id) }
+            catch { self.error = error.localizedDescription }
         }
         // Publish the loaded conversation with its final sidebar row.
         if let selection, let chat { chats[chat.threadID] = (selection.project.id, chat) }
         selectedProject = selection?.project
         selectedThread = selection?.thread
         selectedChat = chat
+        pruneThreadPages()
         if priorChat !== chat, let priorChat { _ = await priorChat.savePreferences() }
         pruneChats()
     }
@@ -476,10 +497,19 @@ import ToastUI
     }
 
     private func refreshThread(_ id: UUID) async throws {
-        if let fresh = try await repository.lookup(id), selectedThreadID == id {
-            selectedThread = fresh.thread
+        guard let fresh = try await repository.lookup(id)?.thread else { return }
+        if selectedThreadID == id { selectedThread = fresh }
+        if threadPages[fresh.projectID] != nil {
+            try await loadThreads(in: fresh.projectID)
         }
-        if expandedProjectID != nil { try await loadThreads() }
+    }
+
+    private func refreshThreadPage(in projectID: UUID) async throws {
+        if projectID == ProjectRepository.standaloneID {
+            try await refreshStandaloneChats()
+        } else if threadPages[projectID] != nil {
+            try await loadThreads(in: projectID)
+        }
     }
 
     private func loadProjects(cursors: [Int64]? = nil) async throws {
@@ -487,37 +517,47 @@ import ToastUI
         let revision = projectRevision
         let cursors = cursors ?? projectCursors
         let page = try await repository.projects(after: cursors.last ?? 0)
+        let projectIDs = page.rows.map(\.id) + [selectedProject?.id].compactMap { $0 }
+        for id in projectIDs where threadPages[id] == nil {
+            try await loadThreads(in: id)
+        }
         guard revision == projectRevision else { return }
         projectCursors = cursors
         projectPageEnd = page.rows.last?.position
         hasMoreProjects = page.hasMore
         projects = page.rows
+        pruneThreadPages()
     }
 
     private func refreshStandaloneChats() async throws {
-        let page = try await repository.threads(in: ProjectRepository.standaloneID, includeArchived: false)
-        hasStandaloneChats = !page.rows.isEmpty
+        let id = ProjectRepository.standaloneID
+        try await loadThreads(in: id)
+        if let page = threadPages[id], page.cursors.count == 1 {
+            hasStandaloneChats = !page.rows.isEmpty
+        } else {
+            let first = try await repository.threads(in: id, includeArchived: false)
+            hasStandaloneChats = !first.rows.isEmpty
+        }
     }
 
-    private func loadThreads(cursors: [Int64]? = nil) async throws {
+    private func loadThreads(in id: UUID, cursors: [Int64]? = nil) async throws {
+        let cursors = cursors ?? threadPageRequests[id]?.cursors ?? threadPages[id]?.cursors ?? [0]
         threadRevision += 1
         let revision = threadRevision
-        guard let id = expandedProjectID else {
-            threads = []
-            hasMoreThreads = false
-            return
+        threadPageRequests[id] = (revision, cursors)
+        defer {
+            if threadPageRequests[id]?.revision == revision { threadPageRequests[id] = nil }
         }
-        let cursors = cursors ?? threadCursors
         let page = try await repository.threads(in: id, after: cursors.last ?? 0, includeArchived: false)
-        guard revision == threadRevision else { return }
-        applyThreadPage(page, cursors: cursors)
+        guard threadPageRequests[id]?.revision == revision else { return }
+        threadPages[id] = ThreadPage(rows: page.rows, cursors: cursors, hasMore: page.hasMore)
     }
 
-    private func applyThreadPage(_ page: SidebarPage<ProjectThread>, cursors: [Int64]) {
-        threadCursors = cursors
-        threadPageEnd = page.rows.last?.position
-        hasMoreThreads = page.hasMore
-        threads = page.rows
+    private func pruneThreadPages() {
+        var retained = Set(sidebarProjects.map(\.id))
+        retained.insert(ProjectRepository.standaloneID)
+        threadPages = threadPages.filter { retained.contains($0.key) }
+        threadPageRequests = threadPageRequests.filter { retained.contains($0.key) }
     }
 
     var sidebarProjects: [FritzProject] {
@@ -525,11 +565,20 @@ import ToastUI
         return projects + [selectedProject]
     }
 
-    var sidebarThreads: [ProjectThread] {
-        guard let selectedThread, selectedThread.projectID == expandedProjectID,
-              !selectedThread.isArchived,
-              !threads.contains(where: { $0.id == selectedThread.id }) else { return threads }
-        return threads + [selectedThread]
+    func sidebarThreadPage(in projectID: UUID) -> ThreadPage {
+        guard isExpanded(projectID) else { return ThreadPage() }
+        var page = threadPages[projectID] ?? ThreadPage()
+        if let selectedThread, selectedThread.projectID == projectID, !selectedThread.isArchived,
+           !page.rows.contains(where: { $0.id == selectedThread.id }) {
+            page.rows.append(selectedThread)
+        }
+        return page
+    }
+
+    struct ThreadPage {
+        var rows: [ProjectThread] = []
+        var cursors: [Int64] = [0]
+        var hasMore = false
     }
 
     private func run(_ operation: () async throws -> Void) async {

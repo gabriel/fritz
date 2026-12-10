@@ -344,6 +344,7 @@ actor ProjectRepository {
                                    hasMoreBody: row.number("body_bytes") > preview.utf8.count,
                                    toolCount: Int(row.number("tool_count")), elapsedTime: meta?.elapsedTime,
                                    usageSummary: meta?.usageSummary, contextUsage: meta?.contextUsage,
+                                   failureMessage: meta?.failureMessage,
                                    attachmentNames: names ?? [])
         }
     }
@@ -526,7 +527,7 @@ actor ProjectRepository {
                 break
             }
             let userID = try user.id("id")
-            let prompt = try contextBody(userID)
+            let prompt = try fullBody(userID)
             let userMetadata = user["has_attachments"]?.integer == 1 ? try db().query(
                 "SELECT metadata FROM entries WHERE id = ?", [.id(userID)]).first?["metadata"]?.string : nil
             let files = try userMetadata.map {
@@ -536,7 +537,7 @@ actor ProjectRepository {
             let sequence = try user.number("sequence")
             var messages = [try ContextMessage.user(prompt, attachments: files, projectPath: projectPath,
                 sequence: sequence, includeImages: model.provider != .fritz)]
-            var answer = complete ? try contextBody(replyID) : ""
+            var answer = complete ? try fullBody(replyID) : ""
             var exchanges: [ContextToolExchange] = []
             if count > 0 {
                 let meta = try reply["metadata"]?.string.map { try JSONDecoder().decode(TurnMetadata.self, from: Data($0.utf8)) }
@@ -597,7 +598,7 @@ actor ProjectRepository {
         AgentFailure(message: "The interrupted tool exchange exceeds this model’s context budget. Inspect its outcome before continuing in another thread.")
     }
 
-    private func contextBody(_ id: UUID) throws -> String {
+    func fullBody(_ id: UUID) throws -> String {
         try db().query("""
             SELECT group_concat(text, '') AS body FROM
             (SELECT text FROM bodies WHERE entry_id = ? ORDER BY chunk)

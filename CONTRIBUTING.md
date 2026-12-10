@@ -6,7 +6,7 @@ Fritz is a native macOS app and a set of shared Swift/Rust libraries. Start with
 
 Open an issue to discuss substantial API changes. Keep pull requests focused,
 document public API behavior, and preserve the existing app's storage and wire
-formats. Run `make test` and `make check`; runtime and packaging changes also
+formats. Run `mise test` and `mise check`; runtime and packaging changes also
 need a complete staged app build and the affected workflow exercised with mock
 providers. Never submit provider credentials, signing keys or personal chat data.
 

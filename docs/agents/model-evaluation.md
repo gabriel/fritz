@@ -13,7 +13,7 @@ provider calls are never part of automatic CI.
 Build the current checkout and explicitly start a paid live run:
 
 ```sh
-CONFIGURATION=release make build
+CONFIGURATION=release mise build
 python3 evals/run_tools.py --list
 python3 evals/run_tools.py --model gpt-6-luna --key-file ~/.aikeys
 ```
@@ -75,7 +75,7 @@ require the failed tool call followed by the successful corrective call. Any
 failed or incomplete attempt produces a nonzero exit code; reruns create new
 reports and do not replace previous failures.
 
-`make test` includes offline evaluator checks for false-positive grading,
+`mise test` includes offline evaluator checks for false-positive grading,
 credential parsing/redaction, and cancellation with partial measurements.
 `tests/coding_integration.py` remains the primary owner of deterministic tool
 runtime and provider-wire behavior; live checks add evidence about model choice
@@ -161,3 +161,22 @@ general capability claim or a substitute for native UI and runtime verification.
 
 See the [llama.cpp and mistral.rs performance report](runtime-benchmark-2026-11-10.md)
 for recorded Fritz GGUF chat and Bosun runtime measurements, configurations, and limits.
+
+## Website interaction evals
+
+Run `mise eval-websites` on a Mac with an installed Qwen3.5-9B Q4_K_M,
+internet access, and macOS Accessibility access for native WebKit observation.
+Use the default Debug WebKit build configuration. Set `FRITZ_MODELS_DIR` for
+a different weights directory or `FRITZ_WEBSITE_EVAL_MODEL` to exercise
+another installed tool-capable Fritz model. The task stages the current app.
+Ordinary tests and CI skip the live cases.
+
+Music discovery, museum visit planning, and Python documentation lookup each
+run through DuckDuckGo and Google. Each turn must successfully call search
+and read, find the expected fact in the publisher's page text, and return the
+fact with that page's URL. A fourth case reads a ticket selection through the
+native accessibility reader and the Rust page-observation renderer. It checks
+the selected label in the model's answer. Each case uses isolated temporary
+agent data and a keyless local model connection. Live rankings, publisher
+content, model behavior, and site access can change. A failed assertion or
+unavailable prerequisite makes an explicit run fail.

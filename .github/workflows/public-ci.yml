@@ -69,26 +69,34 @@ jobs:
         uses: jdx/mise-action@v5.2.7
         with:
           version: 2026.8.8
-      - name: Select an installed Xcode with Swift and Metal
+      - name: Select the pinned Xcode with Swift and Metal
         run: |
-          python3 - <<'PY'
-          import glob, os, re, subprocess, tempfile
+          mise exec -- python3 - <<'PY'
+          import glob, os, subprocess, tempfile
           from pathlib import Path
 
           def run(args, env):
               return subprocess.run(args, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 
           candidates = []
-          for xcode in glob.glob('/Applications/Xcode*.app'):
+          found = []
+          required_version = os.environ['FRITZ_CI_XCODE_VERSION']
+          required_build = os.environ['FRITZ_CI_XCODE_BUILD']
+          required = {f'Xcode {required_version}', f'Build version {required_build}'}
+          for xcode in sorted(glob.glob('/Applications/Xcode*.app')):
               developer = xcode + '/Contents/Developer'
-              swift = run(['xcrun', 'swift', '--version'], dict(os.environ, DEVELOPER_DIR=developer))
-              match = re.search(r'Swift version (\d+)\.(\d+)(?:\.(\d+))?', swift.stdout)
-              if swift.returncode == 0 and match:
-                  version = tuple(int(part or 0) for part in match.groups())
-                  if version >= (6, 3, 0):
-                      candidates.append((version, developer, swift.stdout.strip()))
-          # Swift 6.3 uses the dependency graph recorded in the committed locks.
-          candidates.sort(key=lambda candidate: (candidate[0][:2] != (6, 3), tuple(-part for part in candidate[0])))
+              if not Path(developer).is_dir():
+                  continue
+              env = dict(os.environ, DEVELOPER_DIR=developer)
+              version = run(['xcodebuild', '-version'], env)
+              found.append(f'{xcode}: {" ".join(version.stdout.splitlines())}')
+              if version.returncode == 0 and required.issubset(version.stdout.splitlines()):
+                  candidates.append(developer)
+          if not candidates:
+              raise SystemExit(
+                  f'CI requires Xcode {required_version} ({required_build}) from mise.toml. '
+                  f'Installed candidates: {", ".join(found) or "none"}.'
+              )
 
           # SwiftPM needs to build a package that processes Metal resources (Inferno).
           # Resolving metal through xcrun also activates Xcode's optional Metal Toolchain.
@@ -109,7 +117,7 @@ jobs:
                   'using namespace metal;\n'
                   'kernel void probe(device uint *value [[buffer(0)]]) { *value += 1; }\n'
               )
-              for index, (_, developer, swift) in enumerate(candidates):
+              for index, developer in enumerate(candidates):
                   env = dict(os.environ, DEVELOPER_DIR=developer)
                   sdk = run(['xcrun', '--sdk', 'macosx', '--show-sdk-path'], env)
                   if sdk.returncode:
@@ -134,10 +142,10 @@ jobs:
                       continue
                   with open(os.environ['GITHUB_ENV'], 'a') as output:
                       output.write(f'DEVELOPER_DIR={developer}\nSDKROOT={env["SDKROOT"]}\n')
-                  print(f'{developer} with {env["SDKROOT"]}\n{swift}')
+                  print(f'Using Xcode {required_version} ({required_build}) at {developer} with {env["SDKROOT"]}')
                   break
               else:
-                  raise SystemExit('Install Xcode with Swift 6.3 or newer and its Metal Toolchain.')
+                  raise SystemExit(f'Xcode {required_version} ({required_build}) could not build the SwiftPM Metal probe.')
           PY
       - name: Select runner outputs and shared caches for this toolchain
         run: |
@@ -158,7 +166,7 @@ jobs:
           xcodegen --version
           gh --version
       - name: Compile tests and check Rust outside the session lock
-        run: make -j2 ci-prepare
+        run: mise ci-prepare
       - name: Report macOS graphical session
         run: |
           sw_vers -productVersion
@@ -173,12 +181,13 @@ jobs:
           '
       - name: Test Rust, runtime, libraries, application, and snapshots
         env:
+          SWIFT_TEST_FLAGS: --skip-build
           FRITZ_SNAPSHOT_MODE: compare
           SNAPSHOT_ARTIFACTS: ${{ github.workspace }}/dist/snapshot-failures
         # Compile first, then serialize only execution in the login session.
         # Take the session lock before the build-cache lock, matching other jobs.
         # Swift scratch state is checkout-specific and protected by that lock.
-        run: lockf -k "$HOME/Library/Caches/runner-mac-mini-session.lock" python3 scripts/with-test-keychain.py make -j2 test SWIFT_TEST_FLAGS=--skip-build
+        run: lockf -k "$HOME/Library/Caches/runner-mac-mini-session.lock" python3 scripts/with-test-keychain.py mise test
       - name: Upload snapshot failures
         if: failure()
         uses: actions/upload-artifact@v4
@@ -188,10 +197,10 @@ jobs:
           if-no-files-found: ignore
       - name: Build both browser editions
         run: |
-          make build
+          FRITZ_CODE_SIGN_IDENTITY=- mise build
           webkit_app=$(cat dist/.last-built-app)
           test ! -e "$webkit_app/Contents/Frameworks/Chromium Embedded Framework.framework"
-          make build BROWSER_ENGINE=chromium
+          BROWSER_ENGINE=chromium mise build
           chromium_app=$(cat dist/.last-built-app)
           test -d "$chromium_app/Contents/Frameworks/Chromium Embedded Framework.framework"
 

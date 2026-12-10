@@ -249,7 +249,7 @@ final class BrowserPage {
 #else
 @MainActor @Observable
 final class BrowserPage: NSObject, WKNavigationDelegate, WKUIDelegate {
-    private let webView = WKWebView()
+    private let webView: WKWebView
     private let toolWorld = WKContentWorld.world(name: "Fritz Live Browser Tools")
     var view: NSView { webView }
     private(set) var state = BrowserPageState()
@@ -285,6 +285,9 @@ final class BrowserPage: NSObject, WKNavigationDelegate, WKUIDelegate {
     }
 
     override init() {
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = BrowserCookieStore.websiteData
+        webView = WKWebView(frame: .zero, configuration: configuration)
         super.init()
         webView.navigationDelegate = self
         webView.uiDelegate = self

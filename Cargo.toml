@@ -28,7 +28,7 @@ name = "fritz"
 path = "src/lib.rs"
 
 [dependencies]
-page-observation = { git = "https://github.com/gabriel/page-observation", rev = "26e827044f3790b35df44e5ad031bde051b6a2d6" }
+page-observation = { git = "https://github.com/gabriel/page-observation", tag = "v0.2.0" }
 anyhow = "1"
 ollaya-decision = { git = "https://github.com/ollaya-dev/ollaya", rev = "a8bce962dc8219e696604403a5c2a30e6c9523f0" }
 # coreml selects pyke's macOS runtime build; Fritz explicitly uses Device::Cpu.
@@ -42,7 +42,7 @@ fritzclaw-memory = { path = "crates/fritzclaw-memory" }
 clap = { version = "4", features = ["derive"] }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 futures-util = "0.3"
-reqwest = { version = "=0.13.5", default-features = false, features = ["json", "query", "rustls", "stream"] }
+reqwest = { version = "=0.13.5", default-features = false, features = ["form", "json", "query", "rustls", "stream"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "io-std", "io-util", "fs", "sync", "time", "process", "signal", "net"] }
@@ -56,6 +56,7 @@ fritz-integrations = { path = "crates/fritz-integrations", default-features = fa
 objc2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSError", "NSFileManager", "NSString", "NSURL"] }
 security-framework = "=3.7.0"
+base64 = "0.22"
 sha2 = "0.11"
 subtle = { version = "2", default-features = false }
 hex = "0.4"

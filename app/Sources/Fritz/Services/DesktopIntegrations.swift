@@ -16,6 +16,7 @@ struct IntegrationApproval: Identifiable, Codable {
         case "Answer": "Answer question"
         case "Create Reminder": "Review reminder"
         case "Open Draft": "Review mail draft"
+        case "Create Issue", "Update Issue", "Post Comment": "Review Linear change"
         default: "Review message"
         }
     }
@@ -37,6 +38,9 @@ struct IntegrationApproval: Identifiable, Codable {
         case createReminder = "create_reminder"
         case searchMail = "search_mail"
         case draftMail = "draft_mail"
+        case createLinearIssue = "linear_create_issue"
+        case updateLinearIssue = "linear_update_issue"
+        case postLinearComment = "linear_post_comment"
     }
 
     enum Channel: String, CaseIterable {
@@ -50,17 +54,20 @@ struct IntegrationApproval: Identifiable, Codable {
         let tools: Set<Tool>
         let destinations: [Channel: ChannelDestination]
         let revisions: [Access: UUID]
+        let linear: LinearStore.WriteScope?
     }
 
     let telegram = TelegramChannel()
     private let whatsapp: WhatsAppChannel
     private let personalData = MacPersonalData()
     private let database: AppDatabase
+    private let linear: LinearStore
     private var access: Set<Access> = []
     private var revisions: [Access: UUID] = [:]
     private(set) var error: String?
 
-    init(database: AppDatabase, agent: AgentClient) {
+    init(database: AppDatabase, agent: AgentClient, linear: LinearStore) {
+        self.linear = linear
         self.database = database
         whatsapp = WhatsAppChannel(agent: agent)
         do {
@@ -128,7 +135,9 @@ struct IntegrationApproval: Identifiable, Codable {
         if access.contains(.contacts), MacPersonalData.contactsAllowed { tools.insert(.contacts) }
         if access.contains(.reminders), MacPersonalData.remindersAllowed { tools.formUnion([.reminders, .createReminder]) }
         if access.contains(.mail) { tools.formUnion([.searchMail, .draftMail]) }
-        return Scope(tools: tools, destinations: destinations, revisions: revisions)
+        let linearScope = linear.writeScope
+        if linearScope != nil { tools.formUnion([.createLinearIssue, .updateLinearIssue, .postLinearComment]) }
+        return Scope(tools: tools, destinations: destinations, revisions: revisions, linear: linearScope)
     }
 
     func execute(_ tool: Tool, details: String?, scope: Scope,
@@ -204,12 +213,100 @@ struct IntegrationApproval: Identifiable, Codable {
                 try require(.mail, scope: scope)
                 try await AppleMail.openDraft(to: to, subject: subject, body: body)
                 return ["opened": true]
+            case .createLinearIssue, .updateLinearIssue, .postLinearComment:
+                return try await executeLinear(tool, args: args, scope: scope.linear, approve: approve)
             }
         } catch is CancellationError {
             return ["error": "The action was cancelled."]
         } catch {
             return ["error": error.localizedDescription]
         }
+    }
+
+    private func executeLinear(
+        _ tool: Tool, args: [String: String], scope: LinearStore.WriteScope?,
+        approve: @MainActor (IntegrationApproval) async -> Bool
+    ) async throws -> [String: Any] {
+        guard let scope, linear.writeScope == scope else {
+            throw AgentFailure(message: "Linear write access changed. Start a new turn.")
+        }
+        let method: String
+        let target: LinearRecord
+        let action: String
+        let preview: String
+        var fields: [String: String] = [:]
+        switch tool {
+        case .createLinearIssue:
+            let teamKey = try required(args, "teamKey", limit: 64).trimmingCharacters(in: .whitespacesAndNewlines)
+            let title = try required(args, "title", limit: 255)
+            let description = try linearDescription(args)
+            let teams: LinearPageResponse<LinearRecord> = try await linear.read(
+                "teams", variables: ["filter": ["key": ["eqIgnoreCase": teamKey]]], allowCached: false)
+            guard teams.page.nodes.count == 1, let team = teams.page.nodes.first else {
+                throw AgentFailure(message: "Supply an accessible Linear team key.")
+            }
+            method = "createIssue"
+            target = team
+            action = "Create Issue"
+            fields = ["teamID": team.id, "draftID": UUID().uuidString.lowercased(), "title": title]
+            fields["description"] = description
+            preview = [title, description].compactMap { $0 }.joined(separator: "\n\n")
+        case .updateLinearIssue, .postLinearComment:
+            let issueID = try required(args, "issue", limit: 64).trimmingCharacters(in: .whitespacesAndNewlines)
+            let issue: LinearItemResponse<LinearRecord> = try await linear.read(
+                "issue", variables: ["id": issueID], allowCached: false)
+            target = issue.item
+            fields["id"] = target.id
+            if tool == .updateLinearIssue {
+                method = "updateIssue"
+                action = "Update Issue"
+                let title = try optional(args, "title", limit: 255)
+                let description = try linearDescription(args)
+                fields["title"] = title
+                fields["description"] = description
+                let changes = [
+                    title.map { "Title → \($0)" },
+                    description.map { $0.isEmpty ? "Clear description" : "Replace description with:\n\($0)" },
+                ].compactMap { $0 }
+                guard !changes.isEmpty else { throw AgentFailure(message: "Supply a title or description to update.") }
+                preview = changes.joined(separator: "\n\n")
+            } else {
+                method = "createComment"
+                action = "Post Comment"
+                preview = try required(args, "body", limit: 6000)
+                fields["body"] = preview
+                fields["draftID"] = UUID().uuidString.lowercased()
+            }
+        default:
+            throw AgentFailure(message: "Unknown Linear action.")
+        }
+
+        guard linear.writeScope == scope else {
+            throw AgentFailure(message: "Linear write access changed. Start a new turn.")
+        }
+        let destination = [scope.identity.name, target.key, target.title].compactMap { $0 }.joined(separator: " · ")
+        guard await approve(.init(title: "\(action) in Linear?", destination: destination, content: preview, action: action)) else {
+            return ["error": "The Linear change was not approved. Do not retry."]
+        }
+        try Task.checkCancellation()
+        guard linear.writeScope == scope else {
+            throw AgentFailure(message: "Linear write access changed. Start a new turn.")
+        }
+        let receipt = try await linear.write(method, fields: fields, as: scope.identity)
+        var result: [String: Any] = ["success": true, "id": receipt.id]
+        result["identifier"] = receipt.identifier ?? target.identifier
+        if let url = receipt.url, url.scheme == "https", url.host == "linear.app" {
+            result["url"] = url.absoluteString
+        }
+        return result
+    }
+
+    private func linearDescription(_ args: [String: String]) throws -> String? {
+        guard let text = args["description"] else { return nil }
+        guard text.unicodeScalars.count <= 6000 else {
+            throw AgentFailure(message: "Supply a description of at most 6000 characters.")
+        }
+        return text
     }
 
     private func service(for channel: Channel) -> any MessagingChannel {

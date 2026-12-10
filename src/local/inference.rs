@@ -5,6 +5,19 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use tokio::sync::OnceCell;
 
+#[derive(Debug)]
+pub(crate) struct LocalMemoryWarning {
+    pub can_use_8_bit_kv_cache: bool,
+}
+
+impl std::fmt::Display for LocalMemoryWarning {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("The model and its minimum context exceed the Automatic memory budget. Loading it may slow your Mac or fail if memory runs out.")
+    }
+}
+
+impl std::error::Error for LocalMemoryWarning {}
+
 pub struct Engine {
     pub(crate) model_id: String,
     path: PathBuf,
@@ -12,6 +25,7 @@ pub struct Engine {
     minimum_context: usize,
     automatic_context: bool,
     quantize_kv_cache: bool,
+    allow_memory_overcommit: bool,
     model: OnceCell<Arc<Model>>,
 }
 
@@ -78,12 +92,14 @@ impl Engine {
         model_id: &str,
         context: crate::harness::ContextSettings,
         quantize_kv_cache: bool,
+        allow_memory_overcommit: bool,
         progress: impl FnMut(f32),
     ) -> Result<(Self, usize)> {
         context.validate()?;
         let store = super::models::ModelStore::configured()?;
-        let engine =
+        let mut engine =
             Self::for_chat(&store, model_id, context.context_tokens, quantize_kv_cache).await?;
+        engine.allow_memory_overcommit = allow_memory_overcommit;
         let context_size = engine.model_with_progress(progress).await?.context_size;
         Ok((engine, context_size))
     }
@@ -99,6 +115,7 @@ impl Engine {
             minimum_context: 0,
             automatic_context: false,
             quantize_kv_cache: false,
+            allow_memory_overcommit: false,
             model: OnceCell::new(),
         })
     }
@@ -122,6 +139,7 @@ impl Engine {
                     self.automatic_context,
                     Some(architecture),
                     self.quantize_kv_cache,
+                    self.allow_memory_overcommit,
                     progress,
                 )
             })

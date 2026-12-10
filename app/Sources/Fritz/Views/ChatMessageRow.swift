@@ -10,6 +10,7 @@ struct ChatMessageRow: View {
     let activeTools: [ChatToolActivity]
     let repository: ProjectRepository
     let openBody: () -> Void
+    let copyResponse: @MainActor () async -> Bool
     let saveToInbox: (() -> Void)?
     let addFollowUp: (String) -> Void
 
@@ -43,10 +44,15 @@ struct ChatMessageRow: View {
                                          isStreaming: isActive, hasMoreBody: message.hasMoreBody,
                                          isOpenUIEnabled: isOpenUIEnabled,
                                          allowsActions: !isActive && message.isComplete,
+                                         copy: copyResponse,
                                          saveToInbox: saveToInbox, addFollowUp: addFollowUp)
                 }
-                if !wasStopped && !message.isComplete && !isActive && message.elapsedTime == nil {
-                    ChatStatusMessage(content: "Response interrupted")
+                if !isActive && !message.isComplete && !wasStopped {
+                    if let failure = message.failureMessage {
+                        ChatErrorMessage(content: failure)
+                    } else if message.elapsedTime == nil {
+                        ChatStatusMessage(content: "Response interrupted")
+                    }
                 }
             }
             if message.hasMoreBody {
