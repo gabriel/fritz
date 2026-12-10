@@ -168,15 +168,17 @@ import ToastUI
         }
     }
 
-    func submitInboxRequest(_ text: String, projectID: UUID?, model: ChatModelOption, autoStart: Bool,
+    func submitInboxRequest(_ text: String, projectID: UUID?, model: ChatModelOption?, autoStart: Bool,
                             calendar: CalendarAccess? = nil, integrations: DesktopIntegrations? = nil) async -> Bool {
-        guard canSave, !isEditing, agent.isRunning, model.category == .llm, model.connectionID != nil else {
-            inbox.error = "An available default chat model is required to create a request."
+        guard canSave, !isEditing else { return false }
+        if !autoStart { return inbox.capture(text, projectID: projectID) }
+        guard agent.isRunning, let model, model.category == .llm, model.connectionID != nil else {
+            inbox.error = "An available default chat model is required to start a request."
             return false
         }
         let id = UUID()
         guard inbox.capture(text, projectID: projectID, id: id) else { return false }
-        if autoStart, let request = inbox.requests.first(where: { $0.id == id }) {
+        if let request = inbox.requests.first(where: { $0.id == id }) {
             await startInboxChat(request, projectID: projectID, model: model, send: true,
                                  calendar: calendar, integrations: integrations)
         }

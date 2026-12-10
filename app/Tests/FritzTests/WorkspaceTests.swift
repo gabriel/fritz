@@ -321,18 +321,18 @@ import FritzUpdates
         """#
         let agent = AgentClient(executableURL: URL(fileURLWithPath: "/usr/bin/python3"),
                                 arguments: ["-u", "-c", script], environment: ["PATH": "/usr/bin:/bin"])
-        agent.start()
         defer { agent.stop() }
         let workspace = WorkspaceStore(agent: agent, dataDirectory: try directory())
         await workspace.restore()
         let model = ChatModelOption(connection: ProviderConnection(name: "Fixture",
                                                                    provider: .openAICompatible, modelID: "inbox-model"))
         let captured = await workspace.submitInboxRequest("Compare train options", projectID: nil,
-                                                          model: model, autoStart: false)
+                                                          model: nil, autoStart: false)
         XCTAssertTrue(captured)
         XCTAssertEqual(workspace.inbox.requests.first?.status, .captured)
         XCTAssertNil(workspace.selectedChat)
 
+        agent.start()
         let started = await workspace.submitInboxRequest("Compare buses", projectID: nil,
                                                          model: model, autoStart: true)
         XCTAssertTrue(started)

@@ -19,7 +19,8 @@ struct ProjectsSidebar: View {
     }
 
     private var sidebarList: some View {
-        List(selection: Binding(
+        let attentionCount = workspace.inbox.attentionCount + linear.unreadCount
+        return List(selection: Binding(
             get: { workspace.showsLinear && linear.connection != nil ? Self.linearTag : workspace.showsInbox ? Self.inboxTag : workspace.sidebarSelectionID },
             set: { id in
                 if id == Self.linearTag { workspace.showLinear() }
@@ -28,9 +29,10 @@ struct ProjectsSidebar: View {
             }
         )) {
             Label("Inbox", systemImage: "tray")
-                .badge(workspace.inbox.attentionCount + linear.unreadCount)
+                .badge(attentionCount)
                 .accessibilityLabel("Inbox")
-                .accessibilityValue(Text("\(workspace.inbox.attentionCount + linear.unreadCount) requests need attention"))
+                .accessibilityValue(attentionCount == 1 ? Text("1 request needs attention")
+                    : Text("\(attentionCount) requests need attention"))
                 .tag(Self.inboxTag)
             if let account = linear.connection {
                 Label("Linear · \(account.name)", systemImage: "square.stack.3d.up")
