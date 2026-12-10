@@ -782,21 +782,15 @@ h3 {
   scroll-margin-top: 88px;
 }
 
-.inbox-sources {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 24px clamp(24px, 5vw, 72px);
-  margin-top: 24px;
-}
-
-.inbox-sources h3 {
-  border-top: 1px solid var(--rule);
-  padding-top: 14px;
-  margin-bottom: 6px;
-}
-
-.inbox-sources p {
+.inbox-feature p {
+  max-width: 68ch;
+  margin-top: 16px;
   font: 400 1rem/1.55 var(--font-brand);
+}
+
+.inbox-feature p:last-child {
+  color: var(--caption);
+  font-size: 0.9rem;
 }
 
 .everyday {
@@ -862,7 +856,6 @@ h3 {
 
 @media (max-width: 800px) {
   .intro,
-  .inbox-sources,
   .everyday {
     grid-template-columns: minmax(0, 1fr);
   }

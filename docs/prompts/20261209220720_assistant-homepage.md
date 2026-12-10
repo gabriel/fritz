@@ -15,3 +15,11 @@ Highlight the Inbox with Linear an Github support.
 ## Delegated prompt
 
 Monitor PR #299 again after the Inbox update. Fix any failures and monitor the latest commit through completion.
+
+## Follow-up user request
+
+mm... the Inbox is a place for anything, with integrations with Github and Linear... those aren't the main focus...
+
+## Delegated prompt
+
+Monitor PR #299 at its latest commit after the Inbox positioning correction. Fix failures if needed and monitor any subsequent push through completion.
