@@ -14,7 +14,9 @@ git_directory="$(git -C "$root" rev-parse --absolute-git-dir)"
 common_directory="$(git -C "$root" rev-parse --path-format=absolute --git-common-dir)"
 if [[ -z "$branch" || ( "$git_directory" != "$common_directory" && "$branch" != main ) ]]; then
   app_name="$debug_name$path_hash"
-  if [[ -n "$branch" ]] && command -v gh >/dev/null 2>&1; then
+fi
+if [[ -n "$branch" && "$branch" != main && ( "$debug_name" == FritzDebug || "$git_directory" != "$common_directory" ) ]]; then
+  if command -v gh >/dev/null 2>&1; then
     pr_number="$(cd "$root" && GH_PROMPT_DISABLED=1 gh pr view --json number --jq .number 2>/dev/null || true)"
     if [[ "$pr_number" =~ ^[1-9][0-9]*$ ]]; then
       app_name="$debug_name$pr_number"
@@ -22,6 +24,7 @@ if [[ -z "$branch" || ( "$git_directory" != "$common_directory" && "$branch" != 
   fi
 fi
 bundle_id="dev.fritz.FrizDebug.$path_hash"
+if [[ "${BROWSER_ENGINE:-webkit}" == webkit ]]; then bundle_id=dev.fritz.FritzDebug; fi
 data_directory="$HOME/Library/Application Support/FritzDebug-$path_hash/Data"
 keychain_service="dev.fritz.provider-credentials.$path_hash"
 models_directory="$HOME/Models"

@@ -230,6 +230,8 @@ enum FritzMain {
 }
 
 struct FritzApp: App {
+    private let preferences = (Bundle.main.object(forInfoDictionaryKey: "FritzPreferencesSuite") as? String)
+        .flatMap(UserDefaults.init(suiteName:)) ?? .standard
     @NSApplicationDelegateAdaptor(FritzAppDelegate.self) private var delegate
     @State private var state = FritzState.shared
     @StateObject private var updater = AppUpdater(updateChannel: AppUpdateChannel(rawValue: FritzState.shared.settings.updateChannel) ?? .release)
@@ -255,6 +257,7 @@ struct FritzApp: App {
                     await state.localModels.refresh()
                 }
         }
+        .defaultAppStorage(preferences)
         .defaultSize(width: 1080, height: 760)
         .fritzWindowStyle()
         .commands {
@@ -313,6 +316,7 @@ struct FritzApp: App {
             }
             .frame(minWidth: 860, minHeight: 400)
         }
+        .defaultAppStorage(preferences)
         .defaultSize(width: 900, height: 620)
         .defaultLaunchBehavior(.suppressed)
         .windowStyle(.titleBar)
@@ -323,6 +327,7 @@ struct FritzApp: App {
                               decisionFilterRequest: $state.remoteDecisionCatalogRequest)
                 .frame(minWidth: 800, minHeight: 520)
         }
+        .defaultAppStorage(preferences)
         .defaultSize(width: 900, height: 620)
         .defaultLaunchBehavior(.suppressed)
         .windowStyle(.titleBar)
@@ -331,6 +336,7 @@ struct FritzApp: App {
         Settings {
             FritzSettingsView(state: state, updater: updater)
         }
+        .defaultAppStorage(preferences)
         .defaultSize(width: 840, height: 560)
         .windowResizability(.contentMinSize)
         .fritzWindowStyle()

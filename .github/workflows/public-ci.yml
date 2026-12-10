@@ -197,7 +197,7 @@ jobs:
           if-no-files-found: ignore
       - name: Build both browser editions
         run: |
-          mise build
+          FRITZ_CODE_SIGN_IDENTITY=- mise build
           webkit_app=$(cat dist/.last-built-app)
           test ! -e "$webkit_app/Contents/Frameworks/Chromium Embedded Framework.framework"
           BROWSER_ENGINE=chromium mise build

@@ -495,7 +495,11 @@ preference names to their typed defaults. Fritz bundles this file at build time.
 at `dist/Fritz Chromium.app`. Chromium has its own app identity, settings, and
 website data. Debug app names use `FritzDebug{PR number}` and
 `FritzCrDebug{PR number}`, with a checkout hash when a linked branch has
-no PR. Each Chromium Debug or ad-hoc rebuild receives its own encrypted browser
+no PR. WebKit debug builds share a bundle ID and Apple Development signing identity
+so macOS can recognize them across rebuilds. App data, provider credentials,
+browser storage and app preferences stay separate per worktree. Set
+`FRITZ_CODE_SIGN_IDENTITY` to your Apple Development certificate name if you
+build with a different identity. Each Chromium Debug or ad-hoc rebuild receives its own encrypted browser
 profile and Keychain namespace. A certificate-signed Release build uses a
 stable Fritz Chromium namespace across updates. The [Fritz download page](https://fritz.rel.me/) offers a separate Apple silicon installer. Use that installer or rebuild from source to update Chromium. In-app automatic updates are available for the default WebKit edition.
 

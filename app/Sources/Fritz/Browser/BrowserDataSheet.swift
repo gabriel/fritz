@@ -94,6 +94,16 @@ final class BrowserDataActions {
 
 @MainActor
 enum BrowserCookieStore {
+#if !FRITZ_CHROMIUM
+    static let websiteData: WKWebsiteDataStore = {
+        guard let raw = Bundle.main.object(forInfoDictionaryKey: "FritzWebKitDataStoreID") as? String else {
+            return .default()
+        }
+        guard let id = UUID(uuidString: raw) else { preconditionFailure("Invalid FritzWebKitDataStoreID") }
+        return WKWebsiteDataStore(forIdentifier: id)
+    }()
+#endif
+
     static func set(_ cookie: ImportedCookie) async throws {
 #if FRITZ_CHROMIUM
         guard let url = cookie.url else { throw BrowserImportError(message: "Invalid cookie address.") }
@@ -106,7 +116,7 @@ enum BrowserCookieStore {
         guard success else { throw BrowserImportError(message: "Chromium rejected a cookie. The remaining records were not imported.") }
 #else
         let value = try cookie.httpCookie()
-        await WKWebsiteDataStore.default().httpCookieStore.setCookie(value)
+        await websiteData.httpCookieStore.setCookie(value)
 #endif
     }
     static func flush() async throws {

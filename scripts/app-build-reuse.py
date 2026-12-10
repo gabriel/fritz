@@ -122,7 +122,7 @@ def verify(app, settings):
     if app.is_symlink():
         raise ValueError('refusing linked app for reuse')
     info = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
-    expected = {'CFBundleIdentifier': settings['bundle'], 'CFBundleExecutable': settings['name'],
+    expected = {'CFBundleIdentifier': settings['bundle'], 'CFBundleExecutable': settings['executable'],
                 'CFBundleShortVersionString': settings['version'],
                 'CFBundleVersion': settings['build_number']}
     if any(info.get(k) != v for k, v in expected.items()):
