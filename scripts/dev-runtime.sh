@@ -22,6 +22,7 @@ if [[ -z "$branch" || ( "$git_directory" != "$common_directory" && "$branch" != 
   fi
 fi
 bundle_id="dev.fritz.FrizDebug.$path_hash"
+if [[ "${BROWSER_ENGINE:-webkit}" == webkit ]]; then bundle_id=dev.fritz.FritzDebug; fi
 data_directory="$HOME/Library/Application Support/FritzDebug-$path_hash/Data"
 keychain_service="dev.fritz.provider-credentials.$path_hash"
 models_directory="$HOME/Models"

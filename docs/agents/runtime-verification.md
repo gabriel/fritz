@@ -71,8 +71,13 @@ or on `main` in a linked worktree, without a PR lookup. Other linked branches us
 without a resolvable PR and all detached checkouts use
 `dist/FritzDebug{checkout hash}.app`. Chromium uses the `FritzCrDebug` prefix
 under the same rules.
-The checkout-path hash continues to isolate the bundle ID, data directory,
-Keychain service, and UserDefaults domain. Model weights are shared by all Debug
+WebKit debug builds share bundle ID `dev.fritz.FritzDebug` and executable name
+`FritzDebug`. Local builds use the project’s Apple Development identity. Set
+`FRITZ_CODE_SIGN_IDENTITY` to your exact Apple Development certificate name or
+fingerprint when using a different identity. Keep using the same signing team
+for permission testing. CI explicitly uses ad hoc signing for packaging checks.
+The checkout path scopes app data, credentials, app preferences and the WebKit
+website data store. Chromium keeps its checkout-specific bundle ID. Model weights are shared by all Debug
 apps and the regular app at `~/Models/`; chat GGUFs and decision artifacts use
 that same flat directory. The first download creates it; listing models does not.
 `FRITZ_MODELS_DIR` selects the initial default for isolated model tests. A saved
@@ -338,8 +343,7 @@ instance and stop the mock server with Ctrl-C in its terminal.
 `FRITZ_DATA_DIR` isolates provider metadata, projects, threads, and drafts for
 Release and Debug apps. It does **not** isolate its Keychain service
 `dev.fritz.provider-credentials`, macOS/Sparkle-managed window and update-engine preferences. Use newly created, keyless mock connections for Release app tests.
-Debug apps use a worktree-specific bundle ID, data directory, Keychain
-service, and UserDefaults domain. The bundled CLI needs `FRITZ_DATA_DIR`,
+Debug apps use a worktree-specific data directory, provider Keychain service and app preferences. The bundled CLI needs `FRITZ_DATA_DIR`,
 `FRITZ_MODELS_DIR`, and `FRITZ_KEYCHAIN_SERVICE` set explicitly to use that Debug
 identity and model storage outside the app. For isolated Debug app verification,
 launch with `open -n --env "FRITZ_DATA_DIR=$fritz_test_data" --env "FRITZ_MODELS_DIR=$fritz_test_data/Models"` and use the
