@@ -2,10 +2,12 @@ import FritzUI
 import SwiftUI
 
 struct ProjectsSidebar: View {
+    private static let githubTag = UUID()
     private static let linearTag = UUID()
     private static let inboxTag = UUID()
     @Bindable var workspace: WorkspaceStore
     let linear: LinearStore
+    let github: GitHubIntegration
     @State private var renaming: RenameItem?
     @State private var editingInstructions: FritzProject?
     @State private var deleting: ProjectThread?
@@ -21,9 +23,17 @@ struct ProjectsSidebar: View {
     private var sidebarList: some View {
         let attentionCount = workspace.inbox.attentionCount + linear.unreadCount
         return List(selection: Binding(
-            get: { workspace.showsLinear && linear.connection != nil ? Self.linearTag : workspace.showsInbox ? Self.inboxTag : workspace.sidebarSelectionID },
+            get: {
+                switch workspace.destination {
+                case .chat: workspace.sidebarSelectionID
+                case .inbox: Self.inboxTag
+                case .linear: linear.connection == nil ? Self.inboxTag : Self.linearTag
+                case .github: github.account == nil ? Self.inboxTag : Self.githubTag
+                }
+            },
             set: { id in
-                if id == Self.linearTag { workspace.showLinear() }
+                if id == Self.linearTag { workspace.showDestination(.linear) }
+                else if id == Self.githubTag { workspace.showDestination(.github) }
                 else if id == Self.inboxTag { workspace.showInbox() }
                 else { workspace.selectFromSidebar(id) }
             }
@@ -37,6 +47,10 @@ struct ProjectsSidebar: View {
             if let account = linear.connection {
                 Label("Linear · \(account.name)", systemImage: "square.stack.3d.up")
                     .tag(Self.linearTag)
+            }
+            if let account = github.account {
+                Label("GitHub · \(account.login)", systemImage: "arrow.triangle.branch")
+                    .tag(Self.githubTag)
             }
             if workspace.hasStandaloneChats {
                 let id = ProjectRepository.standaloneID

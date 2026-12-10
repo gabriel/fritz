@@ -30,8 +30,8 @@ import ToastUI
     }
 
     let inbox: InboxStore
-    private(set) var showsLinear = false
-    private(set) var showsInbox = false
+    enum Destination { case chat, inbox, linear, github }
+    private(set) var destination: Destination = .chat
     private(set) var hasStandaloneChats = false
     private(set) var inboxProjectRevision = 0
     let database: AppDatabase
@@ -141,16 +141,12 @@ import ToastUI
         await run { try await self.loadThreads(in: projectID, cursors: cursors) }
     }
 
-    func showLinear() {
-        showInbox()
-        showsLinear = true
-    }
+    func showInbox() { showDestination(.inbox) }
 
-    func showInbox() {
-        showsLinear = false
+    func showDestination(_ destination: Destination) {
         requestedSidebarThreadID = nil
         pendingSelection = nil
-        showsInbox = true
+        self.destination = destination
     }
 
     func captureChatMessage(_ message: ChatMessage, projectID: UUID?, threadID: UUID) async {
@@ -242,7 +238,7 @@ import ToastUI
     }
 
     func selectFromSidebar(_ id: UUID?) {
-        guard let id, canSave, showsInbox || id != sidebarSelectionID else { return }
+        guard let id, canSave, destination != .chat || id != sidebarSelectionID else { return }
         // AppKit reads the selection again before the asynchronous switch completes.
         requestedSidebarThreadID = id
         Task {
@@ -260,14 +256,13 @@ import ToastUI
         defer {
             if requestedSidebarThreadID == id { requestedSidebarThreadID = nil }
         }
-        if id == selectedThreadID { showsInbox = false; showsLinear = false; return }
+        if id == selectedThreadID { destination = .chat; return }
         await run {
             guard let selection = try await self.repository.lookup(id) else { return }
             try await self.flushSelectedPreferences()
             try await self.repository.select(id)
             await self.show(selection)
-            self.showsInbox = false
-            self.showsLinear = false
+            self.destination = .chat
         }
     }
 
@@ -324,8 +319,7 @@ import ToastUI
         } catch { self.error = error.localizedDescription }
         await show(selection, initialModel: initialModel)
         await refreshAvailability()
-        showsInbox = false
-        showsLinear = false
+        destination = .chat
     }
 
     func renameProject(_ id: UUID, to input: String) async {

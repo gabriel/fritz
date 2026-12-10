@@ -213,6 +213,7 @@ struct InboxView: View {
         }
         .sheet(isPresented: $showsGitHub) {
             GitHubPullRequestsView(state: state, projects: projects, selection: $gitHubPullID)
+                .frame(minWidth: 690, idealWidth: 850, minHeight: 490, idealHeight: 570)
         }
         .sheet(isPresented: $showsCapture) {
             InboxCaptureSheet(projects: projects, state: state, openModels: openModels, projectID: $captureProjectID) { projectID in

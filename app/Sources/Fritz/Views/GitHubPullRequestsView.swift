@@ -1,9 +1,25 @@
+import FritzUI
 import SwiftUI
+
+struct GitHubWorkspaceView: View {
+    let state: FritzState
+    @State private var projects: [FritzProject] = []
+    @State private var selection: String?
+
+    var body: some View {
+        GitHubPullRequestsView(state: state, projects: projects, selection: $selection, isSheet: false)
+            .task(id: state.workspace.inboxProjectRevision) {
+                do { projects = try await state.workspace.repository.inboxProjects() }
+                catch { if !Task.isCancelled { state.workspace.error = error.localizedDescription } }
+            }
+    }
+}
 
 struct GitHubPullRequestsView: View {
     let state: FritzState
     let projects: [FritzProject]
     @Binding var selection: String?
+    var isSheet = true
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openSettings) private var openSettings
     @State private var filter: Filter = .all
@@ -38,65 +54,49 @@ struct GitHubPullRequestsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("GitHub Pull Requests").font(.headline).accessibilityAddTraits(.isHeader)
+                Text("GitHub Pull Requests").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
                 Spacer()
                 if github.isSyncing { ProgressView().controlSize(.small).accessibilityLabel("Syncing GitHub") }
-                Button("GitHub Settings…", action: showSettings)
+                Button("GitHub Settings…", systemImage: "gearshape", action: showSettings)
+                    .labelStyle(.iconOnly).help("GitHub Settings")
                 Button("Refresh", systemImage: "arrow.clockwise") { github.refresh() }
+                    .labelStyle(.iconOnly).help("Refresh pull requests")
                     .disabled(!github.hasSelection || github.isSyncing || !github.canRefresh)
-                Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
+                if isSheet { Button("Done") { dismiss() }.keyboardShortcut(.cancelAction) }
             }
+            .buttonStyle(FritzButtonStyle(.floating))
+            .modifier(FritzGlassControlGroup())
             if let error = github.syncError ?? github.setupError {
                 Text(error).foregroundStyle(.red).textSelection(.enabled)
             }
 
             if github.hasSelection, let login = github.account?.login {
-                HStack {
-                    Picker("Repository", selection: $repository) {
-                        Text("All Repositories").tag(String?.none)
-                        ForEach(github.selectedRepositories) { repo in
-                            Text(repo.fullName).tag(Optional(repo.fullName))
-                        }
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) {
+                        filterMenu
+                        Spacer()
+                        searchField.frame(width: 230)
                     }
-                    Picker("Filter", selection: $filter) {
-                        ForEach(Filter.allCases) { Text($0.rawValue).tag($0) }
+                    VStack(alignment: .leading, spacing: 8) {
+                        filterMenu
+                        searchField
                     }
-                    TextField("Search pull requests", text: $search)
                 }
-
-                HSplitView {
-                    List(visiblePulls, selection: $selection) { pull in
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(pull.title).lineLimit(2)
-                            Text(pull.label).font(.caption).foregroundStyle(.secondary)
-                        }
-                        .padding(.vertical, 3)
-                        .tag(pull.id)
-                    }
-                    .frame(minWidth: 230)
-                    .overlay {
-                        if visiblePulls.isEmpty {
-                            Text(github.isSyncing ? "Syncing pull requests…" : "No matching pull requests")
-                                .foregroundStyle(.secondary).allowsHitTesting(false)
-                        }
-                    }
-                    Group {
-                        if let pull = visiblePulls.first(where: { $0.id == selection }) {
-                            GitHubPullDetail(pull: pull, login: login, state: state, projects: projects) { dismiss() }
-                                .id(pull.id)
-                        } else if let repo = github.selectedRepositories.first(where: { $0.fullName == repository }) {
-                            VStack(alignment: .leading, spacing: 10) {
-                                Link(repo.fullName, destination: repo.url)
-                                Link("Issues", destination: repo.url.appending(path: "issues"))
-                                Link("Actions", destination: repo.url.appending(path: "actions"))
-                                Spacer()
+                let selected = visiblePulls.first { $0.id == selection }
+                GeometryReader { geometry in
+                    if geometry.size.width >= 660 {
+                        HSplitView {
+                            pullList.frame(minWidth: 250, maxWidth: .infinity)
+                            if let selected {
+                                pullDetail(selected, login: login)
+                                    .frame(minWidth: 360, maxWidth: .infinity)
                             }
-                            .padding(12)
-                        } else {
-                            Text("Select a pull request").foregroundStyle(.secondary)
                         }
+                    } else if let selected {
+                        pullDetail(selected, login: login)
+                    } else {
+                        pullList
                     }
-                    .frame(minWidth: 345, maxWidth: .infinity, maxHeight: .infinity)
                 }
 
                 if let lastSync = github.lastSync {
@@ -111,15 +111,110 @@ struct GitHubPullRequestsView: View {
             }
         }
         .padding(16)
-        .frame(minWidth: 690, idealWidth: 850, minHeight: 490, idealHeight: 570)
         .onChange(of: github.selectedRepositories.map(\.fullName)) { _, names in
             if let repository, !names.contains(repository) { self.repository = nil }
         }
     }
 
+    private var filterMenu: some View {
+        Menu {
+            Picker("Filter", selection: $filter) {
+                ForEach(Filter.allCases) { Text($0.rawValue).tag($0) }
+            }
+            .pickerStyle(.inline)
+            Picker("Repository", selection: $repository) {
+                Text("All Repositories").tag(String?.none)
+                ForEach(github.selectedRepositories) { repo in
+                    Text(repo.fullName).tag(Optional(repo.fullName))
+                }
+            }
+            if let repo = github.selectedRepositories.first(where: { $0.fullName == repository }) {
+                Divider()
+                Link(repo.fullName, destination: repo.url)
+                Link("Issues", destination: repo.url.appending(path: "issues"))
+                Link("Actions", destination: repo.url.appending(path: "actions"))
+            }
+        } label: {
+            Label([filter.rawValue, repository].compactMap { $0 }.joined(separator: " · "),
+                  systemImage: "line.3.horizontal.decrease")
+                .lineLimit(1)
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3)
+        .modifier(LinearGlassSurface(interactive: true, fallbackFill: true))
+        .help("Filter pull requests by status or repository")
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            TextField("Search pull requests", text: $search)
+                .textFieldStyle(.plain)
+            if !search.isEmpty {
+                Button("Clear search", systemImage: "xmark.circle.fill") { search = "" }
+                    .labelStyle(.iconOnly).buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 4)
+        .modifier(LinearGlassSurface(fallbackFill: true))
+    }
+
+    private var pullList: some View {
+        List(visiblePulls, selection: $selection) { pull in
+            HStack(spacing: 12) {
+                Image(systemName: "arrow.triangle.pull")
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(pull.title).font(.body.weight(.medium)).lineLimit(2)
+                    Text(pull.label).font(.subheadline).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 4)
+                if pull.hasFailingChecks {
+                    Image(systemName: "exclamationmark.circle")
+                        .foregroundStyle(.orange)
+                        .accessibilityLabel("Checks failing")
+                        .help("Checks failing")
+                }
+                if let updated = try? Date.ISO8601FormatStyle().parse(pull.updatedAt) {
+                    Text(updated, format: .relative(presentation: .numeric, unitsStyle: .abbreviated))
+                        .font(.caption).foregroundStyle(.secondary)
+                        .lineLimit(1).fixedSize()
+                        .help("Updated \(updated.formatted())")
+                }
+            }
+            .padding(.vertical, 5)
+            .tag(pull.id)
+        }
+        .listStyle(.inset)
+        .scrollContentBackground(.hidden)
+        .overlay {
+            if visiblePulls.isEmpty {
+                Text(github.isSyncing ? "Syncing pull requests…" : "No matching pull requests")
+                    .foregroundStyle(.secondary).allowsHitTesting(false)
+            }
+        }
+    }
+
+    private func pullDetail(_ pull: GitHubPullRequest, login: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Button("Pull Requests", systemImage: "chevron.left") { selection = nil }
+                .buttonStyle(FritzButtonStyle(.floating))
+                .padding(.horizontal, 12)
+            GitHubPullDetail(pull: pull, login: login, state: state, projects: projects) {
+                if isSheet { dismiss() }
+            }
+            .id(pull.id)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
     private func showSettings() {
         state.selectSettings(.github)
-        dismiss()
+        if isSheet { dismiss() }
         openSettings()
     }
 }
