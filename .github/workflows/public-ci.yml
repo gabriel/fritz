@@ -47,8 +47,9 @@ jobs:
         run: |
           # Keep Cargo's writable registry/git cache independent of ~/.cargo,
           # which may be a stale toolchain-storage symlink on a runner.
-          mkdir -p "$HOME/Builds/Machine/Fritz/ci/cargo-home"
-          echo "CARGO_HOME=$HOME/Builds/Machine/Fritz/ci/cargo-home" >> "$GITHUB_ENV"
+          cargo_home="${BUILDS_ROOT:-$HOME/Builds}/Machine/Fritz/ci/cargo-home"
+          mkdir -p "$cargo_home"
+          echo "CARGO_HOME=$cargo_home" >> "$GITHUB_ENV"
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
           echo /opt/homebrew/bin >> "$GITHUB_PATH"
           # Use Apple Git for checkout and builds without Homebrew's gettext dependency.
@@ -153,8 +154,9 @@ jobs:
           runner_key=$(printf '%s' "$RUNNER_NAME" | shasum -a 256 | cut -c 1-16)
           # Keep Cargo/CMake outputs, Swift scratch, DerivedData, and their locks
           # runner-local. Retain the existing shared download/compiler caches.
-          echo "FRITZ_BUILD_ROOT=$HOME/Builds/Machine/Fritz/ci/runners/$runner_key/$fingerprint" >> "$GITHUB_ENV"
-          echo "FRITZ_CACHE_ROOT=$HOME/Builds/Machine/Fritz/ci/shared/$fingerprint" >> "$GITHUB_ENV"
+          ci_build_root="${BUILDS_ROOT:-$HOME/Builds}/Machine/Fritz/ci"
+          echo "FRITZ_BUILD_ROOT=$ci_build_root/runners/$runner_key/$fingerprint" >> "$GITHUB_ENV"
+          echo "FRITZ_CACHE_ROOT=$ci_build_root/shared/$fingerprint" >> "$GITHUB_ENV"
       - name: Check toolchains
         run: |
           xcodebuild -version
