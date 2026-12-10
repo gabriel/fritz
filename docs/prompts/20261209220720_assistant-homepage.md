@@ -1,0 +1,9 @@
+# Assistant homepage
+
+## User request
+
+Improve the fritz.rel.me website now that we have different focus.. It's on an "A Native AI Assistant for Mac" is more like it (what are some alternative headlines). Find good inspiration on [https://designeer.xyz/](https://designeer.xyz/) for a better website.
+
+## Delegated prompt
+
+Monitor the current branch's PR through completion. Diagnose and fix any failures, push necessary fixes, and monitor the latest commit again. Report the final check results and any blockers.
