@@ -120,12 +120,7 @@ struct LinearBrowserView: View {
     private var browserHeader: some View {
         VStack(spacing: 8) {
             HStack(spacing: 12) {
-                Picker("Browse", selection: $category) {
-                    ForEach(LinearCollection.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
+                LinearSegments(title: "Browse", selection: $category, options: LinearCollection.allCases)
 
                 Spacer(minLength: 0)
                 HStack(spacing: 6) {
@@ -142,7 +137,7 @@ struct LinearBrowserView: View {
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
-                .background(.quaternary, in: RoundedRectangle(cornerRadius: 6))
+                .modifier(LinearGlassSurface(fallbackFill: true))
                 .frame(maxWidth: 220)
             }
             if category == .issues {
@@ -151,11 +146,15 @@ struct LinearBrowserView: View {
                         ForEach(LinearIssueScope.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                     }
                     .pickerStyle(.menu)
+                    .buttonStyle(.borderless)
                     .labelsHidden()
                     .fixedSize()
+                    .padding(.horizontal, 5)
+                    .modifier(LinearGlassSurface(interactive: true))
 
                     Button(filters.count == 0 ? "Filter" : "Filter (\(filters.count))",
                            systemImage: "line.3.horizontal.decrease") { showsFilters.toggle() }
+                        .buttonStyle(FritzButtonStyle(.floating))
                         .popover(isPresented: $showsFilters) {
                             Form {
                                 TextField("Team key", text: $filters.team)
@@ -170,10 +169,12 @@ struct LinearBrowserView: View {
                     Spacer()
                     if store.canWrite {
                         Button("New Issue", systemImage: "square.and.pencil") { showsNewIssue = true }
+                            .buttonStyle(FritzButtonStyle(.floatingPrimary))
                     }
                 }
             }
         }
+        .modifier(FritzGlassControlGroup())
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
     }
@@ -221,10 +222,13 @@ private struct LinearSegments<Option: RawRepresentable & Hashable>: View where O
 
 struct LinearGlassSurface: ViewModifier {
     var interactive = false
+    var fallbackFill = false
 
     func body(content: Content) -> some View {
         if #available(macOS 26.0, *) {
             content.padding(3).glassEffect(.regular.interactive(interactive))
+        } else if fallbackFill {
+            content.background(.quaternary, in: Capsule())
         } else {
             content
         }
