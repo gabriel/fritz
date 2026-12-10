@@ -94,7 +94,7 @@ open_staged_app() {
   fi
 }
 
-reuse_settings=("configuration=$configuration" "name=$app_name" "bundle=$bundle_id"
+reuse_settings=("configuration=$configuration" "name=$app_name" "executable=$product_name" "bundle=$bundle_id"
   "version=$FRITZ_VERSION" "build_number=$FRITZ_BUILD_NUMBER" "identity=$signing_identity"
   "feed=$feed_url" "public_key=$public_key" "data=${data_directory:-}"
   "models=${models_directory:-}" "keychain=${keychain_service:-}"

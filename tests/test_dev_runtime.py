@@ -84,7 +84,6 @@ class DevRuntimeTests(unittest.TestCase):
         self.git("branch", "feature")
         self.use_linked_worktree("feature")
         gh = self.bin / "gh"
-        gh.write_text("#!/bin/sh\nprintf '51\\n'\n")
 
         for engine, name in (("webkit", "FritzDebug51"), ("chromium", "FritzCrDebug51")):
             with self.subTest(engine=engine):
@@ -92,7 +91,7 @@ class DevRuntimeTests(unittest.TestCase):
                 gh.write_text("#!/bin/sh\nexit 1\n")
                 gh.chmod(0o755)
                 without_pr = self.resolve()
-                gh.write_text("#!/bin/sh\nprintf '51\n'\n")
+                gh.write_text("#!/bin/sh\necho 51\n")
                 with_pr = self.resolve()
                 self.assertEqual(with_pr.returncode, 0, with_pr.stderr)
                 self.assertIn(f"app_name={name}\n", with_pr.stdout)
