@@ -125,6 +125,27 @@ type DesktopTool = (
 
 const DESKTOP_TOOLS: &[DesktopTool] = &[
     (
+        "linear_create_issue",
+        "Propose creating an issue in the connected Linear workspace. Supply the team key and title, with an optional Markdown description. The user reviews the proposal. Ask for the team key if it is unknown.",
+        &[("teamKey", 64), ("title", 255), ("description", 6000)],
+        &["teamKey", "title"],
+        120,
+    ),
+    (
+        "linear_update_issue",
+        "Propose updating a Linear issue by identifier (such as ENG-123) or UUID. Supply a new title, a full replacement Markdown description, or both. An empty description clears it. The user reviews the proposed changes.",
+        &[("issue", 64), ("title", 255), ("description", 6000)],
+        &["issue"],
+        120,
+    ),
+    (
+        "linear_post_comment",
+        "Propose posting a Markdown comment on a Linear issue by identifier (such as ENG-123) or UUID. The user reviews the exact comment. Report success only if the tool confirms it.",
+        &[("issue", 64), ("body", 6000)],
+        &["issue", "body"],
+        120,
+    ),
+    (
         "ask_user",
         "Ask one concise question when the current request cannot proceed without a decision from the user. The question appears in Fritz Chat and Inbox.",
         &[("question", 1000)],
@@ -226,7 +247,7 @@ pub(super) fn register_desktop_tools(
                 .map(|(field, limit)| {
                     (
                         (*field).to_owned(),
-                        json!({"type":"string","minLength":1,"maxLength":limit}),
+                        json!({"type":"string","minLength":u32::from(*field != "description"),"maxLength":limit}),
                     )
                 })
                 .collect();

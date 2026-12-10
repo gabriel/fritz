@@ -501,8 +501,8 @@ private struct LinearWriteSheet: View {
                 method = "createComment"
                 fields = ["id": id, "draftID": draftID.uuidString.lowercased(), "body": bodyText]
             }
-            let id = try await store.write(method, fields: fields, as: author)
-            onSave(id)
+            let receipt = try await store.write(method, fields: fields, as: author)
+            onSave(receipt.id)
             dismiss()
         } catch { self.error = error.localizedDescription }
     }

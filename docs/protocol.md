@@ -594,7 +594,7 @@ must stop first. Cancellation and stdin closure release locks normally.
 
 ## Linear on macOS
 
-The desktop app sends these private pipe requests to its bundled agent. They are unavailable to chat tools. Only the system browser and the agent participate in OAuth. Tokens stay in Keychain.
+The desktop app sends these private pipe requests to its bundled agent. Native desktop chat relays approved issue and comment actions through these methods. OAuth operations remain private to the app and agent. Only the system browser and the agent participate in OAuth. Tokens stay in Keychain.
 
 | Method | Parameters | Result |
 | --- | --- | --- |
@@ -612,3 +612,6 @@ The desktop app sends these private pipe requests to its bundled agent. They are
 The agent checks scopes after any token rotation and builds mutation inputs from the listed fields. Each create draft keeps its UUID across retries. Writes require explicit submission from a native form.
 
 The agent selects a fixed query for each read and validates the expected connection against Keychain. Resource reads can report `offline`, `unavailable`, or `reconnect` in the failure field. Other errors use the normal protocol error envelope. The app uses cached pages after connectivity failures and clears affected previews when access is lost. Disconnect invalidates outstanding app reads. The client initiates Inbox reads on user interaction and lifecycle events, with no recurring synchronization timer.
+
+
+Desktop Chat offers `linear_create_issue`, `linear_update_issue`, and `linear_post_comment` when the current Linear connection has write access. The app resolves the team key or issue identifier with a fresh read, shows a review in Chat and Inbox, and checks the captured connection again after approval. The model receives a success receipt with the item ID and available Linear link. A declined, timed-out, or stale approval cannot submit a mutation.

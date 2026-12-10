@@ -1,6 +1,6 @@
 # Linear in Fritz
 
-Proposed first release for Fritz on Mac. A person connects one Linear workspace, sees their Linear Inbox alongside Fritz requests, and can follow a mention through its issue, project, and team without leaving Fritz. They can also browse all three directly. Connections start with read access. Opting into writing enables issue creation, title and description edits, and new comments through native forms. Connecting Linear grants the native views access. Sending Linear content to a chat model would require a separate user choice in a later release.
+Proposed first release for Fritz on Mac. A person connects one Linear workspace, sees their Linear Inbox alongside Fritz requests, and can follow a mention through its issue, project, and team without leaving Fritz. They can also browse all three directly. Connections start with read access. Opting into writing enables issue creation, title and description edits, and new comments through native forms. Connecting Linear grants the native views access. Desktop Chat can propose issue creation, title and description edits, and new comments. Each proposal requires approval for the exact destination and content. Fritz shares the write receipt with the selected model.
 
 ## 1. Prove the connection and Inbox contract
 
@@ -55,4 +55,4 @@ Fetch lists in pages and fetch details on selection. Keep Linear IDs distinct fr
 3. **Browsing.** From a mention, open its comment, issue, project, and team, then return to the same Inbox selection. Repeat from direct search with a projectless issue and a cross-team project. Exercise keyboard navigation, denied access, empty results, and offline cached details.
 4. **Lifecycle.** Disconnect during refresh and reconnect as another user. Check that previous data disappears, delayed responses cannot restore it, and no model turn or Linear write occurs. Run the repository checks and exercise these workflows in the staged Mac app before release.
 
-Ship the Inbox phase once it passes its gates and can open the original item in Linear. Ship native browsing next, reusing the same connection and destinations. Two-way triage, chat tools, iOS support, and delivery while Fritz is quit are separate product decisions.
+Ship the Inbox phase once it passes its gates and can open the original item in Linear. Ship native browsing next, reusing the same connection and destinations. Two-way triage, general-purpose chat reads, iOS support, and delivery while Fritz is quit are separate product decisions.

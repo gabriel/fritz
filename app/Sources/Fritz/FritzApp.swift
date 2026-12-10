@@ -40,7 +40,7 @@ import UserNotifications
         browserTabs = BrowserTabs(database: workspace.database)
         calendar = CalendarAccess(database: workspace.database)
         linear = LinearStore(agent: agent, database: workspace.database)
-        integrations = DesktopIntegrations(database: workspace.database, agent: agent)
+        integrations = DesktopIntegrations(database: workspace.database, agent: agent, linear: linear)
         localModels = LocalModelRuntimeStore(agent: agent, modelSlot: modelSlot)
     }
     var inboxModels: [ChatModelOption] {

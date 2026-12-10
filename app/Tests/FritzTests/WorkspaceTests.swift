@@ -119,6 +119,67 @@ import FritzUpdates
         XCTAssertNil(reopened.syncedAt)
     }
 
+    func testLinearChatWritesRequireApprovalForTheCapturedConnection() async throws {
+        let root = try directory()
+        let log = root.appendingPathComponent("linear-writes")
+        let script = #"""
+        import json, pathlib, sys
+
+        writes = pathlib.Path(sys.argv[1])
+        identity = {"organization": "org", "viewer": "viewer", "name": "Test"}
+        for line in sys.stdin:
+            request = json.loads(line)
+            method = request["method"]
+            if method == "linear.status":
+                result = {"connection": identity, "canWrite": identity is not None}
+            elif method == "linear.issue":
+                result = {"data": {"item": {"id": "issue-id", "identifier": "TEST-12", "name": "Target"}}}
+            elif method == "linear.disconnect":
+                identity = None
+                result = {"revoked": True}
+            elif method == "linear.createComment":
+                with writes.open("a") as output:
+                    output.write(json.dumps(request["params"]["variables"]) + "\n")
+                result = {"data": {"write": {"success": True, "item": {"id": "comment-id"}}}}
+            else:
+                print(json.dumps({"type": "error", "id": request["id"], "message": "No fixture for " + method}), flush=True)
+                continue
+            print(json.dumps({"type": "result", "id": request["id"], "result": result}), flush=True)
+        """#
+        let database = AppDatabase(directory: root)
+        let agent = AgentClient(executableURL: URL(fileURLWithPath: "/usr/bin/python3"),
+                                arguments: ["-u", "-c", script, log.path])
+        agent.start()
+        defer { agent.stop() }
+        let linear = LinearStore(agent: agent, database: database)
+        let integrations = DesktopIntegrations(database: database, agent: agent, linear: linear)
+        await linear.restore()
+        let scope = await integrations.scope()
+        let arguments = #"{"issue":"TEST-12","body":"Synthetic test comment"}"#
+
+        let declined = await integrations.execute(.postLinearComment, details: arguments, scope: scope) { approval in
+            XCTAssertEqual(approval.destination, "Test · TEST-12 · Target")
+            XCTAssertEqual(approval.content, "Synthetic test comment")
+            return false
+        }
+        XCTAssertEqual(declined["error"] as? String, "The Linear change was not approved. Do not retry.")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: log.path))
+
+        let approved = await integrations.execute(.postLinearComment, details: arguments, scope: scope) { _ in true }
+        XCTAssertEqual(approved["id"] as? String, "comment-id")
+        let writes = try String(contentsOf: log, encoding: .utf8)
+        let fields = try JSONDecoder().decode([String: String].self, from: Data(writes.utf8))
+        XCTAssertEqual(fields["id"], "issue-id")
+        XCTAssertEqual(fields["body"], "Synthetic test comment")
+
+        let disconnected = await integrations.execute(.postLinearComment, details: arguments, scope: scope) { _ in
+            await linear.disconnect()
+            return true
+        }
+        XCTAssertEqual(disconnected["error"] as? String, "Linear write access changed. Start a new turn.")
+        XCTAssertEqual(try String(contentsOf: log, encoding: .utf8), writes)
+    }
+
     func testGitHubInboxKeepsReadAssignmentAcrossRestartAndAlertsOnReassignment() throws {
         let root = try directory()
         let alert = GitHubInboxAlert(accountID: 12, repositoryID: 4, pullID: "pull-42",

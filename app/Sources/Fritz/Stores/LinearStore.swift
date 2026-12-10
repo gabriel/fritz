@@ -112,11 +112,26 @@ final class LinearStore: NSObject, ASWebAuthenticationPresentationContextProvidi
         let connection: LinearIdentity?
         let canWrite: Bool?
     }
+    struct WriteScope: Equatable {
+        let identity: LinearIdentity
+        fileprivate let generation: UUID
+    }
+
+    var writeScope: WriteScope? {
+        guard !disconnecting, !authorizing, canWrite, let connection else { return nil }
+        return WriteScope(identity: connection, generation: generation)
+    }
+
+    struct WriteReceipt: Decodable {
+        let id: String
+        let identifier: String?
+        let url: URL?
+    }
+
     private struct WriteResult: Decodable {
         struct Payload: Decodable {
-            struct Item: Decodable { let id: String }
             let success: Bool
-            let item: Item?
+            let item: WriteReceipt?
         }
         let write: Payload
     }
@@ -232,7 +247,7 @@ final class LinearStore: NSObject, ASWebAuthenticationPresentationContextProvidi
         refreshing = false
     }
 
-    func read<T: Codable>(_ method: String, variables: [String: Any] = [:]) async throws -> T {
+    func read<T: Codable>(_ method: String, variables: [String: Any] = [:], allowCached: Bool = true) async throws -> T {
         guard !disconnecting, let connection else {
             throw AgentFailure(message: "Connect Linear in Settings.")
         }
@@ -261,7 +276,7 @@ final class LinearStore: NSObject, ASWebAuthenticationPresentationContextProvidi
             throw AgentFailure(message: "This Linear resource is no longer accessible.")
         }
         if response.failure == "offline" {
-            if method != "inbox", let cached = current.browseCache?[key] {
+            if allowCached, method != "inbox", let cached = current.browseCache?[key] {
                 offlineAsOf = cached.fetchedAt
                 return try JSONDecoder().decode(T.self, from: cached.data)
             }
@@ -288,7 +303,7 @@ final class LinearStore: NSObject, ASWebAuthenticationPresentationContextProvidi
     }
 
     func write(_ method: String, fields: [String: String], as author: LinearIdentity) async throws
-        -> String
+        -> WriteReceipt
     {
         guard !disconnecting, !authorizing, canWrite, connection == author else {
             throw AgentFailure(message: "Enable writing for this Linear account in Settings.")
@@ -317,7 +332,7 @@ final class LinearStore: NSObject, ASWebAuthenticationPresentationContextProvidi
                 do { try replace(current) } catch { self.error = error.localizedDescription }
             }
             writeRevision = UUID()
-            return item.id
+            return item
         }
     }
 

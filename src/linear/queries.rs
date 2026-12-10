@@ -56,7 +56,7 @@ pub(super) fn operation(method: &str, params: &Value) -> Result<String> {
 pub(super) fn mutation(method: &str, fields: &Value) -> Result<Option<(&'static str, Value)>> {
     let (query, variables) = match method {
         "linear.createIssue" => (
-            "mutation($input:IssueCreateInput!) { write:issueCreate(input:$input) { success item:issue { id } } }",
+            "mutation($input:IssueCreateInput!) { write:issueCreate(input:$input) { success item:issue { id identifier url } } }",
             json!({"input": {
                 "id": field(fields, "draftID")?,
                 "teamId": field(fields, "teamID")?,
@@ -65,7 +65,7 @@ pub(super) fn mutation(method: &str, fields: &Value) -> Result<Option<(&'static 
             }}),
         ),
         "linear.updateIssue" => (
-            "mutation($id:String!, $input:IssueUpdateInput!) { write:issueUpdate(id:$id, input:$input) { success item:issue { id } } }",
+            "mutation($id:String!, $input:IssueUpdateInput!) { write:issueUpdate(id:$id, input:$input) { success item:issue { id identifier url } } }",
             {
                 let mut updates = serde_json::Map::new();
                 if fields.get("title").is_some() {
@@ -79,7 +79,7 @@ pub(super) fn mutation(method: &str, fields: &Value) -> Result<Option<(&'static 
             },
         ),
         "linear.createComment" => (
-            "mutation($input:CommentCreateInput!) { write:commentCreate(input:$input) { success item:comment { id } } }",
+            "mutation($input:CommentCreateInput!) { write:commentCreate(input:$input) { success item:comment { id url } } }",
             json!({"input": {
                 "id": field(fields, "draftID")?,
                 "issueId": field(fields, "id")?,
