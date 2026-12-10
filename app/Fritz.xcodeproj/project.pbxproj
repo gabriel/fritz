@@ -46,6 +46,7 @@
 		7246C158DCB886EDE793FF9B /* Fritz in Frameworks */ = {isa = PBXBuildFile; productRef = B6EFA99501077DBF8872E6C4 /* Fritz */; };
 		73708C3CA525811DAD5DABDE /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AB65E88BEA21E9ECFE860AE /* AppSettings.swift */; };
 		75B595FB3320F841022D90ED /* ChatToolDetails.swift in Sources */ = {isa = PBXBuildFile; fileRef = C276B44B2FB70A4B459E4D10 /* ChatToolDetails.swift */; };
+		77F9EC2E78D6C134DCD4C241 /* WebResearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50C8718D1A8384FBED125098 /* WebResearch.swift */; };
 		7A7D36A32CBEC67C5684F50D /* ChatMessageRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A721DA543AEE01311130E2D /* ChatMessageRow.swift */; };
 		7DB130067F16C96A2ED867E8 /* ChatComposer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2449C729E0450165B195C266 /* ChatComposer.swift */; };
 		89B6D813E2FBEBA2A97810EB /* ProvidersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18739264547CAB0D6256B2E5 /* ProvidersView.swift */; };
@@ -118,6 +119,7 @@
 		4B07E94B391896D246239ED0 /* ChatStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatStore.swift; sourceTree = "<group>"; };
 		4E18DBE0D92A256D78392DB7 /* GitHubPullRequestsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitHubPullRequestsView.swift; sourceTree = "<group>"; };
 		50410FFF06500B44E0F9CF17 /* FritzButtonStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FritzButtonStyle.swift; sourceTree = "<group>"; };
+		50C8718D1A8384FBED125098 /* WebResearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebResearch.swift; sourceTree = "<group>"; };
 		54AF79E05EF6E43B6FF7E29F /* GitHubRepair.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitHubRepair.swift; sourceTree = "<group>"; };
 		58FE6739A8E6B64854F3719E /* MessagingChannels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessagingChannels.swift; sourceTree = "<group>"; };
 		5A75B5EBDA383812FA8D2402 /* ChatAttachment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatAttachment.swift; sourceTree = "<group>"; };
@@ -225,6 +227,7 @@
 				C551E85ADE69D850FE126F68 /* BrowserPage.swift */,
 				7B14486279C5BFB5215EA2CF /* BrowserWindow.swift */,
 				A989327482ADE2D5E2FC3A2B /* WebKitPageReader.swift */,
+				50C8718D1A8384FBED125098 /* WebResearch.swift */,
 			);
 			path = Browser;
 			sourceTree = "<group>";
@@ -632,6 +635,7 @@
 				89B6D813E2FBEBA2A97810EB /* ProvidersView.swift in Sources */,
 				1818701700634E3925E90D01 /* TelegramChannel.swift in Sources */,
 				CFD80F6E7035CEF8F77DA8A5 /* WebKitPageReader.swift in Sources */,
+				77F9EC2E78D6C134DCD4C241 /* WebResearch.swift in Sources */,
 				6B0C6BB116EB5613A10C0D60 /* WorkspaceRightPanel.swift in Sources */,
 				5D44A946CC22114B942B369D /* WorkspaceStore.swift in Sources */,
 			);

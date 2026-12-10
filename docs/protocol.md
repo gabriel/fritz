@@ -285,6 +285,14 @@ array enables `inspect_page(tab)`, `click_element(tab, element)`, and
 scoped to a current inspection and document. The app rejects actions outside
 the referenced origin and treats page text as untrusted tool output.
 
+Desktop chat also advertises `search_web(query)` and `read_web_result(id)`
+through `desktopTools`, independently of tab mentions. The app host searches
+Google using a nonpersistent WebKit session and returns up to eight result
+IDs, titles, and snippets. A read accepts an ID issued within that chat turn and returns
+the final URL, title, up to 10,000 UTF-16 code units of page text, and a
+truncation flag. Both calls use the existing host tool reply and cancellation
+path. Inbox tab conditions do not advertise research tools.
+
 A tab descriptor can also advertise `nativeObservation: true`. For these tabs,
 `read_page(tab)` reads the referenced WebKit or Chromium tab’s main-document accessibility tree and checks
 the origin and document identity around capture. The host returns a versioned
