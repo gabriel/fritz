@@ -31,3 +31,15 @@ Use "An AI powered Inbox"
 ## Delegated prompt
 
 Monitor PR #299 after the Inbox headline change, fix failures if needed, and verify the final commit passes.
+
+## Follow-up user request
+
+have a word cycle like it does for the rel.me site... remove "for Mac"
+
+- A native AI assistant
+- A local AI assistant
+- A private AI assistant
+
+## Delegated prompt
+
+Monitor PR #299 after the rotating headline update. Fix failures if needed and verify the latest commit passes.

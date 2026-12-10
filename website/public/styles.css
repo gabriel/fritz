@@ -738,9 +738,37 @@ h3 {
   line-height: 0.99;
 }
 
-.intro h1 em {
-  white-space: nowrap;
+.hero-subject {
+  display: block;
+}
+
+.cycling-word {
+  display: inline-grid;
+  vertical-align: baseline;
   color: var(--caption);
+}
+
+.cycling-word > span {
+  grid-area: 1 / 1;
+}
+
+.cycling-word > span:not(:first-child) {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cycling-word > span {
+    animation: cycle-word 9s ease-in-out infinite;
+  }
+
+  .cycling-word > :nth-child(2) { animation-delay: -6s; }
+  .cycling-word > :nth-child(3) { animation-delay: -3s; }
+}
+
+@keyframes cycle-word {
+  0%, 29%, 100% { opacity: 1; transform: translateY(0); }
+  33% { opacity: 0; transform: translateY(-0.1em); }
+  34%, 96% { opacity: 0; transform: translateY(0.1em); }
 }
 
 .preview {
