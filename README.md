@@ -255,7 +255,7 @@ owners with one token, use a classic token with `repo` and `read:org` if the
 organizations allow it, and authorize SSO where required. Fritz stores the
 token in its macOS Keychain. [GitHub token setup](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)
 
-Open **Inbox → GitHub** to find open pull requests and filter by repository,
+Select **GitHub · your login** in the sidebar, or open **Inbox → GitHub**, to find open pull requests and filter by repository,
 authorship, assignment, review request, or failed checks. Fritz syncs while
 the app is running, about every five minutes. Direct assignments and direct
 review requests become Inbox items. Failed checks also create Inbox items for

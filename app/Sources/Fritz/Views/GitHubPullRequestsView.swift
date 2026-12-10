@@ -1,9 +1,24 @@
 import SwiftUI
 
+struct GitHubWorkspaceView: View {
+    let state: FritzState
+    @State private var projects: [FritzProject] = []
+    @State private var selection: String?
+
+    var body: some View {
+        GitHubPullRequestsView(state: state, projects: projects, selection: $selection, isSheet: false)
+            .task(id: state.workspace.inboxProjectRevision) {
+                do { projects = try await state.workspace.repository.inboxProjects() }
+                catch { if !Task.isCancelled { state.workspace.error = error.localizedDescription } }
+            }
+    }
+}
+
 struct GitHubPullRequestsView: View {
     let state: FritzState
     let projects: [FritzProject]
     @Binding var selection: String?
+    var isSheet = true
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openSettings) private var openSettings
     @State private var filter: Filter = .all
@@ -44,59 +59,31 @@ struct GitHubPullRequestsView: View {
                 Button("GitHub Settings…", action: showSettings)
                 Button("Refresh", systemImage: "arrow.clockwise") { github.refresh() }
                     .disabled(!github.hasSelection || github.isSyncing || !github.canRefresh)
-                Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
+                if isSheet { Button("Done") { dismiss() }.keyboardShortcut(.cancelAction) }
             }
             if let error = github.syncError ?? github.setupError {
                 Text(error).foregroundStyle(.red).textSelection(.enabled)
             }
 
             if github.hasSelection, let login = github.account?.login {
-                HStack {
-                    Picker("Repository", selection: $repository) {
-                        Text("All Repositories").tag(String?.none)
-                        ForEach(github.selectedRepositories) { repo in
-                            Text(repo.fullName).tag(Optional(repo.fullName))
-                        }
-                    }
-                    Picker("Filter", selection: $filter) {
-                        ForEach(Filter.allCases) { Text($0.rawValue).tag($0) }
-                    }
-                    TextField("Search pull requests", text: $search)
+                ViewThatFits(in: .horizontal) {
+                    HStack { filters }
+                    VStack(alignment: .leading) { filters }
                 }
-
-                HSplitView {
-                    List(visiblePulls, selection: $selection) { pull in
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(pull.title).lineLimit(2)
-                            Text(pull.label).font(.caption).foregroundStyle(.secondary)
+                GeometryReader { geometry in
+                    if geometry.size.width >= 625 {
+                        HSplitView {
+                            pullList.frame(minWidth: 230)
+                            detail(login: login).frame(minWidth: 345, maxWidth: .infinity, maxHeight: .infinity)
                         }
-                        .padding(.vertical, 3)
-                        .tag(pull.id)
-                    }
-                    .frame(minWidth: 230)
-                    .overlay {
-                        if visiblePulls.isEmpty {
-                            Text(github.isSyncing ? "Syncing pull requests…" : "No matching pull requests")
-                                .foregroundStyle(.secondary).allowsHitTesting(false)
+                    } else if visiblePulls.contains(where: { $0.id == selection }) {
+                        VStack(alignment: .leading) {
+                            Button("Pull Requests", systemImage: "chevron.left") { selection = nil }
+                            detail(login: login)
                         }
+                    } else {
+                        pullList
                     }
-                    Group {
-                        if let pull = visiblePulls.first(where: { $0.id == selection }) {
-                            GitHubPullDetail(pull: pull, login: login, state: state, projects: projects) { dismiss() }
-                                .id(pull.id)
-                        } else if let repo = github.selectedRepositories.first(where: { $0.fullName == repository }) {
-                            VStack(alignment: .leading, spacing: 10) {
-                                Link(repo.fullName, destination: repo.url)
-                                Link("Issues", destination: repo.url.appending(path: "issues"))
-                                Link("Actions", destination: repo.url.appending(path: "actions"))
-                                Spacer()
-                            }
-                            .padding(12)
-                        } else {
-                            Text("Select a pull request").foregroundStyle(.secondary)
-                        }
-                    }
-                    .frame(minWidth: 345, maxWidth: .infinity, maxHeight: .infinity)
                 }
 
                 if let lastSync = github.lastSync {
@@ -111,15 +98,63 @@ struct GitHubPullRequestsView: View {
             }
         }
         .padding(16)
-        .frame(minWidth: 690, idealWidth: 850, minHeight: 490, idealHeight: 570)
         .onChange(of: github.selectedRepositories.map(\.fullName)) { _, names in
             if let repository, !names.contains(repository) { self.repository = nil }
         }
     }
 
+    @ViewBuilder private var filters: some View {
+        Picker("Repository", selection: $repository) {
+            Text("All Repositories").tag(String?.none)
+            ForEach(github.selectedRepositories) { repo in
+                Text(repo.fullName).tag(Optional(repo.fullName))
+            }
+        }
+        Picker("Filter", selection: $filter) {
+            ForEach(Filter.allCases) { Text($0.rawValue).tag($0) }
+        }
+        TextField("Search pull requests", text: $search)
+    }
+
+    private var pullList: some View {
+        List(visiblePulls, selection: $selection) { pull in
+            VStack(alignment: .leading, spacing: 4) {
+                Text(pull.title).lineLimit(2)
+                Text(pull.label).font(.caption).foregroundStyle(.secondary)
+            }
+            .padding(.vertical, 3)
+            .tag(pull.id)
+        }
+        .overlay {
+            if visiblePulls.isEmpty {
+                Text(github.isSyncing ? "Syncing pull requests…" : "No matching pull requests")
+                    .foregroundStyle(.secondary).allowsHitTesting(false)
+            }
+        }
+    }
+
+    private func detail(login: String) -> some View {
+        Group {
+            if let pull = visiblePulls.first(where: { $0.id == selection }) {
+                GitHubPullDetail(pull: pull, login: login, state: state, projects: projects) { if isSheet { dismiss() } }
+                    .id(pull.id)
+            } else if let repo = github.selectedRepositories.first(where: { $0.fullName == repository }) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Link(repo.fullName, destination: repo.url)
+                    Link("Issues", destination: repo.url.appending(path: "issues"))
+                    Link("Actions", destination: repo.url.appending(path: "actions"))
+                    Spacer()
+                }
+                .padding(12)
+            } else {
+                Text("Select a pull request").foregroundStyle(.secondary)
+            }
+        }
+    }
+
     private func showSettings() {
         state.selectSettings(.github)
-        dismiss()
+        if isSheet { dismiss() }
         openSettings()
     }
 }

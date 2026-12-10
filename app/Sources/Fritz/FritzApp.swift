@@ -449,6 +449,9 @@ private struct FritzWorkspaceView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             Task { await state.workspace.refreshAvailability() }
         }
+        .onChange(of: state.github.account?.id) { _, accountID in
+            if accountID == nil, state.workspace.destination == .github { state.workspace.showInbox() }
+        }
         .onChange(of: browserTabs.session) { browserTabs.saveSession() }
         .onChange(of: state.isBrowserPresented ? browserTabs.selectedTab?.id : nil, initial: true) {
             if state.isBrowserPresented { browserTabs.selectedTab?.activate() }
@@ -472,15 +475,18 @@ private struct FritzWorkspaceView: View {
 
     private var workspace: some View {
         NavigationSplitView {
-            ProjectsSidebar(workspace: state.workspace, linear: state.linear)
+            ProjectsSidebar(workspace: state.workspace, linear: state.linear, github: state.github)
                 .frame(minWidth: 240, idealWidth: 280, maxWidth: 360)
                 .navigationSplitViewColumnWidth(min: 240, ideal: 280, max: 360)
         } detail: {
             let trailingInset: CGFloat = 8
             VStack(spacing: 0) {
-                if state.workspace.showsLinear, state.linear.connection != nil {
+                if state.workspace.destination == .linear, state.linear.connection != nil {
                     LinearBrowserView(store: state.linear)
-                } else if state.workspace.showsInbox {
+                } else if state.workspace.destination == .github, let account = state.github.account {
+                    GitHubWorkspaceView(state: state)
+                        .id(account.id)
+                } else if state.workspace.destination != .chat {
                     InboxView(state: state) { location in
                         openWindow(id: location == .local ? "local-models" : "remote-models")
                     }
