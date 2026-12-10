@@ -290,8 +290,9 @@ Open **Inbox** above Projects to see requests across Fritz. Use the sidebar icon
 in the window toolbar to hide or show the left sidebar. Use **New Request**
 to submit a task using an available default chat model. Choose a project or leave
 it under **No project**. **Start Request** sends the request in a new chat.
-Check **Save for Later** and click **Save Request** to keep it in Inbox, then
-choose **Start in Chat** to prepare an editable draft. You can also use **Save to Inbox** on a chat
+Check **Save for Later** and click **Save Request** to capture a task even before
+setting up a model. The request appears under **Open**. With a default chat model
+selected, choose **Start in Chat** to prepare an editable draft. You can also use **Save to Inbox** on a chat
 message to capture its full saved text with a link back to the source.
 
 Fritz adds explicit questions and proposals to create reminders, open mail

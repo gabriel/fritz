@@ -27,7 +27,8 @@ struct ProjectsSidebar: View {
             Label("Inbox", systemImage: "tray")
                 .badge(workspace.inbox.attentionCount)
                 .accessibilityLabel("Inbox")
-                .accessibilityValue(Text("\(workspace.inbox.attentionCount) requests need attention"))
+                .accessibilityValue(workspace.inbox.attentionCount == 1 ? Text("1 request needs attention")
+                    : Text("\(workspace.inbox.attentionCount) requests need attention"))
                 .tag(Self.inboxTag)
             if workspace.hasStandaloneChats {
                 let id = ProjectRepository.standaloneID
