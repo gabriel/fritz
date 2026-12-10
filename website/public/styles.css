@@ -768,6 +768,37 @@ h3 {
   font: 500 0.85rem/1.4 var(--font-brand);
 }
 
+.intro .hero-lede a {
+  text-underline-offset: 0.16em;
+}
+
+.inbox-feature {
+  max-width: calc(var(--max) - 2 * var(--gutter));
+  margin: 0 auto var(--section-space);
+  width: calc(100% - 2 * var(--gutter));
+  padding: clamp(24px, 4vw, 48px);
+  background: var(--blueprint);
+  border-radius: 8px;
+  scroll-margin-top: 88px;
+}
+
+.inbox-sources {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px clamp(24px, 5vw, 72px);
+  margin-top: 24px;
+}
+
+.inbox-sources h3 {
+  border-top: 1px solid var(--rule);
+  padding-top: 14px;
+  margin-bottom: 6px;
+}
+
+.inbox-sources p {
+  font: 400 1rem/1.55 var(--font-brand);
+}
+
 .everyday {
   display: grid;
   grid-template-columns: 1fr 2fr;
@@ -831,6 +862,7 @@ h3 {
 
 @media (max-width: 800px) {
   .intro,
+  .inbox-sources,
   .everyday {
     grid-template-columns: minmax(0, 1fr);
   }

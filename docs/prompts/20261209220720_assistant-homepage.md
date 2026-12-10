@@ -7,3 +7,11 @@ Improve the fritz.rel.me website now that we have different focus.. It's on an "
 ## Delegated prompt
 
 Monitor the current branch's PR through completion. Diagnose and fix any failures, push necessary fixes, and monitor the latest commit again. Report the final check results and any blockers.
+
+## Follow-up user request
+
+Highlight the Inbox with Linear an Github support.
+
+## Delegated prompt
+
+Monitor PR #299 again after the Inbox update. Fix any failures and monitor the latest commit through completion.
