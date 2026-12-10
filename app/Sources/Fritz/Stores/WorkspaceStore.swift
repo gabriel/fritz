@@ -304,22 +304,25 @@ import ToastUI
         return selection.project.id
     }
 
-    func createThread(in projectID: UUID) async {
+    func createThread(in projectID: UUID, defaultModel: () async throws -> ChatModelOption? = { nil }) async {
         await run {
             try await self.flushSelectedPreferences()
             let selection = try await self.repository.createThread(in: projectID, defaultInstructions: self.appSettings.defaultInstructions)
-            await self.showNew(selection)
+            var model: ChatModelOption?
+            do { model = try await defaultModel() }
+            catch { self.error = "Could not select the running model: \(error.localizedDescription)" }
+            await self.showNew(selection, initialModel: model)
         }
     }
 
-    private func showNew(_ selection: ProjectSelection) async {
+    private func showNew(_ selection: ProjectSelection, initialModel: ChatModelOption? = nil) async {
         inboxProjectRevision += 1
         if selection.project.id == ProjectRepository.standaloneID { hasStandaloneChats = true }
         do {
             try await loadProjects()
             try await loadThreads(in: selection.project.id)
         } catch { self.error = error.localizedDescription }
-        await show(selection)
+        await show(selection, initialModel: initialModel)
         await refreshAvailability()
         showsInbox = false
         showsLinear = false
@@ -445,7 +448,7 @@ import ToastUI
         for chat in pending { await chat.finish() }
     }
 
-    private func show(_ selection: ProjectSelection?) async {
+    private func show(_ selection: ProjectSelection?, initialModel: ChatModelOption? = nil) async {
         let priorChat = selectedChat
         let chat: ChatStore?
         if let selection {
@@ -470,6 +473,7 @@ import ToastUI
         } else { chat = nil }
 
         await chat?.restore()
+        if let chat, chat.isReady, let initialModel { chat.select(initialModel) }
         if let id = selection?.project.id, threadPages[id] == nil {
             do { try await loadThreads(in: id) }
             catch { self.error = error.localizedDescription }

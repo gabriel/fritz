@@ -62,6 +62,7 @@ also use the play button beside the model picker to load it ahead of time.
 The loaded model stays available across chats and projects, even if you change
 a chat’s model selection. Chat and the Local API can share that loaded model.
 Starting a different local model asks you to confirm the switch.
+New Chat selects the running local chat model when one is available.
 Stopping a response keeps the model loaded. Stopping the model itself during
 startup releases it and keeps your draft.
 

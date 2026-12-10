@@ -59,8 +59,10 @@ Cargo outputs and Swift/Xcode package caches; SwiftPM scratch directories and Xc
 DerivedData have separate subdirectories per checkout. Builds and tests serialize access
 to shared compiled outputs through tests and app staging. `mise setup` locks only its
 checkout, so another worktree's build does not delay dependency setup. Package managers
-still coordinate their download caches. Set `FRITZ_BUILD_ROOT=/absolute/path` to use a
-different location. Existing checkout-local build folders are left untouched and can be
+still coordinate their download caches. Build and test commands refresh `.active` in
+linked worktrees' build directories under `~/Builds/Machine`.
+Set `FRITZ_BUILD_ROOT=/absolute/path` to use a different location. Existing
+checkout-local build folders are left untouched and can be
 removed once no old builds are using them. Use `mise exec -- python3 scripts/build-cache.py COMMAND
 ...` for direct Cargo commands or integration scripts that need the same paths and lock.
 See [build storage details](runtime-verification.md#build-storage).
