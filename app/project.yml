@@ -35,6 +35,8 @@ targets:
     platform: macOS
     sources:
       - path: Sources/Fritz
+      - path: ../design/branding/FritzMark.svg
+        buildPhase: resources
       - path: Resources/FritzRaven.icns
         buildPhase: resources
     dependencies:

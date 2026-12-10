@@ -230,6 +230,16 @@ enum FritzMain {
 }
 
 struct FritzApp: App {
+    private static let menuBarIcon: NSImage? = {
+        guard let url = Bundle.main.url(forResource: "FritzMark", withExtension: "svg"),
+              let image = NSImage(contentsOf: url) else { return nil }
+        let height: CGFloat = 18
+        image.size = NSSize(width: height * image.size.width / image.size.height, height: height)
+        image.isTemplate = true
+        image.accessibilityDescription = "Fritz"
+        return image
+    }()
+
     private let preferences = (Bundle.main.object(forInfoDictionaryKey: "FritzPreferencesSuite") as? String)
         .flatMap(UserDefaults.init(suiteName:)) ?? .standard
     @NSApplicationDelegateAdaptor(FritzAppDelegate.self) private var delegate
@@ -359,7 +369,7 @@ struct FritzApp: App {
 
             Button("Quit Fritz") { NSApp.terminate(nil) }
         } label: {
-            if let icon = NSImage(systemSymbolName: "bubble.left", accessibilityDescription: "Fritz") {
+            if let icon = Self.menuBarIcon {
                 Image(nsImage: icon)
             } else {
                 Text("Fritz")
