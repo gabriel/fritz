@@ -43,3 +43,11 @@ have a word cycle like it does for the rel.me site... remove "for Mac"
 ## Delegated prompt
 
 Monitor PR #299 after the rotating headline update. Fix failures if needed and verify the latest commit passes.
+
+## Follow-up user request
+
+Update the screenshots to be more recent.. use a much better example involving some task that requires Github and Linear and research on web and AI orchestration that can happen automatically.
+
+## Delegated prompt
+
+Monitor PR #299 after the screenshot refresh. Fix failures if needed and verify the latest commit passes.

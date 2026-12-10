@@ -156,8 +156,7 @@ version and reads its DMG size from R2 through `/chromium-download.json`. The
 homepage links to the experimental edition's download page at `/chromium/`. The raven, favicon, touch icon, and social card
 come from `design/branding/export.py`.
 
-The homepage always uses the dark app screenshot, independent of the page's
-color scheme. The app images are real 2× window captures from this checkout's
+The homepage selects the app screenshot that matches the visitor’s color scheme. The app images are real 2× window captures from this checkout's
 staged Release app. Regenerate both appearances on a logged-in Mac:
 
 ```sh
@@ -166,15 +165,16 @@ npm --prefix website run screenshot
 python3 scripts/capture-website.py --skip-build
 ```
 
-The script launches `dist/Fritz.app` with a temporary `FRITZ_DATA_DIR` and an
-empty model directory, lets the app initialize its database, then seeds only
-that fresh workspace with synthetic project/thread names. It adds a keyless
-loopback fixture provider through the bundled CLI, enters a prompt and sends it
-through the app's Accessibility controls, waits for the completed reply to be
-persisted, and enters a follow-up draft. It captures the native window in light
-and dark appearance with ScreenCaptureKit, including the real toolbar and
-sidebar. The copy is a fixed example, not a live model-quality claim. No folder
-is attached to the captured chat.
+The script launches `dist/Fritz.app` with a temporary `FRITZ_DATA_DIR` and
+empty model directory. It seeds the fresh project with synthetic excerpts from
+a GitHub pull request and a Linear issue. A keyless loopback provider
+orchestrates two file reads and a command that retrieves RFC 9110 from
+`www.rfc-editor.org`. The capture therefore needs network access to that site.
+The provider checks the returned evidence before streaming its example reply.
+The script sends the prompt through the app’s Accessibility controls, waits
+for the reply and tool activity to persist, and captures the window in both
+appearances with ScreenCaptureKit. The research uses illustrative GitHub and
+Linear records and leaves both services untouched.
 
 The default window is 1120 × 740 points; `--width` and `--height` change it.
 Use a display with enough space for that window at position (40, 60). Images
