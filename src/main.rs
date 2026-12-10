@@ -4,6 +4,8 @@ mod channel_chat;
 mod chat_entrypoint;
 #[path = "entrypoints/decision.rs"]
 mod decision_entrypoint;
+#[cfg(target_os = "macos")]
+mod linear;
 mod past_chat_recall;
 mod personal_memory;
 #[cfg(target_os = "macos")]
@@ -163,6 +165,7 @@ async fn dispatch(
     let params = &request.params;
     #[cfg(target_os = "macos")]
     match request.method.as_str() {
+        method if method.starts_with("linear.") => return linear::request(method, params).await,
         "whatsapp.request" => return whatsapp::request(params.clone()).await,
         "channel.chat" => return channel_chat::chat(params, sessions).await,
         _ => {}

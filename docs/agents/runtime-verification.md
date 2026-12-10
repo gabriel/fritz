@@ -112,6 +112,18 @@ stops before replacing the bundle.
 Set `FRITZ_DATA_DIR` and `FRITZ_MODELS_DIR` on the command to isolate test data.
 Neither command installs to `/Applications`.
 
+For repeated live integration testing, configure an Apple Development signing
+identity once on the Mac. Run `security find-identity -v -p codesigning` and save
+the certificate fingerprint for the intended identity as a single line in
+`${XDG_CONFIG_HOME:-$HOME/.config}/fritz/debug-signing-identity`. This file holds
+a public certificate identifier. Debug builds use it across worktrees and let
+`codesign` derive the bundled agent's designated requirement from that
+identity. A change from ad hoc signing may require one Keychain approval or
+reconnection. Future builds signed with the same identity can reuse that
+approval within the same worktree's Keychain namespace. An explicit
+`FRITZ_CODE_SIGN_IDENTITY` takes precedence. Use the value `-` for ad hoc
+signing. Distribution uses its existing signing configuration.
+
 To check direct Debug startup, launch the staged bundle twice with
 `open -n` and the same isolated data overrides. Verify the earlier instance
 and its bundled helper processes exit before the replacement starts its

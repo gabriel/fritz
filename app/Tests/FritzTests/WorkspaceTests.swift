@@ -65,6 +65,121 @@ import FritzUpdates
         XCTAssertTrue(workspace.selectedChat?.draft == text, "The draft should include the complete saved message.")
     }
 
+    func testLinearInboxKeepsLastCompleteSnapshotUntilAReplacementFinishes() async throws {
+        let root = try directory()
+        let scenario = root.appendingPathComponent("scenario")
+        let original = UUID(), replacement = UUID()
+        let script = #"""
+        import json, pathlib, sys
+        scenario, first, second = sys.argv[1:]
+        for line in sys.stdin:
+            request = json.loads(line)
+            mode = pathlib.Path(scenario).read_text()
+            reply = {"id": request["id"], "type": "result"}
+            if request["method"] == "linear.status":
+                reply["result"] = {"connection": {"organization": "org", "viewer": mode if mode == "other" else "me", "name": "Test"}}
+            elif request["params"]["variables"].get("after"):
+                reply.update(type="error", message="Page interrupted")
+            else:
+                node = {"id": first if mode == "first" else second, "type": "issueMention",
+                        "updatedAt": "2026-12-09T15:00:00Z", "createdAt": "2026-12-09T15:00:00Z"}
+                page = {"nodes": [node], "pageInfo": {"hasNextPage": mode == "partial", "endCursor": "next"}}
+                reply["result"] = {"data": {"page": page}}
+            print(json.dumps(reply), flush=True)
+        """#
+        func select(_ scenarioName: String) throws {
+            try scenarioName.write(to: scenario, atomically: true, encoding: .utf8)
+        }
+        try select("first")
+        let agent = AgentClient(executableURL: URL(fileURLWithPath: "/usr/bin/python3"),
+                                arguments: ["-u", "-c", script, scenario.path, original.uuidString, replacement.uuidString])
+        agent.start()
+        defer { agent.stop() }
+        let database = AppDatabase(directory: root)
+        let store = LinearStore(agent: agent, database: database)
+        await store.restore()
+        await store.refresh()
+        let first = try XCTUnwrap(store.rows.first)
+        XCTAssertEqual(first.id, original)
+        store.triage(first, read: true)
+        try select("partial")
+        await store.refresh(manual: true)
+        XCTAssertNotNil(store.error)
+        let reopened = LinearStore(agent: agent, database: database)
+        await reopened.restore()
+        XCTAssertEqual(reopened.rows.map(\.id), [original])
+        XCTAssertEqual(reopened.unreadCount, 0)
+        try select("second")
+        await reopened.refresh(manual: true)
+        XCTAssertEqual(reopened.rows.map(\.id), [replacement])
+        XCTAssertEqual(reopened.unreadCount, 1)
+        try select("other")
+        await reopened.restore()
+        XCTAssertTrue(reopened.rows.isEmpty)
+        XCTAssertNil(reopened.syncedAt)
+    }
+
+    func testLinearChatWritesRequireApprovalForTheCapturedConnection() async throws {
+        let root = try directory()
+        let log = root.appendingPathComponent("linear-writes")
+        let script = #"""
+        import json, pathlib, sys
+
+        writes = pathlib.Path(sys.argv[1])
+        identity = {"organization": "org", "viewer": "viewer", "name": "Test"}
+        for line in sys.stdin:
+            request = json.loads(line)
+            method = request["method"]
+            if method == "linear.status":
+                result = {"connection": identity, "canWrite": identity is not None}
+            elif method == "linear.issue":
+                result = {"data": {"item": {"id": "issue-id", "identifier": "TEST-12", "name": "Target"}}}
+            elif method == "linear.disconnect":
+                identity = None
+                result = {"revoked": True}
+            elif method == "linear.createComment":
+                with writes.open("a") as output:
+                    output.write(json.dumps(request["params"]["variables"]) + "\n")
+                result = {"data": {"write": {"success": True, "item": {"id": "comment-id"}}}}
+            else:
+                print(json.dumps({"type": "error", "id": request["id"], "message": "No fixture for " + method}), flush=True)
+                continue
+            print(json.dumps({"type": "result", "id": request["id"], "result": result}), flush=True)
+        """#
+        let database = AppDatabase(directory: root)
+        let agent = AgentClient(executableURL: URL(fileURLWithPath: "/usr/bin/python3"),
+                                arguments: ["-u", "-c", script, log.path])
+        agent.start()
+        defer { agent.stop() }
+        let linear = LinearStore(agent: agent, database: database)
+        let integrations = DesktopIntegrations(database: database, agent: agent, linear: linear)
+        await linear.restore()
+        let scope = await integrations.scope()
+        let arguments = #"{"issue":"TEST-12","body":"Synthetic test comment"}"#
+
+        let declined = await integrations.execute(.postLinearComment, details: arguments, scope: scope) { approval in
+            XCTAssertEqual(approval.destination, "Test · TEST-12 · Target")
+            XCTAssertEqual(approval.content, "Synthetic test comment")
+            return false
+        }
+        XCTAssertEqual(declined["error"] as? String, "The Linear change was not approved. Do not retry.")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: log.path))
+
+        let approved = await integrations.execute(.postLinearComment, details: arguments, scope: scope) { _ in true }
+        XCTAssertEqual(approved["id"] as? String, "comment-id")
+        let writes = try String(contentsOf: log, encoding: .utf8)
+        let fields = try JSONDecoder().decode([String: String].self, from: Data(writes.utf8))
+        XCTAssertEqual(fields["id"], "issue-id")
+        XCTAssertEqual(fields["body"], "Synthetic test comment")
+
+        let disconnected = await integrations.execute(.postLinearComment, details: arguments, scope: scope) { _ in
+            await linear.disconnect()
+            return true
+        }
+        XCTAssertEqual(disconnected["error"] as? String, "Linear write access changed. Start a new turn.")
+        XCTAssertEqual(try String(contentsOf: log, encoding: .utf8), writes)
+    }
+
     func testGitHubInboxKeepsReadAssignmentAcrossRestartAndAlertsOnReassignment() throws {
         let root = try directory()
         let alert = GitHubInboxAlert(accountID: 12, repositoryID: 4, pullID: "pull-42",

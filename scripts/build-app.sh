@@ -70,12 +70,17 @@ source scripts/compiler-cache.sh
 configure_compiler_cache
 mkdir -p dist
 app_bundle="$PWD/dist/$app_name.app"
-signing_identity="${FRITZ_CODE_SIGN_IDENTITY:--}"
+signing_identity="${FRITZ_CODE_SIGN_IDENTITY:-}"
+debug_signing_config="${XDG_CONFIG_HOME:-$HOME/.config}/fritz/debug-signing-identity"
+if [[ "$configuration" == debug && -z "$signing_identity" && -f "$debug_signing_config" ]]; then
+  signing_identity="$(<"$debug_signing_config")"
+fi
 product_name="$app_name"
 if [[ "$configuration" == debug && "$browser_engine" == webkit ]]; then
   product_name=FritzDebug
-  signing_identity="${FRITZ_CODE_SIGN_IDENTITY:-Apple Development: Gabriel Handford (EUSN2DQKGH)}"
+  signing_identity="${signing_identity:-Apple Development: Gabriel Handford (EUSN2DQKGH)}"
 fi
+signing_identity="${signing_identity:--}"
 
 quit_staged_app() {
   if [[ "${1:-}" == --open ]]; then
@@ -240,8 +245,12 @@ fi
 sparkle="$app_bundle/Contents/Frameworks/Sparkle.framework"
 test -d "$sparkle" || { echo "error: Sparkle.framework was not embedded" >&2; exit 1; }
 codesign --force --deep "${sign_options[@]}" "$sparkle"
+agent_requirements=()
+if [[ "$configuration" != debug ]]; then
+  agent_requirements=(--requirements '=designated => identifier "dev.fritz.agent"')
+fi
 codesign --force "${sign_options[@]}" --identifier dev.fritz.agent \
-  --requirements '=designated => identifier "dev.fritz.agent"' "$app_bundle/Contents/Resources/fritz"
+  ${agent_requirements[@]+"${agent_requirements[@]}"} "$app_bundle/Contents/Resources/fritz"
 codesign --force "${sign_options[@]}" --identifier "$bundle_id" \
   --entitlements app/Resources/Fritz.entitlements "$app_bundle"
 codesign --verify --deep --strict "$app_bundle"

@@ -18,6 +18,7 @@ enum FritzSettingsTab: String, Identifiable {
     case telegram
     case github
     case integrations
+    case linear
     case tools
     case permissions
     case service
@@ -37,6 +38,7 @@ enum FritzSettingsTab: String, Identifiable {
         case .calendar: "Calendar"
         case .whatsapp: "WhatsApp"
         case .telegram: "Telegram"
+        case .linear: "Linear"
         case .github: "GitHub"
         case .integrations: "Connected Apps"
         case .tools: "Tools"
@@ -57,6 +59,7 @@ enum FritzSettingsTab: String, Identifiable {
         case .calendar: "calendar"
         case .whatsapp: "phone.bubble"
         case .telegram: "paperplane"
+        case .linear: "square.stack.3d.up"
         case .github: "arrow.triangle.branch"
         case .integrations: "app.connected.to.app.below.fill"
         case .tools: "wrench.and.screwdriver"
@@ -87,7 +90,7 @@ struct FritzSettingsView: View {
                 settingsRows([.harness, .decision, .memory, .tools, .permissions, .archivedChats])
             }
             Section("Integrations") {
-                settingsRows([.integrations, .calendar, .whatsapp, .telegram, .github])
+                settingsRows([.integrations, .calendar, .github, .linear, .whatsapp, .telegram])
             }
             Section("Advanced") {
                 settingsRows([.service, .openUI, .debug])
@@ -126,6 +129,8 @@ struct FritzSettingsView: View {
         switch state.settingsTab {
         case .memory:
             FritzMemorySettingsView(agent: state.agent)
+        case .linear:
+            LinearSettingsView(store: state.linear)
         case .whatsapp:
             WhatsAppSettingsView(
                 client: IntegrationClient(transport: state.agent), appName: "Fritz",

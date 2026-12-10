@@ -591,3 +591,27 @@ cleanup error returns the new setting with an actionable `warning`; it does not
 pretend the setting change rolled back. Setting changes exclude active downloads;
 relocation additionally takes file/directory use locks so affected loaded models
 must stop first. Cancellation and stdin closure release locks normally.
+
+## Linear on macOS
+
+The desktop app sends these private pipe requests to its bundled agent. Native desktop chat relays approved issue and comment actions through these methods. OAuth operations remain private to the app and agent. Only the system browser and the agent participate in OAuth. Tokens stay in Keychain.
+
+| Method | Parameters | Result |
+| --- | --- | --- |
+| `linear.status` | None | Optional connection with organization UUID, viewer UUID and workspace name, plus granted `canWrite` |
+| `linear.begin` | Public `clientID` and optional `enableWriting` | Authorization URL with read scope, state and an S256 challenge. Writing adds the issue and comment scopes. |
+| `linear.finish` | Callback `code` and `state` | Connection identity and granted `canWrite` after exchange and viewer lookup |
+| `linear.disconnect` | None | `revoked` indicates whether remote revocation was confirmed |
+| `linear.inbox`, `linear.issues`, `linear.projects`, `linear.teams` | Expected `connection` and GraphQL `variables` | Paginated `data.page` |
+| `linear.issue`, `linear.project`, `linear.team` | Expected connection and variables containing the record ID | `data.item` |
+| `linear.comments`, `linear.projectTeams`, `linear.teamProjects` | Expected connection and variables containing the parent ID and optional cursor | Paginated `data.parent.page` |
+| `linear.createIssue` | Expected connection, with `draftID`, `teamID`, `title` and optional `description` in variables | `data.write` with success and created issue ID |
+| `linear.updateIssue` | Expected connection, with issue `id` and at least one of `title` or `description` in variables | `data.write` with success and updated issue ID |
+| `linear.createComment` | Expected connection, with issue `id`, `draftID` and `body` in variables | `data.write` with success and created comment ID |
+
+The agent checks scopes after any token rotation and builds mutation inputs from the listed fields. Each create draft keeps its UUID across retries. Writes require explicit submission from a native form.
+
+The agent selects a fixed query for each read and validates the expected connection against Keychain. Resource reads can report `offline`, `unavailable`, or `reconnect` in the failure field. Other errors use the normal protocol error envelope. The app uses cached pages after connectivity failures and clears affected previews when access is lost. Disconnect invalidates outstanding app reads. The client initiates Inbox reads on user interaction and lifecycle events, with no recurring synchronization timer.
+
+
+Desktop Chat offers `linear_create_issue`, `linear_update_issue`, and `linear_post_comment` when the current Linear connection has write access. The app resolves the team key or issue identifier with a fresh read, shows a review in Chat and Inbox, and checks the captured connection again after approval. The model receives a success receipt with the item ID and available Linear link. A declined, timed-out, or stale approval cannot submit a mutation.
