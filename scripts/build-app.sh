@@ -235,6 +235,12 @@ if [[ "$configuration" != debug ]]; then
 fi
 codesign --force "${sign_options[@]}" --identifier dev.fritz.agent \
   ${agent_requirements[@]+"${agent_requirements[@]}"} "$app_bundle/Contents/Resources/fritz"
+if [[ "$configuration" == debug && "$signing_identity" != - ]]; then
+  # Xcode's debug launcher loads these libraries under hardened library validation.
+  for library in "$app_bundle/Contents/MacOS/$app_name.debug.dylib" "$app_bundle/Contents/MacOS/__preview.dylib"; do
+    if [[ -f "$library" ]]; then codesign --force "${sign_options[@]}" "$library"; fi
+  done
+fi
 codesign --force "${sign_options[@]}" --identifier "$bundle_id" \
   --entitlements app/Resources/Fritz.entitlements "$app_bundle"
 codesign --verify --deep --strict "$app_bundle"
