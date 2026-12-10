@@ -7,7 +7,7 @@ use super::field;
 const PAGE: &str = "pageInfo { hasNextPage endCursor }";
 const ISSUE: &str = "id name:title identifier url";
 const ISSUE_ROW: &str =
-    "state { name type } priorityLabel assignee { name:displayName } project { name }";
+    "state { name type position } priorityLabel assignee { name:displayName } project { name }";
 const PROJECT: &str = "id name url";
 const TEAM: &str = "id name key";
 const COMMENT: &str = "id body url createdAt user { name:displayName }";

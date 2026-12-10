@@ -40,6 +40,7 @@ struct LinearRecord: Codable, Hashable, Identifiable {
 struct LinearName: Codable, Hashable {
     let name: String
     let type: String?
+    let position: Double?
 }
 struct LinearComment: Codable, Hashable, Identifiable {
     let id: String

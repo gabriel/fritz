@@ -59,10 +59,25 @@ private enum LinearCollection: String, CaseIterable {
     }
 }
 
+private enum LinearIssueScope: String, CaseIterable {
+    case active = "Active"
+    case backlog = "Backlog"
+    case all = "All Issues"
+
+    var stateTypes: [String] {
+        switch self {
+        case .active: ["triage", "unstarted", "started"]
+        case .backlog: ["backlog"]
+        case .all: []
+        }
+    }
+}
+
 struct LinearBrowserView: View {
     let store: LinearStore
     var initial: LinearRoute?
     @State private var category: LinearCollection = .issues
+    @State private var issueScope: LinearIssueScope = .active
     @State private var path: [LinearRoute] = []
     @State private var search = ""
     @State private var filters = LinearIssueFilters()
@@ -77,13 +92,7 @@ struct LinearBrowserView: View {
                 } else {
                     VStack(spacing: 0) {
                         HStack {
-                            Picker("Browse", selection: $category) {
-                                ForEach(LinearCollection.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                            }
-                            .pickerStyle(.segmented)
-                            .labelsHidden()
-                            .fixedSize()
-                            .modifier(LinearGlassSurface())
+                            LinearSegments(title: "Browse", selection: $category, options: LinearCollection.allCases)
                             Spacer()
                             if category == .issues, store.canWrite {
                                 Button("New Issue", systemImage: "plus") { showsNewIssue = true }
@@ -127,8 +136,17 @@ struct LinearBrowserView: View {
                         .modifier(FritzGlassControlGroup())
                         .padding(.horizontal, 16)
                         .padding(.vertical, 10)
+                        if category == .issues {
+                            HStack {
+                                LinearSegments(title: "Issue Scope", selection: $issueScope, options: LinearIssueScope.allCases)
+                                Spacer()
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.bottom, 10)
+                        }
                         Divider()
-                        LinearRecordsView(store: store, category: category, search: search, filters: filters)
+                        LinearRecordsView(
+                            store: store, category: category, issueScope: issueScope, search: search, filters: filters)
                     }
                 }
             }
@@ -149,6 +167,46 @@ struct LinearBrowserView: View {
             }
         }
         .id(store.connection)
+    }
+}
+
+private struct LinearSegments<Option: RawRepresentable & Hashable>: View where Option.RawValue == String {
+    let title: String
+    @Binding var selection: Option
+    let options: [Option]
+
+    var body: some View {
+        if #available(macOS 26.0, *) {
+            HStack(spacing: 2) {
+                ForEach(options, id: \.self) { option in
+                    Button {
+                        selection = option
+                    } label: {
+                        Text(option.rawValue)
+                            .fontWeight(selection == option ? .semibold : .regular)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background {
+                                if selection == option { Capsule().fill(.primary.opacity(0.12)) }
+                            }
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selection == option ? .isSelected : [])
+                }
+            }
+            .modifier(LinearGlassSurface())
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(title)
+            .fixedSize()
+        } else {
+            Picker(title, selection: $selection) {
+                ForEach(options, id: \.self) { Text($0.rawValue).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+        }
     }
 }
 
@@ -182,6 +240,7 @@ private struct LinearIssueFilters: Hashable {
 private struct LinearRecordsView: View {
     let store: LinearStore
     let category: LinearCollection
+    var issueScope: LinearIssueScope = .active
     var search = ""
     var filters = LinearIssueFilters()
     var parentID: String?
@@ -195,6 +254,7 @@ private struct LinearRecordsView: View {
 
     private struct Request: Hashable {
         var category: LinearCollection
+        var issueScope: LinearIssueScope
         var search: String
         var filters: LinearIssueFilters
         var parentID: String?
@@ -203,28 +263,49 @@ private struct LinearRecordsView: View {
     }
     private var request: Request {
         Request(
-            category: category, search: search, filters: filters, parentID: parentID,
+            category: category, issueScope: issueScope, search: search, filters: filters, parentID: parentID,
             relation: relation, writeRevision: store.writeRevision)
     }
 
-    private var statusGroups: [(name: String, records: [LinearRecord])] {
-        let grouped = Dictionary(grouping: records) { $0.state?.name ?? "Other Issues" }
-        var seen = Set<String>()
-        return records.compactMap { record in
-            let name = record.state?.name ?? "Other Issues"
-            guard seen.insert(name).inserted, let rows = grouped[name] else { return nil }
-            return (name, rows)
+    private struct StatusGroup: Hashable {
+        let name: String
+        let type: String?
+        var rank: Int {
+            switch type {
+            case "triage": 0
+            case "unstarted": 1
+            case "started": 2
+            case "backlog": 3
+            case "completed": 4
+            case "canceled", "duplicate": 5
+            default: 6
+            }
+        }
+    }
+
+    private var statusGroups: [(group: StatusGroup, records: [LinearRecord])] {
+        let grouped = Dictionary(grouping: records) {
+            StatusGroup(name: $0.state?.name ?? "Other Issues", type: $0.state?.type)
+        }
+        return grouped.map { (group: $0.key, records: $0.value) }.sorted {
+            let lhs = $0
+            let rhs = $1
+            if lhs.group.rank != rhs.group.rank { return lhs.group.rank < rhs.group.rank }
+            let lhsPosition = lhs.records.compactMap { $0.state?.position }.min() ?? Double.infinity
+            let rhsPosition = rhs.records.compactMap { $0.state?.position }.min() ?? Double.infinity
+            if lhsPosition != rhsPosition { return lhsPosition < rhsPosition }
+            return lhs.group.name.localizedStandardCompare(rhs.group.name) == .orderedAscending
         }
     }
 
     var body: some View {
         List {
             if category == .issues, search.isEmpty, records.contains(where: { $0.state != nil }) {
-                ForEach(statusGroups, id: \.name) { group in
+                ForEach(statusGroups, id: \.group) { section in
                     Section {
-                        ForEach(group.records) { recordRow($0) }
+                        ForEach(section.records) { recordRow($0) }
                     } header: {
-                        Label(group.name, systemImage: statusIcon(group.records.first?.state))
+                        Text(section.group.name)
                             .font(.subheadline.weight(.semibold))
                             .textCase(nil)
                             .accessibilityAddTraits(.isHeader)
@@ -257,7 +338,10 @@ private struct LinearRecordsView: View {
                 } else if loading {
                     ProgressView().accessibilityLabel("Loading \(category.rawValue.lowercased())")
                 } else {
-                    ContentUnavailableView("No \(category.rawValue.lowercased())", systemImage: category.icon)
+                    ContentUnavailableView(
+                        category == .issues && issueScope == .active && search.isEmpty ? "No active issues" :
+                            "No \(category.rawValue.lowercased())",
+                        systemImage: category == .issues ? "list.bullet" : category.icon)
                 }
             }
         }
@@ -277,11 +361,7 @@ private struct LinearRecordsView: View {
     private func recordRow(_ record: LinearRecord) -> some View {
         NavigationLink(value: category.route(record)) {
             HStack(spacing: 9) {
-                if category == .issues, let state = record.state {
-                    Image(systemName: statusIcon(state))
-                        .foregroundStyle(.secondary)
-                        .accessibilityLabel(state.name)
-                } else {
+                if category != .issues {
                     Image(systemName: category.icon).foregroundStyle(.secondary).accessibilityHidden(true)
                 }
                 if let key = record.identifier ?? record.key {
@@ -324,6 +404,11 @@ private struct LinearRecordsView: View {
                 var filter: [String: Any] = [:]
                 if category == .issues {
                     filter = filters.fields
+                    if !issueScope.stateTypes.isEmpty {
+                        var stateFilter = filter["state"] as? [String: Any] ?? [:]
+                        stateFilter["type"] = ["in": issueScope.stateTypes]
+                        filter["state"] = stateFilter
+                    }
                     if !search.isEmpty { vars["term"] = search }
                     if let parentID, let parentIssueFilter {
                         filter[parentIssueFilter] = ["id": ["eq": parentID]]
@@ -345,16 +430,6 @@ private struct LinearRecordsView: View {
         } catch {
             if original == revision && !Task.isCancelled { self.error = error.localizedDescription }
         }
-    }
-}
-
-private func statusIcon(_ state: LinearName?) -> String {
-    switch state?.type {
-    case "completed": "checkmark.circle.fill"
-    case "canceled": "xmark.circle"
-    case "started": "circle.lefthalf.filled"
-    case "backlog": "circle.dotted"
-    default: "circle"
     }
 }
 
@@ -384,6 +459,7 @@ private struct LinearDetailView: View {
     @State private var cursor: String?
     @State private var commentsLoading = false
     @State private var collection: LinearCollection = .issues
+    @State private var issueScope: LinearIssueScope = .active
     @State private var writeAction: LinearWriteAction?
     private var target: (String, String) {
         switch route {
@@ -507,7 +583,7 @@ private struct LinearDetailView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Properties").font(.headline).accessibilityAddTraits(.isHeader)
             if let status = detail.state ?? detail.status {
-                Label(status.name, systemImage: statusIcon(status)).accessibilityLabel("Status: \(status.name)")
+                LabeledContent("Status", value: status.name)
             }
             if let priority = detail.priorityLabel {
                 Label(priority, systemImage: "flag").accessibilityLabel("Priority: \(priority)")
@@ -547,21 +623,17 @@ private struct LinearDetailView: View {
                 .frame(maxHeight: 172)
             }
             HStack {
-                Picker("Show", selection: $collection) {
-                    Text("Issues").tag(LinearCollection.issues)
-                    Text(children.rawValue).tag(children)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
-                .modifier(LinearGlassSurface())
+                LinearSegments(title: "Show", selection: $collection, options: [.issues, children])
                 Spacer()
+                if collection == .issues {
+                    LinearSegments(title: "Issue Scope", selection: $issueScope, options: LinearIssueScope.allCases)
+                }
             }
             .padding(.horizontal, 18)
             .padding(.vertical, 8)
             Divider()
             LinearRecordsView(
-                store: store, category: collection, parentID: target.1,
+                store: store, category: collection, issueScope: issueScope, parentID: target.1,
                 relation: collection == .issues ? nil : (target.0 == "project" ? "projectTeams" : "teamProjects"),
                 parentIssueFilter: target.0)
         }
