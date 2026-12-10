@@ -15,7 +15,12 @@ final class WebResearch: NSObject, WKNavigationDelegate {
         view.navigationDelegate = self
         return view
     }()
-    private var results: [String: URL] = [:]
+    private struct Result {
+        let url: URL
+        let snippet: String
+    }
+
+    private var results: [String: Result] = [:]
     private var navigation: WKNavigation?
     private var loaded = false
     private var failure: String?
@@ -24,6 +29,7 @@ final class WebResearch: NSObject, WKNavigationDelegate {
         guard let details, let args = (try? JSONSerialization.jsonObject(with: Data(details.utf8))) as? [String: String]
         else { return ["error": "Invalid web tool arguments."] }
         let url: URL
+        let snippet: String
         switch tool {
         case .search:
             guard let query = args["query"]?.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -33,9 +39,11 @@ final class WebResearch: NSObject, WKNavigationDelegate {
             parts.percentEncodedQuery = parts.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
             guard let address = parts.url else { return ["error": "Invalid search query."] }
             url = address
+            snippet = ""
         case .read:
-            guard let id = args["id"], let address = results[id] else { return ["error": "Choose a result ID from this turn."] }
-            url = address
+            guard let id = args["id"], let result = results[id] else { return ["error": "Choose a result ID from this turn."] }
+            url = result.url
+            snippet = result.snippet
         }
         do {
             try Task.checkCancellation()
@@ -52,7 +60,10 @@ final class WebResearch: NSObject, WKNavigationDelegate {
             try Task.checkCancellation()
             switch tool {
             case .search: return try await searchResults(deadline: deadline)
-            case .read: return try await readPage(deadline: deadline)
+            case .read:
+                var page = try await readPage(deadline: deadline)
+                if !snippet.isEmpty { page["searchSnippet"] = snippet }
+                return page
             }
         } catch {
             return ["error": error.localizedDescription]
@@ -83,8 +94,8 @@ final class WebResearch: NSObject, WKNavigationDelegate {
             guard let title = row["title"], !title.isEmpty, let link = row["url"],
                   link.utf8.count <= 8192, let address = URL(string: link), Self.allows(address) else { continue }
             let id = "r\(results.count + 1)"
-            results[id] = address
-            matches.append(["id": id, "title": title, "snippet": row["snippet"] ?? ""])
+            results[id] = Result(url: address, snippet: row["snippet"] ?? "")
+            matches.append(["id": id, "title": title])
         }
         return matches.isEmpty ? ["error": "Google returned no readable results. Try more specific terms or report that search is unavailable."] : ["results": matches]
     }
@@ -140,15 +151,28 @@ final class WebResearch: NSObject, WKNavigationDelegate {
             ? (.performDefaultHandling, nil) : (.cancelAuthenticationChallenge, nil)
     }
 
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        self.navigation = navigation
+        loaded = false
+        failure = nil
+    }
+
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         if navigation === self.navigation { loaded = true }
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        if navigation === self.navigation && failure == nil { failure = error.localizedDescription }
+        recordFailure(error, navigation: navigation)
+    }
+
+    private func recordFailure(_ error: Error, navigation: WKNavigation?) {
+        let failure = error as NSError
+        guard navigation === self.navigation, self.failure == nil,
+              !(failure.domain == NSURLErrorDomain && failure.code == NSURLErrorCancelled) else { return }
+        self.failure = error.localizedDescription
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-        if navigation === self.navigation && failure == nil { failure = error.localizedDescription }
+        recordFailure(error, navigation: navigation)
     }
 }
