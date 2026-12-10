@@ -1335,6 +1335,7 @@ import FritzUpdates
         let database = AppDatabase(directory: root)
         let settings = AppSettings(database: database)
         settings.appearance = "dark"
+        settings.webSearchEngine = .google
         settings.updateChannel = "beta"
         settings.selectedTab = "harness"
         settings.harness.automaticCompaction = false
@@ -1350,6 +1351,7 @@ import FritzUpdates
         let restoredDatabase = AppDatabase(directory: root)
         let restored = AppSettings(database: restoredDatabase)
         XCTAssertEqual(restored.appearance, "dark")
+        XCTAssertEqual(restored.webSearchEngine, .google)
         XCTAssertEqual(restored.updateChannel, "beta")
         XCTAssertEqual(restored.selectedTab, "harness")
         XCTAssertEqual(restored.harness, settings.harness)
@@ -1357,6 +1359,7 @@ import FritzUpdates
         XCTAssertEqual(ProviderStore(agent: AgentClient(), database: restoredDatabase).recentIDs, ["chosen"])
         let separate = AppSettings(database: AppDatabase(directory: try directory()))
         XCTAssertEqual(separate.appearance, "system")
+        XCTAssertEqual(separate.webSearchEngine, .duckDuckGo)
         XCTAssertEqual(separate.updateChannel, "release")
         XCTAssertTrue(separate.quantizedKVCacheModelIDs.isEmpty)
     }

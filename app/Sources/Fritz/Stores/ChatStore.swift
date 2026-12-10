@@ -409,7 +409,7 @@ private struct CompactionReceipt: Decodable {
         let originalDraft = mentionDraft
         let originalAttachments = attachments
         let browserScope = resolveMentions?(originalDraft)
-        let webResearch = WebResearch()
+        let webResearch = WebResearch(engine: appSettings?.webSearchEngine ?? .duckDuckGo)
         var committedPreferences = preferences
         committedPreferences.draft = ""
         committedPreferences.mentionDraft = nil

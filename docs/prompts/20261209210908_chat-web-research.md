@@ -9,3 +9,11 @@ give it tools to use the embedded web browser... and then test it on real world 
 ## Delegated prompt
 
 Monitor this PR's checks through completion. Diagnose and fix any failures introduced by the change. Report the final checks. If a fix is pushed, monitor the updated PR through completion.
+
+## Follow-up request
+
+Make the web search engine configurable.. use DuckDuckGo by default.
+
+## Delegated prompt for the follow-up
+
+Monitor the updated PR head through completion, fix any failures caused by the change, and report the final checks.

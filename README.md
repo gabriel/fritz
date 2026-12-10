@@ -399,9 +399,10 @@ default API-based model for standalone messages.
 ## Browser
 
 Ask a tool-capable chat model to “help me find new indie music on the web” or
-to look up museum hours. Fritz can search Google and read results in a
-temporary embedded WebKit session, even with the browser sidebar closed. Google
-receives the search terms. The selected model receives result titles and the
+to look up museum hours. Fritz searches DuckDuckGo by default. Choose DuckDuckGo or Google
+in **Settings → General → Web Search → Search Engine**. Each new chat turn uses
+the selected engine in a temporary embedded WebKit session, even with the
+browser sidebar closed. The selected engine receives the search terms. The selected model receives result titles and the
 text and URLs of pages it reads. The session lasts one turn and uses its own
 website data. Pages that require sign-in, interactive verification, or scripts
 may be unreadable. To work with an already-open page, mention its tab.
