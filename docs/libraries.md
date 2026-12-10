@@ -36,7 +36,7 @@ for adding verified model IDs and the rel.me distribution format.
 
 The visible application and bundle remain **Fritz** and `Fritz.app`. The Xcode
 scheme remains `Fritz`. `app/Package.swift` supplies the `FritzApp` executable for
-Swift tests; use `make build` for a complete signed application.
+Swift tests; use `mise build` for a complete signed application.
 
 ```swift
 import Fritz
@@ -386,10 +386,10 @@ needs appropriate separate rights; this repository grants no commercial exceptio
 Third-party dependencies, bundled notices and vendored skills retain their own
 licenses. Model weights have their separately linked licenses.
 
-`make test` runs Rust tests, public Swift-library tests, app tests, and CLI/agent
+`mise test` runs Rust tests, public Swift-library tests, app tests, and CLI/agent
 integration tests. The public API tests deliberately avoid `@testable` imports
 for library APIs, and Rust integration tests exercise the crate from outside its
-module boundary. `make check` runs formatting and Clippy. `make build` verifies
+module boundary. `mise check` runs formatting and Clippy. `mise build` verifies
 the staged app, framework/resource packaging, Rust binaries and signatures.
 
 ### Model management presentation

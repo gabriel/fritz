@@ -38,6 +38,13 @@ and applies it the next time that model starts in chat. The **KV Cache** column
 shows the selected mode and any hardware recommendation. When both cache modes
 have run in Automatic, the column's help shows the last measured fit for each.
 
+If even the minimum Automatic context exceeds the memory budget, chat asks
+before loading. **Use 8-bit KV Cache** appears when the runtime can prepare that
+cache mode. It saves the choice for the model and retries the memory check.
+**Load Anyway** allows this startup to try the minimum context if the estimate
+still exceeds the budget. Loading can slow down your Mac or fail, and Fritz
+still stops the local chat worker if memory pressure becomes critical.
+
 ## Compare models
 
 **Local Models** includes the families from [Ollama Local](https://ollama.com/search?c=local).

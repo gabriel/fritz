@@ -306,7 +306,7 @@ final class SharedControlSnapshots: XCTestCase {
                                    settleDuration: TimeInterval = 0.15, file: StaticString = #filePath, line: UInt = #line) throws {
         let mode = ProcessInfo.processInfo.environment["FRITZ_SNAPSHOT_MODE"]
         guard mode == "compare" || mode == "record" else {
-            throw XCTSkip("Run make check-ui-snapshots to compare visual references.")
+            throw XCTSkip("Run mise check-ui-snapshots to compare visual references.")
         }
         let recordPrefix = ProcessInfo.processInfo.environment["FRITZ_SNAPSHOT_RECORD_PREFIX"]
         let recordsSnapshot = mode == "record" && (recordPrefix.map { name.hasPrefix($0) } ?? true)

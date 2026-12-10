@@ -15,20 +15,24 @@ import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = Path(__file__).resolve().parent.parent
-PROMPT = "Help me plan a quiet Saturday. I'd like a walk by the water, a simple lunch, and time to read."
-REPLY = """## A Saturday with room to breathe
+PROMPT = "Can we close SYNC-42? Compare the Linear issue with GitHub PR #184, check the HTTP spec, and draft an update."
+REPLY = """## Keep SYNC-42 open
 
-**Morning · Walk by the water**
-Head out after breakfast. Leave your headphones at home and take the longer way back if you feel like it.
+PR #184 fixes retries when the server sends a delay in seconds. The Linear report describes a different case: the server sent a date, and sync retried immediately.
 
-**Lunch · Keep it simple**
-Pick up fresh bread on the way home. Make tomato soup and toast, then leave the dishes for later.
+### What the spec says
+[HTTP Semantics, §10.2.3](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3) allows either format. The change covers only one.
 
-**Afternoon · A book and no plans**
-Find a comfortable spot, put your phone aside, and read for an hour. The rest of the day can stay open.
-
-You only need to decide when to start the walk. Everything else can follow at your own pace."""
-DRAFT = "Can you make a short shopping list for lunch?"
+### Draft for Linear
+“Seconds are covered in #184. Before closing, add a test with an HTTP date 60 seconds in the future and verify sync waits the full minute.”"""
+DRAFT = "Prepare that comment for my review."
+ISSUE = "SYNC-42: Sync retries immediately after a 503. Retry-After contained an HTTP date one minute in the future."
+PULL_REQUEST = "PR #184: Parse Retry-After as integer seconds. The new test checks a delay of 60 seconds."
+RESEARCH = [
+    ("read_file", {"path": "Linear-SYNC-42.txt"}, "one minute in the future"),
+    ("read_file", {"path": "GitHub-PR-184.txt"}, "integer seconds"),
+    ("run_command", {"command": "curl -fsSL --max-time 20 https://www.rfc-editor.org/rfc/rfc9110.txt | grep 'Retry-After = HTTP-date' | sort -u"}, "HTTP-date / delay-seconds"),
+]
 
 
 class ScreenshotProvider(BaseHTTPRequestHandler):
@@ -56,6 +60,17 @@ class ScreenshotProvider(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()
         try:
+            results = [m["content"] for m in payload["messages"] if m["role"] == "tool"]
+            for result, (_, _, evidence) in zip(results, RESEARCH):
+                if evidence not in result:
+                    raise RuntimeError(f"Missing capture evidence: {evidence}")
+            if len(results) < len(RESEARCH):
+                name, arguments, _ = RESEARCH[len(results)]
+                call = {"index": 0, "id": f"research-{len(results)}", "type": "function",
+                        "function": {"name": name, "arguments": json.dumps(arguments)}}
+                event = {"choices": [{"delta": {"tool_calls": [call]}, "finish_reason": "tool_calls"}]}
+                self.wfile.write(f"data: {json.dumps(event)}\n\ndata: [DONE]\n\n".encode())
+                return
             for offset in range(0, len(REPLY), 24):
                 event = {"choices": [{"delta": {"content": REPLY[offset:offset + 24]}}]}
                 self.wfile.write(f"data: {json.dumps(event)}\n\n".encode())
@@ -110,31 +125,24 @@ def enter_message(pid, text):
     return "waiting"''', text) == "entered")
 
 
-def seed_workspace(database, appearance):
-    """Seed only the fresh database after the real app has created its schema."""
-    selected = None
-    with sqlite3.connect(database) as db:
-        if db.execute("SELECT count(*) FROM projects").fetchone()[0]:
-            raise RuntimeError("Capture database is not empty.")
-        for position, (name, titles) in enumerate([
-            ("Everyday", ["A quiet Saturday", "Ideas for dinner", "Vet questions"]),
-            ("Writing", ["A note to a friend"]),
-        ]):
-            project_id = str(uuid.uuid4()).upper()
-            project = {"id": project_id, "name": name, "threads": []}
-            # No attached folder: this example exercises plain chat.
-            db.execute("INSERT INTO projects VALUES (?, ?, ?)", (project_id, position, json.dumps(project)))
-            for index, title in enumerate(titles):
-                thread_id = str(uuid.uuid4()).upper()
-                thread = {"id": thread_id, "title": title, "createdAt": 0, "titleIsAutomatic": False}
-                db.execute("INSERT INTO threads VALUES (?, ?, ?, ?)",
-                           (thread_id, project_id, index, json.dumps(thread)))
-                if selected is None:
-                    selected = thread_id
-        db.execute("UPDATE workspace SET selected_thread_id = ?", (selected,))
-        db.execute("INSERT INTO settings VALUES ('appearance', ?) ON CONFLICT(key) DO UPDATE SET payload = excluded.payload",
-                   (json.dumps(appearance),))
-    return selected
+def seed_workspace(data, connection_id):
+    """Seed synthetic source records in a fresh, folder-attached project."""
+    folder = data / "Sync client"
+    folder.mkdir()
+    (folder / "Linear-SYNC-42.txt").write_text(ISSUE)
+    (folder / "GitHub-PR-184.txt").write_text(PULL_REQUEST)
+    project_id = str(uuid.uuid4()).upper()
+    thread_id = str(uuid.uuid4()).upper()
+    with sqlite3.connect(data / "projects.sqlite") as db:
+        db.execute("INSERT INTO projects(id, name, directory, created_at) VALUES (?, ?, ?, unixepoch())",
+                   (project_id, folder.name, str(folder)))
+        db.execute("""INSERT INTO threads(id, project_id, title, automatic_title, created_at, updated_at)
+                      VALUES (?, ?, 'Retry timing review', 0, unixepoch(), unixepoch())""", (thread_id, project_id))
+        preferences = {"connectionID": connection_id, "modelID": "screenshot-example", "draft": "",
+                       "effort": "medium", "speed": "standard", "projectAccessOverride": "commands"}
+        db.execute("INSERT INTO preferences VALUES (?, ?)", (thread_id, json.dumps(preferences)))
+        db.execute("UPDATE navigation SET thread_id = ? WHERE singleton = 1", (thread_id,))
+    return thread_id
 
 
 def main():
@@ -160,7 +168,7 @@ def main():
     if app_pid():
         raise RuntimeError("This checkout's Release app is already running. Quit it before capturing.")
     if not args.skip_build:
-        run("make", "build", cwd=ROOT, env={**os.environ, "CONFIGURATION": "release"})
+        run("mise", "build", cwd=ROOT, env={**os.environ, "CONFIGURATION": "release"})
     with (app / "Contents/Info.plist").open("rb") as file:
         info = plistlib.load(file)
     if "FritzDataDirectory" in info or info["CFBundleIdentifier"] != "dev.fritz.app":
@@ -172,9 +180,9 @@ def main():
     directory = temporary.name
     try:
         data = Path(directory)
-        database = data / "workspace.sqlite"
+        database = data / "projects.sqlite"
         env = {**os.environ, "FRITZ_DATA_DIR": directory, "FRITZ_MODELS_DIR": str(data / "Models")}
-        run(app / "Contents/Resources/fritz", "add-provider", "--name", "Screenshot example",
+        provider = run(app / "Contents/Resources/fritz", "add-provider", "--name", "Screenshot example",
             "--provider", "openai-compatible", "--base-url", f"http://127.0.0.1:{server.server_port}/v1",
             "--model", "screenshot-example", "--default", env=env, capture_output=True)
 
@@ -195,10 +203,10 @@ def main():
         launch()
         wait_for("workspace schema", lambda: database.exists())
         quit_app()
-        thread_id = seed_workspace(database, "light")
+        thread_id = seed_workspace(data, json.loads(provider.stdout)["defaultConnectionId"])
         for appearance in ("light", "dark"):
-            with sqlite3.connect(database) as db:
-                db.execute("UPDATE settings SET payload = ? WHERE key = 'appearance'", (json.dumps(appearance),))
+            with sqlite3.connect(data / "workspace.sqlite") as db:
+                db.execute("INSERT OR REPLACE INTO settings VALUES ('appearance', ?)", (json.dumps(appearance),))
             launch()
             applescript(pid, f'''set frontmost to true
                 set position of window 1 to {{40, 60}}
@@ -211,7 +219,7 @@ def main():
 
                 def send_prompt():
                     with sqlite3.connect(database) as db:
-                        if db.execute("SELECT count(*) FROM messages WHERE thread_id = ?", (thread_id,)).fetchone()[0]:
+                        if db.execute("SELECT count(*) FROM entries WHERE thread_id = ?", (thread_id,)).fetchone()[0]:
                             return True
                     applescript(pid, '''set frontmost to true
                         delay 0.2
@@ -232,9 +240,10 @@ def main():
 
             def completed():
                 with sqlite3.connect(database) as db:
-                    messages = [json.loads(row[0]) for row in db.execute(
-                        "SELECT payload FROM messages WHERE thread_id = ? ORDER BY position", (thread_id,))]
-                return len(messages) == 2 and messages[-1].get("isComplete") and messages[-1]["content"] == REPLY
+                    row = db.execute("""SELECT preview, tool_count FROM entries
+                                        WHERE thread_id = ? AND role = 'assistant' AND status = 1""",
+                                     (thread_id,)).fetchone()
+                return row and row[0].lstrip() == REPLY and row[1] == len(RESEARCH)
 
             wait_for("the completed, persisted example reply", completed)
             enter_message(pid, DRAFT)

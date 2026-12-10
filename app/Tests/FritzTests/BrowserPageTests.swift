@@ -43,8 +43,7 @@ final class BrowserPageTests: XCTestCase {
         let result = await page.runTool(.read, origin: url, session: "", element: "", value: "")
         let error = try XCTUnwrap(result["error"] as? String)
         XCTAssertTrue(error.contains("Privacy & Security → Accessibility"), error)
-        XCTAssertNil(result["content"])
-        XCTAssertNil(result["controls"])
+        XCTAssertNil(result["nodes"])
     }
 
     func testNativeReadUsesReferencedTabWithScriptsDisabled() async throws {
@@ -72,16 +71,22 @@ final class BrowserPageTests: XCTestCase {
         try await waitForPages([first, second], title: "Produce")
         let pages = ["first": first, "second": second]
         let scope = BrowserToolScope(prompt: "", tabs: pages.keys.map { .init(id: $0, title: "Produce", url: url) }) { pages[$0] }
+        var captureIDs = Set<String>()
         for (tab, marker, other, checked) in [("first", "Apricots", "Peaches", true), ("second", "Peaches", "Apricots", false)] {
             let event = try JSONDecoder().decode(AgentEvent.self, from: JSONSerialization.data(withJSONObject: [
                 "type": "host_tool_call", "id": "request", "name": "read_page", "details": "{\"tab\":\"\(tab)\"}"
             ]))
             let snapshot = await scope.execute(event)
-            let blocks = try XCTUnwrap(snapshot["content"] as? [[String: Any]], String(describing: snapshot["error"]))
-            XCTAssertTrue(blocks.contains { $0["text"] as? String == marker + " available" })
-            let controls = try XCTUnwrap(snapshot["controls"] as? [[String: Any]])
+            let id = try XCTUnwrap(snapshot["snapshot_id"] as? String)
+            XCTAssertFalse(id.isEmpty)
+            XCTAssertTrue(captureIDs.insert(id).inserted)
+            func flatten(_ nodes: [[String: Any]]) -> [[String: Any]] {
+                nodes.flatMap { [$0] + flatten($0["children"] as? [[String: Any]] ?? []) }
+            }
+            let nodes = flatten(try XCTUnwrap(snapshot["nodes"] as? [[String: Any]], String(describing: snapshot["error"])))
+            XCTAssertTrue(nodes.contains { $0["text"] as? String == marker + " available" })
             func state(_ role: String, _ label: String, _ key: String) throws -> Bool {
-                let control = try XCTUnwrap(controls.first {
+                let control = try XCTUnwrap(nodes.first {
                     ($0["role"] as? [String: String])?["value"] == role && ($0["name"] as? [String: String])?["value"] == label
                 })
                 let fact = try XCTUnwrap((control["states"] as? [String: [String: Any]])?[key])

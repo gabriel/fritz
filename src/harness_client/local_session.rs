@@ -31,6 +31,8 @@ pub struct LocalStart {
     pub context: harness::ContextSettings,
     #[serde(default, rename = "quantizeKVCache")]
     pub quantize_kv_cache: bool,
+    #[serde(default)]
+    pub allow_memory_overcommit: bool,
 }
 
 struct Turn {
@@ -301,6 +303,12 @@ impl LocalSessions {
                     serde_json::from_str(&line).context("Invalid local chat startup event.")?;
                 match event["type"].as_str() {
                     Some("error") => {
+                        if let Some(can_use_8_bit_kv_cache) = event["canUse8BitKVCache"].as_bool() {
+                            return Err(crate::local::inference::LocalMemoryWarning {
+                                can_use_8_bit_kv_cache,
+                            }
+                            .into());
+                        }
                         let message = event["message"]
                             .as_str()
                             .unwrap_or("Could not start the local model.");

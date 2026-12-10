@@ -2,21 +2,21 @@ version = 1
 name = "Fritz"
 
 [setup]
-script = "make setup"
+script = "mise trust mise.toml && mise setup"
 
 [[actions]]
 name = "Run Fritz"
 icon = "run"
-command = "make dev-open"
+command = "mise dev-open"
 
 [[actions]]
 name = "Build"
-command = "make build"
+command = "mise build"
 
 [[actions]]
 name = "Test"
-command = "make test"
+command = "mise test"
 
 [[actions]]
 name = "Check"
-command = "make check"
+command = "mise check"

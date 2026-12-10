@@ -4,6 +4,8 @@ mod channel_chat;
 mod chat_entrypoint;
 #[path = "entrypoints/decision.rs"]
 mod decision_entrypoint;
+#[cfg(target_os = "macos")]
+mod linear;
 mod past_chat_recall;
 mod personal_memory;
 #[cfg(target_os = "macos")]
@@ -163,6 +165,7 @@ async fn dispatch(
     let params = &request.params;
     #[cfg(target_os = "macos")]
     match request.method.as_str() {
+        method if method.starts_with("linear.") => return linear::request(method, params).await,
         "whatsapp.request" => return whatsapp::request(params.clone()).await,
         "channel.chat" => return channel_chat::chat(params, sessions).await,
         _ => {}
@@ -400,7 +403,11 @@ async fn agent() -> Result<()> {
 fn envelope(id: &str, result: Result<Value>) -> Value {
     match result {
         Ok(result) => json!({"id":id,"type":"result","result":result}),
-        Err(error) => json!({"id":id,"type":"error","message":error.to_string()}),
+        Err(error) => {
+            let mut event = harness_client::error_event(&error);
+            event["id"] = json!(id);
+            event
+        }
     }
 }
 

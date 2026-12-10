@@ -3,7 +3,7 @@
 [Back to README](../README.md)
 
 ```sh
-make install-cli  # symlink the bundled CLI into ~/.local/bin
+mise install-cli  # symlink the bundled CLI into ~/.local/bin
 fritz --help
 fritz local-models list
 fritz local-models install qwen3-0.6b-q4_k_m
@@ -19,7 +19,7 @@ fritz chat "Summarize the notes in this folder" --project /path/to/folder
 ```
 
 Use **Settings → General → Command Line** to install a symlink to the CLI from
-`/Applications/Fritz.app` in a writable folder already in PATH. `make install-cli`
+`/Applications/Fritz.app` in a writable folder already in PATH. `mise install-cli`
 remains available for a checkout-local CLI. Use `--api-key-stdin` with `add-provider` to
 read a key from standard input. Keys are never command-line arguments. `fritz
 default-provider NAME` changes the default, and `fritz remove-provider NAME` removes the

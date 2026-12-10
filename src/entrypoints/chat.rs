@@ -75,7 +75,7 @@ async fn run_local_session(
     let start: harness_client::LocalStart = serde_json::from_str(line)?;
     let mut byte = [0];
     let (engine, tokens) = tokio::select! {
-        result = Engine::prepare_chat(&start.model, start.context, start.quantize_kv_cache, |fraction| {
+        result = Engine::prepare_chat(&start.model, start.context, start.quantize_kv_cache, start.allow_memory_overcommit, |fraction| {
             emit(json!({"type":"model_loading","progress":fraction}));
         }) => result?,
         _ = input.read(&mut byte) => return Ok(()),

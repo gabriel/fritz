@@ -387,11 +387,17 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
         return Section {
             LabeledContent("Status") {
                 HStack(spacing: 8) {
-                    if status == .starting {
-                        ProgressView().controlSize(.small).accessibilityHidden(true)
-                    }
-                    Text(status.title)
+                    Text(localSession.displayTitle)
+                        .monospacedDigit()
                         .foregroundStyle(status == .running ? .green : .secondary)
+                    if status == .starting {
+                        let weightProgress = localSession.loadProgress.flatMap { $0 < 1 ? $0 : nil }
+                        ProgressView(value: weightProgress)
+                            .progressViewStyle(.linear)
+                            .controlSize(.small)
+                            .frame(width: 80)
+                            .accessibilityHidden(true)
+                    }
                     if status == .running || status == .starting || status == .stopping {
                         Button("Stop") { localModels.stop(nativeModel.selectedModelID) }
                             .disabled(status == .stopping)

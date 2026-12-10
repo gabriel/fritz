@@ -27,7 +27,7 @@ Fritz additionally omits content drop targets when both splitting and cross-pane
 moves are disabled, hides inactive kept-alive content from accessibility, and
 enforces `allowCloseTabs` in the public close APIs as well as the visible controls.
 The package remains independently usable; Fritz also exports `Bonsplit` from its
-root package and runs these package tests with `make test-swift`.
+root package and runs these package tests with `mise test-swift`.
 
 `BonsplitTabBar` extracts the standalone strip composition and trailing new-tab
 action into the library, so hosts do not duplicate its width/overflow layout.

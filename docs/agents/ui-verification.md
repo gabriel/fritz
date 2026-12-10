@@ -1,6 +1,6 @@
 # Native UI verification
 
-Use `make build` for incremental Debug builds of the complete staged app during
+Use `mise build` for incremental Debug builds of the complete staged app during
 UI development and verification. Use the mock-provider setup in
 [runtime verification](runtime-verification.md). Inspect the actual native
 surface affected by the change; process launch and compilation do not verify
@@ -44,7 +44,10 @@ the following surfaces, include these behaviors:
   clears when the model stops.
   Click each model's status to open its Model Status sheet. Check live startup
   progress as a whole percentage, Local API details, and the installed
-  file action. Stop a model from the sheet and start it again while the sheet stays
+  file action. In Edit Models, start the Local API and check that its status row
+  shows a linear bar, the weight-loading percentage when available, and
+  “Preparing context…” before Running. Check that stopping or failing clears
+  the progress bar. Stop a model from the sheet and start it again while the sheet stays
   open. Verify Stop cancels chats using that model,
   including in another thread. Check Escape and Command-Q with the sheet open.
   In the composer, check that an installed, stopped local model has a play
@@ -293,10 +296,10 @@ AppKit scroll views are also pinned to overlay scrollers.
 Native table column widths are rounded up to whole points before capture to avoid
 a half-point autosizing variation in header dividers across AppKit initialization contexts.
 
-Run `make check-ui-snapshots` before committing shared UI changes. CI enables
+Run `mise check-ui-snapshots` before committing shared UI changes. CI enables
 comparison mode in the full root Swift test suite after compiling it, and
 uploads mismatches from `dist/snapshot-failures`. Ordinary
-`make test` skips the visual suite so CLI/unit tests work without a GUI session.
+`mise test` skips the visual suite so CLI/unit tests work without a GUI session.
 A missing reference fails comparison without creating a new baseline. The
 comparison command rejects recording mode.
 
@@ -305,7 +308,7 @@ failure, then record only the affected tests:
 
 ```sh
 FRITZ_SNAPSHOT_MODE=record swift test --filter SharedControlSnapshots/testModelPickerPopulated
-make check-ui-snapshots
+mise check-ui-snapshots
 ```
 
 Use `FRITZ_SNAPSHOT_RECORD_PREFIX=models-download-` when recording that family
@@ -318,7 +321,9 @@ comparison run. Never use recording in CI or relax precision to accept a change.
 Most references use macOS 27.2.1 (26B131), Xcode 26.6 (17F113), and
 Swift 6.3.3 on Apple Silicon. The Models editor and remote model Advanced
 disclosure references use Xcode 27.2 (27B52) and Swift 6.4.2 on the same
-macOS build. The initial set used macOS 26.6.2 (25G83).
+macOS build. CI requires the exact Xcode version and build recorded in
+`mise.toml`. Use that toolchain to compare or record references.
+The initial set used macOS 26.6.2 (25G83).
 The macOS 27 refresh was reviewed against the unchanged application at 9c076a1:
 image dimensions and fixture content stayed unchanged; native control tint,
 disabled appearance, and glyph rendering changed. Native rendering depends on
@@ -340,7 +345,7 @@ also retain their hosted-view snapshots. System file panels, native confirmation
 menus, keyboard routing, and actual window interaction require separate native
 workflow checks.
 
-`make check-ui-snapshots` compares both packages. To record reviewed app
+`mise check-ui-snapshots` compares both packages. To record reviewed app
 references for an intentional change, run the app suite through the build wrapper:
 
 ```sh
@@ -365,7 +370,7 @@ instead of committing blank baselines. App-specific loading/error, streaming,
 keyboard routing, and persistence
 still require the native workflow checks above. Hosted form fixtures cover form content. Use the attached-sheet fixtures for
 actual sheet sizing, and check shortcuts and modal shutdown in the staged app. Snapshot comparisons
-complement `make test`; they do not replace those interaction checks.
+complement `mise test`; they do not replace those interaction checks.
 
 If a task introduces snapshot tests, compare the affected suites before updating
 references. Inspect actual, expected, and diff images. Record only intentional

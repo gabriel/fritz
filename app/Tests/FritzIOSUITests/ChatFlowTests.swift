@@ -5,7 +5,7 @@ final class ChatFlowTests: XCTestCase {
     func testRemoteChatDiscoveryStreamingCancellationAndRelaunch() throws {
         continueAfterFailure = false
         let url = try XCTUnwrap(ProcessInfo.processInfo.environment["FRITZ_MOCK_URL"],
-                                "Run make ios-test to start the mock provider.")
+                                "Run mise ios-test to start the mock provider.")
         let app = XCUIApplication()
         app.launch()
 

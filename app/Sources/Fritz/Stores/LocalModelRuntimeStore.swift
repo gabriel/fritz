@@ -40,7 +40,8 @@ typealias LocalModelRuntimeStore = ModelsLocalRuntime
         }
     }
 
-    func start(_ model: ChatModelOption, connectionID: UUID?, harness: HarnessSettings, quantized: Bool) -> Run {
+    func start(_ model: ChatModelOption, connectionID: UUID?, harness: HarnessSettings, quantized: Bool,
+               allowMemoryOvercommit: Bool = false) -> Run {
         if let current, current.status.id == model.modelID, current.status.phase != .stopping {
             return current
         }
@@ -64,6 +65,7 @@ typealias LocalModelRuntimeStore = ModelsLocalRuntime
                 var params: [String: Any] = [
                     "model": model.modelID, "context": harness.requestParameters,
                     "quantizeKVCache": quantized, "shareLocalApi": shareLocalAPI,
+                    "allowMemoryOvercommit": allowMemoryOvercommit,
                 ]
                 if let connectionID { params["connectionId"] = connectionID.uuidString }
                 for try await data in agent.stream(method: "chat.startLocal", params: params, id: run.id.uuidString) {

@@ -2,21 +2,26 @@ import Fritz
 import SwiftUI
 
 public struct ChatAssistantMessage<Content: View>: View {
-    private let copy: () -> Bool
+    private let copy: @MainActor () async -> Bool
     private let usage: ChatResponseUsageSummary?
     private let saveToInbox: (() -> Void)?
     private let content: () -> Content
 
     public init(copy: @escaping () -> Bool, usage: ChatResponseUsageSummary? = nil,
                 saveToInbox: (() -> Void)? = nil, @ViewBuilder content: @escaping () -> Content) {
-        self.copy = copy
+        self.init(copyAsync: { copy() }, usage: usage, saveToInbox: saveToInbox, content: content)
+    }
+
+    public init(copyAsync: @escaping @MainActor () async -> Bool, usage: ChatResponseUsageSummary? = nil,
+                saveToInbox: (() -> Void)? = nil, @ViewBuilder content: @escaping () -> Content) {
+        self.copy = copyAsync
         self.usage = usage
         self.content = content
         self.saveToInbox = saveToInbox
     }
 
     @State private var isCopied = false
-    @State private var resetCopiedTask: Task<Void, Never>?
+    @State private var copyTask: Task<Void, Never>?
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -36,23 +41,24 @@ public struct ChatAssistantMessage<Content: View>: View {
                 if let saveToInbox { SaveToInboxButton(action: saveToInbox) }
             }
         }
-        .onDisappear(perform: cancelResetCopiedTask)
+        .onDisappear(perform: cancelCopyTask)
     }
 
     private func copyResponse() {
-        guard copy() else { return }
-        resetCopiedTask?.cancel()
-        isCopied = true
-        resetCopiedTask = Task { @MainActor in
+        cancelCopyTask()
+        copyTask = Task { @MainActor in
+            defer { if !Task.isCancelled { copyTask = nil } }
+            guard !Task.isCancelled, await copy(), !Task.isCancelled else { return }
+            isCopied = true
             try? await Task.sleep(for: .seconds(2))
             guard !Task.isCancelled else { return }
             isCopied = false
-            resetCopiedTask = nil
         }
     }
 
-    private func cancelResetCopiedTask() {
-        resetCopiedTask?.cancel()
-        resetCopiedTask = nil
+    private func cancelCopyTask() {
+        copyTask?.cancel()
+        copyTask = nil
+        isCopied = false
     }
 }

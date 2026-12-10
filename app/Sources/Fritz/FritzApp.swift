@@ -18,6 +18,8 @@ import UserNotifications
     let calendar: CalendarAccess
     let browserTabs: BrowserTabs
     @ObservationIgnored lazy var inboxConditions = InboxConditionRunner(state: self)
+    let linear: LinearStore
+    let github: GitHubIntegration
     let integrations: DesktopIntegrations
     var settingsTab: FritzSettingsTab {
         FritzSettingsTab(rawValue: settings.selectedTab) ?? .general
@@ -35,9 +37,11 @@ import UserNotifications
         workspace = WorkspaceStore(agent: agent, localChat: localChat)
         providers = ProviderStore(agent: agent, database: workspace.database, modelCatalog: workspace.modelCatalog)
         settings = workspace.appSettings
+        github = GitHubIntegration(database: workspace.database, inbox: workspace.inbox)
         browserTabs = BrowserTabs(database: workspace.database)
         calendar = CalendarAccess(database: workspace.database)
-        integrations = DesktopIntegrations(database: workspace.database, agent: agent)
+        linear = LinearStore(agent: agent, database: workspace.database)
+        integrations = DesktopIntegrations(database: workspace.database, agent: agent, linear: linear)
         let runtime = localChat
         let settings = settings
         let providers = providers
@@ -112,6 +116,7 @@ import UserNotifications
         let state = FritzState.shared
         let agent = state.agent
         agent.start()
+        Task { await state.linear.restore() }
         state.integrations.start(agent: agent)
         // Use the original silhouette where AppKit lets the running app set its own icon.
         if #available(macOS 26.0, *),
@@ -173,6 +178,7 @@ import UserNotifications
         case .idle: termination = .shuttingDown
         }
         FritzState.shared.inboxConditions.shutdown()
+        FritzState.shared.github.stop()
         FritzState.shared.integrations.stop()
         NotificationCenter.default.post(name: .closeFritzBrowser, object: nil)
         FritzState.shared.browserTabs.shutDown()
@@ -255,6 +261,18 @@ enum FritzMain {
 }
 
 struct FritzApp: App {
+    private static let menuBarIcon: NSImage? = {
+        guard let url = Bundle.main.url(forResource: "FritzMark", withExtension: "svg"),
+              let image = NSImage(contentsOf: url) else { return nil }
+        let height: CGFloat = 18
+        image.size = NSSize(width: height * image.size.width / image.size.height, height: height)
+        image.isTemplate = true
+        image.accessibilityDescription = "Fritz"
+        return image
+    }()
+
+    private let preferences = (Bundle.main.object(forInfoDictionaryKey: "FritzPreferencesSuite") as? String)
+        .flatMap(UserDefaults.init(suiteName:)) ?? .standard
     @NSApplicationDelegateAdaptor(FritzAppDelegate.self) private var delegate
     @State private var state = FritzState.shared
     @StateObject private var updater = AppUpdater(updateChannel: AppUpdateChannel(rawValue: FritzState.shared.settings.updateChannel) ?? .release)
@@ -274,11 +292,13 @@ struct FritzApp: App {
                     // The first SwiftUI task can run before the app delegate's launch callback.
                     state.agent.start()
                     state.localModels.startService()
+                    state.github.start()
                     await state.providers.refresh()
                     state.inboxConditions.start()
                     await state.localModels.refresh()
                 }
         }
+        .defaultAppStorage(preferences)
         .defaultSize(width: 1080, height: 760)
         .fritzWindowStyle()
         .commands {
@@ -337,6 +357,7 @@ struct FritzApp: App {
             }
             .frame(minWidth: 860, minHeight: 400)
         }
+        .defaultAppStorage(preferences)
         .defaultSize(width: 900, height: 620)
         .defaultLaunchBehavior(.suppressed)
         .windowStyle(.titleBar)
@@ -347,6 +368,7 @@ struct FritzApp: App {
                               decisionFilterRequest: $state.remoteDecisionCatalogRequest)
                 .frame(minWidth: 800, minHeight: 520)
         }
+        .defaultAppStorage(preferences)
         .defaultSize(width: 900, height: 620)
         .defaultLaunchBehavior(.suppressed)
         .windowStyle(.titleBar)
@@ -355,6 +377,7 @@ struct FritzApp: App {
         Settings {
             FritzSettingsView(state: state, updater: updater)
         }
+        .defaultAppStorage(preferences)
         .defaultSize(width: 840, height: 560)
         .windowResizability(.contentMinSize)
         .fritzWindowStyle()
@@ -377,7 +400,7 @@ struct FritzApp: App {
 
             Button("Quit Fritz") { NSApp.terminate(nil) }
         } label: {
-            if let icon = NSImage(systemSymbolName: "bubble.left", accessibilityDescription: "Fritz") {
+            if let icon = Self.menuBarIcon {
                 Image(nsImage: icon)
             } else {
                 Text("Fritz")
@@ -434,6 +457,7 @@ private struct FritzWorkspaceView: View {
         .task { await state.workspace.restore() }
         .onReceive(Timer.publish(every: 2, on: .main, in: .common).autoconnect()) { _ in
             state.workspace.inbox.wakeDueRequests()
+            state.linear.wakeDueSnoozes()
             Task { await state.workspace.refreshAvailability() }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -462,13 +486,15 @@ private struct FritzWorkspaceView: View {
 
     private var workspace: some View {
         NavigationSplitView {
-            ProjectsSidebar(workspace: state.workspace)
+            ProjectsSidebar(workspace: state.workspace, linear: state.linear)
                 .frame(minWidth: 240, idealWidth: 280, maxWidth: 360)
                 .navigationSplitViewColumnWidth(min: 240, ideal: 280, max: 360)
         } detail: {
             let trailingInset: CGFloat = 8
             VStack(spacing: 0) {
-                if state.workspace.showsInbox {
+                if state.workspace.showsLinear, state.linear.connection != nil {
+                    LinearBrowserView(store: state.linear)
+                } else if state.workspace.showsInbox {
                     InboxView(state: state) { location in
                         openWindow(id: location == .local ? "local-models" : "remote-models")
                     }
@@ -493,11 +519,9 @@ private struct FritzWorkspaceView: View {
                                                     return
                                                 }
                                                 let projectID = project.id == ProjectRepository.standaloneID ? nil : project.id
-                                                if state.workspace.inbox.capture(message.content, projectID: projectID,
-                                                                                 threadID: thread.id, entryID: message.id) {
-                                                    state.workspace.showInbox()
-                                                } else {
-                                                    state.workspace.error = state.workspace.inbox.error
+                                                Task {
+                                                    await state.workspace.captureChatMessage(
+                                                        message, projectID: projectID, threadID: thread.id)
                                                 }
                                             })
                         .task { await state.calendar.refresh() }
@@ -672,10 +696,7 @@ struct LocalModelStatus: Identifiable {
 
     var title: String {
         guard phase == .starting else { return phase.title }
-        guard let loadProgress else { return "Starting…" }
-        if loadProgress >= 1 { return "Preparing context…" }
-        let percent = loadProgress.formatted(.percent.precision(.fractionLength(0)).rounded(rule: .down))
-        return "Loading weights \(percent)"
+        return ModelsRuntimeSession.startupTitle(loadProgress: loadProgress)
     }
 
     init?(id: String, session: ModelsRuntimeSession, name: String?) {

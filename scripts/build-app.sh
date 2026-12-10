@@ -70,8 +70,36 @@ source scripts/compiler-cache.sh
 configure_compiler_cache
 mkdir -p dist
 app_bundle="$PWD/dist/$app_name.app"
-signing_identity="${FRITZ_CODE_SIGN_IDENTITY:--}"
-reuse_settings=("configuration=$configuration" "name=$app_name" "bundle=$bundle_id"
+signing_identity="${FRITZ_CODE_SIGN_IDENTITY:-}"
+debug_signing_config="${XDG_CONFIG_HOME:-$HOME/.config}/fritz/debug-signing-identity"
+if [[ "$configuration" == debug && -z "$signing_identity" && -f "$debug_signing_config" ]]; then
+  signing_identity="$(<"$debug_signing_config")"
+fi
+product_name="$app_name"
+if [[ "$configuration" == debug && "$browser_engine" == webkit ]]; then
+  product_name=FritzDebug
+  signing_identity="${signing_identity:-Apple Development: Gabriel Handford (EUSN2DQKGH)}"
+fi
+signing_identity="${signing_identity:--}"
+
+quit_staged_app() {
+  if [[ "${1:-}" == --open ]]; then
+    swift scripts/quit-staged-app.swift "$bundle_id" "$PWD/dist"
+  fi
+}
+
+open_staged_app() {
+  if [[ "${1:-}" == --open ]]; then
+    local args=(-n)
+    local name
+    for name in FRITZ_DATA_DIR FRITZ_MODELS_DIR; do
+      if [[ -n "${!name:-}" ]]; then args+=(--env "$name=${!name}"); fi
+    done
+    /usr/bin/open "${args[@]}" "$app_bundle"
+  fi
+}
+
+reuse_settings=("configuration=$configuration" "name=$app_name" "executable=$product_name" "bundle=$bundle_id"
   "version=$FRITZ_VERSION" "build_number=$FRITZ_BUILD_NUMBER" "identity=$signing_identity"
   "feed=$feed_url" "public_key=$public_key" "data=${data_directory:-}"
   "models=${models_directory:-}" "keychain=${keychain_service:-}"
@@ -92,7 +120,9 @@ local_build_settings=()
 if [[ "${FRITZ_DISTRIBUTION:-0}" != 1 ]]; then
   local_build_settings=(ONLY_ACTIVE_ARCH=YES)
   if python3 scripts/app-build-reuse.py check "$app_bundle" "${reuse_settings[@]}"; then
+    quit_staged_app "$@"
     printf '%s\n' "$app_bundle" > dist/.last-built-app
+    open_staged_app "$@"
     exit 0
   else
     status=$?
@@ -125,7 +155,7 @@ python3 scripts/parallel-build.py "$PWD/dist/build-logs" \
   ${package_authorization[@]+"${package_authorization[@]}"} \
   -destination "platform=macOS,arch=$(uname -m)" \
   -onlyUsePackageVersionsFromResolvedFile \
-  FRITZ_PRODUCT_NAME="$app_name" PRODUCT_BUNDLE_IDENTIFIER="$bundle_id" \
+  FRITZ_PRODUCT_NAME="$product_name" PRODUCT_BUNDLE_IDENTIFIER="$bundle_id" \
   MARKETING_VERSION="$FRITZ_VERSION" \
   CURRENT_PROJECT_VERSION="$FRITZ_BUILD_NUMBER" \
   ${browser_build_settings[@]+"${browser_build_settings[@]}"} \
@@ -138,8 +168,9 @@ if [[ "${FRITZ_DISTRIBUTION:-0}" == 1 ]]; then
   }
 fi
 
-xcode_bundle="$FRITZ_DERIVED_DATA/Build/Products/$xcode_configuration/$app_name.app"
+xcode_bundle="$FRITZ_DERIVED_DATA/Build/Products/$xcode_configuration/$product_name.app"
 test -d "$xcode_bundle" || { echo "error: missing $xcode_bundle" >&2; exit 1; }
+quit_staged_app "$@"
 if [ -d "$app_bundle" ]; then rm -rf "$app_bundle"; fi
 ditto "$xcode_bundle" "$app_bundle"
 cp "$CARGO_TARGET_DIR/$configuration/fritz" "$app_bundle/Contents/Resources/fritz"
@@ -166,7 +197,11 @@ cp resources/licenses/*.txt "$app_bundle/Contents/Resources/Licenses/"
 
 plist="$app_bundle/Contents/Info.plist"
 browser_storage_id=default
-if [[ "$configuration" == debug || "$signing_identity" == - ]]; then
+if [[ "$configuration" == debug && "$browser_engine" == webkit ]]; then
+  browser_storage_id="$(python3 -c 'import pathlib, uuid; print(uuid.uuid5(uuid.NAMESPACE_URL, pathlib.Path.cwd().as_uri()))')"
+  plutil -insert FritzWebKitDataStoreID -string "$browser_storage_id" "$plist"
+  plutil -insert FritzPreferencesSuite -string "dev.fritz.FrizDebug.$path_hash" "$plist"
+elif [[ "$configuration" == debug || "$signing_identity" == - ]]; then
   browser_storage_id="$(uuidgen | tr '[:upper:]' '[:lower:]')"
 fi
 plutil -insert FritzBrowserPasswordsService -string "$bundle_id.website-passwords.$browser_storage_id" "$plist"
@@ -200,11 +235,22 @@ fi
 if [[ "$browser_engine" == chromium ]]; then
   stage_chromium "$app_bundle" "$app_name" "$bundle_id" "${sign_options[@]}"
 fi
+# Xcode's debug launcher loads a sibling dylib. Library validation requires
+# these embedded libraries to carry the same team signature as the executable.
+if [[ "$configuration" == debug && "$signing_identity" != - ]]; then
+  for library in "$app_bundle"/Contents/MacOS/*.dylib; do
+    if [[ -f "$library" ]]; then codesign --force "${sign_options[@]}" "$library"; fi
+  done
+fi
 sparkle="$app_bundle/Contents/Frameworks/Sparkle.framework"
 test -d "$sparkle" || { echo "error: Sparkle.framework was not embedded" >&2; exit 1; }
 codesign --force --deep "${sign_options[@]}" "$sparkle"
+agent_requirements=()
+if [[ "$configuration" != debug ]]; then
+  agent_requirements=(--requirements '=designated => identifier "dev.fritz.agent"')
+fi
 codesign --force "${sign_options[@]}" --identifier dev.fritz.agent \
-  --requirements '=designated => identifier "dev.fritz.agent"' "$app_bundle/Contents/Resources/fritz"
+  ${agent_requirements[@]+"${agent_requirements[@]}"} "$app_bundle/Contents/Resources/fritz"
 codesign --force "${sign_options[@]}" --identifier "$bundle_id" \
   --entitlements app/Resources/Fritz.entitlements "$app_bundle"
 codesign --verify --deep --strict "$app_bundle"
@@ -226,3 +272,4 @@ Path(sys.argv[1]).write_text(json.dumps({
 PYSOURCE
 fi
 echo "Built $app_bundle"
+open_staged_app "$@"

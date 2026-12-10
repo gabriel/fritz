@@ -1,18 +1,20 @@
 # Runtime verification
 
-`make setup` prepares dependencies using the committed Cargo and Swift package
+`mise setup` prepares dependencies using the committed Cargo and Swift package
 locks and the pinned llama.cpp source archive. It needs full
-Xcode with Swift 6.3+ and mise. Setup trusts `mise.toml` and installs its pinned
+Xcode with Swift 6.3+ and mise. Run `mise trust mise.toml` before first use.
+Setup installs the pinned
 Rust (with rustfmt and Clippy), Python, CMake, Node/npm, XcodeGen, GitHub CLI,
 and sccache before resolving dependencies. Swift, SDKs, and Apple platform tools
 come from Xcode/macOS. Setup does not change Git branches, copy local credentials,
-build an app, or launch one. Make targets enter the mise environment automatically;
+build an app, or launch one. Mise tasks enter the pinned tool environment automatically.
 prefix direct tool commands below with `mise exec --` unless your shell has mise
 activated. XcodeGen is used when regenerating `app/Fritz.xcodeproj`.
 
 The [Codex environment](../../.codex/environments/environment.toml)
-defines Fritz's local setup and actions. Setup runs `make setup`; the toolbar actions
-invoke the existing Make targets. See the [official local-environment documentation](https://learn.chatgpt.com/docs/environments/local-environment)
+defines Fritz's local setup and actions. Setup trusts the configuration and runs
+`mise setup`. The toolbar actions invoke mise tasks directly.
+See the [official local-environment documentation](https://learn.chatgpt.com/docs/environments/local-environment)
 for setup and action behavior.
 
 ## Checks and staged artifact
@@ -20,12 +22,12 @@ for setup and action behavior.
 For runtime changes:
 
 ```sh
-make test
-make check
-CONFIGURATION=release make build
+mise test
+mise check
+CONFIGURATION=release mise build
 ```
 
-`make test` runs Rust tests, root Swift-library tests, app Swift tests, and the real CLI/agent integration
+`mise test` runs Rust tests, root Swift-library tests, app Swift tests, and the real CLI/agent integration
 harness. The harness starts `tests/mock_provider.py` on a free loopback port,
 creates temporary data, and checks discovery, streaming, provider errors,
 cancellation, persistence, and agent shutdown without personal API keys.
@@ -62,20 +64,24 @@ The outer event wait is 125 seconds so the unchanged 120-second child deadline
 can emit its terminal error first. A failure stops the cohort; reruns are separate
 recorded attempts, never replacements for failed measurements.
 
-`make build` uses `scripts/build-app.sh` to stage and locally sign a
-`dist/FritzDebug.app` bundle in the primary repository checkout on any branch,
-or on `main` in a linked worktree, without a PR lookup. Other linked branches use
-`dist/FritzDebug{PR number}.app` when GitHub CLI can resolve a PR. Linked branches
+`mise build` uses `scripts/build-app.sh` to stage and locally sign a
+`dist/FritzDebug.app` bundle on `main` and in the primary checkout when no PR resolves. WebKit
+feature branches use `dist/FritzDebug{PR number}.app` when GitHub CLI resolves a PR. Linked branches
 without a resolvable PR and all detached checkouts use
 `dist/FritzDebug{checkout hash}.app`. Chromium uses the `FritzCrDebug` prefix
 under the same rules.
-The checkout-path hash continues to isolate the bundle ID, data directory,
-Keychain service, and UserDefaults domain. Model weights are shared by all Debug
+WebKit debug builds share bundle ID `dev.fritz.FritzDebug` and executable name
+`FritzDebug`. Local builds use the project’s Apple Development identity. Set
+`FRITZ_CODE_SIGN_IDENTITY` to your exact Apple Development certificate name or
+fingerprint when using a different identity. Keep using the same signing team
+for permission testing. CI explicitly uses ad hoc signing for packaging checks.
+The checkout path scopes app data, credentials, app preferences and the WebKit
+website data store. Chromium keeps its checkout-specific bundle ID. Model weights are shared by all Debug
 apps and the regular app at `~/Models/`; chat GGUFs and decision artifacts use
 that same flat directory. The first download creates it; listing models does not.
 `FRITZ_MODELS_DIR` selects the initial default for isolated model tests. A saved
 Model Storage setting takes precedence; use a fresh `FRITZ_DATA_DIR` to isolate it. Use
-`CONFIGURATION=release make build` for `dist/Fritz.app`, including
+`CONFIGURATION=release mise build` for `dist/Fritz.app`, including
 `Contents/Resources/fritz`, `Contents/Resources/fritz-harness`,
 `Contents/Resources/fritz-decision-harness`, Sparkle, and package resources.
 The three entry points share one signed Rust executable: the harness names are
@@ -97,11 +103,26 @@ the worker. The log records that a worker reported an error without copying
 its message, which may contain paths or other private details.
 
 Inspect that artifact for packaging failures; a raw Swift executable omits
-required resources. `make dev-open` (also `make run`) builds the app, requests a normal quit for
-any instances of the same app edition staged in this checkout, then launches
-the fresh build. It waits for the old processes to exit before opening.
+required resources. `mise dev-open` (also available through `make dev-open`)
+compiles the app and requests a normal quit for running instances of the same app
+edition staged in this checkout. It waits for them to exit before replacing the
+bundle and launching the fresh build. If the staged build can be reused, it waits
+before relaunching it. If an instance doesn't quit within ten seconds, the command
+stops before replacing the bundle.
 Set `FRITZ_DATA_DIR` and `FRITZ_MODELS_DIR` on the command to isolate test data.
 Neither command installs to `/Applications`.
+
+For repeated live integration testing, configure an Apple Development signing
+identity once on the Mac. Run `security find-identity -v -p codesigning` and save
+the certificate fingerprint for the intended identity as a single line in
+`${XDG_CONFIG_HOME:-$HOME/.config}/fritz/debug-signing-identity`. This file holds
+a public certificate identifier. Debug builds use it across worktrees and let
+`codesign` derive the bundled agent's designated requirement from that
+identity. A change from ad hoc signing may require one Keychain approval or
+reconnection. Future builds signed with the same identity can reuse that
+approval within the same worktree's Keychain namespace. An explicit
+`FRITZ_CODE_SIGN_IDENTITY` takes precedence. Use the value `-` for ad hoc
+signing. Distribution uses its existing signing configuration.
 
 To check direct Debug startup, launch the staged bundle twice with
 `open -n` and the same isolated data overrides. Verify the earlier instance
@@ -109,7 +130,7 @@ and its bundled helper processes exit before the replacement starts its
 agent. The app scopes replacement to its own bundle identity and staging
 directory, so the other browser edition and other checkouts can stay open.
 
-`make release-build` is the optimized local build at the current Cargo version
+`mise release-build` is the optimized local build at the current Cargo version
 and source build number. It does not select a new release version or invoke
 distribution tasks. Local Rust and Swift compilation overlap; failure or
 cancellation terminates the scheduler's owned process groups before staging.
@@ -151,17 +172,17 @@ Fritz macOS CI additionally requires the `fritz-isolated-account` label, assigne
 only to runners installed and run under `runner-ci`. Do not assign this label to
 a desktop-account runner. The wrapper checks the actual account name before
 reading or changing any Keychain preferences and refuses every other account.
-One job first runs `make -j2 ci-prepare` outside the login-session lock.
+One job first runs `mise ci-prepare` outside the login-session lock.
 This compiles Rust test executables and runtime binaries, runs Rust formatting
 and Clippy checks, and builds both Swift test packages, with Rust and Swift
 preparation concurrent. It uses the normal build-cache locks without touching
 Keychain preferences or running UI tests.
 The job then runs
-`python3 scripts/with-test-keychain.py make -j2 test SWIFT_TEST_FLAGS=--skip-build`
+`SWIFT_TEST_FLAGS=--skip-build python3 scripts/with-test-keychain.py mise test`
 with `FRITZ_SNAPSHOT_MODE=compare` and `SNAPSHOT_ARTIFACTS` pointing to
 `dist/snapshot-failures`. Rust/runtime and Swift test groups run concurrently;
 visual comparisons execute in the root Swift suite instead of a separate
-SwiftPM invocation. Ordinary `make test` still builds as needed and skips
+SwiftPM invocation. Ordinary `mise test` still builds as needed and skips
 visual comparisons. Use `--skip-build` only after preparation for that checkout.
 Cargo still checks freshness during execution. The pinned WhatsApp protocol
 crate has a [build-freshness backport](cargo-build-freshness.md) so its generated
@@ -200,7 +221,7 @@ guard to make them run.
 Tests compile the Rust and Swift code they
 exercise. After tests, CI also builds both Debug app editions and checks their
 framework contents. CI does not build, stage, or sign a release app. Verify packaging and signing separately
-with `CONFIGURATION=release make build` when needed.
+with `CONFIGURATION=release mise build` when needed.
 The catalog and website job and the final “Libraries, app, and runtime” check
 use GitHub-hosted Ubuntu 24.04 runners. The final check requires both the
 catalog and macOS jobs to succeed.
@@ -239,7 +260,7 @@ preserve lock files while commands may be waiting on them.
 
 ## Build storage
 
-Make targets enter `scripts/build-cache.py`, which defaults to `~/Builds/Machine/Fritz`.
+Build and test tasks enter `scripts/build-cache.py`, which defaults to `~/Builds/Machine/Fritz`.
 `FRITZ_BUILD_ROOT` overrides the writable output root, including direct script
 calls and release tools. `FRITZ_CACHE_ROOT` separately selects package/compiler
 cache storage and defaults to `FRITZ_BUILD_ROOT`, preserving the local layout.
@@ -253,7 +274,7 @@ Under `FRITZ_BUILD_ROOT`:
   source paths and are not shared as writable state across worktrees.
 - `.lock`: an advisory output lock held across builds, tests, and staging.
   Commands sharing a build root wait; separate roots proceed independently.
-  `make -j2 test` can run Rust and Swift groups concurrently inside the lock.
+  `mise test` runs Rust and Swift groups concurrently inside the lock.
 - `worktrees/<path-hash>/.lock`: a checkout lock taken before the output lock.
   Setup holds only this lock so another checkout can build while it resolves
   dependencies. Setup and builds in the same checkout serialize access to its
@@ -276,7 +297,7 @@ sharing storage does not guarantee every compilation is reusable. Swift/Xcode
 reuse downloaded packages across worktrees, while compiled app products remain
 per checkout. Finished app bundles and update archives stay in `dist/`; runtime
 data and credentials are unaffected. Opening the project directly in Xcode uses
-Xcode's own locations; use `make build` for this layout and complete app staging.
+Xcode's own locations; use `mise build` for this layout and complete app staging.
 
 Existing `target`, `.build`, `app/.build`, and `dist/DerivedData` directories are
 not migrated or deleted. After old builds stop, they can be removed manually.
@@ -296,11 +317,11 @@ python3 scripts/build-cache.py python3 tests/integration.py
 The wrapper exports the resolved `FRITZ_BUILD_ROOT` and `FRITZ_CACHE_ROOT`,
 `CARGO_TARGET_DIR`, `FRITZ_TEST_BIN_DIR`,
 `FRITZ_SWIFT_BUILD`, `FRITZ_APP_SWIFT_BUILD`, `FRITZ_SWIFT_CACHE`,
-`FRITZ_DERIVED_DATA`, and `FRITZ_XCODE_CACHE`. Make configures the Swift and Xcode
-commands with these paths. Plain `cargo`/`swift` commands outside the wrapper
+`FRITZ_DERIVED_DATA`, and `FRITZ_XCODE_CACHE`. Mise tasks pass these paths to
+Swift and Xcode. Plain `cargo`/`swift` commands outside the wrapper
 continue using their normal defaults. To get the resolved DerivedData path
 without building, use `python3 scripts/build-cache.py --derived-data`.
-The setup script uses `--setup` to configure these same paths with only the
+The setup task uses `--setup` to configure these same paths with only the
 checkout lock; reserve that mode for dependency resolution without compilation
 or consumption of shared build outputs.
 
@@ -333,8 +354,7 @@ instance and stop the mock server with Ctrl-C in its terminal.
 `FRITZ_DATA_DIR` isolates provider metadata, projects, threads, and drafts for
 Release and Debug apps. It does **not** isolate its Keychain service
 `dev.fritz.provider-credentials`, macOS/Sparkle-managed window and update-engine preferences. Use newly created, keyless mock connections for Release app tests.
-Debug apps use a worktree-specific bundle ID, data directory, Keychain
-service, and UserDefaults domain. The bundled CLI needs `FRITZ_DATA_DIR`,
+Debug apps use a worktree-specific data directory, provider Keychain service and app preferences. The bundled CLI needs `FRITZ_DATA_DIR`,
 `FRITZ_MODELS_DIR`, and `FRITZ_KEYCHAIN_SERVICE` set explicitly to use that Debug
 identity and model storage outside the app. For isolated Debug app verification,
 launch with `open -n --env "FRITZ_DATA_DIR=$fritz_test_data" --env "FRITZ_MODELS_DIR=$fritz_test_data/Models"` and use the
@@ -365,7 +385,7 @@ python3 tests/local_inference.py --data-dir "$fritz_test_data"
 This uses an existing Fritz provider in the selected test directory; it never
 downloads weights or contacts a remote provider. It checks streamed text,
 cancellation, continued agent health, and clean Metal teardown when stdin closes
-during generation. It is deliberately separate from `make test`.
+during generation. It is deliberately separate from `mise test`.
 With a local instruction-following model, run the same script with
 `--resident-cache` to check cache hits on follow-ups and invalidation after a
 transcript edit.
@@ -381,7 +401,7 @@ directories or Xcode DerivedData between worktrees.
 ## Shared libraries
 
 The root `Package.swift` publishes `Fritz`, `FritzState` and `FritzUpdates`; the app package
-and Xcode target consume them. Run `make test-swift` for public-library and application tests using the
+and Xcode target consume them. Run `mise test-swift` for public-library and application tests using the
 configured build storage. The model catalog lives
 in `Sources/Fritz/ModelCatalog.json` and is consumed by both Swift and Rust.
 The staged Xcode app must include the Fritz resource bundle as well as Sparkle
@@ -412,7 +432,7 @@ origin and the form's destination, never submits, and never targets frames.
 ciphertexts, and temporary SQLite databases with active WAL connections. It
 covers domain-integrity failures, unsupported encryption, skipped records,
 account replacement, origin isolation, and actual WebKit form filling. Run it
-through `make test-swift`. For UI verification, open Import in each staged
+through `mise test-swift`. For UI verification, open Import in each staged
 edition, inspect source selection, disabled options, status, cancellation, and
 Quit. Do not import a personal profile or inspect its credentials as an automated
 check. If import writes are interrupted, the reported completed records remain;
@@ -429,7 +449,7 @@ honoring `SDKROOT` or resolving it with `xcrun` from the selected Xcode. This ke
 updated Command Line Tools SDK from being mixed with an older Xcode linker.
 The CMake build tree is keyed by checkout path and compiler environment inside
 Cargo output storage, because CMake caches absolute source paths.
-The app needs no additional runtime dylibs or inference service. Both `make setup`
+The app needs no additional runtime dylibs or inference service. Both `mise setup`
 and CI install the checksum-verified archive declared in `mise.toml`. The mise
 environment points Cargo and CMake at that version's source directory outside
 the checkout. Update the archive's revision and SHA-256, Bosun catalog engine

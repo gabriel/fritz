@@ -41,7 +41,7 @@ public struct LocalModelStatusSheet: View {
                     }
                     GridRow {
                         Text("Status").foregroundStyle(.secondary)
-                        Text(status ?? session.status.title)
+                        Text(status ?? session.displayTitle)
                     }
                     if let processID = session.processID {
                         GridRow {

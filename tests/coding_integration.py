@@ -250,11 +250,11 @@ def main():
                         "requestId": "browser", "toolCallId": "wrong-call", "result": {"error": "misrouted"},
                     }})
                 if name == "read_page":
-                    result = {"version": "1", "url": tab["url"], "title": "Delivery",
-                              "content": [{"kind": "paragraph", "text": "Ships Tuesday"}],
-                              "controls": [{"role": {"value": "checkbox", "source": "accessibility"},
-                                            "name": {"value": "Pickup", "source": "accessibility"},
-                                            "states": {"checked": {"value": True, "source": "accessibility"}}}],
+                    result = {"snapshot_id": str(uuid.uuid4()), "url": tab["url"], "title": "Delivery",
+                              "nodes": [{"role": {"value": "paragraph", "source": "accessibility"}, "text": "Ships Tuesday"},
+                                        {"role": {"value": "checkbox", "source": "accessibility"},
+                                         "name": {"value": "Pickup", "source": "accessibility"},
+                                         "states": {"checked": {"value": True, "source": "accessibility"}}}],
                               "truncated": False}
                 elif name == "inspect_page":
                     result = {"text": receipt, "elements": [
@@ -290,8 +290,8 @@ def main():
                 assert event["name"] == "read_page" and json.loads(event["details"]) == {"tab": tab["id"]}
                 service.send({"id": "page-result", "method": "chat.toolResult", "params": {
                     "requestId": "condition", "toolCallId": event["toolCallId"], "result": {
-                        "version": "1", "url": tab["url"], "title": "Delivery", "controls": [],
-                        "content": [{"kind": "paragraph", "text": "Pickup ready"}], "truncated": False}}})
+                        "snapshot_id": str(uuid.uuid4()), "url": tab["url"], "title": "Delivery",
+                        "nodes": [{"role": {"value": "paragraph", "source": "accessibility"}, "text": "Pickup ready"}], "truncated": False}}})
             elif event["type"] == "delta":
                 answer += event["text"]
             elif event["type"] in ("error", "result"):

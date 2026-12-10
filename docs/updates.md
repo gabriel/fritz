@@ -20,11 +20,11 @@ under the `fritz` Sparkle account.
 
 ## Publishing updates
 
-`make beta` publishes successive Betas such as `0.1.23-beta.1` and
-`0.1.23-beta.2`. `make staging` uses its own suffix, such as
+`mise beta` publishes successive Betas such as `0.1.23-beta.1` and
+`0.1.23-beta.2`. `mise staging` uses its own suffix, such as
 `0.1.23-staging.1`. Build numbers increase across all channels.
 
-After testing a Beta, run `make promote` to build the base version of the
+After testing a Beta, run `mise promote` to build the base version of the
 latest published Beta for the Release channel. For example, `0.1.23-beta.2`
 becomes `0.1.23` with a higher build number. The following Beta starts at
 `0.1.24-beta.1`.
@@ -32,6 +32,6 @@ becomes `0.1.23` with a higher build number. The following Beta starts at
 Beta and Release have separate entries on
 [GitHub Releases](https://github.com/gabriel/fritz/releases), each with its
 notarized DMG and SHA-256 checksum. Staging stays on Fritz's update service.
-Use `make publish-beta`, `make publish-staging`, or `make publish-release`
+Use `mise publish-beta`, `mise publish-staging`, or `mise publish-release`
 to retry publication of a prepared update. See the
 [release procedure](agents/releases.md) for credentials and verification.

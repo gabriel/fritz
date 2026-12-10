@@ -2,8 +2,10 @@ import FritzUI
 import SwiftUI
 
 struct ProjectsSidebar: View {
+    private static let linearTag = UUID()
     private static let inboxTag = UUID()
     @Bindable var workspace: WorkspaceStore
+    let linear: LinearStore
     @State private var renaming: RenameItem?
     @State private var editingInstructions: FritzProject?
     @State private var deleting: ProjectThread?
@@ -17,24 +19,30 @@ struct ProjectsSidebar: View {
     }
 
     private var sidebarList: some View {
-        List(selection: Binding(
-            get: { workspace.showsInbox ? Self.inboxTag : workspace.sidebarSelectionID },
+        let attentionCount = workspace.inbox.attentionCount + linear.unreadCount
+        return List(selection: Binding(
+            get: { workspace.showsLinear && linear.connection != nil ? Self.linearTag : workspace.showsInbox ? Self.inboxTag : workspace.sidebarSelectionID },
             set: { id in
-                if id == Self.inboxTag { workspace.showInbox() }
+                if id == Self.linearTag { workspace.showLinear() }
+                else if id == Self.inboxTag { workspace.showInbox() }
                 else { workspace.selectFromSidebar(id) }
             }
         )) {
             Label("Inbox", systemImage: "tray")
-                .badge(workspace.inbox.attentionCount)
+                .badge(attentionCount)
                 .accessibilityLabel("Inbox")
-                .accessibilityValue(Text("\(workspace.inbox.attentionCount) requests need attention"))
+                .accessibilityValue(attentionCount == 1 ? Text("1 request needs attention")
+                    : Text("\(attentionCount) requests need attention"))
                 .tag(Self.inboxTag)
+            if let account = linear.connection {
+                Label("Linear · \(account.name)", systemImage: "square.stack.3d.up")
+                    .tag(Self.linearTag)
+            }
             if workspace.hasStandaloneChats {
-                DisclosureGroup(isExpanded: Binding(
-                    get: { workspace.expandedProjectID == ProjectRepository.standaloneID },
-                    set: { expanded in Task { await workspace.expand(ProjectRepository.standaloneID, expanded: expanded) } }
-                )) {
-                    ForEach(workspace.expandedProjectID == ProjectRepository.standaloneID ? workspace.sidebarThreads : []) { thread in
+                let id = ProjectRepository.standaloneID
+                let page = workspace.sidebarThreadPage(in: id)
+                DisclosureGroup(isExpanded: expansion(for: id)) {
+                    ForEach(page.rows) { thread in
                         threadRow(thread)
                             .contextMenu {
                                 Button("Rename Thread", systemImage: "pencil") {
@@ -46,10 +54,7 @@ struct ProjectsSidebar: View {
                                 Button("Delete Thread…", systemImage: "trash", role: .destructive) { deleting = thread }
                             }
                     }
-                    if workspace.expandedProjectID == ProjectRepository.standaloneID {
-                        pageControls(label: "Chats", previous: workspace.threadCursors.count > 1,
-                                     next: workspace.hasMoreThreads, page: workspace.pageThreads)
-                    }
+                    threadPageControls(page, projectID: id, label: "Chats")
                 } label: {
                     Label("Chats", systemImage: "bubble.left.and.bubble.right")
                 }
@@ -58,11 +63,9 @@ struct ProjectsSidebar: View {
                 Section("Projects") {
                     ForEach(workspace.sidebarProjects) { project in
                         let isAvailable = workspace.isAvailable(project)
-                        DisclosureGroup(isExpanded: Binding(
-                            get: { workspace.expandedProjectID == project.id },
-                            set: { expanded in Task { await workspace.expand(project.id, expanded: expanded) } }
-                        )) {
-                            ForEach(workspace.expandedProjectID == project.id ? workspace.sidebarThreads : []) { thread in
+                        let page = workspace.sidebarThreadPage(in: project.id)
+                        DisclosureGroup(isExpanded: expansion(for: project.id)) {
+                            ForEach(page.rows) { thread in
                                 threadRow(thread)
                                 .contextMenu {
                                     Button("Rename Thread", systemImage: "pencil") {
@@ -78,10 +81,7 @@ struct ProjectsSidebar: View {
                                     Button("Delete Thread…", systemImage: "trash", role: .destructive) { deleting = thread }
                                 }
                             }
-                            if workspace.expandedProjectID == project.id {
-                                pageControls(label: "Threads", previous: workspace.threadCursors.count > 1,
-                                             next: workspace.hasMoreThreads, page: workspace.pageThreads)
-                            }
+                            threadPageControls(page, projectID: project.id, label: "Threads")
                         } label: {
                             Label(project.name, systemImage: "folder")
                                 .lineLimit(1).help(project.directory ?? project.name)
@@ -149,6 +149,17 @@ struct ProjectsSidebar: View {
                     else { await workspace.renameThread(item.id, to: name) }
                 }
             }
+        }
+    }
+
+    private func expansion(for projectID: UUID) -> Binding<Bool> {
+        Binding(get: { workspace.isExpanded(projectID) },
+                set: { workspace.setExpanded($0, projectID: projectID) })
+    }
+
+    private func threadPageControls(_ page: WorkspaceStore.ThreadPage, projectID: UUID, label: String) -> some View {
+        pageControls(label: label, previous: page.cursors.count > 1, next: page.hasMore) {
+            await workspace.pageThreads(in: projectID, forward: $0)
         }
     }
 

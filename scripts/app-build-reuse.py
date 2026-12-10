@@ -74,7 +74,7 @@ def fingerprint(root, settings):
     sources = source_inputs(root)
     llama_source = Path(os.environ.get('FRITZ_LLAMA_SOURCE', ''))
     if not llama_source.is_absolute() or not (llama_source / 'CMakeLists.txt').is_file():
-        raise ValueError('llama.cpp sources are missing. Run make setup and build through mise.')
+        raise ValueError('llama.cpp sources are missing. Run mise setup and build with mise build.')
     cargo_home = Path(os.environ.get('CARGO_HOME', str(Path.home() / '.cargo')))
     configs = [cargo_home / name for name in ('config', 'config.toml')]
     for parent in (root, *root.parents):
@@ -122,7 +122,7 @@ def verify(app, settings):
     if app.is_symlink():
         raise ValueError('refusing linked app for reuse')
     info = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
-    expected = {'CFBundleIdentifier': settings['bundle'], 'CFBundleExecutable': settings['name'],
+    expected = {'CFBundleIdentifier': settings['bundle'], 'CFBundleExecutable': settings['executable'],
                 'CFBundleShortVersionString': settings['version'],
                 'CFBundleVersion': settings['build_number']}
     if any(info.get(k) != v for k, v in expected.items()):
