@@ -54,6 +54,7 @@ struct HarnessSettings: Codable, Equatable, Sendable {
     private(set) var defaultProjectAccess = ProjectAccess.readOnly
     var isOpenUIEnabled = false { didSet { save(isOpenUIEnabled, key: "openUIEnabled") } }
     var appearance = AppAppearance.system.rawValue { didSet { save(appearance, key: "appearance") } }
+    var webSearchEngine = WebSearchEngine.duckDuckGo { didSet { save(webSearchEngine.rawValue, key: "webSearchEngine") } }
     var updateChannel = AppUpdateChannel.release.rawValue { didSet { save(updateChannel, key: "updateChannel") } }
     var selectedTab = FritzSettingsTab.general.rawValue { didSet { save(selectedTab, key: "settingsTab") } }
     var showsStatusBar = true { didSet { save(showsStatusBar, key: "showsStatusBar") } }
@@ -71,6 +72,8 @@ struct HarnessSettings: Codable, Equatable, Sendable {
         self.database = database
         do {
             appearance = try database.setting("appearance") ?? AppAppearance.system.rawValue
+            let savedEngine: String? = try database.setting("webSearchEngine")
+            webSearchEngine = savedEngine.flatMap(WebSearchEngine.init(rawValue:)) ?? .duckDuckGo
             let savedChannel: String? = try database.setting("updateChannel")
             updateChannel = (savedChannel.flatMap(AppUpdateChannel.init(rawValue:)) ?? .release).rawValue
             selectedTab = try database.setting("settingsTab") ?? FritzSettingsTab.general.rawValue

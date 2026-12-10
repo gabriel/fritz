@@ -348,6 +348,43 @@ import FritzUpdates
         XCTAssertEqual(workspace.inbox.requests.first?.startedThreadID, chat.threadID)
     }
 
+    func testFolderlessChatCanResearchWithoutMentioningATab() async throws {
+        let script = #"""
+        import json, sys
+        def emit(request, **event):
+            print(json.dumps(dict(event, id=request)), flush=True)
+        for line in sys.stdin:
+            request = json.loads(line)
+            params = request["params"]
+            if request["method"] == "chat":
+                tools = params.get("desktopTools", [])
+                if "search_web" in tools and "read_web_result" in tools and not params.get("browserTabs"):
+                    emit(request["id"], type="host_tool_call", toolCallId="stale", name="read_web_result",
+                         details=json.dumps({"id": "previous-turn-result"}))
+                else:
+                    emit(request["id"], type="delta", text="Missing web research tools")
+                    emit(request["id"], type="result", result={})
+            elif request["method"] == "chat.toolResult":
+                emit(params["requestId"], type="delta", text=params["result"]["error"])
+                emit(params["requestId"], type="result", result={})
+        """#
+        let agent = AgentClient(executableURL: URL(fileURLWithPath: "/usr/bin/python3"),
+                                arguments: ["-u", "-c", script], environment: ["PATH": "/usr/bin:/bin"])
+        agent.start()
+        defer { agent.stop() }
+        let workspace = WorkspaceStore(agent: agent, dataDirectory: try directory())
+        await workspace.restore()
+        let model = ChatModelOption(connection: ProviderConnection(name: "Fixture",
+                                                                   provider: .openAICompatible, modelID: "fixture"))
+        _ = await workspace.submitInboxRequest("Find new indie music on the web", projectID: nil,
+                                               model: model, autoStart: true)
+        let chat = try XCTUnwrap(workspace.selectedChat)
+        let deadline = ContinuousClock.now + .seconds(3)
+        while chat.isResponding && ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertNil(chat.projectPath)
+        XCTAssertEqual(chat.messages.last?.content, "Choose a result ID from this turn.")
+    }
+
     func testInboxAnswerResumesOnlyAnActiveTurnOnce() async throws {
         let root = try directory()
         let script = #"""
@@ -1298,6 +1335,7 @@ import FritzUpdates
         let database = AppDatabase(directory: root)
         let settings = AppSettings(database: database)
         settings.appearance = "dark"
+        settings.webSearchEngine = .google
         settings.updateChannel = "beta"
         settings.selectedTab = "harness"
         settings.harness.automaticCompaction = false
@@ -1313,6 +1351,7 @@ import FritzUpdates
         let restoredDatabase = AppDatabase(directory: root)
         let restored = AppSettings(database: restoredDatabase)
         XCTAssertEqual(restored.appearance, "dark")
+        XCTAssertEqual(restored.webSearchEngine, .google)
         XCTAssertEqual(restored.updateChannel, "beta")
         XCTAssertEqual(restored.selectedTab, "harness")
         XCTAssertEqual(restored.harness, settings.harness)
@@ -1320,6 +1359,7 @@ import FritzUpdates
         XCTAssertEqual(ProviderStore(agent: AgentClient(), database: restoredDatabase).recentIDs, ["chosen"])
         let separate = AppSettings(database: AppDatabase(directory: try directory()))
         XCTAssertEqual(separate.appearance, "system")
+        XCTAssertEqual(separate.webSearchEngine, .duckDuckGo)
         XCTAssertEqual(separate.updateChannel, "release")
         XCTAssertTrue(separate.quantizedKVCacheModelIDs.isEmpty)
     }

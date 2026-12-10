@@ -565,6 +565,13 @@ private struct FritzGeneralSettingsView: View {
                     }
                     Toggle("Show Fritz in Menu Bar", isOn: $settings.showsMenuBarExtra)
                 }
+                Section("Web Search") {
+                    SettingsPicker("Search Engine", selection: $settings.webSearchEngine) {
+                        ForEach(WebSearchEngine.allCases, id: \.self) { engine in
+                            Text(engine.rawValue).font(settingsRowFont).tag(engine)
+                        }
+                    }
+                }
                 Section("Downloads") {
                     ModelStorageLocation(storage: modelStorage, pathFontSize: settingsRowFontSize)
                         .id("model-storage")

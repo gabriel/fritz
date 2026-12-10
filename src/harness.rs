@@ -199,6 +199,12 @@ pub async fn run_live_chat(
         host_tools::register_calendar(&mut registry, &relay, emit);
     }
     if !desktop_tools.is_empty() {
+        if desktop_tools.iter().any(|tool| tool == "search_web") {
+            system.push_str(&format!(
+                "\n\nToday is {}. For web research use search_web, then read_web_result before answering. For new or recent releases check the dates. Give concrete findings with Markdown links to the pages you read. If a page is incomplete, distinguish search snippets from verified page text. If sources are inadequate, say so. Never send credentials or unrelated private context in a web query.",
+                chrono::Local::now().format("%Y-%m-%d")
+            ));
+        }
         host_tools::register_desktop_tools(
             &mut registry,
             &relay,
@@ -1084,6 +1090,8 @@ impl Host for WorkspaceHost {
                 "read_page" | "inspect_page" => "browser page",
                 "click_element" => "browser element",
                 "fill_field" => "browser field",
+                "search_web" => "the web",
+                "read_web_result" => "web result",
                 "search_past_chats" => "past chats",
                 "read_calendar_events" => "Calendar events",
                 crate::decision_client::TOOL_NAME => "decision model",
@@ -1100,7 +1108,8 @@ impl Host for WorkspaceHost {
             "inspect_page" => "Inspect",
             "click_element" => "Click",
             "fill_field" => "Fill",
-            "search_past_chats" => "Search",
+            "read_web_result" => "Read",
+            "search_web" | "search_past_chats" => "Search",
             "read_calendar_events" => "Read",
             crate::decision_client::TOOL_NAME => "Consult",
             _ => "Call",
