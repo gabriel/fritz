@@ -103,13 +103,7 @@ struct InboxView: View {
             }
 
             List(selection: $selection) {
-                ForEach(linearRows) { row in
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(row.title)
-                        Text(["Linear", row.actor?.name, row.type].compactMap { $0 }.joined(separator: " · "))
-                            .font(.caption).foregroundStyle(.secondary)
-                    }.padding(.vertical, 4).tag(row.id)
-                }
+                ForEach(linearRows) { row in linearRow(row).tag(row.id) }
                 ForEach(rows) { request in requestRow(request).tag(request.id) }
             }
             .listStyle(.plain)
@@ -126,17 +120,29 @@ struct InboxView: View {
             if let row = linearRows.first(where: { $0.id == selection }) {
                 Divider()
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(row.title).font(.headline)
+                    Label(row.title, systemImage: row.eventIcon).font(.headline)
+                    HStack(spacing: 8) {
+                        Text(linearSubtitle(row, includeIssue: true))
+                        if let date = row.timestamp { Text(date.formatted(date: .abbreviated, time: .shortened)) }
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                     if let comment = row.comment { Text(comment.body).lineLimit(5).textSelection(.enabled) }
-                    Text(row.createdAt).font(.caption).foregroundStyle(.secondary)
                     HStack {
-                        if row.destination != nil { Button("View Details") { linearDetail = row } }
+                        if row.destination != nil { Button(row.issue == nil ? "View Project" : "View Issue") { linearDetail = row } }
                         if let url = row.comment?.url ?? row.issue?.url ?? row.project?.url, url.scheme == "https" {
                             Link("Open in Linear", destination: url)
                         }
                         if !state.linear.isRead(row) { Button("Mark as Read in Fritz") { state.linear.triage(row, read: true) } }
-                        if state.linear.isSnoozed(row) { Button("Unsnooze") { state.linear.triage(row) } }
-                        else { Button("Snooze for One Hour") { state.linear.triage(row, until: .now.addingTimeInterval(3600)) } }
+                        Menu("More") {
+                            if state.linear.isSnoozed(row) { Button("Unsnooze") { state.linear.triage(row) } }
+                            else {
+                                Button("Snooze for One Hour") {
+                                    state.linear.triage(row, until: .now.addingTimeInterval(3600))
+                                }
+                            }
+                        }
+                        .fixedSize()
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(14)
             }
@@ -281,6 +287,48 @@ struct InboxView: View {
                 Text(project.name).tag(ProjectFilter.project(project.id))
             }
         }
+    }
+
+    private func linearRow(_ row: LinearNotification) -> some View {
+        let unread = !state.linear.isRead(row)
+        return HStack(alignment: .top, spacing: 10) {
+            Image(systemName: row.eventIcon)
+                .foregroundStyle(unread ? Color.accentColor : .secondary)
+                .frame(width: 18)
+                .padding(.top, 2)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    if let issue = row.issue?.identifier {
+                        Text(issue).font(.caption.monospaced()).foregroundStyle(.secondary)
+                    }
+                    Text(row.title).fontWeight(unread ? .semibold : .regular).lineLimit(1)
+                }
+                Text(linearSubtitle(row)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                if let comment = row.comment {
+                    Text(comment.body).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
+            Spacer(minLength: 4)
+            if let date = row.timestamp {
+                Text(date, style: .relative)
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .fixedSize()
+            }
+            if unread {
+                Circle().fill(Color.accentColor).frame(width: 6, height: 6).padding(.top, 5)
+                    .accessibilityLabel("Unread")
+            }
+        }
+        .padding(.vertical, 5)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func linearSubtitle(_ row: LinearNotification, includeIssue: Bool = false) -> String {
+        ["Linear", includeIssue ? row.issue?.identifier : nil, row.actor?.name,
+         row.issue == nil && row.project == nil ? nil : row.eventName]
+            .compactMap { $0 }.joined(separator: " · ")
     }
 
     private func availableProject(_ request: InboxRequest) -> FritzProject? {

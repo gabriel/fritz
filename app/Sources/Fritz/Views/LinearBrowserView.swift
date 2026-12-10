@@ -42,6 +42,13 @@ private enum LinearCollection: String, CaseIterable {
     case projects = "Projects"
     case teams = "Teams"
     var method: String { rawValue.lowercased() }
+    var icon: String {
+        switch self {
+        case .issues: "circle.inset.filled"
+        case .projects: "square.stack"
+        case .teams: "person.2"
+        }
+    }
     func route(_ record: LinearRecord) -> LinearRoute {
         switch self {
         case .issues: .issue(record.id, nil)
@@ -67,32 +74,52 @@ struct LinearBrowserView: View {
                 if let initial {
                     LinearDetailView(store: store, route: initial)
                 } else {
-                    VStack {
-                        Picker("Browse", selection: $category) {
-                            ForEach(LinearCollection.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                        }.pickerStyle(.segmented).labelsHidden()
+                    VStack(spacing: 0) {
                         HStack {
-                            TextField("Search \(category.rawValue.lowercased())", text: $search)
-                            if category == .issues {
-                                if store.canWrite {
-                                    Button("New Issue", systemImage: "plus") { showsNewIssue = true }
-                                }
-                                Button("Filter", systemImage: "line.3.horizontal.decrease") {
-                                    showsFilters.toggle()
-                                }
-                                .popover(isPresented: $showsFilters) {
-                                    Form {
-                                        TextField("Team key", text: $filters.team)
-                                        TextField("Project", text: $filters.project)
-                                        TextField("Status", text: $filters.status)
-                                        TextField("Assignee", text: $filters.assignee)
-                                        Button("Clear Filters") { filters = .init() }
-                                    }.padding().frame(width: 290)
-                                }
+                            Picker("Browse", selection: $category) {
+                                ForEach(LinearCollection.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                            }
+                            .pickerStyle(.segmented)
+                            .labelsHidden()
+                            .fixedSize()
+                            Spacer()
+                            if category == .issues, store.canWrite {
+                                Button("New Issue", systemImage: "plus") { showsNewIssue = true }
+                                    .buttonStyle(FritzButtonStyle(.floatingPrimary))
                             }
                         }
+                        .padding(.horizontal, 16)
+                        .padding(.top, 12)
+                        HStack(spacing: 10) {
+                            Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+                            TextField("Search \(category.rawValue.lowercased())", text: $search)
+                                .textFieldStyle(.plain)
+                            if !search.isEmpty {
+                                Button("Clear Search", systemImage: "xmark.circle.fill") { search = "" }
+                                    .labelStyle(.iconOnly)
+                                    .buttonStyle(.borderless)
+                            }
+                            if category == .issues {
+                                Button(filters.count == 0 ? "Filter" : "Filter (\(filters.count))",
+                                       systemImage: "line.3.horizontal.decrease") { showsFilters.toggle() }
+                                    .popover(isPresented: $showsFilters) {
+                                        Form {
+                                            TextField("Team key", text: $filters.team)
+                                            TextField("Project", text: $filters.project)
+                                            TextField("Status", text: $filters.status)
+                                            TextField("Assignee", text: $filters.assignee)
+                                            Button("Clear Filters") { filters = .init() }.disabled(filters.count == 0)
+                                        }
+                                        .padding()
+                                        .frame(width: 290)
+                                    }
+                            }
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                        Divider()
                         LinearRecordsView(store: store, category: category, search: search, filters: filters)
-                    }.padding()
+                    }
                 }
             }
             .navigationDestination(for: LinearRoute.self) { route in
@@ -117,6 +144,7 @@ struct LinearBrowserView: View {
 
 private struct LinearIssueFilters: Hashable {
     var team = "", project = "", status = "", assignee = ""
+    var count: Int { fields.count }
     var fields: [String: Any] {
         var filter: [String: Any] = [:]
         for (relation, key, value) in [
@@ -157,28 +185,58 @@ private struct LinearRecordsView: View {
             relation: relation, writeRevision: store.writeRevision)
     }
 
+    private var statusGroups: [(name: String, records: [LinearRecord])] {
+        let grouped = Dictionary(grouping: records) { $0.state?.name ?? "Other Issues" }
+        var seen = Set<String>()
+        return records.compactMap { record in
+            let name = record.state?.name ?? "Other Issues"
+            guard seen.insert(name).inserted, let rows = grouped[name] else { return nil }
+            return (name, rows)
+        }
+    }
+
     var body: some View {
         List {
-            ForEach(records) { record in
-                NavigationLink(value: category.route(record)) { Text(record.title) }
+            if category == .issues, search.isEmpty, records.contains(where: { $0.state != nil }) {
+                ForEach(statusGroups, id: \.name) { group in
+                    Section {
+                        ForEach(group.records) { recordRow($0) }
+                    } header: {
+                        Label(group.name, systemImage: statusIcon(group.records.first?.state))
+                            .font(.subheadline.weight(.semibold))
+                            .textCase(nil)
+                            .accessibilityAddTraits(.isHeader)
+                    }
+                }
+            } else {
+                ForEach(records) { recordRow($0) }
             }
-            if cursor != nil {
+            if let error, !records.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(error).foregroundStyle(.secondary)
+                    Button("Retry") { Task { await load(next: cursor != nil) } }
+                }
+            } else if cursor != nil {
                 Button("Load More") { Task { await load(next: true) } }.disabled(loading)
             }
         }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
         .overlay {
-            if loading && records.isEmpty {
-                ProgressView()
-            } else if let error {
-                ContentUnavailableView {
-                    Text("Couldn’t load \(category.rawValue.lowercased())")
-                } description: {
-                    Text(error)
-                } actions: {
-                    Button("Retry") { Task { await load(next: cursor != nil) } }
+            if records.isEmpty {
+                if let error {
+                    ContentUnavailableView {
+                        Label("Couldn’t load \(category.rawValue.lowercased())", systemImage: "exclamationmark.triangle")
+                    } description: {
+                        Text(error)
+                    } actions: {
+                        Button("Retry") { Task { await load(next: false) } }
+                    }
+                } else if loading {
+                    ProgressView().accessibilityLabel("Loading \(category.rawValue.lowercased())")
+                } else {
+                    ContentUnavailableView("No \(category.rawValue.lowercased())", systemImage: category.icon)
                 }
-            } else if records.isEmpty {
-                Text("No \(category.rawValue.lowercased())").foregroundStyle(.secondary)
             }
         }
         .task(id: request) {
@@ -191,6 +249,39 @@ private struct LinearRecordsView: View {
                 do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
             }
             await load(next: false)
+        }
+    }
+
+    private func recordRow(_ record: LinearRecord) -> some View {
+        NavigationLink(value: category.route(record)) {
+            HStack(spacing: 9) {
+                if category == .issues, let state = record.state {
+                    Image(systemName: statusIcon(state))
+                        .foregroundStyle(.secondary)
+                        .accessibilityLabel(state.name)
+                } else {
+                    Image(systemName: category.icon).foregroundStyle(.secondary).accessibilityHidden(true)
+                }
+                if let key = record.identifier ?? record.key {
+                    Text(key).font(.caption.monospaced()).foregroundStyle(.secondary)
+                }
+                Text(record.name).fontWeight(.medium).lineLimit(1).layoutPriority(1)
+                Spacer(minLength: 0)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) {
+                        if let priority = record.priorityLabel, priority != "No priority" {
+                            Image(systemName: "flag").accessibilityLabel("Priority: \(priority)").help(priority)
+                        }
+                        if let project = record.project { Label(project.name, systemImage: "square.stack") }
+                        if let assignee = record.assignee { Label(assignee.name, systemImage: "person.crop.circle") }
+                        if let status = record.status ?? (search.isEmpty ? nil : record.state) { Text(status.name) }
+                    }
+                    if let status = record.status ?? record.state { Text(status.name).lineLimit(1) }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+            .padding(.vertical, 5)
         }
     }
 
@@ -235,6 +326,16 @@ private struct LinearRecordsView: View {
     }
 }
 
+private func statusIcon(_ state: LinearName?) -> String {
+    switch state?.type {
+    case "completed": "checkmark.circle.fill"
+    case "canceled": "xmark.circle"
+    case "started": "circle.lefthalf.filled"
+    case "backlog": "circle.dotted"
+    default: "circle"
+    }
+}
+
 private struct LinearDetail: Codable {
     let name: String
     let identifier: String?
@@ -271,72 +372,40 @@ private struct LinearDetailView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        Group {
             if let detail {
-                HStack {
-                    Text(
-                        [detail.identifier ?? detail.key, detail.name].compactMap { $0 }.joined(
-                            separator: " · ")
-                    )
-                    .font(.headline)
-                    Spacer()
-                    if target.0 == "issue", store.canWrite {
-                        Button("Edit…") { writeAction = .edit(target.1, detail.name, detail.description ?? "") }
-                        Button("Add Comment…") { writeAction = .comment(target.1) }
-                    }
-                    if let url = detail.url, url.scheme == "https" {
-                        Link("Open in Linear", destination: url)
-                    }
-                }
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 8) {
-                        if let value = detail.description, !value.isEmpty {
-                            Text(value).textSelection(.enabled)
-                        }
-                        if let status = detail.state ?? detail.status {
-                            LabeledContent("Status", value: status.name)
-                        }
-                        if let value = detail.priorityLabel { LabeledContent("Priority", value: value) }
-                        if let owner = detail.assignee { LabeledContent("Assignee", value: owner.name) }
-                        if let lead = detail.lead { LabeledContent("Lead", value: lead.name) }
-                        if let value = detail.startDate { LabeledContent("Start", value: value) }
-                        if let value = detail.targetDate { LabeledContent("Target", value: value) }
-                        if let team = detail.team {
-                            NavigationLink(team.name, value: LinearRoute.team(team.id))
-                        }
-                        if let project = detail.project {
-                            NavigationLink(project.name, value: LinearRoute.project(project.id))
-                        }
-                        if case .issue(_, let mention) = route {
-                            if let mention { commentRow(mention) }
-                            ForEach(comments.filter { $0.id != mention?.id }) { commentRow($0) }
-                            if cursor != nil {
-                                Button("More Comments") { Task { await loadComments() } }.disabled(commentsLoading)
+                VStack(spacing: 0) {
+                    header(detail)
+                    Divider()
+                    if case .issue(_, let mention) = route {
+                        GeometryReader { geometry in
+                            if geometry.size.width >= 700 {
+                                HStack(spacing: 0) {
+                                    issueContent(detail, mention: mention, inlineProperties: false)
+                                    Divider()
+                                    ScrollView { properties(detail).padding(18) }
+                                        .frame(width: 218)
+                                }
+                            } else {
+                                issueContent(detail, mention: mention, inlineProperties: true)
                             }
                         }
-                    }.frame(maxWidth: .infinity, alignment: .leading)
+                    } else {
+                        relatedRecords(detail)
+                    }
                 }
-                if target.0 != "issue" {
-                    let children: LinearCollection = target.0 == "project" ? .teams : .projects
-                    Picker("Show", selection: $collection) {
-                        Text("Issues").tag(LinearCollection.issues)
-                        Text(children.rawValue).tag(children)
-                    }.pickerStyle(.segmented)
-                    LinearRecordsView(
-                        store: store, category: collection, parentID: target.1,
-                        relation: collection == .issues
-                            ? nil : (target.0 == "project" ? "projectTeams" : "teamProjects"),
-                        parentIssueFilter: target.0)
+            } else if let error {
+                ContentUnavailableView {
+                    Label("Couldn’t load this \(target.0)", systemImage: "exclamationmark.triangle")
+                } description: {
+                    Text(error)
+                } actions: {
+                    Button("Retry") { Task { await load() } }
                 }
-            } else if error == nil {
-                ProgressView()
-            }
-            if let error {
-                Text(error).foregroundStyle(.secondary)
-                Button("Retry") { Task { await load() } }
+            } else {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .padding()
         .task(id: store.writeRevision) { await load() }
         .sheet(item: $writeAction) { action in
             if let author = store.connection {
@@ -345,12 +414,150 @@ private struct LinearDetailView: View {
         }
     }
 
-    private func commentRow(_ comment: LinearComment) -> some View {
-        VStack(alignment: .leading) {
-            if let author = comment.user { Text(author.name).font(.caption).foregroundStyle(.secondary) }
-            Text(comment.body).textSelection(.enabled)
-        }.padding(.vertical, 4)
+    private func header(_ detail: LinearDetail) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 6) {
+                if let key = detail.identifier ?? detail.key {
+                    Text(key).font(.caption.monospaced()).foregroundStyle(.secondary)
+                }
+                Text(detail.name).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                    .textSelection(.enabled)
+            }
+            Spacer(minLength: 0)
+            if target.0 == "issue", store.canWrite {
+                Button("Edit Issue…", systemImage: "pencil") {
+                    writeAction = .edit(target.1, detail.name, detail.description ?? "")
+                }
+                .labelStyle(.iconOnly)
+                .help("Edit Issue")
+            }
+            if let url = detail.url, url.scheme == "https" {
+                Link(destination: url) { Label("Open in Linear", systemImage: "arrow.up.right") }
+                    .labelStyle(.iconOnly)
+                    .help("Open in Linear")
+            }
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 14)
     }
+
+    private func issueContent(_ detail: LinearDetail, mention: LinearComment?, inlineProperties: Bool) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                if let value = detail.description, !value.isEmpty {
+                    Text(value).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                }
+                if inlineProperties {
+                    properties(detail)
+                    Divider()
+                }
+                HStack {
+                    Text("Activity").font(.headline).accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    if store.canWrite {
+                        Button("Add Comment…", systemImage: "bubble") { writeAction = .comment(target.1) }
+                    }
+                }
+                if let mention { commentRow(mention, highlighted: true) }
+                ForEach(comments.filter { $0.id != mention?.id }) { commentRow($0) }
+                if let error {
+                    Text(error).foregroundStyle(.secondary)
+                    Button("Retry Comments") { Task { await loadComments() } }
+                } else if cursor != nil {
+                    Button("More Comments") { Task { await loadComments() } }.disabled(commentsLoading)
+                } else if commentsLoading {
+                    ProgressView().controlSize(.small)
+                } else if comments.isEmpty && mention == nil {
+                    Text("No comments").foregroundStyle(.secondary)
+                }
+            }
+            .padding(18)
+        }
+    }
+
+    private func properties(_ detail: LinearDetail) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Properties").font(.headline).accessibilityAddTraits(.isHeader)
+            if let status = detail.state ?? detail.status {
+                Label(status.name, systemImage: statusIcon(status)).accessibilityLabel("Status: \(status.name)")
+            }
+            if let priority = detail.priorityLabel {
+                Label(priority, systemImage: "flag").accessibilityLabel("Priority: \(priority)")
+            }
+            if let owner = detail.assignee ?? detail.lead {
+                Label(owner.name, systemImage: "person.crop.circle")
+                    .accessibilityLabel("\(detail.assignee == nil ? "Lead" : "Assignee"): \(owner.name)")
+            }
+            if let start = detail.startDate { LabeledContent("Start", value: start) }
+            if let end = detail.targetDate { LabeledContent("Target", value: end) }
+            if let team = detail.team {
+                NavigationLink(value: LinearRoute.team(team.id)) { Label(team.name, systemImage: "person.2") }
+            }
+            if let project = detail.project {
+                NavigationLink(value: LinearRoute.project(project.id)) {
+                    Label(project.name, systemImage: "square.stack")
+                }
+            }
+        }
+        .font(.subheadline)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func relatedRecords(_ detail: LinearDetail) -> some View {
+        let children: LinearCollection = target.0 == "project" ? .teams : .projects
+        let hasProperties = detail.status != nil || detail.lead != nil || detail.startDate != nil || detail.targetDate != nil
+        return VStack(spacing: 0) {
+            if hasProperties || detail.description?.isEmpty == false {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        if let value = detail.description, !value.isEmpty { Text(value).textSelection(.enabled) }
+                        if hasProperties { properties(detail) }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(18)
+                }
+                .frame(maxHeight: 172)
+            }
+            HStack {
+                Picker("Show", selection: $collection) {
+                    Text("Issues").tag(LinearCollection.issues)
+                    Text(children.rawValue).tag(children)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+                Spacer()
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 8)
+            Divider()
+            LinearRecordsView(
+                store: store, category: collection, parentID: target.1,
+                relation: collection == .issues ? nil : (target.0 == "project" ? "projectTeams" : "teamProjects"),
+                parentIssueFilter: target.0)
+        }
+    }
+
+    private func commentRow(_ comment: LinearComment, highlighted: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                if let author = comment.user { Text(author.name).fontWeight(.semibold) }
+                if highlighted { Text("From Inbox").foregroundStyle(.secondary) }
+                Spacer()
+                if let date = linearDate(comment.createdAt) {
+                    Text(date, style: .relative).foregroundStyle(.secondary)
+                        .help(date.formatted(date: .abbreviated, time: .shortened))
+                }
+            }.font(.caption)
+            Text(comment.body).textSelection(.enabled)
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            (highlighted ? Color.accentColor : Color.secondary).opacity(highlighted ? 0.10 : 0.06),
+            in: RoundedRectangle(cornerRadius: 8))
+    }
+
     private func load() async {
         detail = nil
         error = nil
@@ -373,6 +580,7 @@ private struct LinearDetailView: View {
             let result: LinearParentPage<LinearComment> = try await store.read(
                 "comments", variables: vars)
             comments += result.parent.page.nodes
+            error = nil
             cursor = result.parent.page.pageInfo.hasNextPage ? result.parent.page.pageInfo.endCursor : nil
         } catch { if !Task.isCancelled { self.error = error.localizedDescription } }
     }

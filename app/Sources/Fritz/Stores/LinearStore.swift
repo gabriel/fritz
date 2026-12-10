@@ -30,9 +30,17 @@ struct LinearRecord: Codable, Hashable, Identifiable {
     let identifier: String?
     let key: String?
     let url: URL?
+    let state: LinearName?
+    let status: LinearName?
+    let priorityLabel: String?
+    let assignee: LinearName?
+    let project: LinearName?
     var title: String { identifier.map { "\($0) · \(name)" } ?? name }
 }
-struct LinearName: Codable, Hashable { let name: String }
+struct LinearName: Codable, Hashable {
+    let name: String
+    let type: String?
+}
 struct LinearComment: Codable, Hashable, Identifiable {
     let id: String
     let body: String
@@ -50,12 +58,34 @@ struct LinearNotification: Codable, Identifiable {
     let issue: LinearRecord?
     let project: LinearRecord?
     let comment: LinearComment?
-    var title: String { issue?.title ?? project?.name ?? type }
+    var title: String { issue?.name ?? project?.name ?? eventName }
+    var timestamp: Date? { linearDate(updatedAt) }
+    var eventName: String {
+        switch type {
+        case "issueNewComment": "Comment"
+        case "issueMention", "issueCommentMention", "projectCommentMention": "Mention"
+        case "issueAssigned": "Assignment"
+        case "workspaceWelcome": "Welcome to Linear"
+        default:
+            type.replacingOccurrences(of: "([a-z])([A-Z])", with: "$1 $2", options: .regularExpression).capitalized
+        }
+    }
+    var eventIcon: String {
+        if type.localizedCaseInsensitiveContains("mention") { return "at" }
+        if comment != nil { return "bubble" }
+        if type == "issueAssigned" { return "person.crop.circle" }
+        return project != nil ? "square.stack" : "tray"
+    }
     var destination: LinearRoute? {
         if let issue { return .issue(issue.id, comment) }
         if let project { return .project(project.id) }
         return nil
     }
+}
+
+func linearDate(_ value: String) -> Date? {
+    (try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(value))
+        ?? (try? Date.ISO8601FormatStyle().parse(value))
 }
 
 enum LinearRoute: Hashable {

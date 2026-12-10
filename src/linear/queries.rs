@@ -6,6 +6,8 @@ use super::field;
 
 const PAGE: &str = "pageInfo { hasNextPage endCursor }";
 const ISSUE: &str = "id name:title identifier url";
+const ISSUE_ROW: &str =
+    "state { name type } priorityLabel assignee { name:displayName } project { name }";
 const PROJECT: &str = "id name url";
 const TEAM: &str = "id name key";
 const COMMENT: &str = "id body url createdAt user { name:displayName }";
@@ -19,19 +21,19 @@ pub(super) fn operation(method: &str, params: &Value) -> Result<String> {
             "query($after:String) {{ page:inboxNotifications(first:50, after:$after) {{ {PAGE} nodes {{ id type createdAt updatedAt readAt actor {{ name:displayName }} ... on IssueNotification {{ issue {{ {ISSUE} }} comment {{ {COMMENT} }} }} ... on ProjectNotification {{ project {{ {PROJECT} }} comment {{ {COMMENT} }} }} }} }} }}"
         ),
         "linear.issues" if search => format!(
-            "query($after:String,$term:String!,$filter:IssueFilter) {{ page:searchIssues(term:$term,filter:$filter,first:50,after:$after) {{ {PAGE} nodes {{ {ISSUE} }} }} }}"
+            "query($after:String,$term:String!,$filter:IssueFilter) {{ page:searchIssues(term:$term,filter:$filter,first:50,after:$after) {{ {PAGE} nodes {{ {ISSUE} {ISSUE_ROW} }} }} }}"
         ),
         "linear.issues" => format!(
-            "query($after:String,$filter:IssueFilter) {{ page:issues(filter:$filter,first:50,after:$after) {{ {PAGE} nodes {{ {ISSUE} }} }} }}"
+            "query($after:String,$filter:IssueFilter) {{ page:issues(filter:$filter,first:50,after:$after) {{ {PAGE} nodes {{ {ISSUE} {ISSUE_ROW} }} }} }}"
         ),
         "linear.projects" => format!(
-            "query($after:String,$filter:ProjectFilter) {{ page:projects(filter:$filter,first:50,after:$after) {{ {PAGE} nodes {{ {PROJECT} }} }} }}"
+            "query($after:String,$filter:ProjectFilter) {{ page:projects(filter:$filter,first:50,after:$after) {{ {PAGE} nodes {{ {PROJECT} status {{ name }} }} }} }}"
         ),
         "linear.teams" => format!(
             "query($after:String,$filter:TeamFilter) {{ page:teams(filter:$filter,first:50,after:$after) {{ {PAGE} nodes {{ {TEAM} }} }} }}"
         ),
         "linear.issue" => format!(
-            "query($id:String!) {{ item:issue(id:$id) {{ {ISSUE} description state {{ name }} priorityLabel assignee {{ name:displayName }} team {{ {TEAM} }} project {{ {PROJECT} }} }} }}"
+            "query($id:String!) {{ item:issue(id:$id) {{ {ISSUE} description state {{ name type }} priorityLabel assignee {{ name:displayName }} team {{ {TEAM} }} project {{ {PROJECT} }} }} }}"
         ),
         "linear.project" => format!(
             "query($id:String!) {{ item:project(id:$id) {{ {PROJECT} description status {{ name }} lead {{ name:displayName }} startDate targetDate }} }}"
@@ -46,7 +48,7 @@ pub(super) fn operation(method: &str, params: &Value) -> Result<String> {
             "query($id:String!,$after:String) {{ parent:project(id:$id) {{ page:teams(first:50,after:$after) {{ {PAGE} nodes {{ {TEAM} }} }} }} }}"
         ),
         "linear.teamProjects" => format!(
-            "query($id:String!,$after:String) {{ parent:team(id:$id) {{ page:projects(first:50,after:$after) {{ {PAGE} nodes {{ {PROJECT} }} }} }} }}"
+            "query($id:String!,$after:String) {{ parent:team(id:$id) {{ page:projects(first:50,after:$after) {{ {PAGE} nodes {{ {PROJECT} status {{ name }} }} }} }} }}"
         ),
         _ => bail!("Unknown Linear operation"),
     };
