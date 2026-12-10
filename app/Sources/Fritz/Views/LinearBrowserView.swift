@@ -85,7 +85,7 @@ struct LinearBrowserView: View {
                             Spacer()
                             if category == .issues, store.canWrite {
                                 Button("New Issue", systemImage: "plus") { showsNewIssue = true }
-                                    .buttonStyle(FritzButtonStyle(.floatingPrimary))
+                                    .buttonStyle(.borderedProminent)
                             }
                         }
                         .padding(.horizontal, 16)
