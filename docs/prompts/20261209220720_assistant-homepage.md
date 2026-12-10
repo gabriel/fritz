@@ -23,3 +23,11 @@ mm... the Inbox is a place for anything, with integrations with Github and Linea
 ## Delegated prompt
 
 Monitor PR #299 at its latest commit after the Inbox positioning correction. Fix failures if needed and monitor any subsequent push through completion.
+
+## Follow-up user request
+
+Use "An AI powered Inbox"
+
+## Delegated prompt
+
+Monitor PR #299 after the Inbox headline change, fix failures if needed, and verify the final commit passes.
