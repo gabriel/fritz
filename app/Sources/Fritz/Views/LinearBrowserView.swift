@@ -1,4 +1,5 @@
 import Fritz
+import FritzUI
 import SettingsUI
 import SwiftUI
 
@@ -82,26 +83,34 @@ struct LinearBrowserView: View {
                             .pickerStyle(.segmented)
                             .labelsHidden()
                             .fixedSize()
+                            .modifier(LinearGlassSurface())
                             Spacer()
                             if category == .issues, store.canWrite {
                                 Button("New Issue", systemImage: "plus") { showsNewIssue = true }
-                                    .buttonStyle(.borderedProminent)
+                                    .buttonStyle(FritzButtonStyle(.floatingPrimary))
                             }
                         }
+                        .modifier(FritzGlassControlGroup())
                         .padding(.horizontal, 16)
                         .padding(.top, 12)
                         HStack(spacing: 10) {
-                            Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
-                            TextField("Search \(category.rawValue.lowercased())", text: $search)
-                                .textFieldStyle(.plain)
-                            if !search.isEmpty {
-                                Button("Clear Search", systemImage: "xmark.circle.fill") { search = "" }
-                                    .labelStyle(.iconOnly)
-                                    .buttonStyle(.borderless)
+                            HStack(spacing: 8) {
+                                Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+                                TextField("Search \(category.rawValue.lowercased())", text: $search)
+                                    .textFieldStyle(.plain)
+                                if !search.isEmpty {
+                                    Button("Clear Search", systemImage: "xmark.circle.fill") { search = "" }
+                                        .labelStyle(.iconOnly)
+                                        .buttonStyle(.borderless)
+                                }
                             }
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .modifier(LinearGlassSurface())
                             if category == .issues {
                                 Button(filters.count == 0 ? "Filter" : "Filter (\(filters.count))",
                                        systemImage: "line.3.horizontal.decrease") { showsFilters.toggle() }
+                                    .buttonStyle(FritzButtonStyle(.floating))
                                     .popover(isPresented: $showsFilters) {
                                         Form {
                                             TextField("Team key", text: $filters.team)
@@ -115,6 +124,7 @@ struct LinearBrowserView: View {
                                     }
                             }
                         }
+                        .modifier(FritzGlassControlGroup())
                         .padding(.horizontal, 16)
                         .padding(.vertical, 10)
                         Divider()
@@ -139,6 +149,18 @@ struct LinearBrowserView: View {
             }
         }
         .id(store.connection)
+    }
+}
+
+struct LinearGlassSurface: ViewModifier {
+    var interactive = false
+
+    func body(content: Content) -> some View {
+        if #available(macOS 26.0, *) {
+            content.padding(3).glassEffect(.regular.interactive(interactive))
+        } else {
+            content
+        }
     }
 }
 
@@ -429,14 +451,19 @@ private struct LinearDetailView: View {
                     writeAction = .edit(target.1, detail.name, detail.description ?? "")
                 }
                 .labelStyle(.iconOnly)
+                .buttonStyle(FritzButtonStyle(.floating, shape: .circle))
                 .help("Edit Issue")
             }
             if let url = detail.url, url.scheme == "https" {
                 Link(destination: url) { Label("Open in Linear", systemImage: "arrow.up.right") }
                     .labelStyle(.iconOnly)
+                    .foregroundStyle(.primary)
+                    .frame(width: 28, height: 28)
+                    .modifier(LinearGlassSurface(interactive: true))
                     .help("Open in Linear")
             }
         }
+        .modifier(FritzGlassControlGroup())
         .padding(.horizontal, 18)
         .padding(.vertical, 14)
     }
@@ -456,6 +483,7 @@ private struct LinearDetailView: View {
                     Spacer()
                     if store.canWrite {
                         Button("Add Comment…", systemImage: "bubble") { writeAction = .comment(target.1) }
+                            .buttonStyle(FritzButtonStyle(.floating))
                     }
                 }
                 if let mention { commentRow(mention, highlighted: true) }
@@ -526,6 +554,7 @@ private struct LinearDetailView: View {
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 .fixedSize()
+                .modifier(LinearGlassSurface())
                 Spacer()
             }
             .padding(.horizontal, 18)

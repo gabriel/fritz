@@ -129,7 +129,10 @@ struct InboxView: View {
                     .foregroundStyle(.secondary)
                     if let comment = row.comment { Text(comment.body).lineLimit(5).textSelection(.enabled) }
                     HStack {
-                        if row.destination != nil { Button(row.issue == nil ? "View Project" : "View Issue") { linearDetail = row } }
+                        if row.destination != nil {
+                            Button(row.issue == nil ? "View Project" : "View Issue") { linearDetail = row }
+                                .buttonStyle(FritzButtonStyle(.floatingPrimary))
+                        }
                         if let url = row.comment?.url ?? row.issue?.url ?? row.project?.url, url.scheme == "https" {
                             Link("Open in Linear", destination: url)
                         }
@@ -142,8 +145,13 @@ struct InboxView: View {
                                 }
                             }
                         }
+                        .menuStyle(.borderlessButton)
+                        .padding(.horizontal, 6)
                         .fixedSize()
+                        .modifier(LinearGlassSurface(interactive: true))
                     }
+                    .buttonStyle(FritzButtonStyle(.floating))
+                    .modifier(FritzGlassControlGroup())
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(14)
             }
             if let request = rows.first(where: { $0.id == selection }) {
@@ -157,6 +165,7 @@ struct InboxView: View {
                     if let date = state.linear.syncedAt { Text("Linear updated \(date, style: .relative) ago").font(.caption).foregroundStyle(.secondary) }
                     Spacer()
                     Button("Refresh Linear", systemImage: "arrow.clockwise") { Task { await state.linear.refresh(manual: true) } }
+                        .buttonStyle(FritzButtonStyle(.floating, size: .small))
                         .disabled(state.linear.refreshing)
                 }.padding(.horizontal, 14).padding(.vertical, 6)
             }
