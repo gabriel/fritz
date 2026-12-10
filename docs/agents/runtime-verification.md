@@ -65,9 +65,8 @@ can emit its terminal error first. A failure stops the cohort; reruns are separa
 recorded attempts, never replacements for failed measurements.
 
 `mise build` uses `scripts/build-app.sh` to stage and locally sign a
-`dist/FritzDebug.app` bundle in the primary repository checkout on any branch,
-or on `main` in a linked worktree, without a PR lookup. Other linked branches use
-`dist/FritzDebug{PR number}.app` when GitHub CLI can resolve a PR. Linked branches
+`dist/FritzDebug.app` bundle on `main` and in the primary checkout when no PR resolves. WebKit
+feature branches use `dist/FritzDebug{PR number}.app` when GitHub CLI resolves a PR. Linked branches
 without a resolvable PR and all detached checkouts use
 `dist/FritzDebug{checkout hash}.app`. Chromium uses the `FritzCrDebug` prefix
 under the same rules.

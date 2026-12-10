@@ -48,6 +48,11 @@ class DevRuntimeTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn("app_name=FritzDebug\n", result.stdout)
 
+        gh = self.bin / "gh"
+        gh.write_text("#!/bin/sh\necho 51\n")
+        gh.chmod(0o755)
+        self.assertIn("app_name=FritzDebug51\n", self.resolve().stdout)
+
         self.git("checkout", "--detach")
         detached = self.resolve()
         self.assertEqual(detached.returncode, 0, detached.stderr)
