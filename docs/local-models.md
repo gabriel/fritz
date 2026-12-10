@@ -182,16 +182,19 @@ the composer.
 
 Fritz keeps one local language model loaded across chats and the app’s Local API.
 Switching chats or projects and changing a chat’s model selection keep the
-current allocation. Starting a different model or handing it off between chat
-and the Local API releases the previous allocation before loading.
+current allocation. **Start** and **Send** ask for confirmation if they need
+to replace the running model. The confirmation names both models. Cancel
+keeps the running model and the draft. Chat and the Local API reuse the same
+allocation when using the same model.
 
 ## Run a local model API
 
 Fritz starts one loopback-only local API when the app opens, including when no models
 are installed. Its address and process ID are in **Settings → Service**. Open
 a Fritz model in **Local Models** to access its installed path, download, and
-startup controls. **Start** loads and retains the model's weights in the shared
-API. **Stop** releases those weights while leaving the API available. The
+startup controls. **Start** makes the model available through the API and loads
+it if needed. **Stop** releases that model for Chat and the API, leaving the
+listener available. The
 **Status** column in **Local Models** shows **Running** while the API has loaded
 the model.
 
@@ -202,9 +205,9 @@ model storage folder is accessible and click **Retry** in Local Models.
 Use **Start** to load a model for the Local API. The app's API returns HTTP 503
 for inference requests to an unloaded model.
 
-Fritz unloads the API model and stops its listener when it quits. Changing or
-deleting a connection unloads its previous API model. Chat and decision inference
-use their own harnesses.
+Fritz unloads the shared model and stops its listener when it quits. Changing or
+deleting a connection unloads its previous API model. Decision inference
+uses a separate harness.
 
 For command-line use, `fritz local-models serve` listens on `127.0.0.1:11435` until
 interrupted. Pass `--port` to choose another port or `--model MODEL_ID` to expose only

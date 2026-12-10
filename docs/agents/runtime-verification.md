@@ -389,6 +389,8 @@ during generation. It is deliberately separate from `mise test`.
 With a local instruction-following model, run the same script with
 `--resident-cache` to check cache hits on follow-ups and invalidation after a
 transcript edit.
+Run it with `--shared-api` to check Chat and Local API inference through one
+resident worker and verify the API stops serving the model when the worker exits.
 
 When debugging, verify a PID's executable path belongs to the staged bundle
 before attaching or terminating it. Do not use `killall`/`pkill` by app name.

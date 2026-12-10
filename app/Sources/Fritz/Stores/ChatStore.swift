@@ -330,7 +330,15 @@ private struct CompactionReceipt: Decodable {
     var localMemoryWarning: LocalMemoryWarning?
 
     func startLocalModel(allowMemoryOvercommit: Bool = false) {
-        guard let model = selectedModel, model.provider == .fritz, let connectionID = model.connectionID,
+        guard let model = selectedModel, model.provider == .fritz, model.connectionID != nil,
+              agent.isRunning, !isResponding else { return }
+        localChat.confirmStart(model.modelID, name: model.displayName) { [weak self] in
+            self?.startLocalModel(model, allowMemoryOvercommit: allowMemoryOvercommit)
+        }
+    }
+
+    private func startLocalModel(_ model: ChatModelOption, allowMemoryOvercommit: Bool) {
+        guard selectedModel?.id == model.id, let connectionID = model.connectionID,
               agent.isRunning, !isResponding else { return }
         error = nil
         localMemoryWarning = nil
@@ -388,12 +396,24 @@ private struct CompactionReceipt: Decodable {
     func send(resolveMentions: ((ChatMentionDraft) -> BrowserToolScope)? = nil, recallPastChats: Bool = false,
               calendar: CalendarAccess? = nil, integrations: DesktopIntegrations? = nil,
               allowMemoryOvercommit: Bool = false) {
-        let calendarScope = calendar?.scope()
-        guard canSend, let model = selectedModel, let connectionID = model.connectionID else { return }
-        if hasUnsupportedPhotos {
-            displayedError = .unsupportedPhotos
-            return
+        guard canSend, let model = selectedModel, validateAttachments() else { return }
+        if model.provider == .fritz {
+            localChat.confirmStart(model.modelID, name: model.displayName) { [weak self] in
+                guard self?.selectedModel?.id == model.id else { return }
+                self?.sendTurn(resolveMentions: resolveMentions, recallPastChats: recallPastChats,
+                               calendar: calendar, integrations: integrations, allowMemoryOvercommit: allowMemoryOvercommit)
+            }
+        } else {
+            sendTurn(resolveMentions: resolveMentions, recallPastChats: recallPastChats,
+                     calendar: calendar, integrations: integrations, allowMemoryOvercommit: allowMemoryOvercommit)
         }
+    }
+
+    private func sendTurn(resolveMentions: ((ChatMentionDraft) -> BrowserToolScope)?, recallPastChats: Bool,
+                          calendar: CalendarAccess?, integrations: DesktopIntegrations?, allowMemoryOvercommit: Bool) {
+        let calendarScope = calendar?.scope()
+        guard canSend, let model = selectedModel, let connectionID = model.connectionID,
+              validateAttachments() else { return }
         error = nil
         localMemoryWarning = nil
         responseTokens = nil
@@ -622,6 +642,14 @@ private struct CompactionReceipt: Decodable {
             schedulePreferences()
             onIdle?()
         }
+    }
+
+    private func validateAttachments() -> Bool {
+        if hasUnsupportedPhotos {
+            displayedError = .unsupportedPhotos
+            return false
+        }
+        return true
     }
 
     private func searchPastChats(_ event: AgentEvent, allowed: Bool) async -> [String: Any] {

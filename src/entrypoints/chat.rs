@@ -4,6 +4,7 @@ use fritz::local::inference::Engine;
 use fritz::{harness, harness_client, local};
 use serde_json::{Value, json};
 use std::io::Write;
+use std::path::PathBuf;
 use std::sync::Arc;
 use tokio::io::{AsyncReadExt, BufReader};
 
@@ -22,7 +23,10 @@ enum Command {
     /// closing it cancels the run. For interactive use, prefer fritz chat --project.
     Chat,
     /// Keep one local model loaded and accept sequential, independent turns over stdin.
-    LocalSession,
+    LocalSession {
+        #[arg(long)]
+        api_socket: Option<PathBuf>,
+    },
 }
 fn emit(event: serde_json::Value) {
     let mut out = std::io::stdout().lock();
@@ -40,9 +44,9 @@ async fn run() -> Result<()> {
         .context("Missing harness request.")?;
     let mut interrupt = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
     let mut sigint = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::interrupt())?;
-    if matches!(cli.command, Command::LocalSession) {
+    if let Command::LocalSession { api_socket } = cli.command {
         tokio::select! {
-            result = run_local_session(&line, &mut input) => return result,
+            result = run_local_session(&line, &mut input, api_socket) => return result,
             _ = interrupt.recv() => return Ok(()),
             _ = sigint.recv() => return Ok(()),
         }
@@ -66,6 +70,7 @@ async fn run() -> Result<()> {
 async fn run_local_session(
     line: &str,
     input: &mut BufReader<harness_client::PrivateStdin>,
+    api_socket: Option<PathBuf>,
 ) -> Result<()> {
     let start: harness_client::LocalStart = serde_json::from_str(line)?;
     let mut byte = [0];
@@ -76,10 +81,22 @@ async fn run_local_session(
         _ = input.read(&mut byte) => return Ok(()),
     };
     let engine = Arc::new(engine);
+    let listener = api_socket.map(tokio::net::UnixListener::bind).transpose()?;
     emit(
         json!({"type":"activity","message":format!("Local context · {tokens} tokens"),
         "contextTokens":tokens}),
     );
+    tokio::select! {
+        result = local_turns(input, start, engine.clone()) => result,
+        result = local::ollama::serve_worker_inference(listener, engine) => result,
+    }
+}
+
+async fn local_turns(
+    input: &mut BufReader<harness_client::PrivateStdin>,
+    start: harness_client::LocalStart,
+    engine: Arc<Engine>,
+) -> Result<()> {
     while let Some(line) = harness_client::read_line(input, 3_000_000).await? {
         if line == "\n" {
             // A turn can finish before its cancellation line arrives.

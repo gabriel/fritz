@@ -15,6 +15,7 @@ public struct AgentFailure: LocalizedError {
 public struct AgentEvent: Decodable, Sendable {
     public let processId: Int32?
     public let contextTokens: Int?
+    public let localApiSocket: String?
     public let usedContextTokens: UInt64?
     public let estimated: Bool?
     public let progress: Double?

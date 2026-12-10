@@ -7,6 +7,8 @@ import queue
 import subprocess
 import tempfile
 import threading
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
 import uuid
 
 
@@ -14,8 +16,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-dir", type=Path, required=True)
     parser.add_argument("--executable", type=Path, default=Path("dist/Fritz.app/Contents/Resources/fritz"))
-    parser.add_argument("--resident-cache", action="store_true",
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--resident-cache", action="store_true",
                         help="Check follow-up prefix reuse with an instruction-following model.")
+    modes.add_argument("--shared-api", action="store_true",
+                       help="Check that a resident chat worker also serves the managed Local API.")
     args = parser.parse_args()
     env = dict(os.environ, FRITZ_DATA_DIR=str(args.data_dir.resolve()))
     registry = json.loads(subprocess.check_output([str(args.executable.resolve()), "providers"], env=env, text=True))
@@ -103,7 +108,55 @@ def main():
             assert agent.wait(timeout=30) == 0
             print("PASS: resident prefix reuse on follow-up and invalidation after an edit")
 
+        def check_shared_api():
+            session = send("chat.startLocal", dict(params, shareLocalApi=True))
+            while True:
+                event = events.get(timeout=120)
+                assert event["id"] == session and event["type"] not in ("error", "result", "cancelled"), event
+                if event.get("contextTokens"):
+                    socket = Path(event["localApiSocket"])
+                    break
+            assert socket.is_socket() and socket.parent.stat().st_mode & 0o777 == 0o700
+            with subprocess.Popen([str(args.executable.resolve()), "local-models", "serve", "--port", "0", "--managed"],
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=errors, text=True, env=env) as api:
+                try:
+                    ready = json.loads(api.stdout.readline())
+                    assert ready["type"] == "service", ready
+                    api.stdin.write(json.dumps({"action": "attach", "modelId": params["model"], "socket": str(socket)}) + "\n")
+                    api.stdin.flush()
+                    status = json.loads(api.stdout.readline())
+                    assert status["status"] == "running", status
+                    request = Request(ready["address"] + "/api/generate",
+                                      json.dumps({"model": params["model"], "prompt": "Say hello.", "stream": False,
+                                                  "options": {"num_predict": 32}}).encode(),
+                                      {"Content-Type": "application/json"})
+                    with urlopen(request, timeout=90) as response:
+                        result = json.load(response)
+                    assert result["done"] and result["eval_count"] > 0 and result["response"], result
+                    request_id = chat("Say hello in one sentence.", session)
+                    first_delta(request_id)
+                    finish(request_id)
+                    agent.stdin.close()
+                    assert agent.wait(timeout=30) == 0
+                    assert not socket.exists(), socket
+                    try:
+                        urlopen(request, timeout=10).close()
+                    except HTTPError as error:
+                        assert error.code == 503, error
+                    else:
+                        raise AssertionError("The API continued serving a stopped worker")
+                    api.stdin.close()
+                    assert api.wait(timeout=30) == 0
+                finally:
+                    if api.poll() is None:
+                        api.terminate()
+                        api.wait(timeout=10)
+            print("PASS: Chat and the Local API used the same worker, and the API stopped serving it when Chat ended")
+
         try:
+            if args.shared_api:
+                check_shared_api()
+                return
             if args.resident_cache:
                 check_resident_cache()
                 return

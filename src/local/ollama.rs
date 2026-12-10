@@ -1,6 +1,6 @@
 //! Loopback-only Ollama text API, with private-pipe app supervision.
 use anyhow::{Context, Result, bail};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
@@ -14,7 +14,7 @@ use std::{
 use subtle::ConstantTimeEq;
 use tokio::{
     io::{AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader},
-    net::{TcpListener, TcpStream},
+    net::{TcpListener, TcpStream, UnixListener, UnixStream},
     sync::Mutex,
 };
 
@@ -50,6 +50,7 @@ struct Message {
     content: String,
 }
 
+#[derive(Deserialize, Serialize)]
 struct InferenceRequest {
     model: String,
     messages: Vec<(String, String)>,
@@ -182,9 +183,19 @@ fn bounded_option(
     deny_unknown_fields
 )]
 enum Control {
-    Start { model_id: String },
-    Stop { model_id: String },
-    EnableRemote { token: String },
+    Start {
+        model_id: String,
+    },
+    Attach {
+        model_id: String,
+        socket: std::path::PathBuf,
+    },
+    Stop {
+        model_id: String,
+    },
+    EnableRemote {
+        token: String,
+    },
     DisableRemote,
 }
 
@@ -230,6 +241,7 @@ struct ActiveRequest {
 #[derive(Default)]
 struct Managed {
     active: Mutex<Option<ActiveRequest>>,
+    attached: Mutex<Option<(String, std::path::PathBuf)>>,
 }
 
 fn emit(value: Value) {
@@ -250,17 +262,44 @@ impl Managed {
         let model_id = request.model.clone();
         // Register under the same lock Stop uses, so it cannot miss a new request.
         let mut active = self.active.lock().await;
-        let mut work = AbortOnDrop(tokio::spawn(async move {
-            let _permit = permit;
-            if !super::model_is_started(&request.model).await {
-                return error(
-                    &mut stream,
-                    503,
-                    "Start this model in Fritz before sending requests.",
-                )
-                .await;
+        let mut work = AbortOnDrop(tokio::spawn({
+            let owner = self.clone();
+            async move {
+                let _permit = permit;
+                let attached = owner
+                    .attached
+                    .lock()
+                    .await
+                    .as_ref()
+                    .filter(|(model_id, _)| *model_id == request.model)
+                    .map(|(_, path)| path.clone());
+                let source = if let Some(path) = attached {
+                    match UnixStream::connect(path).await {
+                        Ok(worker) => InferenceSource::Worker(worker),
+                        Err(_) => {
+                            return error(
+                                &mut stream,
+                                503,
+                                "The Fritz model is no longer running.",
+                            )
+                            .await;
+                        }
+                    }
+                } else if super::model_is_started(&request.model).await {
+                    InferenceSource::Local {
+                        store,
+                        managed: true,
+                    }
+                } else {
+                    return error(
+                        &mut stream,
+                        503,
+                        "Start this model in Fritz before sending requests.",
+                    )
+                    .await;
+                };
+                infer(&mut stream, request, source, remote).await
             }
-            infer(&mut stream, request, true, store, remote).await
         }));
         *active = Some(ActiveRequest {
             model_id,
@@ -345,6 +384,18 @@ impl Managed {
             let control: Control = serde_json::from_str(&line)
                 .map_err(|_| anyhow::anyhow!("Invalid model service command"))?;
             match control {
+                Control::Attach { model_id, socket } => {
+                    let _operation = model_operation.lock().await;
+                    if UnixStream::connect(&socket).await.is_ok() {
+                        *self.attached.lock().await = Some((model_id.clone(), socket));
+                        emit(json!({"type":"model", "modelId":model_id, "status":"running"}));
+                    } else {
+                        emit(
+                            json!({"type":"model", "modelId":model_id, "status":"failed",
+                            "error":"The Fritz model stopped before the Local API could attach."}),
+                        );
+                    }
+                }
                 Control::Start { model_id: id } => {
                     let operation = model_operation.clone().lock_owned().await;
                     emit(json!({"type":"model", "modelId":id, "status":"starting"}));
@@ -378,6 +429,14 @@ impl Managed {
                         {
                             request.abort.abort();
                         }
+                        let mut attached = owner.attached.lock().await;
+                        if attached
+                            .as_ref()
+                            .is_some_and(|(model_id, _)| model_id == &id)
+                        {
+                            *attached = None;
+                        }
+                        drop(attached);
                         super::stop_model(&id).await;
                         emit(json!({"type":"model", "modelId":id, "status":"stopped"}));
                     });
@@ -721,7 +780,16 @@ async fn handle(
                 }
             } else {
                 super::stop_other_models(&request.model).await;
-                infer(&mut stream, request, false, storage.models()?, false).await?;
+                infer(
+                    &mut stream,
+                    request,
+                    InferenceSource::Local {
+                        store: storage.models()?,
+                        managed: false,
+                    },
+                    false,
+                )
+                .await?;
             }
         }
         ("GET" | "POST", _) => error(&mut stream, 404, "Unknown endpoint").await?,
@@ -744,32 +812,141 @@ async fn write_event(
     Ok(())
 }
 
+enum InferenceSource {
+    Local {
+        store: super::models::ModelStore,
+        managed: bool,
+    },
+    Worker(UnixStream),
+}
+
+#[derive(Serialize, Deserialize)]
+enum WorkerEvent {
+    Text(String),
+    Usage((u64, u64, bool)),
+    Error(String),
+}
+
+async fn read_worker_inference(
+    mut worker: UnixStream,
+    request: InferenceRequest,
+    output: tokio::sync::mpsc::UnboundedSender<String>,
+) -> Result<(u64, u64, bool)> {
+    let mut line = serde_json::to_vec(&request)?;
+    line.push(b'\n');
+    worker.write_all(&line).await?;
+    let mut worker = BufReader::new(worker);
+    while let Some(line) = crate::harness_client::read_line(&mut worker, MAX_OUTPUT).await? {
+        match serde_json::from_str(&line)? {
+            WorkerEvent::Text(text) => output.send(text)?,
+            WorkerEvent::Usage(usage) => return Ok(usage),
+            WorkerEvent::Error(error) => bail!(error),
+        }
+    }
+    bail!("The Fritz model stopped before it finished generating.")
+}
+
+async fn write_worker_event(
+    stream: &mut (impl AsyncWrite + Unpin),
+    event: WorkerEvent,
+) -> Result<()> {
+    let mut line = serde_json::to_vec(&event)?;
+    line.push(b'\n');
+    stream.write_all(&line).await?;
+    Ok(())
+}
+
+async fn run_worker_inference(stream: UnixStream, engine: &super::inference::Engine) -> Result<()> {
+    let (read, mut write) = stream.into_split();
+    let mut read = BufReader::new(read);
+    let line = crate::harness_client::read_line(&mut read, MAX_REQUEST * 6 + 8192)
+        .await?
+        .context("Missing Local API request.")?;
+    let request: InferenceRequest = serde_json::from_str(&line)?;
+    anyhow::ensure!(
+        request.model == engine.model_id(),
+        "The selected local model changed."
+    );
+    let (output, mut chunks) = tokio::sync::mpsc::unbounded_channel();
+    let mut disconnected = [0];
+    let work = super::generate_with_context_limit(
+        engine,
+        request.messages,
+        request.json_format,
+        request.output_limit,
+        output,
+        Some(request.context_size),
+    );
+    let writer = &mut write;
+    let result = tokio::select! {
+        result = async {
+            let (usage, ()) = tokio::try_join!(work, async move {
+                while let Some(text) = chunks.recv().await {
+                    write_worker_event(writer, WorkerEvent::Text(text)).await?;
+                }
+                Ok::<_, anyhow::Error>(())
+            })?;
+            Ok::<_, anyhow::Error>(usage)
+        } => result,
+        _ = read.read(&mut disconnected) => return Ok(()),
+    };
+    write_worker_event(
+        &mut write,
+        match result {
+            Ok(usage) => WorkerEvent::Usage(usage),
+            Err(error) => WorkerEvent::Error(error.to_string()),
+        },
+    )
+    .await
+}
+
+/// The app's supervised chat worker can also run text-only Local API inference.
+#[doc(hidden)]
+pub async fn serve_worker_inference(
+    listener: Option<UnixListener>,
+    engine: Arc<super::inference::Engine>,
+) -> Result<()> {
+    let Some(listener) = listener else {
+        return std::future::pending().await;
+    };
+    loop {
+        let (stream, _) = listener.accept().await?;
+        let _ = run_worker_inference(stream, &engine).await;
+    }
+}
+
 async fn infer(
     stream: &mut (impl AsyncWrite + Unpin),
     request: InferenceRequest,
-    managed: bool,
-    store: super::models::ModelStore,
+    source: InferenceSource,
     remote: bool,
 ) -> Result<()> {
     let started = Instant::now();
     let (sender, mut receiver) = tokio::sync::mpsc::unbounded_channel();
-    let model = request.model.clone();
-    let messages = request.messages.clone();
-    let json_format = request.json_format;
-    let context_size = request.context_size;
-    let output_limit = request.output_limit;
+    let invocation = InferenceRequest {
+        messages: request.messages.clone(),
+        model: request.model.clone(),
+        ..request
+    };
     let mut work = AbortOnDrop(tokio::spawn(async move {
-        super::generate_for_api(
-            &store,
-            &model,
-            messages,
-            json_format,
-            context_size,
-            output_limit,
-            sender,
-            managed,
-        )
-        .await
+        match source {
+            InferenceSource::Worker(worker) => {
+                read_worker_inference(worker, invocation, sender).await
+            }
+            InferenceSource::Local { store, managed } => {
+                super::generate_for_api(
+                    &store,
+                    &invocation.model,
+                    invocation.messages,
+                    invocation.json_format,
+                    invocation.context_size,
+                    invocation.output_limit,
+                    sender,
+                    managed,
+                )
+                .await
+            }
+        }
     }));
     let mut content = String::new();
     if request.stream {

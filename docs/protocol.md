@@ -189,16 +189,21 @@ address and PID appear in Settings → Service and the model editor. Chat and
 agent requests keep their existing private pipes and do not use this listener.
 
 The app passes `--managed` and supervises the listener over private stdin/stdout
-pipes. Stdin accepts NDJSON `{ "action": "start" | "stop", "modelId": ID }`.
-`start` loads and retains weights; `stop` cancels its active API request and
-unloads that model, leaving the API running. Stdout emits
+pipes. The local chat worker provides a Unix socket in a user-only temporary
+directory for text-only inference. With `shareLocalApi`, the `chat.startLocal`
+readiness event includes `localApiSocket`. The app sends
+`{ "action": "attach", "modelId": ID, "socket": PATH }` to publish that worker
+through the listener. `stop` revokes the attachment and cancels its active API
+request. The app controls the worker's lifetime through its agent pipe. Managed
+CLI clients can still use `start` for a model owned by the listener process.
+Stdout emits
 `{ "type": "service", "address": URL }` and
 `{ "type": "model", "modelId": ID, "status": "starting" | "running" | "stopped" | "failed", "error"?: MESSAGE }`.
 Inference requests for unloaded models receive HTTP 503. The
 service reports Running only after the native loader succeeds. Failed loads
-return a model error and leave the API available. The Mac app waits for the
-previous model to unload before starting another in chat or in its managed
-listener. Inference requests to the listener remain serialized.
+return a model error and leave the API available. The Mac app asks before
+replacing its shared worker and waits for teardown before loading the next
+model. Inference requests to the listener remain serialized.
 
 The managed service can also open a separate remote model listener on
 `127.0.0.1:11436`. The Mac app sends `enableRemote` with a fresh 32-byte

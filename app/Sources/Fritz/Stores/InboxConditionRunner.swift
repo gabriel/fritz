@@ -73,8 +73,8 @@ final class InboxConditionRunner {
             let turn = UUID()
             var run: LocalChatRuntime.Run?
             if model.provider == .fritz {
-                if state.localChat.current.map({ $0.status.id != model.modelID }) == true ||
-                    state.localModels.sessions.values.contains(where: { [.starting, .running, .stopping].contains($0.status) }) {
+                if let current = state.localChat.current,
+                   current.status.id != model.modelID || current.status.phase == .stopping {
                     throw AgentFailure(message: "Another local model is in use. Resume the check when it is available.")
                 }
                 run = state.localChat.start(model, connectionID: connection, harness: state.settings.harness,

@@ -11,13 +11,36 @@ typealias LocalModelRuntimeStore = ModelsLocalRuntime
     private(set) var automaticContextFits: [Bool: [String: UInt32]] = [:]
     private let agent: AgentClient
     private let slot: LocalModelSlot
+    private let shareLocalAPI: Bool
+    @ObservationIgnored var sharedChatStopped: ((String) -> Void)?
+    @ObservationIgnored var confirmSwitch: ((_ current: String, _ next: String, _ reply: @escaping (Bool) -> Void) -> Void)?
+    @ObservationIgnored private var isConfirmingSwitch = false
 
-    init(agent: AgentClient, slot: LocalModelSlot = LocalModelSlot()) {
+    init(agent: AgentClient, slot: LocalModelSlot = LocalModelSlot(), shareLocalAPI: Bool = false) {
         self.agent = agent
         self.slot = slot
+        self.shareLocalAPI = shareLocalAPI
     }
 
-    func start(_ model: ChatModelOption, connectionID: UUID, harness: HarnessSettings, quantized: Bool,
+    func confirmStart(_ modelID: String, name: String, start: @escaping () -> Void) {
+        guard let current, current.status.id != modelID, current.status.phase != .stopping,
+              let confirmSwitch else {
+            start()
+            return
+        }
+        guard !isConfirmingSwitch else { return }
+        isConfirmingSwitch = true
+        let activeID = current.id
+        confirmSwitch(current.status.name, name) { [weak self] allowed in
+            guard let self else { return }
+            self.isConfirmingSwitch = false
+            guard allowed else { return }
+            if self.current?.id == activeID { start() }
+            else { self.confirmStart(modelID, name: name, start: start) }
+        }
+    }
+
+    func start(_ model: ChatModelOption, connectionID: UUID?, harness: HarnessSettings, quantized: Bool,
                allowMemoryOvercommit: Bool = false) -> Run {
         if let current, current.status.id == model.modelID, current.status.phase != .stopping {
             return current
@@ -31,6 +54,7 @@ typealias LocalModelRuntimeStore = ModelsLocalRuntime
                 slot.release(run.id)
                 if current === run { current = nil }
                 run.finish()
+                sharedChatStopped?(model.modelID)
             }
             do {
                 try await slot.acquire(run.id) { [weak run = run] in
@@ -38,20 +62,23 @@ typealias LocalModelRuntimeStore = ModelsLocalRuntime
                     return run?.task
                 }
                 run.hasStarted = true
-                for try await data in agent.stream(method: "chat.startLocal", params: [
-                    "connectionId": connectionID.uuidString, "model": model.modelID,
-                    "context": harness.requestParameters, "quantizeKVCache": quantized,
+                var params: [String: Any] = [
+                    "model": model.modelID, "context": harness.requestParameters,
+                    "quantizeKVCache": quantized, "shareLocalApi": shareLocalAPI,
                     "allowMemoryOvercommit": allowMemoryOvercommit,
-                ], id: run.id.uuidString) {
+                ]
+                if let connectionID { params["connectionId"] = connectionID.uuidString }
+                for try await data in agent.stream(method: "chat.startLocal", params: params, id: run.id.uuidString) {
                     guard run.status.phase != .stopping else { continue }
                     let event = try JSONDecoder().decode(AgentEvent.self, from: data)
                     if event.type == "model_loading" {
                         run.status.loadProgress = event.progress
+                        if let progress = event.progress { run.reportAPIProgress?(progress) }
                     } else if event.type == "activity", let tokens = event.contextTokens.flatMap(UInt32.init(exactly:)) {
                         if harness.contextTokens == 0, tokens > 0 {
                             automaticContextFits[quantized, default: [:]][model.modelID] = tokens
                         }
-                        run.loaded(tokens: tokens)
+                        run.loaded(tokens: tokens, apiSocket: event.localApiSocket)
                     }
                 }
             } catch {
@@ -72,6 +99,8 @@ typealias LocalModelRuntimeStore = ModelsLocalRuntime
         @ObservationIgnored fileprivate var task: Task<Void, Never>?
         @ObservationIgnored fileprivate var hasStarted = false
         @ObservationIgnored private var failure: (any Error)?
+        @ObservationIgnored private var apiSocket: String?
+        @ObservationIgnored fileprivate var reportAPIProgress: ((Double) -> Void)?
         @ObservationIgnored private var waiters: [UUID: CheckedContinuation<Void, any Error>] = [:]
         @ObservationIgnored private var turns: Set<UUID> = []
         private let agent: AgentClient
@@ -82,6 +111,21 @@ typealias LocalModelRuntimeStore = ModelsLocalRuntime
         }
 
         var isLoaded: Bool { status.phase == .loaded || status.phase == .running }
+
+        func localAPIEndpoint(reportProgress: @escaping (Double) -> Void) async throws -> String {
+            if let loadProgress = status.loadProgress { reportProgress(loadProgress) }
+            reportAPIProgress = reportProgress
+            defer { reportAPIProgress = nil }
+            let waiter = UUID()
+            try await withTaskCancellationHandler {
+                try Task.checkCancellation()
+                try await waitUntilLoaded(waiter)
+            } onCancel: {
+                Task { @MainActor in self.cancelWait(waiter) }
+            }
+            guard let apiSocket else { throw AgentFailure(message: "The local worker did not open its Local API connection.") }
+            return apiSocket
+        }
 
         func waitUntilLoaded(_ turn: UUID) async throws {
             if status.phase == .starting, failure == nil {
@@ -111,8 +155,9 @@ typealias LocalModelRuntimeStore = ModelsLocalRuntime
             if turns.isEmpty, status.phase == .running { status.phase = .loaded }
         }
 
-        fileprivate func loaded(tokens: UInt32) {
+        fileprivate func loaded(tokens: UInt32, apiSocket: String?) {
             contextTokens = tokens
+            self.apiSocket = apiSocket
             status.phase = .loaded
             for waiter in waiters.values { waiter.resume() }
             waiters.removeAll()

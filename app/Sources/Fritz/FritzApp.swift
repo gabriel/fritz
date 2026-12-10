@@ -1,3 +1,4 @@
+import AppKit
 import Combine
 import FritzUI
 import FritzUpdates
@@ -32,7 +33,7 @@ import UserNotifications
         let agent = AgentClient()
         self.agent = agent
         let modelSlot = LocalModelSlot()
-        localChat = LocalChatRuntime(agent: agent, slot: modelSlot)
+        localChat = LocalChatRuntime(agent: agent, slot: modelSlot, shareLocalAPI: true)
         workspace = WorkspaceStore(agent: agent, localChat: localChat)
         providers = ProviderStore(agent: agent, database: workspace.database, modelCatalog: workspace.modelCatalog)
         settings = workspace.appSettings
@@ -41,7 +42,37 @@ import UserNotifications
         calendar = CalendarAccess(database: workspace.database)
         linear = LinearStore(agent: agent, database: workspace.database)
         integrations = DesktopIntegrations(database: workspace.database, agent: agent, linear: linear)
-        localModels = LocalModelRuntimeStore(agent: agent, modelSlot: modelSlot)
+        let runtime = localChat
+        let settings = settings
+        let providers = providers
+        runtime.confirmSwitch = Self.confirmModelSwitch
+        localModels = LocalModelRuntimeStore(agent: agent, modelSlot: modelSlot, sharedChat: .init(
+            confirm: { id, start in
+                let name = providers.nativeModelCatalog.first { $0.id == id }?.name ?? id
+                runtime.confirmStart(id, name: name, start: start)
+            },
+            start: { id in
+                let name = providers.nativeModelCatalog.first { $0.id == id }?.name ?? id
+                let model = ChatModelOption(id: id, displayName: name, provider: .fritz, modelID: id)
+                let run = runtime.start(model, connectionID: nil, harness: settings.harness,
+                                        quantized: settings.quantizedKVCacheModelIDs.contains(id))
+                return run.localAPIEndpoint
+            },
+            stop: runtime.stop
+        ))
+        runtime.sharedChatStopped = { [weak localModels] id in localModels?.sharedChatStopped(id) }
+    }
+
+    private static func confirmModelSwitch(from current: String, to next: String, reply: @escaping (Bool) -> Void) {
+        guard let window = NSApp.keyWindow else { reply(false); return }
+        let alert = NSAlert()
+        alert.messageText = "Switch Running Model?"
+        alert.informativeText = "Switching will stop \(current), including any active requests, and start \(next)."
+        alert.addButton(withTitle: "Switch Model")
+        alert.addButton(withTitle: "Cancel").keyEquivalent = "\u{1b}"
+        alert.beginSheetModal(for: window) { response in
+            Task { @MainActor in reply(response == .alertFirstButtonReturn) }
+        }
     }
     var inboxModels: [ChatModelOption] {
         providers.models.filter { model in
@@ -619,11 +650,13 @@ private struct FritzWorkspaceView: View {
     }
 
     private var localModelInstances: [LocalModelStatus] {
+        let chatModel = state.localChat.current?.status
         let resident = state.localModels.sessions.compactMap { id, session in
-            LocalModelStatus(id: id, session: session,
-                             name: state.providers.nativeModelCatalog.first { $0.id == id }?.name)
+            guard id != chatModel?.id else { return nil as LocalModelStatus? }
+            return LocalModelStatus(id: id, session: session,
+                                    name: state.providers.nativeModelCatalog.first { $0.id == id }?.name)
         }
-        if let chatModel = state.localChat.current?.status { return resident + [chatModel] }
+        if let chatModel { return resident + [chatModel] }
         return resident
     }
 

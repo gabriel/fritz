@@ -8,6 +8,7 @@ use std::{
     collections::HashMap,
     ffi::CString,
     fmt, io,
+    os::unix::fs::PermissionsExt,
     os::unix::process::ExitStatusExt,
     process::{ExitStatus, Stdio},
     sync::{Arc, Mutex},
@@ -22,8 +23,10 @@ use tokio::{
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LocalStart {
-    pub connection_id: String,
+    pub connection_id: Option<String>,
     pub model: String,
+    #[serde(default)]
+    pub share_local_api: bool,
     #[serde(default)]
     pub context: harness::ContextSettings,
     #[serde(default, rename = "quantizeKVCache")]
@@ -227,17 +230,37 @@ impl LocalSessions {
         mut stop: tokio::sync::oneshot::Receiver<()>,
         emit: impl Fn(Value),
     ) -> Result<bool> {
-        let connection = config::find(Some(&start.connection_id))?;
-        ensure!(
-            connection.provider == config::ProviderKind::Fritz,
-            "Choose a Fritz local model."
-        );
+        if let Some(id) = &start.connection_id {
+            let connection = config::find(Some(id))?;
+            ensure!(
+                connection.provider == config::ProviderKind::Fritz,
+                "Choose a Fritz local model."
+            );
+        } else {
+            ensure!(start.share_local_api, "Choose a Fritz local model.");
+        }
         Pressure::read()
             .and_then(|pressure| pressure.ensure_start())
             .inspect_err(|error| log_failure(error, None))?;
         let executable = harness_executable().inspect_err(|error| log_failure(error, None))?;
-        let mut child = tokio::process::Command::new(executable)
-            .arg("local-session")
+        // The private directory stays owned by the supervisor, including if the worker crashes.
+        let socket_directory = start
+            .share_local_api
+            .then(|| {
+                tempfile::Builder::new()
+                    .permissions(std::fs::Permissions::from_mode(0o700))
+                    .tempdir()
+            })
+            .transpose()?;
+        let api_socket = socket_directory
+            .as_ref()
+            .map(|directory| directory.path().join("inference"));
+        let mut command = tokio::process::Command::new(executable);
+        command.arg("local-session");
+        if let Some(socket) = &api_socket {
+            command.arg("--api-socket").arg(socket);
+        }
+        let mut child = command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -269,7 +292,7 @@ impl LocalSessions {
             let mut bytes = serde_json::to_vec(&start)?;
             bytes.push(b'\n');
             write_worker(&mut stdin, &bytes).await?;
-            let ready = loop {
+            let mut ready = loop {
                 let line =
                     read_line(&mut stdout, 1_000_000)
                         .await?
@@ -296,6 +319,9 @@ impl LocalSessions {
                     _ => bail!("Unexpected local chat startup event."),
                 }
             };
+            if let Some(socket) = &api_socket {
+                ready["localApiSocket"] = serde_json::json!(socket);
+            }
             let (sender, mut turns) = mpsc::channel(1);
             self.sessions.lock().unwrap().insert(
                 id.to_owned(),
