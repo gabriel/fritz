@@ -295,9 +295,9 @@ path. Inbox tab conditions do not advertise research tools.
 
 A tab descriptor can also advertise `nativeObservation: true`. For these tabs,
 `read_page(tab)` reads the referenced WebKit or Chromium tab’s main-document accessibility tree and checks
-the origin and document identity around capture. The host returns a versioned
-`page-observation` snapshot. The Rust harness returns the URL, semantic Markdown
-in `text`, labeled controls with accessibility-sourced state, and a `truncated`
+the origin and document identity around capture. The host returns a page-observation 0.2.0 tree with a fresh `snapshot_id` and ordered `nodes`.
+The Rust harness returns the URL, the rendered tree in `text` (including
+observed control labels and states), and a `truncated`
 flag for incomplete captures. Unreported state is unknown. Subframes and field
 values are outside the capture. This tool supplies observations without running
 page scripts. WebKit reads require macOS Accessibility permission for Fritz.

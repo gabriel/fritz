@@ -2304,8 +2304,8 @@ dependencies = [
 
 [[package]]
 name = "page-observation"
-version = "0.1.0"
-source = "git+https://github.com/gabriel/page-observation?rev=26e827044f3790b35df44e5ad031bde051b6a2d6#26e827044f3790b35df44e5ad031bde051b6a2d6"
+version = "0.2.0"
+source = "git+https://github.com/gabriel/page-observation?tag=v0.2.0#a538e0c0b98f695bbe691d63072957355654053a"
 dependencies = [
  "serde",
  "serde_json",

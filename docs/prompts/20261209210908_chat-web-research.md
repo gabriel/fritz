@@ -17,3 +17,11 @@ Make the web search engine configurable.. use DuckDuckGo by default.
 ## Delegated prompt for the follow-up
 
 Monitor the updated PR head through completion, fix any failures caused by the change, and report the final checks.
+
+## Follow-up request
+
+Update page_observation library to 0.2.0 and fix and test and fix the app... create evals for these website interactions and make sure they pass. These evals should be special tests.
+
+## Delegated prompt for the library update
+
+Monitor the updated PR head through completion, fix any failures caused by the change, and report the final checks.

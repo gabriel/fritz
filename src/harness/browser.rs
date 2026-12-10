@@ -81,8 +81,8 @@ pub(super) fn register(
                         if name == "read_page" && reply.get("error").is_none() {
                             let page: page_observation::PageObservation = serde_json::from_value(reply)
                                 .context("Invalid native page observation")?;
-                            return Ok(json!({"url":page.url, "text":page_observation::semantic_markdown(&page),
-                                "controls":page.controls,"truncated":page.truncated}));
+                            let text = page.render_tree().map_err(anyhow::Error::msg)?;
+                            return Ok(json!({"url":page.url, "text":text, "truncated":page.truncated}));
                         }
                         Ok::<_, anyhow::Error>(reply)
                     }.await.unwrap_or_else(|error| json!({"error":error.to_string()}));
