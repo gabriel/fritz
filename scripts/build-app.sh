@@ -230,6 +230,13 @@ fi
 if [[ "$browser_engine" == chromium ]]; then
   stage_chromium "$app_bundle" "$app_name" "$bundle_id" "${sign_options[@]}"
 fi
+# Xcode's debug launcher loads a sibling dylib. Library validation requires
+# these embedded libraries to carry the same team signature as the executable.
+if [[ "$configuration" == debug && "$signing_identity" != - ]]; then
+  for library in "$app_bundle"/Contents/MacOS/*.dylib; do
+    if [[ -f "$library" ]]; then codesign --force "${sign_options[@]}" "$library"; fi
+  done
+fi
 sparkle="$app_bundle/Contents/Frameworks/Sparkle.framework"
 test -d "$sparkle" || { echo "error: Sparkle.framework was not embedded" >&2; exit 1; }
 codesign --force --deep "${sign_options[@]}" "$sparkle"
