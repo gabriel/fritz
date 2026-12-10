@@ -64,6 +64,10 @@ def main():
     }
     for path in paths.values():
         path.mkdir(parents=True, exist_ok=True)
+    if not setup and (ROOT / ".git").is_file() and CHECKOUT.is_relative_to(
+        (Path.home() / "Builds/Machine").resolve()
+    ):
+        (CHECKOUT / ".active").touch()
     environment = dict(os.environ, **{key: str(path) for key, path in paths.items()})
     environment.update(FRITZ_BUILD_ROOT=str(BUILD_ROOT), FRITZ_CACHE_ROOT=str(CACHE_ROOT),
                        FRITZ_BUILD_CACHE_ACTIVE=str(ROOT),
