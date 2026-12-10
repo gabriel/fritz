@@ -17,3 +17,12 @@
 ## Delegated prompt
 
 > Monitor the Fritz and REL pull requests for worktree .active markers after I send the PR numbers. Watch checks to completion for the current heads. Diagnose failures and fix regressions caused by this change on the relevant branch, then push and monitor the new head. Report unrelated failures with evidence and report final check status for each PR. Follow the .active convention for any worktree builds and append any further delegated prompts to the change log.
+
+## Follow-up
+
+> [https://github.com/gabriel/fritz/pulls](https://github.com/gabriel/fritz/pulls)
+> Fix and merge these PRs
+
+## Delegated prompt
+
+> Own PR #290 end to end including fixing, updating to main, verifying, pushing, monitoring CI and merging when green. Use an isolated worktree, log this delegated prompt and user request. Report outcome. Coordinate if needed.
