@@ -91,59 +91,7 @@ struct LinearBrowserView: View {
                     LinearDetailView(store: store, route: initial)
                 } else {
                     VStack(spacing: 0) {
-                        HStack {
-                            LinearSegments(title: "Browse", selection: $category, options: LinearCollection.allCases)
-                            Spacer()
-                            if category == .issues, store.canWrite {
-                                Button("New Issue", systemImage: "plus") { showsNewIssue = true }
-                                    .buttonStyle(FritzButtonStyle(.floatingPrimary))
-                            }
-                        }
-                        .modifier(FritzGlassControlGroup())
-                        .padding(.horizontal, 16)
-                        .padding(.top, 12)
-                        HStack(spacing: 10) {
-                            HStack(spacing: 8) {
-                                Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
-                                TextField("Search \(category.rawValue.lowercased())", text: $search)
-                                    .textFieldStyle(.plain)
-                                if !search.isEmpty {
-                                    Button("Clear Search", systemImage: "xmark.circle.fill") { search = "" }
-                                        .labelStyle(.iconOnly)
-                                        .buttonStyle(.borderless)
-                                }
-                            }
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .modifier(LinearGlassSurface())
-                            if category == .issues {
-                                Button(filters.count == 0 ? "Filter" : "Filter (\(filters.count))",
-                                       systemImage: "line.3.horizontal.decrease") { showsFilters.toggle() }
-                                    .buttonStyle(FritzButtonStyle(.floating))
-                                    .popover(isPresented: $showsFilters) {
-                                        Form {
-                                            TextField("Team key", text: $filters.team)
-                                            TextField("Project", text: $filters.project)
-                                            TextField("Status", text: $filters.status)
-                                            TextField("Assignee", text: $filters.assignee)
-                                            Button("Clear Filters") { filters = .init() }.disabled(filters.count == 0)
-                                        }
-                                        .padding()
-                                        .frame(width: 290)
-                                    }
-                            }
-                        }
-                        .modifier(FritzGlassControlGroup())
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 10)
-                        if category == .issues {
-                            HStack {
-                                LinearSegments(title: "Issue Scope", selection: $issueScope, options: LinearIssueScope.allCases)
-                                Spacer()
-                            }
-                            .padding(.horizontal, 16)
-                            .padding(.bottom, 10)
-                        }
+                        browserHeader
                         Divider()
                         LinearRecordsView(
                             store: store, category: category, issueScope: issueScope, search: search, filters: filters)
@@ -167,6 +115,67 @@ struct LinearBrowserView: View {
             }
         }
         .id(store.connection)
+    }
+
+    private var browserHeader: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 12) {
+                Picker("Browse", selection: $category) {
+                    ForEach(LinearCollection.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+
+                Spacer(minLength: 0)
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass").accessibilityHidden(true)
+                    TextField("Search \(category.method)", text: $search)
+                        .textFieldStyle(.plain)
+                        .foregroundStyle(.primary)
+                    if !search.isEmpty {
+                        Button("Clear Search", systemImage: "xmark.circle.fill") { search = "" }
+                            .labelStyle(.iconOnly)
+                            .buttonStyle(.borderless)
+                    }
+                }
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(.quaternary, in: RoundedRectangle(cornerRadius: 6))
+                .frame(maxWidth: 220)
+            }
+            if category == .issues {
+                HStack(spacing: 8) {
+                    Picker("Issue Scope", selection: $issueScope) {
+                        ForEach(LinearIssueScope.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.menu)
+                    .labelsHidden()
+                    .fixedSize()
+
+                    Button(filters.count == 0 ? "Filter" : "Filter (\(filters.count))",
+                           systemImage: "line.3.horizontal.decrease") { showsFilters.toggle() }
+                        .popover(isPresented: $showsFilters) {
+                            Form {
+                                TextField("Team key", text: $filters.team)
+                                TextField("Project", text: $filters.project)
+                                TextField("Status", text: $filters.status)
+                                TextField("Assignee", text: $filters.assignee)
+                                Button("Clear Filters") { filters = .init() }.disabled(filters.count == 0)
+                            }
+                            .padding()
+                            .frame(width: 290)
+                        }
+                    Spacer()
+                    if store.canWrite {
+                        Button("New Issue", systemImage: "square.and.pencil") { showsNewIssue = true }
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
     }
 }
 
