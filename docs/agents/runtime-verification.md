@@ -65,14 +65,18 @@ can emit its terminal error first. A failure stops the cohort; reruns are separa
 recorded attempts, never replacements for failed measurements.
 
 `mise build` uses `scripts/build-app.sh` to stage and locally sign a
-`dist/FritzDebug.app` bundle in the primary repository checkout on any branch,
-or on `main` in a linked worktree, without a PR lookup. Other linked branches use
-`dist/FritzDebug{PR number}.app` when GitHub CLI can resolve a PR. Linked branches
+`dist/FritzDebug.app` bundle on `main` and in the primary checkout when no PR resolves. WebKit
+feature branches use `dist/FritzDebug{PR number}.app` when GitHub CLI resolves a PR. Linked branches
 without a resolvable PR and all detached checkouts use
 `dist/FritzDebug{checkout hash}.app`. Chromium uses the `FritzCrDebug` prefix
 under the same rules.
-The checkout-path hash continues to isolate the bundle ID, data directory,
-Keychain service, and UserDefaults domain. Model weights are shared by all Debug
+WebKit debug builds share bundle ID `dev.fritz.FritzDebug` and executable name
+`FritzDebug`. Local builds use the project’s Apple Development identity. Set
+`FRITZ_CODE_SIGN_IDENTITY` to your exact Apple Development certificate name or
+fingerprint when using a different identity. Keep using the same signing team
+for permission testing. CI explicitly uses ad hoc signing for packaging checks.
+The checkout path scopes app data, credentials, app preferences and the WebKit
+website data store. Chromium keeps its checkout-specific bundle ID. Model weights are shared by all Debug
 apps and the regular app at `~/Models/`; chat GGUFs and decision artifacts use
 that same flat directory. The first download creates it; listing models does not.
 `FRITZ_MODELS_DIR` selects the initial default for isolated model tests. A saved
@@ -107,6 +111,18 @@ before relaunching it. If an instance doesn't quit within ten seconds, the comma
 stops before replacing the bundle.
 Set `FRITZ_DATA_DIR` and `FRITZ_MODELS_DIR` on the command to isolate test data.
 Neither command installs to `/Applications`.
+
+For repeated live integration testing, configure an Apple Development signing
+identity once on the Mac. Run `security find-identity -v -p codesigning` and save
+the certificate fingerprint for the intended identity as a single line in
+`${XDG_CONFIG_HOME:-$HOME/.config}/fritz/debug-signing-identity`. This file holds
+a public certificate identifier. Debug builds use it across worktrees and let
+`codesign` derive the bundled agent's designated requirement from that
+identity. A change from ad hoc signing may require one Keychain approval or
+reconnection. Future builds signed with the same identity can reuse that
+approval within the same worktree's Keychain namespace. An explicit
+`FRITZ_CODE_SIGN_IDENTITY` takes precedence. Use the value `-` for ad hoc
+signing. Distribution uses its existing signing configuration.
 
 To check direct Debug startup, launch the staged bundle twice with
 `open -n` and the same isolated data overrides. Verify the earlier instance
@@ -338,8 +354,7 @@ instance and stop the mock server with Ctrl-C in its terminal.
 `FRITZ_DATA_DIR` isolates provider metadata, projects, threads, and drafts for
 Release and Debug apps. It does **not** isolate its Keychain service
 `dev.fritz.provider-credentials`, macOS/Sparkle-managed window and update-engine preferences. Use newly created, keyless mock connections for Release app tests.
-Debug apps use a worktree-specific bundle ID, data directory, Keychain
-service, and UserDefaults domain. The bundled CLI needs `FRITZ_DATA_DIR`,
+Debug apps use a worktree-specific data directory, provider Keychain service and app preferences. The bundled CLI needs `FRITZ_DATA_DIR`,
 `FRITZ_MODELS_DIR`, and `FRITZ_KEYCHAIN_SERVICE` set explicitly to use that Debug
 identity and model storage outside the app. For isolated Debug app verification,
 launch with `open -n --env "FRITZ_DATA_DIR=$fritz_test_data" --env "FRITZ_MODELS_DIR=$fritz_test_data/Models"` and use the

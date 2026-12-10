@@ -23,15 +23,16 @@ public:
         if (![root[@"role"][@"value"] isEqual:@"RootWebArea"])
             return failure(@"The main document has no accessibility tree.");
         for (NSDictionary *node in nodes) index_[node[@"nodeId"]] = node;
-        visit(root, @"", 0);
-        NSDictionary *result = @{@"version": @"1", @"url": url, @"title": bounded(root[@"name"][@"value"]),
-                                 @"controls": controls_, @"content": blocks_, @"truncated": @(partial_)};
+        NSMutableArray *roots = [NSMutableArray array];
+        visit(root, roots, 0);
+        NSDictionary *result = @{@"snapshot_id": NSUUID.UUID.UUIDString, @"url": url, @"title": bounded(root[@"name"][@"value"]),
+                                 @"nodes": roots, @"truncated": @(partial_)};
         return result;
     }
 private:
     NSMutableDictionary *index_ = [NSMutableDictionary dictionary];
-    NSMutableArray *blocks_ = [NSMutableArray array];
-    NSMutableArray *controls_ = [NSMutableArray array];
+    NSUInteger emitted_ = 0;
+    NSUInteger visited_ = 0;
     NSUInteger bytes_ = 0;
     bool partial_ = false;
 
@@ -43,19 +44,22 @@ private:
         return [text substringToIndex:end];
     }
 
-    void append(NSMutableArray *rows, NSDictionary *row) {
+    bool append(NSMutableArray *rows, NSDictionary *row) {
         NSUInteger size = [NSJSONSerialization dataWithJSONObject:row options:0 error:nil].length;
-        if (bytes_ + size > 40000) { partial_ = true; return; }
+        if (bytes_ + size > 40000) { partial_ = true; return false; }
         bytes_ += size;
+        ++emitted_;
         [rows addObject:row];
+        return true;
     }
 
-    void visit(NSDictionary *node, NSString *context, unsigned depth) {
+    void visit(NSDictionary *node, NSMutableArray *rows, unsigned depth, bool skipStaticText = false) {
         if (!node) { partial_ = true; return; }
-        if (depth > 128 || blocks_.count + controls_.count >= 250 || bytes_ >= 40000) {
+        if (depth >= 48 || ++visited_ > 750 || emitted_ >= 250 || bytes_ >= 40000) {
             partial_ = true; return;
         }
         NSString *role = node[@"role"][@"value"];
+        if (skipStaticText && [role isEqual:@"StaticText"]) return;
         if ((depth && [role isEqual:@"RootWebArea"]) || [role isEqual:@"Iframe"] || [role isEqual:@"IframePresentational"]) { partial_ = true; return; }
         NSMutableDictionary *states = [NSMutableDictionary dictionary];
         NSNumber *level = nil;
@@ -68,7 +72,7 @@ private:
             if (![@[@"selected", @"checked", @"disabled", @"expanded", @"pressed", @"required", @"readonly"] containsObject:key]) continue;
             if ([value isKindOfClass:NSNumber.class]) states[key] = fact(@([value boolValue]));
             else if ([value isEqual:@"true"] || [value isEqual:@"false"]) states[key] = fact(@([value isEqual:@"true"]));
-            else if ([value isEqual:@"mixed"]) states[[key stringByAppendingString:@"Mixed"]] = fact(@YES);
+            else if ([value isEqual:@"mixed"]) states[key] = fact(@"mixed");
         }
         if (![node[@"ignored"] boolValue]) {
             NSString *name = bounded(node[@"name"][@"value"]);
@@ -78,24 +82,32 @@ private:
                     if ([source[@"type"] isEqual:@"contents"] || [source[@"type"] isEqual:@"value"]) name = @"";
                 }
             }
+            NSMutableDictionary *entry = nil;
             if ([role isEqual:@"heading"] || [role isEqual:@"StaticText"]) {
                 if (!editable && name.length) {
-                    NSMutableDictionary *block = [@{@"kind": [role isEqual:@"heading"] ? @"heading" : @"paragraph",
-                        @"text": name, @"context": context} mutableCopy];
-                    if (level) block[@"level"] = @(std::clamp(level.integerValue, 1L, 6L));
-                    append(blocks_, block);
+                    entry = [@{@"role": fact([role isEqual:@"heading"] ? @"heading" : @"text"), @"text": name} mutableCopy];
+                    if (level) entry[@"level"] = @(std::clamp(level.integerValue, 1L, 6L));
+                    skipStaticText = true;
                 }
-            } else if ([role isEqual:@"region"] || [role isEqual:@"article"] || [role isEqual:@"form"] ||
-                       [role isEqual:@"group"] || [role isEqual:@"listbox"] || [role isEqual:@"main"]) {
-                context = bounded(name.length ? [NSString stringWithFormat:@"%@ %@", role, name] : role);
-            } else if (editable || [@[@"button", @"checkbox", @"radio", @"switch", @"combobox", @"option",
-                @"link", @"slider", @"spinbutton", @"tab", @"menuitem", @"menuitemcheckbox", @"menuitemradio",
-                @"treeitem", @"togglebutton", @"DisclosureTriangle"] containsObject:role] || states.count) {
-                append(controls_, @{@"role": fact(role), @"name": fact(name), @"states": states, @"context": context});
+            } else if (editable || [@[@"region", @"article", @"form", @"group", @"listbox", @"main",
+                @"button", @"checkbox", @"radio", @"switch", @"combobox", @"option", @"link", @"slider",
+                @"spinbutton", @"tab", @"menuitem", @"menuitemcheckbox", @"menuitemradio", @"treeitem",
+                @"togglebutton", @"DisclosureTriangle"] containsObject:role] || states.count) {
+                entry = [@{@"role": fact(role), @"name": fact(name), @"states": states} mutableCopy];
+            }
+            if (entry) {
+                if (!append(rows, entry)) return;
+                if (editable || [role isEqual:@"StaticText"]) return;
+                NSMutableArray *children = [NSMutableArray array];
+                entry[@"children"] = children;
+                rows = children;
             }
         }
         if (editable || [role isEqual:@"StaticText"]) return;
-        for (NSString *child in node[@"childIds"]) visit(index_[child], context, depth + 1);
+        for (NSString *child in node[@"childIds"]) {
+            if (visited_ >= 750 || emitted_ >= 250 || bytes_ >= 40000) { partial_ = true; break; }
+            visit(index_[child], rows, depth + 1, skipStaticText);
+        }
     }
 };
 

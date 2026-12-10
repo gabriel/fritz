@@ -126,6 +126,16 @@ swift test "$@" --scratch-path "$FRITZ_SWIFT_BUILD" --cache-path "$FRITZ_SWIFT_C
 swift test "$@" --package-path app --scratch-path "$FRITZ_APP_SWIFT_BUILD" --cache-path "$FRITZ_SWIFT_CACHE"
 '''
 
+[tasks.eval-websites]
+description = "Run opt-in live browser and native observation evals with the staged app and installed local model"
+depends = ["build"]
+shell = "{{ vars.locked_shell }}"
+run = '''
+source scripts/dev-runtime.sh
+export FRITZ_WEBSITE_EVAL_AGENT="$PWD/dist/$app_name.app/Contents/Resources/fritz"
+swift test --package-path app --scratch-path "$FRITZ_APP_SWIFT_BUILD" --cache-path "$FRITZ_SWIFT_CACHE" --filter WebsiteInteractionEvals
+'''
+
 [tasks.check-ui-snapshots]
 description = "Compare Swift UI snapshots"
 shell = "{{ vars.locked_shell }}"

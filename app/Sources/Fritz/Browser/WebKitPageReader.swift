@@ -85,12 +85,13 @@ enum WebKitPageReader {
             if let area = document(in: root), let areaURL = attribute(area, "AXURL") as? URL,
                documentURL(areaURL) == documentURL(url) {
                 var snapshot = Snapshot()
-                await snapshot.visit(area, depth: 0, deadline: deadline)
+                var nodes: [[String: Any]] = []
+                await snapshot.visit(area, depth: 0, deadline: deadline, into: &nodes)
                 guard documentIsCurrent(), view.url == url, !Task.isCancelled,
                       let current = document(in: root), CFEqual(current, area),
                       attribute(current, "AXURL") as? URL == areaURL else { break }
-                return ["version": "1", "url": url.absoluteString, "title": String((view.title ?? "").prefix(512)),
-                        "content": snapshot.blocks, "controls": snapshot.controls, "truncated": snapshot.partial]
+                return ["snapshot_id": UUID().uuidString, "url": url.absoluteString, "title": String((view.title ?? "").prefix(512)),
+                        "nodes": nodes, "truncated": snapshot.partial]
             }
             try? await Task.sleep(for: .milliseconds(75))
         }
@@ -99,8 +100,7 @@ enum WebKitPageReader {
 
     @MainActor
     private struct Snapshot {
-        var blocks: [[String: Any]] = []
-        var controls: [[String: Any]] = []
+        var emitted = 0
         var partial = false
         var visited = 0
         var bytes = 0
@@ -116,33 +116,41 @@ enum WebKitPageReader {
             while !prefix.isEmpty && String.Index(prefix.endIndex, within: text.unicodeScalars) == nil {
                 prefix = prefix.dropLast()
             }
-            let result = String(decoding: prefix, as: UTF8.self)
-            bytes += result.utf8.count
-            return result
+            return String(decoding: prefix, as: UTF8.self)
         }
 
-        mutating func visit(_ node: AXUIElement, depth: Int, deadline: ContinuousClock.Instant, skipStaticText: Bool = false) async {
+        mutating func visit(_ node: AXUIElement, depth: Int, deadline: ContinuousClock.Instant, into nodes: inout [[String: Any]], skipStaticText: Bool = false) async {
             AXUIElementSetMessagingTimeout(node, 0.15)
             visited += 1
             if visited.isMultiple(of: 16) { await Task.yield() }
-            guard depth < 64, let role = attribute(node, "AXRole") as? String else { partial = true; return }
+            guard depth < 48, let role = attribute(node, "AXRole") as? String else { partial = true; return }
             if depth > 0 && role == "AXWebArea" { partial = true; return }
+            func fact(_ value: Any) -> [String: Any] { ["value": value, "source": "accessibility"] }
+            var entry: [String: Any]?
+            var descendants: [[String: Any]] = []
+            defer {
+                if var entry {
+                    if !descendants.isEmpty { entry["children"] = descendants }
+                    nodes.append(entry)
+                } else {
+                    nodes.append(contentsOf: descendants)
+                }
+            }
+            var isLeaf = role == "AXStaticText"
             var skipChildText = skipStaticText
             if role == "AXHeading" || role == "AXStaticText" {
                 if role == "AXStaticText" && skipStaticText { return }
                 guard attribute(node, "AXEditableAncestor") == nil else { return }
                 let text = attribute(node, role == "AXHeading" ? "AXTitle" : "AXValue") as? String ?? ""
                 if !text.isEmpty {
-                    var block: [String: Any] = ["kind": role == "AXHeading" ? "heading" : "paragraph", "text": bounded(text)]
+                    var block: [String: Any] = ["role": fact(role == "AXHeading" ? "heading" : "text"), "text": bounded(text)]
                     if role == "AXHeading", let level = attribute(node, "AXValue") as? Int {
                         block["level"] = min(6, max(1, level))
                     }
-                    blocks.append(block)
+                    entry = block
+                    skipChildText = true
                 }
-                if role == "AXStaticText" { return }
-                skipChildText = !text.isEmpty
             } else if let control = Self.roles[role] {
-                func fact(_ value: Any) -> [String: Any] { ["value": value, "source": "accessibility"] }
                 let title = attribute(node, "AXTitle") as? String ?? ""
                 let label = title.isEmpty ? attribute(node, "AXDescription") as? String ?? "" : title
                 var states: [String: Any] = [:]
@@ -157,12 +165,27 @@ enum WebKitPageReader {
                     if let value = attribute(node, key) as? Bool { states[name] = fact(value) }
                 }
                 if ["checkbox", "radio", "switch"].contains(control), let value = attribute(node, "AXValue") as? Int {
-                    if value == 2 { states["checkedMixed"] = fact(true) }
+                    if value == 2 { states["checked"] = fact("mixed") }
                     else if value == 0 || value == 1 { states["checked"] = fact(value == 1) }
                 }
-                controls.append(["role": fact(control), "name": fact(bounded(label)), "states": states])
-                if control != "link" || !label.isEmpty { return }
+                entry = ["role": fact(control), "name": fact(bounded(label)), "states": states]
+                isLeaf = control != "link" || !label.isEmpty
+            } else if role == "AXGroup" || role == "AXList" || role == "AXTable" {
+                // Editable groups can expose the field contents as descendant text.
+                guard attribute(node, "AXEditableAncestor") == nil else { return }
+                entry = ["role": fact(String(role.dropFirst(2)).lowercased())]
             }
+            if let nodeData = entry {
+                guard let size = try? JSONSerialization.data(withJSONObject: nodeData).count,
+                      bytes + size + 16 <= 40_000 else {
+                    partial = true
+                    entry = nil
+                    return
+                }
+                bytes += size + 16  // Allow for array separators and the children key.
+                emitted += 1
+            }
+            if isLeaf { return }
             var count = 0
             let status = AXUIElementGetAttributeValueCount(node, kAXChildrenAttribute as CFString, &count)
             guard status == .success else {
@@ -177,8 +200,8 @@ enum WebKitPageReader {
                   let children = result as? [AXUIElement] else { partial = true; return }
             for child in children {
                 guard !Task.isCancelled, ContinuousClock.now < deadline, visited < 750,
-                      blocks.count + controls.count < 250, bytes < 32_000 else { partial = true; return }
-                await visit(child, depth: depth + 1, deadline: deadline, skipStaticText: skipChildText)
+                      emitted < 250, bytes < 32_000 else { partial = true; return }
+                await visit(child, depth: depth + 1, deadline: deadline, into: &descendants, skipStaticText: skipChildText)
             }
         }
     }

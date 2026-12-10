@@ -30,6 +30,7 @@ import ToastUI
     }
 
     let inbox: InboxStore
+    private(set) var showsLinear = false
     private(set) var showsInbox = false
     private(set) var hasStandaloneChats = false
     private(set) var inboxProjectRevision = 0
@@ -140,21 +141,44 @@ import ToastUI
         await run { try await self.loadThreads(in: projectID, cursors: cursors) }
     }
 
+    func showLinear() {
+        showInbox()
+        showsLinear = true
+    }
+
     func showInbox() {
+        showsLinear = false
         requestedSidebarThreadID = nil
         pendingSelection = nil
         showsInbox = true
     }
 
-    func submitInboxRequest(_ text: String, projectID: UUID?, model: ChatModelOption, autoStart: Bool,
+    func captureChatMessage(_ message: ChatMessage, projectID: UUID?, threadID: UUID) async {
+        guard canSave else { return }
+        do {
+            let text = message.hasMoreBody ? try await repository.fullBody(message.id) : message.content
+            guard canSave else { return }
+            guard !text.isEmpty else { throw AgentFailure(message: "The saved message is unavailable.") }
+            guard inbox.capture(text, projectID: projectID, threadID: threadID, entryID: message.id) else {
+                throw AgentFailure(message: inbox.error ?? "Inbox is unavailable.")
+            }
+            if selectedThreadID == threadID, !isEditing { showInbox() }
+        } catch {
+            self.error = "Could not save the message to Inbox: \(error.localizedDescription)"
+        }
+    }
+
+    func submitInboxRequest(_ text: String, projectID: UUID?, model: ChatModelOption?, autoStart: Bool,
                             calendar: CalendarAccess? = nil, integrations: DesktopIntegrations? = nil) async -> Bool {
-        guard canSave, !isEditing, agent.isRunning, model.category == .llm, model.connectionID != nil else {
-            inbox.error = "An available default chat model is required to create a request."
+        guard canSave, !isEditing else { return false }
+        if !autoStart { return inbox.capture(text, projectID: projectID) }
+        guard agent.isRunning, let model, model.category == .llm, model.connectionID != nil else {
+            inbox.error = "An available default chat model is required to start a request."
             return false
         }
         let id = UUID()
         guard inbox.capture(text, projectID: projectID, id: id) else { return false }
-        if autoStart, let request = inbox.requests.first(where: { $0.id == id }) {
+        if let request = inbox.requests.first(where: { $0.id == id }) {
             await startInboxChat(request, projectID: projectID, model: model, send: true,
                                  calendar: calendar, integrations: integrations)
         }
@@ -162,12 +186,12 @@ import ToastUI
     }
 
     func startInboxChat(_ request: InboxRequest, projectID: UUID?, model: ChatModelOption? = nil, send: Bool = false,
-                        calendar: CalendarAccess? = nil, integrations: DesktopIntegrations? = nil) async {
+                        calendar: CalendarAccess? = nil, integrations: DesktopIntegrations? = nil, draft: String? = nil) async {
         await run {
             guard self.inbox.requests.contains(where: { $0.id == request.id && $0.status == .captured }) else { return }
             try await self.flushSelectedPreferences()
             let selection = try await self.repository.startInboxChat(id: request.id, projectID: projectID,
-                draft: request.title, defaultInstructions: self.appSettings.defaultInstructions)
+                draft: draft ?? request.title, defaultInstructions: self.appSettings.defaultInstructions)
             await self.showNew(selection)
             guard let chat = self.selectedChat, chat.isReady else {
                 throw AgentFailure(message: "The request is saved. Fritz could not open its chat.")
@@ -236,13 +260,14 @@ import ToastUI
         defer {
             if requestedSidebarThreadID == id { requestedSidebarThreadID = nil }
         }
-        if id == selectedThreadID { showsInbox = false; return }
+        if id == selectedThreadID { showsInbox = false; showsLinear = false; return }
         await run {
             guard let selection = try await self.repository.lookup(id) else { return }
             try await self.flushSelectedPreferences()
             try await self.repository.select(id)
             await self.show(selection)
             self.showsInbox = false
+            self.showsLinear = false
         }
     }
 
@@ -297,6 +322,7 @@ import ToastUI
         await show(selection)
         await refreshAvailability()
         showsInbox = false
+        showsLinear = false
     }
 
     func renameProject(_ id: UUID, to input: String) async {

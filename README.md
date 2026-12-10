@@ -181,9 +181,9 @@ transcripts, drafts, selected models, and model settings across launches.
 If you stop a reply while it is streaming, the conversation keeps the text
 received so far.
 
-Turn on **Show Fritz in Menu Bar** in **Settings → General** to open Fritz,
-start a new chat, or jump to the browser, model windows, and Settings from
-the macOS menu bar while Fritz is running.
+Turn on **Show Fritz in Menu Bar** in **Settings → General** to show the Fritz raven
+in the macOS menu bar. Click the raven to open Fritz, start a new chat, or
+jump to the browser, model windows, and Settings while Fritz is running.
 
 Chat supports OpenAI, Anthropic, Google Gemini, OpenRouter, Ollama, and
 OpenAI-compatible services. Native local models run through llama.cpp with
@@ -236,6 +236,52 @@ move toward narrower, permission-based personal sources. **Settings → Tools** 
 a model for chat’s decision tool or leave it on **Automatic**. Download decision
 models in **Local Models** or add a connection in **Remote Models**. See [folder access and limits](docs/folder-actions.md).
 
+## GitHub on Mac
+
+Open **Settings → GitHub**, connect a GitHub.com personal access token, and select
+one or more organizations or individual repositories. An organization selection
+includes all repositories Fritz discovers for that organization. You can also
+select personal repositories and repositories you collaborate on. Use
+**Reload Repositories** after changing token access or organization membership.
+
+Use a fine-grained token for a single resource owner, with access to the
+repositories you want Fritz to see. Give it read access to **Pull requests**,
+**Checks**, **Commit statuses**, and **Actions** for the corresponding views.
+Add **Pull requests** write access for commenting, assignment, and review,
+**Contents** write access for merging, and **Actions** write access for reruns
+when you want those controls to succeed. For private access across several
+owners with one token, use a classic token with `repo` and `read:org` if the
+organizations allow it, and authorize SSO where required. Fritz stores the
+token in its macOS Keychain. [GitHub token setup](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)
+
+Open **Inbox → GitHub** to find open pull requests and filter by repository,
+authorship, assignment, review request, or failed checks. Fritz syncs while
+the app is running, about every five minutes. Direct assignments and direct
+review requests become Inbox items. Failed checks also create Inbox items for
+PRs you authored or are assigned to. Marking an item as read preserves that
+choice across syncs. A new assignment or failure can bring the PR back.
+
+From a pull request you can comment, assign or unassign yourself, submit a
+review, merge the displayed head commit, and rerun failed GitHub Actions jobs.
+GitHub applies its repository permissions and branch rules to these actions.
+
+To work on a PR with an agent, check out its head commit in a Fritz project
+whose Git origin points to the base or source repository. From the PR detail,
+choose that project and click **Prepare Repair in Chat**. Fritz checks the
+checkout and opens an editable draft with the PR URL, a short excerpt of the
+description, failing checks, and unresolved review comments. Review those
+excerpts before sending. Choose folder permissions in the composer to allow
+edits or local verification commands. Use the pull request's **Checks** link
+to open the full CI logs. GitHub writes in the PR view require a user action.
+
+## Linear on Mac
+
+Open Settings → Integrations → Linear and choose **Connect Linear**. Sign in as the person whose Inbox you want to see. The bundled registration is private to the rel-me test workspace. Workspace administrators can register their own OAuth application with the redirect URI `fritz://linear/oauth/callback` and enter its public client ID in Linear settings. Fritz starts with read access and keeps rotating credentials in its Keychain namespace. To create issues, edit their title or description, and post comments, choose **Enable Writing** in Linear settings and approve the additional issue and comment scopes. Create issues from the Linear Issues list. Use **Edit** or **Add Comment** on an issue, including issues opened from the Inbox. You can also ask Fritz in Chat to create an issue in a team by key, update an issue by identifier, or post a comment. Review the exact issue or team and the proposed changes in Chat or Inbox before approving each write.
+
+The Linear sidebar destination opens Issues, Projects, and Teams. Search and filter issues, follow project and team links, and open a record in Linear. The shared Inbox includes the signed-in user’s grouped notifications. Read and snooze actions in Fritz are local. The badge and last sync time reflect the last complete snapshot. Opening the Inbox, returning to it, or choosing **Refresh Linear** retrieves changes. The app makes no periodic Inbox requests while idle.
+
+Disconnect in Linear settings to remove the workspace’s cached data and credentials. Fritz attempts to revoke the authorization with Linear and reports if revocation could not be confirmed.
+
 ## Inbox on Mac
 
 To get an alert about a live page, open it in Fritz and choose **Inbox → New Request**.
@@ -252,9 +298,10 @@ Open **Inbox** above Projects to see requests across Fritz. Use the sidebar icon
 in the window toolbar to hide or show the left sidebar. Use **New Request**
 to submit a task using an available default chat model. Choose a project or leave
 it under **No project**. **Start Request** sends the request in a new chat.
-Check **Save for Later** and click **Save Request** to keep it in Inbox, then
-choose **Start in Chat** to prepare an editable draft. You can also use **Save to Inbox** on a chat
-message to capture it with a link back to the source.
+Check **Save for Later** and click **Save Request** to capture a task even before
+setting up a model. The request appears under **Open**. With a default chat model
+selected, choose **Start in Chat** to prepare an editable draft. You can also use **Save to Inbox** on a chat
+message to capture its full saved text with a link back to the source.
 
 Fritz adds explicit questions and proposals to create reminders, open mail
 drafts, and send messages. Review the details and respond in Inbox or Chat.
@@ -285,7 +332,9 @@ message or on their own. Remove a file with its × button before sending.
 Fritz uses selectable text from PDFs and recognizes text in scanned pages on
 your Mac. It also reads UTF-8 and UTF-16 text files, including source code.
 Photos are resized for models that accept image input. Built-in Fritz chat
-models accept text. Other files in the project can be attached as paths for
+models accept text. If you try to send photos to a text-only model, Fritz keeps
+the draft. Removing all photos or selecting a compatible model clears the
+warning. Other files in the project can be attached as paths for
 models that can use the project’s file and command tools.
 
 Fritz saves attachments with the draft and conversation. Sending with a remote
@@ -348,6 +397,15 @@ results used in the current chat. WhatsApp and Telegram remote turns use the
 default API-based model for standalone messages.
 
 ## Browser
+
+Ask a tool-capable chat model to “help me find new indie music on the web” or
+to look up museum hours. Fritz searches DuckDuckGo by default. Choose DuckDuckGo or Google
+in **Settings → General → Web Search → Search Engine**. Each new chat turn uses
+the selected engine in a temporary embedded WebKit session, even with the
+browser sidebar closed. The selected engine receives the search terms. The selected model receives result titles and the
+text and URLs of pages it reads. The session lasts one turn and uses its own
+website data. Pages that require sign-in, interactive verification, or scripts
+may be unreadable. To work with an already-open page, mention its tab.
 
 Choose **Browser → Show Browser** (⌘2) to open the right sidebar for manual
 browsing alongside chat. The toolbar’s right-sidebar button shows or hides it.
@@ -446,7 +504,11 @@ preference names to their typed defaults. Fritz bundles this file at build time.
 at `dist/Fritz Chromium.app`. Chromium has its own app identity, settings, and
 website data. Debug app names use `FritzDebug{PR number}` and
 `FritzCrDebug{PR number}`, with a checkout hash when a linked branch has
-no PR. Each Chromium Debug or ad-hoc rebuild receives its own encrypted browser
+no PR. WebKit debug builds share a bundle ID and Apple Development signing identity
+so macOS can recognize them across rebuilds. App data, provider credentials,
+browser storage and app preferences stay separate per worktree. Set
+`FRITZ_CODE_SIGN_IDENTITY` to your Apple Development certificate name if you
+build with a different identity. Each Chromium Debug or ad-hoc rebuild receives its own encrypted browser
 profile and Keychain namespace. A certificate-signed Release build uses a
 stable Fritz Chromium namespace across updates. The [Fritz download page](https://fritz.rel.me/) offers a separate Apple silicon installer. Use that installer or rebuild from source to update Chromium. In-app automatic updates are available for the default WebKit edition.
 

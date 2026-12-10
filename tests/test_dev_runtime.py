@@ -48,6 +48,11 @@ class DevRuntimeTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn("app_name=FritzDebug\n", result.stdout)
 
+        gh = self.bin / "gh"
+        gh.write_text("#!/bin/sh\necho 51\n")
+        gh.chmod(0o755)
+        self.assertIn("app_name=FritzDebug51\n", self.resolve().stdout)
+
         self.git("checkout", "--detach")
         detached = self.resolve()
         self.assertEqual(detached.returncode, 0, detached.stderr)
@@ -60,6 +65,11 @@ class DevRuntimeTests(unittest.TestCase):
         result = self.resolve()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("app_name=FritzDebug\n", result.stdout)
+        original = dict(line.split("=", 1) for line in primary.stdout.splitlines())
+        linked = dict(line.split("=", 1) for line in result.stdout.splitlines())
+        self.assertEqual(original["bundle_id"], linked["bundle_id"])
+        for key in ("keychain_service", "data_directory"):
+            self.assertNotEqual(original[key], linked[key])
         for output in (primary.stdout, result.stdout):
             self.assertIn(f"models_directory={Path.home() / 'Models'}\n", output)
 
@@ -78,14 +88,15 @@ class DevRuntimeTests(unittest.TestCase):
     def test_feature_with_pr_uses_number_for_name_and_keeps_checkout_isolation(self):
         self.git("branch", "feature")
         self.use_linked_worktree("feature")
-        without_pr = self.resolve()
         gh = self.bin / "gh"
-        gh.write_text("#!/bin/sh\nprintf '51\\n'\n")
-        gh.chmod(0o755)
 
         for engine, name in (("webkit", "FritzDebug51"), ("chromium", "FritzCrDebug51")):
             with self.subTest(engine=engine):
                 self.environment["BROWSER_ENGINE"] = engine
+                gh.write_text("#!/bin/sh\nexit 1\n")
+                gh.chmod(0o755)
+                without_pr = self.resolve()
+                gh.write_text("#!/bin/sh\necho 51\n")
                 with_pr = self.resolve()
                 self.assertEqual(with_pr.returncode, 0, with_pr.stderr)
                 self.assertIn(f"app_name={name}\n", with_pr.stdout)

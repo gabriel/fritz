@@ -16,7 +16,9 @@ enum FritzSettingsTab: String, Identifiable {
     case calendar
     case whatsapp
     case telegram
+    case github
     case integrations
+    case linear
     case tools
     case permissions
     case service
@@ -36,6 +38,8 @@ enum FritzSettingsTab: String, Identifiable {
         case .calendar: "Calendar"
         case .whatsapp: "WhatsApp"
         case .telegram: "Telegram"
+        case .linear: "Linear"
+        case .github: "GitHub"
         case .integrations: "Connected Apps"
         case .tools: "Tools"
         case .permissions: "Permissions"
@@ -55,6 +59,8 @@ enum FritzSettingsTab: String, Identifiable {
         case .calendar: "calendar"
         case .whatsapp: "phone.bubble"
         case .telegram: "paperplane"
+        case .linear: "square.stack.3d.up"
+        case .github: "arrow.triangle.branch"
         case .integrations: "app.connected.to.app.below.fill"
         case .tools: "wrench.and.screwdriver"
         case .permissions: "lock.shield"
@@ -84,7 +90,7 @@ struct FritzSettingsView: View {
                 settingsRows([.harness, .decision, .memory, .tools, .permissions, .archivedChats])
             }
             Section("Integrations") {
-                settingsRows([.integrations, .calendar, .whatsapp, .telegram])
+                settingsRows([.integrations, .calendar, .github, .linear, .whatsapp, .telegram])
             }
             Section("Advanced") {
                 settingsRows([.service, .openUI, .debug])
@@ -123,6 +129,8 @@ struct FritzSettingsView: View {
         switch state.settingsTab {
         case .memory:
             FritzMemorySettingsView(agent: state.agent)
+        case .linear:
+            LinearSettingsView(store: state.linear)
         case .whatsapp:
             WhatsAppSettingsView(
                 client: IntegrationClient(transport: state.agent), appName: "Fritz",
@@ -148,6 +156,8 @@ struct FritzSettingsView: View {
             CalendarSettingsView(calendar: state.calendar)
         case .telegram:
             TelegramSettingsView(channel: state.integrations.telegram)
+        case .github:
+            GitHubSettingsView(github: state.github)
         case .integrations:
             PersonalIntegrationsSettingsView(integrations: state.integrations)
         case .tools:
@@ -554,6 +564,13 @@ private struct FritzGeneralSettingsView: View {
                         }
                     }
                     Toggle("Show Fritz in Menu Bar", isOn: $settings.showsMenuBarExtra)
+                }
+                Section("Web Search") {
+                    SettingsPicker("Search Engine", selection: $settings.webSearchEngine) {
+                        ForEach(WebSearchEngine.allCases, id: \.self) { engine in
+                            Text(engine.rawValue).font(settingsRowFont).tag(engine)
+                        }
+                    }
                 }
                 Section("Downloads") {
                     ModelStorageLocation(storage: modelStorage, pathFontSize: settingsRowFontSize)

@@ -2,8 +2,10 @@ import FritzUI
 import SwiftUI
 
 struct ProjectsSidebar: View {
+    private static let linearTag = UUID()
     private static let inboxTag = UUID()
     @Bindable var workspace: WorkspaceStore
+    let linear: LinearStore
     @State private var renaming: RenameItem?
     @State private var editingInstructions: FritzProject?
     @State private var deleting: ProjectThread?
@@ -17,18 +19,25 @@ struct ProjectsSidebar: View {
     }
 
     private var sidebarList: some View {
-        List(selection: Binding(
-            get: { workspace.showsInbox ? Self.inboxTag : workspace.sidebarSelectionID },
+        let attentionCount = workspace.inbox.attentionCount + linear.unreadCount
+        return List(selection: Binding(
+            get: { workspace.showsLinear && linear.connection != nil ? Self.linearTag : workspace.showsInbox ? Self.inboxTag : workspace.sidebarSelectionID },
             set: { id in
-                if id == Self.inboxTag { workspace.showInbox() }
+                if id == Self.linearTag { workspace.showLinear() }
+                else if id == Self.inboxTag { workspace.showInbox() }
                 else { workspace.selectFromSidebar(id) }
             }
         )) {
             Label("Inbox", systemImage: "tray")
-                .badge(workspace.inbox.attentionCount)
+                .badge(attentionCount)
                 .accessibilityLabel("Inbox")
-                .accessibilityValue(Text("\(workspace.inbox.attentionCount) requests need attention"))
+                .accessibilityValue(attentionCount == 1 ? Text("1 request needs attention")
+                    : Text("\(attentionCount) requests need attention"))
                 .tag(Self.inboxTag)
+            if let account = linear.connection {
+                Label("Linear · \(account.name)", systemImage: "square.stack.3d.up")
+                    .tag(Self.linearTag)
+            }
             if workspace.hasStandaloneChats {
                 let id = ProjectRepository.standaloneID
                 let page = workspace.sidebarThreadPage(in: id)
