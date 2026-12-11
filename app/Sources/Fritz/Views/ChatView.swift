@@ -513,16 +513,7 @@ private struct ChatHeaderBlur: ViewModifier {
                             .environment(\.chatIsVisualEffectCopy, true)
                             .frame(width: contentFrame.width, height: contentFrame.height)
                             .padding(blurPadding)
-                            .variableBlur(radius: blurRadius, maxSampleCount: 24) { geometry, context in
-                                context.fill(
-                                    Path(CGRect(origin: .zero, size: geometry.size)),
-                                    with: .linearGradient(
-                                        Gradient(colors: [.white, .clear]),
-                                        startPoint: CGPoint(x: 0, y: headerFrame.minY - blurFrame.minY),
-                                        endPoint: CGPoint(x: 0, y: fadeEnd - blurFrame.minY)
-                                    )
-                                )
-                            }
+                            .variableBlur(radius: blurRadius, maxSampleCount: 24, mask: blurMask(in: blurFrame))
                             .opacity(0.3)
                             .mask { headerFade(from: .white, in: blurFrame) }
                             .allowsHitTesting(false)
@@ -531,6 +522,20 @@ private struct ChatHeaderBlur: ViewModifier {
                 }
         } else {
             content
+        }
+    }
+
+    private func blurMask(in frame: CGRect) -> Image {
+        let bounds = CGRect(origin: .zero, size: frame.size)
+        let start = CGPoint(x: 0, y: headerFrame.minY - frame.minY)
+        let end = CGPoint(x: 0, y: fadeEnd - frame.minY)
+
+        // SwiftUI can draw shader masks on its display-link queue. Capture geometry values only.
+        return Image(size: bounds.size) { @Sendable context in
+            context.fill(
+                Path(bounds),
+                with: .linearGradient(Gradient(colors: [.white, .clear]), startPoint: start, endPoint: end)
+            )
         }
     }
 
