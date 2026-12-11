@@ -25,3 +25,12 @@
 ## Delegated monitoring follow-up
 
 > Monitor the latest REL #934 and Fritz #302 heads after the updated AGENTS.md instruction is logged. Report the checks for those exact heads, investigate failures, and use the verified runner lock findings if native CI remains blocked.
+
+
+## Native CI rerun follow-up
+
+> I cleared the stuck job on the Mac mini. Please rerun the native checks for REL #934 and Fritz #302, and have a sub-agent monitor both PRs and fix any failures.
+
+## Delegated native CI rerun
+
+> The user cleared the stuck job on the Mac mini. Monitor the native checks for REL #934 and Fritz #302 through the requested reruns and completion. Diagnose and fix failures, coordinate with me before pushing a fix or restarting a running job, log any delegated prompts, and confirm the final status on each latest PR head.
