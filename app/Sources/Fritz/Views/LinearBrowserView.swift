@@ -186,37 +186,12 @@ private struct LinearSegments<Option: RawRepresentable & Hashable>: View where O
     let options: [Option]
 
     var body: some View {
-        if #available(macOS 26.0, *) {
-            HStack(spacing: 2) {
-                ForEach(options, id: \.self) { option in
-                    Button {
-                        selection = option
-                    } label: {
-                        Text(option.rawValue)
-                            .fontWeight(selection == option ? .semibold : .regular)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 5)
-                            .background {
-                                if selection == option { Capsule().fill(.primary.opacity(0.12)) }
-                            }
-                            .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(selection == option ? .isSelected : [])
-                }
-            }
-            .modifier(LinearGlassSurface())
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel(title)
-            .fixedSize()
-        } else {
-            Picker(title, selection: $selection) {
-                ForEach(options, id: \.self) { Text($0.rawValue).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
+        Picker(title, selection: $selection) {
+            ForEach(options, id: \.self) { Text($0.rawValue).tag($0) }
         }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .fixedSize()
     }
 }
 
@@ -372,31 +347,33 @@ private struct LinearRecordsView: View {
     }
 
     private func recordRow(_ record: LinearRecord) -> some View {
-        NavigationLink(value: category.route(record)) {
-            HStack(spacing: 9) {
-                if category != .issues {
-                    Image(systemName: category.icon).foregroundStyle(.secondary).accessibilityHidden(true)
+        let key = record.identifier ?? record.key
+        let priority = record.priorityLabel.flatMap { $0 == "No priority" ? nil : $0 }
+        let status = record.status ?? (search.isEmpty ? nil : record.state)
+        return NavigationLink(value: category.route(record)) {
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    if category != .issues {
+                        Image(systemName: category.icon).foregroundStyle(.secondary).accessibilityHidden(true)
+                    }
+                    Text(record.name).font(.headline).lineLimit(2)
                 }
-                if let key = record.identifier ?? record.key {
-                    Text(key).font(.caption.monospaced()).foregroundStyle(.secondary)
-                }
-                Text(record.name).fontWeight(.medium).lineLimit(1).layoutPriority(1)
-                Spacer(minLength: 0)
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 12) {
-                        if let priority = record.priorityLabel, priority != "No priority" {
-                            Image(systemName: "flag").accessibilityLabel("Priority: \(priority)").help(priority)
-                        }
+                if key != nil || priority != nil || record.project != nil || record.assignee != nil || status != nil {
+                    HStack(spacing: 10) {
+                        if let key { Text(key).monospacedDigit().fixedSize() }
                         if let project = record.project { Label(project.name, systemImage: "square.stack") }
                         if let assignee = record.assignee { Label(assignee.name, systemImage: "person.crop.circle") }
-                        if let status = record.status ?? (search.isEmpty ? nil : record.state) { Text(status.name) }
+                        if let priority { Label(priority, systemImage: "flag") }
+                        if let status { Text(status.name) }
                     }
-                    if let status = record.status ?? record.state { Text(status.name).lineLimit(1) }
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
                 }
-                .font(.caption)
-                .foregroundStyle(.secondary)
             }
-            .padding(.vertical, 5)
+            .padding(.vertical, 9)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
         }
     }
 
