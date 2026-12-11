@@ -52,7 +52,7 @@ struct GitHubPullRequestsView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text("GitHub Pull Requests").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
                 Spacer()
@@ -66,8 +66,13 @@ struct GitHubPullRequestsView: View {
             }
             .buttonStyle(FritzButtonStyle(.floating))
             .modifier(FritzGlassControlGroup())
+            .padding(.horizontal, 16)
+            .padding(.top, 16)
+            .padding(.bottom, 12)
             if let error = github.syncError ?? github.setupError {
                 Text(error).foregroundStyle(.red).textSelection(.enabled)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 12)
             }
 
             if github.hasSelection, let login = github.account?.login {
@@ -82,6 +87,7 @@ struct GitHubPullRequestsView: View {
                         searchField
                     }
                 }
+                .padding(.horizontal, 16)
                 let selected = visiblePulls.first { $0.id == selection }
                 GeometryReader { geometry in
                     if geometry.size.width >= 660 {
@@ -102,15 +108,17 @@ struct GitHubPullRequestsView: View {
                 if let lastSync = github.lastSync {
                     Text("Last synced \(lastSync, format: .relative(presentation: .named))")
                         .font(.caption).foregroundStyle(.secondary)
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 16)
                 }
             } else {
                 Spacer()
                 Text(github.account == nil ? "Connect a GitHub account in Settings." : "Select organizations or repositories in GitHub Settings.")
                     .foregroundStyle(.secondary).frame(maxWidth: .infinity)
+                    .padding(.horizontal, 16)
                 Spacer()
             }
         }
-        .padding(16)
         .onChange(of: github.selectedRepositories.map(\.fullName)) { _, names in
             if let repository, !names.contains(repository) { self.repository = nil }
         }
@@ -189,7 +197,7 @@ struct GitHubPullRequestsView: View {
             .padding(.vertical, 5)
             .tag(pull.id)
         }
-        .listStyle(.inset)
+        .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .overlay {
             if visiblePulls.isEmpty {
