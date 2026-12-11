@@ -54,7 +54,9 @@ identity, bundled file hashes, and signatures. No compiler daemon starts on a re
 Delete `dist/.build-reuse-release.json` or `dist/.build-reuse-debug.json` to force that
 configuration to compile and stage.
 
-Build storage lives under `~/Builds/Machine/Fritz` by default. Main and worktrees reuse
+Build storage lives in `Machine/Fritz` under `BUILDS_ROOT`, which defaults to
+`$HOME/Builds`. Set `BUILDS_ROOT` to an absolute directory to place the storage on
+another disk. `FRITZ_BUILD_ROOT` takes precedence for Fritz only. Main and worktrees reuse
 Cargo outputs and Swift/Xcode package caches; SwiftPM scratch directories and Xcode
 DerivedData have separate subdirectories per checkout. Builds and tests serialize access
 to shared compiled outputs through tests and app staging. `mise setup` locks only its

@@ -71,6 +71,19 @@ class BuildCacheTests(unittest.TestCase):
                             root = self.root / "shared cache"
                         self.assertTrue(Path(path).is_relative_to(root), (variable, path, root))
 
+    def test_machine_root_selects_storage_and_marks_worktree_activity(self):
+        builds = self.root / "external builds"
+        (self.scripts[0].parent.parent / ".git").write_text("gitdir: fixture\n")
+        environment = dict(self.environment, BUILDS_ROOT=str(builds))
+        environment.pop("FRITZ_BUILD_ROOT")
+        probe = "import os; print(os.environ['CARGO_TARGET_DIR'], os.environ['FRITZ_DERIVED_DATA'], sep=chr(10))"
+        output = subprocess.check_output(self.command(0, sys.executable, "-c", probe),
+                                         env=environment, text=True)
+        cargo, derived_data = map(Path, output.splitlines())
+        self.assertEqual(cargo, builds / "Machine/Fritz/cargo")
+        self.assertTrue(derived_data.parent.joinpath(".active").is_file())
+        self.assertFalse(Path(self.environment["FRITZ_BUILD_ROOT"]).exists())
+
     def test_runner_builds_overlap_while_using_shared_package_caches(self):
         worker = self.root / "worker.py"
         worker.write_text("from pathlib import Path; import sys, time\n"
