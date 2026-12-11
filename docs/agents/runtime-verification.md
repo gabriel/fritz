@@ -260,7 +260,7 @@ preserve lock files while commands may be waiting on them.
 
 ## Build storage
 
-Build and test tasks enter `scripts/build-cache.py`, which defaults to `~/Builds/Machine/Fritz`.
+Build and test tasks enter `scripts/build-cache.py`, which uses `Machine/Fritz` under `BUILDS_ROOT` (default `$HOME/Builds`). The CI paths above use the same root.
 `FRITZ_BUILD_ROOT` overrides the writable output root, including direct script
 calls and release tools. `FRITZ_CACHE_ROOT` separately selects package/compiler
 cache storage and defaults to `FRITZ_BUILD_ROOT`, preserving the local layout.

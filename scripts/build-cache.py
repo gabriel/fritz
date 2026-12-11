@@ -9,7 +9,8 @@ import sys
 
 
 ROOT = Path(__file__).resolve().parent.parent
-BUILD_ROOT = Path(os.environ.get("FRITZ_BUILD_ROOT", "~/Builds/Machine/Fritz")).expanduser().resolve()
+BUILDS_ROOT = Path(os.environ.get("BUILDS_ROOT") or Path.home() / "Builds").expanduser().resolve()
+BUILD_ROOT = Path(os.environ.get("FRITZ_BUILD_ROOT", BUILDS_ROOT / "Machine/Fritz")).expanduser().resolve()
 CACHE_ROOT = Path(os.environ.get("FRITZ_CACHE_ROOT", str(BUILD_ROOT))).expanduser().resolve()
 CHECKOUT = BUILD_ROOT / "worktrees" / hashlib.sha256(os.fsencode(ROOT)).hexdigest()[:16]
 
@@ -65,7 +66,7 @@ def main():
     for path in paths.values():
         path.mkdir(parents=True, exist_ok=True)
     if not setup and (ROOT / ".git").is_file() and CHECKOUT.is_relative_to(
-        (Path.home() / "Builds/Machine").resolve()
+        (BUILDS_ROOT / "Machine").resolve()
     ):
         (CHECKOUT / ".active").touch()
     environment = dict(os.environ, **{key: str(path) for key, path in paths.items()})
