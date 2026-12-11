@@ -34,3 +34,11 @@
 ## Delegated native CI rerun
 
 > The user cleared the stuck job on the Mac mini. Monitor the native checks for REL #934 and Fritz #302 through the requested reruns and completion. Diagnose and fix failures, coordinate with me before pushing a fix or restarting a running job, log any delegated prompts, and confirm the final status on each latest PR head.
+
+## Merge follow-up
+
+> Try to merge them
+
+## Delegated Fritz merge
+
+> Prepare Fritz PR #302 for a normal GitHub squash merge and monitor it through merge or a concrete blocker. Use its existing worktree at ~/.codex/worktrees/configurable-builds-root/fritz, preserving the existing local prompt-log commit. Resolve conflicts with main, diagnose and fix native-check failures, push, and merge only through standard branch protections. Preserve unrelated changes, log this user follow-up and this delegated prompt in the existing docs/prompts file, and report what changed and the verified status. You own Fritz only.
