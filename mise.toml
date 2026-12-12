@@ -126,6 +126,22 @@ swift test "$@" --scratch-path "$FRITZ_SWIFT_BUILD" --cache-path "$FRITZ_SWIFT_C
 swift test "$@" --package-path app --scratch-path "$FRITZ_APP_SWIFT_BUILD" --cache-path "$FRITZ_SWIFT_CACHE"
 '''
 
+[tasks.eval-app-use]
+description = "Exercise Inbox, Linear and GitHub workflows with local fixtures"
+shell = "{{ vars.locked_shell }}"
+run = '''
+swift test --package-path app --scratch-path "$FRITZ_APP_SWIFT_BUILD" --cache-path "$FRITZ_SWIFT_CACHE" --filter 'WorkspaceTests.test(Linear|GitHub|InboxInterleaves)'
+'''
+
+[tasks.eval-lantern]
+description = "Check the live Lantern demo using the staged release agent and ~/.github (read only)"
+shell = "{{ vars.locked_shell }}"
+run = '''
+export FRITZ_LANTERN_EVAL_AGENT="$PWD/dist/Fritz.app/Contents/Resources/fritz"
+test -x "$FRITZ_LANTERN_EVAL_AGENT" || { echo 'Stage a release build first. See docs/agents/app-use-evals.md.' >&2; exit 1; }
+swift test --package-path app --scratch-path "$FRITZ_APP_SWIFT_BUILD" --cache-path "$FRITZ_SWIFT_CACHE" --filter LanternAppUseEvals
+'''
+
 [tasks.eval-websites]
 description = "Run opt-in live browser and native observation evals with the staged app and installed local model"
 depends = ["build"]
