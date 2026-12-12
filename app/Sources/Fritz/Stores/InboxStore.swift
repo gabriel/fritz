@@ -12,7 +12,7 @@ struct InboxRequest: Identifiable, Codable {
     }
 
     let id: UUID
-    let title: String
+    var title: String
     let projectID: UUID?
     var threadID: UUID?
     let entryID: UUID?
@@ -121,8 +121,15 @@ struct InboxRequest: Identifiable, Codable {
         for var row in active {
             guard let alert = row.github else { continue }
             let removed = alert.accountID != accountID || !inScope.contains(alert.repositoryID)
-            let ended = refreshed.contains(alert.repositoryID) && !alerts.contains { $0.0.matches(alert) }
-            guard removed || ended else { continue }
+            let current = alerts.first { $0.0.matches(alert) }
+            let ended = refreshed.contains(alert.repositoryID) && current == nil
+            if !removed, !ended {
+                if let (_, title) = current, row.title != title {
+                    row.title = title
+                    changes.append(row)
+                }
+                continue
+            }
             row.github?.active = false
             if row.status == .captured {
                 row.status = .finished

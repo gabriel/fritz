@@ -180,6 +180,22 @@ import FritzUpdates
         XCTAssertEqual(try String(contentsOf: log, encoding: .utf8), writes)
     }
 
+    func testInboxInterleavesSourcesAndKeepsSelectionDistinct() throws {
+        let id = UUID()
+        let notification = LinearNotification(id: id, type: "issueMention", actor: nil,
+            createdAt: "2026-12-10T00:00:00Z", updatedAt: "2026-12-11T12:00:00.123Z",
+            readAt: nil, issue: nil, project: nil, comment: nil)
+        let date = try XCTUnwrap(notification.timestamp)
+        let alert = GitHubInboxAlert(accountID: 12, repositoryID: 4, pullID: "pull-42",
+            repository: "example/library", number: 42, reason: .assigned, head: nil)
+        let newest = InboxRequest(id: id, title: "Fix tests", projectID: nil, entryID: nil, approval: nil,
+            status: .captured, updated: date.addingTimeInterval(1), github: alert)
+        let oldest = InboxRequest(id: UUID(), title: "Check release", projectID: nil, entryID: nil, approval: nil,
+            status: .captured, updated: date.addingTimeInterval(-1))
+        let items = InboxItem.timeline(requests: [newest, oldest], notifications: [notification])
+        XCTAssertEqual(items.map(\.id), [.request(id), .linear(id), .request(oldest.id)])
+    }
+
     func testGitHubInboxKeepsReadAssignmentAcrossRestartAndAlertsOnReassignment() throws {
         let root = try directory()
         let alert = GitHubInboxAlert(accountID: 12, repositoryID: 4, pullID: "pull-42",
@@ -191,9 +207,10 @@ import FritzUpdates
         XCTAssertTrue(inbox.update(originalID, status: .finished))
 
         let reopened = WorkspaceStore(agent: AgentClient(), dataDirectory: root).inbox
-        reopened.reconcileGitHub(accountID: 12, inScope: [4, 5], refreshed: [4], alerts: [(alert, "Fix tests")])
+        reopened.reconcileGitHub(accountID: 12, inScope: [4, 5], refreshed: [4], alerts: [(alert, "[APP-42] Fix tests")])
         XCTAssertEqual(reopened.requests.map(\.id), [originalID])
         XCTAssertEqual(reopened.attentionCount, 0)
+        XCTAssertEqual(reopened.requests.first?.title, "[APP-42] Fix tests")
 
         // An incomplete sync of the selected repositories cannot imply unassignment.
         reopened.reconcileGitHub(accountID: 12, inScope: [4, 5], refreshed: [5], alerts: [])
@@ -208,6 +225,11 @@ import FritzUpdates
 
         reopened.reconcileGitHub(accountID: 12, inScope: [5], refreshed: [], alerts: [])
         XCTAssertEqual(reopened.attentionCount, 0)
+    }
+
+    func testLinearReferencesInPullTitlesAreDistinctWholeKeys() {
+        XCTAssertEqual(GitHubPullRequest.linearIssueKeys(in: "[APP-42] Correct APP-42 and WEB2-71"), ["APP-42", "WEB2-71"])
+        XCTAssertTrue(GitHubPullRequest.linearIssueKeys(in: "X_APP-42, APP-1a, v1-3, foo-42").isEmpty)
     }
 
     func testGitHubRepairRequiresMatchingOriginAndPullHead() async throws {

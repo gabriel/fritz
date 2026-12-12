@@ -263,6 +263,13 @@ review requests become Inbox items. Failed checks also create Inbox items for
 PRs you authored or are assigned to. Marking an item as read preserves that
 choice across syncs. A new assignment or failure can bring the PR back.
 
+If Linear is connected, put an uppercase issue key such as `APP-42` in the PR
+title. Choose **View APP-42 in Linear** on the pull request to look it up in
+your connected workspace. An issue opened from Linear or Inbox also lists open
+pull requests with that key in their titles from the repositories you sync.
+Select a PR to review it in Fritz. Matching uses the title alone, so check the
+workspace and repository before writing.
+
 From a pull request you can comment, assign or unassign yourself, submit a
 review, merge the displayed head commit, and rerun failed GitHub Actions jobs.
 GitHub applies its repository permissions and branch rules to these actions.
@@ -296,7 +303,11 @@ Fritz saves the first match in Inbox and posts a macOS notification if allowed.
 Use **Stop Checking** to end a request. An unavailable tab, missing WebKit Accessibility
 permission, or model error pauses the check and shows the reason in Inbox.
 
-Open **Inbox** above Projects to see requests across Fritz. Use the sidebar icon
+Open **Inbox** above Projects to see Fritz requests, GitHub alerts and Linear
+notifications together, newest first. Use **All Sources** to filter any tab
+by source. PR title updates keep the existing alert’s read and snooze choices.
+
+Use the sidebar icon
 in the window toolbar to hide or show the left sidebar. Use **New Request**
 to submit a task using an available default chat model. Choose a project or leave
 it under **No project**. **Start Request** sends the request in a new chat.

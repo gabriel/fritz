@@ -74,8 +74,11 @@ private enum LinearIssueScope: String, CaseIterable {
 }
 
 struct LinearBrowserView: View {
-    let store: LinearStore
+    let state: FritzState
     var initial: LinearRoute?
+    var fromPull = false
+    private var store: LinearStore { state.linear }
+    @Environment(\.dismiss) private var dismiss
     @State private var category: LinearCollection = .issues
     @State private var issueScope: LinearIssueScope = .active
     @State private var path: [LinearRoute] = []
@@ -88,7 +91,7 @@ struct LinearBrowserView: View {
         NavigationStack(path: $path) {
             Group {
                 if let initial {
-                    LinearDetailView(store: store, route: initial)
+                    detail(initial)
                 } else {
                     VStack(spacing: 0) {
                         browserHeader
@@ -99,7 +102,12 @@ struct LinearBrowserView: View {
                 }
             }
             .navigationDestination(for: LinearRoute.self) { route in
-                LinearDetailView(store: store, route: route)
+                detail(route)
+            }
+            .toolbar {
+                if initial != nil {
+                    Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
+                }
             }
         }
         .sheet(isPresented: $showsNewIssue) {
@@ -115,6 +123,10 @@ struct LinearBrowserView: View {
             }
         }
         .id(store.connection)
+    }
+
+    private func detail(_ route: LinearRoute) -> some View {
+        LinearDetailView(state: state, route: route, fromPull: fromPull)
     }
 
     private var browserHeader: some View {
@@ -424,6 +436,8 @@ private struct LinearRecordsView: View {
 }
 
 private struct LinearDetail: Codable {
+    // Earlier cached details were keyed by UUID and omitted the ID from the payload.
+    let id: String?
     let name: String
     let identifier: String?
     let url: URL?
@@ -441,8 +455,11 @@ private struct LinearDetail: Codable {
 }
 
 private struct LinearDetailView: View {
-    let store: LinearStore
+    let state: FritzState
     let route: LinearRoute
+    let fromPull: Bool
+    private var store: LinearStore { state.linear }
+    @State private var selectedPull: GitHubPullRequest?
     @State private var detail: LinearDetail?
     @State private var error: String?
     @State private var comments: [LinearComment] = []
@@ -495,6 +512,10 @@ private struct LinearDetailView: View {
             }
         }
         .task(id: store.writeRevision) { await load() }
+        .sheet(item: $selectedPull) { pull in
+            GitHubWorkspaceView(state: state, initialPull: pull.id)
+                .frame(minWidth: 690, idealWidth: 850, minHeight: 490, idealHeight: 570)
+        }
         .sheet(item: $writeAction) { action in
             if let author = store.connection {
                 LinearWriteSheet(store: store, author: author, action: action) { _ in }
@@ -514,7 +535,7 @@ private struct LinearDetailView: View {
             Spacer(minLength: 0)
             if target.0 == "issue", store.canWrite {
                 Button("Edit Issue…", systemImage: "pencil") {
-                    writeAction = .edit(target.1, detail.name, detail.description ?? "")
+                    writeAction = .edit(detail.id ?? target.1, detail.name, detail.description ?? "")
                 }
                 .labelStyle(.iconOnly)
                 .buttonStyle(FritzButtonStyle(.floating, shape: .circle))
@@ -538,7 +559,17 @@ private struct LinearDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 if let value = detail.description, !value.isEmpty {
-                    Text(value).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                    linearText(value).frame(maxWidth: .infinity, alignment: .leading)
+                }
+                if !fromPull, let key = detail.identifier {
+                    ForEach(state.github.pulls.filter { $0.linearIssueKeys.contains(key) }) { pull in
+                        HStack {
+                            Button(pull.label, systemImage: "arrow.triangle.pull") { selectedPull = pull }
+                                .buttonStyle(.link)
+                                .help(pull.title)
+                            if pull.hasFailingChecks { Text("Checks failing").foregroundStyle(.orange) }
+                        }
+                    }
                 }
                 if inlineProperties {
                     properties(detail)
@@ -548,7 +579,7 @@ private struct LinearDetailView: View {
                     Text("Activity").font(.headline).accessibilityAddTraits(.isHeader)
                     Spacer()
                     if store.canWrite {
-                        Button("Add Comment…", systemImage: "bubble") { writeAction = .comment(target.1) }
+                        Button("Add Comment…", systemImage: "bubble") { writeAction = .comment(detail.id ?? target.1) }
                             .buttonStyle(FritzButtonStyle(.floating))
                     }
                 }
@@ -629,6 +660,16 @@ private struct LinearDetailView: View {
         }
     }
 
+    private func linearText(_ text: String) -> some View {
+        let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+        let rendered = (try? AttributedString(markdown: text, options: options)) ?? AttributedString(text)
+        return Text(rendered)
+            .textSelection(.enabled)
+            .environment(\.openURL, OpenURLAction { url in
+                url.scheme == "https" ? .systemAction : .discarded
+            })
+    }
+
     private func commentRow(_ comment: LinearComment, highlighted: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
@@ -640,7 +681,7 @@ private struct LinearDetailView: View {
                         .help(date.formatted(date: .abbreviated, time: .shortened))
                 }
             }.font(.caption)
-            Text(comment.body).textSelection(.enabled)
+            linearText(comment.body)
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
