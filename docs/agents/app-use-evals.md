@@ -7,7 +7,7 @@ is a Linear issue. The demo uses one account for both roles.
 
 ## Run the scripts
 
-From a [prepared macOS checkout](runtime-verification.md), run either task.
+From a [prepared macOS checkout](runtime-verification.md), start with either task below.
 
 | Command | What it does | Expected result on December 12, 2026 |
 | --- | --- | --- |
@@ -25,6 +25,42 @@ post messages or change triage. Ordinary test runs skip these two live checks.
 The live assertions describe a point in time. If someone merges a PR, changes
 an assignment, resolves the review or pushes a commit, check the new state
 before updating the expectations. Do not reopen completed work to make a test pass.
+
+## Drive the native Inbox
+
+Run `mise eval-inbox-ui` on a signed-in Mac with Accessibility access for
+the terminal. Use the signed release and demo accounts above. The staged
+app must already have access to GitHub as **gabriel** and to **rel-me** with
+Linear writing enabled. The script expects English controls. Leave the
+staged windows alone while it runs.
+
+The [runner](../../tests/lantern_inbox.py) starts a loopback mock chat provider
+and checks the private demo before and after the run. The [UI test](../../app/Tests/FritzTests/LanternInboxUI.swift)
+opens the checkout's staged Fritz twice using one temporary workspace scoped
+to Lantern. It targets each child process through macOS Accessibility. All
+remote writes go through native controls. The GitHub token file and a
+separate staged Linear agent are used for independent reads. The model's
+proposal is scripted. The approval, service write and tool result are real.
+
+| ID | Native path | What the test verifies |
+| --- | --- | --- |
+| UI-01 | Inbox → #4 → Snooze → For One Hour → quit and reopen → Snoozed → Unsnooze | The assignment survives restart and returns to Open. Mark as Read moves it to History while #2 stays open. |
+| UI-02 | View Pull Request → View REL-8 in Linear → Done → View REL-11 in Linear | #4 shows passing checks, assignment and disabled self-review. Both sheets show the correct issue. |
+| UI-03 | REL-11 → Edit Issue → change title → Cancel → Add Comment | The original title remains. The Linear draft enables Post Comment. |
+| UI-04 | PR #4 → Comment or review | The GitHub draft enables Post Comment. A successful post must show a receipt and appear exactly once on the PR. |
+| UI-05 | Inbox → New Request → Start Request → Inbox → Review Linear change | Check the team, title and requirements. Decline must reach the model without creating a ticket. Approval must return the matching issue identifier. |
+
+The default run discards both comment drafts and declines the proposal.
+**`mise eval-inbox-ui -- --write` publishes missing demo activity.** It checks
+for each exact comment and filters the REL team by exact title before
+approving the feature. A rerun skips existing writes and checks the counts.
+Run one instance at a time. If someone edits these records, inspect the demo
+before using write mode again. A partial run can leave completed posts in place.
+
+On December 12 the native run posted the [REL-11 comment](https://linear.app/relme/issue/REL-11/lantern-demo-bug-pasted-gear-loses-its-checkboxes#comment-96fcb333)
+and [PR #4 comment](https://github.com/gabriel/lantern-fritz-demo/pull/4#issuecomment-7660328801)
+and created [REL-13](https://linear.app/relme/issue/REL-13/lantern-demo-feature-preview-packing-lists-before-export)
+for the preview feature. No pull request was merged or approved by this test.
 
 ## Try the two roles in Fritz
 
@@ -53,8 +89,7 @@ before updating the expectations. Do not reopen completed work to make a test pa
 **Offline** means the local script exercises app logic with synthetic data.
 **Live** identifies service activity or a read through the live script.
 **Earlier** records work from the original Lantern walkthrough. Rows describing
-writes are a record of completed actions. Replaying the two commands above does
-not repeat them.
+writes are a record of completed actions. The default commands leave remote data unchanged.
 
 | ID | Activity and pass condition | Evidence |
 | --- | --- | --- |

@@ -474,7 +474,7 @@ for the exercised native workflows and final artifact provenance.
 
 ## GitHub and Linear in Inbox
 
-See [App Use Evals](app-use-evals.md) for offline checks, live Lantern checks and the PM and developer walkthroughs.
+See [App Use Evals](app-use-evals.md) for offline checks, live Lantern checks, the native Inbox UI runner and the PM and developer walkthroughs.
 
 ## Inbox tab conditions
 
