@@ -112,6 +112,13 @@ private struct LinearSnapshot: Codable {
     var syncedAt: Date?
     var read: Set<UUID> = []
     var snoozed: [UUID: Date] = [:]
+
+    mutating func replaceRows(_ notifications: [LinearNotification]) {
+        rows = notifications
+        let remaining = Set(rows.map(\.id))
+        read.formIntersection(remaining)
+        snoozed = snoozed.filter { remaining.contains($0.key) && $0.value > .now }
+    }
 }
 
 @MainActor @Observable
@@ -300,8 +307,14 @@ final class LinearStore: NSObject, ASWebAuthenticationPresentationContextProvidi
         }
         if response.failure == "unavailable" {
             current.browseCache = nil
+            offlineAsOf = nil
             if let id = variables["id"] as? String {
-                current.rows.removeAll { $0.issue?.id == id || $0.project?.id == id }
+                let issueLookup = method == "issue" || method == "comments"
+                let remaining = current.rows.filter { row in
+                    if row.issue?.id == id || row.project?.id == id { return false }
+                    return !issueLookup || row.issue?.identifier?.caseInsensitiveCompare(id) != .orderedSame
+                }
+                current.replaceRows(remaining)
             }
             try replace(current)
             throw AgentFailure(message: "This Linear resource is no longer accessible.")
@@ -316,8 +329,10 @@ final class LinearStore: NSObject, ASWebAuthenticationPresentationContextProvidi
         guard let data = response.data else {
             throw AgentFailure(message: "Linear returned an incomplete response.")
         }
-        offlineAsOf = nil
-        if method != "inbox" {
+        // Chat resolves a write target with a smaller payload than the browser uses.
+        // A fresh-only lookup must neither consume nor replace the browser's copy.
+        if allowCached, method != "inbox" {
+            offlineAsOf = nil
             let encoded = try JSONEncoder().encode(data)
             var cache = current.browseCache ?? [:]
             cache[key] = nil
@@ -408,10 +423,13 @@ final class LinearStore: NSObject, ASWebAuthenticationPresentationContextProvidi
                 guard original == generation, var updated = snapshot, updated.identity == identity else {
                     return
                 }
-                updated.rows = fetched.values.sorted { $0.updatedAt > $1.updatedAt }
+                // Linear can reuse the group ID for a new reply. Keep the snooze,
+                // but do not carry a local read onto a different comment.
+                for row in updated.rows where row.comment?.id != fetched[row.id]?.comment?.id {
+                    updated.read.remove(row.id)
+                }
+                updated.replaceRows(fetched.values.sorted { $0.updatedAt > $1.updatedAt })
                 updated.syncedAt = .now
-                updated.read.formIntersection(fetched.keys)
-                updated.snoozed = updated.snoozed.filter { fetched[$0.key] != nil && $0.value > .now }
                 try replace(updated)
                 error = nil
             } catch { if original == generation { self.error = error.localizedDescription } }
@@ -427,7 +445,8 @@ final class LinearStore: NSObject, ASWebAuthenticationPresentationContextProvidi
         (snapshot?.snoozed[row.id] ?? .distantPast) > .now
     }
     func triage(_ row: LinearNotification, read: Bool = false, until: Date? = nil) {
-        guard var updated = snapshot else { return }
+        guard var updated = snapshot,
+              updated.rows.contains(where: { $0.id == row.id && $0.comment?.id == row.comment?.id }) else { return }
         if read { updated.read.insert(row.id) }
         updated.snoozed[row.id] = until
         do { try replace(updated) } catch { self.error = error.localizedDescription }

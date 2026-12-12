@@ -81,8 +81,11 @@ import FritzUpdates
             elif request["params"]["variables"].get("after"):
                 reply.update(type="error", message="Page interrupted")
             else:
-                node = {"id": first if mode == "first" else second, "type": "issueMention",
-                        "updatedAt": "2026-12-09T15:00:00Z", "createdAt": "2026-12-09T15:00:00Z"}
+                reply_id = "reply-2" if mode == "reply" else "reply-1"
+                node = {"id": first if mode in ("first", "edit", "reply") else second, "type": "issueCommentMention",
+                        "updatedAt": "2026-12-09T15:0" + ("0" if mode == "first" else "1") + ":00Z",
+                        "createdAt": "2026-12-09T15:00:00Z",
+                        "comment": {"id": reply_id, "body": mode, "createdAt": "2026-12-09T15:00:00Z"}}
                 page = {"nodes": [node], "pageInfo": {"hasNextPage": mode == "partial", "endCursor": "next"}}
                 reply["result"] = {"data": {"page": page}}
             print(json.dumps(reply), flush=True)
@@ -109,6 +112,22 @@ import FritzUpdates
         await reopened.restore()
         XCTAssertEqual(reopened.rows.map(\.id), [original])
         XCTAssertEqual(reopened.unreadCount, 0)
+        try select("edit")
+        await reopened.refresh(manual: true)
+        XCTAssertEqual(reopened.rows.first?.comment?.body, "edit")
+        XCTAssertEqual(reopened.unreadCount, 0, "Editing the same comment should preserve local triage")
+        reopened.triage(first, until: .now.addingTimeInterval(3600))
+        try select("reply")
+        await reopened.refresh(manual: true)
+        XCTAssertEqual(reopened.rows.first?.id, original)
+        let reply = try XCTUnwrap(reopened.rows.first)
+        XCTAssertEqual(reply.comment?.id, "reply-2")
+        XCTAssertFalse(reopened.isRead(reply))
+        XCTAssertTrue(reopened.isSnoozed(reply))
+        reopened.triage(reply)
+        XCTAssertEqual(reopened.unreadCount, 1, "A different reply in the same group needs attention")
+        reopened.triage(first, read: true)
+        XCTAssertEqual(reopened.unreadCount, 1, "A stale selection must not mark the new reply read")
         try select("second")
         await reopened.refresh(manual: true)
         XCTAssertEqual(reopened.rows.map(\.id), [replacement])
@@ -132,15 +151,19 @@ import FritzUpdates
             method = request["method"]
             if method == "linear.status":
                 result = {"connection": identity, "canWrite": identity is not None}
+            elif method == "linear.teams":
+                result = {"data": {"page": {"nodes": [{"key": "TEST", "name": "Demo", "id": "team-id"}],
+                                            "pageInfo": {"hasNextPage": False}}}}
             elif method == "linear.issue":
                 result = {"data": {"item": {"id": "issue-id", "identifier": "TEST-12", "name": "Target"}}}
             elif method == "linear.disconnect":
                 identity = None
                 result = {"revoked": True}
-            elif method == "linear.createComment":
+            elif method in ("linear.createIssue", "linear.updateIssue", "linear.createComment"):
                 with writes.open("a") as output:
                     output.write(json.dumps(request["params"]["variables"]) + "\n")
-                result = {"data": {"write": {"success": True, "item": {"id": "comment-id"}}}}
+                item = {"id": "comment-id"} if method == "linear.createComment" else {"id": "issue-id", "identifier": "TEST-12"}
+                result = {"data": {"write": {"success": True, "item": item}}}
             else:
                 print(json.dumps({"type": "error", "id": request["id"], "message": "No fixture for " + method}), flush=True)
                 continue
@@ -165,12 +188,28 @@ import FritzUpdates
         XCTAssertEqual(declined["error"] as? String, "The Linear change was not approved. Do not retry.")
         XCTAssertFalse(FileManager.default.fileExists(atPath: log.path))
 
+        let created = await integrations.execute(.createLinearIssue,
+            details: #"{"teamKey":"TEST","title":"Target","description":"Export maps"}"#, scope: scope) { approval in
+                XCTAssertEqual(approval.destination, "Test · TEST · Demo")
+                XCTAssertEqual(approval.content, "Target\n\nExport maps")
+                return true
+            }
+        XCTAssertEqual(created["identifier"] as? String, "TEST-12")
+        let updated = await integrations.execute(.updateLinearIssue,
+            details: #"{"issue":"TEST-12","description":"Preserve duplicate maps"}"#, scope: scope) { approval in
+                XCTAssertEqual(approval.destination, "Test · TEST-12 · Target")
+                XCTAssertTrue(approval.content.contains("Preserve duplicate maps"))
+                return true
+            }
+        XCTAssertEqual(updated["id"] as? String, "issue-id")
         let approved = await integrations.execute(.postLinearComment, details: arguments, scope: scope) { _ in true }
         XCTAssertEqual(approved["id"] as? String, "comment-id")
         let writes = try String(contentsOf: log, encoding: .utf8)
-        let fields = try JSONDecoder().decode([String: String].self, from: Data(writes.utf8))
-        XCTAssertEqual(fields["id"], "issue-id")
-        XCTAssertEqual(fields["body"], "Synthetic test comment")
+        let fields = try writes.split(separator: "\n").map { try JSONDecoder().decode([String: String].self, from: Data($0.utf8)) }
+        XCTAssertEqual(fields.map { $0["teamID"] ?? $0["id"] }, ["team-id", "issue-id", "issue-id"])
+        XCTAssertEqual(fields.first?["title"], "Target")
+        XCTAssertEqual(fields.compactMap { $0["description"] }, ["Export maps", "Preserve duplicate maps"])
+        XCTAssertEqual(fields.last?["body"], "Synthetic test comment")
 
         let disconnected = await integrations.execute(.postLinearComment, details: arguments, scope: scope) { _ in
             await linear.disconnect()
@@ -178,6 +217,100 @@ import FritzUpdates
         }
         XCTAssertEqual(disconnected["error"] as? String, "Linear write access changed. Start a new turn.")
         XCTAssertEqual(try String(contentsOf: log, encoding: .utf8), writes)
+    }
+
+    func testLinearIssueAfterDeclinedChatPreviewAndLostAccess() async throws {
+        let root = try directory()
+        let mode = root.appending(path: "mode")
+        try "online".write(to: mode, atomically: true, encoding: .utf8)
+        let script = #"""
+        import json, pathlib, sys, uuid
+        issue = {"id": str(uuid.uuid4()), "identifier": "REL-8", "name": "Packing list",
+                 "description": "Preserve duplicates. See PR #4."}
+        def mention(item):
+            return {"id": str(uuid.uuid4()), "type": "issueCommentMention", "issue": item,
+                    "comment": {"id": "reply", "body": "Two maps?", "createdAt": "2026-12-10T10:00:00Z"},
+                    "createdAt": "2026-12-10T10:00:00Z", "updatedAt": "2026-12-10T10:00:00Z"}
+        rows = [mention(issue), mention(dict(issue, id=str(uuid.uuid4()), identifier="REL-80"))]
+        for line in sys.stdin:
+            request = json.loads(line)
+            mode = pathlib.Path(sys.argv[1]).read_text()
+            if request["method"] == "linear.status":
+                result = {"connection": {"organization": "org", "viewer": "viewer", "name": "Test"}, "canWrite": True}
+            elif request["method"] == "linear.inbox":
+                result = {"data": {"page": {"nodes": rows, "pageInfo": {"hasNextPage": False}}}}
+            elif request["method"] == "linear.issue":
+                result = {"data": {"item": issue}} if mode == "online" else {"failure": mode}
+            else:
+                print(json.dumps({"type": "error", "id": request["id"], "message": "Unexpected request"}), flush=True)
+                continue
+            print(json.dumps({"type": "result", "id": request["id"], "result": result}), flush=True)
+        """#
+        let agent = AgentClient(executableURL: URL(fileURLWithPath: "/usr/bin/python3"),
+                                arguments: ["-u", "-c", script, mode.path])
+        agent.start()
+        defer { agent.stop() }
+        let database = AppDatabase(directory: root)
+        let linear = LinearStore(agent: agent, database: database)
+        await linear.restore()
+        await linear.refresh()
+        let mention = try XCTUnwrap(linear.rows.first { $0.issue?.identifier == "REL-8" })
+        XCTAssertEqual(mention.destination, .issue(try XCTUnwrap(mention.issue?.id), mention.comment))
+        linear.triage(mention, until: .now.addingTimeInterval(3600))
+        XCTAssertEqual(linear.unreadCount, 1)
+
+        struct Detail: Codable { let description: String? }
+        let key = ["id": "REL-8"]
+        let online: LinearItemResponse<Detail> = try await linear.read("issue", variables: key)
+        let integrations = DesktopIntegrations(database: database, agent: agent, linear: linear)
+        let scope = await integrations.scope()
+        let declined = await integrations.execute(.postLinearComment, details: #"{"issue":"REL-8","body":"Ship it"}"#,
+                                                   scope: scope) { _ in false }
+        XCTAssertEqual(declined["error"] as? String, "The Linear change was not approved. Do not retry.")
+
+        try "offline".write(to: mode, atomically: true, encoding: .utf8)
+        let reopened = LinearStore(agent: agent, database: database)
+        await reopened.restore()
+        XCTAssertTrue(reopened.isSnoozed(mention))
+        reopened.triage(mention)
+        XCTAssertEqual(reopened.unreadCount, 2)
+        let offline: LinearItemResponse<Detail> = try await reopened.read("issue", variables: key)
+        XCTAssertEqual(offline.item.description, online.item.description)
+        XCTAssertNotNil(reopened.offlineAsOf)
+
+        try "unavailable".write(to: mode, atomically: true, encoding: .utf8)
+        do {
+            let _: LinearItemResponse<Detail> = try await reopened.read("issue", variables: key)
+            XCTFail("An inaccessible issue must not be shown from cache")
+        } catch let error as AgentFailure {
+            XCTAssertTrue(error.message.contains("no longer accessible"))
+        }
+        XCTAssertNil(reopened.offlineAsOf)
+        await reopened.restore()
+        XCTAssertEqual(reopened.rows.compactMap { $0.issue?.identifier }, ["REL-80"])
+        XCTAssertEqual(reopened.unreadCount, 1)
+    }
+
+    func testGitHubReviewFollowsRepositoryRenameDuringSnooze() throws {
+        let database = AppDatabase(directory: try directory())
+        let inbox = InboxStore(database: database)
+        inbox.restore()
+        func sync(_ name: String) {
+            let alert = GitHubInboxAlert(accountID: 12, repositoryID: 4, pullID: "pull-4",
+                                         repository: name, number: 4, reason: .review, head: nil)
+            inbox.reconcileGitHub(accountID: 12, inScope: [4], refreshed: [4], alerts: [(alert, "[REL-8] Packing list")])
+        }
+        sync("demo/trails")
+        let id = try XCTUnwrap(inbox.requests.first?.id)
+        inbox.snooze(id, until: .now.addingTimeInterval(3600))
+        sync("demo/lantern")
+        let restored = InboxStore(database: database)
+        restored.restore()
+        XCTAssertEqual(restored.requests.map(\.id), [id])
+        XCTAssertEqual(restored.attentionCount, 0)
+        XCTAssertEqual(restored.requests.first?.github?.url.absoluteString, "https://github.com/demo/lantern/pull/4")
+        restored.snooze(id, until: nil)
+        XCTAssertEqual(restored.attentionCount, 1)
     }
 
     func testInboxInterleavesSourcesAndKeepsSelectionDistinct() throws {

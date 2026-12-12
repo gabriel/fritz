@@ -124,8 +124,9 @@ struct InboxRequest: Identifiable, Codable {
             let current = alerts.first { $0.0.matches(alert) }
             let ended = refreshed.contains(alert.repositoryID) && current == nil
             if !removed, !ended {
-                if let (_, title) = current, row.title != title {
+                if let (incoming, title) = current, row.title != title || alert != incoming {
                     row.title = title
+                    row.github = incoming
                     changes.append(row)
                 }
                 continue

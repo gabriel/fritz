@@ -472,6 +472,10 @@ position's eligible logits without sampling an answer token.
 See the [migration verification and package measurements](llama-runtime-migration-2026-11-10.md)
 for the exercised native workflows and final artifact provenance.
 
+## GitHub and Linear in Inbox
+
+See [App Use Evals](app-use-evals.md) for offline checks, live Lantern checks, the native Inbox UI runner and the PM and developer walkthroughs.
+
 ## Inbox tab conditions
 
 Use an isolated profile and the `inbox-condition` model from
