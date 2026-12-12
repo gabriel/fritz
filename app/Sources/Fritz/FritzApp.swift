@@ -513,7 +513,7 @@ private struct FritzWorkspaceView: View {
             let trailingInset: CGFloat = 8
             VStack(spacing: 0) {
                 if state.workspace.destination == .linear, state.linear.connection != nil {
-                    LinearBrowserView(store: state.linear)
+                    LinearBrowserView(state: state)
                 } else if state.workspace.destination == .github, let account = state.github.account {
                     GitHubWorkspaceView(state: state)
                         .id(account.id)

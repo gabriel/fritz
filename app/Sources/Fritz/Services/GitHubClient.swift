@@ -47,6 +47,17 @@ struct GitHubPullRequest: Decodable, Identifiable, Sendable {
     let reviewDecision: String?
     let statusCheckRollup: Rollup?
 
+    // A title reference is a lookup hint, never authority to read or change an issue.
+    var linearIssueKeys: [String] { Self.linearIssueKeys(in: title) }
+
+    static func linearIssueKeys(in title: String) -> [String] {
+        var seen = Set<String>()
+        return title.matches(of: /\b[A-Z][A-Z0-9]{1,15}-[1-9][0-9]*\b/).compactMap { match in
+            let key = String(match.output)
+            return seen.insert(key).inserted ? key : nil
+        }
+    }
+
     var fullName: String { repository.nameWithOwner }
     var label: String { "\(fullName)#\(number)" }
     var url: URL { GitHubClient.webURL("\(fullName)/pull/\(number)") }

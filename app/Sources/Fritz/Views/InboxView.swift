@@ -4,12 +4,34 @@ import SwiftUI
 import Network
 import UserNotifications
 
+enum InboxItem: Identifiable {
+    enum ID: Hashable {
+        case request(UUID), linear(UUID)
+    }
+
+    case request(InboxRequest)
+    case linear(LinearNotification)
+
+    var id: ID {
+        switch self {
+        case .request(let request): .request(request.id)
+        case .linear(let row): .linear(row.id)
+        }
+    }
+
+    static func timeline(requests: [InboxRequest], notifications: [LinearNotification]) -> [Self] {
+        let items = requests.map { ($0.updated, Self.request($0)) }
+            + notifications.map { ($0.timestamp ?? .distantPast, Self.linear($0)) }
+        return items.sorted { $0.0 > $1.0 }.map(\.1)
+    }
+}
+
 struct InboxView: View {
     let state: FritzState
     let openModels: (ModelsLocation) -> Void
     private var workspace: WorkspaceStore { state.workspace }
     private var canUseRequestActions: Bool { workspace.canSave && !workspace.isEditing }
-    @State private var selection: UUID?
+    @State private var selection: InboxItem.ID?
     @State private var tab: InboxTab = .open
     @State private var filter: ProjectFilter = .all
     @State private var projects: [FritzProject] = []
@@ -20,7 +42,16 @@ struct InboxView: View {
     @State private var linearDetail: LinearNotification?
     @Environment(\.scenePhase) private var phase
 
-    private enum Source: String, CaseIterable { case all = "All Sources", fritz = "Fritz", github = "GitHub", linear = "Linear" }
+    private enum Source: String, Hashable { case all = "All Sources", fritz = "Fritz", github = "GitHub", linear = "Linear" }
+
+    private var sources: [Source] {
+        var options: [Source] = [.all, .fritz]
+        if state.github.hasCredential || workspace.inbox.requests.contains(where: { $0.github != nil }) {
+            options.append(.github)
+        }
+        if state.linear.connection != nil { options.append(.linear) }
+        return options
+    }
 
     private var linearRows: [LinearNotification] {
         guard source == .all || source == .linear else { return [] }
@@ -54,7 +85,7 @@ struct InboxView: View {
     }
 
     private var rows: [InboxRequest] {
-        guard source != .linear || state.linear.connection == nil else { return [] }
+        guard source != .linear else { return [] }
         return workspace.inbox.requests.filter { request in
             if source == .github && request.github == nil { return false }
             if source == .fritz && request.github != nil { return false }
@@ -74,14 +105,16 @@ struct InboxView: View {
     }
 
     var body: some View {
+        let items = InboxItem.timeline(requests: rows, notifications: linearRows)
+        let selected = items.first { $0.id == selection }
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
                 Text("Inbox").font(.headline).accessibilityAddTraits(.isHeader)
                 Spacer()
                 statusSelector
-                if state.linear.connection != nil {
+                if sources.count > 2 {
                     Picker("Source", selection: $source) {
-                        ForEach(Source.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                        ForEach(sources, id: \.self) { Text($0.rawValue).tag($0) }
                     }.labelsHidden().fixedSize()
                 }
                 projectSelector
@@ -107,22 +140,24 @@ struct InboxView: View {
                     .foregroundStyle(.orange).textSelection(.enabled).padding(.horizontal, 14)
             }
 
-            List(selection: $selection) {
-                ForEach(linearRows) { row in linearRow(row).tag(row.id) }
-                ForEach(rows) { request in requestRow(request).tag(request.id) }
+            List(items, selection: $selection) { item in
+                switch item {
+                case .linear(let row): linearRow(row).tag(item.id)
+                case .request(let request): requestRow(request).tag(item.id)
+                }
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .alternatingRowBackgrounds(.disabled)
             .overlay {
-                if rows.isEmpty && linearRows.isEmpty {
+                if items.isEmpty {
                     Text(tab == .history ? "No resolved requests" : tab == .snoozed ? "No snoozed requests" : "No open requests")
                         .foregroundStyle(.secondary)
                         .allowsHitTesting(false)
                 }
             }
 
-            if let row = linearRows.first(where: { $0.id == selection }) {
+            if case .linear(let row) = selected {
                 Divider()
                 VStack(alignment: .leading, spacing: 8) {
                     Label(row.title, systemImage: row.eventIcon).font(.headline)
@@ -159,7 +194,7 @@ struct InboxView: View {
                     .modifier(FritzGlassControlGroup())
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(14)
             }
-            if let request = rows.first(where: { $0.id == selection }) {
+            if case .request(let request) = selected {
                 Divider()
                 detail(request)
                     .id(request.id)
@@ -177,11 +212,15 @@ struct InboxView: View {
         }
         .sheet(item: $linearDetail) { row in
             if let route = row.destination, state.linear.connection != nil {
-                LinearBrowserView(store: state.linear, initial: route).frame(minWidth: 540, minHeight: 420)
+                LinearBrowserView(state: state, initial: route).frame(minWidth: 540, minHeight: 420)
             }
         }
-        .task(id: state.linear.connection?.viewer) {
-            guard state.linear.connection != nil else { source = .all; linearDetail = nil; return }
+        .onChange(of: sources) { _, options in
+            if !options.contains(source) { source = .all }
+        }
+        .task(id: state.linear.connection) {
+            linearDetail = nil
+            guard state.linear.connection != nil else { return }
             await state.linear.refresh()
             let monitor = NWPathMonitor()
             let paths = AsyncStream<NWPath.Status> { continuation in
@@ -218,6 +257,7 @@ struct InboxView: View {
         .sheet(isPresented: $showsCapture) {
             InboxCaptureSheet(projects: projects, state: state, openModels: openModels, projectID: $captureProjectID) { projectID in
                 tab = .open
+                if source != .fritz { source = .all }
                 if filter != .all { filter = projectID.map(ProjectFilter.project) ?? .standalone }
                 selection = nil
             }

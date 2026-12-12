@@ -5,9 +5,16 @@ struct GitHubWorkspaceView: View {
     let state: FritzState
     @State private var projects: [FritzProject] = []
     @State private var selection: String?
+    private let isSheet: Bool
+
+    init(state: FritzState, initialPull: String? = nil) {
+        self.state = state
+        _selection = State(initialValue: initialPull)
+        isSheet = initialPull != nil
+    }
 
     var body: some View {
-        GitHubPullRequestsView(state: state, projects: projects, selection: $selection, isSheet: false)
+        GitHubPullRequestsView(state: state, projects: projects, selection: $selection, isSheet: isSheet)
             .task(id: state.workspace.inboxProjectRevision) {
                 do { projects = try await state.workspace.repository.inboxProjects() }
                 catch { if !Task.isCancelled { state.workspace.error = error.localizedDescription } }
@@ -245,6 +252,12 @@ private struct GitHubPullDetail: View {
     @State private var rerunConfirmation: GitHubRun?
     @State private var reviewConfirmation: GitHubClient.Review?
     @State private var confirmsMerge = false
+    @State private var linearIssue: LinearIssueReference?
+
+    private struct LinearIssueReference: Identifiable {
+        let id: String
+        let connection: LinearIdentity
+    }
 
     private var github: GitHubIntegration { state.github }
     private var workspace: WorkspaceStore { state.workspace }
@@ -261,6 +274,14 @@ private struct GitHubPullDetail: View {
                 HStack {
                     Link(pull.label, destination: pull.url)
                     if let author = pull.author { Text("by \(author.login)").foregroundStyle(.secondary) }
+                }
+                if let connection = state.linear.connection {
+                    ForEach(pull.linearIssueKeys, id: \.self) { key in
+                        Button("View \(key) in Linear", systemImage: "link") {
+                            linearIssue = LinearIssueReference(id: key, connection: connection)
+                        }
+                        .buttonStyle(.link)
+                    }
                 }
                 HStack {
                     if pull.isAssigned(to: login) { Text("Assigned to you") }
@@ -344,6 +365,13 @@ private struct GitHubPullDetail: View {
         }
         .task(id: RunLoad(head: pull.headRefOid, revision: runRevision)) { await loadRuns() }
         .onDisappear { action?.cancel() }
+        .onChange(of: state.linear.connection) { linearIssue = nil }
+        .sheet(item: $linearIssue) { issue in
+            if state.linear.connection == issue.connection {
+                LinearBrowserView(state: state, initial: .issue(issue.id, nil), fromPull: true)
+                    .frame(minWidth: 540, minHeight: 420)
+            }
+        }
         .confirmationDialog("Rerun Failed Jobs?", isPresented: Binding(
             get: { rerunConfirmation != nil }, set: { if !$0 { rerunConfirmation = nil } }
         ), presenting: rerunConfirmation) { run in
