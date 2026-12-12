@@ -32,6 +32,7 @@ struct GitHubPullRequestsView: View {
     @State private var filter: Filter = .all
     @State private var repository: String?
     @State private var search = ""
+    @State private var commentDrafts: [String: String] = [:]
 
     private enum Filter: String, CaseIterable, Identifiable {
         case all = "All Open", authored = "Authored", assigned = "Assigned"
@@ -52,9 +53,10 @@ struct GitHubPullRequestsView: View {
     private var github: GitHubIntegration { state.github }
     private var visiblePulls: [GitHubPullRequest] {
         guard let login = github.account?.login else { return [] }
+        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
         return github.pulls.filter { pull in
             (repository == nil || pull.fullName == repository) && filter.includes(pull, login: login)
-                && (search.isEmpty || "\(pull.label) \(pull.title)".localizedCaseInsensitiveContains(search))
+                && (query.isEmpty || "\(pull.label) \(pull.title)".localizedCaseInsensitiveContains(query))
         }
     }
 
@@ -125,6 +127,11 @@ struct GitHubPullRequestsView: View {
                     .padding(.horizontal, 16)
                 Spacer()
             }
+        }
+        .onChange(of: github.account?.id) { commentDrafts.removeAll() }
+        .onChange(of: github.pulls.map(\.id)) { _, ids in
+            let open = Set(ids)
+            commentDrafts = commentDrafts.filter { open.contains($0.key) }
         }
         .onChange(of: github.selectedRepositories.map(\.fullName)) { _, names in
             if let repository, !names.contains(repository) { self.repository = nil }
@@ -219,7 +226,11 @@ struct GitHubPullRequestsView: View {
             Button("Pull Requests", systemImage: "chevron.left") { selection = nil }
                 .buttonStyle(FritzButtonStyle(.floating))
                 .padding(.horizontal, 12)
-            GitHubPullDetail(pull: pull, login: login, state: state, projects: projects) {
+            let draft = Binding(
+                get: { commentDrafts[pull.id] ?? "" },
+                set: { commentDrafts[pull.id] = $0.isEmpty ? nil : $0 }
+            )
+            GitHubPullDetail(pull: pull, login: login, state: state, projects: projects, comment: draft) {
                 if isSheet { dismiss() }
             }
             .id(pull.id)
@@ -239,13 +250,13 @@ private struct GitHubPullDetail: View {
     let login: String
     let state: FritzState
     let projects: [FritzProject]
+    @Binding var comment: String
     let didOpenChat: () -> Void
     @State private var runs: [GitHubRun] = []
     @State private var runError: String?
     @State private var isLoadingRuns = false
     @State private var runRevision = 0
     @State private var selectedProject: UUID?
-    @State private var comment = ""
     @State private var actionError: String?
     @State private var result: String?
     @State private var action: Task<Void, Never>?
@@ -345,7 +356,10 @@ private struct GitHubPullDetail: View {
                 HStack {
                     Button("Post Comment") {
                         let text = commentText
-                        perform("Comment posted.") { try await github.comment(text, on: pull); comment = "" }
+                        perform("Comment posted.") {
+                            try await github.comment(text, on: pull)
+                            if commentText == text { comment = "" }
+                        }
                     }
                     .disabled(!canAct || commentText.isEmpty)
                     Menu("Review") {
@@ -391,7 +405,7 @@ private struct GitHubPullDetail: View {
                 let text = commentText
                 perform("Review submitted.") {
                     try await github.review(review, text: text, pull: pull)
-                    comment = ""
+                    if commentText == text { comment = "" }
                 }
             }
         } message: { _ in

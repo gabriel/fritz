@@ -86,8 +86,8 @@ private struct InboxWindow {
         }
     }
 
-    func select(_ text: String) throws {
-        var node = try element("AXStaticText", text)
+    func select(_ text: String, sheet: Int = 0) throws {
+        var node = try element("AXStaticText", text, sheet: sheet)
         while node.role != "AXRow" {
             guard let parent: CFTypeRef = node.attribute("AXParent"), CFGetTypeID(parent) == AXUIElementGetTypeID() else {
                 throw UIError("No row for \(text)")
@@ -114,6 +114,45 @@ private struct InboxWindow {
         _ = try element("AXStaticText", "GitHub · gabriel")
     }
 
+    static let followUp = "Review REL-13 preview acceptance criteria before the next hike."
+
+    func chooseSource(_ name: String) throws {
+        try press("Source", role: "AXPopUpButton")
+        try press(name, role: "AXMenuItem")
+        try wait("source filter \(name)") {
+            guard let picker = surface(0)?.find("AXPopUpButton", name) else { return false }
+            return !picker.children.contains { $0.role == "AXMenu" }
+        }
+    }
+
+    func captureFollowUp() throws {
+        try chooseSource("GitHub")
+        try press("History")
+        _ = try element("AXStaticText", "No resolved requests")
+        try press("New Request")
+        try fill("Request", with: Self.followUp, sheet: 1)
+        try press("Save for Later", sheet: 1, role: "AXCheckBox")
+        try press("Save Request", sheet: 1)
+        _ = try element("AXPopUpButton", "All Sources")
+        _ = try element("AXStaticText", Self.followUp)
+        try chooseSource("GitHub")
+        _ = try element("AXStaticText", "gabriel/lantern-fritz-demo#2 · Assigned to you")
+        XCTAssertNil(surface(0)?.find("AXStaticText", Self.followUp))
+    }
+
+    func resolveFollowUp() throws {
+        try chooseSource("Fritz")
+        try select(Self.followUp)
+        _ = try element("AXButton", "Start in Chat", enabled: true)
+        try press("Decline")
+        _ = try element("AXStaticText", "No open requests")
+        try press("History")
+        _ = try element("AXStaticText", Self.followUp)
+        try chooseSource("GitHub")
+        _ = try element("AXStaticText", "No resolved requests")
+        try chooseSource("All Sources")
+    }
+
     func snooze() throws {
         try openInbox()
         try select(Self.assignment)
@@ -125,10 +164,64 @@ private struct InboxWindow {
         }
         try press("Snoozed")
         _ = try element("AXStaticText", Self.assignment)
+        try captureFollowUp()
+    }
+
+    func comparePulls() throws {
+        let field = "Comment or review"
+        let duration = "gabriel/lantern-fritz-demo#2"
+        let packing = "gabriel/lantern-fritz-demo#4"
+        let question = "Does a walk from 23:55 to 00:10 show 15 minutes?"
+        let feedback = "Keep both maps on the list."
+        try fill(field, with: feedback, sheet: 1)
+        try select(duration, sheet: 1)
+        _ = try element("AXLink", duration, sheet: 1)
+        let other = try element("AXTextField", field, sheet: 1)
+        XCTAssertEqual(other.attribute("AXValue") ?? "", "")
+        try press("View REL-7 in Linear", sheet: 1, role: "AXLink")
+        _ = try element("AXStaticText", "REL-7", sheet: 2)
+        _ = try element("AXHeading", "[Lantern demo] Bug · Westbound walks show a negative duration", sheet: 2)
+        try press("Done", sheet: 2)
+        try fill(field, with: question, sheet: 1)
+        try select(packing, sheet: 1)
+        _ = try element("AXLink", packing, sheet: 1)
+        let draft = try element("AXTextField", field, sheet: 1)
+        XCTAssertEqual(draft.attribute("AXValue") ?? "", feedback)
+
+        try fill("Search pull requests", with: "no matching Lantern work", sheet: 1)
+        _ = try element("AXStaticText", "No matching pull requests", sheet: 1)
+        try press("Clear search", sheet: 1)
+        try select(duration, sheet: 1)
+        _ = try element("AXLink", duration, sheet: 1)
+        let restored = try element("AXTextField", field, sheet: 1)
+        XCTAssertEqual(restored.attribute("AXValue") ?? "", question)
+        try fill("Search pull requests", with: "  rel-11  ", sheet: 1)
+        _ = try element("AXButton", "Clear search", sheet: 1)
+        try wait("only #4 matching the pasted issue key") {
+            guard let view = surface(1) else { return false }
+            return view.find("AXStaticText", packing) != nil && view.find("AXStaticText", duration) == nil
+        }
+        try press("Clear search", sheet: 1)
+        _ = try element("AXStaticText", duration, sheet: 1)
+        try press("All Open", sheet: 1, role: "AXMenuButton")
+        try press("Review Requested", sheet: 1, role: "AXMenuItem")
+        _ = try element("AXStaticText", "No matching pull requests", sheet: 1)
+        try press("Review Requested", sheet: 1, role: "AXMenuButton")
+        try press("Assigned", sheet: 1, role: "AXMenuItem")
+        _ = try element("AXStaticText", duration, sheet: 1)
+        try select(packing, sheet: 1)
+        _ = try element("AXLink", packing, sheet: 1)
+        let filtered = try element("AXTextField", field, sheet: 1)
+        XCTAssertEqual(filtered.attribute("AXValue") ?? "", feedback)
+        try fill(field, with: "   ", sheet: 1)
+        try wait("whitespace-only feedback to disable posting") {
+            surface(1)?.find("AXButton", "Post Comment")?.attribute("AXEnabled") == false
+        }
     }
 
     func review(_ scenario: InboxScenario) throws {
         try openInbox()
+        try resolveFollowUp()
         try press("Snoozed")
         try select(Self.assignment)
         try press("Unsnooze")
@@ -138,6 +231,7 @@ private struct InboxWindow {
         _ = try element("AXLink", "gabriel/lantern-fritz-demo#4", sheet: 1)
         _ = try element("AXStaticText", "Passing", sheet: 1)
         _ = try element("AXButton", "Unassign Me", sheet: 1)
+        try comparePulls()
         let review = try element("AXMenuButton", "Review", sheet: 1)
         XCTAssertEqual(review.attribute("AXEnabled"), false, "Authors cannot review their own work")
         try press("View REL-8 in Linear", sheet: 1, role: "AXLink")

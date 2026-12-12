@@ -49,6 +49,11 @@ proposal is scripted. The approval, service write and tool result are real.
 | UI-03 | REL-11 → Edit Issue → change title → Cancel → Add Comment | The original title remains. The Linear draft enables Post Comment. |
 | UI-04 | PR #4 → Comment or review | The GitHub draft enables Post Comment. A successful post must show a receipt and appear exactly once on the PR. |
 | UI-05 | Inbox → New Request → Start Request → Inbox → Review Linear change | Check the team, title and requirements. Decline must reach the model without creating a ticket. Approval must return the matching issue identifier. |
+| UI-06 | GitHub History → New Request → Save for Later | A PM follow-up opens under All Sources. Switching back to GitHub hides the local capture and keeps #2 visible. |
+| UI-07 | Restart → Fritz → Decline → History | The saved request survives restart, shows an enabled Start in Chat button, then moves to Fritz History when declined. GitHub History stays empty. |
+| UI-08 | #4 → draft feedback → #2 → View REL-7 in Linear → draft a different question → #4 | Check the duration ticket and confirm each PR keeps its own unsent text. |
+| UI-09 | Search for an absent term → Clear search → paste `  rel-11  ` | Empty results recover, the second draft remains and only #4 matches the padded issue key. |
+| UI-10 | All Open → Review Requested → Assigned | Neither self-authored PR needs the author's review. Both assignments return with the packing draft intact. Replacing it with spaces disables posting. |
 
 The default run discards both comment drafts and declines the proposal.
 **`mise eval-inbox-ui -- --write` publishes missing demo activity.** It checks
@@ -109,6 +114,7 @@ writes are a record of completed actions. The default commands leave remote data
 | IN-04 | Rename a PR or repository while an alert is read or snoozed. Preserve its identity and triage and refresh the title and URL. | Offline |
 | IN-05 | Open a linked issue, decline a Chat comment and reopen offline. Preserve the full description. After access is denied by key, drop REL-8 and its badge while retaining REL-80. | Offline |
 | IN-06 | Follow title keys from a PR and a matching open PR from Linear. Ignore repeated keys and partial matches. Check Markdown links in issue details. | Earlier native UI, offline parser and live links |
+| IN-07 | Refresh a locally read Linear group. Edits to the same comment stay read. A new reply on the same group ID stays snoozed until resumed, then counts as unread. A stale selection cannot read the new reply. | Offline grouped notification fixture |
 
 The demo uses local assertions published as **Lantern / examples** commit
 statuses. The original token lacked workflow-edit access. A second person's

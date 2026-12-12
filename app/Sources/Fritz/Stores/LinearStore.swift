@@ -423,6 +423,11 @@ final class LinearStore: NSObject, ASWebAuthenticationPresentationContextProvidi
                 guard original == generation, var updated = snapshot, updated.identity == identity else {
                     return
                 }
+                // Linear can reuse the group ID for a new reply. Keep the snooze,
+                // but do not carry a local read onto a different comment.
+                for row in updated.rows where row.comment?.id != fetched[row.id]?.comment?.id {
+                    updated.read.remove(row.id)
+                }
                 updated.replaceRows(fetched.values.sorted { $0.updatedAt > $1.updatedAt })
                 updated.syncedAt = .now
                 try replace(updated)
@@ -440,7 +445,8 @@ final class LinearStore: NSObject, ASWebAuthenticationPresentationContextProvidi
         (snapshot?.snoozed[row.id] ?? .distantPast) > .now
     }
     func triage(_ row: LinearNotification, read: Bool = false, until: Date? = nil) {
-        guard var updated = snapshot else { return }
+        guard var updated = snapshot,
+              updated.rows.contains(where: { $0.id == row.id && $0.comment?.id == row.comment?.id }) else { return }
         if read { updated.read.insert(row.id) }
         updated.snoozed[row.id] = until
         do { try replace(updated) } catch { self.error = error.localizedDescription }

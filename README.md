@@ -270,6 +270,10 @@ pull requests with that key in their titles from the repositories you sync.
 Select a PR to review it in Fritz. Matching uses the title alone, so check the
 workspace and repository before writing.
 
+While the pull request browser stays open, each PR keeps its own unsent
+comment or review when you switch PRs, search or change filters. Closing the
+browser, disconnecting the account or removing the PR from sync clears its draft.
+
 From a pull request you can comment, assign or unassign yourself, submit a
 review, merge the displayed head commit, and rerun failed GitHub Actions jobs.
 GitHub applies its repository permissions and branch rules to these actions.
@@ -287,7 +291,7 @@ to open the full CI logs. GitHub writes in the PR view require a user action.
 
 Open Settings → Integrations → Linear and choose **Connect Linear**. Sign in as the person whose Inbox you want to see. The bundled registration is private to the rel-me test workspace. Workspace administrators can register their own OAuth application with the redirect URI `fritz://linear/oauth/callback` and enter its public client ID in Linear settings. Fritz starts with read access and keeps rotating credentials in its Keychain namespace. To create issues, edit their title or description, and post comments, choose **Enable Writing** in Linear settings and approve the additional issue and comment scopes. Create issues from the Linear Issues list. Use **Edit** or **Add Comment** on an issue, including issues opened from the Inbox. You can also ask Fritz in Chat to create an issue in a team by key, update an issue by identifier, or post a comment. Review the exact issue or team and the proposed changes in Chat or Inbox before approving each write.
 
-The Linear sidebar destination opens Issues, Projects, and Teams. Search and filter issues, follow project and team links, and open a record in Linear. The shared Inbox includes the signed-in user’s grouped notifications. Read and snooze actions in Fritz are local. The badge and last sync time reflect the last complete snapshot. Opening the Inbox, returning to it, or choosing **Refresh Linear** retrieves changes. The app makes no periodic Inbox requests while idle.
+The Linear sidebar destination opens Issues, Projects, and Teams. Search and filter issues, follow project and team links, and open a record in Linear. The shared Inbox includes the signed-in user’s grouped notifications. Read and snooze actions in Fritz are local. A new comment in the same notification group clears a local read while keeping an active snooze. The badge and last sync time reflect the last complete snapshot. Opening the Inbox, returning to it, or choosing **Refresh Linear** retrieves changes. The app makes no periodic Inbox requests while idle.
 
 Disconnect in Linear settings to remove the workspace’s cached data and credentials. Fritz attempts to revoke the authorization with Linear and reports if revocation could not be confirmed.
 

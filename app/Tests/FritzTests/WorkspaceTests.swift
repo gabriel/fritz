@@ -81,8 +81,11 @@ import FritzUpdates
             elif request["params"]["variables"].get("after"):
                 reply.update(type="error", message="Page interrupted")
             else:
-                node = {"id": first if mode == "first" else second, "type": "issueMention",
-                        "updatedAt": "2026-12-09T15:00:00Z", "createdAt": "2026-12-09T15:00:00Z"}
+                reply_id = "reply-2" if mode == "reply" else "reply-1"
+                node = {"id": first if mode in ("first", "edit", "reply") else second, "type": "issueCommentMention",
+                        "updatedAt": "2026-12-09T15:0" + ("0" if mode == "first" else "1") + ":00Z",
+                        "createdAt": "2026-12-09T15:00:00Z",
+                        "comment": {"id": reply_id, "body": mode, "createdAt": "2026-12-09T15:00:00Z"}}
                 page = {"nodes": [node], "pageInfo": {"hasNextPage": mode == "partial", "endCursor": "next"}}
                 reply["result"] = {"data": {"page": page}}
             print(json.dumps(reply), flush=True)
@@ -109,6 +112,22 @@ import FritzUpdates
         await reopened.restore()
         XCTAssertEqual(reopened.rows.map(\.id), [original])
         XCTAssertEqual(reopened.unreadCount, 0)
+        try select("edit")
+        await reopened.refresh(manual: true)
+        XCTAssertEqual(reopened.rows.first?.comment?.body, "edit")
+        XCTAssertEqual(reopened.unreadCount, 0, "Editing the same comment should preserve local triage")
+        reopened.triage(first, until: .now.addingTimeInterval(3600))
+        try select("reply")
+        await reopened.refresh(manual: true)
+        XCTAssertEqual(reopened.rows.first?.id, original)
+        let reply = try XCTUnwrap(reopened.rows.first)
+        XCTAssertEqual(reply.comment?.id, "reply-2")
+        XCTAssertFalse(reopened.isRead(reply))
+        XCTAssertTrue(reopened.isSnoozed(reply))
+        reopened.triage(reply)
+        XCTAssertEqual(reopened.unreadCount, 1, "A different reply in the same group needs attention")
+        reopened.triage(first, read: true)
+        XCTAssertEqual(reopened.unreadCount, 1, "A stale selection must not mark the new reply read")
         try select("second")
         await reopened.refresh(manual: true)
         XCTAssertEqual(reopened.rows.map(\.id), [replacement])
