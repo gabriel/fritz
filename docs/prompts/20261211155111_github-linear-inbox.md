@@ -11,3 +11,11 @@ Monitor the three private gabriel/lantern-fritz-demo PRs #2, #4, and #6. Use the
 Go ahead with the #4 fix and checks now.
 
 Monitor the ready PR for the current Fritz branch through completion. Verify the final head and all required checks. Fix any failures caused by this change, run affected checks and commit and push fixes if needed, then monitor again. Report check results and any blockers. I will log this delegation.
+
+## Follow-up
+
+ok done.. it ok to merge and rebuild and continue if needed
+
+## Delegated monitoring
+
+Monitor PR #306 on the new head after the CI storage fix. Verify the exact head and all checks through completion. Report any failure and its cause to me immediately so I can fix it. Do not edit, push or merge. If all checks pass, report the run URL and outcomes.

@@ -150,11 +150,14 @@ jobs:
       - name: Select runner outputs and shared caches for this toolchain
         run: |
           fingerprint=$( { xcodebuild -version; swift --version; xcrun --sdk macosx --show-sdk-version; rustc -vV; cmake --version; } | shasum -a 256 | cut -d ' ' -f 1)
-          runner_key=$(printf '%s' "$RUNNER_NAME" | shasum -a 256 | cut -c 1-16)
+          # SwiftPM and CMake store absolute paths. Moving the output tree
+          # must not reuse build state pointing at the previous volume.
+          ci_root=$(cd "${BUILDS_ROOT:-$HOME/Builds}/Machine/Fritz/ci" && pwd -P)
+          runner_key=$(printf '%s\0' "$RUNNER_NAME" "$ci_root" | shasum -a 256 | cut -c 1-16)
           # Keep Cargo/CMake outputs, Swift scratch, DerivedData, and their locks
           # runner-local. Retain the existing shared download/compiler caches.
-          echo "FRITZ_BUILD_ROOT=${BUILDS_ROOT:-$HOME/Builds}/Machine/Fritz/ci/runners/$runner_key/$fingerprint" >> "$GITHUB_ENV"
-          echo "FRITZ_CACHE_ROOT=${BUILDS_ROOT:-$HOME/Builds}/Machine/Fritz/ci/shared/$fingerprint" >> "$GITHUB_ENV"
+          echo "FRITZ_BUILD_ROOT=$ci_root/runners/$runner_key/$fingerprint" >> "$GITHUB_ENV"
+          echo "FRITZ_CACHE_ROOT=$ci_root/shared/$fingerprint" >> "$GITHUB_ENV"
       - name: Check toolchains
         run: |
           xcodebuild -version

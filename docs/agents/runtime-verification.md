@@ -227,18 +227,20 @@ use GitHub-hosted Ubuntu 24.04 runners. The final check requires both the
 catalog and macOS jobs to succeed.
 
 CI sets `FRITZ_BUILD_ROOT` to
-`~/Builds/Machine/Fritz/ci/runners/<runner-name-hash>/<toolchain-fingerprint>`.
+`$BUILDS_ROOT/Machine/Fritz/ci/runners/<runner-key>/<toolchain-fingerprint>`.
+`BUILDS_ROOT` defaults to `$HOME/Builds`.
 Each runner retains its own Cargo outputs (including native CMake builds),
 SwiftPM scratch directories, Xcode DerivedData, and output locks between jobs.
-The runner name is hashed to a stable path component; the toolchain fingerprint
-includes Apple, Rust, and CMake versions. A different runner or toolchain selects
-separate writable outputs. SwiftPM and Xcode state remain checkout-specific
+The runner key hashes the runner name and physical CI storage path. Moving
+storage selects fresh outputs because SwiftPM and CMake record absolute paths.
+The toolchain fingerprint includes Apple, Rust, and CMake versions.
+SwiftPM and Xcode state remain checkout-specific
 within that root because their databases contain absolute source paths.
 
 `FRITZ_CACHE_ROOT` remains
-`~/Builds/Machine/Fritz/ci/shared/<toolchain-fingerprint>` for shared Swift/Xcode
+`$BUILDS_ROOT/Machine/Fritz/ci/shared/<toolchain-fingerprint>` for shared Swift/Xcode
 package downloads and compiler caches. CI also keeps `CARGO_HOME` at
-`~/Builds/Machine/Fritz/ci/cargo-home` for shared Cargo registry/Git downloads,
+`$BUILDS_ROOT/Machine/Fritz/ci/cargo-home` for shared Cargo registry/Git downloads,
 independent of `~/.cargo`. Package managers and compiler-cache tools coordinate
 concurrent cache access; those caches do not require Fritz's output lock.
 The sccache daemon identity and short startup lock use the shared cache root.
