@@ -78,10 +78,9 @@ struct ChatView: View {
                 }
                 composer.disabled(!store.isReady)
             }
-            .frame(maxWidth: ChatVisualStyle.contentMaxWidth)
+            .frame(maxWidth: .infinity)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { composerHeight = $0 }
             .padding(.horizontal, 6)
-            .padding(.trailing, 8)
             .padding(.top, 12)
             .padding(.bottom, 6)
         }

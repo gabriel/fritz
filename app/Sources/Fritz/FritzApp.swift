@@ -273,7 +273,7 @@ struct FritzApp: App {
                 }
         }
         .defaultAppStorage(preferences)
-        .defaultSize(width: 820, height: 760)
+        .defaultSize(width: ChatVisualStyle.minimumWindowWidth, height: 760)
         .fritzWindowStyle()
         .commands {
             CommandGroup(replacing: .appInfo) {
@@ -411,7 +411,7 @@ private struct FritzWorkspaceView: View {
     var body: some View {
         workspace
             .fritzWindowBackground()
-            .frame(minWidth: 540, minHeight: 440)
+            .frame(minWidth: ChatVisualStyle.minimumWindowWidth, minHeight: 440)
             .toastHost(state.workspace.errorToasts)
             .task { await state.workspace.restoreConversation() }
             .task { await state.calendar.refresh() }
