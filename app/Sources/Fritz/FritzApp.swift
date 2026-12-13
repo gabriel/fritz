@@ -480,6 +480,11 @@ private struct FritzWorkspaceView: View {
                 Button("Remote Models", systemImage: "cloud") { openWindow(id: "remote-models") }
                     .help("Remote Models")
             }
+            if #available(macOS 26.0, *) {
+                ToolbarSpacer(.flexible, placement: .primaryAction)
+            } else {
+                ToolbarItem(placement: .automatic) { Spacer() }
+            }
             ToolbarItem(placement: .primaryAction) {
                 let instances = localModelInstances
                 ModelStatusButton(models: activeLocalModels(instances), modelWeights: modelWeightBytes(instances),
@@ -604,6 +609,7 @@ private struct ModelStatusButton: View {
                     .font(.callout.monospacedDigit())
             }
             .fixedSize()
+            .padding(.horizontal, 8)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Model Status")
