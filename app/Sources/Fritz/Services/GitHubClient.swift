@@ -20,18 +20,18 @@ struct GitHubRepository: Decodable, Identifiable, Sendable {
     var url: URL { GitHubClient.webURL(fullName) }
 }
 
-struct GitHubPullRequest: Decodable, Identifiable, Sendable {
-    struct Login: Decodable, Sendable { let login: String }
-    struct Assignees: Decodable, Sendable { let nodes: [Login] }
-    struct Rollup: Decodable, Sendable { let state: String }
-    struct ReviewRequests: Decodable, Sendable {
-        struct Request: Decodable, Sendable {
-            struct Reviewer: Decodable, Sendable { let login: String? }
+struct GitHubPullRequest: Codable, Equatable, Identifiable, Sendable {
+    struct Login: Codable, Equatable, Sendable { let login: String }
+    struct Assignees: Codable, Equatable, Sendable { let nodes: [Login] }
+    struct Rollup: Codable, Equatable, Sendable { let state: String }
+    struct ReviewRequests: Codable, Equatable, Sendable {
+        struct Request: Codable, Equatable, Sendable {
+            struct Reviewer: Codable, Equatable, Sendable { let login: String? }
             let requestedReviewer: Reviewer?
         }
         let nodes: [Request]
     }
-    struct Repository: Decodable, Sendable { let nameWithOwner: String }
+    struct Repository: Codable, Equatable, Sendable { let nameWithOwner: String }
 
     let id: String
     let number: Int

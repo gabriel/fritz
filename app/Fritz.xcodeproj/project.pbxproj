@@ -29,6 +29,7 @@
 		4414AEF0602C46E8DDF68E5B /* FritzApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 368E954ED0C803B0A5BCCA8B /* FritzApp.swift */; };
 		4FDF7586252F851E118C2E34 /* ChatFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A514B9565BF2291DA7D91E81 /* ChatFlowTests.swift */; };
 		51A714F9F28D27F8A028E602 /* GitHubPullRequestsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E18DBE0D92A256D78392DB7 /* GitHubPullRequestsView.swift */; };
+		526597F9CDAE8C6385B60D3A /* InboxItemContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC1A3D920F33C12B3664572E /* InboxItemContext.swift */; };
 		52F6BD5AC721E3F440C4CCFB /* ChatScrollState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 719A85DBFDE6DF38AB9624B4 /* ChatScrollState.swift */; };
 		550C1B6667A320872B8AEC5A /* Textual in Frameworks */ = {isa = PBXBuildFile; productRef = 9489E21B02B173A3A1F77E3B /* Textual */; };
 		59B71A94F4501F11D9835AB4 /* ProviderStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F63B541A22F41ADBBFA229D /* ProviderStore.swift */; };
@@ -177,6 +178,7 @@
 		F7C550C571C3079EDC2278C9 /* FritzIOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = FritzIOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F8155BB5CD8E320415E939AD /* ios-privacy.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = "ios-privacy.md"; sourceTree = "<group>"; };
 		F8486BEE467ADCDE588332B2 /* ChatResponseClipboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatResponseClipboard.swift; sourceTree = "<group>"; };
+		FC1A3D920F33C12B3664572E /* InboxItemContext.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InboxItemContext.swift; sourceTree = "<group>"; };
 		FF609FE7352628B899BDEED6 /* TelegramChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TelegramChannel.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -247,6 +249,7 @@
 				4B07E94B391896D246239ED0 /* ChatStore.swift */,
 				F6C210BD970BFC156050FB97 /* GitHubIntegration.swift */,
 				B34F7EA9DCA07603949A4834 /* InboxConditionRunner.swift */,
+				FC1A3D920F33C12B3664572E /* InboxItemContext.swift */,
 				468243CF16DD8065A9027577 /* InboxStore.swift */,
 				7A3F895EADA954B2E8243913 /* ItemWorkflow.swift */,
 				F62064967D67F63EFA468202 /* LinearStore.swift */,
@@ -637,6 +640,7 @@
 				A16E87F359CFDF49BAF20C8A /* GitHubRepair.swift in Sources */,
 				425F23B25788C94F4C43563C /* GitHubSettingsView.swift in Sources */,
 				6D379FB5541E2D0AADD6F01A /* InboxConditionRunner.swift in Sources */,
+				526597F9CDAE8C6385B60D3A /* InboxItemContext.swift in Sources */,
 				A4495E10E8C26A97A6F532F2 /* InboxStore.swift in Sources */,
 				38E6F646AB31639CFFE55656 /* InboxView.swift in Sources */,
 				A4D6B2FD2B5C2FF3BE409AEF /* IntegrationSettingsViews.swift in Sources */,

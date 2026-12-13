@@ -1,10 +1,10 @@
 import Foundation
 
-struct GitHubRepairContext: Decodable, Sendable {
-    struct ReviewThreads: Decodable, Sendable {
-        struct Thread: Decodable, Sendable {
-            struct Comments: Decodable, Sendable {
-                struct Comment: Decodable, Sendable {
+struct GitHubRepairContext: Codable, Sendable {
+    struct ReviewThreads: Codable, Sendable {
+        struct Thread: Codable, Sendable {
+            struct Comments: Codable, Sendable {
+                struct Comment: Codable, Sendable {
                     let body: String
                     let author: GitHubPullRequest.Login?
                 }
@@ -18,9 +18,9 @@ struct GitHubRepairContext: Decodable, Sendable {
         let nodes: [Thread]
     }
 
-    struct Status: Decodable, Sendable {
-        struct Contexts: Decodable, Sendable {
-            struct Check: Decodable, Sendable {
+    struct Status: Codable, Sendable {
+        struct Contexts: Codable, Sendable {
+            struct Check: Codable, Sendable {
                 let name: String?
                 let conclusion: String?
                 let context: String?

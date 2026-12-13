@@ -25,6 +25,9 @@ the following surfaces, include these behaviors:
   light and dark appearance. Verify the empty messages and select a populated
   row with the mouse and keyboard. Check the subdued separators and date
   capsules. Only the selected row should expand. Check capped previews and local triage actions.
+  Open Debug Inbox Item from a hovered or selected row. Verify the JSON includes
+  the complete long comment, matching GitHub and Linear references and local triage
+  state. Dismiss the sheet and check that selection is preserved.
   Repeat selection in GitHub and Linear. Hover an unselected row and open
   Message Fritz. Check the draft refers to that row and preserves existing chats.
   Check one-shot workflow setup, cancellation and account-specific event matching.

@@ -35,9 +35,17 @@ struct LinearRecord: Codable, Hashable, Identifiable {
     let priorityLabel: String?
     let assignee: LinearName?
     let project: LinearName?
+    let description: String?
+    let team: LinearName?
+    let lead: LinearName?
+    let startDate: String?
+    let targetDate: String?
     var title: String { identifier.map { "\($0) · \(name)" } ?? name }
 }
 struct LinearName: Codable, Hashable {
+    let id: String?
+    let key: String?
+    let url: URL?
     let name: String
     let type: String?
     let position: Double?
@@ -149,7 +157,7 @@ final class LinearStore: NSObject, ASWebAuthenticationPresentationContextProvidi
         return WriteScope(identity: connection, generation: generation)
     }
 
-    struct WriteReceipt: Decodable {
+    struct WriteReceipt: Codable {
         let id: String
         let identifier: String?
         let url: URL?
@@ -448,11 +456,31 @@ final class LinearStore: NSObject, ASWebAuthenticationPresentationContextProvidi
         await task.value
     }
 
+    // Resolve links against the current workspace only, including previously browsed pages.
+    func cachedRecords() -> [LinearRecord] {
+        guard let cache = snapshot?.browseCache else { return [] }
+        let decoder = JSONDecoder()
+        var seen = Set<String>()
+        var records: [LinearRecord] = []
+        for entry in cache.values.sorted(by: { $0.fetchedAt > $1.fetchedAt }) {
+            if let page = try? decoder.decode(LinearPageResponse<LinearRecord>.self, from: entry.data) {
+                records += page.page.nodes.filter { seen.insert($0.id).inserted }
+            } else if let record = try? decoder.decode(LinearItemResponse<LinearRecord>.self, from: entry.data).item,
+                      seen.insert(record.id).inserted {
+                records.append(record)
+            }
+        }
+        return records
+    }
+
+    func localRead(_ id: UUID) -> Bool { snapshot?.read.contains(id) == true }
+    func snoozedUntil(_ id: UUID) -> Date? { snapshot?.snoozed[id] }
+
     func isRead(_ row: LinearNotification) -> Bool {
-        row.readAt != nil || snapshot?.read.contains(row.id) == true
+        row.readAt != nil || localRead(row.id)
     }
     func isSnoozed(_ row: LinearNotification) -> Bool {
-        (snapshot?.snoozed[row.id] ?? .distantPast) > .now
+        (snoozedUntil(row.id) ?? .distantPast) > .now
     }
     func triage(_ row: LinearNotification, read: Bool = false, until: Date? = nil) {
         guard var updated = snapshot,

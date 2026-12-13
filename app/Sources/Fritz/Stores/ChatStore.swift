@@ -558,10 +558,7 @@ private struct CompactionReceipt: Decodable {
                                         approvalID = approval.id
                                         return await self.requestInput(approval, entryID: turn) != nil
                                     }
-                                    if let approvalID, inbox?.requests.first(where: { $0.id == approvalID })?.status == .acting {
-                                        let failure = result["error"] as? String
-                                        inbox?.update(approvalID, status: failure == nil ? .finished : .failed, outcome: failure)
-                                    }
+                                    if let approvalID { inbox?.completeApproval(approvalID, result: result) }
                                 } else {
                                     result = await browserScope?.execute(event)
                                         ?? ["error": "Mention a live browser tab to use browser tools."]
