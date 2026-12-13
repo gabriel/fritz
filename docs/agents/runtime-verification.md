@@ -41,9 +41,9 @@ Cargo harness executables cannot mask alias dispatch failures.
 real edits and commands, limits, and cancellation of child process groups.
 Set `FRITZ_TEST_BIN_DIR` to the staged app’s `Contents/Resources` to repeat the
 folder-action workflow against the bundled binaries.
-For native project-tool checks, `python3 tests/coding_provider.py` provides
+For CLI folder-tool checks, `python3 tests/coding_provider.py` provides
 `coding-test` (edits `hello.txt` from `before` to `after` and verifies it) and
-`cancel-command` (runs a cancellable sleep). Use a temporary project folder.
+`cancel-command` (runs a cancellable sleep). Use a temporary folder.
 `tests/decision_integration.py` exercises the separate decision harness against
 local mocks of Jev and OpenAI Decisions using dummy keys, including wire translation, refusals, answer validation
 and pipe cancellation. No TypeSafe credential is needed. The same suite checks Ollaya provider separation
@@ -353,7 +353,7 @@ already running app. Verify the test provider is present before interacting.
 Keep that app running while checking the affected workflow, then quit only that
 instance and stop the mock server with Ctrl-C in its terminal.
 
-`FRITZ_DATA_DIR` isolates provider metadata, projects, threads, and drafts for
+`FRITZ_DATA_DIR` isolates provider metadata, chat history, and drafts for
 Release and Debug apps. It does **not** isolate its Keychain service
 `dev.fritz.provider-credentials`, macOS/Sparkle-managed window and update-engine preferences. Use newly created, keyless mock connections for Release app tests.
 Debug apps use a worktree-specific data directory, provider Keychain service and app preferences. The bundled CLI needs `FRITZ_DATA_DIR`,
@@ -365,9 +365,9 @@ same explicit override for its bundled CLI; this avoids reading shared weights.
 For a large workspace smoke test, launch the staged app against a disposable
 profile once to create its schema and quit it. Seed the profile with
 `sqlite3 "$fritz_test_data/projects.sqlite" < tests/fixtures/large_workspace.sql`
-and relaunch. The fixture restores a thread beyond the first sidebar pages
+and relaunch. The fixture restores the conversation
 with 100,000 entries, a 1 MiB message and a saved tool result. Check older
-messages, opening the large text and tool details, and switching threads.
+messages, opening the large text and viewing tool details.
 `WorkspaceTests` exercises the same fixture through the production stores.
 
 Local-model unit tests use small deterministic HTTP fixtures for checksums,
@@ -471,19 +471,3 @@ position's eligible logits without sampling an answer token.
 
 See the [migration verification and package measurements](llama-runtime-migration-2026-11-10.md)
 for the exercised native workflows and final artifact provenance.
-
-## GitHub and Linear in Inbox
-
-See [App Use Evals](app-use-evals.md) for offline checks, live Lantern checks, the native Inbox UI runner and the PM and developer walkthroughs.
-
-## Inbox tab conditions
-
-Use an isolated profile and the `inbox-condition` model from
-`tests/coding_provider.py` for a deterministic condition check. This mock
-requests `read_page` and reports a match when the returned text contains
-“Pickup ready”. Use a local fixture that changes to that text after the first
-check. Choose the tab in New Request, set a one-minute interval, and hide the
-browser inspector. Verify the request records a waiting observation and then
-one match in Open. The system banner depends on macOS notification settings.
-The WebKit edition requires Accessibility permission. The Rust integration
-suite checks that the unattended turn exposes only the read tool.

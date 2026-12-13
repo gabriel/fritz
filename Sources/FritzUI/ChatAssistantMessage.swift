@@ -4,20 +4,18 @@ import SwiftUI
 public struct ChatAssistantMessage<Content: View>: View {
     private let copy: @MainActor () async -> Bool
     private let usage: ChatResponseUsageSummary?
-    private let saveToInbox: (() -> Void)?
     private let content: () -> Content
 
     public init(copy: @escaping () -> Bool, usage: ChatResponseUsageSummary? = nil,
-                saveToInbox: (() -> Void)? = nil, @ViewBuilder content: @escaping () -> Content) {
-        self.init(copyAsync: { copy() }, usage: usage, saveToInbox: saveToInbox, content: content)
+                @ViewBuilder content: @escaping () -> Content) {
+        self.init(copyAsync: { copy() }, usage: usage, content: content)
     }
 
     public init(copyAsync: @escaping @MainActor () async -> Bool, usage: ChatResponseUsageSummary? = nil,
-                saveToInbox: (() -> Void)? = nil, @ViewBuilder content: @escaping () -> Content) {
+                @ViewBuilder content: @escaping () -> Content) {
         self.copy = copyAsync
         self.usage = usage
         self.content = content
-        self.saveToInbox = saveToInbox
     }
 
     @State private var isCopied = false
@@ -38,7 +36,6 @@ public struct ChatAssistantMessage<Content: View>: View {
                 .help(isCopied ? "Copied" : "Copy response")
                 .accessibilityInputLabels(["Copy response"])
                 if let usage { ChatResponseUsageButton(summary: usage) }
-                if let saveToInbox { SaveToInboxButton(action: saveToInbox) }
             }
         }
         .onDisappear(perform: cancelCopyTask)

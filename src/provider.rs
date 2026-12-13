@@ -117,7 +117,7 @@ pub struct ChatRequest {
     #[serde(default)]
     pub speed: Option<String>,
     #[serde(default)]
-    pub project_path: Option<String>,
+    pub folder_path: Option<String>,
     #[serde(default = "default_max_turns")]
     pub max_turns: usize,
 }
@@ -512,7 +512,7 @@ mod tests {
             }],
             effort: None,
             speed: None,
-            project_path: None,
+            folder_path: None,
             max_turns: 24,
         };
         assert!(payload(&connection, &request).is_err());
@@ -537,7 +537,7 @@ mod tests {
             }],
             effort: Some("max".into()),
             speed: Some("priority".into()),
-            project_path: None,
+            folder_path: None,
             max_turns: 24,
         };
         for (model, effort, speed) in [
@@ -588,7 +588,7 @@ mod tests {
             }],
             effort: Some("high".into()),
             speed: Some("priority".into()),
-            project_path: None,
+            folder_path: None,
             max_turns: 24,
         };
         let (path, body) = payload(&connection, &request).unwrap();

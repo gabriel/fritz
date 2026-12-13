@@ -11,6 +11,7 @@ struct ChatView: View {
     let calendar: CalendarAccess
     let integrations: DesktopIntegrations
     let showMemories: (MemoryRequest) -> Void
+    @State private var showsContext = false
     @State private var calendarLink: CalendarLink?
 
     private struct CalendarLink: Identifiable { let id: UUID }
@@ -115,6 +116,7 @@ struct ChatView: View {
             guard !Task.isCancelled, store.isReady else { return }
             isFocused = true
         }
+        .sheet(isPresented: $showsContext) { ChatContextView(chat: store, tabs: browserTabs) }
         .sheet(item: $calendarLink) { link in
             CalendarSourceView(calendar: calendar, source: link.id)
         }
@@ -177,6 +179,8 @@ struct ChatView: View {
             selectSpeed: { store.speed = $0 },
             configureModels: { openModels(.remote) },
             configureLocalModels: { openModels(.local) },
+            contextUsage: store.contextUsage,
+            showContext: { showsContext = true },
             send: {
                 if let request = memoryRequest {
                     showMemories(request)
@@ -207,13 +211,6 @@ struct ChatView: View {
         .defaultScrollAnchor(scrollState.followsLatest ? .bottom : nil, for: .sizeChanges)
         .scrollPosition($scrollPosition)
         let messageObserved = scroller
-            .onChange(of: store.revealedEntryID, initial: true) { _, entry in
-                guard let entry else { return }
-                scrollState = ChatScrollState(followsLatest: false)
-                DispatchQueue.main.async {
-                    scrollPosition.scrollTo(id: entry, anchor: .center)
-                }
-            }
             .onChange(of: store.messages.last?.content) { _, _ in scrollToLatestIfFollowing() }
             .onChange(of: store.messages.last?.id) { _, _ in scrollToLatestIfFollowing() }
             .onChange(of: store.windowRevision) { _, _ in scrollToLatestIfFollowing() }
@@ -445,6 +442,10 @@ struct ChatContextView: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 18) {
+                    if let usage = chat.contextUsage {
+                        LabeledContent("Context usage", value: usage.tokenDescription)
+                            .monospacedDigit()
+                    }
                     Text("Next message preview · Before provider formatting, tool instructions and any new compaction")
                         .font(.callout).foregroundStyle(.secondary)
                     if let error { Text(error).foregroundStyle(.orange) }

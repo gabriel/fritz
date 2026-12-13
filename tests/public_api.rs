@@ -122,7 +122,7 @@ async fn native_harness_uses_only_host_tools_and_refreshes_them_after_execution(
                     .collect(),
                 effort: None,
                 speed: None,
-                project_path: Some(
+                folder_path: Some(
                     missing
                         .path()
                         .join("must-not-open")

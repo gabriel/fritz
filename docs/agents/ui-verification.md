@@ -13,7 +13,8 @@ the following surfaces, include these behaviors:
 - **Window and toolbar:** traffic lights, drag regions, resize/minimum width,
   and Settings opening with Command-comma. Verify one conversation with no sidebar,
   project or inbox actions. Switch models and relaunch with a draft and history.
-  Confirm Local Models and Remote Models open from the toolbar.
+  Confirm the toolbar order is Browser, Local Models, Remote Models, Memories.
+  Open Chat Context next to Attach Files in the composer.
 - **Memory and context:** Save a synthetic fact with /remember, check /memories,
   and compare Chat Context with a mock request after compaction. Verify /forget
   requires confirmation and that deletion removes the entry from the next memory snapshot.
@@ -23,8 +24,8 @@ the following surfaces, include these behaviors:
   toggle. Check free and total memory with no model loaded and during remote chat.
   Load a local model without sending a message. Check the green indicator for a
   loaded or running model and the orange clock during startup and shutdown.
-  Open the popover and verify live phases, model weight estimates, and context
-  usage. Switch chat models and check that resident models remain listed.
+  Open the popover and verify live phases and model weight estimates. Check
+  the composer’s Chat Context tooltip and sheet for matching token usage. Switch chat models and check that resident models remain listed.
   Click each model's status to open its Model Status sheet. Check live startup
   progress as a whole percentage, Local API details, and the installed
   file action. In Edit Models, start the Local API and check that its status row
@@ -96,7 +97,7 @@ the following surfaces, include these behaviors:
   chevron in General’s Licenses row. Verify the sheet scrolls through the local
   model licenses and Ollama link and closes with Done. In Memory, verify the
   native list and toolbar in empty and populated states, and exercise adding,
-  editing by double-click, and deleting a selected memory. In long Settings
+  searching, editing by double-click and deleting from the row menu. In long Settings
   pages, check that overlay and always-visible scrollbars stay on the right
   edge of the detail column.
   In Decision, verify the unboxed catalog links and their diagonal arrows.

@@ -349,18 +349,49 @@ struct FritzMemorySettingsView: View {
 
     private var canEdit: Bool { agent.isRunning && entries != nil && !loading && !deletingEntry }
 
-    private var selectedEntry: Entry? { entries?.first { $0.id == selection } }
+    @State private var search = ""
+    private var visibleEntries: [Entry] {
+        (entries ?? []).filter { search.isEmpty || $0.text.localizedCaseInsensitiveContains(search) }
+    }
+    private var selectedEntry: Entry? { visibleEntries.first { $0.id == selection } }
+    private var usedBytes: Int { (entries ?? []).reduce(0) { $0 + $1.text.utf8.count } }
+    private var canAdd: Bool { canEdit && (entries?.count ?? 0) < 24 && usedBytes < 4096 }
 
     var body: some View {
         VStack(spacing: 0) {
-            List(entries ?? [], selection: $selection) { entry in
-                Text(entry.text)
-                    .lineLimit(1)
-                    .listRowSeparator(.hidden)
+            if entries?.isEmpty == false || !search.isEmpty {
+                HStack {
+                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    TextField("Search memories", text: $search).textFieldStyle(.plain)
+                    if !search.isEmpty {
+                        Button("Clear Search", systemImage: "xmark.circle.fill") { search = "" }
+                            .buttonStyle(.plain).labelStyle(.iconOnly)
+                    }
+                }
+                .padding(.horizontal, 16).padding(.vertical, 12)
+                Divider()
             }
-            .listStyle(.plain)
+            List(visibleEntries, selection: $selection) { entry in
+                HStack(alignment: .top, spacing: 12) {
+                    Text(entry.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Menu("Memory Actions", systemImage: "ellipsis.circle") {
+                        Button("Edit…") { editing = entry }
+                        Button("Delete…", role: .destructive) { deleting = entry }
+                    }
+                    .labelStyle(.iconOnly)
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .help("Memory Actions")
+                }
+                .padding(.vertical, 8)
+            }
+            .listStyle(.inset)
             .scrollContentBackground(.hidden)
             .accessibilityLabel("Saved Memories")
+            .onDeleteCommand { if canEdit { deleting = selectedEntry } }
             .contentMargins(.trailing, -3, for: .scrollIndicators)
             .disabled(!canEdit)
             .contextMenu(forSelectionType: UUID.self) { ids in
@@ -375,21 +406,24 @@ struct FritzMemorySettingsView: View {
                 if loading {
                     ProgressView("Loading Memories").controlSize(.small)
                 } else if entries?.isEmpty == true {
-                    Text("No saved memories")
-                        .foregroundStyle(.secondary)
-                        .allowsHitTesting(false)
+                    ContentUnavailableView("No Saved Memories", systemImage: "brain",
+                                           description: Text("Try “Remember that I prefer metric units” in chat."))
+                } else if entries != nil && visibleEntries.isEmpty {
+                    ContentUnavailableView.search(text: search)
                 }
             }
 
             Divider()
-            if request != nil {
-                HStack {
-                    memoryActions.labelStyle(.iconOnly)
-                    Spacer()
+            HStack {
+                if request != nil { memoryActions }
+                Spacer()
+                if let entries {
+                    Text("\(entries.count) of 24 memories · \(usedBytes) of 4096 bytes")
+                        .font(.caption).foregroundStyle(.secondary).monospacedDigit()
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 10)
             }
+            .padding(.horizontal, 16)
+            .padding(.top, 12)
             memoryFooter
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 16)
@@ -410,11 +444,13 @@ struct FritzMemorySettingsView: View {
         .sheet(item: $editing) { entry in
             ChatInstructionsSheet(title: entries?.contains(where: { $0.id == entry.id }) != true ? "Add Memory" : "Edit Memory",
                                   instructions: entry.text, resetValue: nil,
-                                  footer: "Saved memories are shared with the selected model, including remote providers.") { text in
+                                  footer: "Saved memories are shared with the selected model, including remote providers.",
+                                  byteLimit: min(1024, 4096 - usedBytes + (entries?.first { $0.id == entry.id }?.text.utf8.count ?? 0))) { text in
                 let saved: MemoryList = try await agent.request("memory.save", params: [
                     "id": entry.id.uuidString, "text": text,
                 ])
                 entries = saved.entries
+                search = ""
                 selection = entry.id
                 error = nil
             }
@@ -441,18 +477,12 @@ struct FritzMemorySettingsView: View {
         }
         Button("Add Memory…", systemImage: "plus") { editing = Entry(text: "") }
             .help("Add Memory…")
-            .disabled(!canEdit)
-        Button("Edit Selected Memory…", systemImage: "pencil") { editing = selectedEntry }
-            .help("Edit Selected Memory…")
-            .disabled(!canEdit || selectedEntry == nil)
-        Button("Delete Selected Memory", systemImage: "trash", role: .destructive) { deleting = selectedEntry }
-            .help("Delete Selected Memory")
-            .disabled(!canEdit || selectedEntry == nil)
+            .disabled(!canAdd)
     }
 
     private var memoryFooter: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Fritz shares saved memories with the model selected for each chat, including remote providers.")
+            Text("Saved memories are included in each message to your selected model, including remote models.")
                 .foregroundStyle(.secondary)
             if !agent.isRunning {
                 Text(agent.startupError ?? "Memory is unavailable while the Fritz agent is stopped.")
@@ -483,6 +513,7 @@ struct FritzMemorySettingsView: View {
                     selection = matches[0].id
                     deleting = matches[0]
                 } else {
+                    if !matches.isEmpty { search = text }
                     error = matches.isEmpty ? "No matching memory." : "Multiple matches. Select a memory to delete."
                 }
             }
@@ -737,7 +768,7 @@ private struct FritzToolsSettingsView: View {
             if let catalog {
                 SettingsForm {
                     toolSection("Decision", tools: catalog.decision, availability: "Available to tool-capable chat models when a decision model is installed or configured.")
-                    toolSection("Integrations", tools: catalog.integrations.filter { !$0.name.hasPrefix("linear_") }, availability: "Available in desktop chats when the corresponding app or channel is connected in Settings.")
+                    toolSection("Integrations", tools: catalog.integrations, availability: "Available in desktop chats when the corresponding app or channel is connected in Settings.")
                     toolSection("Browser", tools: catalog.browser, availability: "Available when the sent message references an open tab with @.")
                 }
             } else if let catalogError {
@@ -861,6 +892,9 @@ struct ChatInstructionsSheet: View {
     @State var instructions: String
     let resetValue: String?
     let footer: String?
+    var byteLimit: Int? = nil
+    private var byteCount: Int { instructions.trimmingCharacters(in: .whitespacesAndNewlines).utf8.count }
+    private var invalid: Bool { byteLimit.map { byteCount == 0 || byteCount > $0 } ?? false }
     let save: (String) async throws -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -875,6 +909,11 @@ struct ChatInstructionsSheet: View {
                     .frame(height: 160)
                     .border(.quaternary)
                     .accessibilityLabel(title)
+                if let byteLimit {
+                    Text("\(byteCount) of \(byteLimit) bytes")
+                        .font(.caption).monospacedDigit()
+                        .foregroundStyle(byteCount > byteLimit ? Color.red : Color.secondary)
+                }
                 if let footer { Text(footer).font(.callout).foregroundStyle(.secondary) }
                 if let error { Text(error).foregroundStyle(.orange) }
             }
@@ -887,7 +926,7 @@ struct ChatInstructionsSheet: View {
             }
             Spacer()
             Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).disabled(saving)
-            Button("Save", action: commit).keyboardShortcut(.defaultAction).disabled(saving)
+            Button("Save", action: commit).keyboardShortcut(.defaultAction).disabled(saving || invalid)
         }
         .padding(.vertical, 12)
         .frame(width: 490)

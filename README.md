@@ -9,7 +9,7 @@ Fritz is a native macOS assistant with one persistent conversation and a choice 
 The main window opens directly to chat. Earlier project and standalone threads stay on disk, separate from this conversation.
 The chat has no attached folder. Use the paperclip to share individual files.
 
-Choose **Chat Context** in the toolbar to preview the next message, current instructions, OpenUI prompt,
+Choose **Chat Context** beside the attachment button in the composer to preview the next message, current instructions, OpenUI prompt,
 saved memories, compacted history, recent messages and tool results. The preview uses the selected model
 and current draft. The harness can add tool rules and compact again before generation.
 
@@ -49,9 +49,9 @@ Mac with that model's selected KV cache setting.
 
 The upper-right toolbar shows free and total memory in GiB. A green dot means
 a local model is loaded or running. An orange clock indicates startup or shutdown
-when no other model is ready. Click the indicator to see each model’s status,
-estimated model weights when available, and chat context usage in tokens.
-An ≈ marks an estimate. Select a model to open **Model Status**. The dialog shows live
+when no other model is ready. Click the indicator to see each model’s status
+and estimated model weights when available. Hover over **Chat Context** in the
+composer to see token usage when available. An ≈ marks an estimate. Select a model to open **Model Status**. The dialog shows live
 startup progress, KV cache usage, and Local API process details. Use **Stop** to
 cancel startup or stop the model and its active chats. **Open in Finder**
 reveals the installed file.
@@ -254,7 +254,7 @@ model shares extracted text and processed photos with the provider.
 
 ## Personal memory
 
-Choose **Memories** in the toolbar or type `/memories` to see saved entries. Ask the model
+Choose **Memories** in the toolbar or type `/memories` to search saved entries. Each entry has an Edit and Delete menu. Ask the model
 questions about these facts even after older turns have been compacted. Use **Remember…** on
 a message, type `Remember that I prefer tea` or `/remember I prefer tea`, then review and save.
 Use `/forget tea` to confirm a single match or choose among multiple matches. These commands

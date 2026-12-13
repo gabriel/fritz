@@ -5,7 +5,6 @@ import FritzUpdates
 import Fritz
 import SwiftUI
 import ToastUI
-import UserNotifications
 
 @MainActor @Observable final class FritzState {
     static let shared = FritzState()
@@ -17,8 +16,6 @@ import UserNotifications
     let settings: AppSettings
     let calendar: CalendarAccess
     let browserTabs: BrowserTabs
-    let linear: LinearStore
-    let github: GitHubIntegration
     let integrations: DesktopIntegrations
     var settingsTab: FritzSettingsTab {
         FritzSettingsTab(rawValue: settings.selectedTab) ?? .general
@@ -33,11 +30,9 @@ import UserNotifications
         workspace = WorkspaceStore(agent: agent, localChat: localChat)
         providers = ProviderStore(agent: agent, database: workspace.database, modelCatalog: workspace.modelCatalog)
         settings = workspace.appSettings
-        github = GitHubIntegration(database: workspace.database, inbox: workspace.inbox)
         browserTabs = BrowserTabs(database: workspace.database)
         calendar = CalendarAccess(database: workspace.database)
-        linear = LinearStore(agent: agent, database: workspace.database)
-        integrations = DesktopIntegrations(database: workspace.database, agent: agent, linear: linear)
+        integrations = DesktopIntegrations(database: workspace.database, agent: agent)
         let runtime = localChat
         let settings = settings
         let providers = providers
@@ -70,26 +65,14 @@ import UserNotifications
             Task { @MainActor in reply(response == .alertFirstButtonReturn) }
         }
     }
-    var inboxModels: [ChatModelOption] {
-        providers.models.filter { model in
-            model.category == .llm && providers.connections.contains(where: { $0.id == model.connectionID })
-                && (model.provider != .fritz || providers.installedLocalModelIDs.contains(model.modelID))
-        }
-    }
-
     func selectSettings(_ tab: FritzSettingsTab) {
         settings.selectedTab = tab.rawValue
     }
 
 }
 
-@MainActor final class FritzAppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        [.banner, .sound]
-    }
-
+@MainActor final class FritzAppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
-        UNUserNotificationCenter.current().delegate = self
         let state = FritzState.shared
         let agent = state.agent
         agent.start()
@@ -153,8 +136,6 @@ import UserNotifications
         case .shuttingDown: return .terminateCancel
         case .idle: termination = .shuttingDown
         }
-        FritzState.shared.github.stop()
-        FritzState.shared.linear.stopListening()
         FritzState.shared.integrations.stop()
         NotificationCenter.default.post(name: .closeFritzBrowser, object: nil)
         FritzState.shared.browserTabs.shutDown()
@@ -404,7 +385,6 @@ private struct FritzWorkspaceView: View {
     @Bindable var state: FritzState
     @Environment(\.openWindow) private var openWindow
     private var browserTabs: BrowserTabs { state.browserTabs }
-    @State private var showsContext = false
     @State private var memories: MemoryRequest?
     @State private var selectedModelStatus: LocalModelStatus?
 
@@ -420,9 +400,6 @@ private struct FritzWorkspaceView: View {
             }
             .onChange(of: browserTabs.mentionItems, initial: true) { _, items in
                 browserTabs.updateMentionRegistry(items)
-            }
-            .sheet(isPresented: $showsContext) {
-                if let chat = state.workspace.selectedChat { ChatContextView(chat: chat, tabs: browserTabs) }
             }
             .sheet(item: $memories) { request in
                 NavigationStack {
@@ -468,17 +445,14 @@ private struct FritzWorkspaceView: View {
         .padding([.horizontal, .bottom], 8)
         .toolbar {
             ToolbarItemGroup(placement: .navigation) {
-                Button("Memories", systemImage: "brain") { memories = .list }
-                    .help("Memories")
-                Button("Chat Context", systemImage: "text.document") { showsContext = true }
-                    .help("Chat Context")
-                    .disabled(state.workspace.selectedChat == nil)
                 Button("Browser", systemImage: "safari") { openWindow(id: "browser") }
                     .help("Browser")
                 Button("Local Models", systemImage: "cpu") { openWindow(id: "local-models") }
                     .help("Local Models")
                 Button("Remote Models", systemImage: "cloud") { openWindow(id: "remote-models") }
                     .help("Remote Models")
+                Button("Memories", systemImage: "brain") { memories = .list }
+                    .help("Memories")
             }
             if #available(macOS 26.0, *) {
                 ToolbarSpacer(.flexible, placement: .primaryAction)
@@ -487,8 +461,7 @@ private struct FritzWorkspaceView: View {
             }
             ToolbarItem(placement: .primaryAction) {
                 let instances = localModelInstances
-                ModelStatusButton(models: activeLocalModels(instances), modelWeights: modelWeightBytes(instances),
-                                  contextUsage: state.workspace.selectedChat?.contextUsage) {
+                ModelStatusButton(models: activeLocalModels(instances), modelWeights: modelWeightBytes(instances)) {
                     selectedModelStatus = $0
                 }
             }
@@ -579,7 +552,6 @@ private struct ModelStatusButton: View {
     @State private var showingDetails = false
     let models: [LocalModelStatus]
     let modelWeights: UInt64?
-    let contextUsage: ChatContextUsage?
     let selectModel: (LocalModelStatus) -> Void
     @State private var freeMemory: UInt64?
     private let totalMemory = ProcessInfo.processInfo.physicalMemory
@@ -641,11 +613,6 @@ private struct ModelStatusButton: View {
                 LabeledContent("Free memory", value: "\(free) / \(total)G")
                 if let weights {
                     LabeledContent("Model weights", value: "\(weights)G")
-                }
-                if let contextUsage {
-                    let estimate = contextUsage.estimated ? "≈" : ""
-                    let tokens = "\(contextUsage.used.formatted()) / \(contextUsage.total.formatted())"
-                    LabeledContent("Chat context", value: "\(estimate)\(tokens) tokens")
                 }
             }
             .monospacedDigit()

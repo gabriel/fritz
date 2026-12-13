@@ -11,30 +11,20 @@ import sys
 import tempfile
 import threading
 import time
-import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = Path(__file__).resolve().parent.parent
-PROMPT = "Can we close SYNC-42? Compare the Linear issue with GitHub PR #184, check the HTTP spec, and draft an update."
+PROMPT = "SYNC-42 reports an immediate retry after a 503 with an HTTP date. PR #184 handles integer seconds. Can we close the issue? Draft an update."
 REPLY = """## Keep SYNC-42 open
 
-PR #184 fixes retries when the server sends a delay in seconds. The Linear report describes a different case: the server sent a date, and sync retried immediately.
+PR #184 fixes retries when the server sends a delay in seconds. The issue describes a different case: the server sent a date, and sync retried immediately.
 
 ### What the spec says
 [HTTP Semantics, §10.2.3](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3) allows either format. The change covers only one.
 
-### Draft for Linear
+### Draft update
 “Seconds are covered in #184. Before closing, add a test with an HTTP date 60 seconds in the future and verify sync waits the full minute.”"""
 DRAFT = "Prepare that comment for my review."
-ISSUE = "SYNC-42: Sync retries immediately after a 503. Retry-After contained an HTTP date one minute in the future."
-PULL_REQUEST = "PR #184: Parse Retry-After as integer seconds. The new test checks a delay of 60 seconds."
-RESEARCH = [
-    ("read_file", {"path": "Linear-SYNC-42.txt"}, "one minute in the future"),
-    ("read_file", {"path": "GitHub-PR-184.txt"}, "integer seconds"),
-    ("run_command", {"command": "curl -fsSL --max-time 20 https://www.rfc-editor.org/rfc/rfc9110.txt | grep 'Retry-After = HTTP-date' | sort -u"}, "HTTP-date / delay-seconds"),
-]
-
-
 class ScreenshotProvider(BaseHTTPRequestHandler):
     """Keyless loopback fixture; this is example copy, not a model evaluation."""
     def log_message(self, *_):
@@ -60,17 +50,6 @@ class ScreenshotProvider(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()
         try:
-            results = [m["content"] for m in payload["messages"] if m["role"] == "tool"]
-            for result, (_, _, evidence) in zip(results, RESEARCH):
-                if evidence not in result:
-                    raise RuntimeError(f"Missing capture evidence: {evidence}")
-            if len(results) < len(RESEARCH):
-                name, arguments, _ = RESEARCH[len(results)]
-                call = {"index": 0, "id": f"research-{len(results)}", "type": "function",
-                        "function": {"name": name, "arguments": json.dumps(arguments)}}
-                event = {"choices": [{"delta": {"tool_calls": [call]}, "finish_reason": "tool_calls"}]}
-                self.wfile.write(f"data: {json.dumps(event)}\n\ndata: [DONE]\n\n".encode())
-                return
             for offset in range(0, len(REPLY), 24):
                 event = {"choices": [{"delta": {"content": REPLY[offset:offset + 24]}}]}
                 self.wfile.write(f"data: {json.dumps(event)}\n\n".encode())
@@ -126,22 +105,12 @@ def enter_message(pid, text):
 
 
 def seed_workspace(data, connection_id):
-    """Seed synthetic source records in a fresh, folder-attached project."""
-    folder = data / "Sync client"
-    folder.mkdir()
-    (folder / "Linear-SYNC-42.txt").write_text(ISSUE)
-    (folder / "GitHub-PR-184.txt").write_text(PULL_REQUEST)
-    project_id = str(uuid.uuid4()).upper()
-    thread_id = str(uuid.uuid4()).upper()
+    """Use the conversation created on first launch in the disposable profile."""
     with sqlite3.connect(data / "projects.sqlite") as db:
-        db.execute("INSERT INTO projects(id, name, directory, created_at) VALUES (?, ?, ?, unixepoch())",
-                   (project_id, folder.name, str(folder)))
-        db.execute("""INSERT INTO threads(id, project_id, title, automatic_title, created_at, updated_at)
-                      VALUES (?, ?, 'Retry timing review', 0, unixepoch(), unixepoch())""", (thread_id, project_id))
+        thread_id, = db.execute("SELECT id FROM threads").fetchone()
         preferences = {"connectionID": connection_id, "modelID": "screenshot-example", "draft": "",
-                       "effort": "medium", "speed": "standard", "projectAccessOverride": "commands"}
-        db.execute("INSERT INTO preferences VALUES (?, ?)", (thread_id, json.dumps(preferences)))
-        db.execute("UPDATE navigation SET thread_id = ? WHERE singleton = 1", (thread_id,))
+                       "effort": "medium", "speed": "standard"}
+        db.execute("INSERT OR REPLACE INTO preferences VALUES (?, ?)", (thread_id, json.dumps(preferences)))
     return thread_id
 
 
@@ -243,7 +212,7 @@ def main():
                     row = db.execute("""SELECT preview, tool_count FROM entries
                                         WHERE thread_id = ? AND role = 'assistant' AND status = 1""",
                                      (thread_id,)).fetchone()
-                return row and row[0].lstrip() == REPLY and row[1] == len(RESEARCH)
+                return row and row[0].lstrip() == REPLY and row[1] == 0
 
             wait_for("the completed, persisted example reply", completed)
             enter_message(pid, DRAFT)

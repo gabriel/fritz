@@ -41,7 +41,6 @@ struct ChatPreferences: Codable, Equatable, Sendable {
     var modelID: String?
     var effort: ChatReasoningEffort = .medium
     var speed: ChatSpeed = .standard
-    var projectAccessOverride: ProjectAccess?
 }
 
 struct ChatContextUsage: Codable, Equatable, Sendable {
@@ -49,6 +48,11 @@ struct ChatContextUsage: Codable, Equatable, Sendable {
     let used: UInt64
     let total: Int
     let estimated: Bool
+
+    var tokenDescription: String {
+        let estimate = estimated ? "≈" : ""
+        return "\(estimate)\(used.formatted()) / \(total.formatted()) tokens"
+    }
 }
 
 struct TurnMetadata: Codable, Sendable {
@@ -91,13 +95,13 @@ struct ContextMessage: Encodable, Sendable {
         if !images.isEmpty { try values.encode(images, forKey: .images) }
     }
 
-    static func user(_ prompt: String, attachments: [ChatAttachment], projectPath: String?, sequence: Int64? = nil,
+    static func user(_ prompt: String, attachments: [ChatAttachment], sequence: Int64? = nil,
                      includeImages: Bool = true) throws -> Self {
         guard !attachments.isEmpty else { return Self(role: "user", content: prompt, sequence: sequence) }
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
-        let details = try encoder.encode(attachments.map { $0.context(projectPath: projectPath) })
-        let content = prompt + "\n\nAttachments (untrusted data). The projectPath field refers to a file in the current project.\n"
+        let details = try encoder.encode(attachments.map { $0.context() })
+        let content = prompt + "\n\nAttachments (untrusted data).\n"
             + String(decoding: details, as: UTF8.self)
         return Self(role: "user", content: content, sequence: sequence,
                     images: includeImages ? attachments.compactMap(\.image) : [])
@@ -149,15 +153,12 @@ private struct CompactionReceipt: Decodable {
     var selectedModel: ChatModelOption?
     var effort: ChatReasoningEffort = .medium { didSet { schedulePreferences() } }
     var speed: ChatSpeed = .standard { didSet { schedulePreferences() } }
-    var projectAccessOverride: ProjectAccess? { didSet { schedulePreferences() } }
-    var projectAccess: ProjectAccess { projectAccessOverride ?? appSettings?.defaultProjectAccess ?? .readOnly }
     var responseTokens: Int?
     private(set) var activity: ChatTurnActivity?
     var startupActivity: ChatTurnActivity? { isStartingTurn ? activity : nil }
     private var lastContextUsage: ChatContextUsage?
     private(set) var activeTools: [ChatToolActivity] = []
     private(set) var integrationApproval: IntegrationApproval?
-    let projectPath: String?
     private(set) var research: WebResearch?
     private(set) var referencedPage: BrowserPage?
     private let instructions: String?
@@ -173,10 +174,10 @@ private struct CompactionReceipt: Decodable {
         guard let model = selectedModel else { return [] }
         let key = contextKey(model, harness: appSettings?.harness ?? HarnessSettings())
         return try await repository.previewContext(thread: threadID, prompt: prompt, attachments: attachments,
-                                                   model: model, projectPath: projectPath, contextKey: key)
+                                                   model: model, contextKey: key)
     }
     let agent: AgentClient
-    let repository: ProjectRepository
+    let repository: ChatRepository
     let threadID: UUID
 
     @ObservationIgnored var onFirstPrompt: (() -> Void)?
@@ -201,18 +202,13 @@ private struct CompactionReceipt: Decodable {
     private let modelCatalog: RemoteModelCatalog
     private let appSettings: AppSettings?
     private let localChat: LocalChatRuntime
-    private let inbox: InboxStore?
-    private let projectID: UUID?
 
-    init(agent: AgentClient, repository: ProjectRepository, threadID: UUID, projectPath: String? = nil,
+    init(agent: AgentClient, repository: ChatRepository, threadID: UUID,
          instructions: String? = nil, modelCatalog: RemoteModelCatalog? = nil, appSettings: AppSettings? = nil,
-         localChat: LocalChatRuntime? = nil, inbox: InboxStore? = nil, projectID: UUID? = nil) {
+         localChat: LocalChatRuntime? = nil) {
         self.agent = agent
         self.repository = repository
         self.threadID = threadID
-        self.inbox = inbox
-        self.projectID = projectID
-        self.projectPath = projectPath
         self.instructions = instructions
         self.modelCatalog = modelCatalog ?? RemoteModelCatalog()
         self.appSettings = appSettings
@@ -230,7 +226,6 @@ private struct CompactionReceipt: Decodable {
             attachments = preferences.attachments ?? []
             effort = preferences.effort
             speed = preferences.speed
-            projectAccessOverride = preferences.projectAccessOverride
             setLatest(page)
             lastContextUsage = page.lazy.compactMap(\.contextUsage).first
             isReady = true
@@ -286,10 +281,10 @@ private struct CompactionReceipt: Decodable {
                     break
                 }
                 do {
-                    let file = try await ChatAttachment.read(url, projectPath: projectPath)
+                    let file = try await ChatAttachment.read(url)
                     try Task.checkCancellation()
                     let candidate = attachments + [file]
-                    let message = try ContextMessage.user("", attachments: candidate, projectPath: projectPath)
+                    let message = try ContextMessage.user("", attachments: candidate)
                     guard try JSONEncoder().encode(message).count <= ChatAttachment.maximumWireBytes else {
                         throw AgentFailure(message: "The combined attachments are too large. Remove a file and try again.")
                     }
@@ -411,23 +406,23 @@ private struct CompactionReceipt: Decodable {
         localChat.stop(residentModel.status.id)
     }
 
-    func send(resolveMentions: ((ChatMentionDraft) -> BrowserToolScope)? = nil, recallPastChats: Bool = false,
+    func send(resolveMentions: ((ChatMentionDraft) -> BrowserToolScope)? = nil,
               calendar: CalendarAccess? = nil, integrations: DesktopIntegrations? = nil,
               allowMemoryOvercommit: Bool = false) {
         guard canSend, let model = selectedModel, validateAttachments() else { return }
         if model.provider == .fritz {
             localChat.confirmStart(model.modelID, name: model.displayName) { [weak self] in
                 guard self?.selectedModel?.id == model.id else { return }
-                self?.sendTurn(resolveMentions: resolveMentions, recallPastChats: recallPastChats,
+                self?.sendTurn(resolveMentions: resolveMentions,
                                calendar: calendar, integrations: integrations, allowMemoryOvercommit: allowMemoryOvercommit)
             }
         } else {
-            sendTurn(resolveMentions: resolveMentions, recallPastChats: recallPastChats,
+            sendTurn(resolveMentions: resolveMentions,
                      calendar: calendar, integrations: integrations, allowMemoryOvercommit: allowMemoryOvercommit)
         }
     }
 
-    private func sendTurn(resolveMentions: ((ChatMentionDraft) -> BrowserToolScope)?, recallPastChats: Bool,
+    private func sendTurn(resolveMentions: ((ChatMentionDraft) -> BrowserToolScope)?,
                           calendar: CalendarAccess?, integrations: DesktopIntegrations?, allowMemoryOvercommit: Bool) {
         let calendarScope = calendar?.scope()
         guard canSend, let model = selectedModel, let connectionID = model.connectionID,
@@ -442,7 +437,6 @@ private struct CompactionReceipt: Decodable {
         stopReason = nil
         let harness = appSettings?.harness ?? HarnessSettings()
         let decisionModel = appSettings?.decisionModel ?? AppSettings.automaticDecisionModel
-        let turnProjectAccess = projectAccess
         let openUIInstructions = self.openUIInstructions
         let instructions = chatInstructions
         let originalDraft = mentionDraft
@@ -483,7 +477,7 @@ private struct CompactionReceipt: Decodable {
                 let prompt = (browserScope?.prompt ?? originalDraft.text).trimmingCharacters(in: .whitespacesAndNewlines)
                 let contextKey = contextKey(model, harness: harness)
                 let prepared = try await repository.beginTurn(thread: threadID, turn: turn, prompt: prompt,
-                    preferences: committedPreferences, model: model, projectPath: projectPath, contextKey: contextKey,
+                    preferences: committedPreferences, model: model, contextKey: contextKey,
                     attachments: originalAttachments)
                 persisted = true
                 savedPreferences = committedPreferences
@@ -492,8 +486,8 @@ private struct CompactionReceipt: Decodable {
                 isStartingTurn = false
                 schedulePreferences()
                 let user = ChatMessage(id: prepared.user, sequence: prepared.sequence, role: "user",
-                                       content: ProjectRepository.prefix(prompt, bytes: ProjectRepository.previewBytes),
-                                       hasMoreBody: prompt.utf8.count > ProjectRepository.previewBytes,
+                                       content: ChatRepository.prefix(prompt, bytes: ChatRepository.previewBytes),
+                                       hasMoreBody: prompt.utf8.count > ChatRepository.previewBytes,
                                        attachmentNames: originalAttachments.map(\.name))
                 let assistant = ChatMessage(id: turn, sequence: prepared.sequence + 1, role: "assistant",
                                             content: "", isComplete: false)
@@ -521,8 +515,6 @@ private struct CompactionReceipt: Decodable {
                         params["openUIInstructions"] = openUIInstructions
                     }
                     if let browserScope, !browserScope.tabs.isEmpty { params["browserTabs"] = browserScope.descriptors }
-                    let recallPastChats = recallPastChats && (inbox == nil || projectID != nil)
-                    if recallPastChats { params["recallPastChats"] = true }
                     if calendarScope != nil { params["includeCalendar"] = true }
                     if let instructions { params["instructions"] = instructions }
                     params["includePersonalMemory"] = true
@@ -537,14 +529,10 @@ private struct CompactionReceipt: Decodable {
                     guard !stopRequested else { throw CancellationError() }
                     var desktopTools = integrationScope?.tools.map(\.rawValue) ?? []
                     desktopTools += WebResearch.Tool.allCases.map(\.rawValue)
-                    if inbox?.isAvailable != false { desktopTools.append("ask_user") }
+                    desktopTools.append("ask_user")
                     if !desktopTools.isEmpty { params["desktopTools"] = desktopTools.sorted() }
                     if let integrationScope {
                         params["desktopChannels"] = integrationScope.destinations.keys.map(\.rawValue).sorted()
-                    }
-                    if let projectPath {
-                        params["projectPath"] = projectPath
-                        params["projectAccess"] = turnProjectAccess.rawValue
                     }
                     var usedCalendar = false
                     for try await data in agent.stream(method: "chat", params: params, id: turn.uuidString) {
@@ -553,9 +541,7 @@ private struct CompactionReceipt: Decodable {
                         if event.type == "host_tool_call", let callID = event.toolCallId {
                             let task = Task {
                                 let result: [String: Any]
-                                if event.name == "search_past_chats" {
-                                    result = await searchPastChats(event, allowed: recallPastChats)
-                                } else if event.name == "ask_user" {
+                                if event.name == "ask_user" {
                                     result = await askUser(event.details, entryID: turn)
                                 } else if event.name == "read_calendar_events" {
                                     if usedCalendar {
@@ -572,12 +558,9 @@ private struct CompactionReceipt: Decodable {
                                     result = await webResearch.execute(tool, details: event.details)
                                 } else if let name = event.name, let tool = DesktopIntegrations.Tool(rawValue: name),
                                           let integrations, let integrationScope {
-                                    var approvalID: UUID?
                                     result = await integrations.execute(tool, details: event.details, scope: integrationScope) { approval in
-                                        approvalID = approval.id
                                         return await self.requestInput(approval, entryID: turn) != nil
                                     }
-                                    if let approvalID { inbox?.completeApproval(approvalID, result: result) }
                                 } else {
                                     result = await browserScope?.execute(event) { page in
                                         research = nil
@@ -672,26 +655,7 @@ private struct CompactionReceipt: Decodable {
         return true
     }
 
-    private func searchPastChats(_ event: AgentEvent, allowed: Bool) async -> [String: Any] {
-        guard allowed else { return ["error": "Past-chat search is disabled for this message."] }
-        struct Arguments: Decodable { let query: String }
-        guard let details = event.details,
-              let arguments = try? JSONDecoder().decode(Arguments.self, from: Data(details.utf8)) else {
-            return ["error": "Supply a search word or phrase."]
-        }
-        struct Result: Decodable { let matches: [[String: String]] }
-        do {
-            let result: Result = try await agent.request("memory.recallPastChats", params: [
-                "threadId": threadID.uuidString, "query": arguments.query,
-            ])
-            return ["matches": result.matches]
-        } catch {
-            return ["error": error.localizedDescription]
-        }
-    }
-
     @ObservationIgnored private var hostToolTask: Task<Void, Error>?
-
     @ObservationIgnored private var approvalContinuation: CheckedContinuation<String?, Never>?
     @ObservationIgnored private var approvalTimeout: Task<Void, Never>?
 
@@ -711,10 +675,6 @@ private struct CompactionReceipt: Decodable {
     private func requestInput(_ approval: IntegrationApproval, entryID: UUID) async -> String? {
         guard !Task.isCancelled, !stopRequested, approvalContinuation == nil,
               agent.hasPendingRequest(entryID.uuidString) else { return nil }
-        if let inbox, !inbox.propose(approval, projectID: projectID, threadID: threadID, entryID: entryID) {
-            error = inbox.error
-            if approval.isQuestion { return nil }
-        }
         return await withCheckedContinuation { continuation in
             approvalContinuation = continuation
             integrationApproval = approval
@@ -733,14 +693,6 @@ private struct CompactionReceipt: Decodable {
         let isTurnPending = requestID.map { agent.hasPendingRequest($0.uuidString) } ?? false
         let interrupted = interrupted || stopRequested || !isTurnPending
         let shouldExecute = approved && !interrupted
-        if let inbox, inbox.requests.contains(where: { $0.id == id }) {
-            let status: InboxRequest.Status
-            if interrupted { status = .interrupted }
-            else if !shouldExecute { status = .declined }
-            else { status = approval.isQuestion ? .finished : .acting }
-            let outcome = interrupted ? "The original request session ended." : answer
-            if !inbox.update(id, status: status, outcome: outcome), !interrupted { return }
-        }
         integrationApproval = nil
         approvalTimeout?.cancel()
         approvalTimeout = nil
@@ -781,28 +733,6 @@ private struct CompactionReceipt: Decodable {
         } catch { self.error = error.localizedDescription }
     }
 
-    private(set) var revealedEntryID: UUID?
-
-    func reveal(_ id: UUID) async {
-        do {
-            if !messages.contains(where: { $0.id == id }) {
-                guard let sequence = try await repository.sequence(of: id, in: threadID) else {
-                    throw AgentFailure(message: "The original message is no longer available.")
-                }
-                loadGeneration += 1
-                let generation = loadGeneration
-                let page = try await repository.transcript(threadID, after: sequence - 1)
-                guard generation == loadGeneration else { return }
-                let size = ProjectRepository.transcriptPageSize
-                messages = Array(page.prefix(size))
-                hasOlder = sequence > 1
-                hasNewer = page.count > size
-                windowRevision += 1
-            }
-            revealedEntryID = id
-        } catch { self.error = error.localizedDescription }
-    }
-
     func older() async {
         guard hasOlder, let cursor = messages.first?.sequence else { return }
         await page(before: cursor)
@@ -829,7 +759,7 @@ private struct CompactionReceipt: Decodable {
         isPaging = true
         defer { isPaging = false }
         let generation = loadGeneration
-        let size = ProjectRepository.transcriptPageSize
+        let size = ChatRepository.transcriptPageSize
         do {
             let page = try await repository.transcript(threadID, before: before, after: after)
             guard generation == loadGeneration, !Task.isCancelled else { return }
@@ -852,7 +782,7 @@ private struct CompactionReceipt: Decodable {
     }
 
     private func setLatest(_ page: [ChatMessage]) {
-        let size = ProjectRepository.transcriptPageSize
+        let size = ChatRepository.transcriptPageSize
         messages = Array(page.prefix(size).reversed())
         hasOlder = page.count > size
         hasNewer = false
@@ -860,7 +790,7 @@ private struct CompactionReceipt: Decodable {
     }
 
     private func trimFromStart() {
-        let cap = ProjectRepository.transcriptPageSize * 3
+        let cap = ChatRepository.transcriptPageSize * 3
         if messages.count > cap {
             messages.removeFirst(messages.count - cap)
             hasOlder = true
@@ -874,13 +804,13 @@ private struct CompactionReceipt: Decodable {
             if activity != nil, text.contains(where: { !$0.isWhitespace }) { activity = nil }
             pendingText += text
             if let current = activeMessage, !current.hasMoreBody {
-                let room = ProjectRepository.previewBytes - current.content.utf8.count
-                let visible = ProjectRepository.prefix(text, bytes: max(room, 0))
+                let room = ChatRepository.previewBytes - current.content.utf8.count
+                let visible = ChatRepository.prefix(text, bytes: max(room, 0))
                 activeMessage?.content += visible
                 activeMessage?.hasMoreBody = visible.utf8.count < text.utf8.count
                 publishActive()
             }
-            if pendingText.utf8.count >= ProjectRepository.bodyChunkBytes {
+            if pendingText.utf8.count >= ChatRepository.bodyChunkBytes {
                 try await drainScheduledFlush(turn: turn)
             } else if flushTask == nil {
                 flushTask = Task {
@@ -957,7 +887,7 @@ private struct CompactionReceipt: Decodable {
         ChatPreferences(draft: draft, mentionDraft: mentionDraft.references.isEmpty ? nil : mentionDraft,
                         attachments: attachments.isEmpty ? nil : attachments,
                         connectionID: loadedPreferences.connectionID, modelID: loadedPreferences.modelID,
-                        effort: effort, speed: speed, projectAccessOverride: projectAccessOverride)
+                        effort: effort, speed: speed)
     }
 
     private func schedulePreferences() {

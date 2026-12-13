@@ -65,7 +65,7 @@ responses after another request or a model change.
 
 ## Context and browsing
 
-Open **Chat Context** to inspect the current instructions, memories, selected model’s
+Open **Chat Context** beside the attachment button in the composer to inspect the current instructions, memories, selected model’s
 saved summary, recent conversation and draft. This preview precedes any new compaction
 or provider formatting. Switching models can change which summary applies.
 

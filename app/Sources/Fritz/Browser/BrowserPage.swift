@@ -256,22 +256,6 @@ final class BrowserPage: NSObject, WKNavigationDelegate, WKUIDelegate {
     @ObservationIgnored private var observations: [NSKeyValueObservation] = []
     @ObservationIgnored private var currentNavigation: WKNavigation?
 
-    @ObservationIgnored private var conditionWindow: NSWindow?
-
-    func beginConditionMonitoring() {
-        if conditionWindow == nil {
-            let rect = webView.frame.isEmpty ? NSRect(x: 0, y: 0, width: 800, height: 600) : webView.frame
-            conditionWindow = NSWindow(contentRect: rect, styleMask: .borderless, backing: .buffered, defer: false)
-        }
-        if webView.superview == nil, let host = conditionWindow?.contentView { display(in: host) }
-    }
-
-    func endConditionMonitoring() {
-        guard let window = conditionWindow else { return }
-        if webView.window === window { webView.removeFromSuperview() }
-        conditionWindow = nil
-    }
-
     fileprivate func display(in surface: NSView) {
         webView.frame = surface.bounds
         webView.autoresizingMask = [.width, .height]
@@ -281,7 +265,6 @@ final class BrowserPage: NSObject, WKNavigationDelegate, WKUIDelegate {
     fileprivate func detach(from surface: NSView) {
         guard webView.superview === surface else { return }
         webView.removeFromSuperview()
-        if let host = conditionWindow?.contentView { display(in: host) }
     }
 
     override init() {
@@ -330,7 +313,6 @@ final class BrowserPage: NSObject, WKNavigationDelegate, WKUIDelegate {
     }
     func stop() { webView.stopLoading() }
     func close() {
-        endConditionMonitoring()
         observations.removeAll()
         webView.navigationDelegate = nil
         webView.uiDelegate = nil

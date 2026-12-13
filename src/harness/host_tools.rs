@@ -58,25 +58,6 @@ impl ToolRelay {
     }
 }
 
-pub(super) fn register_past_chat_search(
-    registry: &mut fritz_harness::tools::ToolSet,
-    relay: &std::sync::Arc<ToolRelay>,
-    emit: fn(Value),
-) {
-    register_app_tool(
-        registry,
-        relay,
-        emit,
-        "search_past_chats",
-        "Find relevant passages in other active chats in this project and return excerpts with source URLs.",
-        json!({
-            "type":"object",
-            "properties":{"query":{"type":"string","minLength":1,"maxLength":120}},
-            "required":["query"],"additionalProperties":false
-        }),
-    );
-}
-
 pub(super) fn register_calendar(
     registry: &mut fritz_harness::tools::ToolSet,
     relay: &std::sync::Arc<ToolRelay>,
@@ -123,10 +104,6 @@ type DesktopTool = (
     u64,
 );
 
-// Resolve and mutate over Linear's 30-second HTTP budget, with a possible
-// token renewal and the desktop's 45-second approval window in between.
-const LINEAR_TOOL_TIMEOUT: u64 = 150;
-
 const DESKTOP_TOOLS: &[DesktopTool] = &[
     (
         "search_web",
@@ -143,29 +120,8 @@ const DESKTOP_TOOLS: &[DesktopTool] = &[
         30,
     ),
     (
-        "linear_create_issue",
-        "Propose creating an issue in the connected Linear workspace. Supply the team key and title, with an optional Markdown description. The user reviews the proposal. Ask for the team key if it is unknown.",
-        &[("teamKey", 64), ("title", 255), ("description", 6000)],
-        &["teamKey", "title"],
-        LINEAR_TOOL_TIMEOUT,
-    ),
-    (
-        "linear_update_issue",
-        "Propose updating a Linear issue by identifier (such as ENG-123) or UUID. Supply a new title, a full replacement Markdown description, or both. An empty description clears it. The user reviews the proposed changes.",
-        &[("issue", 64), ("title", 255), ("description", 6000)],
-        &["issue"],
-        LINEAR_TOOL_TIMEOUT,
-    ),
-    (
-        "linear_post_comment",
-        "Propose posting a Markdown comment on a Linear issue by identifier (such as ENG-123) or UUID. The user reviews the exact comment. Report success only if the tool confirms it.",
-        &[("issue", 64), ("body", 6000)],
-        &["issue", "body"],
-        LINEAR_TOOL_TIMEOUT,
-    ),
-    (
         "ask_user",
-        "Ask one concise question when the current request cannot proceed without a decision from the user. The question appears in Fritz Chat and Inbox.",
+        "Ask one concise question when the current request cannot proceed without a decision from the user. The question appears in Fritz Chat.",
         &[("question", 1000)],
         &["question"],
         65,
