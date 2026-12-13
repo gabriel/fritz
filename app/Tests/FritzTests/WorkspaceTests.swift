@@ -85,7 +85,9 @@ import FritzUpdates
                 node = {"id": first if mode in ("first", "edit", "reply") else second, "type": "issueCommentMention",
                         "updatedAt": "2026-12-09T15:0" + ("0" if mode == "first" else "1") + ":00Z",
                         "createdAt": "2026-12-09T15:00:00Z",
-                        "comment": {"id": reply_id, "body": mode, "createdAt": "2026-12-09T15:00:00Z"}}
+                        "issue": {"id": "issue-1", "name": "Packing list"},
+                        "comment": {"id": reply_id, "body": mode,
+                                    "createdAt": "2026-12-09T15:02:00Z" if mode == "reply" else "2026-12-09T15:00:00Z"}}
                 page = {"nodes": [node], "pageInfo": {"hasNextPage": mode == "partial", "endCursor": "next"}}
                 reply["result"] = {"data": {"page": page}}
             print(json.dumps(reply), flush=True)
@@ -116,12 +118,22 @@ import FritzUpdates
         await reopened.refresh(manual: true)
         XCTAssertEqual(reopened.rows.first?.comment?.body, "edit")
         XCTAssertEqual(reopened.unreadCount, 0, "Editing the same comment should preserve local triage")
+        let identity = try XCTUnwrap(reopened.connection)
+        let trigger = ItemWorkflow.Trigger.notification(identity: identity, recordID: "issue-1",
+                                                        after: try XCTUnwrap(linearDate("2026-12-09T15:00:30Z")))
+        let workflow = ItemWorkflow(trigger: trigger, subject: "Packing list", modelID: "demo", directory: nil, access: .disabled)
+        func event() -> ItemWorkflow.Event? {
+            workflow.match(account: nil, pulls: [], connection: reopened.connection, notifications: reopened.rows)
+        }
+        XCTAssertNil(event(), "Editing an old notification must not start a new workflow.")
         reopened.triage(first, until: .now.addingTimeInterval(3600))
         try select("reply")
         await reopened.refresh(manual: true)
         XCTAssertEqual(reopened.rows.first?.id, original)
         let reply = try XCTUnwrap(reopened.rows.first)
         XCTAssertEqual(reply.comment?.id, "reply-2")
+        guard case .notification(let match) = event() else { return XCTFail("Missed a new grouped reply") }
+        XCTAssertEqual(match.comment?.id, "reply-2")
         XCTAssertFalse(reopened.isRead(reply))
         XCTAssertTrue(reopened.isSnoozed(reply))
         reopened.triage(reply)
@@ -135,6 +147,7 @@ import FritzUpdates
         try select("other")
         await reopened.restore()
         XCTAssertTrue(reopened.rows.isEmpty)
+        XCTAssertNil(workflow.match(account: nil, pulls: [], connection: reopened.connection, notifications: [reply]))
         XCTAssertNil(reopened.syncedAt)
     }
 
@@ -255,7 +268,7 @@ import FritzUpdates
         await linear.restore()
         await linear.refresh()
         let mention = try XCTUnwrap(linear.rows.first { $0.issue?.identifier == "REL-8" })
-        XCTAssertEqual(mention.destination, .issue(try XCTUnwrap(mention.issue?.id), mention.comment))
+        XCTAssertTrue(mention.messageContext.contains("REL-8"))
         linear.triage(mention, until: .now.addingTimeInterval(3600))
         XCTAssertEqual(linear.unreadCount, 1)
 
@@ -388,12 +401,24 @@ import FritzUpdates
         let head = try git(["rev-parse", "HEAD"])
         let pull = try JSONDecoder().decode(GitHubPullRequest.self, from: Data("""
             {
-                "id": "pr-fixture", "number": 42, "title": "Correct result", "updatedAt": "2026-12-09T01:00:00Z",
+                "statusCheckRollup": {"state": "FAILURE"}, "id": "pr-fixture", "number": 42, "title": "Correct result", "updatedAt": "2026-12-09T01:00:00Z",
                 "headRefOid": "\(head)", "repository": {"nameWithOwner": "example/library"},
                 "headRepository": {"nameWithOwner": "contributor/library"},
                 "assignees": {"nodes": []}, "reviewRequests": {"nodes": []}
             }
             """.utf8))
+        func failure(account: Int, excluding head: String?) -> ItemWorkflow.Event? {
+            let trigger = ItemWorkflow.Trigger.checks(account: 42, pullID: "pr-fixture", existingFailure: head)
+            let workflow = ItemWorkflow(trigger: trigger, subject: pull.label, modelID: "demo",
+                                        directory: root.path, access: .readWrite)
+            return workflow.match(account: account, pulls: [pull], connection: nil, notifications: [])
+        }
+        XCTAssertNil(failure(account: 77, excluding: nil))
+        XCTAssertNil(failure(account: 42, excluding: head))
+        guard case .failure(let match) = failure(account: 42, excluding: "previous") else {
+            return XCTFail("A new failing revision should trigger the repair workflow.")
+        }
+        XCTAssertEqual(match.headRefOid, head)
         try git(["remote", "add", "origin", "https://github.com/example/other.git"])
         do {
             try await GitHubRepair.verifyCheckout(for: pull, in: root.path)
@@ -501,6 +526,38 @@ import FritzUpdates
         XCTAssertEqual(transcript.first?.content, "inbox-model")
         XCTAssertTrue(transcript.first?.isComplete == true)
         XCTAssertEqual(workspace.inbox.requests.first?.startedThreadID, chat.threadID)
+
+        chat.draft = "Keep this draft"
+        workspace.showInbox()
+        let identity = LinearIdentity(organization: "test", viewer: "me", name: "Team")
+        let trigger = ItemWorkflow.Trigger.notification(identity: identity, recordID: "42", after: .now)
+        let workflow = ItemWorkflow(trigger: trigger, subject: "Test", modelID: model.id, directory: nil, access: .disabled)
+        XCTAssertTrue(workspace.inbox.watch("Summarize", projectID: nil, workflow: workflow))
+        workspace.inbox.restore()
+        let request = try XCTUnwrap(workspace.inbox.requests.first)
+        try await workspace.runWorkflow(request, draft: "Summarize the reply", model: model, integrations: nil) { true }
+        XCTAssertEqual(workspace.destination, .inbox)
+        XCTAssertEqual(workspace.selectedChat?.draft, "Keep this draft")
+        let selected = try await workspace.repository.selection()
+        XCTAssertEqual(selected?.thread.id, chat.threadID)
+        workspace.inbox.restore()
+        XCTAssertEqual(workspace.inbox.requests.first?.status, .started)
+        XCTAssertEqual(workspace.inbox.requests.first?.startedThreadID, request.id)
+        do {
+            try await workspace.runWorkflow(request, draft: "Repeated event", model: model, integrations: nil) { true }
+            XCTFail("A repeated sync must not start a second turn.")
+        } catch {
+            XCTAssertEqual(workspace.inbox.requests.first?.status, .started)
+        }
+        await workspace.openInboxChat(request.id, entryID: nil)
+        let background = try XCTUnwrap(workspace.selectedChat)
+        let timeout = ContinuousClock.now + .seconds(3)
+        while background.isResponding && ContinuousClock.now < timeout {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let messages = try await workspace.repository.transcript(request.id)
+        XCTAssertEqual(messages.filter { $0.role == "user" }.map(\.content), ["Summarize the reply"])
+        XCTAssertEqual(messages.first?.content, "inbox-model")
     }
 
     func testFolderlessChatCanResearchWithoutMentioningATab() async throws {

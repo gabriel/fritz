@@ -208,6 +208,57 @@ import ToastUI
         }
     }
 
+    func openItemChat(_ draft: String, projectID: UUID?, model: ChatModelOption?, captured: InboxRequest?) async {
+        if let captured {
+            await startInboxChat(captured, projectID: projectID, model: model, draft: draft)
+            return
+        }
+        await run {
+            try await self.flushSelectedPreferences()
+            let selection = try await self.repository.startInboxChat(id: UUID(), projectID: projectID,
+                draft: draft, defaultInstructions: self.appSettings.defaultInstructions)
+            await self.showNew(selection, initialModel: model)
+        }
+    }
+
+    func runWorkflow(_ request: InboxRequest, draft: String, model: ChatModelOption,
+                     integrations: DesktopIntegrations?, stillCurrent: () -> Bool) async throws {
+        guard let workflow = request.workflow, canSave, !isEditing,
+              inbox.requests.contains(where: { $0.id == request.id && $0.status == .monitoring }) else {
+            throw AgentFailure(message: "The workspace is busy. Resume the workflow when it is available.")
+        }
+        isEditing = true
+        defer { isEditing = false; retrySelection() }
+        let selection = try await repository.startInboxChat(id: request.id, projectID: request.projectID,
+            draft: draft, defaultInstructions: appSettings.defaultInstructions, selectThread: false)
+        let chat = makeChat(selection)
+        await chat.restore()
+        guard chat.isReady, selection.project.directory == workflow.directory else {
+            throw AgentFailure(message: "The project changed or its chat could not be opened.")
+        }
+        chat.select(model)
+        chat.projectAccessOverride = workflow.access
+        guard await chat.savePreferences(), chat.canSend else {
+            throw AgentFailure(message: "Could not prepare the workflow chat.")
+        }
+        try Task.checkCancellation()
+        guard stillCurrent(), inbox.requests.contains(where: { $0.id == request.id && $0.status == .monitoring }) else {
+            throw AgentFailure(message: "The event or workflow changed before sending.")
+        }
+        // Persist the handoff before starting a turn so relaunch cannot resend it.
+        guard inbox.update(request.id, status: .started, threadID: chat.threadID) else {
+            throw AgentFailure(message: inbox.error ?? "Could not save the workflow status.")
+        }
+        chats[chat.threadID] = (selection.project.id, chat)
+        if selection.project.id == ProjectRepository.standaloneID { hasStandaloneChats = true }
+        chat.send(integrations: integrations)
+        if !chat.isResponding {
+            inbox.update(request.id, status: .interrupted, outcome: "Open the prepared chat to send this request.")
+        }
+        do { try await loadThreads(in: selection.project.id) }
+        catch { self.error = error.localizedDescription }
+    }
+
     func openInboxChat(_ id: UUID, entryID: UUID?, retry: InboxRequest? = nil) async {
         guard canSave, !isEditing else { return }
         do {
@@ -442,30 +493,26 @@ import ToastUI
         for chat in pending { await chat.finish() }
     }
 
+    private func makeChat(_ selection: ProjectSelection) -> ChatStore {
+        let id = selection.thread.id
+        let created = ChatStore(agent: agent, repository: repository, threadID: id,
+                                projectPath: selection.project.directory, instructions: selection.thread.instructions,
+                                modelCatalog: modelCatalog,
+                                appSettings: appSettings, localChat: localChat, inbox: inbox,
+                                projectID: selection.project.id == ProjectRepository.standaloneID ? nil : selection.project.id)
+        created.onFirstPrompt = { [weak self] in
+            Task {
+                do { try await self?.refreshThread(id) }
+                catch { self?.error = error.localizedDescription }
+            }
+        }
+        created.onIdle = { [weak self] in self?.pruneChats() }
+        return created
+    }
+
     private func show(_ selection: ProjectSelection?, initialModel: ChatModelOption? = nil) async {
         let priorChat = selectedChat
-        let chat: ChatStore?
-        if let selection {
-            let id = selection.thread.id
-            if let existing = chats[id]?.1 {
-                chat = existing
-            } else {
-                let created = ChatStore(agent: agent, repository: repository, threadID: id,
-                                        projectPath: selection.project.directory, instructions: selection.thread.instructions,
-                                        modelCatalog: modelCatalog,
-                                        appSettings: appSettings, localChat: localChat, inbox: inbox,
-                                        projectID: selection.project.id == ProjectRepository.standaloneID ? nil : selection.project.id)
-                created.onFirstPrompt = { [weak self] in
-                    Task {
-                        do { try await self?.refreshThread(id) }
-                        catch { self?.error = error.localizedDescription }
-                    }
-                }
-                created.onIdle = { [weak self] in self?.pruneChats() }
-                chat = created
-            }
-        } else { chat = nil }
-
+        let chat = selection.map { chats[$0.thread.id]?.1 ?? makeChat($0) }
         await chat?.restore()
         if let chat, chat.isReady, let initialModel { chat.select(initialModel) }
         if let id = selection?.project.id, threadPages[id] == nil {

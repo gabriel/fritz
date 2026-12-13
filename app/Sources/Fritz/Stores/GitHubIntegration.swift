@@ -42,7 +42,6 @@ struct GitHubInboxAlert: Codable, Equatable, Sendable {
     @ObservationIgnored private var client: GitHubClient?
     @ObservationIgnored private var setupTask: Task<Void, Never>?
     @ObservationIgnored private var syncTask: Task<Void, Never>?
-    @ObservationIgnored private var writeTask: Task<Void, Error>?
     @ObservationIgnored private var retryAfter: Date?
     @ObservationIgnored private var stopped = false
     @ObservationIgnored private var pullsByRepository: [Int: [GitHubPullRequest]] = [:]
@@ -55,7 +54,6 @@ struct GitHubInboxAlert: Codable, Equatable, Sendable {
     private(set) var lastSync: Date?
     private(set) var isConfiguring = false
     private(set) var isSyncing = false
-    private(set) var isWriting = false
     private(set) var setupError: String?
     private(set) var syncError: String?
 
@@ -77,7 +75,6 @@ struct GitHubInboxAlert: Codable, Equatable, Sendable {
         stopped = true
         setupTask?.cancel()
         syncTask?.cancel()
-        writeTask?.cancel()
     }
 
     func connect(_ input: String) {
@@ -90,7 +87,7 @@ struct GitHubInboxAlert: Codable, Equatable, Sendable {
     }
 
     func disconnect() {
-        guard !stopped, !isConfiguring, !isWriting else { return }
+        guard !stopped, !isConfiguring else { return }
         do {
             try credentials.remove()
             syncTask?.cancel()
@@ -113,7 +110,7 @@ struct GitHubInboxAlert: Codable, Equatable, Sendable {
     }
 
     func reloadRepositories() {
-        guard let client, !stopped, !isConfiguring, !isWriting, canRefresh else { return }
+        guard let client, !stopped, !isConfiguring, canRefresh else { return }
         runSetup {
             let catalog = try await self.catalog(using: client)
             try Task.checkCancellation()
@@ -147,58 +144,13 @@ struct GitHubInboxAlert: Codable, Equatable, Sendable {
     var selectedRepositories: [GitHubRepository] { repositories.filter { includes($0) } }
 
     func refresh() {
-        guard canRefresh, !isSyncing, !isConfiguring, !isWriting else { return }
+        guard canRefresh, !isSyncing, !isConfiguring else { return }
         restartSync()
-    }
-
-    func runs(for pull: GitHubPullRequest) async throws -> [GitHubRun] {
-        let client = try scopedClient(for: pull)
-        return try await client.runs(for: pull)
     }
 
     func repairContext(for pull: GitHubPullRequest) async throws -> GitHubRepairContext {
         let client = try scopedClient(for: pull)
         return try await client.repairContext(for: pull)
-    }
-
-    func comment(_ text: String, on pull: GitHubPullRequest) async throws {
-        try await write(to: pull) { client in try await client.comment(text, on: pull) }
-    }
-
-    func assign(_ assigned: Bool, pull: GitHubPullRequest) async throws {
-        guard let account else { throw GitHubAPIError("Connect GitHub in Settings.") }
-        try await write(to: pull) { client in try await client.assign(assigned, login: account.login, pull: pull) }
-        restartSync()
-    }
-
-    func rerun(_ run: GitHubRun, for pull: GitHubPullRequest) async throws {
-        guard run.canRerun else { throw GitHubAPIError("This run does not have failed jobs to rerun.") }
-        try await write(to: pull) { client in try await client.rerun(run, for: pull) }
-    }
-
-    func review(_ review: GitHubClient.Review, text: String, pull: GitHubPullRequest) async throws {
-        try await write(to: pull) { client in try await client.review(review, text: text, pull: pull) }
-        restartSync()
-    }
-
-    func merge(_ pull: GitHubPullRequest) async throws {
-        try await write(to: pull) { client in try await client.merge(pull) }
-        restartSync()
-    }
-
-    private func write(to pull: GitHubPullRequest, action: @escaping @Sendable (GitHubClient) async throws -> Void) async throws {
-        guard !isWriting, !isConfiguring else { throw GitHubAPIError("Wait for the current GitHub action to finish.") }
-        let client = try scopedClient(for: pull)
-        isWriting = true
-        let task = Task { try await action(client) }
-        writeTask = task
-        defer {
-            writeTask = nil
-            isWriting = false
-        }
-        try await withTaskCancellationHandler {
-            try await task.value
-        } onCancel: { task.cancel() }
     }
 
     private func scopedClient(for pull: GitHubPullRequest) throws -> GitHubClient {
@@ -210,7 +162,7 @@ struct GitHubInboxAlert: Codable, Equatable, Sendable {
     }
 
     private func configure(token: String, save: Bool) {
-        guard !stopped, !isConfiguring, !isWriting else { return }
+        guard !stopped, !isConfiguring else { return }
         runSetup {
             let client = GitHubClient(token: token)
             let account = try await client.account()
@@ -265,7 +217,7 @@ struct GitHubInboxAlert: Codable, Equatable, Sendable {
     private func scopeKey(_ id: Int) -> String { "githubScope.\(id)" }
 
     private func saveScope(_ scope: Scope) {
-        guard !stopped, !isConfiguring, !isWriting, let account else { return }
+        guard !stopped, !isConfiguring, let account else { return }
         do {
             try database.set(scope, for: scopeKey(account.id))
             self.scope = scope

@@ -5,7 +5,7 @@ import XCTest
 
 private struct InboxScenario: Decodable {
     let actions: [String]
-    let title, description, github, linear: String
+    let title, description: String
 }
 
 private struct UIError: Error, CustomStringConvertible {
@@ -143,8 +143,8 @@ private struct InboxWindow {
     func resolveFollowUp() throws {
         try chooseSource("Fritz")
         try select(Self.followUp)
-        _ = try element("AXButton", "Start in Chat", enabled: true)
-        try press("Decline")
+        _ = try element("AXButton", "Message Fritz", enabled: true)
+        try press("Decline", role: "AXLink")
         _ = try element("AXStaticText", "No open requests")
         try press("History")
         _ = try element("AXStaticText", Self.followUp)
@@ -168,102 +168,46 @@ private struct InboxWindow {
     }
 
     func comparePulls() throws {
-        let field = "Comment or review"
         let duration = "gabriel/lantern-fritz-demo#2"
         let packing = "gabriel/lantern-fritz-demo#4"
-        let question = "Does a walk from 23:55 to 00:10 show 15 minutes?"
-        let feedback = "Keep both maps on the list."
-        try fill(field, with: feedback, sheet: 1)
-        try select(duration, sheet: 1)
-        _ = try element("AXLink", duration, sheet: 1)
-        let other = try element("AXTextField", field, sheet: 1)
-        XCTAssertEqual(other.attribute("AXValue") ?? "", "")
-        try press("View REL-7 in Linear", sheet: 1, role: "AXLink")
-        _ = try element("AXStaticText", "REL-7", sheet: 2)
-        _ = try element("AXHeading", "[Lantern demo] Bug · Westbound walks show a negative duration", sheet: 2)
-        try press("Done", sheet: 2)
-        try fill(field, with: question, sheet: 1)
-        try select(packing, sheet: 1)
-        _ = try element("AXLink", packing, sheet: 1)
-        let draft = try element("AXTextField", field, sheet: 1)
-        XCTAssertEqual(draft.attribute("AXValue") ?? "", feedback)
-
-        try fill("Search pull requests", with: "no matching Lantern work", sheet: 1)
-        _ = try element("AXStaticText", "No matching pull requests", sheet: 1)
-        try press("Clear search", sheet: 1)
-        try select(duration, sheet: 1)
-        _ = try element("AXLink", duration, sheet: 1)
-        let restored = try element("AXTextField", field, sheet: 1)
-        XCTAssertEqual(restored.attribute("AXValue") ?? "", question)
-        try fill("Search pull requests", with: "  rel-11  ", sheet: 1)
-        _ = try element("AXButton", "Clear search", sheet: 1)
+        try select("GitHub · gabriel")
+        try select(duration)
+        try press("Message Fritz")
+        _ = try element("AXStaticText", duration, sheet: 1)
+        try fill("Message Fritz", with: "Check the duration calculation.", sheet: 1)
+        _ = try element("AXButton", "Open in Chat", sheet: 1, enabled: true)
+        try press("Cancel", sheet: 1)
+        try select(packing)
+        try press("Message Fritz")
+        _ = try element("AXStaticText", packing, sheet: 1)
+        try press("Cancel", sheet: 1)
+        try fill("Search pull requests", with: "no matching Lantern work", sheet: 0)
+        _ = try element("AXStaticText", "No matching pull requests")
+        try press("Clear search")
+        try fill("Search pull requests", with: "  rel-11  ", sheet: 0)
         try wait("only #4 matching the pasted issue key") {
-            guard let view = surface(1) else { return false }
+            guard let view = surface(0) else { return false }
             return view.find("AXStaticText", packing) != nil && view.find("AXStaticText", duration) == nil
         }
-        try press("Clear search", sheet: 1)
-        _ = try element("AXStaticText", duration, sheet: 1)
-        try press("All Open", sheet: 1, role: "AXMenuButton")
-        try press("Review Requested", sheet: 1, role: "AXMenuItem")
-        _ = try element("AXStaticText", "No matching pull requests", sheet: 1)
-        try press("Review Requested", sheet: 1, role: "AXMenuButton")
-        try press("Assigned", sheet: 1, role: "AXMenuItem")
-        _ = try element("AXStaticText", duration, sheet: 1)
-        try select(packing, sheet: 1)
-        _ = try element("AXLink", packing, sheet: 1)
-        let filtered = try element("AXTextField", field, sheet: 1)
-        XCTAssertEqual(filtered.attribute("AXValue") ?? "", feedback)
-        try fill(field, with: "   ", sheet: 1)
-        try wait("whitespace-only feedback to disable posting") {
-            surface(1)?.find("AXButton", "Post Comment")?.attribute("AXEnabled") == false
-        }
+        try press("Clear search")
+        try press("All Open", role: "AXMenuButton")
+        try press("Review Requested", role: "AXMenuItem")
+        _ = try element("AXStaticText", "No matching pull requests")
+        try press("Review Requested", role: "AXMenuButton")
+        try press("Assigned", role: "AXMenuItem")
+        _ = try element("AXStaticText", duration)
+        _ = try element("AXStaticText", packing)
     }
 
-    func review(_ scenario: InboxScenario) throws {
+    func review() throws {
         try openInbox()
         try resolveFollowUp()
         try press("Snoozed")
         try select(Self.assignment)
-        try press("Unsnooze")
+        try press("Unsnooze", role: "AXLink")
         try press("Open")
         try select(Self.assignment)
-        try press("View Pull Request")
-        _ = try element("AXLink", "gabriel/lantern-fritz-demo#4", sheet: 1)
-        _ = try element("AXStaticText", "Passing", sheet: 1)
-        _ = try element("AXButton", "Unassign Me", sheet: 1)
-        try comparePulls()
-        let review = try element("AXMenuButton", "Review", sheet: 1)
-        XCTAssertEqual(review.attribute("AXEnabled"), false, "Authors cannot review their own work")
-        try press("View REL-8 in Linear", sheet: 1, role: "AXLink")
-        _ = try element("AXStaticText", "REL-8", sheet: 2)
-        try press("Done", sheet: 2)
-        try press("View REL-11 in Linear", sheet: 1, role: "AXLink")
-        _ = try element("AXStaticText", "REL-11", sheet: 2)
-        let bug = "[Lantern demo] Bug · Pasted gear loses its checkboxes"
-        _ = try element("AXHeading", bug, sheet: 2)
-        try press("Edit Issue…", sheet: 2)
-        try fill(bug, with: bug + " (unsaved)", sheet: 3)
-        try press("Cancel", sheet: 3)
-        _ = try element("AXHeading", bug, sheet: 2)
-        try press("Add Comment…", sheet: 2)
-        try fill("Comment", with: scenario.linear, sheet: 3, role: "AXTextArea")
-        _ = try element("AXButton", "Post Comment", sheet: 3, enabled: true)
-        if scenario.actions.contains("linear") {
-            try press("Post Comment", sheet: 3)
-            _ = try element("AXStaticText", scenario.linear, sheet: 2)
-        } else {
-            try press("Cancel", sheet: 3)
-        }
-        try press("Done", sheet: 2)
-        try fill("Comment or review", with: scenario.github, sheet: 1)
-        _ = try element("AXButton", "Post Comment", sheet: 1, enabled: true)
-        _ = try element("AXLink", "gabriel/lantern-fritz-demo#4", sheet: 1)
-        if scenario.actions.contains("github") {
-            try press("Post Comment", sheet: 1)
-            _ = try element("AXStaticText", "Comment posted.", sheet: 1)
-        }
-        try press("Done", sheet: 1)
-        try press("Mark as Read")
+        try press("Mark as Read", role: "AXLink")
         try press("History")
         _ = try element("AXStaticText", Self.assignment)
         try press("Open")
@@ -278,10 +222,11 @@ private struct InboxWindow {
         try openInbox()
         let preview = scenario.title + "\n\n" + scenario.description
         try select(preview)
-        _ = try element("AXHeading", "Create Issue in Linear?")
-        _ = try element("AXStaticText", "rel-me · REL · Rel-me")
-        _ = try element("AXStaticText", preview)
-        try press(scenario.actions.contains("issue") ? "Create Issue" : "Decline")
+        try press("Review Linear change", role: "AXLink")
+        _ = try element("AXHeading", "Create Issue in Linear?", sheet: 1)
+        _ = try element("AXStaticText", "rel-me · REL · Rel-me", sheet: 1)
+        _ = try element("AXStaticText", preview, sheet: 1)
+        try press(scenario.actions.contains("issue") ? "Create Issue" : "Decline", sheet: 1)
         try wait("model receipt") { FileManager.default.fileExists(atPath: root.appending(path: "receipt").path) }
     }
 }
@@ -325,7 +270,9 @@ private struct InboxWindow {
         }
         try launch { try $0.snooze() }
         try launch {
-            try $0.review(scenario)
+            try $0.review()
+            try $0.comparePulls()
+            try $0.openInbox()
             try $0.propose(scenario, root: root)
         }
     }

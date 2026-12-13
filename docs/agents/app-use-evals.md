@@ -11,7 +11,7 @@ From a [prepared macOS checkout](runtime-verification.md), start with either tas
 
 | Command | What it does | Expected result on December 12, 2026 |
 | --- | --- | --- |
-| `mise eval-app-use` | Runs the [Inbox and integration tests](../../app/Tests/FritzTests/WorkspaceTests.swift) in temporary workspaces with local fixtures. No credentials or service writes. | Eight tests pass. |
+| `mise eval-app-use` | Runs the [Inbox and integration tests](../../app/Tests/FritzTests/WorkspaceTests.swift) in temporary workspaces with local fixtures. No credentials or service writes. | The local fixtures pass. |
 | `mise eval-lantern` | Runs [two live read-only scripts](../../app/Tests/FritzTests/LanternAppUseEvals.swift) through the Fritz GitHub client, Linear store and staged agent. | The PM finds the release decisions. The developer finds the assignments, passing checks, linked tickets and review feedback. |
 
 For the live run, use the demo owner's GitHub token file at `~/.github` and the
@@ -45,22 +45,17 @@ proposal is scripted. The approval, service write and tool result are real.
 | ID | Native path | What the test verifies |
 | --- | --- | --- |
 | UI-01 | Inbox → #4 → Snooze → For One Hour → quit and reopen → Snoozed → Unsnooze | The assignment survives restart and returns to Open. Mark as Read moves it to History while #2 stays open. |
-| UI-02 | View Pull Request → View REL-8 in Linear → Done → View REL-11 in Linear | #4 shows passing checks, assignment and disabled self-review. Both sheets show the correct issue. |
-| UI-03 | REL-11 → Edit Issue → change title → Cancel → Add Comment | The original title remains. The Linear draft enables Post Comment. |
-| UI-04 | PR #4 → Comment or review | The GitHub draft enables Post Comment. A successful post must show a receipt and appear exactly once on the PR. |
+| UI-02 | GitHub → #2 → Message Fritz → Cancel → #4 → Message Fritz | The message sheet identifies the selected PR. |
+| UI-03 | Search for an absent term → Clear search → paste `  rel-11  ` | The padded issue key matches only #4. |
+| UI-04 | All Open → Review Requested → Assigned | Review requests are empty and both assignments return. |
 | UI-05 | Inbox → New Request → Start Request → Inbox → Review Linear change | Check the team, title and requirements. Decline must reach the model without creating a ticket. Approval must return the matching issue identifier. |
 | UI-06 | GitHub History → New Request → Save for Later | A PM follow-up opens under All Sources. Switching back to GitHub hides the local capture and keeps #2 visible. |
-| UI-07 | Restart → Fritz → Decline → History | The saved request survives restart, shows an enabled Start in Chat button, then moves to Fritz History when declined. GitHub History stays empty. |
-| UI-08 | #4 → draft feedback → #2 → View REL-7 in Linear → draft a different question → #4 | Check the duration ticket and confirm each PR keeps its own unsent text. |
-| UI-09 | Search for an absent term → Clear search → paste `  rel-11  ` | Empty results recover, the second draft remains and only #4 matches the padded issue key. |
-| UI-10 | All Open → Review Requested → Assigned | Neither self-authored PR needs the author's review. Both assignments return with the packing draft intact. Replacing it with spaces disables posting. |
+| UI-07 | Restart → Fritz → Decline → History | The saved request survives restart, shows an enabled Message Fritz button, then moves to Fritz History when declined. GitHub History stays empty. |
 
-The default run discards both comment drafts and declines the proposal.
-**`mise eval-inbox-ui -- --write` publishes missing demo activity.** It checks
-for each exact comment and filters the REL team by exact title before
-approving the feature. A rerun skips existing writes and checks the counts.
-Run one instance at a time. If someone edits these records, inspect the demo
-before using write mode again. A partial run can leave completed posts in place.
+The default run cancels the message sheets and declines the proposal.
+**`mise eval-inbox-ui -- --write` approves a missing preview ticket.**
+The runner checks for an existing issue by exact title and verifies the
+comment counts on GitHub and Linear stay the same.
 
 On December 12 the native run posted the [REL-11 comment](https://linear.app/relme/issue/REL-11/lantern-demo-bug-pasted-gear-loses-its-checkboxes#comment-96fcb333)
 and [PR #4 comment](https://github.com/gabriel/lantern-fritz-demo/pull/4#issuecomment-7660328801)
@@ -71,15 +66,15 @@ for the preview feature. No pull request was merged or approved by this test.
 
 **PM release review** (read only)
 
-1. Open Linear → Issues. Find Lantern and open REL-10. Follow the three linked issues. Check the duration, packing and accessibility decisions against the table below.
+1. Open Linear → Issues. Find Lantern and use **Open in Linear** on REL-10. Follow the three linked issues. Check the duration, packing and accessibility decisions against the table below.
 2. Open REL-8 and follow the related pull request. Confirm that #4 names both REL-8 and REL-11. Follow REL-11 to the acceptance criteria and the comment naming the tested commit.
 3. Compare the open PR list with the release discussion. Report two changes in review and one merged. A Linear Backlog state alone cannot establish whether code shipped.
 
 **Developer handoff** (read only until you choose an action)
 
-1. Open GitHub from Inbox. Filter to the Lantern repository and assigned PRs. Compare #2 and #4. Both should show successful checks.
-2. Open #4 and use **View REL-8 in Linear** and **View REL-11 in Linear** in turn. Check that the feature and regression each point back to #4.
-3. Inspect the review on `packing.py`. In a project checked out at the PR head, choose **Prepare Repair in Chat**. Verify the draft contains the PR link and unresolved review. Leave it unsent. A different origin or head must block preparation.
+1. Open GitHub from the sidebar. Filter to the Lantern repository and assigned PRs. Compare #2 and #4. Both should show successful checks.
+2. Select #4, then search Linear for REL-8 and REL-11 in turn. Check that the feature and regression each point back to #4.
+3. Inspect the review on `packing.py`. Choose **Message Fritz**, select a project checked out at the PR head and choose **Open in Chat**. Verify the draft contains the PR link and unresolved review. Leave it unsent. A different origin or head must block preparation.
 4. To practice local triage, snooze an assignment, reopen Fritz, then unsnooze it. Mark it read and refresh. Check the badge after each step. These actions affect your local Inbox.
 
 | Work | Linear | GitHub | Acceptance example |

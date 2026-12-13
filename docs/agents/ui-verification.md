@@ -24,9 +24,11 @@ the following surfaces, include these behaviors:
 - **Inbox:** Check that the list sits directly on the workspace background in
   light and dark appearance. Verify the empty messages and select a populated
   row with the mouse and keyboard. Check the subdued separators and date
-  capsules. Only the selected row should expand, with details on the right.
-  Drag the divider, change selection and verify the split stays in place.
-  Narrow the detail pane and check that long text scrolls and actions wrap.
+  capsules. Only the selected row should expand. Check capped previews and local triage actions.
+  Repeat selection in GitHub and Linear. Hover an unselected row and open
+  Message Fritz. Check the draft refers to that row and preserves existing chats.
+  Check one-shot workflow setup, cancellation and account-specific event matching.
+  Open a pending approval and review its full content before resolving it.
   In New Request, open the shared model picker, search configured chat models,
   select a default, and reopen the sheet to verify that selection persists.
   Verify that the picker opens Local and Remote Models when no model is configured.

@@ -39,7 +39,7 @@ struct InboxView: View {
     @State private var captureProjectID: UUID?
     @State private var projectError: String?
     @State private var source: Source = .all
-    @State private var linearDetail: LinearNotification?
+    @State private var review: InboxRequest?
     @Environment(\.scenePhase) private var phase
 
     private enum Source: String, Hashable { case all = "All Sources", fritz = "Fritz", github = "GitHub", linear = "Linear" }
@@ -65,8 +65,6 @@ struct InboxView: View {
             }
         }
     }
-    @State private var showsGitHub = false
-    @State private var gitHubPullID: String?
 
     private enum InboxTab: CaseIterable {
         case open, snoozed, history
@@ -105,22 +103,27 @@ struct InboxView: View {
     }
 
     var body: some View {
-        // The browser inspector can leave less space than the two pane minimums.
-        ScrollView(.horizontal) {
-            inboxContent
-                .containerRelativeFrame(.horizontal) { width, _ in max(width, 510) }
-        }
-        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-        .sheet(item: $linearDetail) { row in
-            if let route = row.destination, state.linear.connection != nil {
-                LinearBrowserView(state: state, initial: route).frame(minWidth: 540, minHeight: 420)
+        inboxContent
+        .sheet(item: $review) { request in
+            if let approval = request.approval {
+                IntegrationApprovalView(approval: approval, answer: {
+                    workspace.resolveInboxApproval(request, approved: true, answer: $0)
+                    review = nil
+                }, usesGlass: true) {
+                    workspace.resolveInboxApproval(request, approved: $0)
+                    review = nil
+                }
+                .padding().frame(width: 440)
+                .onExitCommand { review = nil }
             }
+        }
+        .onChange(of: workspace.inbox.requests.filter { $0.status == .pending }.map(\.id)) { _, pending in
+            if let review, !pending.contains(review.id) { self.review = nil }
         }
         .onChange(of: sources) { _, options in
             if !options.contains(source) { source = .all }
         }
         .task(id: state.linear.connection) {
-            linearDetail = nil
             guard state.linear.connection != nil else { return }
             await state.linear.refresh()
             let monitor = NWPathMonitor()
@@ -151,10 +154,6 @@ struct InboxView: View {
                 }
             } catch { projectError = error.localizedDescription }
         }
-        .sheet(isPresented: $showsGitHub) {
-            GitHubPullRequestsView(state: state, projects: projects, selection: $gitHubPullID)
-                .frame(minWidth: 690, idealWidth: 850, minHeight: 490, idealHeight: 570)
-        }
         .sheet(isPresented: $showsCapture) {
             InboxCaptureSheet(projects: projects, state: state, openModels: openModels, projectID: $captureProjectID) { projectID in
                 tab = .open
@@ -167,7 +166,6 @@ struct InboxView: View {
 
     private var inboxContent: some View {
         let items = InboxItem.timeline(requests: rows, notifications: linearRows)
-        let selected = items.first { $0.id == selection }
         return VStack(alignment: .leading, spacing: 0) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) {
@@ -193,12 +191,7 @@ struct InboxView: View {
                     .foregroundStyle(.orange).textSelection(.enabled).padding(.horizontal, 14)
             }
 
-            HSplitView {
-                inboxList(items)
-                    .frame(minWidth: 220, idealWidth: 320, maxWidth: 540)
-                detailPane(selected)
-                    .frame(minWidth: 280, maxWidth: .infinity)
-            }
+            inboxList(items)
 
             if state.linear.connection != nil {
                 HStack {
@@ -227,12 +220,6 @@ struct InboxView: View {
     }
 
     @ViewBuilder private var inboxActions: some View {
-        Button("GitHub", systemImage: "arrow.triangle.branch") {
-            gitHubPullID = nil
-            showsGitHub = true
-        }
-        .buttonStyle(FritzButtonStyle(.floating))
-        .accessibilityLabel("GitHub Pull Requests")
         Button("New Request", systemImage: "plus") {
             if case .project(let id) = filter { captureProjectID = id }
             else { captureProjectID = nil }
@@ -328,14 +315,13 @@ struct InboxView: View {
 
     private func inboxList(_ items: [InboxItem]) -> some View {
         List(items, selection: $selection) { item in
-            Group {
+            let selected = selection == item.id
+            ItemMessageRow(state: state, item: .inbox(item), selected: selected) {
                 switch item {
-                case .linear(let row): linearRow(row, selected: selection == item.id)
-                case .request(let request): requestRow(request, selected: selection == item.id)
+                case .linear(let row): linearRow(row, selected: selected)
+                case .request(let request): requestRow(request, selected: selected)
                 }
             }
-            .padding(.vertical, 7)
-            .listRowSeparatorTint(Color(nsColor: .separatorColor).opacity(0.5))
             .tag(item.id)
         }
         .listStyle(.plain)
@@ -350,29 +336,10 @@ struct InboxView: View {
         }
     }
 
-    private func detailPane(_ selected: InboxItem?) -> some View {
-        // Keep the split pane stable while resetting scroll position and approval state.
-        VStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    switch selected {
-                    case .linear(let row): linearDetailView(row)
-                    case .request(let request): detail(request)
-                    case nil: EmptyView()
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(18)
-            }
-            .id(selected?.id)
-        }
-    }
-
     private func rowMetadata(_ subtitle: String, date: Date?, selected: Bool) -> some View {
-        let layout = selected ? AnyLayout(VStackLayout(alignment: .leading, spacing: 5)) : AnyLayout(HStackLayout(spacing: 8))
-        return layout {
+        HStack(spacing: 8) {
             Text(subtitle)
-                .lineLimit(selected ? 3 : 1)
+                .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let date {
                 Group {
@@ -403,10 +370,13 @@ struct InboxView: View {
                 .padding(.top, 2)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 5) {
-                Text(row.title).fontWeight(unread ? .semibold : .regular).lineLimit(selected ? 4 : 2)
+                Text(row.title).fontWeight(unread ? .semibold : .regular).lineLimit(selected ? 2 : 1)
                 rowMetadata(linearSubtitle(row), date: row.timestamp, selected: selected)
-                if selected, let comment = row.comment {
-                    Text(comment.body).font(.caption).foregroundStyle(.secondary).lineLimit(3)
+                if selected {
+                    if let comment = row.comment {
+                        Text(comment.body).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                    }
+                    linearActions(row)
                 }
             }
             if unread {
@@ -414,42 +384,21 @@ struct InboxView: View {
                     .accessibilityLabel("Unread")
             }
         }
-        .accessibilityElement(children: .combine)
     }
 
-    @ViewBuilder private func linearDetailView(_ row: LinearNotification) -> some View {
-        Label(row.title, systemImage: row.eventIcon).font(.headline)
-        VStack(alignment: .leading, spacing: 4) {
-            Text(linearSubtitle(row))
-            if let date = row.timestamp { Text(date.formatted(date: .abbreviated, time: .shortened)) }
-        }
-        .font(.caption)
-        .foregroundStyle(.secondary)
-        if let comment = row.comment { Text(comment.body).textSelection(.enabled) }
-        WrappingHStackLayout(spacing: 8) {
-            if row.destination != nil {
-                Button(row.issue == nil ? "View Project" : "View Issue") { linearDetail = row }
-                    .buttonStyle(FritzButtonStyle(.floatingPrimary))
-            }
+    private func linearActions(_ row: LinearNotification) -> some View {
+        HStack(spacing: 12) {
             if let url = row.comment?.url ?? row.issue?.url ?? row.project?.url, url.scheme == "https" {
                 Link("Open in Linear", destination: url)
             }
             if !state.linear.isRead(row) { Button("Mark as Read in Fritz") { state.linear.triage(row, read: true) } }
-            Menu("More") {
-                if state.linear.isSnoozed(row) { Button("Unsnooze") { state.linear.triage(row) } }
-                else {
-                    Button("Snooze for One Hour") {
-                        state.linear.triage(row, until: .now.addingTimeInterval(3600))
-                    }
-                }
+            if state.linear.isSnoozed(row) {
+                Button("Unsnooze") { state.linear.triage(row) }
+            } else {
+                Button("Snooze for One Hour") { state.linear.triage(row, until: .now.addingTimeInterval(3600)) }
             }
-            .menuStyle(.borderlessButton)
-            .padding(.horizontal, 6)
-            .fixedSize()
-            .modifier(LinearGlassSurface(interactive: true))
         }
-        .buttonStyle(FritzButtonStyle(.floating))
-        .modifier(FritzGlassControlGroup())
+        .font(.caption).buttonStyle(.link).lineLimit(1)
     }
 
     private func linearSubtitle(_ row: LinearNotification) -> String {
@@ -464,11 +413,12 @@ struct InboxView: View {
 
     private func requestRow(_ request: InboxRequest, selected: Bool) -> some View {
         let subtitle = request.github.map { "\($0.repository)#\($0.number) · \($0.reason.label)" }
+            ?? request.workflow.map { "\(request.nextStep) · \($0.label)" }
             ?? "\(availableProject(request)?.name ?? "No project") · \(request.nextStep)"
         return VStack(alignment: .leading, spacing: 5) {
             Text(request.title)
                 .fontWeight(.medium)
-                .lineLimit(selected ? 4 : 2)
+                .lineLimit(selected ? 2 : 1)
             rowMetadata(subtitle, date: request.updated, selected: selected)
             if selected {
                 Group {
@@ -476,6 +426,8 @@ struct InboxView: View {
                         Text("Snoozed until \(until, format: .dateTime.month().day().hour().minute())")
                     } else if let outcome = request.outcome {
                         Text(outcome)
+                    } else if let condition = request.condition {
+                        Text("\(condition.tab.url.absoluteString) · Every \(condition.minutes) min")
                     } else if let approval = request.approval, !approval.destination.isEmpty {
                         Text(approval.destination)
                     }
@@ -483,30 +435,16 @@ struct InboxView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(2)
+                requestActions(request)
             }
         }
     }
 
-    @ViewBuilder private func detail(_ request: InboxRequest) -> some View {
-        if request.status == .pending, let approval = request.approval {
-            IntegrationApprovalView(approval: approval, answer: {
-                workspace.resolveInboxApproval(request, approved: true, answer: $0)
-            }, usesGlass: true) { workspace.resolveInboxApproval(request, approved: $0) }
-        } else {
-            Text(request.title).font(request.github == nil ? .body : .headline).textSelection(.enabled)
-            if let condition = request.condition {
-                Text("\(condition.tab.url.absoluteString) · Every \(condition.minutes) min")
-                    .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
-                if request.status == .monitoring {
-                    Text("Next check \(condition.nextCheck, format: .relative(presentation: .named))")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
+    private func requestActions(_ request: InboxRequest) -> some View {
+        WrappingHStackLayout(spacing: 10) {
+            if request.status == .pending {
+                Button(request.nextStep) { review = request }
             }
-            if let outcome = request.outcome {
-                Text(outcome).foregroundStyle(.secondary).textSelection(.enabled)
-            }
-        }
-        WrappingHStackLayout(spacing: 8) {
             if let thread = request.threadID {
                 Button("Open in Chat") {
                     Task { await workspace.openInboxChat(thread, entryID: request.entryID) }
@@ -525,7 +463,7 @@ struct InboxView: View {
                     if workspace.inbox.update(request.id, status: .monitoring) { state.inboxConditions.start() }
                 }
             }
-            if request.status == .matched {
+            if request.status == .matched, request.workflow == nil {
                 Button("Mark as Read") { workspace.inbox.update(request.id, status: .finished, outcome: request.outcome) }
             }
             if request.isSnoozed {
@@ -535,39 +473,28 @@ struct InboxView: View {
             }
             if let github = request.github {
                 Link("Open on GitHub", destination: github.url)
-                if github.active, state.github.pulls.contains(where: { $0.id == github.pullID }) {
-                    Button("View Pull Request") {
-                        gitHubPullID = github.pullID
-                        showsGitHub = true
-                    }
-                }
                 if request.status == .captured {
                     Button("Mark as Read") { workspace.inbox.update(request.id, status: .finished) }
                 }
             } else if request.status == .captured {
                 Button("Decline") { workspace.inbox.update(request.id, status: .declined) }
-                Button("Start in Chat") {
-                    guard let model = state.inboxDefaultModel else { return }
-                    Task { await workspace.startInboxChat(request, projectID: availableProject(request)?.id, model: model) }
-                }
-                .buttonStyle(FritzButtonStyle(.floatingPrimary))
-                .disabled(state.inboxDefaultModel == nil)
-                .help(state.inboxDefaultModel == nil ? "Choose a default chat model in New Request." : "Open the request as a draft.")
+            }
+            if request.status == .interrupted, request.workflow != nil {
+                Button("Dismiss") { workspace.inbox.update(request.id, status: .finished) }
             }
             if request.status == .interrupted, let thread = request.threadID {
                 Button("Decline") { workspace.inbox.update(request.id, status: .declined) }
                 Button("Review again in Chat") {
                     Task { await workspace.openInboxChat(thread, entryID: request.entryID, retry: request) }
-                }.buttonStyle(FritzButtonStyle(.floatingPrimary))
+                }
             }
         }
-        .buttonStyle(FritzButtonStyle(.floating))
-        .modifier(FritzGlassControlGroup())
+        .font(.caption).buttonStyle(.link).lineLimit(1)
         .disabled(!canUseRequestActions)
     }
 
     @ViewBuilder private func snoozeMenu(for request: InboxRequest) -> some View {
-        let menu = Menu("Snooze") {
+        Menu("Snooze") {
             Button("For One Hour") {
                 workspace.inbox.snooze(request.id, until: .now.addingTimeInterval(3600))
             }
@@ -580,17 +507,9 @@ struct InboxView: View {
                 }
             }
         }
+        .menuStyle(.borderlessButton)
+        .controlSize(.small)
         .fixedSize()
-
-        if #available(macOS 26.0, *) {
-            menu
-                .menuStyle(.borderlessButton)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 5)
-                .glassEffect(.regular.interactive(canUseRequestActions))
-        } else {
-            menu
-        }
     }
 }
 

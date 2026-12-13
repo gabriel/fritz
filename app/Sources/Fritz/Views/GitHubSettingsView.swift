@@ -22,12 +22,12 @@ struct GitHubSettingsView: View {
                         github.connect(token)
                         token = ""
                     }
-                    .disabled(token.isEmpty || github.isConfiguring || github.isWriting)
+                    .disabled(token.isEmpty || github.isConfiguring)
                 }
 
                 if github.hasCredential {
                     Button("Disconnect", role: .destructive) { github.disconnect() }
-                        .disabled(github.isConfiguring || github.isWriting)
+                        .disabled(github.isConfiguring)
                 }
             } header: {
                 Text("GitHub Account")
@@ -51,7 +51,7 @@ struct GitHubSettingsView: View {
                     } footer: {
                         Text("Selecting an organization includes all its repositories available to this token.")
                     }
-                    .disabled(github.isConfiguring || github.isWriting)
+                    .disabled(github.isConfiguring)
                 }
 
                 Section {
@@ -72,7 +72,7 @@ struct GitHubSettingsView: View {
                     else if visibleRepositories.isEmpty { Text("No matching repositories.") }
                     else { Text("\(github.selectedRepositories.count) selected") }
                 }
-                .disabled(github.isConfiguring || github.isWriting)
+                .disabled(github.isConfiguring)
             }
 
             if github.isConfiguring {

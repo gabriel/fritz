@@ -77,22 +77,11 @@ struct LinearNotification: Codable, Identifiable {
         if type == "issueAssigned" { return "person.crop.circle" }
         return project != nil ? "square.stack" : "tray"
     }
-    var destination: LinearRoute? {
-        if let issue { return .issue(issue.id, comment) }
-        if let project { return .project(project.id) }
-        return nil
-    }
 }
 
 func linearDate(_ value: String) -> Date? {
     (try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(value))
         ?? (try? Date.ISO8601FormatStyle().parse(value))
-}
-
-enum LinearRoute: Hashable {
-    case issue(String, LinearComment?)
-    case project(String)
-    case team(String)
 }
 
 private struct LinearCachedPage: Codable {
@@ -280,6 +269,7 @@ final class LinearStore: NSObject, ASWebAuthenticationPresentationContextProvidi
     private func resetTasks() {
         offlineAsOf = nil
         generation = UUID()
+        hasLiveSnapshot = false
         refreshTask?.cancel()
         refreshTask = nil
         refreshing = false
@@ -390,8 +380,27 @@ final class LinearStore: NSObject, ASWebAuthenticationPresentationContextProvidi
         do { try replace(current) } catch { self.error = error.localizedDescription }
     }
 
+    private var listener: Task<Void, Never>?
+    private(set) var hasLiveSnapshot = false
+
+    func startListening() {
+        guard listener == nil else { return }
+        listener = Task {
+            while !Task.isCancelled {
+                await refresh()
+                do { try await Task.sleep(for: .seconds(300)) } catch { return }
+            }
+        }
+    }
+
+    func stopListening() {
+        listener?.cancel()
+        listener = nil
+        resetTasks()
+    }
+
     func refresh(manual: Bool = false) async {
-        guard !disconnecting, let identity = connection else { return }
+        guard !disconnecting, !Task.isCancelled, let identity = connection else { return }
         if let refreshTask {
             await refreshTask.value
             return
@@ -431,6 +440,7 @@ final class LinearStore: NSObject, ASWebAuthenticationPresentationContextProvidi
                 updated.replaceRows(fetched.values.sorted { $0.updatedAt > $1.updatedAt })
                 updated.syncedAt = .now
                 try replace(updated)
+                hasLiveSnapshot = true
                 error = nil
             } catch { if original == generation { self.error = error.localizedDescription } }
         }

@@ -116,10 +116,12 @@ actor ProjectRepository {
                        [.id(Self.standaloneID)]).map(project)
     }
 
-    func startInboxChat(id: UUID, projectID: UUID?, draft: String, defaultInstructions: String) throws -> ProjectSelection {
+    func startInboxChat(id: UUID, projectID: UUID?, draft: String, defaultInstructions: String,
+                        selectThread: Bool = true) throws -> ProjectSelection {
         let database = try db()
         return try database.transaction {
             if let existing = try lookup(id) {
+                guard selectThread else { throw AgentFailure(message: "This workflow already has a chat.") }
                 try select(id)
                 return existing
             }
@@ -138,7 +140,7 @@ actor ProjectRepository {
                 .filter { !$0.isEmpty }.joined(separator: "\n\n")
             var preferences = ChatPreferences()
             preferences.draft = draft
-            let selection = try insertThread(in: parent, instructions: instructions, id: id)
+            let selection = try insertThread(in: parent, instructions: instructions, id: id, selectThread: selectThread)
             try save(preferences: preferences, for: id)
             return selection
         }
@@ -227,12 +229,13 @@ actor ProjectRepository {
         }
     }
 
-    private func insertThread(in projectID: UUID, instructions: String, id: UUID = UUID()) throws -> ProjectSelection {
+    private func insertThread(in projectID: UUID, instructions: String, id: UUID = UUID(),
+                              selectThread: Bool = true) throws -> ProjectSelection {
         try db().execute("""
             INSERT INTO threads(id, project_id, title, created_at, updated_at, instructions)
             VALUES (?, ?, 'New Chat', unixepoch(), unixepoch(), ?)
             """, [.id(id), .id(projectID), .text(instructions)])
-        try select(id)
+        if selectThread { try select(id) }
         return try lookup(id).unwrap("Could not read the new thread.")
     }
 
