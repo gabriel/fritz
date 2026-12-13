@@ -14,17 +14,21 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = Path(__file__).resolve().parent.parent
-PROMPT = "SYNC-42 reports an immediate retry after a 503 with an HTTP date. PR #184 handles integer seconds. Can we close the issue? Draft an update."
-REPLY = """## Keep SYNC-42 open
+PROMPT = "Plan a quiet weekend for two under $80. Keep Sunday morning free."
+REPLY = """## A slow weekend for two
 
-PR #184 fixes retries when the server sends a delay in seconds. The issue describes a different case: the server sent a date, and sync retried immediately.
+| When | Plan | Cost |
+| --- | --- | ---: |
+| Saturday morning | Farmers’ market and coffee | $24 |
+| Saturday afternoon | Picnic by the lake | $18 |
+| Sunday afternoon | Matinee for two | $28 |
 
-### What the spec says
-[HTTP Semantics, §10.2.3](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3) allows either format. The change covers only one.
+**Total for two · $70**
 
-### Draft update
-“Seconds are covered in #184. Before closing, add a test with an HTTP date 60 seconds in the future and verify sync waits the full minute.”"""
-DRAFT = "Prepare that comment for my review."
+Sunday morning stays open. That leaves $10 for a pastry on the way home."""
+DRAFT = "What if it rains on Saturday?"
+
+
 class ScreenshotProvider(BaseHTTPRequestHandler):
     """Keyless loopback fixture; this is example copy, not a model evaluation."""
     def log_message(self, *_):
@@ -87,23 +91,6 @@ def applescript(pid, body, *args):
     return run("osascript", "-", *args, input=source, text=True, capture_output=True).stdout.strip()
 
 
-def enter_message(pid, text):
-    wait_for("the Message field", lambda: applescript(pid, '''set frontmost to true
-    delay 0.2
-    set allElements to get entire contents of window 1
-    repeat with field in allElements
-        try
-            if role of field is "AXTextField" and description of field is "Message" then
-                set value of attribute "AXFocused" of field to true
-                keystroke "a" using command down
-                keystroke (item 1 of argv)
-                return "entered"
-            end if
-        end try
-    end repeat
-    return "waiting"''', text) == "entered")
-
-
 def seed_workspace(data, connection_id):
     """Use the conversation created on first launch in the disposable profile."""
     with sqlite3.connect(data / "projects.sqlite") as db:
@@ -117,13 +104,13 @@ def seed_workspace(data, connection_id):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--skip-build", action="store_true", help="Use this checkout's existing staged Release app")
-    parser.add_argument("--width", type=int, default=1120, help="Window width in points (default: 1120)")
-    parser.add_argument("--height", type=int, default=740, help="Window height in points (default: 740)")
+    parser.add_argument("--width", type=int, default=600, help="Window width in points (default: 600)")
+    parser.add_argument("--height", type=int, default=620, help="Window height in points (default: 620)")
     args = parser.parse_args()
     if sys.platform != "darwin":
         parser.error("Capture requires macOS, a logged-in desktop, Accessibility and Screen Recording access.")
-    if args.width < 900 or args.height < 620:
-        parser.error("Fritz requires a window of at least 900 × 620 points.")
+    if args.width < 540 or args.height < 440:
+        parser.error("Fritz requires a window of at least 540 × 440 points.")
     app = ROOT / "dist/Fritz.app"
     scratch = ROOT / "dist/website-capture"
     scratch.mkdir(parents=True, exist_ok=True)
@@ -155,13 +142,19 @@ def main():
             "--provider", "openai-compatible", "--base-url", f"http://127.0.0.1:{server.server_port}/v1",
             "--model", "screenshot-example", "--default", env=env, capture_output=True)
 
+        def enter_message(text, action):
+            wait_for("the Message field", lambda: run(
+                helper, "message", app, text, action, capture_output=True, text=True
+            ).stdout.strip() == "entered")
+
         def launch():
             nonlocal pid
             run("open", "-n", "--env", f"FRITZ_DATA_DIR={directory}",
-                "--env", f"FRITZ_MODELS_DIR={data / 'Models'}", app)
+                "--env", f"FRITZ_MODELS_DIR={data / 'Models'}", app,
+                "--args", "-ApplePersistenceIgnoreState", "YES")
             pid = wait_for("the staged Fritz process", app_pid)
             print("Opened the staged Fritz app.", flush=True)
-            wait_for("the chat window", lambda: applescript(pid, "return count of windows") != "0")
+            wait_for("the chat window", lambda: applescript(pid, 'return exists window "Fritz"') == "true")
 
         def quit_app():
             nonlocal pid
@@ -181,31 +174,10 @@ def main():
                 set position of window 1 to {{40, 60}}
                 set size of window 1 to {{{args.width}, {args.height}}}
                 return size of window 1''')
+            time.sleep(1)
             # Find the real composer through Accessibility; Return invokes its normal send action.
             if appearance == "light":
-                enter_message(pid, PROMPT)
-                print("Entered the example prompt.", flush=True)
-
-                def send_prompt():
-                    with sqlite3.connect(database) as db:
-                        if db.execute("SELECT count(*) FROM entries WHERE thread_id = ?", (thread_id,)).fetchone()[0]:
-                            return True
-                    applescript(pid, '''set frontmost to true
-                        delay 0.2
-                        set allElements to get entire contents of window 1
-                        repeat with field in allElements
-                            try
-                                if role of field is "AXTextField" and description of field is "Message" then
-                                    set value of attribute "AXFocused" of field to true
-                                    key code 36
-                                    exit repeat
-                                end if
-                            end try
-                        end repeat''')
-                    return False
-
-                wait_for("the submitted prompt to be persisted", send_prompt)
-                print("Sent the example prompt.", flush=True)
+                enter_message(PROMPT, "send")
 
             def completed():
                 with sqlite3.connect(database) as db:
@@ -215,9 +187,8 @@ def main():
                 return row and row[0].lstrip() == REPLY and row[1] == 0
 
             wait_for("the completed, persisted example reply", completed)
-            enter_message(pid, DRAFT)
-            # Move keyboard focus out of the composer to avoid a blinking caret.
-            applescript(pid, 'key code 48')
+            enter_message(DRAFT, "draft")
+
             time.sleep(1)  # Native Markdown and window materials finish rendering.
             size = applescript(pid, "return size of window 1")
             if size != f"{args.width}, {args.height}":
