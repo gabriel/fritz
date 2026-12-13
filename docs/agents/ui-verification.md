@@ -15,6 +15,10 @@ the following surfaces, include these behaviors:
   project or inbox actions. Switch models and relaunch with a draft and history.
   Confirm the toolbar order is Browser, Local Models, Remote Models, Memories.
   Open Chat Context next to Attach Files in the composer.
+- **Workspaces:** In a disposable profile, enable Workspaces, save a draft and a
+  memory, then create another workspace. Verify Fritz reopens without that draft,
+  memory or provider. Switch back and verify restoration. Disable the feature and
+  confirm the switcher disappears and the other workspace survives re-enabling.
 - **Memory and context:** Save a synthetic fact with /remember, check /memories,
   and compare Chat Context with a mock request after compaction. Verify /forget
   requires confirmation and that deletion removes the entry from the next memory snapshot.

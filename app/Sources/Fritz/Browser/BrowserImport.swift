@@ -286,7 +286,8 @@ actor BrowserImportReader {
 }
 
 actor WebsitePasswordStore {
-    static let shared = WebsitePasswordStore(service: Bundle.main.object(forInfoDictionaryKey: "FritzBrowserPasswordsService") as? String)
+    @MainActor static let shared = WebsitePasswordStore(service: Workspaces.shared.current.scopedService(
+        Bundle.main.object(forInfoDictionaryKey: "FritzBrowserPasswordsService") as? String))
     private let service: String?
     init(service: String?) { self.service = service }
 

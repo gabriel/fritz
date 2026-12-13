@@ -23,7 +23,9 @@ import ToastUI
     var localDecisionCatalogRequest: UUID?
     var remoteDecisionCatalogRequest: UUID?
     init() {
-        let agent = AgentClient()
+        let environment = Workspaces.shared.current.environment(in: FritzPaths.root)
+        let executable = Bundle.main.resourceURL?.appendingPathComponent("fritz")
+        let agent = AgentClient(executableURL: executable, environment: environment)
         self.agent = agent
         let modelSlot = LocalModelSlot()
         localChat = LocalChatRuntime(agent: agent, slot: modelSlot, shareLocalAPI: true)
@@ -37,7 +39,8 @@ import ToastUI
         let settings = settings
         let providers = providers
         runtime.confirmSwitch = Self.confirmModelSwitch
-        localModels = LocalModelRuntimeStore(agent: agent, modelSlot: modelSlot, sharedChat: .init(
+        localModels = LocalModelRuntimeStore(agent: agent, executableURL: executable, environment: environment,
+                                             modelSlot: modelSlot, sharedChat: .init(
             confirm: { id, start in
                 let name = providers.nativeModelCatalog.first { $0.id == id }?.name ?? id
                 runtime.confirmStart(id, name: name, start: start)
@@ -161,6 +164,7 @@ import ToastUI
     func applicationWillTerminate(_ notification: Notification) {
         FritzState.shared.localModels.stopAll()
         FritzState.shared.agent.stop()
+        Workspaces.shared.reopenIfNeeded()
     }
 }
 
@@ -172,7 +176,8 @@ enum FritzMain {
         #if FRITZ_CHROMIUM
         FritzChromiumApplication.prepare()
         let directory = FritzPaths.data.appendingPathComponent("Chromium", isDirectory: true)
-        _ = FritzChromiumApplication.startBrowser(dataDirectory: directory)
+        let profile = Workspaces.shared.current
+        _ = FritzChromiumApplication.startBrowser(dataDirectory: directory, workspace: profile.isPrimary ? nil : profile.id)
         #endif
         FritzApp.main()
     }
@@ -228,7 +233,7 @@ struct FritzApp: App {
         return image
     }()
 
-    private let preferences = (Bundle.main.object(forInfoDictionaryKey: "FritzPreferencesSuite") as? String)
+    private let preferences = Workspaces.shared.current.preferencesSuite
         .flatMap(UserDefaults.init(suiteName:)) ?? .standard
     @NSApplicationDelegateAdaptor(FritzAppDelegate.self) private var delegate
     @State private var state = FritzState.shared
@@ -274,6 +279,9 @@ struct FritzApp: App {
                 Button("Show Chat") { openWindow(id: "main") }.keyboardShortcut("1")
                 Button("Stop Response") { state.workspace.selectedChat?.stopByUser() }.keyboardShortcut(".")
                     .disabled(state.workspace.selectedChat?.isResponding != true)
+            }
+            if Workspaces.shared.enabled {
+                CommandMenu("Workspaces") { WorkspaceChoices() }
             }
             CommandMenu("Models") {
                 Button("Local Models…") { openWindow(id: "local-models") }
@@ -349,6 +357,9 @@ struct FritzApp: App {
         MenuBarExtra(isInserted: $settings.showsMenuBarExtra) {
             Button("Show Fritz") { showWindow("main") }
             Button("Show Browser", action: showBrowser)
+            if Workspaces.shared.enabled {
+                Menu("Workspaces") { WorkspaceChoices() }
+            }
 
             Divider()
 
@@ -451,6 +462,10 @@ private struct FritzWorkspaceView: View {
                     .help("Local Models")
                 Button("Remote Models", systemImage: "cloud") { openWindow(id: "remote-models") }
                     .help("Remote Models")
+                if Workspaces.shared.enabled {
+                    Menu("Workspaces", systemImage: "square.stack.3d.up") { WorkspaceChoices() }
+                        .help("Workspace · " + Workspaces.shared.current.name)
+                }
                 Button("Memories", systemImage: "brain") { memories = .list }
                     .help("Memories")
             }

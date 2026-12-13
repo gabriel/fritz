@@ -10,6 +10,7 @@ private let settingsRowFont = Font.system(size: settingsRowFontSize)
 
 enum FritzSettingsTab: String, Identifiable {
     case general
+    case workspaces
     case harness
     case decision
     case memory
@@ -27,6 +28,7 @@ enum FritzSettingsTab: String, Identifiable {
     var title: LocalizedStringKey {
         switch self {
         case .general: "General"
+        case .workspaces: "Workspaces"
         case .openUI: "OpenUI"
         case .harness: "Harness"
         case .decision: "Decision"
@@ -44,6 +46,7 @@ enum FritzSettingsTab: String, Identifiable {
     var systemImage: String {
         switch self {
         case .general: "gearshape"
+        case .workspaces: "square.stack.3d.up"
         case .openUI: "rectangle.3.group"
         case .harness: "slider.horizontal.3"
         case .decision: "checkmark.circle"
@@ -72,7 +75,7 @@ struct FritzSettingsView: View {
             sidebarBackground: FritzWindowStyle.workspaceBackground,
             detailBackground: detailBackground
         ) {
-            settingsRows([.general])
+            settingsRows([.general, .workspaces])
 
             Section("Chat") {
                 settingsRows([.harness, .decision, .memory, .tools])
@@ -115,6 +118,8 @@ struct FritzSettingsView: View {
     @ViewBuilder
     private var settingsPage: some View {
         switch state.settingsTab {
+        case .workspaces:
+            WorkspaceSettingsView()
         case .memory:
             FritzMemorySettingsView(agent: state.agent)
         case .whatsapp:

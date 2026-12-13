@@ -45,3 +45,13 @@ app's executable module is **FritzApp**; the product remains **Fritz.app**. The 
 chat composer supports host-registered `@` references to plugins, artifacts, and
 entities. See [the library guide](libraries.md) for Git dependency examples, public
 APIs, ownership and the planned REL adoption.
+
+## Workspaces
+
+The desktop app stores the opt-in flag, workspace names, UUIDs and selected UUID in
+`Workspaces/index.json` under its original data root. Default keeps its original paths
+and credential services. Each additional workspace has a UUID directory under
+`Workspaces`, a separate Models directory, preferences suite, browser store and Keychain
+services. Only the UUID determines the directory. The profile remains fixed during
+shutdown. Fritz reopens after stopping the agent and local services so each process
+uses exactly one profile. System privacy grants and app installation remain Mac-wide.

@@ -5,9 +5,19 @@
   <img src="design/branding/FritzLogo.svg" alt="Fritz" width="360">
 </picture>
 
-Fritz is a native macOS assistant with one persistent conversation and a choice of local or remote models.
+Fritz is a native macOS assistant with one persistent conversation per workspace and a choice of local or remote models.
 The main window opens directly to chat. Earlier project and standalone threads stay on disk, separate from this conversation.
 The chat has no attached folder. Use the paperclip to share individual files.
+
+Fritz starts with **Default**. In **Settings → Workspaces**, turn on **Enable Workspaces**,
+enter a name and choose **Create & Switch**. Use the Workspaces menu or toolbar picker
+to return to a saved workspace. Switching saves the draft, stops running tasks and
+reopens Fritz. Turning Workspaces off returns to Default and preserves the other workspaces.
+
+Each workspace keeps its own conversation, compacted context, memories, settings, providers,
+credentials, browser data, integrations and default model storage. macOS permissions,
+installed software and external accounts or folders you explicitly connect in both are shared.
+The standalone CLI continues to use its own configured paths, independent of the app’s selection.
 
 Choose **Chat Context** beside the attachment button in the composer to preview the next message, current instructions, OpenUI prompt,
 saved memories, compacted history, recent messages and tool results. The preview uses the selected model

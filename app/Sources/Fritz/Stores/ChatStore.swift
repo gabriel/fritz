@@ -924,7 +924,9 @@ private struct CompactionReceipt: Decodable {
 }
 
 enum FritzPaths {
-    static var data: URL {
+    @MainActor static var data: URL { Workspaces.shared.current.directory(in: root) }
+
+    static var root: URL {
         if let configured = ProcessInfo.processInfo.environment["FRITZ_DATA_DIR"]
             ?? Bundle.main.object(forInfoDictionaryKey: "FritzDataDirectory") as? String {
             return URL(fileURLWithPath: NSString(string: configured).expandingTildeInPath)
