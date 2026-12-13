@@ -47,14 +47,11 @@ download running. Reopen it to check progress or stop the download.
 After an Automatic chat starts, Fritz shows the last context that fit on this
 Mac with that model's selected KV cache setting.
 
-Use **View → Show Status Bar** or **Hide Status Bar** to control the display of
-memory and local model status at the bottom of the main window. The bar is
-visible by default. It shows **Free** system memory, estimated **Model** memory
-for local model weights and KV caches, and **Total** physical memory in GiB.
-Model reads zero when no local model is active. **Context** shows tokens used
-out of the selected chat's context window. Hover for the full counts. An ≈ marks
-an estimate.
-Click a model in the status bar to open **Model Status**. The dialog shows live
+The upper-right toolbar shows free and total memory in GiB. A green dot means
+a local model is loaded or running. An orange clock indicates startup or shutdown
+when no other model is ready. Click the indicator to see each model’s status,
+estimated model weights when available, and chat context usage in tokens.
+An ≈ marks an estimate. Select a model to open **Model Status**. The dialog shows live
 startup progress, KV cache usage, and Local API process details. Use **Stop** to
 cancel startup or stop the model and its active chats. **Open in Finder**
 reveals the installed file.

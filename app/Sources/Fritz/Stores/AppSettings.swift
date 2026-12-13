@@ -57,7 +57,6 @@ struct HarnessSettings: Codable, Equatable, Sendable {
     var webSearchEngine = WebSearchEngine.duckDuckGo { didSet { save(webSearchEngine.rawValue, key: "webSearchEngine") } }
     var updateChannel = AppUpdateChannel.release.rawValue { didSet { save(updateChannel, key: "updateChannel") } }
     var selectedTab = FritzSettingsTab.general.rawValue { didSet { save(selectedTab, key: "settingsTab") } }
-    var showsStatusBar = true { didSet { save(showsStatusBar, key: "showsStatusBar") } }
     var showsMenuBarExtra = false { didSet { save(showsMenuBarExtra, key: "showsMenuBarExtra") } }
     var decisionModel = AppSettings.automaticDecisionModel { didSet { save(decisionModel, key: "decisionModel") } }
     var harness = HarnessSettings() { didSet { save(harness, key: "harness") } }
@@ -77,7 +76,6 @@ struct HarnessSettings: Codable, Equatable, Sendable {
             let savedChannel: String? = try database.setting("updateChannel")
             updateChannel = (savedChannel.flatMap(AppUpdateChannel.init(rawValue:)) ?? .release).rawValue
             selectedTab = try database.setting("settingsTab") ?? FritzSettingsTab.general.rawValue
-            showsStatusBar = try database.setting("showsStatusBar") ?? true
             showsMenuBarExtra = try database.setting("showsMenuBarExtra") ?? false
             decisionModel = try database.setting("decisionModel") ?? Self.automaticDecisionModel
             harness = try database.setting("harness") ?? HarnessSettings()

@@ -289,11 +289,6 @@ struct FritzApp: App {
                 Button("New Local Model") { openWindow(id: "local-models") }
                 Button("New Remote Model") { openWindow(id: "remote-models") }
             }
-            CommandGroup(after: .toolbar) {
-                Button(state.settings.showsStatusBar ? "Hide Status Bar" : "Show Status Bar") {
-                    state.settings.showsStatusBar.toggle()
-                }
-            }
             CommandMenu("Chat") {
                 Button("Show Chat") { openWindow(id: "main") }.keyboardShortcut("1")
                 Button("Stop Response") { state.workspace.selectedChat?.stopByUser() }.keyboardShortcut(".")
@@ -414,53 +409,44 @@ private struct FritzWorkspaceView: View {
     @State private var selectedModelStatus: LocalModelStatus?
 
     var body: some View {
-        VStack(spacing: 0) {
-            workspace
-            if state.settings.showsStatusBar {
-                let instances = localModelInstances
-                FritzStatusBar(models: activeLocalModels(instances), modelWeights: modelWeightBytes(instances),
-                               contextUsage: state.workspace.selectedChat?.contextUsage) {
-                    selectedModelStatus = $0
-                }
+        workspace
+            .fritzWindowBackground()
+            .frame(minWidth: 540, minHeight: 440)
+            .toastHost(state.workspace.errorToasts)
+            .task { await state.workspace.restoreConversation() }
+            .task { await state.calendar.refresh() }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                Task { await state.calendar.refresh() }
             }
-        }
-        .fritzWindowBackground()
-        .frame(minWidth: 540, minHeight: 440)
-        .toastHost(state.workspace.errorToasts)
-        .task { await state.workspace.restoreConversation() }
-        .task { await state.calendar.refresh() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            Task { await state.calendar.refresh() }
-        }
-        .onChange(of: browserTabs.mentionItems, initial: true) { _, items in
-            browserTabs.updateMentionRegistry(items)
-        }
-        .sheet(isPresented: $showsContext) {
-            if let chat = state.workspace.selectedChat { ChatContextView(chat: chat, tabs: browserTabs) }
-        }
-        .sheet(item: $memories) { request in
-            NavigationStack {
-                FritzMemorySettingsView(agent: state.agent, request: request)
-                    .navigationTitle("Memories")
-                    .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button("Done") { memories = nil }
+            .onChange(of: browserTabs.mentionItems, initial: true) { _, items in
+                browserTabs.updateMentionRegistry(items)
+            }
+            .sheet(isPresented: $showsContext) {
+                if let chat = state.workspace.selectedChat { ChatContextView(chat: chat, tabs: browserTabs) }
+            }
+            .sheet(item: $memories) { request in
+                NavigationStack {
+                    FritzMemorySettingsView(agent: state.agent, request: request)
+                        .navigationTitle("Memories")
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) {
+                                Button("Done") { memories = nil }
+                            }
                         }
-                    }
+                }
+                .frame(width: 560, height: 420)
             }
-            .frame(width: 560, height: 420)
-        }
-        .sheet(item: $selectedModelStatus) { model in
-            LocalModelStatusSheet(store: state.providers, runtime: state.localModels,
-                                  modelID: model.id, name: model.name,
-                                  activeStatus: {
-                activeLocalModels(localModelInstances).first { $0.id == model.id }?.title
-            }, canStopChats: {
-                state.localChat.current.map { $0.status.id == model.id && $0.status.phase != .stopping } ?? false
-            }, stopChats: {
-                state.localChat.stop(model.id)
-            })
-        }
+            .sheet(item: $selectedModelStatus) { model in
+                LocalModelStatusSheet(store: state.providers, runtime: state.localModels,
+                                      modelID: model.id, name: model.name,
+                                      activeStatus: {
+                    activeLocalModels(localModelInstances).first { $0.id == model.id }?.title
+                }, canStopChats: {
+                    state.localChat.current.map { $0.status.id == model.id && $0.status.phase != .stopping } ?? false
+                }, stopChats: {
+                    state.localChat.stop(model.id)
+                })
+            }
     }
 
     private var workspace: some View {
@@ -481,7 +467,7 @@ private struct FritzWorkspaceView: View {
         .clipShape(.rect(cornerRadius: FritzWindowStyle.cornerRadius))
         .padding([.horizontal, .bottom], 8)
         .toolbar {
-            ToolbarItemGroup {
+            ToolbarItemGroup(placement: .navigation) {
                 Button("Memories", systemImage: "brain") { memories = .list }
                     .help("Memories")
                 Button("Chat Context", systemImage: "text.document") { showsContext = true }
@@ -493,6 +479,13 @@ private struct FritzWorkspaceView: View {
                     .help("Local Models")
                 Button("Remote Models", systemImage: "cloud") { openWindow(id: "remote-models") }
                     .help("Remote Models")
+            }
+            ToolbarItem(placement: .primaryAction) {
+                let instances = localModelInstances
+                ModelStatusButton(models: activeLocalModels(instances), modelWeights: modelWeightBytes(instances),
+                                  contextUsage: state.workspace.selectedChat?.contextUsage) {
+                    selectedModelStatus = $0
+                }
             }
         }
     }
@@ -577,7 +570,8 @@ struct LocalModelStatus: Identifiable {
     }
 }
 
-private struct FritzStatusBar: View {
+private struct ModelStatusButton: View {
+    @State private var showingDetails = false
     let models: [LocalModelStatus]
     let modelWeights: UInt64?
     let contextUsage: ChatContextUsage?
@@ -589,61 +583,69 @@ private struct FritzStatusBar: View {
         let free = freeMemory.map { "\(gibibytes($0))G" } ?? "—"
         let weights = modelWeights.flatMap { $0 > 0 ? gibibytes($0) : nil }
         let total = gibibytes(totalMemory)
-        let memorySummary = "\(free) / \(total)G (free)" + (weights.map { " · \($0)G weights" } ?? "")
         let spokenFree = freeMemory.map { "\(gibibytes($0)) GiB free" } ?? "Free memory unavailable"
         let spokenMemory = "\(spokenFree), \(total) GiB total" + (weights.map { ", \($0) GiB estimated model weights" } ?? "")
-        VStack(spacing: 0) {
-            Divider()
-            HStack(spacing: 16) {
+        let active = models.contains { $0.phase == .loaded || $0.phase == .running }
+        let status = models.map { "\($0.name) · \($0.title)" }.joined(separator: "\n")
+        let summary = models.isEmpty ? "No local model running" : status
+
+        Button {
+            showingDetails.toggle()
+        } label: {
+            HStack(spacing: 6) {
                 if models.isEmpty {
-                    Spacer(minLength: 8)
+                    Image(systemName: "memorychip")
                 } else {
-                    ScrollView(.horizontal) {
-                        HStack(spacing: 16) {
-                            ForEach(models) { model in
-                                let summary = "\(model.name) · \(model.title)"
-                                Button {
-                                    selectModel(model)
-                                } label: {
-                                    Label(summary, systemImage: "cpu").lineLimit(1)
-                                }
-                                .buttonStyle(.link)
-                                .help(summary)
-                                .accessibilityHint("Opens Model Status")
+                    Image(systemName: active ? "circle.fill" : "clock.fill")
+                        .font(.caption)
+                        .foregroundStyle(active ? Color.green : Color.orange)
+                }
+                Text("\(free) / \(total)G")
+                    .font(.callout.monospacedDigit())
+            }
+            .fixedSize()
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Model Status")
+        .accessibilityValue("\(summary), \(spokenMemory)")
+        .help("\(summary)\n\(spokenMemory)")
+        .popover(isPresented: $showingDetails, arrowEdge: .bottom) {
+            VStack(alignment: .leading, spacing: 12) {
+                if models.isEmpty {
+                    Text(summary).foregroundStyle(.secondary)
+                } else {
+                    ForEach(models) { model in
+                        Button {
+                            showingDetails = false
+                            selectModel(model)
+                        } label: {
+                            HStack {
+                                Text(model.name)
+                                Spacer()
+                                Text(model.title).foregroundStyle(.secondary)
+                                Image(systemName: "chevron.right").font(.caption)
                             }
+                            .contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Opens Model Status")
                     }
-                    .scrollIndicators(.never)
+                }
+                Divider()
+                LabeledContent("Free memory", value: "\(free) / \(total)G")
+                if let weights {
+                    LabeledContent("Model weights", value: "\(weights)G")
                 }
                 if let contextUsage {
-                    let used = ModelContext.compactTokenCount(contextUsage.used)
-                    let total = ModelContext.compactTokenCount(UInt64(contextUsage.total))
                     let estimate = contextUsage.estimated ? "≈" : ""
-                    let details = "\(contextUsage.estimated ? "About " : "")\(contextUsage.used.formatted()) of \(contextUsage.total.formatted()) tokens"
-                    Text("Context \(estimate)\(used) / \(total)")
-                        .monospacedDigit()
-                        .fixedSize()
-                        .help(details)
-                        .accessibilityLabel("Chat context")
-                        .accessibilityValue(details)
+                    let tokens = "\(contextUsage.used.formatted()) / \(contextUsage.total.formatted())"
+                    LabeledContent("Chat context", value: "\(estimate)\(tokens) tokens")
                 }
-                Text(memorySummary)
-                    .monospacedDigit()
-                    .fixedSize()
-                    .help(spokenMemory)
-                    .accessibilityLabel("System memory")
-                    .accessibilityValue(spokenMemory)
             }
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .frame(height: 16)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 5)
+            .monospacedDigit()
+            .frame(minWidth: 270, idealWidth: 320, maxWidth: 380)
+            .padding()
         }
-        .fixedSize(horizontal: false, vertical: true)
-        .background(.bar)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Status Bar")
         .task {
             while !Task.isCancelled {
                 freeMemory = ModelsLocalRuntime.usedMemoryBytes.map { totalMemory - $0 }

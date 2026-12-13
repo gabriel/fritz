@@ -18,21 +18,13 @@ the following surfaces, include these behaviors:
   and compare Chat Context with a mock request after compaction. Verify /forget
   requires confirmation and that deletion removes the entry from the next memory snapshot.
   Confirm OpenUI renders by default and that a saved opt-out survives restart.
-- **Local model status bar:** Check the bottom of the main window while a local
-  model starts, runs, and stops. Verify memory updates, idle and remote-only chats,
-  the View menu toggle, and preference restoration after relaunch. The resident
-  model should remain visible when switching chat models.
-  With fresh settings, verify that the bar is visible and shows free and total
-  memory at the trailing edge, for example `5.3G / 32G (free)`. A positive
-  estimate adds `18G weights`, using the sum of catalog weight sizes across
-  loaded model instances. Zero and unavailable estimates are hidden. The bar
-  should keep the same height when model status appears or disappears, leaving
-  the composer in place.
-  Check that showing the bar leaves the composer above it at the
-  minimum window size and with the browser window open.
-  Start a local model without sending a message. Verify the bar shows it as
-  Loaded and shows its weight estimate once ready. Check that the estimate
-  clears when the model stops.
+- **Local model status:** Check the upper-right toolbar at minimum and normal
+  widths. Verify the chat extends to the bottom inset with no status bar or View
+  toggle. Check free and total memory with no model loaded and during remote chat.
+  Load a local model without sending a message. Check the green indicator for a
+  loaded or running model and the orange clock during startup and shutdown.
+  Open the popover and verify live phases, model weight estimates, and context
+  usage. Switch chat models and check that resident models remain listed.
   Click each model's status to open its Model Status sheet. Check live startup
   progress as a whole percentage, Local API details, and the installed
   file action. In Edit Models, start the Local API and check that its status row
@@ -40,7 +32,7 @@ the following surfaces, include these behaviors:
   “Preparing context…” before Running. Check that stopping or failing clears
   the progress bar. Stop a model from the sheet and start it again while the sheet stays
   open. Verify Stop cancels chats using that model,
-  including in another thread. Check Escape and Command-Q with the sheet open.
+  including an active turn. Check Escape and Command-Q with the sheet open.
   In the composer, check that an installed, stopped local model has a play
   button to the left of the picker. Use the cancel icon to cancel startup or
   stop a running model, and verify it is disabled while stopping. Confirm that
