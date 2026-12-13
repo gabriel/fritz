@@ -63,9 +63,11 @@
 		A119187DC9710AD1F7984FB6 /* Workspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = B34C3C261EFEADF89CB437D3 /* Workspace.swift */; };
 		A16E87F359CFDF49BAF20C8A /* GitHubRepair.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54AF79E05EF6E43B6FF7E29F /* GitHubRepair.swift */; };
 		A4495E10E8C26A97A6F532F2 /* InboxStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 468243CF16DD8065A9027577 /* InboxStore.swift */; };
+		A481E0A30A234FBE34D412D1 /* ItemMessageRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09CFF30EFDDFD294A3CCFFA2 /* ItemMessageRow.swift */; };
 		A4D6B2FD2B5C2FF3BE409AEF /* IntegrationSettingsViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF105703E3167511E632E8D4 /* IntegrationSettingsViews.swift */; };
 		A8BDF4E8FA544859D0934804 /* Textual in Frameworks */ = {isa = PBXBuildFile; productRef = F8FC8A9558DA38A6831276EC /* Textual */; };
 		ADA324D42A95BD9DE5734FEB /* ToastUI in Frameworks */ = {isa = PBXBuildFile; productRef = C590B302447652898A88764A /* ToastUI */; };
+		B4503B5BA18134703B54AAEA /* ItemWorkflow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A3F895EADA954B2E8243913 /* ItemWorkflow.swift */; };
 		BCAAD1194A2B092EF0D33F7A /* BrowserWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B14486279C5BFB5215EA2CF /* BrowserWindow.swift */; };
 		C6844D12C15024684446D17B /* ProvidersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF39ADA66DA5656596D52643 /* ProvidersView.swift */; };
 		CDD5ED6B822EA484C1C8DF65 /* FritzListSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B3713CACF28037690000DB8 /* FritzListSurface.swift */; };
@@ -102,6 +104,7 @@
 /* Begin PBXFileReference section */
 		02EA134F571522FD186E450D /* DesktopIntegrations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopIntegrations.swift; sourceTree = "<group>"; };
 		07D6C984CDE46507DBCE9A8E /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		09CFF30EFDDFD294A3CCFFA2 /* ItemMessageRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemMessageRow.swift; sourceTree = "<group>"; };
 		0C2B1E9029E8D6CA09B8B42B /* ChatStartScreenLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatStartScreenLayout.swift; sourceTree = "<group>"; };
 		18739264547CAB0D6256B2E5 /* ProvidersView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProvidersView.swift; sourceTree = "<group>"; };
 		1AB65E88BEA21E9ECFE860AE /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
@@ -133,6 +136,7 @@
 		763BFEFEDC9ED3D7920497C4 /* ProviderConfigurationTransfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProviderConfigurationTransfer.swift; sourceTree = "<group>"; };
 		765DE77A462F25AD536EEF6E /* FritzIOSBridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = FritzIOSBridge.h; sourceTree = "<group>"; };
 		78D7DBE3E7DAFEF77840DCA3 /* LocalModelDownloadSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalModelDownloadSheet.swift; sourceTree = "<group>"; };
+		7A3F895EADA954B2E8243913 /* ItemWorkflow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemWorkflow.swift; sourceTree = "<group>"; };
 		7B14486279C5BFB5215EA2CF /* BrowserWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserWindow.swift; sourceTree = "<group>"; };
 		818953B3A2C3F09A1DB117E7 /* SystemConfiguration.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SystemConfiguration.framework; path = System/Library/Frameworks/SystemConfiguration.framework; sourceTree = SDKROOT; };
 		82087F862D08A8B5CBAD48F3 /* ProviderRuntime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProviderRuntime.swift; sourceTree = "<group>"; };
@@ -244,6 +248,7 @@
 				F6C210BD970BFC156050FB97 /* GitHubIntegration.swift */,
 				B34F7EA9DCA07603949A4834 /* InboxConditionRunner.swift */,
 				468243CF16DD8065A9027577 /* InboxStore.swift */,
+				7A3F895EADA954B2E8243913 /* ItemWorkflow.swift */,
 				F62064967D67F63EFA468202 /* LinearStore.swift */,
 				30CE32C5162893FA5F689978 /* LocalModelRuntimeStore.swift */,
 				E3EFB0AB4243DFD650939B5D /* ProjectRepository.swift */,
@@ -284,6 +289,7 @@
 				8962C712478914015C75FD20 /* GitHubSettingsView.swift */,
 				BA716D56205F385E627B1EF2 /* InboxView.swift */,
 				CF105703E3167511E632E8D4 /* IntegrationSettingsViews.swift */,
+				09CFF30EFDDFD294A3CCFFA2 /* ItemMessageRow.swift */,
 				1B4F6A8C702CFC5C6F1D7E33 /* LinearBrowserView.swift */,
 				78D7DBE3E7DAFEF77840DCA3 /* LocalModelDownloadSheet.swift */,
 				20DCA850CBC772CA88EBED2E /* ProjectsSidebar.swift */,
@@ -634,6 +640,8 @@
 				A4495E10E8C26A97A6F532F2 /* InboxStore.swift in Sources */,
 				38E6F646AB31639CFFE55656 /* InboxView.swift in Sources */,
 				A4D6B2FD2B5C2FF3BE409AEF /* IntegrationSettingsViews.swift in Sources */,
+				A481E0A30A234FBE34D412D1 /* ItemMessageRow.swift in Sources */,
+				B4503B5BA18134703B54AAEA /* ItemWorkflow.swift in Sources */,
 				D5A75DB1C4BD6D6F8916B180 /* LinearBrowserView.swift in Sources */,
 				FE67EB70DF31806CDC0051EF /* LinearStore.swift in Sources */,
 				7168C2B2CF92A715B4B2061B /* LocalModelDownloadSheet.swift in Sources */,

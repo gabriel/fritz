@@ -24,6 +24,7 @@ struct InboxRequest: Identifiable, Codable {
     var snoozedUntil: Date?
     var condition: InboxCondition?
     var github: GitHubInboxAlert?
+    var workflow: ItemWorkflow?
 
     var isSnoozed: Bool { status.needsAttention && snoozedUntil != nil }
     var needsAttention: Bool { status.needsAttention && !isSnoozed }
@@ -33,7 +34,7 @@ struct InboxRequest: Identifiable, Codable {
         case .monitoring: "Checking periodically"
         case .matched: "Condition met"
         case .paused: "Check paused"
-        case .captured: "Start in Chat"
+        case .captured: "Saved"
         case .pending: approval?.reviewLabel ?? "Review"
         case .acting: "In progress"
         case .interrupted: "Review again in Chat"
@@ -77,6 +78,11 @@ struct InboxRequest: Identifiable, Codable {
                 snooze(request.id, until: nil)
             }
         }
+    }
+
+    func watch(_ instruction: String, projectID: UUID?, workflow: ItemWorkflow) -> Bool {
+        save(.init(id: UUID(), title: instruction, projectID: projectID, entryID: nil, approval: nil,
+                   status: .monitoring, workflow: workflow))
     }
 
     func monitor(_ text: String, projectID: UUID?, condition: InboxCondition) -> Bool {

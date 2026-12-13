@@ -248,52 +248,54 @@ select personal repositories and repositories you collaborate on. Use
 
 Use a fine-grained token for a single resource owner, with access to the
 repositories you want Fritz to see. Give it read access to **Pull requests**,
-**Checks**, **Commit statuses**, and **Actions** for the corresponding views.
-Add **Pull requests** write access for commenting, assignment, and review,
-**Contents** write access for merging, and **Actions** write access for reruns
-when you want those controls to succeed. For private access across several
+**Checks** and **Commit statuses**. For private access across several
 owners with one token, use a classic token with `repo` and `read:org` if the
 organizations allow it, and authorize SSO where required. Fritz stores the
 token in its macOS Keychain. [GitHub token setup](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)
 
-Select **GitHub · your login** in the sidebar, or open **Inbox → GitHub**, to find open pull requests and filter by repository,
+Select **GitHub · your login** in the sidebar to find open pull requests and filter by repository,
 authorship, assignment, review request, or failed checks. Fritz syncs while
 the app is running, about every five minutes. Direct assignments and direct
 review requests become Inbox items. Failed checks also create Inbox items for
 PRs you authored or are assigned to. Marking an item as read preserves that
 choice across syncs. A new assignment or failure can bring the PR back.
 
-If Linear is connected, put an uppercase issue key such as `APP-42` in the PR
-title. Choose **View APP-42 in Linear** on the pull request to look it up in
-your connected workspace. An issue opened from Linear or Inbox also lists open
-pull requests with that key in their titles from the repositories you sync.
-Select a PR to review it in Fritz. Matching uses the title alone, so check the
-workspace and repository before writing.
-
-While the pull request browser stays open, each PR keeps its own unsent
-comment or review when you switch PRs, search or change filters. Closing the
-browser, disconnecting the account or removing the PR from sync clears its draft.
-
-From a pull request you can comment, assign or unassign yourself, submit a
-review, merge the displayed head commit, and rerun failed GitHub Actions jobs.
-GitHub applies its repository permissions and branch rules to these actions.
-
-To work on a PR with an agent, check out its head commit in a Fritz project
-whose Git origin points to the base or source repository. From the PR detail,
-choose that project and click **Prepare Repair in Chat**. Fritz checks the
-checkout and opens an editable draft with the PR URL, a short excerpt of the
-description, failing checks, and unresolved review comments. Review those
-excerpts before sending. Choose folder permissions in the composer to allow
-edits or local verification commands. Use the pull request's **Checks** link
-to open the full CI logs. GitHub writes in the PR view require a user action.
+Select a PR to see its author, checks and review status. Use **Open on GitHub**
+for the full discussion, logs and repository actions. To ask Fritz about a PR,
+click the message icon, type a request and choose **Open in Chat**. Choosing
+a project with the PR checked out adds the description, failed checks and
+unresolved review excerpts to the editable draft. Fritz verifies the Git
+origin and head commit before using that checkout.
 
 ## Linear on Mac
 
-Open Settings → Integrations → Linear and choose **Connect Linear**. Sign in as the person whose Inbox you want to see. The bundled registration is private to the rel-me test workspace. Workspace administrators can register their own OAuth application with the redirect URI `fritz://linear/oauth/callback` and enter its public client ID in Linear settings. Fritz starts with read access and keeps rotating credentials in its Keychain namespace. To create issues, edit their title or description, and post comments, choose **Enable Writing** in Linear settings and approve the additional issue and comment scopes. Create issues from the Linear Issues list. Use **Edit** or **Add Comment** on an issue, including issues opened from the Inbox. You can also ask Fritz in Chat to create an issue in a team by key, update an issue by identifier, or post a comment. Review the exact issue or team and the proposed changes in Chat or Inbox before approving each write.
+Open Settings → Integrations → Linear and choose **Connect Linear**. Sign in as the person whose Inbox you want to see. The bundled registration is private to the rel-me test workspace. Workspace administrators can register their own OAuth application with the redirect URI `fritz://linear/oauth/callback` and enter its public client ID in Linear settings. Fritz starts with read access and keeps rotating credentials in its Keychain namespace. To create issues, edit their title or description, and post comments, choose **Enable Writing** in Linear settings and approve the additional issue and comment scopes. Ask Fritz in Chat to create an issue in a team by key, update an issue by identifier, or post a comment. Review the exact issue or team and the proposed changes in Chat or Inbox before approving each write.
 
-The Linear sidebar destination opens Issues, Projects, and Teams. Search and filter issues, follow project and team links, and open a record in Linear. The shared Inbox includes the signed-in user’s grouped notifications. Read and snooze actions in Fritz are local. A new comment in the same notification group clears a local read while keeping an active snooze. The badge and last sync time reflect the last complete snapshot. Opening the Inbox, returning to it, or choosing **Refresh Linear** retrieves changes. The app makes no periodic Inbox requests while idle.
+The Linear sidebar destination opens Issues, Projects, and Teams. Search and filter issues, select a row to see its summary, and use the message icon to ask Fritz about the record. Open linked issues and projects in Linear for full details. The shared Inbox includes the signed-in user’s grouped notifications. Read and snooze actions in Fritz are local. A new comment in the same notification group clears a local read while keeping an active snooze. The badge and last sync time reflect the last complete snapshot. Fritz checks Linear notifications about every five minutes while running. You can also choose **Refresh Linear** in Inbox.
 
 Disconnect in Linear settings to remove the workspace’s cached data and credentials. Fritz attempts to revoke the authorization with Linear and reports if revocation could not be confirmed.
+
+## Messages and workflows on Mac
+
+In Inbox, GitHub or Linear, hover over a row or select it to reveal **Message Fritz**.
+Type your request and choose **Open in Chat** to review the draft with the item
+attached as context. You can choose the model and edit the message before sending.
+
+To run a request automatically, choose a trigger under **Start** and select
+**Create Workflow**. Fritz uses the default model from **Inbox → New Request**
+and the folder access you select. Each workflow runs once in a separate chat.
+
+- For a PR, choose **When checks fail** and select a project checked out at the
+  PR head. For example, ask Fritz to fix the failing tests and run them locally.
+  Choose folder access that allows the requested edits and commands. If the PR
+  is already failing, the workflow watches for a failure on a new commit.
+  Fritz rechecks the PR, CI status, origin and local commit before starting.
+- For a Linear issue or project, choose **On the next Linear notification**.
+  Fritz uses a new notification or grouped reply delivered to your Linear Inbox.
+
+Fritz checks the connected accounts while the app is running. Changes that
+come and go between syncs can be missed. You can stop a workflow or resume
+a paused one in Inbox. Open the started chat from History to follow its progress.
 
 ## Inbox on Mac
 
@@ -308,16 +310,15 @@ Use **Stop Checking** to end a request. An unavailable tab, missing WebKit Acces
 permission, or model error pauses the check and shows the reason in Inbox.
 
 Open **Inbox** above Projects to see Fritz requests, GitHub alerts and Linear
-notifications together, newest first. Use **All Sources** to filter any tab
-by source. PR title updates keep the existing alert’s read and snooze choices.
+notifications together, newest first. Select a row to expand its summary and local actions in place. Use **All Sources** to filter any tab by source. PR title updates
+keep the existing alert’s read and snooze choices.
 
 Use the sidebar icon
 in the window toolbar to hide or show the left sidebar. Use **New Request**
 to submit a task using an available default chat model. Choose a project or leave
 it under **No project**. **Start Request** sends the request in a new chat.
 Check **Save for Later** and click **Save Request** to capture a task even before
-setting up a model. The request appears under **Open**. With a default chat model
-selected, choose **Start in Chat** to prepare an editable draft. You can also use **Save to Inbox** on a chat
+setting up a model. The request appears under **Open**. Use the message icon to open the saved request as an editable draft. You can also use **Save to Inbox** on a chat
 message to capture its full saved text with a link back to the source.
 
 Fritz adds explicit questions and proposals to create reminders, open mail

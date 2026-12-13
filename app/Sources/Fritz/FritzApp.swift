@@ -133,7 +133,10 @@ import UserNotifications
         let state = FritzState.shared
         let agent = state.agent
         agent.start()
-        Task { await state.linear.restore() }
+        Task {
+            await state.linear.restore()
+            state.linear.startListening()
+        }
         state.integrations.start(agent: agent)
         // Use the original silhouette where AppKit lets the running app set its own icon.
         if #available(macOS 26.0, *),
@@ -196,6 +199,7 @@ import UserNotifications
         }
         FritzState.shared.inboxConditions.shutdown()
         FritzState.shared.github.stop()
+        FritzState.shared.linear.stopListening()
         FritzState.shared.integrations.stop()
         NotificationCenter.default.post(name: .closeFritzBrowser, object: nil)
         FritzState.shared.browserTabs.shutDown()

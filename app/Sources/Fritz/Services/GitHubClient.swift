@@ -17,7 +17,6 @@ struct GitHubRepository: Decodable, Identifiable, Sendable {
     let owner: GitHubOwner
     let archived: Bool
     var fullName: String { "\(owner.login)/\(name)" }
-    var apiPath: String { "/repos/\(fullName)" }
     var url: URL { GitHubClient.webURL(fullName) }
 }
 
@@ -65,7 +64,6 @@ struct GitHubPullRequest: Decodable, Identifiable, Sendable {
     var hasFailingChecks: Bool {
         statusCheckRollup?.state == "FAILURE" || statusCheckRollup?.state == "ERROR"
     }
-    var apiPath: String { "/repos/\(fullName)" }
 
     func isAuthored(by login: String) -> Bool { author?.login.caseInsensitiveCompare(login) == .orderedSame }
     func isAssigned(to login: String) -> Bool {
@@ -73,23 +71,6 @@ struct GitHubPullRequest: Decodable, Identifiable, Sendable {
     }
     func isReviewRequested(from login: String) -> Bool {
         reviewRequests.nodes.contains { $0.requestedReviewer?.login?.caseInsensitiveCompare(login) == .orderedSame }
-    }
-}
-
-struct GitHubRun: Decodable, Identifiable, Sendable {
-    let id: Int
-    let name: String
-    let status: String
-    let conclusion: String?
-    let htmlURL: URL
-
-    enum CodingKeys: String, CodingKey {
-        case id, name, status, conclusion
-        case htmlURL = "html_url"
-    }
-
-    var canRerun: Bool {
-        status == "completed" && ["failure", "timed_out", "cancelled"].contains(conclusion ?? "")
     }
 }
 
@@ -122,19 +103,6 @@ struct GitHubClient: Sendable {
         }
         let repository: Repository?
     }
-    private struct Runs: Decodable {
-        let workflowRuns: [GitHubRun]
-        enum CodingKeys: String, CodingKey { case workflowRuns = "workflow_runs" }
-    }
-    private struct Empty: Encodable {}
-
-    enum Review: String, Sendable {
-        case approve = "APPROVE"
-        case requestChanges = "REQUEST_CHANGES"
-
-        var title: String { self == .approve ? "Approve" : "Request Changes" }
-    }
-
     private final class RedirectPolicy: NSObject, URLSessionTaskDelegate {
         func urlSession(_ session: URLSession, task: URLSessionTask,
                         willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
@@ -210,13 +178,6 @@ struct GitHubClient: Sendable {
         return pulls
     }
 
-    func runs(for pull: GitHubPullRequest) async throws -> [GitHubRun] {
-        try await pages(pull.apiPath + "/actions/runs",
-                        query: [.init(name: "head_sha", value: pull.headRefOid)]) {
-            try decode($0, as: Runs.self).workflowRuns
-        }
-    }
-
     func repairContext(for pull: GitHubPullRequest) async throws -> GitHubRepairContext {
         struct Query: Encodable {
             let query: String
@@ -233,43 +194,6 @@ struct GitHubClient: Sendable {
             throw GitHubAPIError("The pull request changed on GitHub. Refresh before preparing a repair.")
         }
         return context
-    }
-
-    func rerun(_ run: GitHubRun, for pull: GitHubPullRequest) async throws {
-        _ = try await request(pull.apiPath + "/actions/runs/\(run.id)/rerun-failed-jobs", method: "POST",
-                              body: JSONEncoder().encode(Empty()))
-    }
-
-    func comment(_ text: String, on pull: GitHubPullRequest) async throws {
-        _ = try await request(pull.apiPath + "/issues/\(pull.number)/comments", method: "POST",
-                              body: JSONEncoder().encode(["body": text]))
-    }
-
-    func assign(_ assigned: Bool, login: String, pull: GitHubPullRequest) async throws {
-        struct Assignment: Decodable { let assignees: [GitHubPullRequest.Login] }
-        let (bytes, _) = try await request(pull.apiPath + "/issues/\(pull.number)/assignees",
-                                           method: assigned ? "POST" : "DELETE",
-                                           body: JSONEncoder().encode(["assignees": [login]]))
-        let result = try decode(bytes, as: Assignment.self)
-        guard result.assignees.contains(where: { $0.login.caseInsensitiveCompare(login) == .orderedSame }) == assigned else {
-            throw GitHubAPIError("GitHub did not update the assignment. Check repository permissions and assignment eligibility.")
-        }
-    }
-
-    func review(_ review: Review, text: String, pull: GitHubPullRequest) async throws {
-        var payload = ["event": review.rawValue, "commit_id": pull.headRefOid]
-        if !text.isEmpty { payload["body"] = text }
-        _ = try await request(pull.apiPath + "/pulls/\(pull.number)/reviews", method: "POST",
-                              body: JSONEncoder().encode(payload))
-    }
-
-    func merge(_ pull: GitHubPullRequest) async throws {
-        struct Result: Decodable { let merged: Bool }
-        let (bytes, _) = try await request(pull.apiPath + "/pulls/\(pull.number)/merge", method: "PUT",
-                                           body: JSONEncoder().encode(["sha": pull.headRefOid]))
-        guard try decode(bytes, as: Result.self).merged else {
-            throw GitHubAPIError("GitHub did not merge this pull request.")
-        }
     }
 
     private func pages<Value>(_ path: String, query: [URLQueryItem] = [],
@@ -351,6 +275,7 @@ struct GitHubClient: Sendable {
                 }
               }
               statusCheckRollup {
+                state
                 contexts(first: 50) {
                   nodes {
                     ... on CheckRun { name conclusion }

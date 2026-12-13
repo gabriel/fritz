@@ -30,18 +30,31 @@ final class InboxConditionRunner {
         scheduler = Task {
             defer { scheduler = nil; releaseInactiveTabs() }
             while !Task.isCancelled && inbox.requests.contains(where: { $0.status == .monitoring }) {
-                if state.agent.isRunning, let request = inbox.beginDueCheck() {
-                    checkingID = request.id
-                    let task = Task { await perform(request) }
-                    check = task
-                    await task.value
-                    check = nil
-                    checkingID = nil
+                if state.agent.isRunning {
+                    if state.workspace.canSave, !state.workspace.isEditing,
+                       let request = inbox.requests.first(where: { $0.status == .monitoring && event(for: $0) != nil }) {
+                        await checkRequest(request)
+                    }
+                    if !Task.isCancelled, let request = inbox.beginDueCheck() {
+                        await checkRequest(request)
+                    }
                 }
                 releaseInactiveTabs()
                 do { try await Task.sleep(for: .seconds(2)) } catch { return }
             }
         }
+    }
+
+    private func checkRequest(_ request: InboxRequest) async {
+        checkingID = request.id
+        let task = Task {
+            if request.workflow != nil { await runWorkflow(request) }
+            else { await perform(request) }
+        }
+        check = task
+        await task.value
+        check = nil
+        checkingID = nil
     }
 
     private func releaseInactiveTabs() {
@@ -60,6 +73,59 @@ final class InboxConditionRunner {
     func shutdown() {
         scheduler?.cancel()
         check?.cancel()
+    }
+
+    private func event(for request: InboxRequest) -> ItemWorkflow.Event? {
+        request.workflow?.match(account: state.github.account?.id, pulls: state.github.pulls,
+                                connection: state.linear.connection,
+                                notifications: state.linear.hasLiveSnapshot ? state.linear.rows : [])
+    }
+
+    private func runWorkflow(_ request: InboxRequest) async {
+        guard let workflow = request.workflow, let event = event(for: request) else { return }
+        do {
+            guard let model = state.inboxModels.first(where: { $0.id == workflow.modelID }) else {
+                throw AgentFailure(message: "The workflow model is unavailable.")
+            }
+            if model.provider == .fritz, let current = state.localChat.current,
+               current.status.id != model.modelID || current.status.phase == .stopping {
+                throw AgentFailure(message: "Another local model is in use. Resume when it is available.")
+            }
+            let context: String
+            switch event {
+            case .failure(let pull):
+                guard let directory = workflow.directory else {
+                    throw AgentFailure(message: "Choose a project containing the pull request checkout.")
+                }
+                let details = try await state.github.repairContext(for: pull)
+                guard details.statusCheckRollup?.state == "FAILURE" || details.statusCheckRollup?.state == "ERROR" else {
+                    throw AgentFailure(message: "The checks changed. Refresh GitHub before resuming.")
+                }
+                try await GitHubRepair.verifyCheckout(for: pull, in: directory)
+                context = pull.messageContext + "\n" + details.excerpt()
+            case .notification(let row):
+                context = "Linear · " + row.messageContext
+            }
+            try Task.checkCancellation()
+            let draft = itemPrompt(request.title, context: context)
+            try await state.workspace.runWorkflow(request, draft: draft, model: model, integrations: state.integrations) {
+                switch (event, self.event(for: request)) {
+                case (.failure(let original), .failure(let current)):
+                    return original.headRefOid == current.headRefOid
+                case (.notification(let original), .notification(let current)):
+                    return original.id == current.id && original.updatedAt == current.updatedAt
+                default: return false
+                }
+            }
+        } catch {
+            let existing = try? await state.workspace.repository.lookup(request.id)
+            guard !Task.isCancelled, inbox.requests.contains(where: { $0.id == request.id && $0.status == .monitoring }) else { return }
+            if let existing {
+                inbox.update(request.id, status: .interrupted, outcome: error.localizedDescription, threadID: existing.thread.id)
+            } else {
+                inbox.update(request.id, status: .paused, outcome: error.localizedDescription)
+            }
+        }
     }
 
     private func perform(_ request: InboxRequest) async {

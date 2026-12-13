@@ -110,9 +110,9 @@ def run(write):
         before = snapshot(env)
         Proposal.receipt = Path(root) / "receipt"
         require(max(before.values()) <= 1, "Duplicate demo data. Inspect before continuing.")
-        actions = [key for key, count in before.items() if write and count == 0]
+        actions = ["issue"] if write and before["issue"] == 0 else []
         print("Requested UI writes:", actions, flush=True)
-        config = dict(actions=actions, title=TITLE, description=DESCRIPTION, github=GITHUB, linear=LINEAR)
+        config = dict(actions=actions, title=TITLE, description=DESCRIPTION)
         (Path(root) / "scenario.json").write_text(json.dumps(config))
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
@@ -139,7 +139,7 @@ def run(write):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--write", action="store_true", help="Publish missing demo comments and approve one preview ticket")
+    parser.add_argument("--write", action="store_true", help="Approve one missing preview ticket")
     try:
         run(parser.parse_args().write)
     except subprocess.CalledProcessError as error:
