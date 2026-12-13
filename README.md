@@ -308,8 +308,10 @@ Use **Stop Checking** to end a request. An unavailable tab, missing WebKit Acces
 permission, or model error pauses the check and shows the reason in Inbox.
 
 Open **Inbox** above Projects to see Fritz requests, GitHub alerts and Linear
-notifications together, newest first. Use **All Sources** to filter any tab
-by source. PR title updates keep the existing alert’s read and snooze choices.
+notifications together, newest first. Select a row to expand its summary and
+see the full details and actions on the right. Drag the divider to resize the
+two panes. Use **All Sources** to filter any tab by source. PR title updates
+keep the existing alert’s read and snooze choices.
 
 Use the sidebar icon
 in the window toolbar to hide or show the left sidebar. Use **New Request**
