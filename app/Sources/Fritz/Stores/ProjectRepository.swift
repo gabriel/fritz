@@ -116,6 +116,12 @@ actor ProjectRepository {
                        [.id(Self.standaloneID)]).map(project)
     }
 
+    func conversation() throws -> ProjectSelection {
+        let id = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2))
+        if let existing = try lookup(id) { return existing }
+        return try startInboxChat(id: id, projectID: nil, draft: "", defaultInstructions: "", selectThread: false)
+    }
+
     func startInboxChat(id: UUID, projectID: UUID?, draft: String, defaultInstructions: String,
                         selectThread: Bool = true) throws -> ProjectSelection {
         let database = try db()
@@ -486,8 +492,21 @@ actor ProjectRepository {
             """, [.id(thread), .text(key), .integer(through), .text(summary)])
     }
 
+    func previewContext(thread: UUID, prompt: String, attachments: [ChatAttachment], model: ChatModelOption,
+                        projectPath: String?, contextKey: String?) throws -> [ContextMessage] {
+        guard let row = try db().query("SELECT next_sequence FROM threads WHERE id = ?", [.id(thread)]).first else {
+            throw AgentFailure(message: "Conversation unavailable.")
+        }
+        var messages = try context(thread: thread, nextSequence: row.number("next_sequence"), prompt: prompt,
+                                   attachments: attachments, model: model, projectPath: projectPath,
+                                   contextKey: contextKey, preview: true).0
+        if prompt.isEmpty && attachments.isEmpty { messages.removeLast() }
+        return messages
+    }
+
     private func context(thread: UUID, nextSequence: Int64, prompt: String, attachments: [ChatAttachment],
-                         model: ChatModelOption, projectPath: String?, contextKey: String?) throws -> ([ContextMessage], Bool) {
+                         model: ChatModelOption, projectPath: String?, contextKey: String?,
+                         preview: Bool = false) throws -> ([ContextMessage], Bool) {
         // Bound IPC and database reads. The harness applies the model's token budget.
         let budget = 1_000_000
         guard prompt.utf8.count + 256 <= budget else {
@@ -583,7 +602,7 @@ actor ProjectRepository {
             cutoff = sequence - 1
         }
 
-        let summary = try advanceCheckpoint(thread: thread, after: covered, through: cutoff, byteLimit: summaryLimit)
+        let summary = try advanceCheckpoint(thread: thread, after: covered, through: cutoff, byteLimit: summaryLimit, persist: !preview)
         var result: [ContextMessage] = []
         if let savedSummary { result.append(ContextMessage(role: "user", content: savedSummary)) }
         if !summary.isEmpty {
@@ -608,7 +627,7 @@ actor ProjectRepository {
             """, [.id(id)]).first?["body"]?.string ?? ""
     }
 
-    private func advanceCheckpoint(thread: UUID, after covered: Int64, through cutoff: Int64, byteLimit: Int) throws -> String {
+    private func advanceCheckpoint(thread: UUID, after covered: Int64, through cutoff: Int64, byteLimit: Int, persist: Bool) throws -> String {
         guard cutoff > covered else { return "" }
         let database = try db()
         let saved = covered == 0 ? try database.query("""
@@ -629,7 +648,7 @@ actor ProjectRepository {
                 summary.removeSubrange(...newline)
             }
         }
-        if covered == 0, let last = rows.first?["sequence"]?.integer {
+        if persist, covered == 0, let last = rows.first?["sequence"]?.integer {
             try database.execute("""
                 INSERT INTO context_checkpoints VALUES (?, ?, ?, ?)
                 ON CONFLICT(thread_id) DO UPDATE SET through_sequence = excluded.through_sequence,

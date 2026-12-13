@@ -405,7 +405,7 @@ final class BrowserPage: NSObject, WKNavigationDelegate, WKUIDelegate {
     }
 }
 
-/// SwiftUI can keep the hidden inspector's representable in a detached view
+/// SwiftUI can keep the closed window’s representable in a detached view
 /// hierarchy. Only a window-backed surface should take the live web view.
 @MainActor
 final class WebKitTabSurface: NSView {

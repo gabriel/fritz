@@ -29,9 +29,6 @@ struct ChatComposer: View {
     let stop: () -> Void
     let attachments: [ChatAttachment]
     let isImportingAttachments: Bool
-    let projectPath: String?
-    let projectAccess: ProjectAccess
-    @Binding var projectAccessOverride: ProjectAccess?
     let addAttachments: ([URL]) -> Void
     let removeAttachment: (UUID) -> Void
     @State private var attachmentPicker: NSOpenPanel?
@@ -57,7 +54,6 @@ struct ChatComposer: View {
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = true
-        panel.directoryURL = projectPath.map { URL(fileURLWithPath: $0, isDirectory: true) }
         panel.preventsApplicationTerminationWhenModal = false
         attachmentPicker = panel
         panel.begin { [weak panel] response in
@@ -107,8 +103,7 @@ struct ChatComposer: View {
             background: FritzWindowStyle.chatInputBackground,
             cornerRadius: ChatVisualStyle.composerCornerRadius,
             send: send, stop: stop, attach: chooseAttachments,
-            canAttach: !isResponding && !isImportingAttachments,
-            leadingAccessory: projectPath.map { _ in AnyView(projectAccessMenu) }
+            canAttach: !isResponding && !isImportingAttachments
         ) {
             HStack(spacing: 6) {
                 if isPreparingModel { ProgressView().controlSize(.small).accessibilityLabel("Setting up model") }
@@ -132,31 +127,6 @@ struct ChatComposer: View {
                 .disabled(isResponding || isPreparingModel)
             }
         }
-    }
-
-    private var projectAccessMenu: some View {
-        Menu {
-            Picker("", selection: $projectAccessOverride) {
-                Text("Use Settings Default").tag(nil as ProjectAccess?)
-                ForEach(ProjectAccess.allCases, id: \.self) { access in
-                    Text(access.title).tag(Optional(access))
-                }
-            }
-            .pickerStyle(.inline)
-        } label: {
-            Label(projectAccess == .commands ? "Run Commands" : projectAccess.title, systemImage: "lock.shield")
-                .font(.body)
-                .lineLimit(1)
-        }
-        .menuStyle(.borderlessButton)
-        .menuOrder(.fixed)
-        // The native menu label draws at full strength. Match the model picker's primary text.
-        .opacity(0.865)
-        .fixedSize()
-        .accessibilityLabel("Project Access")
-        .accessibilityValue(projectAccess.title)
-        .help("Project Access: \(projectAccess.title). Applies to this chat.")
-        .disabled(isResponding)
     }
 }
 

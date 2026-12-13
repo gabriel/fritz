@@ -1,5 +1,27 @@
 import Foundation
 
+enum InboxItem: Identifiable {
+    enum ID: Hashable {
+        case request(UUID), linear(UUID)
+    }
+
+    case request(InboxRequest)
+    case linear(LinearNotification)
+
+    var id: ID {
+        switch self {
+        case .request(let request): .request(request.id)
+        case .linear(let row): .linear(row.id)
+        }
+    }
+
+    static func timeline(requests: [InboxRequest], notifications: [LinearNotification]) -> [Self] {
+        let items = requests.map { ($0.updated, Self.request($0)) }
+            + notifications.map { ($0.timestamp ?? .distantPast, Self.linear($0)) }
+        return items.sorted { $0.0 > $1.0 }.map(\.1)
+    }
+}
+
 /// Assemble a snapshot only when an item is opened. Filters affect the timeline,
 /// while references use the complete, account-scoped sync and browse caches.
 final class InboxItemContext: Encodable, Identifiable {

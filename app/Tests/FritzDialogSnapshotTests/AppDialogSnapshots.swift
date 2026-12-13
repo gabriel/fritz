@@ -5,18 +5,6 @@ import XCTest
 
 @MainActor
 final class AppDialogSnapshots: XCTestCase {
-    func testProjectDialogs() async throws {
-        try DialogSnapshot.requireEnabled()
-        let root = try temporaryDirectory()
-        let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
-        await workspace.restore()
-        try await snapshot(NewProjectSheet(workspace: workspace), named: "new-project-empty")
-        try await snapshot(RenameItemSheet(item: .init(id: UUID(), title: "Sample project", isProject: true),
-                                           save: { _ in }), named: "rename-project")
-        try await snapshot(RenameItemSheet(item: .init(id: UUID(), title: "Planning notes", isProject: false),
-                                           save: { _ in }), named: "rename-thread")
-    }
-
     func testBrowserImportDialog() async throws {
         try DialogSnapshot.requireEnabled()
         let root = try temporaryDirectory()

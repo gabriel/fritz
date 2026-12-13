@@ -52,7 +52,7 @@ struct HarnessSettings: Codable, Equatable, Sendable {
     private(set) var inboxModelID: String?
     private(set) var openUIInstructions = AppSettings.builtInOpenUIInstructions
     private(set) var defaultProjectAccess = ProjectAccess.readOnly
-    var isOpenUIEnabled = false { didSet { save(isOpenUIEnabled, key: "openUIEnabled") } }
+    var isOpenUIEnabled = true { didSet { save(isOpenUIEnabled, key: "openUIEnabled") } }
     var appearance = AppAppearance.system.rawValue { didSet { save(appearance, key: "appearance") } }
     var webSearchEngine = WebSearchEngine.duckDuckGo { didSet { save(webSearchEngine.rawValue, key: "webSearchEngine") } }
     var updateChannel = AppUpdateChannel.release.rawValue { didSet { save(updateChannel, key: "updateChannel") } }
@@ -85,7 +85,7 @@ struct HarnessSettings: Codable, Equatable, Sendable {
             defaultInstructions = try database.setting("defaultInstructions") ?? Self.builtInInstructions
             inboxModelID = try database.setting("inboxModelID")
             openUIInstructions = try database.setting("openUIInstructions") ?? Self.builtInOpenUIInstructions
-            isOpenUIEnabled = try database.setting("openUIEnabled") ?? false
+            isOpenUIEnabled = try database.setting("openUIEnabled") ?? true
             quantizedKVCacheModelIDs = try database.setting("quantizedKVCacheModelIDs") ?? []
         } catch {
             canSave = false

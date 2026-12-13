@@ -77,6 +77,11 @@ struct ContextMessage: Encodable, Sendable {
     var sequence: Int64?
     var images: [ChatInputImage] = []
 
+    // Only synthesized history has a user role without a transcript sequence.
+    var contextTitle: String {
+        role == "user" && sequence == nil ? "Compacted history" : role.capitalized
+    }
+
     enum CodingKeys: String, CodingKey { case role, content, tools, images }
     func encode(to encoder: Encoder) throws {
         var values = encoder.container(keyedBy: CodingKeys.self)
@@ -152,11 +157,24 @@ private struct CompactionReceipt: Decodable {
     private var lastContextUsage: ChatContextUsage?
     private(set) var activeTools: [ChatToolActivity] = []
     private(set) var integrationApproval: IntegrationApproval?
-    var inboxReceipts: [InboxRequest] {
-        inbox?.requests.filter { $0.threadID == threadID && $0.approval != nil && !$0.status.needsAttention } ?? []
-    }
     let projectPath: String?
+    private(set) var research: WebResearch?
+    private(set) var referencedPage: BrowserPage?
     private let instructions: String?
+    var chatInstructions: String? { instructions ?? appSettings?.defaultInstructions }
+    var openUIInstructions: String? { isOpenUIEnabled ? appSettings?.openUIInstructions : nil }
+
+    private func contextKey(_ model: ChatModelOption, harness: HarnessSettings) -> String? {
+        guard harness.automaticCompaction, let id = model.connectionID else { return nil }
+        return "\(id.uuidString)/\(model.modelID)/\(harness.contextTokens)/\(harness.reserveTokens)/\(harness.keepRecentTokens)"
+    }
+
+    func previewContext(prompt: String) async throws -> [ContextMessage] {
+        guard let model = selectedModel else { return [] }
+        let key = contextKey(model, harness: appSettings?.harness ?? HarnessSettings())
+        return try await repository.previewContext(thread: threadID, prompt: prompt, attachments: attachments,
+                                                   model: model, projectPath: projectPath, contextKey: key)
+    }
     let agent: AgentClient
     let repository: ProjectRepository
     let threadID: UUID
@@ -425,7 +443,8 @@ private struct CompactionReceipt: Decodable {
         let harness = appSettings?.harness ?? HarnessSettings()
         let decisionModel = appSettings?.decisionModel ?? AppSettings.automaticDecisionModel
         let turnProjectAccess = projectAccess
-        let openUIInstructions = isOpenUIEnabled ? appSettings?.openUIInstructions : nil
+        let openUIInstructions = self.openUIInstructions
+        let instructions = chatInstructions
         let originalDraft = mentionDraft
         let originalAttachments = attachments
         let browserScope = resolveMentions?(originalDraft)
@@ -462,9 +481,7 @@ private struct CompactionReceipt: Decodable {
                     try run.requireLoaded()
                 }
                 let prompt = (browserScope?.prompt ?? originalDraft.text).trimmingCharacters(in: .whitespacesAndNewlines)
-                let contextKey = harness.automaticCompaction
-                    ? "\(connectionID.uuidString)/\(model.modelID)/\(harness.contextTokens)/\(harness.reserveTokens)/\(harness.keepRecentTokens)"
-                    : nil
+                let contextKey = contextKey(model, harness: harness)
                 let prepared = try await repository.beginTurn(thread: threadID, turn: turn, prompt: prompt,
                     preferences: committedPreferences, model: model, projectPath: projectPath, contextKey: contextKey,
                     attachments: originalAttachments)
@@ -520,7 +537,7 @@ private struct CompactionReceipt: Decodable {
                     guard !stopRequested else { throw CancellationError() }
                     var desktopTools = integrationScope?.tools.map(\.rawValue) ?? []
                     desktopTools += WebResearch.Tool.allCases.map(\.rawValue)
-                    if inbox?.isAvailable == true { desktopTools.append("ask_user") }
+                    if inbox?.isAvailable != false { desktopTools.append("ask_user") }
                     if !desktopTools.isEmpty { params["desktopTools"] = desktopTools.sorted() }
                     if let integrationScope {
                         params["desktopChannels"] = integrationScope.destinations.keys.map(\.rawValue).sorted()
@@ -550,6 +567,8 @@ private struct CompactionReceipt: Decodable {
                                         result = ["error": "Calendar is disabled for this message."]
                                     }
                                 } else if let name = event.name, let tool = WebResearch.Tool(rawValue: name) {
+                                    referencedPage = nil
+                                    research = webResearch
                                     result = await webResearch.execute(tool, details: event.details)
                                 } else if let name = event.name, let tool = DesktopIntegrations.Tool(rawValue: name),
                                           let integrations, let integrationScope {
@@ -560,8 +579,10 @@ private struct CompactionReceipt: Decodable {
                                     }
                                     if let approvalID { inbox?.completeApproval(approvalID, result: result) }
                                 } else {
-                                    result = await browserScope?.execute(event)
-                                        ?? ["error": "Mention a live browser tab to use browser tools."]
+                                    result = await browserScope?.execute(event) { page in
+                                        research = nil
+                                        referencedPage = page
+                                    } ?? ["error": "Mention a live browser tab to use browser tools."]
                                 }
                                 try Task.checkCancellation()
                                 try agent.replyToHostTool(requestID: turn.uuidString, callID: callID, result: result)
@@ -600,6 +621,8 @@ private struct CompactionReceipt: Decodable {
                     agent.cancel(turn.uuidString)
                 }
             }
+            research = nil
+            referencedPage = nil
             run?.endTurn(turn)
             responseModel = nil
             isStartingTurn = false

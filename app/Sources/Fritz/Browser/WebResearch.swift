@@ -47,7 +47,7 @@ final class WebResearch: NSObject, WKNavigationDelegate {
         self.engine = engine
     }
 
-    private lazy var browser: WKWebView = {
+    private(set) lazy var browser: WKWebView = {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
         let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 1000, height: 800), configuration: config)

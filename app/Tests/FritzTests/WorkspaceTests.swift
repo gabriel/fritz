@@ -13,6 +13,28 @@ import FritzUpdates
         return url
     }
 
+    func testSingleConversationRestoresDraftWithoutInheritingFolderAccess() async throws {
+        let root = try directory()
+        let repository = ProjectRepository(directory: root)
+        let legacy = try await repository.createProject(name: "Old", directory: root, defaultDirectory: root)
+        let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
+        await workspace.restoreConversation()
+        let chat = try XCTUnwrap(workspace.selectedChat)
+        XCTAssertNil(chat.projectPath)
+        XCTAssertNotEqual(chat.threadID, legacy.thread.id)
+        chat.draft = "A private draft"
+        await workspace.shutdown()
+
+        let reopened = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
+        await reopened.restoreConversation()
+        XCTAssertEqual(reopened.selectedChat?.threadID, chat.threadID)
+        XCTAssertEqual(reopened.selectedChat?.draft, "A private draft")
+        let selection = try await repository.selection()
+        XCTAssertEqual(selection?.thread.id, legacy.thread.id)
+        try reopened.appSettings.setDefaultInstructions("Use metric units")
+        XCTAssertEqual(reopened.selectedChat?.chatInstructions, "Use metric units")
+    }
+
     func testInboxStartsFolderlessDraftOnceAndRestoresUnfinishedRequests() async throws {
         let root = try directory()
         let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
@@ -1523,10 +1545,14 @@ import FritzUpdates
         try await repository.checkpoint(turn: second, text: "Second response", terminal: terminal)
 
         let restored = ProjectRepository(directory: root)
+        let preview = try await restored.previewContext(thread: thread, prompt: "Third question", attachments: [],
+                                                        model: model, projectPath: project.project.directory, contextKey: "settings-a")
         let third = UUID()
         let compacted = try await restored.beginTurn(thread: thread, turn: third, prompt: "Third question",
                                                       preferences: .init(), model: model,
                                                       projectPath: project.project.directory, contextKey: "settings-a")
+        XCTAssertEqual(preview.map(\.content), compacted.context.map(\.content))
+        XCTAssertEqual(preview.map(\.contextTitle), ["Compacted history", "User", "Assistant", "User"])
         XCTAssertTrue(compacted.hasPreviousSummary)
         XCTAssertEqual(compacted.context.map(\.content), ["Saved context", "Second question", "Second response", "Third question"])
         try await restored.checkpoint(turn: third, text: "Third response", terminal: terminal)
@@ -1537,7 +1563,7 @@ import FritzUpdates
         XCTAssertEqual(changed.context.first?.content, history)
     }
 
-    func testOpenUIPromptIsOptInAndAppliesToExistingChats() async throws {
+    func testOpenUIPromptDefaultsOnAndAppliesToExistingChats() async throws {
         let root = try directory()
         let script = #"""
         import json, sys
@@ -1569,8 +1595,6 @@ import FritzUpdates
             XCTAssertEqual(chat.messages.last?.content, text)
         }
 
-        await sendAndExpect("No OpenUI prompt")
-        workspace.appSettings.isOpenUIEnabled = true
         await sendAndExpect(AppSettings.builtInOpenUIInstructions)
 
         let customPrompt = "Use OpenUI for short comparison tables."

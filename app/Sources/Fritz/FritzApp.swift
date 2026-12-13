@@ -17,7 +17,6 @@ import UserNotifications
     let settings: AppSettings
     let calendar: CalendarAccess
     let browserTabs: BrowserTabs
-    @ObservationIgnored lazy var inboxConditions = InboxConditionRunner(state: self)
     let linear: LinearStore
     let github: GitHubIntegration
     let integrations: DesktopIntegrations
@@ -26,9 +25,6 @@ import UserNotifications
     }
     var localDecisionCatalogRequest: UUID?
     var remoteDecisionCatalogRequest: UUID?
-    var isBrowserPresented = false
-    var isCreatingProject = false
-
     init() {
         let agent = AgentClient()
         self.agent = agent
@@ -81,37 +77,6 @@ import UserNotifications
         }
     }
 
-    var inboxDefaultModel: ChatModelOption? {
-        if let id = settings.inboxModelID { return inboxModels.first { $0.id == id } }
-        guard let connection = providers.connections.first(where: { $0.id == providers.registry.defaultConnectionId }) else {
-            return nil
-        }
-        return inboxModels.first { $0.connectionID == connection.id && $0.modelID == connection.modelID }
-    }
-
-    func newThread() {
-        guard workspace.canSave, !workspace.isEditing else { return }
-        if let project = workspace.selectedProject ?? workspace.projects.first(where: { workspace.isAvailable($0) }) {
-            Task {
-                await workspace.createThread(in: project.id) {
-                    guard let model = runningChatModel else { return nil }
-                    if model.connectionID != nil { return model }
-                    let prepared = try await providers.prepareLocalModel(model)
-                    return runningChatModel?.modelID == model.modelID ? prepared : nil
-                }
-            }
-        } else { isCreatingProject = true }
-    }
-
-    private var runningChatModel: ChatModelOption? {
-        let residentID = localChat.current.flatMap { $0.isLoaded ? $0.status.id : nil }
-        return providers.availableModels.first { model in
-            guard model.provider == .fritz else { return false }
-            if let residentID { return model.modelID == residentID }
-            return localModels.sessions[model.modelID]?.status == .running
-        }
-    }
-
     func selectSettings(_ tab: FritzSettingsTab) {
         settings.selectedTab = tab.rawValue
     }
@@ -123,20 +88,11 @@ import UserNotifications
         [.banner, .sound]
     }
 
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
-        await MainActor.run { FritzState.shared.workspace.showInbox() }
-    }
-
     func applicationDidFinishLaunching(_ notification: Notification) {
         UNUserNotificationCenter.current().delegate = self
         let state = FritzState.shared
         let agent = state.agent
         agent.start()
-        Task {
-            await state.linear.restore()
-            state.linear.startListening()
-        }
         state.integrations.start(agent: agent)
         // Use the original silhouette where AppKit lets the running app set its own icon.
         if #available(macOS 26.0, *),
@@ -197,7 +153,6 @@ import UserNotifications
         case .shuttingDown: return .terminateCancel
         case .idle: termination = .shuttingDown
         }
-        FritzState.shared.inboxConditions.shutdown()
         FritzState.shared.github.stop()
         FritzState.shared.linear.stopListening()
         FritzState.shared.integrations.stop()
@@ -313,17 +268,14 @@ struct FritzApp: App {
                     // The first SwiftUI task can run before the app delegate's launch callback.
                     state.agent.start()
                     state.localModels.startService()
-                    state.github.start()
                     await state.providers.refresh()
-                    state.inboxConditions.start()
                     await state.localModels.refresh()
                 }
         }
         .defaultAppStorage(preferences)
-        .defaultSize(width: 1080, height: 760)
+        .defaultSize(width: 820, height: 760)
         .fritzWindowStyle()
         .commands {
-            SidebarCommands()
             CommandGroup(replacing: .appInfo) {
                 let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Fritz"
                 Button("About \(appName)") {
@@ -334,12 +286,6 @@ struct FritzApp: App {
                 CheckForUpdatesCommand(updater: updater)
             }
             CommandGroup(replacing: .newItem) {
-                Button("New Project…") { state.isCreatingProject = true; openWindow(id: "main") }
-                    .keyboardShortcut("n", modifiers: [.command, .shift])
-                Button("New Chat", action: newChat)
-                    .keyboardShortcut("n")
-                    .disabled(!canStartChat)
-                Divider()
                 Button("New Local Model") { openWindow(id: "local-models") }
                 Button("New Remote Model") { openWindow(id: "remote-models") }
             }
@@ -362,6 +308,29 @@ struct FritzApp: App {
             BrowserCommands(showBrowser: showBrowser)
         }
 
+        Window("Browser", id: "browser") {
+            BrowserPanel(tabs: state.browserTabs)
+                .onChange(of: state.browserTabs.selectedTab?.id, initial: true) {
+                    state.browserTabs.selectedTab?.activate()
+                }
+                .onChange(of: state.browserTabs.session) { state.browserTabs.saveSession() }
+                .clipShape(.rect(cornerRadius: FritzWindowStyle.cornerRadius))
+                .padding(8)
+                .frame(minWidth: 520, minHeight: 360)
+                .fritzWindowBackground()
+        }
+        .defaultSize(width: 960, height: 720)
+        .defaultLaunchBehavior(.suppressed)
+        .fritzWindowStyle()
+
+        Window("Web Research", id: "research") {
+            ResearchWindow(workspace: state.workspace)
+                .fritzWindowBackground()
+        }
+        .defaultSize(width: 1000, height: 800)
+        .defaultLaunchBehavior(.suppressed)
+        .fritzWindowStyle()
+
         Window("Local Models", id: "local-models") {
             @Bindable var settings = state.settings
             let chat = state.workspace.selectedChat
@@ -370,9 +339,7 @@ struct FritzApp: App {
                               automaticContextFits: state.localChat.automaticContextFits,
                               quantizedKVCacheModelIDs: $settings.quantizedKVCacheModelIDs,
                               modelSettingsError: settings.error) { [weak chat] model in
-                guard let chat, chat.isReady, !chat.isResponding, state.workspace.selectedChat === chat,
-                      state.workspace.selectedThread?.isArchived == false,
-                      let project = state.workspace.selectedProject, state.workspace.isAvailable(project) else { return }
+                guard let chat, chat.isReady, !chat.isResponding, state.workspace.selectedChat === chat else { return }
                 chat.select(model)
                 state.providers.record(model)
             }
@@ -405,8 +372,6 @@ struct FritzApp: App {
 
         MenuBarExtra(isInserted: $settings.showsMenuBarExtra) {
             Button("Show Fritz") { showWindow("main") }
-            Button("New Chat", action: newChat)
-                .disabled(!canStartChat)
             Button("Show Browser", action: showBrowser)
 
             Divider()
@@ -430,20 +395,8 @@ struct FritzApp: App {
         .menuBarExtraStyle(.menu)
     }
 
-    private var canStartChat: Bool {
-        let workspace = state.workspace
-        return workspace.canSave && !workspace.isEditing &&
-            (workspace.projects.isEmpty || workspace.canCreateThread)
-    }
-
-    private func newChat() {
-        state.newThread()
-        showWindow("main")
-    }
-
     private func showBrowser() {
-        state.isBrowserPresented = true
-        showWindow("main")
+        showWindow("browser")
     }
 
     private func showWindow(_ id: String) {
@@ -456,9 +409,8 @@ private struct FritzWorkspaceView: View {
     @Bindable var state: FritzState
     @Environment(\.openWindow) private var openWindow
     private var browserTabs: BrowserTabs { state.browserTabs }
-    @State private var browserOpeningID = 0
-    @State private var workspaceWidth: CGFloat = 900
-    @State private var chatHeaderFrame: CGRect = .zero
+    @State private var showsContext = false
+    @State private var memories: MemoryRequest?
     @State private var selectedModelStatus: LocalModelStatus?
 
     var body: some View {
@@ -473,28 +425,31 @@ private struct FritzWorkspaceView: View {
             }
         }
         .fritzWindowBackground()
-        .frame(minWidth: 900, minHeight: 620)
+        .frame(minWidth: 540, minHeight: 440)
         .toastHost(state.workspace.errorToasts)
-        .task { await state.workspace.restore() }
-        .onReceive(Timer.publish(every: 2, on: .main, in: .common).autoconnect()) { _ in
-            state.workspace.inbox.wakeDueRequests()
-            state.linear.wakeDueSnoozes()
-            Task { await state.workspace.refreshAvailability() }
-        }
+        .task { await state.workspace.restoreConversation() }
+        .task { await state.calendar.refresh() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            Task { await state.workspace.refreshAvailability() }
-        }
-        .onChange(of: state.github.account?.id) { _, accountID in
-            if accountID == nil, state.workspace.destination == .github { state.workspace.showInbox() }
-        }
-        .onChange(of: browserTabs.session) { browserTabs.saveSession() }
-        .onChange(of: state.isBrowserPresented ? browserTabs.selectedTab?.id : nil, initial: true) {
-            if state.isBrowserPresented { browserTabs.selectedTab?.activate() }
+            Task { await state.calendar.refresh() }
         }
         .onChange(of: browserTabs.mentionItems, initial: true) { _, items in
             browserTabs.updateMentionRegistry(items)
         }
-        .sheet(isPresented: $state.isCreatingProject) { NewProjectSheet(workspace: state.workspace) }
+        .sheet(isPresented: $showsContext) {
+            if let chat = state.workspace.selectedChat { ChatContextView(chat: chat, tabs: browserTabs) }
+        }
+        .sheet(item: $memories) { request in
+            NavigationStack {
+                FritzMemorySettingsView(agent: state.agent, request: request)
+                    .navigationTitle("Memories")
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { memories = nil }
+                        }
+                    }
+            }
+            .frame(width: 560, height: 420)
+        }
         .sheet(item: $selectedModelStatus) { model in
             LocalModelStatusSheet(store: state.providers, runtime: state.localModels,
                                   modelID: model.id, name: model.name,
@@ -509,154 +464,37 @@ private struct FritzWorkspaceView: View {
     }
 
     private var workspace: some View {
-        NavigationSplitView {
-            ProjectsSidebar(workspace: state.workspace, linear: state.linear, github: state.github)
-                .frame(minWidth: 240, idealWidth: 280, maxWidth: 360)
-                .navigationSplitViewColumnWidth(min: 240, ideal: 280, max: 360)
-        } detail: {
-            let trailingInset: CGFloat = 8
-            VStack(spacing: 0) {
-                if state.workspace.destination == .linear, state.linear.connection != nil {
-                    LinearBrowserView(state: state)
-                } else if state.workspace.destination == .github, let account = state.github.account {
-                    GitHubWorkspaceView(state: state)
-                        .id(account.id)
-                } else if state.workspace.destination != .chat {
-                    InboxView(state: state) { location in
-                        openWindow(id: location == .local ? "local-models" : "remote-models")
-                    }
-                } else if let project = state.workspace.selectedProject,
-                   let thread = state.workspace.selectedThread, let chat = state.workspace.selectedChat {
-                    let chatView = ChatView(store: chat, providers: state.providers,
-                                            localModels: state.localModels,
-                                            openModels: { openWindow(id: $0 == .local ? "local-models" : "remote-models") },
-                                            headerFrame: chatHeaderFrame,
-                                            contentTrailingInset: state.isBrowserPresented ? 0 : trailingInset,
-                                            isProjectFolderAvailable: state.workspace.isAvailable(project),
-                                            isArchived: thread.isArchived,
-                                            browserTabs: browserTabs,
-                                            calendar: state.calendar, integrations: state.integrations,
-                                            openPastChat: { source in
-                                                Task { await state.workspace.openPastChat(source, from: thread.id) }
-                                            },
-                                            saveToInbox: { message in
-                                                guard state.inboxDefaultModel != nil, state.agent.isRunning else {
-                                                    state.workspace.showInbox()
-                                                    state.workspace.error = "Choose an available default chat model in New Request before saving messages to Inbox."
-                                                    return
-                                                }
-                                                let projectID = project.id == ProjectRepository.standaloneID ? nil : project.id
-                                                Task {
-                                                    await state.workspace.captureChatMessage(
-                                                        message, projectID: projectID, threadID: thread.id)
-                                                }
-                                            })
-                        .task { await state.calendar.refresh() }
-                        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-                            Task { await state.calendar.refresh() }
-                        }
-                        .id(thread.id)
-                    Group {
-                        if #available(macOS 26.0, *) {
-                            GeometryReader { geometry in
-                                // Extend real transcript content behind the toolbar;
-                                // reserve its inset for the sharp foreground title.
-                                chatView
-                                    .safeAreaInset(edge: .top, spacing: 0) {
-                                        chatHeader(projectName: project.name,
-                                                   threadTitle: thread.title)
-                                            .padding(.top, geometry.safeAreaInsets.top)
-                                            .onGeometryChange(for: CGRect.self) {
-                                                $0.frame(in: .global)
-                                            } action: { chatHeaderFrame = $0 }
-                                    }
-                                    .scrollEdgeEffectHidden(for: .top)
-                                    .clipShape(RoundedRectangle(cornerRadius: FritzWindowStyle.cornerRadius, style: .continuous))
-                                    .ignoresSafeArea(.container, edges: .top)
-                            }
-                        } else {
-                            chatView
-                                .safeAreaInset(edge: .top, spacing: 0) {
-                                    chatHeader(projectName: project.name,
-                                               threadTitle: thread.title)
-                                }
-                                .clipShape(RoundedRectangle(cornerRadius: FritzWindowStyle.cornerRadius, style: .continuous))
-                        }
-                    }
-                    .background(FritzWindowStyle.workspaceBackground)
-                } else {
-                    FritzWindowStyle.workspaceBackground
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding(.leading, 4)
-            .padding(.trailing, state.isBrowserPresented ? trailingInset : 0)
-            .padding(.bottom, 8)
-            .background { FritzWorkspaceBackground().ignoresSafeArea() }
-        }
-        .navigationSplitViewStyle(.prominentDetail)
-        .onChange(of: state.isBrowserPresented, initial: true) { _, isPresented in
-            if isPresented {
-                browserOpeningID += 1
+        Group {
+            if let chat = state.workspace.selectedChat {
+                ChatView(store: chat, providers: state.providers, localModels: state.localModels,
+                         openModels: { openWindow(id: $0 == .local ? "local-models" : "remote-models") },
+                         browserTabs: browserTabs, calendar: state.calendar, integrations: state.integrations,
+                         showMemories: { memories = $0 })
+            } else if state.workspace.isLoading {
+                ProgressView("Opening Chat")
+            } else {
+                ContentUnavailableView("Chat Unavailable", systemImage: "exclamationmark.triangle",
+                                       description: Text(state.workspace.error ?? "Could not open the conversation."))
             }
         }
-        .inspector(isPresented: $state.isBrowserPresented) {
-            WorkspaceRightPanel(tabs: browserTabs)
-                .background(BrowserInspectorSizing(openingID: browserOpeningID))
-                .inspectorColumnWidth(min: 320, ideal: 320, max: max(320, workspaceWidth))
-        }
-        .transaction(value: state.isBrowserPresented) { transaction in
-            transaction.disablesAnimations = true
-        }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: {
-            workspaceWidth = $0
-        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipShape(.rect(cornerRadius: FritzWindowStyle.cornerRadius))
+        .padding([.horizontal, .bottom], 8)
         .toolbar {
-            ToolbarItemGroup(placement: .navigation) {
-                WindowNewItemMenu(canCreateThread: state.workspace.canCreateThread,
-                                  createProject: { state.isCreatingProject = true },
-                                  createThread: state.newThread,
-                                  createRemoteModel: { openWindow(id: "remote-models") },
-                                  createLocalModel: { openWindow(id: "local-models") })
-                newThreadToolbarButton
-            }
-            ToolbarItemGroup(placement: .principal) {
+            ToolbarItemGroup {
+                Button("Memories", systemImage: "brain") { memories = .list }
+                    .help("Memories")
+                Button("Chat Context", systemImage: "text.document") { showsContext = true }
+                    .help("Chat Context")
+                    .disabled(state.workspace.selectedChat == nil)
+                Button("Browser", systemImage: "safari") { openWindow(id: "browser") }
+                    .help("Browser")
                 Button("Local Models", systemImage: "cpu") { openWindow(id: "local-models") }
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(FritzButtonStyle(.toolbar))
                     .help("Local Models")
                 Button("Remote Models", systemImage: "cloud") { openWindow(id: "remote-models") }
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(FritzButtonStyle(.toolbar))
                     .help("Remote Models")
             }
-            ToolbarItem(placement: .primaryAction) {
-                Button("Toggle Browser", systemImage: "safari") {
-                    state.isBrowserPresented.toggle()
-                }
-                .labelStyle(.iconOnly)
-                .help(state.isBrowserPresented ? "Hide Browser" : "Show Browser")
-                .accessibilityValue(state.isBrowserPresented ? "Shown" : "Hidden")
-            }
         }
-    }
-
-    private func chatHeader(projectName: String, threadTitle: String) -> some View {
-        HStack(spacing: 8) {
-            Text(projectName).foregroundStyle(.secondary)
-            Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary)
-            Text(threadTitle).lineLimit(1).truncationMode(.tail)
-            Spacer()
-        }
-        .font(.callout)
-        .padding(.horizontal, 20).padding(.vertical, 14)
-    }
-
-    private var newThreadToolbarButton: some View {
-        Button("New Chat", systemImage: "square.and.pencil", action: state.newThread)
-            .labelStyle(.iconOnly).help("New Chat (⌘N)")
-            .disabled(!state.workspace.canCreateThread)
     }
 
     private var localModelInstances: [LocalModelStatus] {

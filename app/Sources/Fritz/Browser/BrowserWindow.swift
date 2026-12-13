@@ -161,6 +161,10 @@ final class BrowserTabs: @preconcurrency BonsplitDelegate {
         return entry.title.isEmpty ? entry.url?.host ?? "New Tab" : entry.title
     }
 
+    func tab(for page: BrowserPage) -> BrowserTab? {
+        pages.values.first { $0.page === page }
+    }
+
     func newTab() {
         guard !isShuttingDown, let id = controller.createTab(title: "New Tab", icon: "globe") else { return }
         let tab = BrowserTab(id: id, restoring: .init())
@@ -517,7 +521,7 @@ struct BrowserToolScope {
         tabs.map { ["id": $0.id, "title": $0.title, "url": $0.url.absoluteString, "nativeObservation": true, "observationOnly": observationOnly] }
     }
 
-    func execute(_ event: AgentEvent) async -> [String: Any] {
+    func execute(_ event: AgentEvent, onUse: (BrowserPage) -> Void = { _ in }) async -> [String: Any] {
         guard let action = event.name.flatMap(BrowserPageAction.init(rawValue:)),
               (!observationOnly || action == .read),
               let details = event.details,
@@ -532,6 +536,7 @@ struct BrowserToolScope {
               action != .fill || (value?.utf16.count ?? Int.max) <= 4_000 else {
             return ["error": "Use an element ID from the latest inspection and a text value of up to 4,000 characters."]
         }
+        onUse(browser)
         let result = await browser.runTool(action, origin: tab.url, session: session, element: element, value: value ?? "")
         guard page(id) === browser else { return ["error": "The referenced tab was closed."] }
         return result

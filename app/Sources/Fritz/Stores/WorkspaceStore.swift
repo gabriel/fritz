@@ -62,6 +62,24 @@ import ToastUI
         inbox.restore()
     }
 
+    // A stable, folderless conversation keeps legacy threads and their permissions separate.
+    func restoreConversation() async {
+        guard isLoading, !isEditing else { return }
+        isEditing = true
+        defer { isEditing = false; isLoading = false }
+        do {
+            let selection = try await repository.conversation()
+            let chat = ChatStore(agent: agent, repository: repository, threadID: selection.thread.id,
+                                 modelCatalog: modelCatalog, appSettings: appSettings, localChat: localChat)
+            await chat.restore()
+            chats[chat.threadID] = (selection.project.id, chat)
+            selectedProject = selection.project
+            selectedThread = selection.thread
+            selectedChat = chat
+            canSave = true
+        } catch { self.error = "Could not open chat: \(error.localizedDescription)" }
+    }
+
     func restore() async {
         guard isLoading, !isEditing else { return }
         isEditing = true

@@ -11,7 +11,6 @@ struct ChatMessageRow: View {
     let repository: ProjectRepository
     let openBody: () -> Void
     let copyResponse: @MainActor () async -> Bool
-    let saveToInbox: (() -> Void)?
     let addFollowUp: (String) -> Void
 
     var body: some View {
@@ -29,7 +28,7 @@ struct ChatMessageRow: View {
                     .padding(.trailing, 14)
                     .frame(maxWidth: .infinity, alignment: .trailing)
                 }
-                if !message.content.isEmpty { ChatUserMessage(content: message.content, saveToInbox: saveToInbox) }
+                if !message.content.isEmpty { ChatUserMessage(content: message.content) }
             } else {
                 if isActive {
                     if let activity { ChatTurnStatus(activity: activity) }
@@ -45,7 +44,7 @@ struct ChatMessageRow: View {
                                          isOpenUIEnabled: isOpenUIEnabled,
                                          allowsActions: !isActive && message.isComplete,
                                          copy: copyResponse,
-                                         saveToInbox: saveToInbox, addFollowUp: addFollowUp)
+                                         addFollowUp: addFollowUp)
                 }
                 if !isActive && !message.isComplete && !wasStopped {
                     if let failure = message.failureMessage {
