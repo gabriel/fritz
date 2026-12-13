@@ -25,6 +25,7 @@ struct InboxRequest: Identifiable, Codable {
     var condition: InboxCondition?
     var github: GitHubInboxAlert?
     var workflow: ItemWorkflow?
+    var linearReceipt: LinearStore.WriteReceipt?
 
     var isSnoozed: Bool { status.needsAttention && snoozedUntil != nil }
     var needsAttention: Bool { status.needsAttention && !isSnoozed }
@@ -170,10 +171,23 @@ struct InboxRequest: Identifiable, Codable {
                    threadID: threadID, entryID: entryID, approval: approval, status: .pending))
     }
 
+    func completeApproval(_ id: UUID, result: [String: Any]) {
+        guard let request = requests.first(where: { $0.id == id }), request.status == .acting else { return }
+        let failure = result["error"] as? String
+        var receipt: LinearStore.WriteReceipt?
+        if failure == nil, request.approval?.linearTarget != nil, let resource = result["id"] as? String {
+            receipt = .init(id: resource, identifier: result["identifier"] as? String,
+                            url: (result["url"] as? String).flatMap(URL.init(string:)))
+        }
+        update(id, status: failure == nil ? .finished : .failed, outcome: failure, linearReceipt: receipt)
+    }
+
     @discardableResult
-    func update(_ id: UUID, status: InboxRequest.Status, outcome: String? = nil, threadID: UUID? = nil) -> Bool {
+    func update(_ id: UUID, status: InboxRequest.Status, outcome: String? = nil, threadID: UUID? = nil,
+                linearReceipt: LinearStore.WriteReceipt? = nil) -> Bool {
         guard var request = requests.first(where: { $0.id == id }) else { return false }
         if status == .monitoring { request.condition?.nextCheck = .now }
+        if let linearReceipt { request.linearReceipt = linearReceipt }
         request.status = status
         request.outcome = outcome
         if !status.needsAttention { request.snoozedUntil = nil }

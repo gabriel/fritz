@@ -195,19 +195,29 @@ import FritzUpdates
 
         let declined = await integrations.execute(.postLinearComment, details: arguments, scope: scope) { approval in
             XCTAssertEqual(approval.destination, "Test · TEST-12 · Target")
+            XCTAssertEqual(approval.linearTarget?.id, "issue-id")
+            XCTAssertEqual(approval.linearIdentity?.viewer, "viewer")
             XCTAssertEqual(approval.content, "Synthetic test comment")
             return false
         }
         XCTAssertEqual(declined["error"] as? String, "The Linear change was not approved. Do not retry.")
         XCTAssertFalse(FileManager.default.fileExists(atPath: log.path))
 
+        let inbox = InboxStore(database: database)
+        inbox.restore()
         let created = await integrations.execute(.createLinearIssue,
             details: #"{"teamKey":"TEST","title":"Target","description":"Export maps"}"#, scope: scope) { approval in
                 XCTAssertEqual(approval.destination, "Test · TEST · Demo")
                 XCTAssertEqual(approval.content, "Target\n\nExport maps")
-                return true
+                return inbox.propose(approval, projectID: nil, threadID: UUID(), entryID: UUID())
+                    && inbox.update(approval.id, status: .acting)
             }
         XCTAssertEqual(created["identifier"] as? String, "TEST-12")
+        let proposal = try XCTUnwrap(inbox.requests.first)
+        inbox.completeApproval(proposal.id, result: created)
+        inbox.restore()
+        XCTAssertEqual(inbox.requests.first?.linearReceipt?.identifier, "TEST-12")
+        XCTAssertEqual(inbox.requests.first?.approval?.linearTarget?.id, "team-id")
         let updated = await integrations.execute(.updateLinearIssue,
             details: #"{"issue":"TEST-12","description":"Preserve duplicate maps"}"#, scope: scope) { approval in
                 XCTAssertEqual(approval.destination, "Test · TEST-12 · Target")
@@ -239,12 +249,13 @@ import FritzUpdates
         let script = #"""
         import json, pathlib, sys, uuid
         issue = {"id": str(uuid.uuid4()), "identifier": "REL-8", "name": "Packing list",
-                 "description": "Preserve duplicates. See PR #4."}
+                 "url": "https://linear.app/example/issue/REL-8", "description": "Preserve duplicates. See PR #4."}
         def mention(item):
             return {"id": str(uuid.uuid4()), "type": "issueCommentMention", "issue": item,
-                    "comment": {"id": "reply", "body": "Two maps?", "createdAt": "2026-12-10T10:00:00Z"},
+                    "comment": {"id": "reply", "body": "Two maps? " * 300 + "Final line", "createdAt": "2026-12-10T10:00:00Z"},
                     "createdAt": "2026-12-10T10:00:00Z", "updatedAt": "2026-12-10T10:00:00Z"}
-        rows = [mention(issue), mention(dict(issue, id=str(uuid.uuid4()), identifier="REL-80"))]
+        rows = [mention(issue), mention(dict(issue, id=str(uuid.uuid4()), identifier="REL-80", url=issue["url"]+"0"))]
+        rows[0]["comment"]["body"] += " https://github.com/demo/trails/pull/40/checks demo/trails#40"
         for line in sys.stdin:
             request = json.loads(line)
             mode = pathlib.Path(sys.argv[1]).read_text()
@@ -272,9 +283,8 @@ import FritzUpdates
         linear.triage(mention, until: .now.addingTimeInterval(3600))
         XCTAssertEqual(linear.unreadCount, 1)
 
-        struct Detail: Codable { let description: String? }
         let key = ["id": "REL-8"]
-        let online: LinearItemResponse<Detail> = try await linear.read("issue", variables: key)
+        let online: LinearItemResponse<LinearRecord> = try await linear.read("issue", variables: key)
         let integrations = DesktopIntegrations(database: database, agent: agent, linear: linear)
         let scope = await integrations.scope()
         let declined = await integrations.execute(.postLinearComment, details: #"{"issue":"REL-8","body":"Ship it"}"#,
@@ -285,15 +295,49 @@ import FritzUpdates
         let reopened = LinearStore(agent: agent, database: database)
         await reopened.restore()
         XCTAssertTrue(reopened.isSnoozed(mention))
+        let pull = try JSONDecoder().decode(GitHubPullRequest.self, from: Data(#"""
+            {"id":"pr-4","title":"[REL-8] Fix export","number":4,"updatedAt":"2026-12-10T10:00:00Z",
+             "headRefOid":"revision","repository":{"nameWithOwner":"demo/trails"},
+             "assignees":{"nodes":[]},"reviewRequests":{"nodes":[]},"statusCheckRollup":{"state":"FAILURE"}}
+            """#.utf8))
+        let alert = GitHubInboxAlert(accountID: 12, repositoryID: 4, pullID: pull.id, repository: pull.fullName,
+                                    number: 4, reason: .failingChecks, head: pull.headRefOid, pull: pull)
+        let inbox = InboxStore(database: database)
+        inbox.restore()
+        inbox.reconcileGitHub(accountID: 12, inScope: [4], refreshed: [4], alerts: [(alert, pull.title)])
+        inbox.restore()
+        let saved = try XCTUnwrap(inbox.requests.first)
+        let context = InboxItemContext(item: .request(saved), accountID: 12, pulls: [], linear: reopened)
+        XCTAssertEqual(context.github.first?.pull?.statusCheckRollup?.state, "FAILURE")
+        XCTAssertEqual(context.linearNotifications.map(\.row.id), [mention.id])
+        XCTAssertNotNil(context.linearNotifications.first?.snoozedUntil)
+        XCTAssertEqual(context.linearRecords.first?.description, "Preserve duplicates. See PR #4.")
+        XCTAssertTrue(context.messageContext.contains("https://linear.app/example/issue/REL-8"))
+        let json = try context.debugJSON()
+        XCTAssertTrue(json.contains("Final line"))
+        XCTAssertFalse(json.contains("REL-80"))
+        let reverse = InboxItemContext(item: .linear(mention), accountID: 12, pulls: [pull], linear: reopened)
+        XCTAssertEqual(reverse.github.map(\.url), [GitHubClient.webURL("demo/trails/pull/40"), pull.url])
+        XCTAssertTrue(reverse.messageContext.contains("https://github.com/demo/trails/pull/4"))
+        XCTAssertFalse(reverse.messageContext.contains("Final line"))
+        let linked = GitHubInboxAlert(accountID: 12, repositoryID: 4, pullID: "pr-40", repository: pull.fullName,
+                                     number: 40, reason: .review, head: nil)
+        let review = InboxRequest(id: UUID(), title: "Check export", projectID: nil, entryID: nil, approval: nil,
+                                  status: .captured, github: linked)
+        let fromComment = InboxItemContext(item: .request(review), accountID: 12, pulls: [], linear: reopened)
+        XCTAssertEqual(fromComment.linearIssueKeys, ["REL-8"])
+        XCTAssertEqual(fromComment.linearNotifications.map(\.row.id), [mention.id])
+        let switched = InboxItemContext(item: .request(saved), accountID: 17, pulls: [], linear: reopened)
+        XCTAssertTrue(switched.linearNotifications.isEmpty)
         reopened.triage(mention)
         XCTAssertEqual(reopened.unreadCount, 2)
-        let offline: LinearItemResponse<Detail> = try await reopened.read("issue", variables: key)
+        let offline: LinearItemResponse<LinearRecord> = try await reopened.read("issue", variables: key)
         XCTAssertEqual(offline.item.description, online.item.description)
         XCTAssertNotNil(reopened.offlineAsOf)
 
         try "unavailable".write(to: mode, atomically: true, encoding: .utf8)
         do {
-            let _: LinearItemResponse<Detail> = try await reopened.read("issue", variables: key)
+            let _: LinearItemResponse<LinearRecord> = try await reopened.read("issue", variables: key)
             XCTFail("An inaccessible issue must not be shown from cache")
         } catch let error as AgentFailure {
             XCTAssertTrue(error.message.contains("no longer accessible"))
@@ -301,6 +345,9 @@ import FritzUpdates
         XCTAssertNil(reopened.offlineAsOf)
         await reopened.restore()
         XCTAssertEqual(reopened.rows.compactMap { $0.issue?.identifier }, ["REL-80"])
+        let revoked = InboxItemContext(item: .request(saved), accountID: 12, pulls: [], linear: reopened)
+        XCTAssertTrue(revoked.linearRecords.isEmpty)
+        XCTAssertTrue(revoked.linearNotifications.isEmpty)
         XCTAssertEqual(reopened.unreadCount, 1)
     }
 

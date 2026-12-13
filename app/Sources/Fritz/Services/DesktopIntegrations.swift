@@ -8,6 +8,8 @@ struct IntegrationApproval: Identifiable, Codable {
     let destination: String
     let content: String
     let action: String
+    var linearTarget: LinearRecord?
+    var linearIdentity: LinearIdentity?
 
     var isQuestion: Bool { action == "Answer" }
 
@@ -285,7 +287,8 @@ struct IntegrationApproval: Identifiable, Codable {
             throw AgentFailure(message: "Linear write access changed. Start a new turn.")
         }
         let destination = [scope.identity.name, target.key, target.title].compactMap { $0 }.joined(separator: " · ")
-        guard await approve(.init(title: "\(action) in Linear?", destination: destination, content: preview, action: action)) else {
+        guard await approve(.init(title: "\(action) in Linear?", destination: destination, content: preview, action: action,
+                                  linearTarget: target, linearIdentity: scope.identity)) else {
             return ["error": "The Linear change was not approved. Do not retry."]
         }
         try Task.checkCancellation()

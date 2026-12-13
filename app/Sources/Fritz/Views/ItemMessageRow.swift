@@ -20,15 +20,11 @@ enum MessageItem {
         }
     }
 
-    var context: String {
+    @MainActor func context(in state: FritzState) -> String {
         switch self {
         case .pull(let pull): pull.messageContext
         case .record(let record, let category): "Linear \(category.rawValue) · \(record.messageContext)"
-        case .inbox(.linear(let row)): "Linear · \(row.messageContext)"
-        case .inbox(.request(let request)):
-            [request.title, request.github?.url.absoluteString, request.github?.reason.label,
-             request.github?.head, request.approval?.destination, request.condition?.tab.url.absoluteString,
-             request.workflow?.label, request.outcome].compactMap { $0 }.joined(separator: "\n")
+        case .inbox(let item): item.context(in: state).messageContext
         }
     }
 
@@ -61,10 +57,22 @@ struct ItemMessageRow<Content: View>: View {
     @ViewBuilder let content: () -> Content
     @State private var hovered = false
     @State private var composing = false
+    @State private var inspection: InboxItemContext?
 
     var body: some View {
         HStack(spacing: 8) {
             content().frame(maxWidth: .infinity, alignment: .leading)
+            if case .inbox(let inboxItem) = item {
+                Button("Debug Inbox Item", systemImage: "ladybug") {
+                    inspection = inboxItem.context(in: state)
+                }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
+                .help("Debug Inbox Item")
+                .opacity(hovered || selected || inspection != nil ? 1 : 0)
+                .allowsHitTesting(hovered || selected)
+                .sheet(item: $inspection) { InboxDebugSheet(context: $0) }
+            }
             Button("Message Fritz", systemImage: "message") { composing = true }
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)
@@ -77,6 +85,37 @@ struct ItemMessageRow<Content: View>: View {
         .contentShape(Rectangle())
         .onHover { hovered = $0 }
         .listRowSeparatorTint(Color(nsColor: .separatorColor).opacity(0.5))
+    }
+}
+
+private struct InboxDebugSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let context: InboxItemContext
+
+    var body: some View {
+        VStack(spacing: 12) {
+            ScrollView {
+                Text(verbatim: json)
+                    .font(.system(.body, design: .monospaced))
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12)
+            }
+            .background(Color(nsColor: .textBackgroundColor), in: .rect(cornerRadius: 8))
+            HStack {
+                Spacer()
+                Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
+            }
+        }
+        .padding()
+        .frame(width: 600, height: 460)
+        .navigationTitle("Inbox Item Data")
+    }
+
+    private var json: String {
+        do { return try context.debugJSON() }
+        catch { return "Could not display this item. \(error.localizedDescription)" }
     }
 }
 
@@ -162,7 +201,7 @@ private struct ItemMessageSheet: View {
         let pull = item.pull(in: state)
         let model = state.inboxDefaultModel
         do {
-            var context = pull?.messageContext ?? item.context
+            var context = item.context(in: state)
             if let pull, let directory = project?.directory {
                 try await GitHubRepair.verifyCheckout(for: pull, in: directory)
                 if !automate {
@@ -185,7 +224,7 @@ private struct ItemMessageSheet: View {
                 state.inboxConditions.start()
             } else {
                 let captured = item.request.flatMap { $0.status == .captured && $0.github == nil ? $0 : nil }
-                let draft = text.isEmpty && captured != nil ? context : itemPrompt(text, context: context)
+                let draft = if text.isEmpty, let captured { captured.title } else { itemPrompt(text, context: context) }
                 await workspace.openItemChat(draft, projectID: projectID, model: model, captured: captured)
                 guard workspace.destination == .chat else {
                     error = workspace.error ?? "Could not open Chat."

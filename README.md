@@ -313,6 +313,13 @@ Open **Inbox** above Projects to see Fritz requests, GitHub alerts and Linear
 notifications together, newest first. Select a row to expand its summary and local actions in place. Use **All Sources** to filter any tab by source. PR title updates
 keep the existing alert’s read and snooze choices.
 
+Hover over an Inbox row or select it and click the ladybug (**Debug Inbox Item**)
+to inspect the full local record as selectable JSON. Fritz links known GitHub PRs
+and Linear records using their IDs, PR links and issue keys such as `APP-42`.
+The sheet includes locally available comments, checks, reviews and triage state.
+Opening it makes no network request. Message Fritz includes a shorter summary
+with related links.
+
 Use the sidebar icon
 in the window toolbar to hide or show the left sidebar. Use **New Request**
 to submit a task using an available default chat model. Choose a project or leave

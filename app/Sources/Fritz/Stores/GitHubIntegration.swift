@@ -23,6 +23,7 @@ struct GitHubInboxAlert: Codable, Equatable, Sendable {
     let reason: Reason
     let head: String?
     var active = true
+    var pull: GitHubPullRequest?
     var url: URL { GitHubClient.webURL("\(repository)/pull/\(number)") }
 
     func matches(_ other: Self) -> Bool {
@@ -51,6 +52,7 @@ struct GitHubInboxAlert: Codable, Equatable, Sendable {
     private(set) var organizations: [String] = []
     private(set) var scope = Scope()
     private(set) var pulls: [GitHubPullRequest] = []
+    private(set) var repairContexts: [String: GitHubRepairContext] = [:]
     private(set) var lastSync: Date?
     private(set) var isConfiguring = false
     private(set) var isSyncing = false
@@ -102,6 +104,7 @@ struct GitHubInboxAlert: Codable, Equatable, Sendable {
             scope = Scope()
             pullsByRepository = [:]
             pulls = []
+            repairContexts = [:]
             lastSync = nil
             setupError = nil
             syncError = nil
@@ -150,7 +153,13 @@ struct GitHubInboxAlert: Codable, Equatable, Sendable {
 
     func repairContext(for pull: GitHubPullRequest) async throws -> GitHubRepairContext {
         let client = try scopedClient(for: pull)
-        return try await client.repairContext(for: pull)
+        let owner = account?.id
+        let context = try await client.repairContext(for: pull)
+        try Task.checkCancellation()
+        guard account?.id == owner else { throw GitHubAPIError("The GitHub account changed.") }
+        _ = try scopedClient(for: pull)
+        repairContexts[pull.id] = context
+        return context
     }
 
     private func scopedClient(for pull: GitHubPullRequest) throws -> GitHubClient {
@@ -174,6 +183,7 @@ struct GitHubInboxAlert: Codable, Equatable, Sendable {
             self.client = client
             if account.id != self.account?.id {
                 self.pullsByRepository = [:]
+                self.repairContexts = [:]
                 self.lastSync = nil
             }
             self.account = account
@@ -282,6 +292,9 @@ struct GitHubInboxAlert: Codable, Equatable, Sendable {
         pulls = pullsByRepository.values.flatMap { $0 }.sorted {
             ($0.updatedAt, $0.id) > ($1.updatedAt, $1.id)
         }
+        repairContexts = repairContexts.filter { id, context in
+            pulls.contains { $0.id == id && $0.headRefOid == context.headRefOid }
+        }
     }
 
     private static func alerts(for pulls: [GitHubPullRequest], account: GitHubAccount,
@@ -296,7 +309,7 @@ struct GitHubInboxAlert: Codable, Equatable, Sendable {
             return reasons.map { reason in
                 (GitHubInboxAlert(accountID: account.id, repositoryID: repositoryID, pullID: pull.id,
                                   repository: pull.fullName, number: pull.number, reason: reason,
-                                  head: reason == .failingChecks ? pull.headRefOid : nil), pull.title)
+                                  head: reason == .failingChecks ? pull.headRefOid : nil, pull: pull), pull.title)
             }
         }
     }
