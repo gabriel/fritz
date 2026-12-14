@@ -20,12 +20,17 @@ including Ollama on this Mac. For downloads managed by Fritz, open
 The [remote catalog](https://getfritz.app/catalog#remote) lists model capabilities,
 context limits and pricing. Your provider determines which models your account
 can use. The Remote Models window shows a summary for each provider with recent
-selections first. Select a provider and click **Show Models** for individual
-release dates. Use **Sort Models** to order providers by the first model release.
+selections first. Click a column header to sort providers and click again to
+reverse the order. **Latest Model Release** shows the newest catalog release
+date among the models in the summary. Providers without a known date appear
+last in either direction. Select a provider and click **Show Models** for
+individual release dates.
 
-Use **Filter Models** to choose a model type, toggle **Show Ollama**, or select
-multiple **Capabilities**. Only models with all selected capabilities match.
-Choose **Clear** to reset the filters. [Decision models](decision-models.md)
+Above the table, toggle **Show Ollama** or select **LLMs** or **Decision Models**.
+Click the selected model type again to show both types. Use **Capabilities** to
+require all selected capabilities, or **Clear** to reset the filters.
+
+[Decision models](decision-models.md)
 provide separate judgments. Choose one in **Settings → Decision** or leave
 the selection on **Automatic**.
 

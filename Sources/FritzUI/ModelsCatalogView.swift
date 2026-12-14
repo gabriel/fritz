@@ -22,7 +22,7 @@ public struct ModelsCatalogView: View {
     let modelSettingsError: String?
     let onUseModel: ((ChatModelOption) -> Void)?
     @State private var query = ""
-    @State private var modelSort: ModelReleaseSort = .defaultOrder
+    @State private var remoteSortOrder: [RemoteProviderSort] = []
     @AppStorage("localModels.sortOrder") private var localSortData: Data?
     @State private var category: AIModelCategory?
     @AppStorage("localModels.kind") private var localKind: OllamaModelListing.Kind?
@@ -188,18 +188,6 @@ public struct ModelsCatalogView: View {
             case .context: compareValues(lhs.contextTokens, rhs.contextTokens)
             }
         }
-
-        private func compareValues<Value: Comparable>(
-            _ lhs: Value?, _ rhs: Value?,
-            using compare: (Value, Value) -> ComparisonResult = { lhs, rhs in
-                if lhs < rhs { return .orderedAscending }
-                return rhs < lhs ? .orderedDescending : .orderedSame
-            }
-        ) -> ComparisonResult {
-            guard let lhs else { return rhs == nil ? .orderedSame : .orderedDescending }
-            guard let rhs else { return .orderedAscending }
-            return order == .forward ? compare(lhs, rhs) : compare(rhs, lhs)
-        }
     }
 
     private var localSortOrder: Binding<[LocalModelSort]> {
@@ -311,13 +299,45 @@ public struct ModelsCatalogView: View {
         }
     }
 
-    private struct RemoteProviderRow: Identifiable {
-        let id: String
-        let name: String
+    struct RemoteProviderRow: Identifiable {
         let preset: AIProviderPreset
         let connection: ProviderConnection?
         let models: [ChatModelOption]
-        var modelNames: String { models.map(\.displayName).joined(separator: ", ") }
+        let modelNames: String
+        let latestRelease: String?
+        let status: String
+
+        var id: String { connection?.id.uuidString ?? "provider:\(preset.id)" }
+        var name: String { connection?.name ?? preset.displayName }
+
+        init(preset: AIProviderPreset, connection: ProviderConnection?, models: [ChatModelOption],
+             discoveryErrors: [UUID: String], releaseDate: (String) -> String?) {
+            self.preset = preset
+            self.connection = connection
+            self.models = models
+            modelNames = models.map(\.displayName).joined(separator: ", ")
+            latestRelease = models.compactMap { releaseDate($0.modelID) }.max()
+            status = connection.map {
+                if discoveryErrors[$0.id] != nil { return "Needs Setup" }
+                return preset == .amazonBedrockRuntime ? "Configured" : "Ready"
+            } ?? "Setup Required"
+        }
+    }
+
+    struct RemoteProviderSort: SortComparator {
+        enum Column { case provider, models, released, status }
+
+        let column: Column
+        var order: SortOrder = .forward
+
+        func compare(_ lhs: RemoteProviderRow, _ rhs: RemoteProviderRow) -> ComparisonResult {
+            switch column {
+            case .provider: compareValues(lhs.name, rhs.name, using: { $0.localizedStandardCompare($1) })
+            case .models: compareValues(lhs.modelNames, rhs.modelNames, using: { $0.localizedStandardCompare($1) })
+            case .released: compareValues(lhs.latestRelease, rhs.latestRelease)
+            case .status: compareValues(lhs.status, rhs.status, using: { $0.localizedStandardCompare($1) })
+            }
+        }
     }
 
     private var remoteProviders: [RemoteProviderRow] {
@@ -333,12 +353,11 @@ public struct ModelsCatalogView: View {
                 return left == right ? lhs.offset < rhs.offset : left < right
             }.map(\.element)
             var seen = Set<String>()
-            return RemoteProviderRow(id: connection?.id.uuidString ?? "provider:\(preset.id)",
-                                     name: connection?.name ?? preset.displayName, preset: preset,
-                                     connection: connection,
-                                     models: modelSort.sorted(ordered.filter { seen.insert($0.modelID).inserted }) {
-                                         store.modelCatalog.releaseDate(provider: preset, modelID: $0.modelID)
-                                     })
+            let models = ordered.filter { seen.insert($0.modelID).inserted }
+            return RemoteProviderRow(preset: preset, connection: connection, models: models,
+                                     discoveryErrors: store.discoveryErrors) { id in
+                store.modelCatalog.releaseDate(provider: preset, modelID: id)
+            }
         }
         var rows = connections.map { row(AIProviderPreset.matching(provider: $0.provider, baseURL: $0.baseURL), connection: $0) }
         for preset in AIProviderPreset.allCases where AIProviderCategory.remote.contains(preset) {
@@ -351,21 +370,15 @@ public struct ModelsCatalogView: View {
                 || row.preset.displayName.localizedStandardContains(query)
                 || row.models.contains { $0.displayName.localizedStandardContains(query) || $0.modelID.localizedStandardContains(query) })
         }
-        return modelSort.sorted(matching, date: firstReleaseDate)
+        return remoteSortOrder.isEmpty ? matching : matching.sorted(using: remoteSortOrder)
     }
 
-    private func firstReleaseDate(_ row: RemoteProviderRow) -> String? {
-        row.models.first.flatMap { store.modelCatalog.releaseDate(provider: row.preset, modelID: $0.modelID) }
-    }
-
-    private var selectedProvider: RemoteProviderRow? { remoteProviders.first { $0.id == selection } }
-
-    private var remoteProviderTable: some View {
-        Table(remoteProviders, selection: $selection) {
-            TableColumn("Provider") { row in
+    private func remoteProviderTable(_ rows: [RemoteProviderRow]) -> some View {
+        Table(rows, selection: $selection, sortOrder: $remoteSortOrder) {
+            TableColumn("Provider", sortUsing: RemoteProviderSort(column: .provider)) { row in
                 Text(row.name).lineLimit(1).truncationMode(.tail)
-            }.width(240)
-            TableColumn("Models") { row in
+            }.width(min: 160, ideal: 200, max: 240)
+            TableColumn("Models", sortUsing: RemoteProviderSort(column: .models)) { row in
                 Text(row.modelNames).lineLimit(1).truncationMode(.tail)
                     .help(row.models.map { model in
                         let context = model.context?.summary ?? "Context limit unknown"
@@ -373,19 +386,18 @@ public struct ModelsCatalogView: View {
                         let tags = remoteTags(model).filter { $0 != "Tools" }.map { " · " + $0 }.joined()
                         return "\(model.displayName) · \(context)" + tags + (date.map { " · Released \($0)" } ?? "")
                     }.joined(separator: "\n"))
-            }.width(min: 240, max: .infinity)
-            TableColumn("Status") { row in
-                Text(row.connection.map {
-                    if store.discoveryErrors[$0.id] != nil { return "Needs Setup" }
-                    return row.preset == .amazonBedrockRuntime ? "Configured" : "Ready"
-                } ?? "Setup Required")
-                    .foregroundStyle(.secondary)
-            }.width(140)
+            }.width(min: 180, max: .infinity)
+            TableColumn("Latest Model Release", sortUsing: RemoteProviderSort(column: .released, order: .reverse)) { row in
+                Text(row.latestRelease ?? "—").monospacedDigit().foregroundStyle(.secondary)
+            }.width(158)
+            TableColumn("Status", sortUsing: RemoteProviderSort(column: .status)) { row in
+                Text(row.status).foregroundStyle(.secondary)
+            }.width(130)
         }
         .scrollIndicators(.never, axes: .horizontal)
         .accessibilityLabel("Remote Providers")
         .contextMenu(forSelectionType: String.self) { ids in
-            if let row = remoteProviders.first(where: { ids.contains($0.id) }) {
+            if let row = rows.first(where: { ids.contains($0.id) }) {
                 Button("Show Models…") { providerModels = row }.disabled(row.models.isEmpty)
                 Button("Set Up Provider…") { providerSetup = row }
                 let weights = Set(row.models.compactMap { store.modelCatalog.huggingFaceWeightsURL(for: $0) })
@@ -397,7 +409,7 @@ public struct ModelsCatalogView: View {
                 }
             }
         } primaryAction: { ids in
-            providerSetup = remoteProviders.first { ids.contains($0.id) }
+            providerSetup = rows.first { ids.contains($0.id) }
         }
     }
 
@@ -628,41 +640,67 @@ public struct ModelsCatalogView: View {
         }
     }
 
-    private var localModelFilters: some View {
+    private var modelFilters: some View {
         HStack(spacing: 0) {
-            HStack(spacing: 6) {
-                ModelPickerFilterButton(title: "Local", isSelected: localSource == .fritz) {
-                    setLocalSource(localSource == .fritz ? .all : .fritz)
+            if location == .local {
+                HStack(spacing: 6) {
+                    ModelPickerFilterButton(title: "Local", isSelected: localSource == .fritz) {
+                        setLocalSource(localSource == .fritz ? .all : .fritz)
+                    }
+                    .help("Filter Fritz-managed models")
+                    ModelPickerFilterButton(title: "Ollama", isSelected: localSource == .ollama) {
+                        setLocalSource(localSource == .ollama ? .all : .ollama)
+                    }
+                    .help("Filter Ollama-sourced models and Library listings")
                 }
-                .help("Filter Fritz-managed models")
-                ModelPickerFilterButton(title: "Ollama", isSelected: localSource == .ollama) {
-                    setLocalSource(localSource == .ollama ? .all : .ollama)
-                }
-                .help("Filter Ollama-sourced models and Library listings")
-            }
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel("Source")
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Source")
 
-            ModelPickerFilterButton(title: "Runnable", isSelected: runnableOnly) {
-                runnableOnly.toggle()
+                ModelPickerFilterButton(title: "Runnable", isSelected: runnableOnly) {
+                    runnableOnly.toggle()
+                }
+                .disabled(localSource == .ollama)
+                .help("Runnable on this Mac")
+                .padding(.leading, 12)
+            } else {
+                ModelPickerFilterButton(title: "Show Ollama", isSelected: showsOllamaProvider) {
+                    showsOllamaProvider.toggle()
+                }
             }
-            .disabled(localSource == .ollama)
-            .help("Runnable on this Mac")
-            .padding(.leading, 12)
 
             Menu(requiredCapabilities.isEmpty ? "Capabilities" : "Capabilities (\(requiredCapabilities.count))") {
                 capabilityOptions
             }
             .fixedSize()
             .padding(.leading, 8)
-            .help("Filter by all selected capabilities. Local GGUFs use text only. Verified tools passed a call and result check.")
+            .help(location == .local
+                  ? "Filter by all selected capabilities. Local GGUFs use text only. Verified tools passed a call and result check."
+                  : "Filter by all selected capabilities.")
+
+            if location == .remote && (category != nil || !showsOllamaProvider || !requiredCapabilities.isEmpty) {
+                Button("Clear") {
+                    category = nil
+                    showsOllamaProvider = true
+                    requiredCapabilities.removeAll()
+                }
+                .buttonStyle(.borderless)
+                .padding(.leading, 8)
+            }
 
             Spacer(minLength: 8)
 
             HStack(spacing: 6) {
-                ForEach(OllamaModelListing.Kind.allCases, id: \.self) { kind in
-                    ModelPickerFilterButton(title: kind.filterTitle, isSelected: localKind == kind) {
-                        localKind = localKind == kind ? nil : kind
+                if location == .local {
+                    ForEach(OllamaModelListing.Kind.allCases, id: \.self) { kind in
+                        ModelPickerFilterButton(title: kind.filterTitle, isSelected: localKind == kind) {
+                            localKind = localKind == kind ? nil : kind
+                        }
+                    }
+                } else {
+                    ForEach(AIModelCategory.allCases) { type in
+                        ModelPickerFilterButton(title: type.title, isSelected: category == type) {
+                            category = category == type ? nil : type
+                        }
                     }
                 }
             }
@@ -675,12 +713,14 @@ public struct ModelsCatalogView: View {
     }
 
     public var body: some View {
+        let providers = location == .remote ? remoteProviders : []
+        let selectedProvider = providers.first { $0.id == selection }
         VStack(spacing: 0) {
+            modelFilters
             if location == .local {
-                localModelFilters
                 localModelTable.task(id: inventoryRevision) { await refreshInventory() }
             } else {
-                remoteProviderTable
+                remoteProviderTable(providers)
             }
             if let error = store.error ?? (location == .local ? modelSettingsError : nil) {
                 Text(error).foregroundStyle(.red).textSelection(.enabled).padding()
@@ -707,8 +747,6 @@ public struct ModelsCatalogView: View {
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 if location == .remote {
-                    remoteFilterMenu
-                    ModelReleaseSortMenu(sort: $modelSort, defaultTitle: "Provider Order")
                     Button("Show Models…", systemImage: "list.bullet") { providerModels = selectedProvider }
                         .disabled(selectedProvider?.models.isEmpty != false)
                         .help("Show Models for the Selected Provider")
@@ -846,34 +884,6 @@ public struct ModelsCatalogView: View {
             .disabled(localSource == .ollama)
         Toggle("Abliterated", isOn: $abliteratedOnly)
             .disabled(localSource == .ollama)
-    }
-
-    private var remoteFilterMenu: some View {
-        let isActive = category != nil || !showsOllamaProvider || !requiredCapabilities.isEmpty
-        return Menu {
-            if isActive {
-                Button("Clear") {
-                    category = nil
-                    showsOllamaProvider = true
-                    requiredCapabilities.removeAll()
-                }
-                Divider()
-            }
-            Picker("Model Type", selection: $category) {
-                Text("All Model Types").tag(nil as AIModelCategory?)
-                ForEach(AIModelCategory.allCases) { category in
-                    Text(category.title).tag(category as AIModelCategory?)
-                }
-            }
-            Menu("Capabilities") { capabilityOptions }
-            Toggle("Show Ollama", isOn: $showsOllamaProvider)
-        } label: {
-            Label("Filter Models", systemImage: isActive
-                  ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
-        }
-        .menuOrder(.fixed)
-        .menuIndicator(.hidden)
-        .help("Filter Models")
     }
 
     private func refreshInventory() async {
@@ -1148,5 +1158,19 @@ private extension OllamaModelListing.Kind {
         case .embedding: "Embeddings"
         default: category?.title ?? rawValue
         }
+    }
+}
+
+private extension SortComparator {
+    func compareValues<Value: Comparable>(
+        _ lhs: Value?, _ rhs: Value?,
+        using compare: (Value, Value) -> ComparisonResult = { lhs, rhs in
+            if lhs < rhs { return .orderedAscending }
+            return rhs < lhs ? .orderedDescending : .orderedSame
+        }
+    ) -> ComparisonResult {
+        guard let lhs else { return rhs == nil ? .orderedSame : .orderedDescending }
+        guard let rhs else { return .orderedAscending }
+        return order == .forward ? compare(lhs, rhs) : compare(rhs, lhs)
     }
 }
