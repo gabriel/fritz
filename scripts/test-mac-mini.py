@@ -1,6 +1,7 @@
 """Run the pushed checkout's CI on the Mac mini without touching the local GUI."""
 
 import json
+import os
 import subprocess
 from urllib.parse import quote
 
@@ -34,7 +35,9 @@ def find_or_dispatch(branch, head):
 
 
 def main():
-    if output("git", "status", "--porcelain"):
+    if os.getenv("SWIFT_TEST_FLAGS") or os.getenv("FRITZ_SNAPSHOT_MODE", "compare") != "compare":
+        raise SystemExit("Remote CI runs the full suite in comparison mode. Use mise test-local for custom settings.")
+    if output("git", "status", "--porcelain", "--untracked-files=normal"):
         raise SystemExit("Commit and push your changes first. The Mac mini only tests pushed commits.")
 
     head = output("git", "rev-parse", "HEAD")

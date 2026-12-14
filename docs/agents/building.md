@@ -123,6 +123,12 @@ mise test
 mise check
 ```
 
+`mise test`, `make test`, and Codex Test use the Mac mini under `runner-ci`.
+Commit and push the branch to `gabriel/fritz` first. The command needs GitHub
+CLI access to Actions and waits for [CI](runtime-verification.md#ci).
+Use `mise test-local` for a local checkout or fork. Local GUI tests may take
+focus. `mise check` runs formatting and Clippy on this Mac.
+
 Tests cover stream framing, adapter payloads, model selection, provider categories,
 independent thread persistence, previous-chat recovery, persistence failures,
 local-model integrity and cancellation, action parsing/history, file boundaries, atomic
@@ -134,7 +140,7 @@ process cancellation. They do not download weights, require personal API keys, o
 contact paid services. Real provider credentials are required to validate
 account-specific model availability and usage limits.
 
-For shared UI visual regression checks, run `mise check-ui-snapshots`. See [UI
+Remote CI includes shared UI snapshot comparisons. See [UI
 verification](ui-verification.md) for coverage and reference review.
 
 ## Development guidance
@@ -156,5 +162,4 @@ all five folder tools and multi-step tasks against actual file outcomes. After
 `CONFIGURATION=release mise build`, run `python3 evals/run_tools.py --model gpt-6-luna
 --key-file ~/.aikeys`. The key file must contain a literal `OPENAI_API_KEY` assignment;
 the runner does not source it. Defaults are 12 synthetic cases with two repetitions,
-with reports under `dist/evals/`. This makes paid API requests; normal `mise test` stays
-offline.
+with reports under `dist/evals/`. This makes paid API requests. Ordinary `mise test` uses mock providers.

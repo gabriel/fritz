@@ -39,7 +39,7 @@ requires the corresponding user request.
 
 ## Tests, logging, and signing
 
-Use PR CI or `mise test-mac-mini` for tests and runtime checks in Codex.
+Use PR CI or `mise test` for tests and runtime checks in Codex.
 Only exercise the local desktop when the user requests local testing.
 Distinguish setup/fixture failures, compiler errors, assertions,
 crashes, and async timing failures. Narrow reruns around the failing case; a

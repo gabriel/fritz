@@ -384,7 +384,7 @@ needs appropriate separate rights; this repository grants no commercial exceptio
 Third-party dependencies, bundled notices and vendored skills retain their own
 licenses. Model weights have their separately linked licenses.
 
-`mise test` runs Rust tests, public Swift-library tests, app tests, and CLI/agent
+`mise test` runs CI on the Mac mini. `mise test-local` runs Rust tests, public Swift-library tests, app tests, and CLI/agent
 integration tests. The public API tests deliberately avoid `@testable` imports
 for library APIs, and Rust integration tests exercise the crate from outside its
 module boundary. `mise check` runs formatting and Clippy. `mise build` verifies

@@ -15,7 +15,7 @@ command = "mise build"
 
 [[actions]]
 name = "Test"
-command = "mise test-mac-mini"
+command = "mise test"
 
 [[actions]]
 name = "Check"

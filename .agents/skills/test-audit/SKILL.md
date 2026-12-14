@@ -138,7 +138,7 @@ to increase deletion counts.
 Follow Fritz's `AGENTS.md` and [runtime verification](../../../docs/agents/runtime-verification.md).
 Never edit source or tests while a test run is using the checkout.
 
-In Codex, use PR CI or `mise test-mac-mini` for test execution, including
+In Codex, use PR CI or `mise test` for test execution, including
 the full suite below. Reserve local test commands for explicit local requests.
 
 1. Run the smallest owner and sibling tests: `cargo test -p <crate> <filter>`,

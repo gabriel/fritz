@@ -253,13 +253,13 @@ AppKit scroll views are also pinned to overlay scrollers.
 Native table column widths are rounded up to whole points before capture to avoid
 a half-point autosizing variation in header dividers across AppKit initialization contexts.
 
-In Codex, use PR CI or `mise test-mac-mini` for shared UI changes. Keep
+In Codex, use PR CI or `mise test` for shared UI changes. Keep
 interactive checks and snapshot recording off the local desktop unless
 explicitly requested. Report any manual checks that remain unverified.
-For local comparison, run `mise check-ui-snapshots`. CI enables
+For local comparison, run `mise check-ui-snapshots-local`. CI enables
 comparison mode in the full root Swift test suite after compiling it, and
 uploads mismatches from `dist/snapshot-failures`. Ordinary
-`mise test` skips the visual suite so CLI/unit tests work without a GUI session.
+`mise test-local` skips the visual suite so CLI/unit tests work without a GUI session.
 A missing reference fails comparison without creating a new baseline. The
 comparison command rejects recording mode.
 
@@ -268,7 +268,7 @@ failure, then record only the affected tests:
 
 ```sh
 FRITZ_SNAPSHOT_MODE=record swift test --filter SharedControlSnapshots/testModelPickerPopulated
-mise check-ui-snapshots
+mise check-ui-snapshots-local
 ```
 
 Use `FRITZ_SNAPSHOT_RECORD_PREFIX=models-download-` when recording that family
@@ -305,7 +305,7 @@ also retain their hosted-view snapshots. System file panels, native confirmation
 menus, keyboard routing, and actual window interaction require separate native
 workflow checks.
 
-`mise check-ui-snapshots` compares both packages. To record reviewed app
+`mise check-ui-snapshots-local` compares both packages. To record reviewed app
 references for an intentional change, run the app suite through the build wrapper:
 
 ```sh
