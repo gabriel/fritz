@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Fritz — a native AI assistant</title>
-  <meta name="description" content="Meet Fritz, a native AI assistant. Talk through plans in chat and keep ideas, tasks, and useful replies in your Inbox.">
+  <title>Fritz — a native AI assistant for Mac</title>
+  <meta name="description" content="Keep one conversation going on your Mac. Choose what Fritz remembers, preview the context for each reply, and chat with a local model or a remote provider.">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#F3EFE7" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#121011" media="(prefers-color-scheme: dark)">
@@ -13,8 +13,8 @@
   <link rel="canonical" href="https://getfritz.app/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Fritz">
-  <meta property="og:title" content="Fritz — a native AI assistant">
-  <meta property="og:description" content="Talk through plans in chat and keep ideas, tasks, and useful replies in your Inbox.">
+  <meta property="og:title" content="Fritz — a native AI assistant for Mac">
+  <meta property="og:description" content="One ongoing chat on your Mac. Choose what Fritz remembers and which model answers.">
   <meta property="og:url" content="https://getfritz.app/">
   <meta property="og:image" content="https://getfritz.app/social.png">
   <meta property="og:image:width" content="1200">
@@ -35,9 +35,9 @@
       </a>
       <nav aria-label="Sections">
         <ul class="nav-links">
-          <li><a href="#inbox">Inbox</a></li>
-          <li><a href="/catalog">Models</a></li>
+          <li><a href="#memories">Memories</a></li>
           <li><a href="#everyday">Everyday tasks</a></li>
+          <li><a href="/catalog">Models</a></li>
           <li><a href="https://github.com/gabriel/fritz">GitHub</a></li>
         </ul>
       </nav>
@@ -49,10 +49,10 @@
     <section class="intro" aria-labelledby="hero-title">
       <div class="intro-copy">
         <h1 id="hero-title" aria-label="A native AI assistant">
-          A <em class="cycling-word" aria-hidden="true"><span>native</span><span>local</span><span>private</span></em>
+          A <em class="cycling-word" aria-hidden="true"><span>native</span><span>local</span><span>personal</span></em>
           <span class="hero-subject">AI assistant</span>
         </h1>
-        <p class="hero-lede">Ask what’s on your calendar or talk through a weekend plan. Keep anything you want to come back to in your <a href="#inbox">Inbox</a>.</p>
+        <p class="hero-lede">Pick up where you left off in one ongoing chat on your Mac. Choose <a href="#memories">what Fritz remembers</a> and switch between local and remote models as you go.</p>
         <div class="download-edition">
           <a class="button" href="/download" data-download>
             <svg class="button-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m0 0-3.5-3.5M10 12l3.5-3.5M4 14.5v1A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5v-1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -64,17 +64,26 @@
       <figure class="preview">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="/fritz-dark.png">
-          <img src="/fritz-light.png" width="2240" height="1480"
-               alt="Fritz compares a Linear sync issue with a GitHub pull request, checks the HTTP specification, and drafts an issue update.">
+          <img src="/fritz-light.png" width="1200" height="1240"
+               alt="Fritz suggests a $70 weekend for two in a table, leaving Sunday morning free. The next draft asks about rain.">
         </picture>
-        <figcaption>From a bug report to a researched Linear update, in one chat.</figcaption>
+        <figcaption>A weekend plan, with room in the budget for a pastry.</figcaption>
       </figure>
     </section>
 
-    <section class="inbox-feature" id="inbox" aria-labelledby="inbox-title">
-      <h2 id="inbox-title">An AI powered Inbox</h2>
-      <p>Jot down a trip idea, save a useful reply from chat, or leave yourself a task for tomorrow. When you’re ready, pick it up in chat or review a request that needs your approval.</p>
-      <p>If you connect Linear or GitHub, your Linear notifications and GitHub review requests can appear here too.</p>
+    <section class="memory-feature" id="memories" aria-labelledby="memories-title">
+      <div>
+        <h2 id="memories-title">Memories</h2>
+        <p>Try “Remember that I keep Sunday mornings free.” Review the memory before saving it. Later, ask Fritz what it remembers or open Memories to edit or delete an entry.</p>
+      </div>
+      <div>
+        <h2>Chat Context</h2>
+        <p>As the chat grows, Fritz summarizes older messages and keeps saved memories separate. Open Chat Context to preview the instructions, memories, summary, recent messages and your draft before you send.</p>
+      </div>
+      <div>
+        <h2>Workspaces</h2>
+        <p>Turn on Workspaces in Settings if you want a separate chat for work. Each workspace has its own conversation, memories, providers and browser data.</p>
+      </div>
     </section>
 
     <section class="section everyday" id="everyday" aria-labelledby="everyday-title">
@@ -89,8 +98,12 @@
           <dd>Review the reminder in chat. Once you approve it, Fritz adds it to Reminders.</dd>
         </div>
         <div>
-          <dt>“Help me plan a quiet weekend.”</dt>
-          <dd>Save preferences like keeping Sunday mornings free in Settings → Memory. Fritz can use them across conversations, and you can edit or delete them anytime.</dd>
+          <dt>“Which museums are open on Sunday?”</dt>
+          <dd>Follow web research in a small preview above the message box. Click to open the page in its own window. Close the window and the search keeps running.</dd>
+        </div>
+        <div>
+          <dt>“Chart the cost of each option.”</dt>
+          <dd>With OpenUI, Fritz can show charts, tables and interactive forms right in chat. A form can fill in your next message for you to review and send.</dd>
         </div>
       </dl>
     </section>
@@ -100,12 +113,12 @@
       <div class="models">
         <div class="model-panel">
           <h3>On your Mac</h3>
-          <p>Download a model and chat offline, or connect a local service like Ollama.</p>
+          <p>Download a model for offline chat, or connect a local service like Ollama. A green dot in the top right shows when Fritz is running a local model.</p>
           <a href="/catalog">Browse the model catalog →</a>
         </div>
         <div class="model-panel">
           <h3>With a provider</h3>
-          <p>Connect OpenAI, Anthropic, Google Gemini, OpenRouter, or an OpenAI-compatible endpoint. Your chosen provider receives the context used for its replies.</p>
+          <p>Connect OpenAI, Anthropic, Google Gemini, OpenRouter, or an OpenAI-compatible endpoint. Your provider receives the chat context, including your saved memories, with each message.</p>
         </div>
       </div>
     </section>

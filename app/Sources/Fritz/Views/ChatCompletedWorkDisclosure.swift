@@ -3,7 +3,7 @@ import SwiftUI
 
 struct ChatCompletedWorkDisclosure: View {
     let message: ChatMessage
-    let repository: ProjectRepository
+    let repository: ChatRepository
 
     var body: some View {
         FritzUI.ChatCompletedWorkDisclosure(summary: message.workSummary, hasActivities: message.toolCount > 0) {
@@ -14,7 +14,7 @@ struct ChatCompletedWorkDisclosure: View {
 
 private struct StoredChatActivities: View {
     let id: UUID
-    let repository: ProjectRepository
+    let repository: ChatRepository
     @State private var activities: [ChatToolActivity]?
     @State private var error: String?
 

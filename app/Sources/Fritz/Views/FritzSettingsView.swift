@@ -10,19 +10,16 @@ private let settingsRowFont = Font.system(size: settingsRowFontSize)
 
 enum FritzSettingsTab: String, Identifiable {
     case general
+    case workspaces
     case harness
     case decision
     case memory
     case calendar
     case whatsapp
     case telegram
-    case github
     case integrations
-    case linear
     case tools
-    case permissions
     case service
-    case archivedChats
     case openUI
     case debug
 
@@ -31,6 +28,7 @@ enum FritzSettingsTab: String, Identifiable {
     var title: LocalizedStringKey {
         switch self {
         case .general: "General"
+        case .workspaces: "Workspaces"
         case .openUI: "OpenUI"
         case .harness: "Harness"
         case .decision: "Decision"
@@ -38,20 +36,17 @@ enum FritzSettingsTab: String, Identifiable {
         case .calendar: "Calendar"
         case .whatsapp: "WhatsApp"
         case .telegram: "Telegram"
-        case .linear: "Linear"
-        case .github: "GitHub"
         case .integrations: "Connected Apps"
         case .tools: "Tools"
-        case .permissions: "Permissions"
         case .service: "Service"
         case .debug: "Debug"
-        case .archivedChats: "Archived Chats"
         }
     }
 
     var systemImage: String {
         switch self {
         case .general: "gearshape"
+        case .workspaces: "square.stack.3d.up"
         case .openUI: "rectangle.3.group"
         case .harness: "slider.horizontal.3"
         case .decision: "checkmark.circle"
@@ -59,14 +54,10 @@ enum FritzSettingsTab: String, Identifiable {
         case .calendar: "calendar"
         case .whatsapp: "phone.bubble"
         case .telegram: "paperplane"
-        case .linear: "square.stack.3d.up"
-        case .github: "arrow.triangle.branch"
         case .integrations: "app.connected.to.app.below.fill"
         case .tools: "wrench.and.screwdriver"
-        case .permissions: "lock.shield"
         case .service: "gearshape.2"
         case .debug: "ladybug"
-        case .archivedChats: "archivebox"
         }
     }
 }
@@ -84,13 +75,13 @@ struct FritzSettingsView: View {
             sidebarBackground: FritzWindowStyle.workspaceBackground,
             detailBackground: detailBackground
         ) {
-            settingsRows([.general])
+            settingsRows([.general, .workspaces])
 
             Section("Chat") {
-                settingsRows([.harness, .decision, .memory, .tools, .permissions, .archivedChats])
+                settingsRows([.harness, .decision, .memory, .tools])
             }
             Section("Integrations") {
-                settingsRows([.integrations, .calendar, .github, .linear, .whatsapp, .telegram])
+                settingsRows([.integrations, .calendar, .whatsapp, .telegram])
             }
             Section("Advanced") {
                 settingsRows([.service, .openUI, .debug])
@@ -127,10 +118,10 @@ struct FritzSettingsView: View {
     @ViewBuilder
     private var settingsPage: some View {
         switch state.settingsTab {
+        case .workspaces:
+            WorkspaceSettingsView()
         case .memory:
             FritzMemorySettingsView(agent: state.agent)
-        case .linear:
-            LinearSettingsView(store: state.linear)
         case .whatsapp:
             WhatsAppSettingsView(
                 client: IntegrationClient(transport: state.agent), appName: "Fritz",
@@ -156,18 +147,12 @@ struct FritzSettingsView: View {
             CalendarSettingsView(calendar: state.calendar)
         case .telegram:
             TelegramSettingsView(channel: state.integrations.telegram)
-        case .github:
-            GitHubSettingsView(github: state.github)
         case .integrations:
             PersonalIntegrationsSettingsView(integrations: state.integrations)
         case .tools:
             FritzToolsSettingsView(agent: state.agent)
-        case .permissions:
-            FritzPermissionsSettingsView(settings: state.settings)
         case .service:
             FritzServiceSettingsView(agent: state.agent, localModels: state.localModels)
-        case .archivedChats:
-            FritzArchivedChatsView(workspace: state.workspace, errorToasts: toasts)
         case .debug:
             SettingsForm {
                 Section("Toasts") {
@@ -318,17 +303,47 @@ private struct FritzDecisionSettingsView: View {
     }
 }
 
-private struct FritzMemorySettingsView: View {
+enum MemoryRequest: Identifiable {
+    case list
+    case add(String)
+    case forget(String)
+
+    var id: String {
+        switch self {
+        case .list: "list"
+        case .add: "add"
+        case .forget: "forget"
+        }
+    }
+
+    static func parse(_ input: String) -> Self? {
+        let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        let lower = text.lowercased()
+        if ["/memories", "show memories", "show my memories", "what do you remember about me?"].contains(lower) {
+            return .list
+        }
+        for prefix in ["/remember ", "remember that ", "remember: ", "/forget ", "forget that ", "forget: "] {
+            guard lower.hasPrefix(prefix) else { continue }
+            let value = String(text.dropFirst(prefix.count))
+            return prefix.contains("forget") ? .forget(value) : .add(value)
+        }
+        return nil
+    }
+}
+
+struct FritzMemorySettingsView: View {
     struct Entry: Decodable, Identifiable {
         var id = UUID()
         let text: String
     }
 
-    private struct MemoryList: Decodable {
+    struct MemoryList: Decodable {
         let entries: [Entry]
     }
 
     let agent: AgentClient
+    var request: MemoryRequest? = nil
+    @State private var handledRequest = false
     @State private var entries: [Entry]?
     @State private var selection: UUID?
     @State private var loading = false
@@ -339,18 +354,49 @@ private struct FritzMemorySettingsView: View {
 
     private var canEdit: Bool { agent.isRunning && entries != nil && !loading && !deletingEntry }
 
-    private var selectedEntry: Entry? { entries?.first { $0.id == selection } }
+    @State private var search = ""
+    private var visibleEntries: [Entry] {
+        (entries ?? []).filter { search.isEmpty || $0.text.localizedCaseInsensitiveContains(search) }
+    }
+    private var selectedEntry: Entry? { visibleEntries.first { $0.id == selection } }
+    private var usedBytes: Int { (entries ?? []).reduce(0) { $0 + $1.text.utf8.count } }
+    private var canAdd: Bool { canEdit && (entries?.count ?? 0) < 24 && usedBytes < 4096 }
 
     var body: some View {
         VStack(spacing: 0) {
-            List(entries ?? [], selection: $selection) { entry in
-                Text(entry.text)
-                    .lineLimit(1)
-                    .listRowSeparator(.hidden)
+            if entries?.isEmpty == false || !search.isEmpty {
+                HStack {
+                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    TextField("Search memories", text: $search).textFieldStyle(.plain)
+                    if !search.isEmpty {
+                        Button("Clear Search", systemImage: "xmark.circle.fill") { search = "" }
+                            .buttonStyle(.plain).labelStyle(.iconOnly)
+                    }
+                }
+                .padding(.horizontal, 16).padding(.vertical, 12)
+                Divider()
             }
-            .listStyle(.plain)
+            List(visibleEntries, selection: $selection) { entry in
+                HStack(alignment: .top, spacing: 12) {
+                    Text(entry.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Menu("Memory Actions", systemImage: "ellipsis.circle") {
+                        Button("Edit…") { editing = entry }
+                        Button("Delete…", role: .destructive) { deleting = entry }
+                    }
+                    .labelStyle(.iconOnly)
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .help("Memory Actions")
+                }
+                .padding(.vertical, 8)
+            }
+            .listStyle(.inset)
             .scrollContentBackground(.hidden)
             .accessibilityLabel("Saved Memories")
+            .onDeleteCommand { if canEdit { deleting = selectedEntry } }
             .contentMargins(.trailing, -3, for: .scrollIndicators)
             .disabled(!canEdit)
             .contextMenu(forSelectionType: UUID.self) { ids in
@@ -365,37 +411,35 @@ private struct FritzMemorySettingsView: View {
                 if loading {
                     ProgressView("Loading Memories").controlSize(.small)
                 } else if entries?.isEmpty == true {
-                    Text("No saved memories")
-                        .foregroundStyle(.secondary)
-                        .allowsHitTesting(false)
+                    ContentUnavailableView("No Saved Memories", systemImage: "brain",
+                                           description: Text("Try “Remember that I prefer metric units” in chat."))
+                } else if entries != nil && visibleEntries.isEmpty {
+                    ContentUnavailableView.search(text: search)
                 }
             }
 
             Divider()
+            HStack {
+                if request != nil { memoryActions }
+                Spacer()
+                if let entries {
+                    Text("\(entries.count) of 24 memories · \(usedBytes) of 4096 bytes")
+                        .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 12)
             memoryFooter
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
         }
         .toolbar {
-            if #available(macOS 26.0, *) {
-                ToolbarSpacer(.flexible, placement: .primaryAction)
-            }
-            ToolbarItemGroup(placement: .primaryAction) {
-                if agent.isRunning, entries == nil, error != nil {
-                    Button("Retry Loading Memories", systemImage: "arrow.clockwise") { Task { await load() } }
-                        .help("Retry Loading Memories")
-                        .disabled(loading)
+            if request == nil {
+                if #available(macOS 26.0, *) {
+                    ToolbarSpacer(.flexible, placement: .primaryAction)
                 }
-                Button("Add Memory…", systemImage: "plus") { editing = Entry(text: "") }
-                    .help("Add Memory…")
-                    .disabled(!canEdit)
-                Button("Edit Selected Memory…", systemImage: "pencil") { editing = selectedEntry }
-                    .help("Edit Selected Memory…")
-                    .disabled(!canEdit || selectedEntry == nil)
-                Button("Delete Selected Memory", systemImage: "trash", role: .destructive) { deleting = selectedEntry }
-                    .help("Delete Selected Memory")
-                    .disabled(!canEdit || selectedEntry == nil)
+                ToolbarItemGroup(placement: .primaryAction) { memoryActions }
             }
         }
         .task(id: agent.isRunning) {
@@ -403,12 +447,15 @@ private struct FritzMemorySettingsView: View {
             else { entries = nil }
         }
         .sheet(item: $editing) { entry in
-            ChatInstructionsSheet(title: entry.text.isEmpty ? "Add Memory" : "Edit Memory",
-                                  instructions: entry.text, resetValue: nil, footer: nil) { text in
+            ChatInstructionsSheet(title: entries?.contains(where: { $0.id == entry.id }) != true ? "Add Memory" : "Edit Memory",
+                                  instructions: entry.text, resetValue: nil,
+                                  footer: "Saved memories are shared with the selected model, including remote providers.",
+                                  byteLimit: min(1024, 4096 - usedBytes + (entries?.first { $0.id == entry.id }?.text.utf8.count ?? 0))) { text in
                 let saved: MemoryList = try await agent.request("memory.save", params: [
                     "id": entry.id.uuidString, "text": text,
                 ])
                 entries = saved.entries
+                search = ""
                 selection = entry.id
                 error = nil
             }
@@ -422,12 +469,25 @@ private struct FritzMemorySettingsView: View {
                 Task { await delete(entry.id) }
             }
             Button("Cancel", role: .cancel) {}
+        } message: { entry in
+            Text(entry.text)
         }
+    }
+
+    @ViewBuilder private var memoryActions: some View {
+        if agent.isRunning, entries == nil, error != nil {
+            Button("Retry Loading Memories", systemImage: "arrow.clockwise") { Task { await load() } }
+                .help("Retry Loading Memories")
+                .disabled(loading)
+        }
+        Button("Add Memory…", systemImage: "plus") { editing = Entry(text: "") }
+            .help("Add Memory…")
+            .disabled(!canAdd)
     }
 
     private var memoryFooter: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Fritz shares saved memories with the model selected for each chat, including remote providers.")
+            Text("Saved memories are included in each message to your selected model, including remote models.")
                 .foregroundStyle(.secondary)
             if !agent.isRunning {
                 Text(agent.startupError ?? "Memory is unavailable while the Fritz agent is stopped.")
@@ -447,6 +507,21 @@ private struct FritzMemorySettingsView: View {
             guard !Task.isCancelled else { return }
             entries = list.entries
             error = nil
+            guard !handledRequest else { return }
+            handledRequest = true
+            switch request ?? .list {
+            case .list: break
+            case .add(let text): editing = Entry(text: text)
+            case .forget(let text):
+                let matches = list.entries.filter { $0.text.localizedCaseInsensitiveContains(text) }
+                if matches.count == 1 {
+                    selection = matches[0].id
+                    deleting = matches[0]
+                } else {
+                    if !matches.isEmpty { search = text }
+                    error = matches.isEmpty ? "No matching memory." : "Multiple matches. Select a memory to delete."
+                }
+            }
         } catch {
             guard !Task.isCancelled else { return }
             self.error = error.localizedDescription
@@ -497,7 +572,7 @@ private struct FritzHarnessSettingsView: View {
         }
         .sheet(isPresented: $editingInstructions) {
             ChatInstructionsSheet(title: "Default Chat Instructions", instructions: settings.defaultInstructions,
-                                  resetValue: AppSettings.builtInInstructions, footer: "New chats start with these instructions.") {
+                                  resetValue: AppSettings.builtInInstructions, footer: "Changes apply to the next message.") {
                 try settings.setDefaultInstructions($0)
             }
         }
@@ -676,40 +751,6 @@ private func settingsActionLabel(_ title: String, systemImage: String) -> some V
     }
 }
 
-private struct FritzPermissionsSettingsView: View {
-    let settings: AppSettings
-    @State private var saveError: String?
-
-    var body: some View {
-        SettingsForm {
-            Section {
-                SettingsPicker("Default Project Access", selection: defaultProjectAccess) {
-                    ForEach(ProjectAccess.allCases, id: \.self) { access in
-                        Text(access.title).font(settingsRowFont).tag(access)
-                    }
-                }
-            } footer: {
-                Text(settings.defaultProjectAccess.detail)
-                Text("Used by chats that follow the Settings default.")
-                if let saveError {
-                    Text(saveError).foregroundStyle(.red)
-                }
-            }
-        }
-    }
-
-    private var defaultProjectAccess: Binding<ProjectAccess> {
-        Binding(get: { settings.defaultProjectAccess }) { access in
-            do {
-                try settings.setDefaultProjectAccess(access)
-                saveError = nil
-            } catch {
-                saveError = error.localizedDescription
-            }
-        }
-    }
-}
-
 private struct FritzToolsSettingsView: View {
     private struct Tool: Decodable, Identifiable {
         let name: String
@@ -718,7 +759,6 @@ private struct FritzToolsSettingsView: View {
     }
 
     private struct Catalog: Decodable {
-        let project: [Tool]
         let browser: [Tool]
         let decision: [Tool]
         let integrations: [Tool]
@@ -734,7 +774,6 @@ private struct FritzToolsSettingsView: View {
                 SettingsForm {
                     toolSection("Decision", tools: catalog.decision, availability: "Available to tool-capable chat models when a decision model is installed or configured.")
                     toolSection("Integrations", tools: catalog.integrations, availability: "Available in desktop chats when the corresponding app or channel is connected in Settings.")
-                    toolSection("Project", tools: catalog.project, availability: "For chats with an attached folder, choose access in the composer or set a default in Permissions.")
                     toolSection("Browser", tools: catalog.browser, availability: "Available when the sent message references an open tab with @.")
                 }
             } else if let catalogError {
@@ -833,108 +872,6 @@ private struct FritzServiceSettingsView: View {
     }
 }
 
-private struct FritzArchivedChatsView: View {
-    let workspace: WorkspaceStore
-    let errorToasts: ToastCenter
-    @Environment(\.openWindow) private var openWindow
-    @State private var chats: [ArchivedChat] = []
-    @State private var hasMore = false
-    @State private var isLoading = true
-    @State private var loadError: String?
-    @State private var renaming: RenameItem?
-    @State private var deleting: ArchivedChat?
-
-    var body: some View {
-        Group {
-            if chats.isEmpty {
-                if isLoading { ProgressView() }
-                else if loadError == nil { ContentUnavailableView("No Archived Chats", systemImage: "archivebox") }
-            } else {
-                SettingsForm {
-                    Section {
-                        ForEach(chats) { chat in
-                            HStack {
-                                Button {
-                                    performWorkspaceAction {
-                                        await workspace.select(chat.id)
-                                        if workspace.selectedThreadID == chat.id { openWindow(id: "main") }
-                                    }
-                                } label: {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(chat.title).lineLimit(1)
-                                        Text(chat.projectName).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                                    }
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                }
-                                .buttonStyle(.plain)
-                                Button("Restore") {
-                                    performWorkspaceAction { await workspace.setArchived(chat.id, false) }
-                                }
-                            }
-                            .contextMenu {
-                                Button("Rename Thread", systemImage: "pencil") {
-                                    renaming = RenameItem(id: chat.id, title: chat.title, isProject: false)
-                                }
-                                Divider()
-                                Button("Delete Thread…", systemImage: "trash", role: .destructive) { deleting = chat }
-                            }
-                            .disabled(!workspace.canSave || workspace.isEditing)
-                        }
-                    } footer: {
-                        if hasMore {
-                            Button("Load More") { Task { await load(before: chats.last) } }
-                                .disabled(isLoading)
-                        }
-                    }
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .safeAreaInset(edge: .bottom) {
-            if let error = loadError {
-                Text(error).foregroundStyle(.orange).textSelection(.enabled).padding()
-            }
-        }
-        .task(id: workspace.archiveRevision) { await load() }
-        .sheet(item: $renaming) { item in
-            RenameItemSheet(item: item) { name in
-                performWorkspaceAction { await workspace.renameThread(item.id, to: name) }
-            }
-        }
-        .alert("Delete Thread?", isPresented: Binding(
-            get: { deleting != nil }, set: { if !$0 { deleting = nil } }
-        ), presenting: deleting) { chat in
-            Button("Delete Thread", role: .destructive) {
-                performWorkspaceAction { await workspace.deleteThread(chat.id) }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: { chat in
-            Text("“\(chat.title)” and its messages will be permanently deleted.")
-        }
-    }
-
-    private func performWorkspaceAction(_ action: @escaping @MainActor () async -> Void) {
-        Task { await WorkspaceStore.$errorToastTarget.withValue(errorToasts, operation: action) }
-    }
-
-    private func load(before cursor: ArchivedChat? = nil) async {
-        if cursor != nil, isLoading { return }
-        let revision = workspace.archiveRevision
-        isLoading = true
-        loadError = nil
-        defer { if revision == workspace.archiveRevision { isLoading = false } }
-        do {
-            let page = try await workspace.repository.archivedChats(before: cursor)
-            guard revision == workspace.archiveRevision, !Task.isCancelled else { return }
-            chats = cursor == nil ? page.rows : chats + page.rows
-            hasMore = page.hasMore
-        } catch {
-            guard revision == workspace.archiveRevision, !Task.isCancelled else { return }
-            loadError = error.localizedDescription
-        }
-    }
-}
-
 private extension CommandLineInstaller.InstallResult {
     var message: String {
         switch self {
@@ -960,6 +897,9 @@ struct ChatInstructionsSheet: View {
     @State var instructions: String
     let resetValue: String?
     let footer: String?
+    var byteLimit: Int? = nil
+    private var byteCount: Int { instructions.trimmingCharacters(in: .whitespacesAndNewlines).utf8.count }
+    private var invalid: Bool { byteLimit.map { byteCount == 0 || byteCount > $0 } ?? false }
     let save: (String) async throws -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -974,6 +914,11 @@ struct ChatInstructionsSheet: View {
                     .frame(height: 160)
                     .border(.quaternary)
                     .accessibilityLabel(title)
+                if let byteLimit {
+                    Text("\(byteCount) of \(byteLimit) bytes")
+                        .font(.caption).monospacedDigit()
+                        .foregroundStyle(byteCount > byteLimit ? Color.red : Color.secondary)
+                }
                 if let footer { Text(footer).font(.callout).foregroundStyle(.secondary) }
                 if let error { Text(error).foregroundStyle(.orange) }
             }
@@ -986,7 +931,7 @@ struct ChatInstructionsSheet: View {
             }
             Spacer()
             Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).disabled(saving)
-            Button("Save", action: commit).keyboardShortcut(.defaultAction).disabled(saving)
+            Button("Save", action: commit).keyboardShortcut(.defaultAction).disabled(saving || invalid)
         }
         .padding(.vertical, 12)
         .frame(width: 490)

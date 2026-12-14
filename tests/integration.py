@@ -457,7 +457,7 @@ def main():
         cli("remove-provider", "Other local model")
         assert json.loads(cli("models", "--connection", "Fritz").stdout) == []
         assert "not installed" in cli("chat", "Hi", "--connection", "Fritz", success=False).stderr
-        assert "not installed" in cli("chat", "Hi", "--connection", "Fritz", "--project", directory, success=False).stderr
+        assert "not installed" in cli("chat", "Hi", "--connection", "Fritz", "--folder", directory, success=False).stderr
         assert not (Path(directory) / "Models").exists()
         assert "does not use an endpoint" in cli("add-provider", "--name", "Invalid", "--provider", "fritz", "--base-url", endpoint, success=False).stderr
         cli("remove-provider", "Fritz")
@@ -504,7 +504,7 @@ def main():
             whatsapp = status["result"]["connection"]
             assert whatsapp["phase"] == "disconnected" and not whatsapp["remote_enabled"], status
             reply_id = send("channel.chat", {
-                "text": "WhatsApp fixture", "model": "error-test", "projectPath": directory,
+                "text": "WhatsApp fixture", "model": "error-test", "folderPath": directory,
                 "includePersonalMemory": True, "includeCalendar": True,
                 "desktopTools": ["channel_send"],
                 "messages": [{"role": "user", "content": "Private history"}],
@@ -634,7 +634,7 @@ def main():
         calls_before = len(Provider.requests)
         replay = send("chat", {
             "connectionId": connection["id"], "model": "fritz-test",
-            "projectPath": directory, "instructions": "Use the name Pine for this project.", "messages": [
+            "folderPath": directory, "instructions": "Use the name Pine for this project.", "messages": [
                 {"role": "user", "content": "Review the previous file receipt", "images": [
                     {"mediaType": "image/jpeg", "base64": "/9j/2Q=="},
                 ]},

@@ -31,7 +31,7 @@ pub async fn chat(params: &Value, sessions: &LocalSessions) -> Result<Value> {
         }],
         effort: None,
         speed: None,
-        project_path: None,
+        folder_path: None,
         max_turns: 1,
     };
     let reply = Mutex::new((String::new(), REPLY_LIMIT + 1));

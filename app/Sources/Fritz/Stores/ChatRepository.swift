@@ -4,12 +4,11 @@ import FritzState
 
 /// The actor owns the only writable connection for this workspace. Transaction
 /// bodies are synchronous so a suspend cannot expose an intermediate state.
-actor ProjectRepository {
+actor ChatRepository {
     // The existing thread schema requires a parent. This reserved, folderless
     // parent provides storage for chats created outside a user project.
     static let standaloneID = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1))
 
-    static let sidebarPageSize = 50
     static let transcriptPageSize = 40
     static let previewBytes = 5 * 1024
     static let bodyChunkBytes = 64 * 1024
@@ -111,206 +110,21 @@ actor ProjectRepository {
         ALTER TABLE threads ADD COLUMN instructions TEXT;
         """
 
-    func inboxProjects() throws -> [FritzProject] {
-        try db().query("SELECT * FROM projects WHERE id != ? ORDER BY name COLLATE NOCASE, position",
-                       [.id(Self.standaloneID)]).map(project)
-    }
-
-    func startInboxChat(id: UUID, projectID: UUID?, draft: String, defaultInstructions: String,
-                        selectThread: Bool = true) throws -> ProjectSelection {
+    func conversation() throws -> UUID {
+        let id = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2))
         let database = try db()
         return try database.transaction {
-            if let existing = try lookup(id) {
-                guard selectThread else { throw AgentFailure(message: "This workflow already has a chat.") }
-                try select(id)
-                return existing
-            }
-            let parent = projectID ?? Self.standaloneID
-            if projectID == nil {
-                try database.execute("""
-                    INSERT INTO projects(id, name, created_at) VALUES (?, 'No project', unixepoch())
-                    ON CONFLICT(id) DO NOTHING
-                    """, [.id(parent)])
-            }
-            let project = try findProject(parent)
-            guard Self.directoryIsAvailable(project.directory) else {
-                throw AgentFailure(message: "The project folder is unavailable. Reconnect it or capture the request without a project.")
-            }
-            let instructions = [defaultInstructions, project.instructions].compactMap { $0 }
-                .filter { !$0.isEmpty }.joined(separator: "\n\n")
-            var preferences = ChatPreferences()
-            preferences.draft = draft
-            let selection = try insertThread(in: parent, instructions: instructions, id: id, selectThread: selectThread)
-            try save(preferences: preferences, for: id)
-            return selection
+            try database.execute("""
+                INSERT INTO projects(id, name, created_at) VALUES (?, 'No project', unixepoch())
+                ON CONFLICT(id) DO NOTHING
+                """, [.id(Self.standaloneID)])
+            try database.execute("""
+                INSERT INTO threads(id, project_id, title, created_at, updated_at, instructions)
+                VALUES (?, ?, 'Chat', unixepoch(), unixepoch(), '')
+                ON CONFLICT(id) DO NOTHING
+                """, [.id(id), .id(Self.standaloneID)])
+            return id
         }
-    }
-
-    func sequence(of entry: UUID, in thread: UUID) throws -> Int64? {
-        try db().query("SELECT sequence FROM entries WHERE thread_id = ? AND id = ?",
-                       [.id(thread), .id(entry)]).first?.number("sequence")
-    }
-
-    func projects(after: Int64 = 0) throws -> SidebarPage<FritzProject> {
-        let rows = try db().query("""
-            SELECT * FROM projects WHERE position > ? AND id != ? ORDER BY position LIMIT ?
-            """, [.integer(after), .id(Self.standaloneID), .integer(Int64(Self.sidebarPageSize + 1))])
-        return SidebarPage(rows: try rows.prefix(Self.sidebarPageSize).map(project), hasMore: rows.count > Self.sidebarPageSize)
-    }
-
-    func threads(in projectID: UUID, after: Int64 = 0, includeArchived: Bool) throws -> SidebarPage<ProjectThread> {
-        let archive = includeArchived ? "" : " AND archived = 0"
-        let rows = try db().query("""
-            SELECT * FROM threads WHERE project_id = ? AND position > ?\(archive) ORDER BY position LIMIT ?
-            """, [.id(projectID), .integer(after), .integer(Int64(Self.sidebarPageSize + 1))])
-        return SidebarPage(rows: try rows.prefix(Self.sidebarPageSize).map(thread), hasMore: rows.count > Self.sidebarPageSize)
-    }
-
-    func archivedChats(before cursor: ArchivedChat? = nil) throws -> SidebarPage<ArchivedChat> {
-        let boundary = cursor == nil ? "" : " AND (t.updated_at, t.position) < (?, ?)"
-        var values: [SQLValue] = cursor.map { [.integer($0.updatedAt), .integer($0.position)] } ?? []
-        values.append(.integer(Int64(Self.sidebarPageSize + 1)))
-        let rows = try db().query("""
-            SELECT t.id, t.title, p.name AS project_name, t.updated_at, t.position
-            FROM threads t JOIN projects p ON p.id = t.project_id
-            WHERE t.archived = 1\(boundary)
-            ORDER BY t.updated_at DESC, t.position DESC LIMIT ?
-            """, values)
-        return SidebarPage(rows: try rows.prefix(Self.sidebarPageSize).map {
-            try ArchivedChat(id: $0.id("id"), title: $0.text("title"), projectName: $0.text("project_name"),
-                             updatedAt: $0.number("updated_at"), position: $0.number("position"))
-        }, hasMore: rows.count > Self.sidebarPageSize)
-    }
-
-    func selection() throws -> ProjectSelection? {
-        guard let row = try db().query("SELECT thread_id FROM navigation WHERE singleton = 1").first else {
-            throw StateDatabaseError("Missing workspace navigation record.")
-        }
-        guard let id = row["thread_id"]?.string else { return nil }
-        return try lookup(UUID(uuidString: id).unwrap("Invalid selected thread."))
-    }
-
-    func lookup(_ id: UUID) throws -> ProjectSelection? {
-        let database = try db()
-        guard let row = try database.query("SELECT * FROM threads WHERE id = ?", [.id(id)]).first else { return nil }
-        let value = try thread(row)
-        let parent = try findProject(value.projectID)
-        return ProjectSelection(project: parent, thread: value)
-    }
-
-    func select(_ id: UUID?) throws {
-        try db().execute("UPDATE navigation SET thread_id = ? WHERE singleton = 1", [id.map(SQLValue.id) ?? .null])
-    }
-
-    func createProject(name: String, directory: URL?, defaultDirectory: URL, defaultInstructions: String = AppSettings.builtInInstructions) throws -> ProjectSelection {
-        let database = try db()
-        let folder = (directory ?? defaultDirectory).standardizedFileURL.resolvingSymlinksInPath()
-        try requireUniqueFolder(folder.path)
-        if directory == nil { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
-        guard Self.directoryIsAvailable(folder.path) else { throw AgentFailure(message: "Choose an accessible project folder.") }
-        let id = UUID()
-        return try database.transaction {
-            try database.execute("INSERT INTO projects(id, name, directory, created_at) VALUES (?, ?, ?, unixepoch())",
-                                 [.id(id), .text(name), .text(folder.path)])
-            return try insertThread(in: id, instructions: defaultInstructions)
-        }
-    }
-
-    func createThread(in id: UUID, defaultInstructions: String = AppSettings.builtInInstructions) throws -> ProjectSelection {
-        let database = try db()
-        return try database.transaction {
-            let project = try findProject(id)
-            guard Self.directoryIsAvailable(project.directory) else {
-                throw AgentFailure(message: "The project folder is unavailable.")
-            }
-            let instructions = [defaultInstructions, project.instructions].compactMap { $0 }
-                .filter { !$0.isEmpty }.joined(separator: "\n\n")
-            return try insertThread(in: id, instructions: instructions)
-        }
-    }
-
-    private func insertThread(in projectID: UUID, instructions: String, id: UUID = UUID(),
-                              selectThread: Bool = true) throws -> ProjectSelection {
-        try db().execute("""
-            INSERT INTO threads(id, project_id, title, created_at, updated_at, instructions)
-            VALUES (?, ?, 'New Chat', unixepoch(), unixepoch(), ?)
-            """, [.id(id), .id(projectID), .text(instructions)])
-        if selectThread { try select(id) }
-        return try lookup(id).unwrap("Could not read the new thread.")
-    }
-
-    func renameProject(_ id: UUID, name: String) throws {
-        try db().execute("UPDATE projects SET name = ? WHERE id = ?", [.text(name), .id(id)])
-    }
-
-    func setProjectInstructions(_ id: UUID, instructions: String?) throws {
-        try db().execute("UPDATE projects SET instructions = ? WHERE id = ?",
-                         [instructions.map(SQLValue.text) ?? .null, .id(id)])
-    }
-
-    func renameThread(_ id: UUID, title: String) throws {
-        try db().execute("UPDATE threads SET title = ?, automatic_title = 0 WHERE id = ?", [.text(title), .id(id)])
-    }
-
-    func archive(_ id: UUID, archived: Bool) throws {
-        let database = try db()
-        try database.transaction {
-            try database.execute("UPDATE threads SET archived = ? WHERE id = ?", [.integer(archived ? 1 : 0), .id(id)])
-            if archived { try database.execute("UPDATE navigation SET thread_id = NULL WHERE thread_id = ?", [.id(id)]) }
-        }
-    }
-
-    func deleteProject(_ id: UUID) throws {
-        try db().execute("DELETE FROM projects WHERE id = ?", [.id(id)])
-    }
-
-    func delete(_ id: UUID) throws {
-        try db().execute("DELETE FROM threads WHERE id = ?", [.id(id)])
-    }
-
-    func repairProject(_ id: UUID, directory: URL?) throws {
-        let project = try findProject(id)
-        guard let path = directory?.standardizedFileURL.resolvingSymlinksInPath().path ?? project.directory else {
-            throw AgentFailure(message: "Choose a project folder.")
-        }
-        try requireUniqueFolder(path, excluding: id)
-        if directory == nil { try FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true) }
-        guard Self.directoryIsAvailable(path) else { throw AgentFailure(message: "Choose an accessible project folder.") }
-        try db().execute("UPDATE projects SET directory = ? WHERE id = ?", [.text(path), .id(id)])
-    }
-
-    func unavailable(_ projects: [FritzProject]) -> Set<UUID> {
-        Set(projects.filter { !Self.directoryIsAvailable($0.directory) }.map(\.id))
-    }
-
-    static func directoryIsAvailable(_ path: String?) -> Bool {
-        guard let path else { return true }
-        var directory: ObjCBool = false
-        let files = FileManager.default
-        return files.fileExists(atPath: path, isDirectory: &directory) && directory.boolValue
-            && files.isReadableFile(atPath: path) && files.isExecutableFile(atPath: path)
-    }
-
-    private func requireUniqueFolder(_ path: String, excluding id: UUID? = nil) throws {
-        let rows = try db().query("SELECT id FROM projects WHERE directory = ?", [.text(path)])
-        if let other = rows.first?["id"]?.string, other != id?.uuidString {
-            throw AgentFailure(message: "This folder is already in your projects.")
-        }
-    }
-
-    private func findProject(_ id: UUID) throws -> FritzProject {
-        try project(db().query("SELECT * FROM projects WHERE id = ?", [.id(id)]).first.unwrap("Project no longer exists."))
-    }
-
-    private func project(_ row: Row) throws -> FritzProject {
-        try FritzProject(id: row.id("id"), position: row.number("position"), name: row.text("name"), directory: row["directory"]?.string,
-                         instructions: row["instructions"]?.string)
-    }
-
-    private func thread(_ row: Row) throws -> ProjectThread {
-        try ProjectThread(id: row.id("id"), projectID: row.id("project_id"), position: row.number("position"),
-                          title: row.text("title"), isArchived: row.number("archived") == 1,
-                          instructions: row["instructions"]?.string)
     }
 
     func preferences(for id: UUID) throws -> ChatPreferences? {
@@ -358,16 +172,6 @@ actor ProjectRepository {
             """, [.id(id), .integer(chunk)]).map { try $0.text("text") }
     }
 
-    func canOpenPastChat(_ source: UUID, from thread: UUID) throws -> Bool {
-        guard source != thread, let project = try recallProject(for: thread) else { return false }
-        return try recallProject(for: source) == project
-    }
-
-    private func recallProject(for thread: UUID) throws -> UUID? {
-        try db().query("SELECT project_id FROM threads WHERE id = ? AND archived = 0", [.id(thread)])
-            .first.map { try $0.id("project_id") }
-    }
-
     func tools(_ id: UUID) throws -> [ChatToolActivity] {
         try db().query("""
             SELECT call_id, name, summary, success FROM tools WHERE entry_id = ? ORDER BY position
@@ -386,22 +190,19 @@ actor ProjectRepository {
     }
 
     func beginTurn(thread: UUID, turn: UUID, prompt: String, preferences: ChatPreferences,
-                   model: ChatModelOption, projectPath: String?, contextKey: String? = nil,
+                   model: ChatModelOption, contextKey: String? = nil,
                    attachments: [ChatAttachment] = []) throws -> PreparedTurn {
-        guard Self.directoryIsAvailable(projectPath) else {
-            throw AgentFailure(message: "The project folder is unavailable. Reconnect it from the project’s context menu.")
-        }
         let database = try db()
         return try database.transaction {
             guard let row = try database.query("""
                 SELECT next_sequence, projects.directory FROM threads JOIN projects ON projects.id = threads.project_id
                 WHERE threads.id = ? AND threads.archived = 0
-                """, [.id(thread)]).first, row["directory"]?.string == projectPath else {
-                throw AgentFailure(message: "The thread or its project folder changed. Reopen the thread and try again.")
+                """, [.id(thread)]).first, row["directory"]?.string == nil else {
+                throw AgentFailure(message: "The conversation is unavailable. Reopen Fritz and try again.")
             }
             let sequence = try row.number("next_sequence")
             let (context, hasSummary) = try context(thread: thread, nextSequence: sequence, prompt: prompt,
-                attachments: attachments, model: model, projectPath: projectPath, contextKey: contextKey)
+                attachments: attachments, model: model, contextKey: contextKey)
             let user = UUID()
             let provenance = try encode(TurnMetadata(complete: false, provider: model.provider, modelID: model.modelID))
             let userMetadata: SQLValue = attachments.isEmpty ? .null : .text(try encode(SentChatAttachments(attachments)))
@@ -486,8 +287,20 @@ actor ProjectRepository {
             """, [.id(thread), .text(key), .integer(through), .text(summary)])
     }
 
+    func previewContext(thread: UUID, prompt: String, attachments: [ChatAttachment], model: ChatModelOption, contextKey: String?) throws -> [ContextMessage] {
+        guard let row = try db().query("SELECT next_sequence FROM threads WHERE id = ?", [.id(thread)]).first else {
+            throw AgentFailure(message: "Conversation unavailable.")
+        }
+        var messages = try context(thread: thread, nextSequence: row.number("next_sequence"), prompt: prompt,
+                                   attachments: attachments, model: model,
+                                   contextKey: contextKey, preview: true).0
+        if prompt.isEmpty && attachments.isEmpty { messages.removeLast() }
+        return messages
+    }
+
     private func context(thread: UUID, nextSequence: Int64, prompt: String, attachments: [ChatAttachment],
-                         model: ChatModelOption, projectPath: String?, contextKey: String?) throws -> ([ContextMessage], Bool) {
+                         model: ChatModelOption, contextKey: String?,
+                         preview: Bool = false) throws -> ([ContextMessage], Bool) {
         // Bound IPC and database reads. The harness applies the model's token budget.
         let budget = 1_000_000
         guard prompt.utf8.count + 256 <= budget else {
@@ -501,7 +314,7 @@ actor ProjectRepository {
         let covered = checkpoint?["through_sequence"]?.integer ?? 0
         let savedSummary = checkpoint?["summary"]?.string
         let summaryLimit = Self.summaryBytes
-        let latest = try ContextMessage.user(prompt, attachments: attachments, projectPath: projectPath, sequence: nextSequence)
+        let latest = try ContextMessage.user(prompt, attachments: attachments, sequence: nextSequence)
         var remaining = budget - Self.wireBytes([latest]) - 256 - summaryLimit
         if let savedSummary { remaining -= Self.wireBytes([ContextMessage(role: "user", content: savedSummary)]) }
         guard remaining >= 0 else {
@@ -538,7 +351,7 @@ actor ProjectRepository {
             } ?? []
             let replyID = try reply.id("id")
             let sequence = try user.number("sequence")
-            var messages = [try ContextMessage.user(prompt, attachments: files, projectPath: projectPath,
+            var messages = [try ContextMessage.user(prompt, attachments: files,
                 sequence: sequence, includeImages: model.provider != .fritz)]
             var answer = complete ? try fullBody(replyID) : ""
             var exchanges: [ContextToolExchange] = []
@@ -583,7 +396,7 @@ actor ProjectRepository {
             cutoff = sequence - 1
         }
 
-        let summary = try advanceCheckpoint(thread: thread, after: covered, through: cutoff, byteLimit: summaryLimit)
+        let summary = try advanceCheckpoint(thread: thread, after: covered, through: cutoff, byteLimit: summaryLimit, persist: !preview)
         var result: [ContextMessage] = []
         if let savedSummary { result.append(ContextMessage(role: "user", content: savedSummary)) }
         if !summary.isEmpty {
@@ -608,7 +421,7 @@ actor ProjectRepository {
             """, [.id(id)]).first?["body"]?.string ?? ""
     }
 
-    private func advanceCheckpoint(thread: UUID, after covered: Int64, through cutoff: Int64, byteLimit: Int) throws -> String {
+    private func advanceCheckpoint(thread: UUID, after covered: Int64, through cutoff: Int64, byteLimit: Int, persist: Bool) throws -> String {
         guard cutoff > covered else { return "" }
         let database = try db()
         let saved = covered == 0 ? try database.query("""
@@ -629,7 +442,7 @@ actor ProjectRepository {
                 summary.removeSubrange(...newline)
             }
         }
-        if covered == 0, let last = rows.first?["sequence"]?.integer {
+        if persist, covered == 0, let last = rows.first?["sequence"]?.integer {
             try database.execute("""
                 INSERT INTO context_checkpoints VALUES (?, ?, ?, ?)
                 ON CONFLICT(thread_id) DO UPDATE SET through_sequence = excluded.through_sequence,

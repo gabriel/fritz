@@ -32,7 +32,7 @@ for adding verified model IDs and the getfritz.app distribution format.
 | `FritzUI` | Shared native controls, complete Models screen/editor/download/import/export flow, observable `ModelsStore` and `ModelsLocalRuntime` owners |
 | `FritzState` | Host-owned SQLite connections, bound values, transactions, ordered migrations and schema validation; no app models, Sparkle or inference dependency |
 | `FritzUpdates` | Sparkle configuration validation, updater lifecycle and required-update state, release/beta/staging channels, Check for Updates command |
-| `FritzApp` | Executable module: scenes, project/thread persistence, observable app stores, settings and chat UI, app-specific process configuration |
+| `FritzApp` | Executable module: scenes, chat persistence, observable app stores, settings and chat UI, app-specific process configuration |
 
 The visible application and bundle remain **Fritz** and `Fritz.app`. The Xcode
 scheme remains `Fritz`. `app/Package.swift` supplies the `FritzApp` executable for
@@ -176,9 +176,7 @@ identities, and own persistence and new-tab actions. The default controller star
 with a Welcome tab; hosts can close it before restoring their own records.
 The library reads no settings and starts no processes.
 
-Fritz's app currently has no tab strip. The main chat retains its project/thread
-header and sidebar navigation, with a blank, resizable native SwiftUI inspector
-on the right.
+Fritz opens a single conversation. Browser previews open in separate windows.
 
 ## SQLite state
 
@@ -266,7 +264,7 @@ an accidental crates.io upload; Git and path dependencies are supported.
 | `decision::local::ResidentOllaya` | Fixed explicit ONNX model/store, serial native admission and retained failures. Reuses weights/calibration with fresh state. The caller owns deadlines and child lifetime; dropping a future does not cancel native work. |
 | `decision::harness::run_resident_stdio` | Owned-child-only versioned serial local runner; 60-second idle, 120-second admission/evaluation and 64-request bounds, correlated replies and native process exit. |
 | `decision_client::evaluate_with_input` | Run the bundled decision harness with a private input pipe and receive one validated result. |
-| `tools::Workspace` | Supply a trusted project directory; commands run with user permissions, not an OS sandbox. |
+| `tools::Workspace` | Supply a trusted directory; commands run with user permissions, not an OS sandbox. |
 
 `ResidentOllaya::open` includes synchronous filesystem admission despite its
 async interface; the bounded private runner schedules opening on a blocking
@@ -315,7 +313,7 @@ It prepares common infrastructure without changing REL in this repository:
   `FritzUpdates` as part of this integration.
 - Adopt Rust model storage and inference with REL-owned data and Keychain paths.
 - Keep REL's browser engine, browser tools, HTTP agent transport and application
-  persistence in REL. Keep Fritz's project/thread stores and app-specific views
+  persistence in REL. Keep Fritz's chat stores and app-specific views
   in FritzApp.
 
 REL must reconcile protocol and model-catalog differences during its later
@@ -357,7 +355,7 @@ Hosts supply their own tool definitions, implementation, and authorization.
 
 The full `fritz` crate additionally exposes `harness::run_with_host(input, instructions,
 host, emit)` for its existing native provider adapters, including its local text
-model. This path does not install folder tools or read project guidance. It
+model. This path does not install folder tools or read folder guidance. It
 retains Fritz's 40-turn maximum, 64-tool budget and ten-minute deadline. These
 remote adapters accept JSON, text, and typed image results using each provider's
 native wire representation. Local text models explicitly reject image results.
@@ -371,7 +369,7 @@ retaining opaque native reasoning; `replace_tool_results` replaces selected bodi
 with host receipts while preserving native call pairing, and `append_user`
 continues the same conversation. The host supplies its own model store, selected
 output and request limits, strict OpenAI tools, and allowed provider settings.
-No application registry, folder tools, or project guidance is installed.
+No application registry, folder tools, or folder guidance is installed.
 See [the embedding settings and events](protocol.md#embedded-application-hosts).
 
 The crate requires Rust 1.97.1 or newer. Downstream applications pass their own

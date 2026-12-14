@@ -35,8 +35,7 @@ The app launches the bundled `fritz --agent`. Each stdin line is a JSON request 
 The Mac app starts local chat on Send or manual startup. After the `chat.startLocal` activity
 with `contextTokens`, send turns with that request ID in
 `localSessionId`. The agent retains one child and its loaded context for sequential
-turns across chats and projects. Each turn supplies its own thread history,
-Fritz connection, and project permissions. The resident chat harness can reuse
+turns. Each turn supplies its own history and Fritz connection. The resident chat harness can reuse
 one matching rendered token prefix from its previous generation. Local usage
 reports `cached_input_tokens` as a subset of `input_tokens`. Cancelling a turn sends a newline
 over the private pipe and drains the turn's terminal event before serving the
@@ -46,8 +45,7 @@ terminates after the child exits, so the app can wait for the allocation to be
 released before starting another model. If the session fails, active and queued
 turns receive an error with the session's stop reason after any streamed text.
 A worker disconnect includes the exit code or signal when available. Switching
-chats, projects, or a chat's
-model selection leaves the runtime available. Standalone CLI and one-shot
+the selected chat model leaves the runtime available. Standalone CLI and one-shot
 private clients use `chat` without a session ID.
 
 A connection contains `id` (UUID), `name`, `provider`, `baseUrl` (optional), and `modelId`. A chat message contains `role` (`user` or `assistant`) and `content`. The
@@ -174,7 +172,7 @@ harness uses the context allocation policy above. The local reply ceiling
 is 2,048 tokens per turn. The separate Ollama-compatible local service
 retains its existing 8,192-token ceiling.
 
-Fritz local models use the shared harness tool loop when a project folder is
+Fritz local models use the shared harness tool loop when a folder is
 attached. The pinned GGUF runs in process through llama.cpp. Catalog models
 marked to disable thinking use reasoning effort off; tool choice is automatic.
 Structured calls and tool results remain
@@ -219,7 +217,7 @@ same Mac. It requires `Authorization: Bearer <token>` on every request.
 /fritz/v1/chat/completions` accepts a model ID and system, user, and assistant
 text messages and returns OpenAI-compatible server-sent events. The service
 shares the local API's model admission, 8,192-token context limit and
-2,048-token reply limit. Remote requests have no project or tool access.
+2,048-token reply limit. Remote requests have no folder or tool access.
 
 New Models and Edit Models expose Download and Start/Stop for Fritz chat
 models. API starts check catalog memory recommendations and current available
@@ -249,10 +247,10 @@ Each user message can include an optional `images` array of up to eight
 before encoding. Images count toward the existing message byte and context
 budgets. Remote adapters and Ollama pass images in the provider's native input
 format. The bundled Fritz text runtime rejects image inputs. The Mac app includes
-extracted document text and project-relative file references in message
+extracted document text in message
 `content` as labeled attachment data.
 
-`chat` additionally accepts `projectPath` (an absolute existing directory) and
+`chat` additionally accepts `folderPath` (an absolute existing directory) and
 `maxTurns` (1–40, default 24). The optional `instructions` string supplies the
 chat's saved instructions. Omission uses the built-in default, and an explicit
 empty string clears the configurable instructions. The harness retains the
@@ -274,15 +272,14 @@ accepts up to 24 nonblank entries, 1,024 UTF-8 bytes per entry and 4,096
 bytes overall. It imports any entries from the previous app settings store
 on first access and removes the previous copy after a successful import.
 
-The app sends the directory belonging to the request's thread and the CLI resolves `--project` to an absolute
-path. Optional `projectAccess` controls the project tools for each request.
-The desktop app sends the chat's saved access choice or the app default when
-the chat follows Settings.
+Desktop chat never supplies a directory. Standalone clients can attach a folder
+per request. The CLI resolves `--folder` to an absolute path. The optional
+`folderAccess` value controls the available tools.
 `readOnly` (the default) enables listing and reading. `readWrite` adds file
 creation, editing, and the macOS `trash_file` tool. `commands` also enables shell commands. `disabled`
-skips opening the project folder, including reading its root `AGENTS.md`.
+skips opening the folder, including reading its root `AGENTS.md`.
 The harness registers only the tools allowed by this setting and requires a
-project path before enabling any project tools. Browser references
+folder path before enabling any folder tools. Browser references
 remain URLs in message history. The app also sends an optional `browserTabs`
 array of up to four `{id,title,url}` objects for the current message. That
 array enables `inspect_page(tab)`, `click_element(tab, element)`, and
@@ -296,7 +293,7 @@ the engine selected in General Settings (DuckDuckGo by default) using a nonpersi
 IDs and titles. A read accepts an ID issued within that chat turn and returns
 the final URL, title, up to 10,000 UTF-16 code units of page text, and a
 truncation flag. The search snippet, when present, is labeled separately. Both calls use the existing host tool reply and cancellation
-path. Inbox tab conditions do not advertise research tools.
+path.
 
 A tab descriptor can also advertise `nativeObservation: true`. For these tabs,
 `read_page(tab)` reads the referenced WebKit or Chromium tab’s main-document accessibility tree and checks
@@ -309,13 +306,10 @@ page scripts. WebKit reads require macOS Accessibility permission for Fritz.
 A denied read returns an actionable error and no page data. Element IDs for
 interaction still come from `inspect_page`.
 
-Inbox condition checks pass one tab with `nativeObservation: true` and
-`observationOnly: true`. The harness admits only `read_page` for that ID. A
-check uses the selected model in a fresh turn with the condition and its last
-observation. The app accepts a bounded `{matched, observation}` result after a
-successful tab read. It persists the match before posting a local notification.
+A client can limit a referenced tab to `read_page` by setting both
+`nativeObservation` and `observationOnly` to true.
 
-`tools.list` returns `{project,browser,decision}`, with each group containing
+`tools.list` returns `{browser,decision,integrations}`, with each group containing
 `{name,description}` records derived from the harness tool definitions.
 
 The app sends `decisionToolModel` as `automatic` or an ID from
@@ -339,10 +333,10 @@ The service resolves the saved provider and key, then writes one configuration
 line to its private stdin:
 
 ```json
-{"request":{"connectionId":"UUID","model":"model-id","messages":[{"role":"user","content":"Summarize my notes"}],"projectPath":"/path/to/notes","maxTurns":24},"connection":{"id":"UUID","name":"Example","provider":"openai-compatible","baseUrl":"http://localhost:8000/v1","modelId":"model-id"},"apiKey":null}
+{"request":{"connectionId":"UUID","model":"model-id","messages":[{"role":"user","content":"Summarize my notes"}],"folderPath":"/path/to/notes","maxTurns":24},"connection":{"id":"UUID","name":"Example","provider":"openai-compatible","baseUrl":"http://localhost:8000/v1","modelId":"model-id"},"apiKey":null}
 ```
 
-When supplied, `projectAccess` is a top-level field in the private harness envelope.
+When supplied, `folderAccess` is a top-level field in the private harness envelope.
 
 `apiKey` is either null or a secret transmitted only over this pipe. Never put
 this envelope in a log. The harness never returns it. The service keeps stdin
@@ -379,13 +373,13 @@ inspect a failed command. Incomplete provider streams never dispatch tools.
 FritzClaw drives every chat, including chats without a folder and Fritz local
 models. Fritz supplies provider IO, preserves native reasoning and tool-result
 history, and enforces execution limits. The host advertises tools for the
-current attachments and recall opt-in. FritzClaw dispatches authorized batches
+current attachments, browser references and enabled integrations. FritzClaw dispatches authorized batches
 through the host and advances after the provider-native receipts are recorded.
 Calls run sequentially. The run returns when a complete model turn contains
 text and no tool calls, or fails on its turn/tool/context/deadline limit.
 The final permitted model turn cannot dispatch further tool calls.
 
-Project tools are `list_files`, `read_file`, `create_file`, `edit_file`, and
+Folder tools are `list_files`, `read_file`, `create_file`, `edit_file`, and
 `run_command`. See `src/tools.rs` for typed arguments and runtime validation.
 `read_file` displays `N: ` line-number prefixes. These prefixes are metadata,
 not file content; `edit_file` expects literal text without those prefixes.
@@ -432,17 +426,6 @@ without truncating state. Confidence formulas remain engine-specific; see the
 including objects. All decision requests have a 120-second harness deadline;
 closing stdin or sending SIGTERM/SIGINT cancels native loading/inference too.
 
-The chat protocol accepts `recallPastChats: true` to advertise
-`search_past_chats` for one message. The macOS composer leaves it unset. The private `host_tool_call` asks the app to search other active
-chats in the current project. The app supplies the initiating thread ID and
-query to `memory.recallPastChats` as `{threadId,query}`. The agent reads a
-scoped snapshot from the transcript database and uses FritzClaw's FTS5 search
-to rank passages in a temporary in-memory index. A successful
-`chat.toolResult` supplies up to five `{title, excerpt, sourceURL}` objects
-in `matches`. Scope comes from the initiating app chat and is evaluated
-when the tool runs. The app saves the activity for inspection and omits raw
-search exchanges from later model requests.
-
 ### Desktop integration tools
 
 The macOS app passes `desktopTools` with the permitted tool names for this turn.
@@ -455,10 +438,9 @@ tool activity omits the arguments and returned data. Channel chat requests
 consume only the `text` parameter and do not advertise desktop tools.
 
 macOS Chat may advertise the `ask_user` desktop tool with a required
-`question` string. The host shows the question in Chat and Inbox. An explicit
+`question` string. The host shows the question inline in Chat. An explicit
 reply returns `{"answer":"…"}` for the same call. Declining, stopping the turn,
 or letting the approval window expire returns an error or cancels the turn.
-Inbox keeps interrupted requests for review after the live call has ended.
 
 ### Calendar
 
@@ -604,27 +586,3 @@ cleanup error returns the new setting with an actionable `warning`; it does not
 pretend the setting change rolled back. Setting changes exclude active downloads;
 relocation additionally takes file/directory use locks so affected loaded models
 must stop first. Cancellation and stdin closure release locks normally.
-
-## Linear on macOS
-
-The desktop app sends these private pipe requests to its bundled agent. Native desktop chat relays approved issue and comment actions through these methods. OAuth operations remain private to the app and agent. Only the system browser and the agent participate in OAuth. Tokens stay in Keychain.
-
-| Method | Parameters | Result |
-| --- | --- | --- |
-| `linear.status` | None | Optional connection with organization UUID, viewer UUID and workspace name, plus granted `canWrite` |
-| `linear.begin` | Public `clientID` and optional `enableWriting` | Authorization URL with read scope, state and an S256 challenge. Writing adds the issue and comment scopes. |
-| `linear.finish` | Callback `code` and `state` | Connection identity and granted `canWrite` after exchange and viewer lookup |
-| `linear.disconnect` | None | `revoked` indicates whether remote revocation was confirmed |
-| `linear.inbox`, `linear.issues`, `linear.projects`, `linear.teams` | Expected `connection` and GraphQL `variables` | Paginated `data.page` |
-| `linear.issue`, `linear.project`, `linear.team` | Expected connection and variables containing the record ID | `data.item` |
-| `linear.comments`, `linear.projectTeams`, `linear.teamProjects` | Expected connection and variables containing the parent ID and optional cursor | Paginated `data.parent.page` |
-| `linear.createIssue` | Expected connection, with `draftID`, `teamID`, `title` and optional `description` in variables | `data.write` with success and created issue ID |
-| `linear.updateIssue` | Expected connection, with issue `id` and at least one of `title` or `description` in variables | `data.write` with success and updated issue ID |
-| `linear.createComment` | Expected connection, with issue `id`, `draftID` and `body` in variables | `data.write` with success and created comment ID |
-
-The agent checks scopes after any token rotation and builds mutation inputs from the listed fields. Each create draft keeps its UUID across retries. Writes require explicit submission from a native form.
-
-The agent selects a fixed query for each read and validates the expected connection against Keychain. Resource reads can report `offline`, `unavailable`, or `reconnect` in the failure field. Other errors use the normal protocol error envelope. The app uses cached pages after connectivity failures and clears affected previews when access is lost. Disconnect invalidates outstanding app reads. The client initiates Inbox reads on user interaction and lifecycle events, with no recurring synchronization timer.
-
-
-Desktop Chat offers `linear_create_issue`, `linear_update_issue`, and `linear_post_comment` when the current Linear connection has write access. The app resolves the team key or issue identifier with a fresh read, shows a review in Chat and Inbox, and checks the captured connection again after approval. The model receives a success receipt with the item ID and available Linear link. A declined, timed-out, or stale approval cannot submit a mutation.

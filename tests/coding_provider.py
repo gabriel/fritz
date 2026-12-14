@@ -23,7 +23,7 @@ class CodingProvider(Provider):
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.end_headers()
-            self.wfile.write(json.dumps({"data": [{"id": name, "name": name} for name in ["coding-test", "cancel-command", "fritz-test", "live-browser", "inbox-condition", "past-chat-search", "calendar-test", "decision-test"]]}).encode())
+            self.wfile.write(json.dumps({"data": [{"id": name, "name": name} for name in ["coding-test", "cancel-command", "fritz-test", "live-browser", "read-only-tab", "calendar-test", "decision-test"]]}).encode())
         else:
             super().do_GET()
 
@@ -62,21 +62,21 @@ class CodingProvider(Provider):
         if "cancel-command" in model:
             if n == 0:
                 call = ("run_command", {"command": "echo $$ > running.pid; sleep 30 & echo $! > descendant.pid; wait", "timeout_seconds": 120})
-        elif model.startswith("project-access"):
+        elif model.startswith("folder-access"):
             calls = [
                 ("read_file", {"path": "hello.txt"}),
                 ("edit_file", {"path": "hello.txt", "old_text": "before", "new_text": "after"}),
                 ("run_command", {"command": "touch command-ran"}),
             ]
-            if model.startswith("project-access-trash-"):
-                calls.insert(2, ("trash_file", {"path": model.removeprefix("project-access-") + ".txt"}))
+            if model.startswith("folder-access-trash-"):
+                calls.insert(2, ("trash_file", {"path": model.removeprefix("folder-access-") + ".txt"}))
             if n < len(calls):
                 call = calls[n]
         elif model == "trash-paths":
             paths = ["../outside.txt", ".", "subfolder", "outside-link.txt", "inside-link.txt", ".GIT/config"]
             if n < len(paths):
                 call = ("trash_file", {"path": paths[n]})
-        elif model == "inbox-condition":
+        elif model == "read-only-tab":
             assert kind == "compatible"
             assert {tool["function"]["name"] for tool in payload["tools"]} == {"read_page"}
             if n == 0:
@@ -133,17 +133,6 @@ class CodingProvider(Provider):
                     "question": "Does the meeting last one hour?",
                     "kind": "noul",
                 })
-        elif model == "past-chat-search":
-            assert kind == "compatible"
-            advertised = {tool["function"]["name"] for tool in payload.get("tools", [])}
-            needed = history[-1]["content"] == "Recall Cedar" if n == 0 else True
-            assert ("search_past_chats" in advertised) == needed
-            if needed and n == 0:
-                call = ("search_past_chats", {"query": "Cedar"})
-            if n:
-                match, = json.loads(results[-1]["content"])["matches"]
-                assert "Cedar" in match["excerpt"]
-                assert match["sourceURL"].startswith("fritz://past-chat/")
         elif model == "calendar-test":
             assert kind == "compatible"
             advertised = {tool["function"]["name"] for tool in payload.get("tools", [])}
@@ -180,7 +169,7 @@ class CodingProvider(Provider):
             if n == 0:
                 call = ("create_file", {"path": "../outside.txt", "content": "wrong"})
             else:
-                assert "relative project path" in json.dumps(results)
+                assert "relative folder path" in json.dumps(results)
         elif payload.get("tools"):
             if n == 0:
                 call = ("read_file", {"path": "hello.txt"})
@@ -193,7 +182,7 @@ class CodingProvider(Provider):
             elif n == 3:
                 assert "verified" in json.dumps(results)
         text = "Updated hello.txt and verified the result." if n else "Hello from Fritz."
-        if model == "inbox-condition" and n:
+        if model == "read-only-tab" and n:
             page = json.loads(results[-1]["content"])
             matched = "Pickup ready" in page["text"]
             text = json.dumps({"matched": matched, "observation": "Pickup ready" if matched else "Waiting for pickup"})
@@ -202,9 +191,6 @@ class CodingProvider(Provider):
         if model == "decision-test" and n:
             outcome = json.loads(results[-1]["content"])
             text = outcome["error"] if "error" in outcome else f'Probability: {outcome["answers"]["judgment"]["noul"]}'
-        if model == "past-chat-search" and n:
-            match, = json.loads(results[-1]["content"])["matches"]
-            text = f'The plan is Cedar. [Source chat]({match["sourceURL"]})'
         if model == "calendar-test" and n:
             event, = json.loads(results[-1]["content"])["events"]
             text = f'Fritz Calendar Verification. [Event source]({event["sourceURL"]})'

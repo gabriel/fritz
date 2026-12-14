@@ -15,7 +15,7 @@ fritz add-provider --name Ollama --provider ollama --model llama3.2 --default
 fritz models
 fritz chat "Make a packing list for a three-day trip" --model llama3.2
 fritz chat --connection Ollama --model llama3.2 < prompt.txt
-fritz chat "Summarize the notes in this folder" --project /path/to/folder
+fritz chat "Summarize the notes in this folder" --folder /path/to/folder
 ```
 
 Use **Settings → General → Command Line** to install a symlink to the CLI from
@@ -24,9 +24,9 @@ remains available for a checkout-local CLI. Use `--api-key-stdin` with `add-prov
 read a key from standard input. Keys are never command-line arguments. `fritz
 default-provider NAME` changes the default, and `fritz remove-provider NAME` removes the
 connection and its saved key. The CLI shares the app’s provider settings and does not
-modify the app’s transcript. The `--project` option attaches a folder with read-only
-access when the model supports native function calling. Pass `--project-access read-write`
-to allow file changes or `--project-access commands` to also allow shell commands. See
+modify the app’s transcript. The `--folder` option attaches a folder with read-only
+access when the model supports native function calling. Pass `--folder-access read-write`
+to allow file changes or `--folder-access commands` to also allow shell commands. See
 [folder access and limits](folder-actions.md). Assistant text goes
 to stdout and action summaries to stderr.
 

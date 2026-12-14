@@ -70,7 +70,6 @@ extension ChatToolActivity {
         case "read_page", "inspect_page", "search_web", "read_web_result": "globe"
         case "click_element": "cursorarrow"
         case "fill_field": "keyboard"
-        case "search_past_chats": "magnifyingglass"
         case "read_calendar_events": "calendar"
         case "evaluate_decision": "checkmark.diamond"
         default: "wrench"

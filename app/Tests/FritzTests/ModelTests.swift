@@ -138,7 +138,7 @@ final class ModelTests: XCTestCase {
     @MainActor func testChangingModelsKeepsOnlySupportedReasoningAndSpeedSettings() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
-        let store = ChatStore(agent: AgentClient(), repository: ProjectRepository(directory: root), threadID: UUID())
+        let store = ChatStore(agent: AgentClient(), repository: ChatRepository(directory: root), threadID: UUID())
         store.select(ChatModelOption(connection: ProviderConnection(name: "OpenAI", provider: .openAI, modelID: "gpt-6-luna")))
         XCTAssertEqual(store.effort, .medium)
         XCTAssertEqual(store.speed, .standard)

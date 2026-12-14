@@ -9,7 +9,6 @@ struct ChatAttachment: Codable, Equatable, Identifiable, Sendable {
     enum Payload: Codable, Equatable, Sendable {
         case text(String)
         case image(ChatInputImage)
-        case projectFile(path: String, root: String)
     }
 
     var id = UUID()
@@ -25,16 +24,13 @@ struct ChatAttachment: Codable, Equatable, Identifiable, Sendable {
         switch payload {
         case .image: "photo"
         case .text: "doc"
-        case .projectFile: "link"
         }
     }
 
-    func context(projectPath: String?) -> [String: String] {
+    func context() -> [String: String] {
         switch payload {
         case .text(let text): ["name": name, "text": text]
         case .image: ["name": name, "type": "image"]
-        case .projectFile(let path, let root):
-            projectPath == root ? ["name": name, "projectPath": path] : ["name": name, "type": "unavailable project file"]
         }
     }
 
@@ -44,7 +40,7 @@ struct ChatAttachment: Codable, Equatable, Identifiable, Sendable {
     private static let maximumTextBytes = 128 * 1024
     private static let maximumImageBytes = 240 * 1024
 
-    @concurrent static func read(_ url: URL, projectPath: String?) async throws -> Self {
+    @concurrent static func read(_ url: URL) async throws -> Self {
         try Task.checkCancellation()
         let access = url.startAccessingSecurityScopedResource()
         defer { if access { url.stopAccessingSecurityScopedResource() } }
@@ -55,24 +51,14 @@ struct ChatAttachment: Codable, Equatable, Identifiable, Sendable {
         guard values.isRegularFile == true else {
             throw AgentFailure(message: "Choose a regular file.")
         }
-        let relativePath = projectPath.flatMap { path -> String? in
-            let root = URL(fileURLWithPath: path).resolvingSymlinksInPath().standardizedFileURL.pathComponents
-            let components = file.pathComponents
-            guard components.count > root.count, components.starts(with: root) else { return nil }
-            return components.dropFirst(root.count).joined(separator: "/")
-        }
-        func projectFile(or message: String) throws -> Self {
-            guard let relativePath, let projectPath else { throw AgentFailure(message: message) }
-            return Self(name: name, payload: .projectFile(path: relativePath, root: projectPath))
-        }
         guard (values.fileSize ?? 0) <= maximumFileBytes else {
-            return try projectFile(or: "Choose a file of 16 MiB or smaller.")
+            throw AgentFailure(message: "Choose a file of 16 MiB or smaller.")
         }
         let handle = try FileHandle(forReadingFrom: file)
         defer { try? handle.close() }
         let data = try handle.read(upToCount: maximumFileBytes + 1) ?? Data()
         guard data.count <= maximumFileBytes else {
-            return try projectFile(or: "Choose a file of 16 MiB or smaller.")
+            throw AgentFailure(message: "Choose a file of 16 MiB or smaller.")
         }
         try Task.checkCancellation()
         if values.contentType?.conforms(to: .pdf) == true || data.starts(with: "%PDF-".utf8) {
@@ -84,11 +70,11 @@ struct ChatAttachment: Codable, Equatable, Identifiable, Sendable {
         }
         if let text = plainText(data) {
             guard text.utf8.count <= maximumTextBytes else {
-                return try projectFile(or: "Choose a text file of 128 KiB or smaller.")
+                throw AgentFailure(message: "Choose a text file of 128 KiB or smaller.")
             }
             return Self(name: name, payload: .text(text))
         }
-        return try projectFile(or: "Choose a photo, PDF, or a UTF-8 or UTF-16 text file.")
+        throw AgentFailure(message: "Choose a photo, PDF, or a UTF-8 or UTF-16 text file.")
     }
 
     private static func plainText(_ data: Data) -> String? {

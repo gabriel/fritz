@@ -4,28 +4,20 @@
 
 ```mermaid
 flowchart LR
-    App[Fritz.app] -->|private NDJSON| Service[fritz --agent]
     CLI[fritz chat] --> Harness[fritz-harness chat]
-    Service -->|one child per request| Harness
     Harness <-->|streamed actions and results| Provider[Model provider]
     Harness --> Tools[Attached folder]
 ```
 
-In a chat with an attached folder, the **Project Access** menu in the composer
-shows that chat's access level. A choice made there is saved with that chat.
-To follow the app default again, choose **Use Settings Default**. Set the
-default in **Settings → Permissions → Default Project Access**. Each request
-uses the chat's access level when you send it.
+The desktop chat has no folder access. For a single CLI request, attach a
+folder with `--folder` and choose the allowed actions with `--folder-access`.
 
-| Project Access | Allowed actions |
+| Folder access | Allowed actions |
 | --- | --- |
-| Off | No folder tools or automatic reading of the folder's `AGENTS.md` |
-| Read Only (default) | List directories and read files |
-| Read & Write | Also create and edit files, and move regular files to Trash on macOS |
-| Read, Write & Run Commands | Also run shell commands |
-
-For CLI requests, use `--project-access disabled|read-only|read-write|commands`
-with `--project`. The CLI defaults to read-only access.
+| `disabled` | No folder tools or automatic reading of the folder's `AGENTS.md` |
+| `read-only` (default) | List directories and read files |
+| `read-write` | Also create and edit files, and move regular files to Trash on macOS |
+| `commands` | Also run shell commands |
 
 Folder actions accept relative paths and reject parent traversal, `.git`, and symlinks
 that resolve outside the selected folder. Changes require a unique `old_text` match and
@@ -33,7 +25,7 @@ replace files atomically, preserving permissions; new-file creation never overwr
 With folder access enabled, the harness reads the folder's root `AGENTS.md` when present and instructs the model to
 check nested guidance before changes.
 
-On macOS, `trash_file` calls Foundation directly to move one regular project
+On macOS, `trash_file` calls Foundation directly to move one regular
 file to the system Trash. It works with shell access disabled.
 It rejects directories and symbolic links. Look in Finder’s Trash to recover
 the file. If the move fails, Fritz reports the error without retrying as a

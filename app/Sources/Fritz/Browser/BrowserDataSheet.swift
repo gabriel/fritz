@@ -96,6 +96,8 @@ final class BrowserDataActions {
 enum BrowserCookieStore {
 #if !FRITZ_CHROMIUM
     static let websiteData: WKWebsiteDataStore = {
+        let profile = Workspaces.shared.current
+        if !profile.isPrimary { return WKWebsiteDataStore(forIdentifier: profile.id) }
         guard let raw = Bundle.main.object(forInfoDictionaryKey: "FritzWebKitDataStoreID") as? String else {
             return .default()
         }
@@ -150,7 +152,7 @@ struct BrowserImportSheet: View {
                     Toggle("Cookies", isOn: $cookies).disabled(actions.busy || source?.hasCookies != true)
                     Toggle("Saved passwords", isOn: $passwords).disabled(actions.busy || source?.hasPasswords != true)
                 }
-                Text("Import merges data into this Fritz build and replaces matching cookies and accounts. macOS may ask permission to read the source browser’s Keychain item. Passwords are saved in Fritz’s own Keychain and filled only when you choose Fill Password.")
+                Text("Import merges data into this workspace and replaces matching cookies and accounts. macOS may ask permission to read the source browser’s Keychain item. Passwords are saved in Fritz’s own Keychain and filled only when you choose Fill Password.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 if actions.busy { ProgressView("Importing…").controlSize(.small) }
                 if let message = actions.message { Text(message).textSelection(.enabled).fixedSize(horizontal: false, vertical: true) }

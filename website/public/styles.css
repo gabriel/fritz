@@ -800,7 +800,10 @@ h3 {
   text-underline-offset: 0.16em;
 }
 
-.inbox-feature {
+.memory-feature {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(24px, 4vw, 48px);
   max-width: calc(var(--max) - 2 * var(--gutter));
   margin: 0 auto var(--section-space);
   width: calc(100% - 2 * var(--gutter));
@@ -810,15 +813,10 @@ h3 {
   scroll-margin-top: 88px;
 }
 
-.inbox-feature p {
+.memory-feature p {
   max-width: 68ch;
   margin-top: 16px;
   font: 400 1rem/1.55 var(--font-brand);
-}
-
-.inbox-feature p:last-child {
-  color: var(--caption);
-  font-size: 0.9rem;
 }
 
 .everyday {
@@ -884,6 +882,7 @@ h3 {
 
 @media (max-width: 800px) {
   .intro,
+  .memory-feature,
   .everyday {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -166,17 +166,12 @@ python3 scripts/capture-website.py --skip-build
 ```
 
 The script launches `dist/Fritz.app` with a temporary `FRITZ_DATA_DIR` and
-empty model directory. It seeds the fresh project with synthetic excerpts from
-a GitHub pull request and a Linear issue. A keyless loopback provider
-orchestrates two file reads and a command that retrieves RFC 9110 from
-`www.rfc-editor.org`. The capture therefore needs network access to that site.
-The provider checks the returned evidence before streaming its example reply.
-The script sends the prompt through the app’s Accessibility controls, waits
-for the reply and tool activity to persist, and captures the window in both
-appearances with ScreenCaptureKit. The research uses illustrative GitHub and
-Linear records and leaves both services untouched.
+empty model directory. A keyless loopback provider streams a sample weekend
+plan into the single conversation. The script sends the prompt through the
+app’s Accessibility controls, waits for the reply to persist, enters a
+follow-up draft and captures both appearances with ScreenCaptureKit.
 
-The default window is 1120 × 740 points; `--width` and `--height` change it.
+The default capture size is 600 × 620 points. `--width` and `--height` change it.
 Use a display with enough space for that window at position (40, 60). Images
 are saved to `website/public/fritz-light.png` and `fritz-dark.png`; if you change
 the dimensions, update the homepage image's width and height attributes to the

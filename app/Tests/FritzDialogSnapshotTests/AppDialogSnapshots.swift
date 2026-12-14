@@ -5,18 +5,6 @@ import XCTest
 
 @MainActor
 final class AppDialogSnapshots: XCTestCase {
-    func testProjectDialogs() async throws {
-        try DialogSnapshot.requireEnabled()
-        let root = try temporaryDirectory()
-        let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
-        await workspace.restore()
-        try await snapshot(NewProjectSheet(workspace: workspace), named: "new-project-empty")
-        try await snapshot(RenameItemSheet(item: .init(id: UUID(), title: "Sample project", isProject: true),
-                                           save: { _ in }), named: "rename-project")
-        try await snapshot(RenameItemSheet(item: .init(id: UUID(), title: "Planning notes", isProject: false),
-                                           save: { _ in }), named: "rename-thread")
-    }
-
     func testBrowserImportDialog() async throws {
         try DialogSnapshot.requireEnabled()
         let root = try temporaryDirectory()
@@ -64,13 +52,12 @@ final class AppDialogSnapshots: XCTestCase {
         try DialogSnapshot.requireEnabled()
         let root = try temporaryDirectory()
         let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
-        await workspace.restore()
-        _ = try await workspace.createProject(name: "Sample project", directory: root)
-        let thread = try XCTUnwrap(workspace.selectedThreadID)
+        await workspace.restoreConversation()
+        let thread = try XCTUnwrap(workspace.selectedChat?.threadID)
         let body = "This is the stored body of a sample message.\n\nIt contains multiple paragraphs."
         let model = ChatModelOption(connection: ProviderConnection(name: "Example", provider: .openAICompatible, modelID: "fixture"))
         let turn = try await workspace.repository.beginTurn(thread: thread, turn: UUID(), prompt: body,
-                                                            preferences: .init(), model: model, projectPath: root.path)
+                                                            preferences: .init(), model: model)
         let entry = ChatMessage(id: turn.user, sequence: turn.sequence, role: "user", content: body)
         try await snapshot(ChatStoredBody(entry: entry, repository: workspace.repository), named: "stored-message-body")
     }

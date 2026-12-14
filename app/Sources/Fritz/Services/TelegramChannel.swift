@@ -52,8 +52,7 @@ private final class TelegramRedirectPolicy: NSObject, URLSessionTaskDelegate {
         config.timeoutIntervalForRequest = 20
         config.timeoutIntervalForResource = 25
         session = URLSession(configuration: config, delegate: TelegramRedirectPolicy(), delegateQueue: nil)
-        let namespace = Bundle.main.object(forInfoDictionaryKey: "FritzKeychainService") as? String
-            ?? "dev.fritz.provider-credentials"
+        let namespace = Workspaces.shared.current.keychainService
         keychainService = namespace + ".telegram"
     }
 

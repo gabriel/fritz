@@ -4,9 +4,6 @@ mod channel_chat;
 mod chat_entrypoint;
 #[path = "entrypoints/decision.rs"]
 mod decision_entrypoint;
-#[cfg(target_os = "macos")]
-mod linear;
-mod past_chat_recall;
 mod personal_memory;
 #[cfg(target_os = "macos")]
 mod whatsapp;
@@ -92,12 +89,12 @@ enum Command {
         effort: Option<String>,
         #[arg(long, value_parser = ["standard", "priority", "flex"])]
         speed: Option<String>,
-        /// Attach a folder for project tools.
+        /// Attach a folder for this request.
         #[arg(long)]
-        project: Option<String>,
-        /// Project tools to allow (default: read-only). Commands run with your user permissions.
-        #[arg(long, value_enum, requires = "project")]
-        project_access: Option<fritz::tools::ProjectAccess>,
+        folder: Option<String>,
+        /// Folder tools to allow (default: read-only). Commands run with your user permissions.
+        #[arg(long, value_enum, requires = "folder")]
+        folder_access: Option<fritz::tools::FolderAccess>,
         #[arg(long, default_value_t = 24, value_parser = clap::value_parser!(u32).range(1..=40))]
         max_turns: u32,
     },
@@ -165,7 +162,6 @@ async fn dispatch(
     let params = &request.params;
     #[cfg(target_os = "macos")]
     match request.method.as_str() {
-        method if method.starts_with("linear.") => return linear::request(method, params).await,
         "whatsapp.request" => return whatsapp::request(params.clone()).await,
         "channel.chat" => return channel_chat::chat(params, sessions).await,
         _ => {}
@@ -181,10 +177,10 @@ async fn dispatch(
     if request.method.starts_with("modelStorage.") {
         return fritz::model_storage::dispatch(&request.method, params, &emit).await;
     }
-    if request.method == "memory.recallPastChats" {
-        return past_chat_recall::dispatch(params.clone()).await;
-    }
-    if request.method.starts_with("memory.") {
+    if matches!(
+        request.method.as_str(),
+        "memory.list" | "memory.save" | "memory.delete"
+    ) {
         return personal_memory::dispatch(request.method.clone(), params.clone()).await;
     }
     if let Some(result) = models_service()?
@@ -197,6 +193,18 @@ async fn dispatch(
         "health" => Ok(json!({"name":"fritz","version":env!("CARGO_PKG_VERSION")})),
         "tools.list" => Ok(fritz::tools::catalog()),
         "chat" => {
+            for retired in [
+                "projectPath",
+                "projectAccess",
+                "projectId",
+                "threadId",
+                "inboxId",
+                "recallPastChats",
+            ] {
+                if params.get(retired).is_some() {
+                    bail!("Unsupported chat parameter: {retired}");
+                }
+            }
             let mut options: fritz::harness::ChatOptions = serde_json::from_value(params.clone())?;
             options.personal_memory = if params["includePersonalMemory"].as_bool() == Some(true) {
                 personal_memory::snapshot().await?
@@ -331,8 +339,7 @@ async fn agent() -> Result<()> {
                 "chat.startLocal" | "decisions.startLocal"
             );
             let host = (request.method == "chat"
-                && (request.params["recallPastChats"].as_bool() == Some(true)
-                    || request.params["includeCalendar"].as_bool() == Some(true)
+                && (request.params["includeCalendar"].as_bool() == Some(true)
                     || request.params["desktopTools"]
                         .as_array()
                         .is_some_and(|tools| !tools.is_empty())
@@ -549,8 +556,8 @@ async fn run() -> Result<()> {
             model,
             effort,
             speed,
-            project,
-            project_access,
+            folder,
+            folder_access,
             max_turns,
         }) => {
             let connection = config::find(connection.as_deref())?;
@@ -565,11 +572,11 @@ async fn run() -> Result<()> {
             if prompt.trim().is_empty() {
                 bail!("Enter a prompt.");
             }
-            let project = project
+            let folder = folder
                 .map(|path| {
                     std::fs::canonicalize(path)
                         .map(|p| p.to_string_lossy().into_owned())
-                        .context("Could not open the project folder.")
+                        .context("Could not open the folder.")
                 })
                 .transpose()?;
             let context = (connection.provider == config::ProviderKind::Fritz)
@@ -586,12 +593,12 @@ async fn run() -> Result<()> {
                     }],
                     effort,
                     speed,
-                    project_path: project,
+                    folder_path: folder,
                     max_turns: max_turns as usize,
                 },
                 fritz::harness::ChatOptions {
                     context,
-                    project_access: project_access.unwrap_or_default(),
+                    folder_access: folder_access.unwrap_or_default(),
                     ..Default::default()
                 },
                 None,

@@ -14,10 +14,10 @@ use tokio::io::{AsyncRead, AsyncReadExt};
 const FILE_LIMIT: usize = 512 * 1024;
 pub const OUTPUT_LIMIT: usize = 32 * 1024;
 
-/// Capabilities for a turn with an attached project.
+/// Capabilities for a turn with an attached folder.
 #[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, clap::ValueEnum)]
 #[serde(rename_all = "camelCase")]
-pub enum ProjectAccess {
+pub enum FolderAccess {
     Disabled,
     #[default]
     ReadOnly,
@@ -25,7 +25,7 @@ pub enum ProjectAccess {
     Commands,
 }
 
-impl ProjectAccess {
+impl FolderAccess {
     pub(crate) fn allows(self, tool: &str) -> Option<bool> {
         Some(match tool {
             "list_files" | "read_file" => !matches!(self, Self::Disabled),
@@ -51,16 +51,16 @@ pub fn bounded(text: &str, limit: usize) -> String {
 
 pub fn definitions() -> Vec<Value> {
     let string = json!({"type":"string"});
-    let path = json!({"type":"string","description":"Path relative to the attached project folder. Use '.' for the project root, or e.g. 'src/main.rs' for a file. Absolute paths, '..', and '.git' are not allowed."});
+    let path = json!({"type":"string","description":"Path relative to the attached folder. Use '.' for the folder root, or e.g. 'src/main.rs' for a file. Absolute paths, '..', and '.git' are not allowed."});
     let number = json!({"type":"integer","minimum":1});
     [
-        ("list_files", "List one project directory, sorted by name. Use path '.' to list the attached folder. Use offset to page through large directories. Symlinks are labeled; .git is excluded.", json!({"path":path,"offset":{"type":"integer","minimum":0}}), json!(["path"])),
-        ("read_file", "Read a UTF-8 project file with display-only line numbers. The 'N: ' prefixes are not file content; omit them when editing. start_line is one-based; max_lines defaults to 200 (maximum 1000). Read files before editing; output and file size are bounded.", json!({"path":path,"start_line":number,"max_lines":number}), json!(["path"])),
+        ("list_files", "List one directory, sorted by name. Use path '.' to list the attached folder. Use offset to page through large directories. Symlinks are labeled; .git is excluded.", json!({"path":path,"offset":{"type":"integer","minimum":0}}), json!(["path"])),
+        ("read_file", "Read a UTF-8 file with display-only line numbers. The 'N: ' prefixes are not file content; omit them when editing. start_line is one-based; max_lines defaults to 200 (maximum 1000). Read files before editing; output and file size are bounded.", json!({"path":path,"start_line":number,"max_lines":number}), json!(["path"])),
         ("create_file", "Create a new UTF-8 file without overwriting an existing file. The parent directory must exist. Maximum 512 KiB.", json!({"path":path,"content":string}), json!(["path","content"])),
         ("edit_file", "Atomically replace exactly one occurrence of old_text in an existing UTF-8 file. Read first and include enough context for a unique match. Use literal file text without read_file's display-only line-number prefixes in old_text and new_text. An empty or ambiguous old_text fails without writing.", json!({"path":path,"old_text":string,"new_text":string}), json!(["path","old_text","new_text"])),
         #[cfg(target_os = "macos")]
-        ("trash_file", "Move one regular project file to the macOS Trash when the user asks to remove it. Use a relative file path. Directories and symbolic links are rejected.", json!({"path":path}), json!(["path"])),
-        ("run_command", "Run a noninteractive /bin/bash command in the project, with optional relative working directory. Commands run with the user's permissions, not in an OS sandbox. Use only for the user's task; do not access unrelated files or secrets. Timeout defaults to 30 seconds, maximum 120. Output is capped; background processes are terminated when the command finishes. No interactive stdin.", json!({"command":string,"working_directory":path,"timeout_seconds":{"type":"integer","minimum":1,"maximum":120}}), json!(["command"])),
+        ("trash_file", "Move one regular file to the macOS Trash when the user asks to remove it. Use a relative file path. Directories and symbolic links are rejected.", json!({"path":path}), json!(["path"])),
+        ("run_command", "Run a noninteractive /bin/bash command in the folder, with optional relative working directory. Commands run with the user's permissions, not in an OS sandbox. Use only for the user's task; do not access unrelated files or secrets. Timeout defaults to 30 seconds, maximum 120. Output is capped; background processes are terminated when the command finishes. No interactive stdin.", json!({"command":string,"working_directory":path,"timeout_seconds":{"type":"integer","minimum":1,"maximum":120}}), json!(["command"])),
     ].into_iter().map(|(name, description, properties, required)| json!({"name":name,"description":description,"parameters":{"type":"object","properties":properties,"required":required,"additionalProperties":false}})).collect()
 }
 
@@ -72,7 +72,6 @@ pub fn catalog() -> Value {
             .collect::<Vec<_>>()
     };
     json!({
-        "project": entries(definitions()),
         "decision": entries(vec![json!({
             "name": crate::decision_client::TOOL_NAME,
             "description": crate::decision_client::TOOL_DESCRIPTION,
@@ -88,7 +87,7 @@ pub struct Workspace {
 impl Workspace {
     /// Register Fritz's folder actions with Rig. Execution and filesystem policy
     /// stay here; Rig handles argument decoding and canonical tool outcomes.
-    pub fn register(self: Arc<Self>, access: ProjectAccess) -> fritz_harness::tools::ToolSet {
+    pub fn register(self: Arc<Self>, access: FolderAccess) -> fritz_harness::tools::ToolSet {
         use fritz_harness::tools::{DynamicTool, ToolExecutionError, ToolOutput, ToolSet};
         let mut registry = ToolSet::default();
         for definition in definitions() {
@@ -131,11 +130,11 @@ impl Workspace {
 
     pub fn new(path: &str) -> Result<Self> {
         if !Path::new(path).is_absolute() {
-            bail!("Project path must be absolute.");
+            bail!("Folder path must be absolute.");
         }
-        let root = fs::canonicalize(path).context("The project folder is unavailable.")?;
+        let root = fs::canonicalize(path).context("The folder is unavailable.")?;
         if !root.is_dir() {
-            bail!("Choose an existing project directory.");
+            bail!("Choose an existing directory.");
         }
         Ok(Self { root })
     }
@@ -152,7 +151,7 @@ impl Workspace {
         {
             bail!(
                 "{}",
-                "Use a relative project path without '..' or '.git'. Use '.' for the attached project root (for example, list_files with {\"path\":\".\"})."
+                "Use a relative folder path without '..' or '.git'. Use '.' for the attached folder root (for example, list_files with {\"path\":\".\"})."
             );
         }
         let joined = self.root.join(relative);
@@ -171,7 +170,7 @@ impl Workspace {
                 .components()
                 .any(|c| c.as_os_str().eq_ignore_ascii_case(".git"))
         {
-            bail!("The path points outside the project or into .git.");
+            bail!("The path points outside the folder or into .git.");
         }
         Ok(resolved)
     }
@@ -322,11 +321,11 @@ impl Workspace {
                 let a: Args = serde_json::from_value(args)?;
                 // Resolve the parent, then inspect the named entry without following its link.
                 if Path::new(&a.path).file_name().is_none() {
-                    bail!("Choose a regular project file to move to Trash.");
+                    bail!("Choose a regular file to move to Trash.");
                 }
                 let path = self.resolve(&a.path, true)?;
                 if !fs::symlink_metadata(&path)?.is_file() {
-                    bail!("Choose a regular project file to move to Trash.");
+                    bail!("Choose a regular file to move to Trash.");
                 }
                 move_to_trash(&path)?;
                 Ok(json!({"trashed":a.path}))

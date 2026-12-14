@@ -7,7 +7,7 @@ enum ChatResponseClipboard {
 
     static func copy(
         _ message: ChatMessage,
-        from repository: ProjectRepository,
+        from repository: ChatRepository,
         isStreaming: Bool = false,
         to pasteboard: NSPasteboard = .general
     ) async throws -> Bool {
