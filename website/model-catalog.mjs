@@ -103,7 +103,7 @@ function modelRow({ id, name, creator, type, metadata, listing, abliterated, met
   const model = `<td data-value="${escape(name || id)}">${modelDetails(id, name, creator, type, metadata, listing)}</td>`;
   const released = releaseCell(metadata.release_date ? metadata : listing ?? metadata);
   return {
-    creator, capabilities,
+    creator, capabilities, score: metadata.benchmark_score?.points,
     html: `<tr data-creator="${escape(creator)}" data-type="${type}" data-model-id="${escape(id)}"${abliterated ? ' data-abliterated' : ''}${metal ? ' data-metal' : ''}${capabilities.length ? ` data-capabilities="${escape(capabilities.join(', '))}"` : ''}>${model}${released}${cells}</tr>`,
   };
 }
@@ -118,9 +118,30 @@ function table(title, headings, models) {
 const linkedOllamaID = (model) => model.ollama_library_id
   ?? (model.ollama_tag ? model.repository.split('/').at(-1) : undefined);
 
+function scoreCell(score) {
+  return cell(score?.points, (points) =>
+    `<a href="${escape(score.source_url)}" title="${escape(score.configuration)}">${points}</a>`);
+}
+
+function memoryCell(model, tokens) {
+  const cache = model.kv_cache_estimate;
+  if (!cache || cache.tokens !== tokens) return cell(null);
+  const resident = Math.max(0, model.size - (model.disk_backed_weight_bytes ?? 0));
+  const gib = (resident + cache.standard_bytes) / 2 ** 30;
+  return cell(gib, () => `<span title="Resident weights and standard KV cache at ${number(tokens)} tokens">${number(Math.ceil(gib * 10) / 10)} GiB</span>`);
+}
+
+function contextCell(maximum, tokens) {
+  if (tokens === maximum) return cell(maximum, number);
+  const compact = (n) => n % 1048576 === 0 ? `${n / 1048576}M` : n % 1024 === 0 ? `${n / 1024}k` : number(n);
+  const hint = `Default: ${number(tokens)} tokens. Maximum: ${number(maximum)} tokens.`;
+  return cell(maximum, () => `<span title="${hint}">${compact(tokens)}/${compact(maximum)}</span>`);
+}
+
 function localRow(model) {
   const type = model.category === 'decision' ? 'Decision' : 'LLM';
-  const score = model.benchmark_score;
+  const maximum = model.limit.context ?? model.limit.input;
+  const tokens = Math.min(model.limit.automatic_target ?? maximum, maximum);
   const ollamaID = linkedOllamaID(model);
   const listing = ollamaListings.get(ollamaID);
   const capabilities = listing?.capabilities ?? [];
@@ -129,9 +150,9 @@ function localRow(model) {
     abliterated: model.abliterated === true, metal: type === 'LLM' || ['bosun', 'pplx'].includes(model.engine),
     cells: [
       cell(model.size, gigabytes),
-      cell(model.memory_gb, (memory) => `${number(memory)} GB`),
-      cell(score?.points, (points) => `<a href="${escape(score.source_url)}" title="${escape(score.configuration)}">${points}</a>`),
-      cell(model.limit?.context ?? model.limit?.input, number),
+      memoryCell(model, tokens),
+      scoreCell(model.benchmark_score),
+      contextCell(maximum, tokens),
       capabilityCell(capabilities),
       model.ollama_tag && ollamaID ? cell('Ollama', () => ollamaLink(ollamaID)) : cell('Local'),
     ].join(''),
@@ -158,7 +179,7 @@ function ollamaRow(model) {
     id: `ollama:${id}`, name: model.name, creator: model.family, type: ollamaType(id, capabilities), capabilities, metadata: model,
     cells: [
       cell(bytes, () => escape(sizes.join('–'))),
-      cell(null), cell(null), cell(tokens, number),
+      cell(null), scoreCell(model.benchmark_score), cell(tokens, number),
       capabilityCell(capabilities), cell('Ollama', () => ollamaLink(id)),
     ].join(''),
   });
@@ -206,12 +227,11 @@ function pills(label, name, entries) {
 function filters({ local = false, models }) {
   const creators = [...new Set(models.map(({ creator }) => creator))].sort((a, b) => a.localeCompare(b));
   const creatorFilter = select('Creator', 'creator', [['', 'All creators'], ...creators.map((name) => [name, name])]);
-  const scores = [...new Set(catalog.local_chat.models.concat(catalog.local_decision.models)
-    .map((model) => model.benchmark_score?.points).filter(Number.isFinite))].sort((a, b) => a - b);
+  const scores = [...new Set(models.map((model) => model.score).filter(Number.isFinite))].sort((a, b) => a - b);
   const localFilters = [
     select('Score', 'score', [['', 'All scores'], ['scored', 'Scored only'], ['unscored', 'Unscored only'],
       ...scores.slice(1).map((points) => [points, `At least ${points}`])]),
-    '<label>Max RAM (GB) <input name="memory" type="number" min="1" step="1" inputmode="numeric"></label>',
+    '<label>Max RAM (GiB) <input name="memory" type="number" min="0.1" step="0.1" inputmode="decimal"></label>',
     select('Hardware', 'hardware', [['', 'Any hardware'], ['cpu', 'CPU only']]),
     '<label class="check"><input name="abliterated" type="checkbox"> Abliterated</label>',
   ];
@@ -261,7 +281,7 @@ function renderPage() {
     remoteRow(model.provider_name, model.id, model, {
       creator: provider === 'openai-decisions' ? 'OpenAI' : model.provider_name, type: 'Decision',
     })));
-  const localColumns = [['Model', 'text'], ['Released', 'text'], ['Download', 'number'], ['RAM (GB)', 'number'],
+  const localColumns = [['Model', 'text'], ['Released', 'text'], ['Download', 'number'], ['Est. RAM', 'number'],
     ['Score', 'number'], ['Context', 'number'], ['Capabilities', 'text'], ['Source', 'text']];
   const remoteColumns = [['Model', 'text'], ['Released', 'text'], ['Provider', 'text'], ['Input', 'number'],
     ['Output', 'number'], ['Cache read', 'number'], ['Context', 'number'], ['Capabilities', 'text']];
@@ -287,7 +307,8 @@ function renderPage() {
     <h2>Local models</h2>
     ${filters({ local: true, models: local })}
     ${table('Local models', localColumns, local)}
-    <p class="catalog-note"><a href="https://artificialanalysis.ai/methodology/intelligence-benchmarking">Score methodology</a></p>
+    <p class="catalog-note"><a href="https://artificialanalysis.ai/methodology/intelligence-benchmarking">Score methodology</a> · Artificial Analysis Intelligence Index v5.0.2. Scores refer to the linked model configuration. A dash means no comparable score or RAM estimate is available.</p>
+    <p class="catalog-note">Est. RAM includes resident weights and the standard KV cache at the default context. Runtime buffers require additional memory. Context shows default / maximum tokens when they differ. Ollama Library listings show the published maximum.</p>
   </section>
   <section id="remote" data-catalog-location>
     <h2>Remote models</h2>

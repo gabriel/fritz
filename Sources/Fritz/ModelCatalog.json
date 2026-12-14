@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "catalog_version": 25,
+  "catalog_version": 26,
   "generated_at": "2026-12-06T02:18:03+00:00",
   "minimum_rel_version": "0.1.11",
   "verification_contract": "A verified model completed REL's bounded text generation and synthetic tool-call round trip through the named provider adapter.",
@@ -26835,9 +26835,9 @@
         },
         "ollama_tag": "26b-a5b-iq4_NL",
         "kv_cache_estimate": {
-          "tokens": 8192,
-          "standard_bytes": 1614446592,
-          "quantized_bytes": 863404032
+          "tokens": 16384,
+          "standard_bytes": 3225059328,
+          "quantized_bytes": 1719042048
         },
         "release_date": "2026-11-20",
         "release_date_source_url": "https://thinkingmachines.ai/news/inkling-2-mini/"
@@ -26866,9 +26866,14 @@
         "release_date": "2026-11-20",
         "release_date_source_url": "https://thinkingmachines.ai/news/inkling-2-mini/",
         "kv_cache_estimate": {
-          "tokens": 8192,
-          "standard_bytes": 1614446592,
-          "quantized_bytes": 863404032
+          "tokens": 16384,
+          "standard_bytes": 3225059328,
+          "quantized_bytes": 1719042048
+        },
+        "benchmark_score": {
+          "points": 20,
+          "configuration": "Inkling 2 Mini",
+          "source_url": "https://artificialanalysis.ai/models/inkling-2-mini"
         }
       },
       {
@@ -26893,9 +26898,9 @@
         "release_date": "2026-10-01",
         "release_date_source_url": "https://models.dev/?search=apodex/apodex-1.1-mini:free",
         "kv_cache_estimate": {
-          "tokens": 8192,
-          "standard_bytes": 233635840,
-          "quantized_bytes": 157777920
+          "tokens": 262144,
+          "standard_bytes": 5434572800,
+          "quantized_bytes": 2920775680
         },
         "quantization": "Q4_K_M"
       },
@@ -26922,9 +26927,9 @@
         "release_date": "2026-10-01",
         "release_date_source_url": "https://models.dev/?search=apodex/apodex-1.1-mini:free",
         "kv_cache_estimate": {
-          "tokens": 8192,
-          "standard_bytes": 233635840,
-          "quantized_bytes": 157777920
+          "tokens": 262144,
+          "standard_bytes": 5434572800,
+          "quantized_bytes": 2920775680
         }
       },
       {
@@ -26947,9 +26952,9 @@
           "source_url": "https://huggingface.co/Jackrong/Qwopus3.8-27B-Flash/blob/main/config.json"
         },
         "kv_cache_estimate": {
-          "tokens": 8192,
-          "standard_bytes": 693764096,
-          "quantized_bytes": 446562304
+          "tokens": 262144,
+          "standard_bytes": 17336762368,
+          "quantized_bytes": 9288155136
         },
         "release_date": "2026-11-07",
         "release_date_source_url": "https://huggingface.co/Jackrong/Qwopus3.8-27B-Flash-GGUF/commit/002f131b886df35843254e96425eb3a7e5a8cdd8",
@@ -26977,9 +26982,9 @@
           "source_url": "https://huggingface.co/Jackrong/Qwopus3.8-27B-Flash-GGUF/blob/002f131b886df35843254e96425eb3a7e5a8cdd8/Qwopus3.8-27B-Flash-MTP-Q5_K_M.gguf"
         },
         "kv_cache_estimate": {
-          "tokens": 8192,
-          "standard_bytes": 693764096,
-          "quantized_bytes": 446562304
+          "tokens": 262144,
+          "standard_bytes": 17336762368,
+          "quantized_bytes": 9288155136
         },
         "release_date": "2026-11-07",
         "release_date_source_url": "https://huggingface.co/Jackrong/Qwopus3.8-27B-Flash-GGUF/commit/002f131b886df35843254e96425eb3a7e5a8cdd8",
@@ -27006,7 +27011,17 @@
           "source_url": "https://huggingface.co/meta-models/Muse-Glimmer-30B-GGUF/blob/b44f1072cf75e918a1b82a3a17b45c4389b076e7/Muse-Glimmer-30B-KQuant-17GB-Q4_K_M.gguf"
         },
         "release_date": "2026-10-19",
-        "release_date_source_url": "https://ai.meta.com/research/publications/muse-glimmer-30b-an-on-device-agentic-model/"
+        "release_date_source_url": "https://ai.meta.com/research/publications/muse-glimmer-30b-an-on-device-agentic-model/",
+        "kv_cache_estimate": {
+          "tokens": 131072,
+          "standard_bytes": 6979321856,
+          "quantized_bytes": 3712024576
+        },
+        "benchmark_score": {
+          "points": 6,
+          "configuration": "Muse Glimmer",
+          "source_url": "https://artificialanalysis.ai/models/muse-glimmer"
+        }
       },
       {
         "id": "qwen4-35b-a3b-iq3_xxs",
@@ -27036,7 +27051,12 @@
           "quantized_bytes": 182976512
         },
         "release_date": "2026-12-04",
-        "release_date_source_url": "https://github.com/QwenLM/Qwen4"
+        "release_date_source_url": "https://github.com/QwenLM/Qwen4",
+        "benchmark_score": {
+          "points": 25,
+          "configuration": "Qwen4 35B A3B (xhigh)",
+          "source_url": "https://artificialanalysis.ai/models/qwen4-35b-a3b"
+        }
       },
       {
         "id": "qwen3.8-27b-ud-q4_k_m",
@@ -27065,9 +27085,9 @@
         "release_date": "2026-08-14",
         "release_date_source_url": "https://github.com/QwenLM/Qwen3.8",
         "kv_cache_estimate": {
-          "tokens": 8192,
-          "standard_bytes": 693764096,
-          "quantized_bytes": 446562304
+          "tokens": 262144,
+          "standard_bytes": 17336762368,
+          "quantized_bytes": 9288155136
         },
         "quantization": "Q4_K_M",
         "ollama_library_id": "qwen3.8"
@@ -27092,9 +27112,9 @@
           "source_url": "https://huggingface.co/api/models/empero-ai/Qwen3.8-9B-Distill-GGUF/revision/760121cd70bb4c36b2b5ec58eb765e0df5987efe"
         },
         "kv_cache_estimate": {
-          "tokens": 8192,
-          "standard_bytes": 321126400,
-          "quantized_bytes": 197525504
+          "tokens": 262144,
+          "standard_bytes": 8642625536,
+          "quantized_bytes": 4618321920
         },
         "release_date": "2026-08-16",
         "release_date_source_url": "https://huggingface.co/empero-ai/Qwen3.8-9B-Distill-GGUF/commit/760121cd70bb4c36b2b5ec58eb765e0df5987efe",
@@ -27123,9 +27143,9 @@
         "release_date": "2026-04-22",
         "release_date_source_url": "https://github.com/QwenLM/Qwen3.8",
         "kv_cache_estimate": {
-          "tokens": 8192,
-          "standard_bytes": 693764096,
-          "quantized_bytes": 446562304
+          "tokens": 262144,
+          "standard_bytes": 17336762368,
+          "quantized_bytes": 9288155136
         },
         "quantization": "Q4_K_M"
       },
@@ -27151,9 +27171,9 @@
         "release_date": "2026-03-02",
         "release_date_source_url": "https://github.com/QwenLM/Qwen3.8",
         "kv_cache_estimate": {
-          "tokens": 8192,
-          "standard_bytes": 120864768,
-          "quantized_bytes": 75350016
+          "tokens": 262144,
+          "standard_bytes": 3241426944,
+          "quantized_bytes": 1733148672
         },
         "quantization": "Q4_K_M"
       },
@@ -27179,9 +27199,9 @@
         "release_date": "2026-03-02",
         "release_date_source_url": "https://github.com/QwenLM/Qwen3.8",
         "kv_cache_estimate": {
-          "tokens": 8192,
-          "standard_bytes": 120864768,
-          "quantized_bytes": 75350016
+          "tokens": 262144,
+          "standard_bytes": 3241426944,
+          "quantized_bytes": 1733148672
         },
         "quantization": "Q4_K_M"
       },
@@ -27207,9 +27227,9 @@
         "release_date": "2026-03-02",
         "release_date_source_url": "https://github.com/QwenLM/Qwen3.8",
         "kv_cache_estimate": {
-          "tokens": 8192,
-          "standard_bytes": 321126400,
-          "quantized_bytes": 197525504
+          "tokens": 262144,
+          "standard_bytes": 8642625536,
+          "quantized_bytes": 4618321920
         },
         "quantization": "Q4_K_M"
       },
@@ -27235,9 +27255,9 @@
         "release_date": "2026-03-02",
         "release_date_source_url": "https://github.com/QwenLM/Qwen3.8",
         "kv_cache_estimate": {
-          "tokens": 8192,
-          "standard_bytes": 321126400,
-          "quantized_bytes": 197525504
+          "tokens": 262144,
+          "standard_bytes": 8642625536,
+          "quantized_bytes": 4618321920
         },
         "quantization": "Q4_K_M",
         "ollama_library_id": "qwen3.5"
@@ -27264,9 +27284,9 @@
         "ollama_tag": "0.6b-q4_K_M",
         "quantization": "Q4_K_M",
         "kv_cache_estimate": {
-          "tokens": 8192,
-          "standard_bytes": 939524096,
-          "quantized_bytes": 501415936
+          "tokens": 40960,
+          "standard_bytes": 4697620480,
+          "quantized_bytes": 2497904640
         },
         "release_date": "2025-04-29",
         "release_date_source_url": "https://qwenlm.github.io/blog/qwen3/"
@@ -27293,9 +27313,9 @@
         "release_date": "2025-04-29",
         "release_date_source_url": "https://qwenlm.github.io/blog/qwen3/",
         "kv_cache_estimate": {
-          "tokens": 8192,
-          "standard_bytes": 939524096,
-          "quantized_bytes": 501415936
+          "tokens": 40960,
+          "standard_bytes": 4697620480,
+          "quantized_bytes": 2497904640
         },
         "quantization": "Q4_K_M"
       },
@@ -27321,9 +27341,9 @@
         "release_date": "2025-04-29",
         "release_date_source_url": "https://qwenlm.github.io/blog/qwen3/",
         "kv_cache_estimate": {
-          "tokens": 8192,
-          "standard_bytes": 939524096,
-          "quantized_bytes": 501415936
+          "tokens": 40960,
+          "standard_bytes": 4697620480,
+          "quantized_bytes": 2497904640
         },
         "quantization": "Q4_K_M"
       },
@@ -27349,9 +27369,9 @@
         "release_date": "2025-04-29",
         "release_date_source_url": "https://qwenlm.github.io/blog/qwen3/",
         "kv_cache_estimate": {
-          "tokens": 8192,
-          "standard_bytes": 1207959552,
-          "quantized_bytes": 644677632
+          "tokens": 40960,
+          "standard_bytes": 6039797760,
+          "quantized_bytes": 3211591680
         },
         "quantization": "Q4_K_M"
       },
@@ -27376,9 +27396,9 @@
           "source_url": "https://huggingface.co/api/models/mradermacher/Huihui-Qwen3-4B-Instruct-2507-abliterated-GGUF/revision/c9e90669eeb205d5af35c28a3e9983fc9293c2ec"
         },
         "kv_cache_estimate": {
-          "tokens": 8192,
-          "standard_bytes": 1207959552,
-          "quantized_bytes": 644677632
+          "tokens": 262144,
+          "standard_bytes": 38654705664,
+          "quantized_bytes": 20538261504
         },
         "release_date": "2025-08-08",
         "release_date_source_url": "https://huggingface.co/mradermacher/Huihui-Qwen3-4B-Instruct-2507-abliterated-GGUF/commit/e9f0c220749cab54b7a349fdb095e7ab087ef0e6",
@@ -27407,9 +27427,9 @@
         "release_date": "2025-04-29",
         "release_date_source_url": "https://qwenlm.github.io/blog/qwen3/",
         "kv_cache_estimate": {
-          "tokens": 8192,
-          "standard_bytes": 1207959552,
-          "quantized_bytes": 644677632
+          "tokens": 40960,
+          "standard_bytes": 6039797760,
+          "quantized_bytes": 3211591680
         },
         "quantization": "Q4_K_M"
       },
@@ -27434,9 +27454,9 @@
           "source_url": "https://huggingface.co/api/models/NuevaTechLLC/Qwen3-8B-abliterated-v2-GGUF/revision/78874b4790201bd3df3053f0f21b4b3cc93f662a"
         },
         "kv_cache_estimate": {
-          "tokens": 8192,
-          "standard_bytes": 1207959552,
-          "quantized_bytes": 644677632
+          "tokens": 40960,
+          "standard_bytes": 6039797760,
+          "quantized_bytes": 3211591680
         },
         "release_date": "2026-11-15",
         "release_date_source_url": "https://huggingface.co/NuevaTechLLC/Qwen3-8B-abliterated-v2-GGUF/commit/791aa755e27d584baedebfb24fdb24fe2a440cdc",
@@ -27465,9 +27485,9 @@
         "release_date": "2025-04-29",
         "release_date_source_url": "https://qwenlm.github.io/blog/qwen3/",
         "kv_cache_estimate": {
-          "tokens": 8192,
-          "standard_bytes": 1342177280,
-          "quantized_bytes": 716308480
+          "tokens": 40960,
+          "standard_bytes": 6710886400,
+          "quantized_bytes": 3568435200
         },
         "quantization": "Q4_K_M"
       },
@@ -27494,9 +27514,9 @@
         "release_date": "2025-04-29",
         "release_date_source_url": "https://qwenlm.github.io/blog/qwen3/",
         "kv_cache_estimate": {
-          "tokens": 8192,
-          "standard_bytes": 805306368,
-          "quantized_bytes": 431751168
+          "tokens": 40960,
+          "standard_bytes": 4026531840,
+          "quantized_bytes": 2143027200
         }
       },
       {
@@ -27547,9 +27567,9 @@
           "source_url": "https://huggingface.co/api/models/bartowski/Dolphin3.0-Llama3.2-3B-GGUF/revision/ac6b1ee98e3864ebd5998216f800a07d74b166b5"
         },
         "kv_cache_estimate": {
-          "tokens": 8192,
-          "standard_bytes": 939524096,
-          "quantized_bytes": 501415936
+          "tokens": 131072,
+          "standard_bytes": 15032385536,
+          "quantized_bytes": 7988248576
         },
         "release_date": "2025-01-05",
         "release_date_source_url": "https://huggingface.co/bartowski/Dolphin3.0-Llama3.2-3B-GGUF/commit/4d86e2754e2ed8fe8b2780549aa38e21277b027c",
@@ -27577,9 +27597,9 @@
           "source_url": "https://huggingface.co/api/models/bartowski/Dolphin3.0-Llama3.2-3B-GGUF/revision/ac6b1ee98e3864ebd5998216f800a07d74b166b5"
         },
         "kv_cache_estimate": {
-          "tokens": 8192,
-          "standard_bytes": 939524096,
-          "quantized_bytes": 501415936
+          "tokens": 131072,
+          "standard_bytes": 15032385536,
+          "quantized_bytes": 7988248576
         },
         "release_date": "2025-01-05",
         "release_date_source_url": "https://huggingface.co/bartowski/Dolphin3.0-Llama3.2-3B-GGUF/commit/4d86e2754e2ed8fe8b2780549aa38e21277b027c",
@@ -27605,9 +27625,9 @@
           "source_url": "https://huggingface.co/api/models/bartowski/Dolphin3.0-Llama3.1-8B-GGUF/revision/a6274707ba8c5f12d4521eabbce1b318bb2f27f5"
         },
         "kv_cache_estimate": {
-          "tokens": 8192,
-          "standard_bytes": 1073741824,
-          "quantized_bytes": 573046784
+          "tokens": 131072,
+          "standard_bytes": 17179869184,
+          "quantized_bytes": 9129426944
         },
         "release_date": "2025-01-05",
         "release_date_source_url": "https://huggingface.co/bartowski/Dolphin3.0-Llama3.1-8B-GGUF/commit/8bb04258fbdc5c039046310da747585db05b9374",
@@ -27634,9 +27654,9 @@
           "source_url": "https://huggingface.co/api/models/bartowski/Hermes-3-Llama-3.1-8B-GGUF/revision/223c8e24dec0f863b6abe4c89bf20f6941b805e2"
         },
         "kv_cache_estimate": {
-          "tokens": 8192,
-          "standard_bytes": 1073741824,
-          "quantized_bytes": 573046784
+          "tokens": 131072,
+          "standard_bytes": 17179869184,
+          "quantized_bytes": 9129426944
         },
         "release_date": "2024-08-15",
         "release_date_source_url": "https://huggingface.co/bartowski/Hermes-3-Llama-3.1-8B-GGUF/commit/71a7d26284e657163754c259094ced78fe466f69",
@@ -27664,9 +27684,9 @@
           "source_url": "https://huggingface.co/api/models/bartowski/Hermes-3-Llama-3.2-3B-GGUF/revision/aa0b91e1dd59f2fb0d9bf8cda7e167b86b8655a2"
         },
         "kv_cache_estimate": {
-          "tokens": 8192,
-          "standard_bytes": 939524096,
-          "quantized_bytes": 501415936
+          "tokens": 131072,
+          "standard_bytes": 15032385536,
+          "quantized_bytes": 7988248576
         },
         "release_date": "2024-12-11",
         "release_date_source_url": "https://huggingface.co/bartowski/Hermes-3-Llama-3.2-3B-GGUF/commit/0ac8b1103678ecfabecc7969f1afe89717710e02",
@@ -27694,9 +27714,9 @@
         "release_date": "2024-07-18",
         "release_date_source_url": "https://mistral.ai/news/mistral-nemo/",
         "kv_cache_estimate": {
-          "tokens": 8192,
-          "standard_bytes": 1342177280,
-          "quantized_bytes": 716308480
+          "tokens": 128000,
+          "standard_bytes": 20971520000,
+          "quantized_bytes": 11144396800
         },
         "quantization": "Q4_K_M"
       },
@@ -27723,9 +27743,9 @@
         "release_date": "2025-06-20",
         "release_date_source_url": "https://models.dev/?search=mistralai/mistral-small-3.2-24b-instruct",
         "kv_cache_estimate": {
-          "tokens": 8192,
-          "standard_bytes": 1342177280,
-          "quantized_bytes": 716308480
+          "tokens": 131072,
+          "standard_bytes": 21474836480,
+          "quantized_bytes": 11411783680
         },
         "ollama_library_id": "mistral-small3.2"
       },
@@ -27785,7 +27805,12 @@
           "quantized_bytes": 77160448
         },
         "release_date": "2026-08-11",
-        "release_date_source_url": "https://models.dev/?search=nvidia/nemotron-3.5-lightning"
+        "release_date_source_url": "https://models.dev/?search=nvidia/nemotron-3.5-lightning",
+        "benchmark_score": {
+          "points": 6,
+          "configuration": "Nemotron 3.5 Lightning",
+          "source_url": "https://artificialanalysis.ai/models/nemotron-3-5-lightning"
+        }
       },
       {
         "id": "ollama-lfm3-latest-3793e1e6e226",
@@ -27814,7 +27839,12 @@
           "quantized_bytes": 99581952
         },
         "release_date": "2026-10",
-        "release_date_source_url": "https://www.liquid.ai/blog/lfm3"
+        "release_date_source_url": "https://www.liquid.ai/blog/lfm3",
+        "benchmark_score": {
+          "points": 6,
+          "configuration": "LFM3-1.7B",
+          "source_url": "https://artificialanalysis.ai/models/lfm3-1-7b"
+        }
       },
       {
         "id": "ollama-ornith-latest-af63361d2ac3",
@@ -27991,7 +28021,12 @@
         },
         "release_date": "2026-06-05",
         "release_date_source_url": "https://huggingface.co/CohereLabs/North-Mini-Code-1.0/commit/82a8417c95310f0d8504b61df910f48082573001",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "benchmark_score": {
+          "points": 3,
+          "configuration": "North Mini Code",
+          "source_url": "https://artificialanalysis.ai/models/north-mini-code"
+        }
       },
       {
         "id": "ollama-granite4.1-3b-662b0626cd58",
@@ -31425,6 +31460,11 @@
           "tokens": 8192,
           "standard_bytes": 275873792,
           "quantized_bytes": 182976512
+        },
+        "benchmark_score": {
+          "points": 25,
+          "configuration": "Qwen4 35B A3B (xhigh)",
+          "source_url": "https://artificialanalysis.ai/models/qwen4-35b-a3b"
         }
       },
       {
@@ -31454,6 +31494,11 @@
           "tokens": 8192,
           "standard_bytes": 275873792,
           "quantized_bytes": 182976512
+        },
+        "benchmark_score": {
+          "points": 14,
+          "configuration": "Qwen4 35B A3B (non-reasoning)",
+          "source_url": "https://artificialanalysis.ai/models/qwen4-35b-a3b"
         }
       }
     ]
@@ -31987,7 +32032,12 @@
           ]
         },
         "release_date": "2026-08-14",
-        "release_date_source_url": "https://github.com/QwenLM/Qwen3.8"
+        "release_date_source_url": "https://github.com/QwenLM/Qwen3.8",
+        "benchmark_score": {
+          "points": 20,
+          "configuration": "Qwen3.8 27B (xhigh)",
+          "source_url": "https://artificialanalysis.ai/models/qwen3-8-27b"
+        }
       },
       {
         "id": "mimo-v2.6",
@@ -32245,7 +32295,12 @@
           ]
         },
         "release_date": "2026-10-19",
-        "release_date_source_url": "https://ai.meta.com/research/publications/muse-glimmer-30b-an-on-device-agentic-model/"
+        "release_date_source_url": "https://ai.meta.com/research/publications/muse-glimmer-30b-an-on-device-agentic-model/",
+        "benchmark_score": {
+          "points": 6,
+          "configuration": "Muse Glimmer",
+          "source_url": "https://artificialanalysis.ai/models/muse-glimmer"
+        }
       },
       {
         "id": "tev1",
@@ -32362,7 +32417,12 @@
         },
         "release_date": "2026-08-26",
         "release_date_source_url": "https://huggingface.co/Qwen/Qwen3.8-Flash-Next/commit/34567a4712bc9766c4449e2e98e4468bfa24d915",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "benchmark_score": {
+          "points": 28,
+          "configuration": "Qwen3.8-Flash-Next",
+          "source_url": "https://artificialanalysis.ai/models/qwen3-8-flash-next"
+        }
       },
       {
         "id": "pplx-decider-flash",
@@ -32434,7 +32494,12 @@
           ]
         },
         "release_date": "2026-10",
-        "release_date_source_url": "https://www.liquid.ai/blog/lfm3"
+        "release_date_source_url": "https://www.liquid.ai/blog/lfm3",
+        "benchmark_score": {
+          "points": 2,
+          "configuration": "LFM3-VL-2B",
+          "source_url": "https://artificialanalysis.ai/models/lfm3-vl-2b"
+        }
       },
       {
         "id": "strands-decider",
@@ -32745,7 +32810,12 @@
         },
         "release_date": "2026-10-13",
         "release_date_source_url": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16/commit/29dc69da86089034c9e6e89d547af1be8f69b94a",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "benchmark_score": {
+          "points": 14,
+          "configuration": "Nemotron 3.5 Super VL",
+          "source_url": "https://artificialanalysis.ai/models/nemotron-3-5-super-vl"
+        }
       },
       {
         "id": "laya",
@@ -32818,7 +32888,12 @@
           ]
         },
         "release_date": "2026-04-02",
-        "release_date_source_url": "https://models.dev/?search=google/gemma-4-31b-it"
+        "release_date_source_url": "https://models.dev/?search=google/gemma-4-31b-it",
+        "benchmark_score": {
+          "points": 5,
+          "configuration": "Gemma 4 E4B",
+          "source_url": "https://artificialanalysis.ai/models/gemma-4-e4b"
+        }
       },
       {
         "id": "qwen3.5",
@@ -33188,7 +33263,12 @@
           ]
         },
         "release_date": "2026-04-30",
-        "release_date_source_url": "https://models.dev/?search=mistralai/mistral-medium-3-5"
+        "release_date_source_url": "https://models.dev/?search=mistralai/mistral-medium-3-5",
+        "benchmark_score": {
+          "points": 5,
+          "configuration": "Mistral Medium 3.5",
+          "source_url": "https://artificialanalysis.ai/models/mistral-medium-3-5"
+        }
       },
       {
         "id": "rnj-1",

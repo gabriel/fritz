@@ -89,3 +89,16 @@ test('browser catalog exposes prices, capabilities, metadata and conditional HTM
   assert.equal(head.headers.get('etag'), etag);
   assert.equal(await head.text(), '');
 });
+
+test('local catalog estimates resident RAM at the default context and links verified scores', async () => {
+  const html = await (await request('/catalog')).text();
+  const row = (id) => {
+    const start = html.indexOf(`data-model-id="${id}"`);
+    assert.ok(start >= 0, id);
+    return html.slice(start, html.indexOf('</tr>', start));
+  };
+  // Inkling defaults to 16K, above the old 8K sample. Qwen4 streams part of its weights from disk.
+  assert.match(row('inkling-2-mini-iq4_nl'), /16,384 tokens">19\.5 GiB/);
+  assert.match(row('qwen4-35b-a3b-iq3_xxs'), /8,192 tokens">15\.6 GiB/);
+  assert.match(row('ollama:gemma4'), /href="https:\/\/artificialanalysis\.ai\/models\/gemma-4-e4b"[^>]*>5<\/a>/);
+});
