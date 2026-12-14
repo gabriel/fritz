@@ -109,3 +109,17 @@ test('local catalog estimates resident RAM at the default context', async () => 
   assert.match(row('qwen4-35b-a3b-iq3_xxs'), /8,192 tokens">15\.6 GiB/);
   assert.doesNotMatch(html, /name="score"|>Score<|benchmark_score|artificialanalysis\.ai/);
 });
+
+test('Hugging Face pins remain visible with verification status and weight links', async () => {
+  const catalog = await (await request('/supported-models.json')).json();
+  const html = await (await request('/catalog')).text();
+  const pins = catalog.local_chat.models.filter(model => typeof model.runtime_verified === 'boolean');
+  assert.ok(pins.length);
+  for (const model of pins) {
+    const start = html.indexOf(`data-model-id="${model.id}"`);
+    assert.notEqual(start, -1, model.name);
+    const row = html.slice(start, html.indexOf('</tr>', start));
+    assert.equal(row.includes('>Unverified</span>'), !model.runtime_verified, model.name);
+    assert.ok(row.includes(`href="${model.weights_url}"`), model.name);
+  }
+});

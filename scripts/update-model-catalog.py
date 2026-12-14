@@ -7,12 +7,14 @@ import hashlib
 import io
 from html import unescape
 import json
+import os
 from pathlib import Path
 import re
 import struct
 import subprocess
 import sys
 import tempfile
+from urllib.error import HTTPError
 from urllib.parse import quote
 import urllib.request
 
@@ -161,7 +163,7 @@ def ollama_local():
 
 
 def gguf_metadata(payload):
-    """Read only the scalar metadata required to admit an Ollama chat artifact."""
+    """Check a bounded GGUF prefix without downloading the weights."""
     header = io.BytesIO(payload)
 
     def number(fmt):
@@ -177,11 +179,11 @@ def gguf_metadata(payload):
 
     if header.read(4) != b"GGUF" or number("I") not in (2, 3):
         raise ValueError("unsupported GGUF header")
-    number("Q")  # tensor count
+    tensor_count = number("Q")
     fields = {}
     for _ in range(number("Q")):
         key, field_type = string(True), number("I")
-        keep = key in {"general.architecture", "general.file_type", "tokenizer.chat_template"} or key.endswith(
+        keep = key in {"general.architecture", "general.file_type", "tokenizer.chat_template", "split.count", "general.type"} or key.endswith(
             (".context_length", ".attention.causal")
         )
         if field_type == 8:
@@ -200,6 +202,25 @@ def gguf_metadata(payload):
             raise ValueError("incomplete GGUF header")
         if keep:
             fields[key] = value
+    # Some standalone-looking Qwen4 exports omit the required lookup table.
+    # The native bridge maps large tables from disk on demand.
+    if fields.get("general.architecture") == "qwen4exp" and fields.get("split.count", 1) == 1:
+        table = None
+        offsets = []
+        for _ in range(tensor_count):
+            name, dimensions = string(True), number("I")
+            if not 1 <= dimensions <= 4:
+                raise ValueError("invalid GGUF tensor shape")
+            header.seek(8 * dimensions + 4, io.SEEK_CUR)
+            offset = number("Q")
+            offsets.append(offset)
+            if name == "per_layer_token_embd.weight":
+                table = offset
+        if table is None:
+            raise ValueError("missing Qwen4 lookup table")
+        size = min((offset for offset in offsets if offset > table), default=table) - table
+        if size > 4 << 30:
+            fields["disk_backed_weight_bytes"] = size
     return fields
 
 
@@ -224,24 +245,34 @@ def ollama_native_artifact(listing):
         payload = response.read(GGUF_HEADER_LIMIT)
     try:
         fields = gguf_metadata(payload)
-    except (ValueError, struct.error, IndexError, TypeError) as error:
+    except (ValueError, struct.error, IndexError, KeyError, OverflowError, TypeError) as error:
         print(f'{listing["id"]}:{tag}: {error}', file=sys.stderr)
         return None
     return hashlib.sha256(raw).hexdigest(), layer, fields
+
+
+def chat_format(fields, architectures, quantizations):
+    architecture = fields.get("general.architecture")
+    context = fields.get(f"{architecture}.context_length")
+    quantization = quantizations.get(fields.get("general.file_type"))
+    # Fritz's chat harness needs a causal decoder and a built-in Jinja template.
+    if (fields.get("split.count", 1) != 1 or fields.get("general.type", "model") != "model"
+            or architecture not in architectures or fields.get(f"{architecture}.attention.causal") is False
+            or not fields.get("tokenizer.chat_template") or not isinstance(context, int)
+            or not 1 <= context <= 2**31 - 1 or quantization is None):
+        raise ValueError("unsupported, split or non-chat GGUF")
+    return architecture, context
 
 
 def native_pin(listing, artifact, architectures, quantizations):
     if artifact is None:
         return None
     revision, layer, fields = artifact
-    architecture = fields.get("general.architecture")
-    context = fields.get(f"{architecture}.context_length")
-    quantization = quantizations.get(fields.get("general.file_type"))
-    # Fritz's chat harness needs a causal decoder and a built-in Jinja template.
-    if (architecture not in architectures or fields.get(f"{architecture}.attention.causal") is False
-            or not fields.get("tokenizer.chat_template") or not isinstance(context, int)
-            or not 1 <= context <= 2**31 - 1 or quantization is None):
+    try:
+        architecture, context = chat_format(fields, architectures, quantizations)
+    except ValueError:
         return None
+    quantization = quantizations[fields["general.file_type"]]
     name = listing["id"]
     tag = listing["reference_variant"]["tag"]
     source_url = f"{OLLAMA_SITE}/library/{name}:{tag}"
@@ -259,6 +290,117 @@ def native_pin(listing, artifact, architectures, quantizations):
         "limit": {"context": context, "automatic_target": min(8192, context), "source_url": source_url},
         "ollama_tag": tag,
     }
+
+
+HUB = "https://huggingface.co"
+HF_TRENDING = f"{HUB}/api/models?filter=gguf&sort=trendingScore&direction=-1&limit=100"
+HF_VARIANTS = ("Q4_K_M", "IQ4_XS", "Q4_0", "Q5_K_M", "Q6_K", "Q8_0", "IQ3_XXS", "IQ1_M", "BF16")
+
+
+def hub_json(url):
+    with urllib.request.urlopen(url, timeout=30) as response:
+        return json.load(response)
+
+
+def recent_hub_repositories():
+    cutoff = datetime.date.today() - datetime.timedelta(days=14)
+    return [model["id"] for model in hub_json(HF_TRENDING)
+            if model.get("pipeline_tag") in ("text-generation", "image-text-to-text")
+            and not model.get("private") and not model.get("gated")
+            and datetime.date.fromisoformat(model["createdAt"][:10]) >= cutoff]
+
+
+def hub_variant(file, variants):
+    name = file["path"]
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,230}\.gguf", name, re.I):
+        return None
+    if re.search(r"mmproj|imatrix|adapter|[-_.]of-\d+|(?:^|[-_.])(mtp|patch|ngram|lora|draft)(?:[-_.]|$)", name, re.I):
+        return None
+    return next((q for q in variants if name.upper().endswith(("-" + q + ".GGUF", "." + q + ".GGUF"))), None)
+
+
+def hub_pin(repository, requested, architectures, quantizations):
+    if not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9._-]{0,95}/[A-Za-z0-9_-][A-Za-z0-9._-]{0,95}", repository):
+        raise ValueError(f"Invalid Hugging Face repository: {repository}")
+    api = f"{HUB}/api/models/{repository}"
+    info = hub_json(api)
+    revision = info["sha"]
+    if info.get("private") or info.get("gated") or info.get("disabled") or not re.fullmatch("[a-f0-9]{40}", revision):
+        raise ValueError("not a public, ungated revision")
+    files = hub_json(f"{api}/tree/{revision}?expand=true")
+    variants = [*HF_VARIANTS, *sorted(set(quantizations.values()).difference(HF_VARIANTS))]
+    candidates = [(variants.index(q), file["path"], file) for file in files
+                  if (q := hub_variant(file, variants)) and (not requested or requested == file["path"])]
+    if not candidates:
+        raise ValueError("no matching standalone GGUF")
+    rank, name, file = min(candidates)
+    lfs = file.get("lfs", {})
+    size, digest = file["size"], lfs.get("oid", "")
+    if not re.fullmatch("[a-f0-9]{64}", digest) or lfs.get("size") != size or not 0 < size < 2**63:
+        raise ValueError("missing LFS checksum or size")
+    url = f"{HUB}/{repository}"
+    request = urllib.request.Request(f"{url}/resolve/{revision}/{name}", headers={"Range": f"bytes=0-{GGUF_HEADER_LIMIT-1}"})
+    with urllib.request.urlopen(request, timeout=60) as response:
+        fields = gguf_metadata(response.read(GGUF_HEADER_LIMIT))
+    arch, context = chat_format(fields, architectures, quantizations)
+    disk = fields.get("disk_backed_weight_bytes", 0)
+    if disk >= size:
+        raise ValueError("invalid GGUF tensor offsets")
+    commit = file["lastCommit"]
+    if not re.fullmatch("[a-f0-9]{40}", commit["id"]):
+        raise ValueError("invalid publication commit")
+    date = datetime.date.fromisoformat(commit["date"][:10])
+    variant = variants[rank]
+    title = re.sub(r"(?i)-gguf$", "", repository.split("/")[1]).replace("_", " ")
+    return {
+        "id": f"gguf-{digest[:16]}", "name": f"{title} ({variant})", "family": repository.split("/")[0],
+        "category": "llm", "repository": repository, "revision": revision, "file": name, "size": size,
+        "sha256": digest, "architecture": arch, "quantization": variant, "disable_thinking": False,
+        **({"abliterated": True} if "abliterated" in title.lower() else {}),
+        **({"disk_backed_weight_bytes": disk} if disk else {}),
+        "memory_gb": max(8, (size - disk + (1 << 30) - 1) // (1 << 30) + 4),
+        "license_url": f"{url}#license", "weights_url": f"{url}/blob/{revision}/{name}",
+        "limit": {"context": context, "automatic_target": min(8192, context), "source_url": url},
+        "release_date": date.isoformat(), "release_date_source_url": f'{url}/commit/{commit["id"]}',
+        "release_date_basis": "weight_publication", "runtime_verified": False,
+    }
+
+
+def add_hub_pins(catalog, selections):
+    source = os.environ.get("FRITZ_LLAMA_SOURCE")
+    if not source:
+        raise SystemExit("Run the Hugging Face refresh with mise exec -- python3 scripts/update-model-catalog.py")
+    formats = native_engine_formats(Path(source))
+    pins = catalog["local_chat"]["models"]
+    known = {pin["repository"] for pin in pins}
+    digests = {pin["sha256"] for pin in pins}
+    filenames = {pin["file"].casefold() for pin in pins}
+    before = len(pins)
+    for selection in selections or recent_hub_repositories():
+        repository, _, requested = selection.partition(":")
+        if not selections and repository in known:
+            continue
+        try:
+            pin = hub_pin(repository, requested, *formats)
+            if pin["sha256"] in digests:
+                continue
+            if pin["file"].casefold() in filenames:
+                raise ValueError("filename already pinned to different weights")
+        except HTTPError as error:
+            if selections or error.code not in (401, 403, 404, 410):
+                raise
+            print(f"Skipped {selection}: HTTP {error.code}", file=sys.stderr)
+            continue
+        except (ValueError, struct.error, IndexError, KeyError, OverflowError, TypeError) as error:
+            if selections:
+                raise SystemExit(f"{selection}: {error}") from error
+            print(f"Skipped {selection}: {error}", file=sys.stderr)
+            continue
+        pins.append(pin)
+        filenames.add(pin["file"].casefold())
+        digests.add(pin["sha256"])
+    print(f"Added {len(pins) - before} unverified Hugging Face GGUFs")
+    return len(pins) != before
 
 
 def native_engine_formats(llama_source):
@@ -406,6 +548,8 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check-version", metavar="BASE", help="Check that changes since a Git revision increase catalog_version")
     mode.add_argument("--input", type=Path, help="Import an already downloaded models.dev API response")
+    mode.add_argument("--hugging-face", nargs="*", metavar="OWNER/REPO[:FILE]",
+                      help="Refresh trending public GGUFs or pin selected Hugging Face files")
     mode.add_argument("--ollama", action="store_true", help="Refresh Ollama's local library listings")
     mode.add_argument("--ollama-native", type=Path, metavar="LLAMA_SOURCE",
                       help="Pin compatible chat GGUFs for the Ollama local library's reference variants")
@@ -419,6 +563,9 @@ def main():
     catalog = json.loads(catalog_path.read_text())
     if args.estimate_kv_cache:
         if not add_cache_estimates(catalog, args.estimate_kv_cache.resolve(strict=True)):
+            return
+    elif args.hugging_face is not None:
+        if not add_hub_pins(catalog, args.hugging_face):
             return
     elif args.ollama_native:
         if not add_native_ollama_pins(catalog, args.ollama_native):
@@ -442,15 +589,17 @@ def main():
                 upstream = json.load(response)
         previous = catalog["model_info"]["providers"]
         providers = import_info(upstream, previous)
-        if previous == providers:
+        added = not args.input and add_hub_pins(catalog, [])
+        if previous == providers and not added:
             return
-        catalog["model_info"] = {
-            "source": "https://models.dev/api.json",
-            "imported_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
-            "currency": "USD",
-            "unit": "per_million_tokens",
-            "providers": providers,
-        }
+        if previous != providers:
+            catalog["model_info"] = {
+                "source": "https://models.dev/api.json",
+                "imported_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+                "currency": "USD",
+                "unit": "per_million_tokens",
+                "providers": providers,
+            }
     catalog["catalog_version"] += 1
     encoded = json.dumps(catalog, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
     temporary = catalog_path.with_suffix(".json.tmp")

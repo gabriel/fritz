@@ -68,6 +68,8 @@ function icon(name) {
 }
 
 function modelDetails(id, name, creator, type, metadata, listing = metadata) {
+  const verification = metadata.runtime_verified === false
+    ? '<span class="model-type verification" title="This file has not completed a Fritz inference check">Unverified</span>' : '';
   const sources = metadata.weight_variants ?? listing.weight_variants ?? [{ url: metadata.weights_url ?? listing.weights_url }];
   const weights = sources.filter(({ url }) => url?.startsWith('https://huggingface.co/'))
     .map(({ format, url }) => `<p><a href="${escape(url)}">${format ? `${escape(format)} weights` : 'Weights'} on Hugging Face</a></p>`).join('');
@@ -75,7 +77,7 @@ function modelDetails(id, name, creator, type, metadata, listing = metadata) {
     `<li><a href="${ollamaURL(`${listing.id ?? id}:${tag}`)}">${escape(tag)}</a> · ${escape(sizes.join('–'))}</li>`).join('');
   const tags = variants ? `<ul aria-label="Ollama tags">${variants}</ul>` : '';
   return `<details><summary>
-    <span class="identity">${escape(name || id)} <span class="model-type">${escape(type)}</span></span>
+    <span class="identity">${escape(name || id)} <span class="model-type">${escape(type)}</span></span>${verification}
     </summary><div class="metadata"><small>${escape(creator)} · ${escape(id)}</small>${weights}${tags}<pre>${escape(JSON.stringify(metadata, null, 2))}</pre></div></details>`;
 }
 
@@ -292,7 +294,7 @@ function renderPage() {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fritz model catalog</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/styles.css">
-<link rel="stylesheet" href="/catalog.css?v=6"><script src="/catalog.mjs?v=7" type="module"></script></head>
+<link rel="stylesheet" href="/catalog.css?v=7"><script src="/catalog.mjs?v=7" type="module"></script></head>
 <body><header><div class="bar">
   <a class="wordmark" href="/" aria-label="Fritz home"><span class="raven raven--mark" aria-hidden="true"></span><span>fritz</span></a>
   <a class="json" href="/supported-models.json">${icon('code')} View JSON</a>

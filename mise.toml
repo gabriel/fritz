@@ -104,6 +104,7 @@ cargo test --workspace --all-features --locked
 cargo build --locked
 python3 tests/bundled_runtime.py
 python3 tests/test_release_tasks.py
+python3 tests/test_hugging_face_catalog.py
 python3 tests/test_build_cache.py
 python3 tests/test_app_build_reuse.py
 python3 tests/test_parallel_build.py

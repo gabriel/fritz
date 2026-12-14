@@ -82,6 +82,26 @@ IQ3_XXS includes an 11.52 GB lookup table that the runtime reads from SSD on
 demand. Both start with an 8,192-token Automatic context target. Fritz recommends
 64 GB for Ollama’s **Q4_K_M** build (36.08 GB).
 
+### Hugging Face refresh
+
+Run `mise exec -- python3 scripts/update-model-catalog.py` for models.dev and
+Hugging Face, or add `--hugging-face` for the Hub alone. The Hub scan checks the
+100 trending GGUF repositories for public text-generation and image-to-text chat
+models created in the last 14 days. It tries one preferred single-file variant
+per new repository. To add other releases or variants, pass one or more
+`owner/repo` or `owner/repo:filename.gguf` arguments after `--hugging-face`.
+
+Review the diff and run the cache estimator below. The refresh pins the revision,
+file size, LFS SHA-256 and weight publication date. It checks a bounded GGUF
+header against the pinned engine and requires a chat template. It skips split
+files and gated repositories. Existing pins retain their verification status.
+New pins start with `runtime_verified: false` regardless of Mac memory.
+Only set this to true after verifying the full checksum and passing
+`tests/local_inference.py` with those exact weights and catalog settings.
+This checks text inference, not output quality or tool support.
+
+### Ollama refresh
+
 Run `python3 scripts/update-model-catalog.py --ollama` to refresh the listings.
 The refresh preserves curated release dates, publisher weights, and published
 package tags by Ollama model ID. Use a
