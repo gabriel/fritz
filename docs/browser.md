@@ -1,0 +1,69 @@
+# Web search and browsing on Mac
+
+[Back to README](../README.md)
+
+## Search from chat
+
+Ask a tool-capable chat model to “help me find new indie music on the web” or
+to look up museum hours. Fritz searches DuckDuckGo by default. Choose DuckDuckGo or Google
+in **Settings → General → Web Search → Search Engine**. Each new chat turn uses
+the selected engine in a temporary embedded WebKit session, even with the
+browser window closed. The selected engine receives the search terms. The selected model receives result titles and the
+text and URLs of pages it reads. The session lasts one turn and uses its own
+website data. Pages that require sign-in, interactive verification, or scripts
+may be unreadable. To work with an already-open page, mention its tab.
+
+A picture-in-picture preview appears above the composer during web research.
+Click it to see the page in a separate window. Closing the window leaves the search running.
+The temporary view ends with the turn.
+
+## Browse in Fritz
+
+Choose **Browser → Show Browser** (⌘2) for manual browsing. The chat preview
+can reopen the live tab after you close the window. Hide the preview with ×.
+Enter an HTTP or HTTPS address, use tabs to keep pages open, and
+navigate with Back, Forward, Reload, and Stop. The tab strip supports drag
+reordering and a More tabs menu when space is limited. Right-click a tab for
+close actions. Closing the last tab leaves a centered New Tab button
+for opening another tab. Use Control-Tab and Control-Shift-Tab to cycle tabs, ⌘T for a new tab, ⇧⌘W to
+close a tab, ⌘L to focus the address field, and ⌘R to reload. Tabs stay open when
+either window is closed. After restarting Fritz,
+open the browser window to recover the previous tabs in order with the previous
+tab selected. Each page loads when you first select it. Website data persists
+within the app's browser profile.
+
+## Share a tab with chat
+
+Type `@` in the chat composer and select an open Fritz tab by title
+or URL. Each selected tab appears as a capsule in the draft. Sending the message
+gives a tool-capable model access to up to four referenced tabs for the current response. Fritz can inspect visible text and controls,
+click a control, or fill a text field in the live page in either browser build.
+For example, ask a question such as “Which delivery options are selected?”
+The agent can read main-document text, control labels, and accessibility states
+through the browser’s accessibility tree without executing a script on the page.
+For the WebKit edition, allow the Fritz app you use in **System Settings → Privacy & Security → Accessibility**.
+Closing a tab ends access. If it moves to a different site, mention it again.
+The model receives the reference and any content it reads through a tool call,
+including when you use a remote model.
+
+## Import cookies and passwords
+
+Use **Browser → Import Cookies and Passwords…** to merge data from a local
+Chrome, Chromium, Brave, or Edge profile into this Fritz build. Choose cookies,
+saved passwords, or both. Import reads the source databases without changing
+them. macOS may request permission to read the source browser’s Safe Storage
+Keychain item. Matching cookies and website accounts are replaced. Expired and
+partitioned cookies, blocked logins, and unsupported login types are skipped
+and counted. Unsupported database/encryption formats fail explicitly. An
+interrupted import reports how many records were written. Retrying is safe.
+
+Imported website passwords live in Fritz’s own Keychain service, separately
+from provider credentials and browser cookie encryption. Choose **Browser →
+Fill Password…** on a matching website, then choose an account. Filling targets
+a visible password field in the main document, checks the exact scheme, host,
+and port, and never submits the form. It does not fill cross-origin frames or
+forms. If several password fields are visible, select the intended field first.
+Website credentials and cookies stay in the browser. Each Debug or ad-hoc
+rebuild has its own website-password Keychain service. Signed Release builds
+keep a stable service across updates. Source browser access is requested only
+after choosing Import, with no background import or shared source storage.

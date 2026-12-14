@@ -2,23 +2,34 @@
 
 [Back to README](../README.md)
 
-In **Settings → Models**, click **+** and choose any LLM or decision provider from
-**Provider**.
+Choose **Models → Remote Models…** or click the cloud icon in the toolbar.
+**File → New Remote Model** also opens this window. Use it for API services,
+including Ollama on this Mac. For downloads managed by Fritz, open
+[Local Models](local-models.md).
 
-New Models initially selects the first LLM provider preset that has not been added, or
-OpenAI if all LLM presets are already present. Search or use the System1 / Local /
-Remote / Frontier / Hosted / Custom filters; System1 shows OpenAI, TypeSafe, and Ollaya
-decision models. Enter an API key if needed. The list shows both model categories
-together; open a provider from the list to edit it and change its service using the
-**Provider** dropdown. A provider and endpoint can be added once; Fritz and Ollaya
-connections are unique per local model. Duplicate selections show a warning and cannot
-be added. Model catalogs are discovered automatically, and the provider editor can retry
-discovery.
+## Connect a provider
 
-The Models table summary and Show Models list put newer chat families and flagship
-variants first, with legacy and specialty models later; this is a display heuristic, not
-a model-quality evaluation. Click **Show Models** on the Models row to browse and search
-the discovered models; recently selected models from that provider appear first.
+1. Select a provider and choose **Set Up Provider**. To use a custom endpoint
+   or model ID, choose **New Remote Model…**.
+2. Enter the API key if required. Fritz saves credentials in macOS Keychain.
+   When the service supports discovery, Fritz loads its models automatically.
+   You can retry discovery in the editor.
+3. In chat, click **Choose Model…** and select the model. You can also start
+   here and complete provider setup when prompted. Cancelling keeps your draft.
+
+The [remote catalog](https://getfritz.app/catalog#remote) lists model capabilities,
+context limits and pricing. Your provider determines which models your account
+can use. The Remote Models window shows a summary for each provider with recent
+selections first. Select a provider and click **Show Models** for individual
+release dates. Use **Sort Models** to order providers by the first model release.
+
+Use **Filter Models** to choose a model type, toggle **Show Ollama**, or select
+multiple **Capabilities**. Only models with all selected capabilities match.
+Choose **Clear** to reset the filters. [Decision models](decision-models.md)
+provide separate judgments. Choose one in **Settings → Decision** or leave
+the selection on **Automatic**.
+
+## Endpoints and model IDs
 
 Click the **Advanced** section header to show or hide optional Gateway URLs, connection
 naming, and default/manual model choices. Gateway URL shows the provider’s default
@@ -26,7 +37,7 @@ endpoint as its placeholder; leave it blank to use that default. OpenAI-compatib
 connections require a Gateway URL in the main section. Hosted presets supply their own
 default URLs. TypeSafe also exposes its optional Gateway URL under Advanced.
 
-Supported LLM adapters: OpenAI (Responses), OpenRouter, Anthropic, Google (Gemini),
+Fritz supports OpenAI (Responses), OpenRouter, Anthropic, Google (Gemini),
 Ollama, and OpenAI-compatible services. Fireworks, Amazon Bedrock Mantle,
 Amazon Bedrock, and Baseten have endpoint presets. The generic endpoint
 expects the OpenAI Chat Completions protocol. Ollama uses its native API. A manual
@@ -64,12 +75,10 @@ provider preference and downloaded model files are not exported.
 
 ## Chat model picker
 
-The shared chat model picker fills at most two compact wrapping rows, prioritizing
-common language-model providers. An ellipsis opens Models for the remaining providers;
-the Models button also opens provider management. Unconfigured provider filters show a
-small open arrow. Select one to open New Provider with that provider selected;
-configured providers filter their models, including while discovery is loading or has
-failed.
+Start with **Local** or **Remote**, or search across providers. The picker
+includes models you have yet to configure. Choose a ready model to switch
+immediately or select another to see its setup requirements. See
+[chat controls and shortcuts](chat.md#model-selection-and-keyboard-shortcuts).
 
 ## Model metadata
 

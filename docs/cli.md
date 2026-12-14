@@ -23,8 +23,11 @@ Use **Settings → General → Command Line** to install a symlink to the CLI fr
 remains available for a checkout-local CLI. Use `--api-key-stdin` with `add-provider` to
 read a key from standard input. Keys are never command-line arguments. `fritz
 default-provider NAME` changes the default, and `fritz remove-provider NAME` removes the
-connection and its saved key. The CLI shares the app’s provider settings and does not
-modify the app’s transcript. The `--folder` option attaches a folder with read-only
+connection and its saved key.
+
+The standalone CLI uses its configured paths independently of the
+[workspace selected in the app](chat.md#workspaces). It leaves the app’s
+transcript unchanged. The `--folder` option attaches a folder with read-only
 access when the model supports native function calling. Pass `--folder-access read-write`
 to allow file changes or `--folder-access commands` to also allow shell commands. See
 [folder access and limits](folder-actions.md). Assistant text goes

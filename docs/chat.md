@@ -2,21 +2,39 @@
 
 [Back to README](../README.md)
 
-Fritz opens one conversation and restores its transcript, model settings and draft.
-The brain button opens saved memories. Use `/remember I prefer metric units` to review
-a new entry, `/memories` to list entries, and `/forget metric` to review a deletion.
-Ask Fritz about remembered facts in ordinary messages. Saved memories are supplied
-to the selected model independently of history compaction.
+Fritz opens one conversation per workspace and restores its transcript, model,
+settings and draft. Earlier project and standalone threads stay on disk, separate
+from this conversation. The chat has no attached folder. Use the paperclip to
+share individual files.
 
-Chat uses REL’s native conversation layout: a floating composer, compact live tool
-activity, and a “Worked for…” summary above each completed answer. Expand the summary to
+## Workspaces
+
+Fritz starts with **Default**. In **Settings → Workspaces**, turn on **Enable Workspaces**,
+enter a name and choose **Create & Switch**. Use the Workspaces menu or toolbar picker
+to return to a saved workspace. Switching saves the draft, stops running tasks and
+reopens Fritz. Turning Workspaces off returns to Default and preserves the other workspaces.
+
+Each workspace keeps its own conversation, compacted context, memories, settings, providers,
+credentials, browser data, integrations and default model storage. macOS permissions,
+installed software and external accounts or folders you explicitly connect in both are shared.
+The standalone CLI continues to use its own configured paths, independent of the app’s selection.
+
+Turn on **Show Fritz in Menu Bar** in **Settings → General** to show the Fritz raven
+in the macOS menu bar. Click the raven to open Fritz or
+jump to the browser, model windows, and Settings while Fritz is running.
+
+## Reading replies
+
+Chat shows tool activity as it happens and a “Worked for…” summary above each completed answer. Expand the summary to
 review all tool calls, then click a call to inspect its arguments and result.
 When you stop a response, the transcript shows just “Stopped after…” with the elapsed
 time. Fritz retains the saved partial text and tool records. Unexpected interruptions
 still show the saved text and tool activity. If no duration was recorded, Fritz shows
-“Response interrupted.” A tool
-without a recorded result may have taken effect. Review the activity before
-retrying. Chats open on their latest messages. Scroll up to load earlier pages,
+“Response interrupted.” If a response fails, Fritz saves the partial reply and
+shows the reason when you reopen the chat. A tool without a recorded result may
+have taken effect. Review the activity before retrying.
+
+Chats open on their latest messages. Scroll up to load earlier pages,
 or use **Load Older Messages**. **Jump** returns to the latest response.
 Use **Read Full Message** to open the paged text of an unusually large message.
 
@@ -63,11 +81,74 @@ prices in the shared model catalog, accounting for cache and context tiers. Miss
 usage or pricing is shown as unavailable. Earlier summaries remain attached to their
 responses after another request or a model change.
 
+## Chat instructions
+
+Edit “You are Fritz, a helpful assistant.” in **Settings → Harness → Default Chat Instructions**.
+Changes apply to the next message.
+
+## Attachments
+
+Use the composer’s paperclip button to attach up to eight files. You can send files with a
+message or on their own. Remove a file with its × button before sending.
+
+Fritz uses selectable text from PDFs and recognizes text in scanned pages on
+your Mac. It also reads UTF-8 and UTF-16 text files, including source code.
+Photos are resized for models that accept image input. Built-in Fritz chat
+models accept text. If you try to send photos to a text-only model, Fritz keeps
+the draft. Removing all photos or selecting a compatible model clears the
+warning.
+
+Fritz saves attachments with the draft and conversation. Sending with a remote
+model shares extracted text and processed photos with the provider.
+
+## Personal memory
+
+Saved memories stay available even after Fritz summarizes older messages.
+
+- **Save** a fact with **Remember…** on a message, or type
+  `Remember that I prefer tea` or `/remember I prefer tea`. Review it before saving.
+- **Search** with the brain button in the toolbar or `/memories`. Use an entry’s
+  menu to edit or delete it. You can also manage entries in **Settings → Memory**.
+- **Remove** an entry with `/forget tea`. Confirm a single match or choose among several.
+
+These commands open local controls without sending the command to the model.
+FritzClaw stores memories on your Mac. The app includes
+the current entries in each chat turn sent to the selected model, including
+remote providers. Edits and deletions apply to subsequent turns. Earlier
+messages may still contain information discussed before the edit or deletion.
+
 ## Context and browsing
 
-Open **Chat Context** beside the attachment button in the composer to inspect the current instructions, memories, selected model’s
-saved summary, recent conversation and draft. This preview precedes any new compaction
-or provider formatting. Switching models can change which summary applies.
+Choose **Chat Context** beside the attachment button in the composer to preview the next message, current instructions, OpenUI prompt,
+saved memories, compacted history, recent messages and tool results. The preview uses the selected model
+and current draft. The harness can add tool rules and compact again before generation.
 
-Click a web preview to open the live page in a window. Closing the window keeps
-the browser tab or research turn running. Closing a tab ends access to that tab.
+Switching models can change which summary applies. In **Settings → Harness**,
+chat uses the selected model’s limits by default. Automatic compaction summarizes
+older turns and keeps recent messages available. You can set a context budget,
+reserve room for the reply and choose how much recent history to keep.
+See [local context and memory](local-models.md#context-and-memory) for how Fritz
+sizes the window on your Mac.
+
+Open **Settings → Tools** to see available tools. A web search opens a preview
+above the composer. Click it to follow the search in a window. You can also type
+`@` to [share an open tab](browser.md#share-a-tab-with-chat) with the model.
+See [connected apps](connected-apps.md) for calendars, reminders and messaging.
+
+## Interactive responses
+
+OpenUI is enabled by default unless you previously turned it off. Ask for a chart,
+comparison table, or simple form. Use **Settings → OpenUI → Prompt to Include**
+to edit the instructions Fritz sends with new chat turns, or restore the built-in prompt.
+The selected model can generate [OpenUI Lang](https://www.openui.com/docs/openui-lang)
+alongside Markdown. Fritz uses [Swift OpenUI](https://github.com/rel-me/swift-openui)
+to render cards, metrics, tables, charts, disclosures, buttons, and forms as
+native controls. On macOS 26 and later, generated buttons use Liquid Glass. Saved
+responses render as interactive controls whenever OpenUI is enabled. With OpenUI
+off, Fritz shows the original Markdown and OpenUI source. **Copy response**
+copies the full saved source, including text beyond the transcript preview.
+
+A follow-up button or form submission adds text to the current chat draft. You
+can edit it before you send. Form field edits are kept while the form is on
+screen. Generated links open only when clicked. Fritz supports the component
+and action signatures listed in the [Swift OpenUI component prompt](https://github.com/rel-me/swift-openui/blob/0.1.0/Sources/OpenUI/OpenUILibrary.swift).

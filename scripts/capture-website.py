@@ -12,10 +12,20 @@ import tempfile
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parent.parent
-PROMPT = "Plan a quiet weekend for two under $80. Keep Sunday morning free."
-REPLY = """## A slow weekend for two
+
+
+class Example(NamedTuple):
+    prompt: str
+    reply: str
+    draft: str
+
+
+WEBSITE = Example(
+    "Plan a quiet weekend for two under $80. Keep Sunday morning free.",
+    """## A slow weekend for two
 
 | When | Plan | Cost |
 | --- | --- | ---: |
@@ -25,8 +35,26 @@ REPLY = """## A slow weekend for two
 
 **Total for two · $70**
 
-Sunday morning stays open. That leaves $10 for a pastry on the way home."""
-DRAFT = "What if it rains on Saturday?"
+Sunday morning stays open. That leaves $10 for a pastry on the way home.""",
+    "What if it rains on Saturday?",
+)
+
+
+README = Example(
+    "I have 30 minutes and a balcony. What can I plant for summer?",
+    """## Start a small herb garden
+
+Pick a sunny spot and use pots with drainage holes.
+
+| Herb | Where to put it | When to water |
+| --- | --- | --- |
+| Basil | Full sun | When the surface dries |
+| Mint | Its own pot, part shade | Keep the soil damp |
+| Thyme | Full sun | Let the soil dry out |
+
+**Short on space?** Start with basil. One pot is enough for a few leaves to tear over pasta.""",
+    "What if my balcony only gets morning sun?",
+)
 
 
 class ScreenshotProvider(BaseHTTPRequestHandler):
@@ -54,8 +82,9 @@ class ScreenshotProvider(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()
         try:
-            for offset in range(0, len(REPLY), 24):
-                event = {"choices": [{"delta": {"content": REPLY[offset:offset + 24]}}]}
+            reply = self.server.example.reply
+            for offset in range(0, len(reply), 24):
+                event = {"choices": [{"delta": {"content": reply[offset:offset + 24]}}]}
                 self.wfile.write(f"data: {json.dumps(event)}\n\n".encode())
                 self.wfile.flush()
                 time.sleep(0.025)
@@ -103,6 +132,7 @@ def seed_workspace(data, connection_id):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--readme", action="store_true", help="Capture chat and Local Models for the GitHub README")
     parser.add_argument("--skip-build", action="store_true", help="Use this checkout's existing staged Release app")
     parser.add_argument("--width", type=int, default=600, help="Window width in points (default: 600)")
     parser.add_argument("--height", type=int, default=620, help="Window height in points (default: 620)")
@@ -129,7 +159,11 @@ def main():
         info = plistlib.load(file)
     if "FritzDataDirectory" in info or info["CFBundleIdentifier"] != "dev.fritz.app":
         raise RuntimeError("Capture requires the staged Release app so FRITZ_DATA_DIR is honored.")
+    example = README if args.readme else WEBSITE
+    output = ROOT / ("docs/screenshots" if args.readme else "website/public")
+    output.mkdir(parents=True, exist_ok=True)
     server = ThreadingHTTPServer(("127.0.0.1", 0), ScreenshotProvider)
+    server.example = example
     threading.Thread(target=server.serve_forever, daemon=True).start()
     pid = 0
     temporary = tempfile.TemporaryDirectory(prefix="data-", dir=scratch)
@@ -175,25 +209,36 @@ def main():
                 set size of window 1 to {{{args.width}, {args.height}}}
                 return size of window 1''')
             time.sleep(1)
-            # Find the real composer through Accessibility; Return invokes its normal send action.
             if appearance == "light":
-                enter_message(PROMPT, "send")
+                enter_message(example.prompt, "send")
 
             def completed():
                 with sqlite3.connect(database) as db:
                     row = db.execute("""SELECT preview, tool_count FROM entries
                                         WHERE thread_id = ? AND role = 'assistant' AND status = 1""",
                                      (thread_id,)).fetchone()
-                return row and row[0].lstrip() == REPLY and row[1] == 0
+                return row and row[0].lstrip() == example.reply and row[1] == 0
 
             wait_for("the completed, persisted example reply", completed)
-            enter_message(DRAFT, "draft")
+            enter_message(example.draft, "draft")
 
             time.sleep(1)  # Native Markdown and window materials finish rendering.
             size = applescript(pid, "return size of window 1")
             if size != f"{args.width}, {args.height}":
                 raise RuntimeError(f"Window was clamped to {size}; use a larger display or smaller --width/--height.")
-            run(helper, "capture", app, ROOT / f"website/public/fritz-{appearance}.png")
+            prefix = "chat" if args.readme else "fritz"
+            run(helper, "capture", app, output / f"{prefix}-{appearance}.png")
+            if args.readme:
+                applescript(pid, 'click menu item "Local Models…" of menu 1 of menu bar item "Models" of menu bar 1')
+                wait_for("Local Models", lambda: applescript(pid, 'return exists window "Local Models"') == "true")
+                # Keep just the catalog visible to the single-window capture helper.
+                applescript(pid, '''set position of window "Local Models" to {40, 60}
+                    set size of window "Local Models" to {1120, 485}
+                    set value of attribute "AXMinimized" of window "Fritz" to true''')
+                time.sleep(2)
+                if applescript(pid, 'return size of window "Local Models"') != "1120, 485":
+                    raise RuntimeError("Local Models requires room for a 1120 × 485 point window.")
+                run(helper, "capture", app, output / f"local-models-{appearance}.png")
             quit_app()
     finally:
         if pid and app_pid() == pid:

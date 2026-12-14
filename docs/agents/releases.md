@@ -172,14 +172,21 @@ npm --prefix website run screenshot
 python3 scripts/capture-website.py --skip-build
 ```
 
+To refresh the [GitHub README](../../README.md) screenshots separately, run
+`python3 scripts/capture-website.py --readme`. Add `--skip-build` to reuse the
+current staged Release app. This mode captures a sample balcony garden chat
+and the **Local Models** window in both appearances under `docs/screenshots/`.
+Allow room for a 1120 × 485 point catalog window at (40, 60). Check the visible
+models, filters and example reply in both themes before committing.
+
 The script launches `dist/Fritz.app` with a temporary `FRITZ_DATA_DIR` and
-empty model directory. A keyless loopback provider streams a sample weekend
-plan into the single conversation. The script sends the prompt through the
+empty model directory. A keyless loopback provider streams the sample response
+(a weekend plan for the homepage). The script sends the prompt through the
 app’s Accessibility controls, waits for the reply to persist, enters a
 follow-up draft and captures both appearances with ScreenCaptureKit.
 
-The default capture size is 600 × 620 points. `--width` and `--height` change it.
-Use a display with enough space for that window at position (40, 60). Images
+The default chat capture size is 600 × 620 points. `--width` and `--height` change it.
+Use a display with enough space for that window at position (40, 60). Homepage images
 are saved to `website/public/fritz-light.png` and `fritz-dark.png`; if you change
 the dimensions, update the homepage image's width and height attributes to the
 reported pixel size. The caller needs Accessibility permission for System Events
