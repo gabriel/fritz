@@ -501,28 +501,46 @@ final class SharedControlSnapshots: XCTestCase {
 extension SharedControlSnapshots {
     func testAttachedRemoteModelAdvancedDisclosure() async throws {
         try DialogSnapshot.requireEnabled()
-        for appearance in DialogSnapshot.appearances {
-            let editor = ModelsProviderEditor(store: ModelsFixture(state: "empty"), localModels: RuntimeFixture(),
-                                              existing: nil, initialPreset: .amazonBedrockRuntime, remoteOnly: true)
-            try await DialogSnapshot.withSheet(editor, appearance: appearance) { sheet in
-                let collapsed = try await DialogSnapshot.check(sheet, name: "remote-model-advanced-collapsed", appearance: appearance)
-                try clickAdvanced(in: sheet)
+        let cases: [(preset: AIProviderPreset, name: String, advancedY: CGFloat)] = [
+            (.amazonBedrockRuntime, "remote-model-advanced", 215),
+            (.adapter(.openAIDecisions), "remote-decision-advanced", 252),
+        ]
+        for fixture in cases {
+            for appearance in DialogSnapshot.appearances {
+                let editor = ModelsProviderEditor(store: ModelsFixture(state: "empty"), localModels: RuntimeFixture(),
+                                                  existing: nil, initialPreset: fixture.preset, remoteOnly: true)
+                try await DialogSnapshot.withSheet(editor, appearance: appearance) { sheet in
+                    let collapsed = try await DialogSnapshot.check(sheet, name: "\(fixture.name)-collapsed", appearance: appearance)
+                    try assertFormFits(in: sheet)
+                    try clickAdvanced(in: sheet, y: fixture.advancedY)
 
-                let expanded = try await DialogSnapshot.check(sheet, name: "remote-model-advanced-expanded", appearance: appearance)
-                XCTAssertGreaterThan(expanded.height, collapsed.height)
-                XCTAssertEqual(expanded.width, collapsed.width)
-                try clickAdvanced(in: sheet)
+                    let expanded = try await DialogSnapshot.check(sheet, name: "\(fixture.name)-expanded", appearance: appearance)
+                    try assertFormFits(in: sheet)
+                    XCTAssertGreaterThan(expanded.height, collapsed.height)
+                    XCTAssertEqual(expanded.width, collapsed.width)
+                    try clickAdvanced(in: sheet, y: fixture.advancedY)
 
-                let recollapsed = try await DialogSnapshot.check(sheet, name: "remote-model-advanced-collapsed", appearance: appearance)
-                XCTAssertEqual(recollapsed, collapsed)
+                    let recollapsed = try await DialogSnapshot.check(sheet, name: "\(fixture.name)-collapsed", appearance: appearance)
+                    XCTAssertEqual(recollapsed, collapsed)
+                }
             }
         }
     }
 
-    private func clickAdvanced(in sheet: NSWindow) throws {
+    private func assertFormFits(in sheet: NSWindow) throws {
+        func findScrollView(in view: NSView) -> NSScrollView? {
+            if let scrollView = view as? NSScrollView { return scrollView }
+            return view.subviews.lazy.compactMap { findScrollView(in: $0) }.first
+        }
+        let form = try XCTUnwrap(findScrollView(in: XCTUnwrap(sheet.contentView)))
+        let document = try XCTUnwrap(form.documentView)
+        XCTAssertLessThanOrEqual(document.frame.height, form.contentSize.height)
+    }
+
+    private func clickAdvanced(in sheet: NSWindow, y: CGFloat) throws {
         let content = try XCTUnwrap(sheet.contentView)
-        // Exercise the blank middle of the row in the captured Bedrock sheet.
-        let point = NSPoint(x: content.bounds.midX, y: content.bounds.height - 215)
+        // Exercise the blank middle of the Advanced row.
+        let point = NSPoint(x: content.bounds.midX, y: content.bounds.height - y)
         for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
             let event = try XCTUnwrap(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
                 timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: sheet.windowNumber,

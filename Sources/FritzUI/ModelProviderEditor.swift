@@ -7,7 +7,7 @@ public struct ModelProviderEditor<Content: View>: View {
     let canSave: Bool
     let isSaving: Bool
     let width: CGFloat
-    let height: CGFloat
+    let height: CGFloat?
     let cancel: () -> Void
     let save: () -> Void
     let downloadModels: (() -> Void)?
@@ -17,7 +17,7 @@ public struct ModelProviderEditor<Content: View>: View {
 
     public init(
         title: String, primaryActionTitle: String, canSave: Bool, isSaving: Bool = false,
-        width: CGFloat = 600, height: CGFloat,
+        width: CGFloat = 600, height: CGFloat? = nil,
         cancel: @escaping () -> Void, save: @escaping () -> Void,
         downloadModels: (() -> Void)? = nil,
         modelStorage: ModelStorage? = nil,
