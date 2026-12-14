@@ -139,16 +139,23 @@ the WebKit edition.
 
 ## Home page
 
-Publish website or catalog changes with `cd website && npm ci && npm test &&
-npm run deploy` after authenticating Wrangler. The Worker serves the tracked
-catalog at `/supported-models.json` and renders the same data at `/catalog`.
-Check the live version against `Sources/Fritz/ModelCatalog.json` after deployment.
-This website command leaves release archives and the appcast in R2.
+Cloudflare Workers Builds watches `gabriel/fritz` on `main` for changes to
+`website/*` and `Sources/Fritz/ModelCatalog.json`. Preview builds are off.
+In the `fritz-updates` Worker’s **Settings → Builds**, the production root is
+`/website`. Cloudflare runs `npm test` on Node 24.22.2 before deploying with
+`npx wrangler deploy --keep-vars`. A failed test stops the deployment.
 
+Check the build for the merged commit in Cloudflare. If a manual deployment
+is needed, authenticate Wrangler and run
+`cd website && npm ci && npm test && npm run deploy` from the intended commit.
+Both paths preserve dashboard variables and leave release archives and the
+appcast in R2 untouched. Verify `https://getfritz.app/supported-models.json`
+against `Sources/Fritz/ModelCatalog.json` and check the rendered `/catalog`.
 
-The home page is static: `website/public/` is published as the Worker's static
-assets, which answer before the Worker code. `_headers` sets its Content
-Security Policy, so keep scripts and styles in separate files. `/download`
+The Worker redirects legacy page URLs before serving the home page and
+Chromium page from `website/public/`. Other static assets are served directly.
+`_headers` sets the Content Security Policy, so keep scripts and styles in
+separate files. `/download`
 redirects to the newest Release DMG in the appcast, or the newest Beta before a
 Release exists. The page reads the same appcast to show the default WebKit
 build's version and DMG size. The Apple silicon Chromium download has its own
