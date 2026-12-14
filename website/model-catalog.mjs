@@ -53,18 +53,18 @@ const ollamaListings = new Map(catalog.ollama_local.models.map((model) => [model
 const ollamaURL = (id) => `https://ollama.com/library/${encodeURIComponent(id)}`;
 const ollamaLink = (id) => `<a href="${ollamaURL(id)}">Ollama</a>`;
 
-function modelDetails(id, name, metadata, listing = metadata) {
+function modelDetails(id, name, creator, type, metadata, listing = metadata) {
   const sources = metadata.weight_variants ?? listing.weight_variants ?? [{ url: metadata.weights_url ?? listing.weights_url }];
   const weights = sources.filter(({ url }) => url?.startsWith('https://huggingface.co/'))
     .map(({ format, url }) => `<p><a href="${escape(url)}">${format ? `${escape(format)} weights` : 'Weights'} on Hugging Face</a></p>`).join('');
   const variants = listing.variants?.map(({ tag, download_sizes: sizes }) =>
     `<li><a href="${ollamaURL(`${listing.id ?? id}:${tag}`)}">${escape(tag)}</a> · ${escape(sizes.join('–'))}</li>`).join('');
   const tags = variants ? `<ul aria-label="Ollama tags">${variants}</ul>` : '';
-  return `<details><summary>${escape(name || id)}<small>${escape(id)}</small></summary>${weights}${tags}<pre>${escape(JSON.stringify(metadata, null, 2))}</pre></details>`;
+  return `<details><summary>${escape(name || id)} <span class="model-type">${escape(type)}</span><small>${escape(creator)} · ${escape(id)}</small></summary>${weights}${tags}<pre>${escape(JSON.stringify(metadata, null, 2))}</pre></details>`;
 }
 
-function cell(value, format = escape) {
-  return `<td data-value="${escape(value)}">${value == null ? '—' : format(value)}</td>`;
+function cell(value, format = escape, className = '') {
+  return `<td${className ? ` class="${className}"` : ''} data-value="${escape(value)}">${value == null ? '—' : format(value)}</td>`;
 }
 
 function releaseCell(model) {
@@ -79,33 +79,20 @@ function releaseCell(model) {
   });
 }
 
-function modelCell(id, name, metadata, listing) {
-  return `<td data-value="${escape(name || id)}">${modelDetails(id, name, metadata, listing)}</td>`;
-}
-
-function modelRow({ id, creator, type, abliterated, metal, capabilities = [], cells }) {
+function modelRow({ id, name, creator, type, metadata, listing, abliterated, metal, capabilities = [], cells }) {
+  const model = `<td data-value="${escape(name || id)}">${modelDetails(id, name, creator, type, metadata, listing)}</td>`;
+  const released = releaseCell(metadata.release_date ? metadata : listing ?? metadata);
   return {
     creator, capabilities,
-    html: `<tr data-type="${type}" data-model-id="${escape(id)}"${abliterated ? ' data-abliterated' : ''}${metal ? ' data-metal' : ''}${capabilities.length ? ` data-capabilities="${escape(capabilities.join(', '))}"` : ''}>${cells}</tr>`,
+    html: `<tr data-creator="${escape(creator)}" data-type="${type}" data-model-id="${escape(id)}"${abliterated ? ' data-abliterated' : ''}${metal ? ' data-metal' : ''}${capabilities.length ? ` data-capabilities="${escape(capabilities.join(', '))}"` : ''}>${model}${released}${cells}</tr>`,
   };
 }
 
 function table(title, headings, models) {
   const columns = headings.map(([heading, mode]) =>
     `<th scope="col" data-sort-type="${mode}"><button type="button" disabled>${escape(heading)}</button></th>`).join('');
-  const groups = new Map();
-  for (const { creator, html } of models) {
-    if (!groups.has(creator)) groups.set(creator, []);
-    groups.get(creator).push(html);
-  }
-  const bodies = [...groups].map(([creator, rows]) => `<tbody data-creator="${escape(creator)}">
-    <tr class="creator-row"><th scope="rowgroup" colspan="${headings.length}">
-      <span data-creator-label>${escape(creator)}</span>
-      <button type="button" data-creator-toggle aria-expanded="true" hidden>${escape(creator)} <span data-creator-count></span></button>
-    </th></tr>${rows.join('')}
-  </tbody>`).join('');
   return `<div class="catalog-table" tabindex="0" role="region" aria-label="${escape(title)}">
-    <table><thead><tr>${columns}</tr></thead>${bodies}</table></div>`;
+    <table><thead><tr>${columns}</tr></thead><tbody>${models.map(({ html }) => html).join('')}</tbody></table></div>`;
 }
 
 const linkedOllamaID = (model) => model.ollama_library_id
@@ -118,17 +105,26 @@ function localRow(model) {
   const listing = ollamaListings.get(ollamaID);
   const capabilities = listing?.capabilities ?? [];
   return modelRow({
-    id: model.id, creator: model.family, type, capabilities,
+    id: model.id, name: model.name, creator: model.family, type, capabilities, metadata: model, listing,
     abliterated: model.abliterated === true, metal: type === 'LLM' || ['bosun', 'pplx'].includes(model.engine),
     cells: [
-      modelCell(model.id, model.name, model, listing), cell(type), cell(model.size, gigabytes),
+      cell(model.size, gigabytes),
       cell(model.memory_gb, (memory) => `${number(memory)} GB`),
       cell(score?.points, (points) => `<a href="${escape(score.source_url)}" title="${escape(score.configuration)}">${points}</a>`),
       cell(model.limit?.context ?? model.limit?.input, number),
-      cell(capabilities.join(', ') || null), releaseCell(model.release_date ? model : listing ?? model),
-      model.ollama_tag && ollamaID ? cell('Ollama', () => ollamaLink(ollamaID)) : cell(null),
+      cell(capabilities.join(', ') || null, escape, 'capabilities'),
+      model.ollama_tag && ollamaID ? cell('Ollama', () => ollamaLink(ollamaID)) : cell('Local'),
     ].join(''),
   });
+}
+
+// Match OllamaModelListing.Kind in the app.
+function ollamaType(id, capabilities) {
+  if (capabilities.includes('decision')) return 'Decision';
+  if (capabilities.includes('embedding')) return 'Embedding';
+  if (id === 'phonon') return 'Speech';
+  if (id === 'glm-ocr' || id === 'deepseek-ocr') return 'OCR';
+  return 'LLM';
 }
 
 function ollamaRow(model) {
@@ -139,11 +135,11 @@ function ollamaRow(model) {
   const context = /^(\d+(?:\.\d+)?)([KM])?$/.exec(variant?.context_window);
   const tokens = context ? Number(context[1]) * ({ K: 1e3, M: 1e6 }[context[2]] ?? 1) : null;
   return modelRow({
-    id: `ollama:${id}`, creator: 'Ollama Library', type: '', capabilities,
+    id: `ollama:${id}`, name: model.name, creator: model.family, type: ollamaType(id, capabilities), capabilities, metadata: model,
     cells: [
-      modelCell(id, model.name, model), cell(null), cell(bytes, () => escape(sizes.join('–'))),
+      cell(bytes, () => escape(sizes.join('–'))),
       cell(null), cell(null), cell(tokens, number),
-      cell(capabilities.join(', ') || null), releaseCell(model), cell('Ollama', () => ollamaLink(id)),
+      cell(capabilities.join(', ') || null, escape, 'capabilities'), cell('Ollama', () => ollamaLink(id)),
     ].join(''),
   });
 }
@@ -164,12 +160,12 @@ function remoteRow(provider, id, model, { creator = model.creator ?? remoteCreat
   const reviewed = provider === 'openai' ? catalog.reviewed_openai.models[id] : undefined;
   const metadata = reviewed ? { ...model, reviewed_request_capabilities: reviewed } : model;
   return modelRow({
-    id, creator, type, capabilities,
+    id, name: model.name, creator, type, capabilities, metadata,
     cells: [
-      modelCell(id, model.name, metadata), cell(providerNames[provider] ?? provider), cell(type),
+      cell(providerNames[provider] ?? provider),
       cell((model.cost ?? model.audio_cost)?.input, price), cell((model.cost ?? model.audio_cost)?.output, price),
       cell(model.cost?.cache_read, price),
-      cell((model.limit?.context || model.limit?.input) || null, number), cell(capabilities.join(', ') || null), releaseCell(model),
+      cell((model.limit?.context || model.limit?.input) || null, number), cell(capabilities.join(', ') || null, escape, 'capabilities'),
     ].join(''),
   });
 }
@@ -185,9 +181,10 @@ function filters({ local = false, models }) {
   const scores = [...new Set(catalog.local_chat.models.concat(catalog.local_decision.models)
     .map((model) => model.benchmark_score?.points).filter(Number.isFinite))].sort((a, b) => a - b);
   const localFilters = [
+    select('Source', 'source', [['', 'All sources'], ['Local', 'Local'], ['Ollama', 'Ollama']]),
     select('Score', 'score', [['', 'All scores'], ['scored', 'Scored only'], ['unscored', 'Unscored only'],
       ...scores.slice(1).map((points) => [points, `At least ${points}`])]),
-    '<label>RAM available (GB) <input name="memory" type="number" min="1" step="1" inputmode="numeric"></label>',
+    '<label>Max RAM (GB) <input name="memory" type="number" min="1" step="1" inputmode="numeric"></label>',
     select('Hardware', 'hardware', [['', 'Any hardware'], ['cpu', 'CPU only']]),
     '<label class="check"><input name="abliterated" type="checkbox"> Abliterated</label>',
   ];
@@ -200,7 +197,7 @@ function filters({ local = false, models }) {
   return `<form class="catalog-filters" hidden>
     <label class="catalog-search">Search models <input name="query" type="search" placeholder="Name, ID, creator, or capability"></label>
     ${creatorFilter}
-    ${select('Model type', 'type', [['', 'All model types'], ['LLM', 'LLMs'], ['Decision', 'Decision models'], ...(!local ? [['Speech', 'Speech models']] : [])])}
+    ${select('Model type', 'type', [['', 'All model types'], ['LLM', 'LLMs'], ['Decision', 'Decision models'], ['Speech', 'Speech models'], ...(local ? [['Embedding', 'Embedding'], ['OCR', 'OCR']] : [])])}
     ${(local ? localFilters : remoteFilters).join('')}
     ${select('Capability', 'capability', [['', 'All capabilities'],
       ...capabilities.map((value) => [value, value[0].toUpperCase() + value.slice(1)])])}
@@ -222,19 +219,18 @@ function renderPage() {
       remote.push(remoteRow('openai', id, { name: reviewed.displayName, limit: reviewed.limit }));
     }
   }
-  remote.sort((a, b) => a.creator.localeCompare(b.creator));
   remote.push(...Object.entries(catalog.remote_decision).map(([provider, model]) =>
     remoteRow(model.provider_name, model.id, model, {
       creator: provider === 'openai-decisions' ? 'OpenAI' : model.provider_name, type: 'Decision',
     })));
-  const localColumns = [['Model', 'text'], ['Type', 'text'], ['Download', 'number'], ['Recommended RAM', 'number'],
-    ['Score', 'number'], ['Model context (tokens)', 'number'], ['Ollama capabilities', 'text'], ['Released', 'text'], ['Source', 'text']];
-  const remoteColumns = [['Model', 'text'], ['Provider', 'text'], ['Type', 'text'], ['Input', 'number'],
-    ['Output', 'number'], ['Cache read', 'number'], ['Context tokens', 'number'], ['Capabilities', 'text'], ['Released', 'text']];
+  const localColumns = [['Model', 'text'], ['Released', 'text'], ['Download', 'number'], ['RAM (GB)', 'number'],
+    ['Score', 'number'], ['Context', 'number'], ['Capabilities', 'text'], ['Source', 'text']];
+  const remoteColumns = [['Model', 'text'], ['Released', 'text'], ['Provider', 'text'], ['Input', 'number'],
+    ['Output', 'number'], ['Cache read', 'number'], ['Context', 'number'], ['Capabilities', 'text']];
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fritz model catalog</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/styles.css">
-<link rel="stylesheet" href="/catalog.css?v=2"><script src="/catalog.mjs?v=3" type="module"></script></head>
+<link rel="stylesheet" href="/catalog.css?v=3"><script src="/catalog.mjs?v=4" type="module"></script></head>
 <body><header class="nav"><div class="nav-inner">
   <a class="wordmark" href="/" aria-label="Fritz home"><span class="raven raven--mark" aria-hidden="true"></span><span>fritz</span></a>
   <a href="/supported-models.json">View JSON</a>
@@ -247,14 +243,14 @@ function renderPage() {
   <section id="local" data-catalog-location>
     <h2>Local models</h2>
     ${filters({ local: true, models: local })}
-    ${table('Local models by creator', localColumns, local)}
+    ${table('Local models', localColumns, local)}
     <p class="catalog-note"><a href="https://artificialanalysis.ai/methodology/intelligence-benchmarking">Score methodology</a></p>
   </section>
   <section id="remote" data-catalog-location>
     <h2>Remote models</h2>
     <p class="catalog-note">Pricing from provider documentation and <a href="https://models.dev">Models.dev</a> is shown in USD per million tokens. Context limits are published snapshots. Providers can apply different limits to your account or route.</p>
     ${filters({ models: remote })}
-    ${table('Remote models by creator', remoteColumns, remote)}
+    ${table('Remote models', remoteColumns, remote)}
   </section>
 </main></body></html>`;
 }
