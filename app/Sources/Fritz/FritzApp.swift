@@ -151,14 +151,23 @@ import ToastUI
             #endif
             terminateAfterShutdown(sender)
         }
+        #if FRITZ_CHROMIUM
         // A nested AppKit termination loop can suspend Chromium's message pump
         // while browser close callbacks are still pending.
         return .terminateCancel
+        #else
+        // Keep the original Quit request pending so its sender sees a successful exit.
+        return .terminateLater
+        #endif
     }
 
     private func terminateAfterShutdown(_ sender: NSApplication) {
         termination = .ready
+        #if FRITZ_CHROMIUM
         sender.terminate(nil)
+        #else
+        sender.reply(toApplicationShouldTerminate: true)
+        #endif
     }
 
     func applicationWillTerminate(_ notification: Notification) {

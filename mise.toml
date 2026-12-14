@@ -47,6 +47,10 @@ alias = ["run"]
 shell = "{{ vars.locked_shell }}"
 run = "./scripts/build-app.sh --open"
 
+[tasks.dev-quit]
+description = "Quit this checkout's debug app and wait for it to exit"
+run = "./scripts/dev-runtime.sh --quit"
+
 [tasks.ios-build]
 description = "Build for the iOS Simulator"
 shell = "{{ vars.locked_shell }}"

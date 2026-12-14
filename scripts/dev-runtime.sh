@@ -2,13 +2,17 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
-branch="$(git -C "$root" symbolic-ref --short -q HEAD 2>/dev/null || true)"
 path_hash="$(printf '%s' "$root" | shasum -a 256 | awk '{print substr($1, 1, 8)}')"
 case "${BROWSER_ENGINE:-webkit}" in
-  webkit) debug_name=FritzDebug ;;
-  chromium) debug_name=FritzCrDebug ;;
+  webkit) debug_name=FritzDebug; bundle_id=dev.fritz.FritzDebug ;;
+  chromium) debug_name=FritzCrDebug; bundle_id="dev.fritz.FrizDebug.$path_hash.chromium" ;;
   *) echo "error: BROWSER_ENGINE must be webkit or chromium" >&2; exit 1 ;;
 esac
+if [[ "${1:-}" == "--quit" ]]; then
+  exec swift "$root/scripts/quit-staged-app.swift" "$bundle_id" "$root/dist"
+fi
+
+branch="$(git -C "$root" symbolic-ref --short -q HEAD 2>/dev/null || true)"
 app_name="$debug_name"
 git_directory="$(git -C "$root" rev-parse --absolute-git-dir)"
 common_directory="$(git -C "$root" rev-parse --path-format=absolute --git-common-dir)"
@@ -23,8 +27,6 @@ if [[ -n "$branch" && "$branch" != main && ( "$debug_name" == FritzDebug || "$gi
     fi
   fi
 fi
-bundle_id="dev.fritz.FrizDebug.$path_hash"
-if [[ "${BROWSER_ENGINE:-webkit}" == webkit ]]; then bundle_id=dev.fritz.FritzDebug; fi
 data_directory="$HOME/Library/Application Support/FritzDebug-$path_hash/Data"
 keychain_service="dev.fritz.provider-credentials.$path_hash"
 models_directory="$HOME/Models"

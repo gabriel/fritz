@@ -112,6 +112,12 @@ stops before replacing the bundle.
 Set `FRITZ_DATA_DIR` and `FRITZ_MODELS_DIR` on the command to isolate test data.
 Neither command installs to `/Applications`.
 
+After testing, run `mise dev-quit` for WebKit or `BROWSER_ENGINE=chromium mise dev-quit`
+for Chromium. This uses the same ten-second quit and wait as `mise dev-open` without
+building or relaunching. It matches the debug bundle ID and this checkout's
+`dist/` directory, even if the PR number changed. It succeeds when the app has
+already exited. Avoid targeting a debug app by name or shared bundle ID alone.
+
 For repeated live integration testing, configure an Apple Development signing
 identity once on the Mac. Run `security find-identity -v -p codesigning` and save
 the certificate fingerprint for the intended identity as a single line in

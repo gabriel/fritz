@@ -40,6 +40,10 @@ before opening its data. `CONFIGURATION=release mise build` stages the optimized
 `dist/Fritz.app`; neither command installs to `/Applications`. Both bundles include the
 Rust agent and Markdown resources and are locally signed by default.
 
+Use `mise dev-quit` to quit this checkout's running debug app and wait for
+shutdown. Use `BROWSER_ENGINE=chromium mise dev-quit` for the Chromium edition.
+Both commands are safe to repeat after the app exits.
+
 `mise release-build` (also `CONFIGURATION=release mise build`) stages the optimized app
 at the current source version without selecting a release version, installing,
 launching, notarizing, packaging, or publishing. Rust and Xcode compile concurrently,

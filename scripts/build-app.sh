@@ -28,8 +28,8 @@ case "$browser_engine" in
   webkit) ;;
   chromium)
     source scripts/chromium-build.sh
-    bundle_id+=".chromium"
     if [[ "$configuration" == release ]]; then
+      bundle_id+=".chromium"
       app_name="Fritz Chromium"
       data_directory='~/Library/Application Support/Fritz Chromium/Data'
       models_directory='~/Models'
