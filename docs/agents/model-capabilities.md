@@ -54,7 +54,10 @@ The same file includes `model_info`: full provider/model metadata imported from
 Models.dev, with USD-per-million-token prices and import provenance. Refresh it
 with `python3 scripts/update-model-catalog.py` and review the diff. Imports preserve
 `reviewed_openai`, previously recorded model IDs, curated release-date sources,
-and the verified-model inventory. They never enable optional request parameters
+and the verified-model inventory. IDs missing from a refreshed feed are marked
+`unlisted` for saved sessions. The next import clears that marker if the ID
+returns. Curated `catalog_only` listings are maintained separately.
+Imports never enable optional request parameters
 or mark a model verified. The Rust request builder and Swift
 controls continue using the same bundled reviewed capabilities.
 
@@ -73,7 +76,10 @@ pinned to the bundled copy so they match the runtime in that build.
 ETag and conditional GET/HEAD. The HTML view at
 [Catalog](https://getfritz.app/catalog) has separate Local and Remote views,
 each with a flat list sorted by release date, newest first. Column sorting
-applies across creators. Filter by creator or expand a model for its metadata.
+applies across creators. The Local source filter starts selected. Clear it to
+include Ollama. The website hides unlisted, restricted, deprecated, discontinued,
+retired, and unavailable entries. Provider accounts can have different access.
+Filter by creator or expand a model for its metadata.
 The Released column links to the date source when recorded. Expanded catalog
 rows link to reviewed publisher weights and Ollama package tags. The desktop
 chat model list omits entries marked `catalog_only`, which covers API methods

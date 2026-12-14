@@ -28,18 +28,18 @@ default URLs. TypeSafe also exposes its optional Gateway URL under Advanced.
 
 Supported LLM adapters: OpenAI (Responses), OpenRouter, Anthropic, Google (Gemini),
 Ollama, and OpenAI-compatible services. Fireworks, Amazon Bedrock Mantle,
-Amazon Bedrock Runtime, and Baseten have endpoint presets. The generic endpoint
+Amazon Bedrock, and Baseten have endpoint presets. The generic endpoint
 expects the OpenAI Chat Completions protocol. Ollama uses its native API. A manual
 model ID supports services without a catalog endpoint.
 
-To use Amazon Ergo directly with AWS, choose **Amazon Bedrock Runtime**, enter a
+To use Amazon Ergo directly with AWS, choose **Amazon Bedrock**, enter a
 Bedrock API key, and set the inference profile to `global.amazon.ergo-1.0` or
 `us.amazon.ergo-1.0` for US routing. The preset uses US East (N. Virginia) by
 default. Change **Gateway URL** under Advanced to use another supported Region.
-Bedrock Runtime uses the saved profile because its Chat Completions endpoint
+Amazon Bedrock uses the saved profile because its Chat Completions endpoint
 doesn't offer model discovery. See the [AWS model card](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-ergo-1-0.html).
 
-In **Remote Models**, right-click the OpenRouter or Bedrock Runtime row to open
+In **Remote Models**, right-click the OpenRouter or Amazon Bedrock row to open
 the Ergo weights on Hugging Face. The published weights are Safetensors. Fritz's
 local Hugging Face importer requires a compatible GGUF release.
 

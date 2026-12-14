@@ -49,10 +49,17 @@ test('browser catalog exposes prices, capabilities, metadata and conditional HTM
   assert.ok(!html.includes('data-model-id="ollama:tinyllama"'));
   assert.ok(!html.includes('data-model-id="ollama:pplx-decider-flash"'));
   assert.match(html, /gpt-6-luna/);
+  assert.ok(html.includes('data-model-id="global.amazon.ergo-1.0"'));
+  assert.match(html, />Amazon Bedrock</);
+  assert.doesNotMatch(html, /Amazon Bedrock Runtime/);
+  // Retired, deprecated, unlisted and restricted records remain in the JSON for saved sessions.
+  for (const id of ['gpt-5-chat-latest', 'gpt-4o', 'claude-sonnet-4-5', 'anthropic/claude-mythos-5.2']) {
+    assert.ok(!html.includes(`data-model-id="${id}"`), id);
+  }
   assert.match(html, /jev-latest/);
   assert.match(html, /USD per million tokens/);
   assert.match(html, /reviewed_request_capabilities/);
-  for (const [id, date] of [['ollama:alfred', '2023-11-17'], ['gpt-5-chat-latest', '2025-08-07'],
+  for (const [id, date] of [['ollama:alfred', '2023-11-17'], ['gpt-6.3-astra', '2026-12-11'],
     ['jev-latest', '2026-09-15'], ['gemini-4-live', '2026-12-02']]) {
     const start = html.indexOf(`data-model-id="${id}"`);
     assert.notEqual(start, -1, `Expected a catalog row for ${id}`);
