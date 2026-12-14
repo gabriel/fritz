@@ -49,6 +49,9 @@ The details show when that variant is already installed. To use an Ollama-hosted
 chat model, connect Ollama in **Remote Models**. The **Local** filter includes
 compatible, checksum-pinned Ollama GGUF downloads for native text chat.
 
+An **Unverified** catalog entry has passed format checks but hasn't completed
+a Fritz inference test. You can still download it and try it on your Mac.
+
 In **Local Models**, choose **Import from Hugging Face**, paste a public model
 repository URL or `owner/model`, and choose a single-file GGUF chat model.
 Fritz downloads it to Model Storage, verifies the publisher's checksum, and

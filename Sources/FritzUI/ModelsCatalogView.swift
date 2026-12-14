@@ -373,7 +373,8 @@ public struct ModelsCatalogView: View {
             TableColumn("Model", sortUsing: LocalModelSort(column: .name)) { row in
                 switch row {
                 case .model(let model):
-                    modelName(model.model.displayName, type: model.kind.rawValue)
+                    modelName(model.model.displayName, type: model.kind.rawValue,
+                              unverified: model.descriptor?.runtimeVerified == false)
                         .help(model.model.modelID)
                 case .ollama(let listing):
                     modelName(listing.name, type: listing.kind.rawValue)
@@ -478,10 +479,10 @@ public struct ModelsCatalogView: View {
         }
     }
 
-    private func modelName(_ name: String, type: String) -> some View {
+    private func modelName(_ name: String, type: String, unverified: Bool = false) -> some View {
         HStack(spacing: 6) {
             Text(name)
-            Text(type)
+            Text(unverified ? "\(type) · Unverified" : type)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: true, vertical: false)

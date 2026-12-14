@@ -52,7 +52,8 @@ silently discarded. Refreshing discovery updates metadata for saved selections.
 
 The same file includes `model_info`: full provider/model metadata imported from
 Models.dev, with USD-per-million-token prices and import provenance. Refresh it
-with `python3 scripts/update-model-catalog.py` and review the diff. Imports preserve
+with `mise exec -- python3 scripts/update-model-catalog.py` and review the diff.
+This also discovers [Hugging Face GGUFs](../local-models.md#hugging-face-refresh). Imports preserve
 `reviewed_openai`, previously recorded model IDs, curated release-date sources,
 and the verified-model inventory. IDs missing from a refreshed feed are marked
 `unlisted` for saved sessions. The next import clears that marker if the ID

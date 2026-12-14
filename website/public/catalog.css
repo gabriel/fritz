@@ -171,6 +171,7 @@ summary::before {
 details[open] summary::before { transform: rotate(45deg); }
 .identity { font-weight: 500; }
 .model-type { color: var(--muted); font-size: 0.72rem; font-weight: 500; margin-left: 0.25rem; }
+.verification { flex: none; white-space: nowrap; }
 .metadata { padding: 0.6rem 0; }
 .metadata small { display: block; color: var(--muted); }
 .metadata pre { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 0.5rem; font: 0.78rem/1.45 var(--font-mono); }

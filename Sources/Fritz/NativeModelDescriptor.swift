@@ -105,6 +105,7 @@ public struct NativeModelDescriptor: Decodable, Identifiable, Equatable, Sendabl
     public let licenseURL: URL
     public let benchmarkScore: BenchmarkScore?
     public let kvCacheEstimate: KVCacheEstimate?
+    public let runtimeVerified: Bool?
     private let abliterated: Bool?
     private let engine: String?
     private let limit: CatalogLimit?
@@ -190,6 +191,7 @@ public struct NativeModelDescriptor: Decodable, Identifiable, Equatable, Sendabl
         abliterated = isAbliterated ? true : nil
         benchmarkScore = nil
         kvCacheEstimate = nil
+        runtimeVerified = nil
         engine = nil
         limit = nil
         quantizedKVCacheRecommendedThroughGB = nil
@@ -208,6 +210,7 @@ public struct NativeModelDescriptor: Decodable, Identifiable, Equatable, Sendabl
         case catalogReleaseDate = "release_date"
         case benchmarkScore = "benchmark_score"
         case kvCacheEstimate = "kv_cache_estimate"
+        case runtimeVerified = "runtime_verified"
         case quantizedKVCacheRecommendedThroughGB = "quantized_kv_cache_recommended_through_gb"
         case memoryGB = "memory_gb", licenseURL = "license_url"
     }
