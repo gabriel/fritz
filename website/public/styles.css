@@ -623,7 +623,7 @@ h3 {
   }
 }
 
-/* The homepage pairs the conversation with the words a person might ask. */
+/* Homepage */
 .home {
   --blueprint: #cedced;
   --grid-line: rgba(54, 80, 115, 0.10);
@@ -654,15 +654,11 @@ h3 {
   gap: 24px;
 }
 
-.intro h1,
-.examples dt {
+.intro h1 {
   font-family: var(--font-text);
   font-weight: 400;
   letter-spacing: -0.045em;
-}
-
-.intro h1 {
-  font-size: clamp(3rem, 5.9vw, 4.75rem);
+  font-size: clamp(2.75rem, 5.2vw, 4.25rem);
   line-height: 0.99;
 }
 
@@ -695,63 +691,35 @@ h3 {
   font: 500 0.85rem/1.4 var(--font-brand);
 }
 
-.intro .hero-lede a {
+.features {
+  display: grid;
+  gap: 12px;
+  padding-inline-start: 1.1em;
+  list-style: disc;
+}
+
+.features li::marker {
+  color: var(--caption);
+}
+
+.features strong {
+  color: var(--ink);
+}
+
+.features a {
   text-underline-offset: 0.16em;
 }
 
-.memory-feature {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(24px, 4vw, 48px);
-  max-width: calc(var(--max) - 2 * var(--gutter));
-  margin: 0 auto var(--section-space);
-  width: calc(100% - 2 * var(--gutter));
-  padding: clamp(24px, 4vw, 48px);
-  background: var(--blueprint);
-  border-radius: 8px;
-  scroll-margin-top: 88px;
-}
-
-.memory-feature p {
-  max-width: 68ch;
-  margin-top: 16px;
-  font: 400 1rem/1.55 var(--font-brand);
-}
-
-.everyday {
-  display: grid;
-  grid-template-columns: 1fr 2fr;
-  align-items: baseline;
-  gap: 24px;
+.model-choice {
   padding-top: 0;
   scroll-margin-top: 88px;
 }
 
-.everyday h2,
 .model-choice h2 {
   font-size: clamp(1.5rem, 2.4vw, 2rem);
 }
 
-.examples {
-  margin: 0;
-}
-
-.examples > div {
-  padding: 22px 0;
-  border-top: 1px solid var(--rule);
-}
-
-.examples dt {
-  font-size: clamp(1.65rem, 3vw, 2.55rem);
-  line-height: 1.16;
-}
-
-.examples dd {
-  max-width: 65ch;
-  margin: 8px 0 0;
-}
-
-.examples dd,
+.features,
 .model-choice p {
   color: var(--ink-2);
   font: 400 1rem/1.55 var(--font-brand);
@@ -779,9 +747,7 @@ h3 {
 }
 
 @media (max-width: 800px) {
-  .intro,
-  .memory-feature,
-  .everyday {
+  .intro {
     grid-template-columns: minmax(0, 1fr);
   }
 
