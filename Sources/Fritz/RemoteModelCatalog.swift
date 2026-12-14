@@ -115,7 +115,7 @@ public final class RemoteModelCatalog {
 
     private func revalidate() async {
         do {
-            var request = URLRequest(url: URL(string: "https://fritz.rel.me/supported-models.json")!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
+            var request = URLRequest(url: URL(string: "https://getfritz.app/supported-models.json")!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
             if let etag = cache?.etag { request.setValue(etag, forHTTPHeaderField: "If-None-Match") }
             else if let modified = cache?.lastModified { request.setValue(modified, forHTTPHeaderField: "If-Modified-Since") }
             let (data, response) = try await session.data(for: request)

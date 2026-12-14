@@ -59,7 +59,7 @@ or mark a model verified. The Rust request builder and Swift
 controls continue using the same bundled reviewed capabilities.
 
 `RemoteModelCatalog` seeds from this bundled file and revalidates supplemental
-metadata at `https://fritz.rel.me/supported-models.json` on each Models load. Provider
+metadata at `https://getfritz.app/supported-models.json` on each Models load. Provider
 APIs still determine availability; metadata lookup never adds an account's models.
 Concurrent loads share one bounded-time request. ETag / If-None-Match avoids
 redownloading unchanged data, with Last-Modified used when ETag is absent. Valid
@@ -71,7 +71,7 @@ pinned to the bundled copy so they match the runtime in that build.
 
 `website/model-catalog.mjs` serves the canonical catalog with a content-derived
 ETag and conditional GET/HEAD. The HTML view at
-[Catalog](https://fritz.rel.me/catalog) has separate Local and Remote views,
+[Catalog](https://getfritz.app/catalog) has separate Local and Remote views,
 each with creator groups, sortable columns, and expandable model metadata.
 The Released column links to the date source when recorded. Expanded catalog
 rows link to reviewed publisher weights and Ollama package tags. The desktop

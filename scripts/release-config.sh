@@ -7,7 +7,7 @@ export FRITZ_VERSION FRITZ_BUILD_NUMBER
 fritz_version_pattern='^[0-9]+\.[0-9]+\.[0-9]+(-(beta|staging)\.[1-9][0-9]*)?$'
 
 if [[ "${FRITZ_DISTRIBUTION:-0}" == 1 ]]; then
-  FRITZ_RELEASE_BASE_URL="${FRITZ_RELEASE_BASE_URL:-https://fritz.rel.me}"
+  FRITZ_RELEASE_BASE_URL="${FRITZ_RELEASE_BASE_URL:-https://getfritz.app}"
   FRITZ_CODE_SIGN_IDENTITY="${FRITZ_CODE_SIGN_IDENTITY:-Developer ID Application: Gabriel Handford (U2622K69A6)}"
   FRITZ_SPARKLE_FEED_URL="${FRITZ_SPARKLE_FEED_URL:-$FRITZ_RELEASE_BASE_URL/appcast.xml}"
   FRITZ_SPARKLE_PUBLIC_ED_KEY="${FRITZ_SPARKLE_PUBLIC_ED_KEY:-zPiF+/oTWNOkR4pu0JwQBE+kY2koW5DsSiP+gTeDESs=}"

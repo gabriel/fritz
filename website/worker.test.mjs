@@ -99,6 +99,16 @@ test("rejects other artifacts and mutation requests", async () => {
   assert.equal((await worker.fetch(new Request("https://fritz.rel.me/updates/Fritz-0.1.1.dmg", { method: "POST" }), env)).status, 405);
 });
 
+test("legacy pages preserve paths and queries when moving to getfritz.app", async () => {
+  for (const path of ["/", "/chromium", "/chromium/", "/catalog", "/catalog/"]) {
+    const response = await siteWorker.fetch(new Request(`https://fritz.rel.me${path}?q=a%20b`));
+    assert.equal(response.status, 308);
+    assert.equal(response.headers.get("location"), `https://getfritz.app${path}?q=a%20b`);
+  }
+  const catalog = await siteWorker.fetch(new Request("https://fritz.rel.me/supported-models.json"));
+  assert.equal(catalog.status, 200);
+});
+
 function item(version, build, channel) {
   return `<item><title>${version}</title>${channel ? `<sparkle:channel>${channel}</sparkle:channel>` : ""}
     <sparkle:version>${build}</sparkle:version><sparkle:shortVersionString>${version}</sparkle:shortVersionString>
@@ -111,7 +121,7 @@ function appcast(...items) {
 }
 
 async function download(env) {
-  return worker.fetch(new Request("https://fritz.rel.me/download"), env);
+  return worker.fetch(new Request("https://getfritz.app/download"), env);
 }
 
 test("download redirects to the newest Release archive", async () => {

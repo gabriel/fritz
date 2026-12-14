@@ -24,7 +24,7 @@ SwiftPM resources using their normal Xcode/SwiftPM build integration.
 
 OpenAI chat capabilities come from the shared `ModelCatalog.json` resource,
 also embedded by Rust. See [catalog maintenance](agents/model-capabilities.md)
-for adding verified model IDs and the rel.me distribution format.
+for adding verified model IDs and the getfritz.app distribution format.
 
 | Module | Public infrastructure |
 | --- | --- |
@@ -585,7 +585,7 @@ retain their original text.
 
 The single `Sources/Fritz/ModelCatalog.json` combines reviewed request capabilities
 with provider metadata and pricing. Models.dev is an import source used by the
-repository maintenance script; apps fetch only the rel.me representation. Provider
+repository maintenance script; apps fetch only the getfritz.app representation. Provider
 APIs always remain the authority for account-visible models.
 
 A host can pass `RemoteModelCatalog(cacheURL: ...)` to `ModelsStore`. Every Models

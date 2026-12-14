@@ -60,7 +60,7 @@ final class RemoteModelCatalogTests: XCTestCase {
         defer { session.invalidateAndCancel() }
         let body = payload
         PricingURLProtocol.handler = { request in
-            XCTAssertEqual(request.url?.absoluteString, "https://fritz.rel.me/supported-models.json")
+            XCTAssertEqual(request.url?.absoluteString, "https://getfritz.app/supported-models.json")
             XCTAssertNil(request.value(forHTTPHeaderField: "If-None-Match"))
             return (200, ["ETag": "\"one\""], body)
         }
