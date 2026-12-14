@@ -166,11 +166,17 @@ the following surfaces, include these behaviors:
   Switch to Ollama and verify that both Ollama row types appear and that
   capability filtering narrows the results.
   Clear the source and verify that previous source changes cleared inapplicable
-  filters. In Remote Models, toggle Show Ollama and check both
-  catalog and configured provider rows. In Local Models, open Filter Models by
-  Control-clicking the table. In both filter menus, check that Clear appears
-  first while filters are active, resets them, and disappears afterward. In
-  Remote Models, check that the toolbar indicator resets.
+  filters. In Local Models, Control-click the table to open Filter Models.
+  Check that Clear appears first with active filters, resets them, and disappears.
+  In Remote Models, check that the toolbar has no sort or filter button. Toggle
+  Show Ollama for catalog and configured providers. Combine the model type
+  capsules with Capabilities and search, click the selected type to deselect it,
+  and verify Clear resets the filters without changing the query.
+  At minimum width, check that all four headers fit. Click each twice to check
+  both sort directions. Verify Latest Model Release uses the newest known date
+  among the matching models even when an older model appears first in the
+  summary. Undated providers should sort last in both directions. Confirm the
+  selected provider and recent-first model summaries survive sorting.
   Check compact Context values, exact token counts in help, and the selected
   cache mode or 8-bit recommendation alongside the count.
   Before the first Automatic load, check that Context shows the model maximum
