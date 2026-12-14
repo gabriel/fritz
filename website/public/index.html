@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Fritz — a native AI assistant for Mac</title>
-  <meta name="description" content="Keep one conversation going on your Mac. Choose what Fritz remembers, preview the context for each reply, and chat with a local model or a remote provider.">
+  <title>Fritz — A personal AI assistant for Mac</title>
+  <meta name="description" content="Think through decisions, write better emails, and make plans with an assistant that remembers what matters to you.">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#F3EFE7" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#121011" media="(prefers-color-scheme: dark)">
@@ -13,8 +13,8 @@
   <link rel="canonical" href="https://getfritz.app/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Fritz">
-  <meta property="og:title" content="Fritz — a native AI assistant for Mac">
-  <meta property="og:description" content="One ongoing chat on your Mac. Choose what Fritz remembers and which model answers.">
+  <meta property="og:title" content="Fritz — A personal AI assistant for Mac">
+  <meta property="og:description" content="Think through decisions, write better emails, and make plans with an assistant that remembers what matters to you.">
   <meta property="og:url" content="https://getfritz.app/">
   <meta property="og:image" content="https://getfritz.app/social.png">
   <meta property="og:image:width" content="1200">
@@ -35,9 +35,8 @@
       </a>
       <nav aria-label="Sections">
         <ul class="nav-links">
-          <li><a href="#memories">Memories</a></li>
-          <li><a href="#everyday">Everyday tasks</a></li>
-          <li><a href="/catalog">Models</a></li>
+          <li><a href="/catalog">Model catalog</a></li>
+          <li><a href="#models">Privacy</a></li>
           <li><a href="https://github.com/gabriel/fritz">GitHub</a></li>
         </ul>
       </nav>
@@ -48,11 +47,17 @@
   <main id="main">
     <section class="intro" aria-labelledby="hero-title">
       <div class="intro-copy">
-        <h1 id="hero-title" aria-label="A native AI assistant">
-          A <em class="cycling-word" aria-hidden="true"><span>native</span><span>local</span><span>personal</span></em>
-          <span class="hero-subject">AI assistant</span>
+        <h1 id="hero-title">
+          A <em class="cycling-word"><span>personal</span><span aria-hidden="true">local</span><span aria-hidden="true">private</span></em>
+          <span class="hero-subject">AI assistant for Mac</span>
         </h1>
-        <p class="hero-lede">Pick up where you left off in one ongoing chat on your Mac. Choose <a href="#memories">what Fritz remembers</a> and switch between local and remote models as you go.</p>
+        <p class="hero-lede">Think through decisions, write better emails, and make plans with an assistant that remembers what matters to you.</p>
+        <ul class="features">
+          <li><strong>Run models locally.</strong> Let your LLM call a decision model as a tool to score options or estimate probabilities.</li>
+          <li><strong>Configure agent tools and integrations.</strong> Choose which apps, calendars, and browser tabs Fritz can access.</li>
+          <li><strong>Find models that fit your Mac.</strong> Check RAM estimates in the <a href="/catalog">model catalog</a>, then try new models with your own prompts.</li>
+          <li><strong>Keep sensitive work private.</strong> Run inference offline to keep prompts and saved memories on your Mac.</li>
+        </ul>
         <div class="download-edition">
           <a class="button" href="/download" data-download>
             <svg class="button-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m0 0-3.5-3.5M10 12l3.5-3.5M4 14.5v1A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5v-1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -71,75 +76,26 @@
       </figure>
     </section>
 
-    <section class="memory-feature" id="memories" aria-labelledby="memories-title">
-      <div>
-        <h2 id="memories-title">Memories</h2>
-        <p>Try “Remember that I keep Sunday mornings free.” Review the memory before saving it. Later, ask Fritz what it remembers or open Memories to edit or delete an entry.</p>
-      </div>
-      <div>
-        <h2>Chat Context</h2>
-        <p>As the chat grows, Fritz summarizes older messages and keeps saved memories separate. Open Chat Context to preview the instructions, memories, summary, recent messages and your draft before you send.</p>
-      </div>
-      <div>
-        <h2>Workspaces</h2>
-        <p>Turn on Workspaces in Settings if you want a separate chat for work. Each workspace has its own conversation, memories, providers and browser data.</p>
-      </div>
-    </section>
-
-    <section class="section everyday" id="everyday" aria-labelledby="everyday-title">
-      <h2 id="everyday-title">Everyday tasks</h2>
-      <dl class="examples">
-        <div>
-          <dt>“What’s on my calendar tomorrow?”</dt>
-          <dd>Choose the calendars Fritz can read. Ask about tomorrow’s appointments or find a free hour between meetings.</dd>
-        </div>
-        <div>
-          <dt>“Remind me to call Sam on Friday.”</dt>
-          <dd>Review the reminder in chat. Once you approve it, Fritz adds it to Reminders.</dd>
-        </div>
-        <div>
-          <dt>“Which museums are open on Sunday?”</dt>
-          <dd>Follow web research in a small preview above the message box. Click to open the page in its own window. Close the window and the search keeps running.</dd>
-        </div>
-        <div>
-          <dt>“Chart the cost of each option.”</dt>
-          <dd>With OpenUI, Fritz can show charts, tables and interactive forms right in chat. A form can fill in your next message for you to review and send.</dd>
-        </div>
-      </dl>
-    </section>
-
     <section class="section model-choice" id="models" aria-labelledby="models-title">
-      <h2 id="models-title">Choose your model</h2>
+      <h2 id="models-title">Where your conversations go</h2>
       <div class="models">
         <div class="model-panel">
           <h3>On your Mac</h3>
-          <p>Download a model for offline chat, or connect a local service like Ollama. A green dot in the top right shows when Fritz is running a local model.</p>
+          <p>Local models process prompts on your Mac. Online tools can still send data to other services. For example, a web search shares the query with the search engine.</p>
           <a href="/catalog">Browse the model catalog →</a>
         </div>
         <div class="model-panel">
           <h3>With a provider</h3>
-          <p>Connect OpenAI, Anthropic, Google Gemini, OpenRouter, or an OpenAI-compatible endpoint. Your provider receives the chat context, including your saved memories, with each message.</p>
+          <p>A remote chat provider receives your messages, conversation context, and saved memories. A remote decision model receives the evidence sent to its tool.</p>
         </div>
       </div>
     </section>
-
-    <section class="section" id="cli" aria-labelledby="cli-title">
-      <div class="terminal-layout">
-        <div class="section-head" data-reveal>
-          <h2 id="cli-title">From the command line</h2>
-          <p class="section-lede">Install <code>fritz</code> from Settings → General → Command Line.</p>
-        </div>
-        <pre class="terminal" data-reveal><code><span class="prompt">$</span> fritz chat "Help me plan a quiet weekend"
-<span class="prompt">$</span> fritz local-models install qwen3-0.6b-q4_k_m
-<span class="prompt">$</span> fritz local-models serve</code></pre>
-      </div>
-    </section>
-
   </main>
 
   <footer class="footer">
     <div class="footer-inner">
       <span class="wordmark wordmark--quiet"><span class="raven raven--mark" aria-hidden="true"></span><span>fritz</span></span>
+      <a href="https://github.com/gabriel/fritz/blob/main/docs/cli.md">CLI guide</a>
       <a href="/chromium/">Experimental Chromium edition</a>
       <a href="https://github.com/gabriel/fritz">GitHub</a>
       <p>© 2026 Fritz</p>
