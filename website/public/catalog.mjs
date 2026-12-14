@@ -25,85 +25,63 @@ if (navigation) {
 
 function enableCatalog(section) {
   const local = section.id === 'local';
+  section.querySelector('h2').classList.add('visually-hidden');
   const form = section.querySelector('form');
   const status = section.querySelector('.catalog-status');
   const table = section.querySelector('table');
   const headings = [...table.tHead.rows[0].cells];
   const collation = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
-  const groups = [...table.tBodies].map((body) => {
-    const label = body.querySelector('[data-creator-label]');
-    const toggle = body.querySelector('[data-creator-toggle]');
-    const count = toggle.querySelector('[data-creator-count]');
-    const rows = [...body.querySelectorAll('[data-model-id]')].map((element) => {
-      const values = [...element.cells].map((cell, index) => {
-        if (cell.dataset.value === '') return null;
-        return headings[index].dataset.sortType === 'number' ? Number(cell.dataset.value) : cell.dataset.value;
-      });
-      const { modelId, type, capabilities = '' } = element.dataset;
-      const provider = local ? '' : values[1];
-      const searchable = [values[0], modelId, body.dataset.creator, provider, capabilities,
-        element.hasAttribute('data-abliterated') ? 'abliterated' : ''].join(' ').toLowerCase();
-      return { element, values, type, provider, searchable, capabilities: capabilities.split(', ') };
+  const body = table.tBodies[0];
+  const rows = [...body.rows].map((element) => {
+    const values = [...element.cells].map((cell, index) => {
+      if (cell.dataset.value === '') return null;
+      return headings[index].dataset.sortType === 'number' ? Number(cell.dataset.value) : cell.dataset.value;
     });
-    const group = { body, toggle, count, rows, visible: rows, expanded: rows.length === 1 };
-    label.hidden = true;
-    toggle.hidden = false;
-    toggle.addEventListener('click', () => {
-      group.expanded = !group.expanded;
-      updateGroup(group);
-    });
-    return group;
+    const { modelId, creator, type, capabilities = '' } = element.dataset;
+    const [name, , provider, memory, score] = values;
+    const source = local ? values.at(-1) : provider;
+    const searchable = [name, modelId, creator, source, type, capabilities,
+      element.hasAttribute('data-abliterated') ? 'abliterated' : ''].join(' ').toLowerCase();
+    return { element, values, creator, type, source, memory, score, searchable, capabilities: capabilities.split(', ') };
   });
 
-  let sortColumn = -1;
-  let direction = 1;
-
-  function updateGroup({ body, toggle, count, rows, visible, expanded }) {
-    body.hidden = visible.length === 0;
-    count.textContent = visible.length;
-    toggle.setAttribute('aria-expanded', String(expanded));
-    const matching = new Set(visible);
-    for (const row of rows) row.element.hidden = !expanded || !matching.has(row);
-  }
-
-  function compare(a, b) {
-    const left = a?.values[sortColumn] ?? null;
-    const right = b?.values[sortColumn] ?? null;
-    if (left === null) return right === null ? 0 : 1;
-    if (right === null) return -1;
-    return direction * (typeof left === 'number' ? left - right : collation.compare(left, right));
-  }
-
-  function sortGroups() {
-    const order = sortColumn < 0 ? groups : [...groups].sort((a, b) => compare(a.visible[0], b.visible[0]));
-    table.append(...order.map((group) => group.body));
+  let sortColumn;
+  function sort(index, direction) {
+    if (sortColumn !== undefined) headings[sortColumn].removeAttribute('aria-sort');
+    sortColumn = index;
+    headings[index].setAttribute('aria-sort', direction > 0 ? 'ascending' : 'descending');
+    rows.sort((a, b) => {
+      const left = a.values[index];
+      const right = b.values[index];
+      if (left === null || right === null) {
+        if (left !== right) return left === null ? 1 : -1;
+      } else {
+        const order = typeof left === 'number' ? left - right : collation.compare(left, right);
+        if (order) return direction * order;
+      }
+      return collation.compare(a.values[0], b.values[0]);
+    });
+    body.append(...rows.map((row) => row.element));
   }
 
   function applyFilters() {
     const filters = Object.fromEntries(new FormData(form));
     const query = filters.query.toLowerCase().trim();
-    const filtering = Boolean(query || Object.entries(filters).some(([name, value]) => name !== 'query' && value));
     let matches = 0;
-    for (const group of groups) {
-      group.visible = group.rows.filter((row) => {
-        if (!row.searchable.includes(query) || (filters.creator && filters.creator !== group.body.dataset.creator)
-          || (filters.type && filters.type !== row.type)
-          || (filters.capability && !row.capabilities.includes(filters.capability))) return false;
-        if (!local) {
-          return !filters.provider || filters.provider === row.provider;
-        }
-        const [, , , memory, score] = row.values;
-        return (!filters.memory || (memory !== null && memory <= Number(filters.memory)))
-          && (!filters.hardware || !row.element.hasAttribute('data-metal'))
-          && (!filters.abliterated || row.element.hasAttribute('data-abliterated'))
-          && matchesScore(score, filters.score);
-      });
-      if (sortColumn >= 0) group.visible.sort(compare);
-      group.expanded = filtering || group.rows.length === 1;
-      matches += group.visible.length;
-      updateGroup(group);
+    for (const row of rows) {
+      const visible = row.searchable.includes(query)
+        && (!filters.creator || filters.creator === row.creator)
+        && (!filters.type || filters.type === row.type)
+        && (!filters.capability || row.capabilities.includes(filters.capability))
+        && (!filters.source || filters.source === row.source)
+        && (!filters.provider || filters.provider === row.source)
+        && (!filters.memory || (row.memory !== null && row.memory <= Number(filters.memory)))
+        && (!filters.hardware || !row.element.hasAttribute('data-metal'))
+        && (!filters.abliterated || row.element.hasAttribute('data-abliterated'))
+        && (!local || matchesScore(row.score, filters.score));
+      row.element.hidden = !visible;
+      if (visible) matches++;
     }
-    sortGroups();
     status.textContent = matches ? `${matches} ${matches === 1 ? 'model' : 'models'}` : 'No models match your filters.';
     table.parentElement.hidden = matches === 0;
   }
@@ -111,21 +89,13 @@ function enableCatalog(section) {
   for (const [index, heading] of headings.entries()) {
     const button = heading.querySelector('button');
     button.disabled = false;
-    button.addEventListener('click', () => {
-      direction = index === sortColumn ? -direction : 1;
-      if (sortColumn >= 0) headings[sortColumn].removeAttribute('aria-sort');
-      sortColumn = index;
-      heading.setAttribute('aria-sort', direction > 0 ? 'ascending' : 'descending');
-      for (const group of groups) {
-        group.visible.sort(compare);
-        group.body.append(...[...group.rows].sort(compare).map((row) => row.element));
-      }
-      sortGroups();
-    });
+    button.addEventListener('click', () => sort(index, heading.getAttribute('aria-sort') === 'ascending' ? -1 : 1));
   }
+  sort(1, -1); // Released, newest first.
   form.addEventListener('submit', (event) => event.preventDefault());
   form.addEventListener('input', applyFilters);
-  form.addEventListener('reset', () => queueMicrotask(applyFilters));
+  // The reset event fires before the browser restores the controls.
+  form.addEventListener('reset', () => requestAnimationFrame(applyFilters));
   form.hidden = false;
   status.hidden = false;
   applyFilters();

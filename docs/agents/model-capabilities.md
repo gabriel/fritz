@@ -72,7 +72,8 @@ pinned to the bundled copy so they match the runtime in that build.
 `website/model-catalog.mjs` serves the canonical catalog with a content-derived
 ETag and conditional GET/HEAD. The HTML view at
 [Catalog](https://getfritz.app/catalog) has separate Local and Remote views,
-each with creator groups, sortable columns, and expandable model metadata.
+each with a flat list sorted by release date, newest first. Column sorting
+applies across creators. Filter by creator or expand a model for its metadata.
 The Released column links to the date source when recorded. Expanded catalog
 rows link to reviewed publisher weights and Ollama package tags. The desktop
 chat model list omits entries marked `catalog_only`, which covers API methods

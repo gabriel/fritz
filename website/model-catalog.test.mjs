@@ -68,7 +68,18 @@ test('browser catalog exposes prices, capabilities, metadata and conditional HTM
   assert.match(qwenRow, /<a href="https:\/\/ollama\.com\/library\/qwen4%3A35b-a3b-nvfp4">35b-a3b-nvfp4<\/a> · 36 GB/);
   assert.ok(html.includes('href="#local"') && html.includes('href="#remote"'));
   assert.ok(html.includes('type="search"'));
-  assert.ok(html.includes('data-creator="Qwen"'));
+  // Both locations expose individual models without a creator disclosure step.
+  const tables = [...html.matchAll(/<table>(.*?)<\/table>/gs)];
+  assert.equal(tables.length, 2);
+  for (const [, table] of tables) {
+    const rows = [...table.matchAll(/<tr\b([^>]*)>(.*?)<\/tr>/gs)].slice(1);
+    assert.ok(rows.length > 1);
+    for (const [, attributes, cells] of rows) {
+      assert.match(attributes, /data-model-id="[^"]+"/);
+      assert.match(attributes, /data-creator="[^"]+"/);
+      assert.ok(cells.includes('<summary>'));
+    }
+  }
   assert.match(html, /&quot;cache_read&quot;/);
   const etag = response.headers.get('etag');
   const unchanged = await request('/catalog', { headers: { 'If-None-Match': etag } });
