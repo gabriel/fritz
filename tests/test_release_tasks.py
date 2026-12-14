@@ -329,13 +329,13 @@ class PublicationTests(unittest.TestCase):
             appcast.write_text(f"""<rss xmlns:sparkle="{release.SPARKLE}"><channel><item>
 <sparkle:channel>beta</sparkle:channel><sparkle:version>3</sparkle:version>
 <sparkle:shortVersionString>0.1.2</sparkle:shortVersionString>
-<enclosure url="https://fritz.rel.me/updates/Fritz-0.1.2.dmg"
+<enclosure url="https://getfritz.app/updates/Fritz-0.1.2.dmg"
  length="{archive.stat().st_size}" sparkle:edSignature="{signature}"/>
 </item></channel></rss>""")
             website = root / "website"
             (website / "node_modules").mkdir(parents=True)
             (website / "wrangler.jsonc").write_text(json.dumps({
-                "routes": [{"pattern": "fritz.rel.me"}],
+                "routes": [{"pattern": "getfritz.app"}],
             }))
             (website / "package-lock.json").write_text('{}')
             (website / "node_modules/.package-lock.json").write_text('{}')
@@ -343,9 +343,9 @@ class PublicationTests(unittest.TestCase):
             bin_dir.mkdir()
             environment = dict(os.environ, HOME=str(root), PATH=f"{bin_dir}:{os.environ['PATH']}",
                                FRITZ_BUILD_ROOT=str(root / "cache"),
-                               FRITZ_RELEASE_BASE_URL="https://fritz.rel.me",
-                               FRITZ_UPDATE_DOWNLOAD_URL_PREFIX="https://fritz.rel.me/updates",
-                               FRITZ_SPARKLE_FEED_URL="https://fritz.rel.me/appcast.xml")
+                               FRITZ_RELEASE_BASE_URL="https://getfritz.app",
+                               FRITZ_UPDATE_DOWNLOAD_URL_PREFIX="https://getfritz.app/updates",
+                               FRITZ_SPARKLE_FEED_URL="https://getfritz.app/appcast.xml")
             for name in ("FRITZ_VERSION", "FRITZ_BUILD_NUMBER", "FRITZ_RELEASE_CREDENTIALS_DIR"):
                 environment.pop(name, None)
             derived = subprocess.check_output(
@@ -516,7 +516,7 @@ if state:
                     appcast.write_text(f"""<rss xmlns:sparkle="{release.SPARKLE}"><channel><item>
 <sparkle:channel>{channel}</sparkle:channel><sparkle:version>{build}</sparkle:version>
 <sparkle:shortVersionString>{version}</sparkle:shortVersionString>
-<enclosure url="https://fritz.rel.me/updates/{fresh_archive.name}"
+<enclosure url="https://getfritz.app/updates/{fresh_archive.name}"
  length="{fresh_archive.stat().st_size}" sparkle:edSignature="{signature}"/>
 </item></channel></rss>""")
                     result = subprocess.run(["/bin/bash", str(scripts / "publish-update.sh"), channel],

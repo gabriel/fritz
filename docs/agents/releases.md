@@ -134,7 +134,7 @@ new version for each archive. After the object is available, upload a
 `chromium-version.txt` file to the bucket root containing only the version
 (`0.1.20` in this example). The homepage reads the pointer and uses the actual
 object size. Verify the version, size, and download URL at
-`https://fritz.rel.me/chromium-download.json`. The default Sparkle feed serves
+`https://getfritz.app/chromium-download.json`. The default Sparkle feed serves
 the WebKit edition.
 
 ## Home page
@@ -309,3 +309,10 @@ with the prepared files intact.
 GitHub uploads are prepared as a draft and verified before publication. Retries
 resume missing assets and check existing asset checksums and the tag's source
 commit. A retry of a previously promoted numeric Beta preserves the Release.
+
+## Website domains
+
+Keep `getfritz.app` first in the Worker's routes. Publication checks the first
+route against the release base URL. Keep `fritz.rel.me` attached to the same
+Worker so installed clients can fetch their original feeds, archives, and
+model metadata directly. Only the public pages redirect to the new domain.

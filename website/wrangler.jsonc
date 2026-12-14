@@ -5,9 +5,15 @@
   "compatibility_date": "2026-05-15",
   "workers_dev": false,
   "assets": {
-    "directory": "./public"
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/", "/chromium", "/chromium/"]
   },
   "routes": [
+    {
+      "pattern": "getfritz.app",
+      "custom_domain": true
+    },
     {
       "pattern": "fritz.rel.me",
       "custom_domain": true

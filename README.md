@@ -207,7 +207,7 @@ same storage folder to resume it.
 
 The **Abliterated** filter shows Huihui Qwen3 4B Instruct 2507 and Nueva Tech Qwen3
 8B v2, two variants modified to reduce refusals. The same filter is available
-in the [web catalog](https://fritz.rel.me/catalog).
+in the [web catalog](https://getfritz.app/catalog).
 
 **Settings → General → Model storage** selects the app-wide folder for future
 native model downloads (initially `~/Models`). Download setup shows the current destination and a **Change…** button that
@@ -535,7 +535,7 @@ browser storage and app preferences stay separate per worktree. Set
 `FRITZ_CODE_SIGN_IDENTITY` to your Apple Development certificate name if you
 build with a different identity. Each Chromium Debug or ad-hoc rebuild receives its own encrypted browser
 profile and Keychain namespace. A certificate-signed Release build uses a
-stable Fritz Chromium namespace across updates. The [Fritz download page](https://fritz.rel.me/) offers a separate Apple silicon installer. Use that installer or rebuild from source to update Chromium. In-app automatic updates are available for the default WebKit edition.
+stable Fritz Chromium namespace across updates. The [Fritz download page](https://getfritz.app/) offers a separate Apple silicon installer. Use that installer or rebuild from source to update Chromium. In-app automatic updates are available for the default WebKit edition.
 
 Run the local checks with:
 
@@ -553,7 +553,7 @@ See [runtime verification](docs/agents/runtime-verification.md),
 - [Using chat](docs/chat.md): projects, conversations, keyboard shortcuts, activity, and usage.
 - [Providers](docs/providers.md): connections, discovery, model selection, and import/export.
 - [Local models](docs/local-models.md): downloads, storage, hardware estimates, and the local API.
-- [Model catalog](https://fritz.rel.me/catalog): local downloads, remote model metadata, and pricing.
+- [Model catalog](https://getfritz.app/catalog): local downloads, remote model metadata, and pricing.
 - [Decision models](docs/decision-models.md): remote and experimental local judgment backends.
 - [App updates](docs/updates.md): update channels and release behavior.
 - [Architecture and storage](docs/architecture.md): harnesses, process ownership, and persistence.

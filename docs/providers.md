@@ -75,10 +75,9 @@ failed.
 
 Supplemental model capabilities, metadata, and prices live in the single
 `Sources/Fritz/ModelCatalog.json`. The app seeds from the bundled file and checks the
-rel.me catalog on every Models load with HTTP conditional requests. Provider APIs
+getfritz.app catalog on every Models load with HTTP conditional requests. Provider APIs
 continue to determine which models your account can access. Models.dev is used only by
-the repository's import script, never by the app. The rel.me deployment must adopt
-Fritz's exported catalog handler to serve this new representation.
+the repository's import script, never by the app.
 
 See [chat controls](chat.md#model-selection-and-keyboard-shortcuts), [local
 models](local-models.md), and [decision models](decision-models.md).

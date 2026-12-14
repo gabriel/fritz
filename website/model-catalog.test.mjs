@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import worker from './worker.mjs';
 
-const request = (path, init) => worker.fetch(new Request(`https://fritz.rel.me${path}`, init));
+const request = (path, init) => worker.fetch(new Request(`https://getfritz.app${path}`, init));
 
 test('catalog HTTP representation supports revalidation and HEAD', async () => {
   const fetch = (method, headers = {}) => request('/supported-models.json', { method, headers });

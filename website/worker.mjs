@@ -53,6 +53,12 @@ async function serveObject(request, bucket, key, contentType, cacheControl) {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    const page = ["/", "/chromium", "/chromium/"].includes(url.pathname);
+    if (url.hostname === "fritz.rel.me" && (page || ["/catalog", "/catalog/"].includes(url.pathname))
+        && (request.method === "GET" || request.method === "HEAD")) {
+      return Response.redirect(`https://getfritz.app${url.pathname}${url.search}`, 308);
+    }
+    if (page) return env.ASSETS.fetch(request);
     if (url.pathname === "/analytics/exclude") {
       const headers = { "cache-control": "no-store", "content-type": "text/html; charset=utf-8",
         "content-security-policy": "default-src 'none'; form-action 'self'; frame-ancestors 'none'" };
@@ -70,7 +76,7 @@ export default {
       return new Response("Method not allowed", { status: 405, headers: { allow: "GET, HEAD" } });
     }
     const path = new URL(request.url).pathname;
-    // Static assets in public/ answer first; the home page links here for the current DMG.
+    // The home page links here for the current DMG.
     if (path === "/download") {
       const appcast = await env.UPDATES.get("appcast.xml");
       const latest = appcast && latestDownload(await appcast.text());
