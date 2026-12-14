@@ -31,7 +31,7 @@ public enum AIProviderPreset: Codable, Hashable, Identifiable, Sendable {
         case .adapter(let kind): kind.name
         case .fireworks: "Fireworks"
         case .amazonBedrock: "Amazon Bedrock Mantle"
-        case .amazonBedrockRuntime: "Amazon Bedrock Runtime"
+        case .amazonBedrockRuntime: "Amazon Bedrock"
         case .baseten: "Baseten"
         }
     }

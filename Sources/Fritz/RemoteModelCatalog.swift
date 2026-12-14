@@ -173,6 +173,8 @@ public final class RemoteModelCatalog {
         model(provider: kind, modelID: modelID)?.cost
     }
 
+    private static let hiddenStatuses: Set<String> = ["deprecated", "discontinued", "retired", "unavailable"]
+
     /// Browsable choices, not proof that a connection can serve a model.
     public var chatModels: [ChatModelOption] {
         let presets = Dictionary(uniqueKeysWithValues: AIProviderPreset.allCases.map { ($0.id, $0) })
@@ -181,18 +183,21 @@ public final class RemoteModelCatalog {
                   let models = providers[providerID]?.models else { return [] }
             return models.keys.sorted().compactMap { id in
                 guard let info = models[id]?.information, info["catalog_only"] != .bool(true),
+                      info["unlisted"] != .bool(true), info["available"] != .bool(false),
+                      info["access"] != .string("restricted"),
                       case let .object(modalities) = info["modalities"],
                       case let .array(input) = modalities["input"], input.contains(.string("text")),
                       case let .array(output) = modalities["output"], output.contains(.string("text")),
                       case let .object(limit) = info["limit"],
                       let window = Self.tokens(limit["context"]) else { return nil }
+                if case let .string(status) = info["status"], Self.hiddenStatuses.contains(status) { return nil }
                 let name: String
                 if case let .string(value) = info["name"] { name = value } else { name = id }
                 let context = ModelContext(windowTokens: window, inputTokens: Self.tokens(limit["input"]),
                                            outputTokens: Self.tokens(limit["output"]), source: .catalog)
                 let option = ChatModelOption(id: "catalog:\(providerID):\(id)", displayName: name,
                                              provider: preset.provider, modelID: id, baseURL: preset.baseURL, context: context)
-                return option.status == .retired ? nil : option
+                return option.status == .retired || option.status == .deprecated ? nil : option
             }
         }
     }

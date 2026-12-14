@@ -5,15 +5,26 @@ import XCTest
 
 @MainActor
 final class RemoteModelCatalogTests: XCTestCase {
-    func testBedrockProfilesBrowseUnderRuntimeWithPublicWeights() throws {
+    func testBedrockProfilesBrowseWithPublicWeights() throws {
         let catalog = RemoteModelCatalog()
         let profiles = catalog.chatModels.filter { $0.modelID.hasSuffix(".amazon.ergo-1.0") }
         XCTAssertEqual(profiles.map(\.modelID), ["global.amazon.ergo-1.0", "us.amazon.ergo-1.0"])
         for profile in profiles {
             XCTAssertEqual(profile.displayProvider, .amazonBedrockRuntime)
+            XCTAssertEqual(profile.displayProvider.name, "Amazon Bedrock")
             XCTAssertNil(profile.connectionID)
             XCTAssertEqual(catalog.huggingFaceWeightsURL(for: profile)?.absoluteString, "https://huggingface.co/Amazon-FMR/Ergo")
         }
+    }
+
+    func testHiddenModelsKeepMetadataForExistingSessions() {
+        let catalog = RemoteModelCatalog()
+        let choices = catalog.chatModels
+        for id in ["gpt-4o", "gpt-5-chat-latest", "gpt-5.3-codex-spark"] {
+            XCTAssertNotNil(catalog.metadata(provider: .openAI, modelID: id))
+            XCTAssertFalse(choices.contains { $0.provider == .openAI && $0.modelID == id }, id)
+        }
+        XCTAssertTrue(choices.contains { $0.provider == .openAI && $0.modelID == "gpt-6.3-astra" })
     }
 
     func testBrowsableCatalogIncludesTextChatWithoutClaimingAConfiguredConnection() async throws {

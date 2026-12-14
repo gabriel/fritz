@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "catalog_version": 26,
+  "catalog_version": 27,
   "generated_at": "2026-12-06T02:18:03+00:00",
   "minimum_rel_version": "0.1.11",
   "verification_contract": "A verified model completed REL's bounded text generation and synthetic tool-call round trip through the named provider adapter.",
@@ -167,7 +167,7 @@
   ],
   "model_info": {
     "source": "https://models.dev/api.json",
-    "imported_at": "2026-12-06T02:03:24+00:00",
+    "imported_at": "2026-12-14T07:58:30+00:00",
     "currency": "USD",
     "unit": "per_million_tokens",
     "providers": {
@@ -264,7 +264,8 @@
               "context": 0,
               "input": 0,
               "output": 0
-            }
+            },
+            "unlisted": true
           },
           "gpt-5.4": {
             "id": "gpt-5.4",
@@ -445,7 +446,8 @@
               "input": 0.5,
               "output": 1.5,
               "cache_read": 0
-            }
+            },
+            "unlisted": true
           },
           "gpt-5.5-pro": {
             "id": "gpt-5.5-pro",
@@ -648,7 +650,8 @@
               "input_audio": 32,
               "output_audio": 64
             },
-            "canonical_model_id": "openai/gpt-realtime-2.1"
+            "canonical_model_id": "openai/gpt-realtime-2.1",
+            "unlisted": true
           },
           "gpt-4o-2024-05-13": {
             "id": "gpt-4o-2024-05-13",
@@ -696,7 +699,8 @@
             "cost": {
               "input": 5,
               "output": 15
-            }
+            },
+            "unlisted": true
           },
           "gpt-4o": {
             "id": "gpt-4o",
@@ -821,7 +825,8 @@
               "input": 0.25,
               "output": 2,
               "cache_read": 0.025
-            }
+            },
+            "unlisted": true
           },
           "gpt-image-2": {
             "id": "gpt-image-2",
@@ -966,7 +971,8 @@
               "input": 1.1,
               "output": 4.4,
               "cache_read": 0.275
-            }
+            },
+            "unlisted": true
           },
           "o3-mini": {
             "id": "o3-mini",
@@ -1009,7 +1015,8 @@
               "input": 1.1,
               "output": 4.4,
               "cache_read": 0.55
-            }
+            },
+            "unlisted": true
           },
           "text-embedding-ada-002": {
             "id": "text-embedding-ada-002",
@@ -1072,7 +1079,8 @@
             "cost": {
               "input": 30,
               "output": 60
-            }
+            },
+            "unlisted": true
           },
           "gpt-5.3-codex": {
             "id": "gpt-5.3-codex",
@@ -1186,7 +1194,8 @@
               "input": 0.1,
               "output": 0.4,
               "cache_read": 0.025
-            }
+            },
+            "unlisted": true
           },
           "gpt-5-nano": {
             "id": "gpt-5-nano",
@@ -1248,7 +1257,8 @@
               "input": 0.05,
               "output": 0.4,
               "cache_read": 0.005
-            }
+            },
+            "unlisted": true
           },
           "gpt-5.6": {
             "id": "gpt-5.6",
@@ -1384,7 +1394,8 @@
               "input": 1.75,
               "output": 14,
               "cache_read": 0.175
-            }
+            },
+            "unlisted": true
           },
           "o1": {
             "id": "o1",
@@ -1429,7 +1440,8 @@
               "input": 15,
               "output": 60,
               "cache_read": 7.5
-            }
+            },
+            "unlisted": true
           },
           "gpt-5-pro": {
             "id": "gpt-5-pro",
@@ -1471,7 +1483,8 @@
             "cost": {
               "input": 15,
               "output": 120
-            }
+            },
+            "unlisted": true
           },
           "gpt-5.3-codex-spark": {
             "id": "gpt-5.3-codex-spark",
@@ -1518,7 +1531,8 @@
               "input": 1.75,
               "output": 14,
               "cache_read": 0.175
-            }
+            },
+            "unlisted": true
           },
           "gpt-6.1-sol": {
             "id": "gpt-6.1-sol",
@@ -1989,7 +2003,8 @@
             "cost": {
               "input": 20,
               "output": 80
-            }
+            },
+            "unlisted": true
           },
           "gpt-image-1": {
             "id": "gpt-image-1",
@@ -2018,7 +2033,8 @@
               "output": 0
             },
             "status": "deprecated",
-            "canonical_model_id": "openai/gpt-image-1"
+            "canonical_model_id": "openai/gpt-image-1",
+            "unlisted": true
           },
           "gpt-daybreak-blue-latest": {
             "id": "gpt-daybreak-blue-latest",
@@ -2710,7 +2726,8 @@
               "input": 1.75,
               "output": 14,
               "cache_read": 0.175
-            }
+            },
+            "unlisted": true
           },
           "gpt-image-1-mini": {
             "id": "gpt-image-1-mini",
@@ -2738,7 +2755,8 @@
               "context": 0,
               "input": 0,
               "output": 0
-            }
+            },
+            "unlisted": true
           },
           "gpt-image-1.5": {
             "id": "gpt-image-1.5",
@@ -2767,7 +2785,8 @@
               "input": 0,
               "output": 0
             },
-            "canonical_model_id": "openai/gpt-image-1.5"
+            "canonical_model_id": "openai/gpt-image-1.5",
+            "unlisted": true
           },
           "gpt-5.6-terra": {
             "id": "gpt-5.6-terra",
@@ -2907,7 +2926,8 @@
             "cost": {
               "input": 10,
               "output": 30
-            }
+            },
+            "unlisted": true
           },
           "gpt-daybreak-red-latest": {
             "id": "gpt-daybreak-red-latest",
@@ -3030,7 +3050,8 @@
               "input": 2,
               "output": 8,
               "cache_read": 0.5
-            }
+            },
+            "unlisted": true
           },
           "gpt-5": {
             "id": "gpt-5",
@@ -3105,7 +3126,8 @@
               "output": 10,
               "cache_read": 0.125
             },
-            "canonical_model_id": "openai/gpt-5"
+            "canonical_model_id": "openai/gpt-5",
+            "unlisted": true
           },
           "gpt-5.6-sol": {
             "id": "gpt-5.6-sol",
@@ -3362,7 +3384,8 @@
             "cost": {
               "input": 150,
               "output": 600
-            }
+            },
+            "unlisted": true
           },
           "gpt-6.2-astra": {
             "id": "gpt-6.2-astra",
@@ -4022,7 +4045,8 @@
                 "text"
               ]
             },
-            "source_url": "https://developers.openai.com/api/docs/models/gpt-5-chat-latest"
+            "source_url": "https://developers.openai.com/api/docs/models/gpt-5-chat-latest",
+            "unlisted": true
           },
           "o1-mini": {
             "id": "o1-mini",
@@ -4046,7 +4070,350 @@
                 "text"
               ]
             },
-            "source_url": "https://developers.openai.com/api/docs/models/o1-mini"
+            "source_url": "https://developers.openai.com/api/docs/models/o1-mini",
+            "unlisted": true
+          },
+          "gpt-6.3-astra": {
+            "id": "gpt-6.3-astra",
+            "name": "GPT-6.3 Astra",
+            "description": "OpenAI's flagship reasoning model for complex coding, visual design, research and professional work, with native audio understanding.",
+            "family": "gpt-astra",
+            "attachment": true,
+            "reasoning": true,
+            "reasoning_options": [
+              {
+                "type": "effort",
+                "values": [
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ]
+              }
+            ],
+            "tool_call": true,
+            "structured_output": true,
+            "temperature": false,
+            "knowledge": "2026-05-18",
+            "release_date": "2026-12-11",
+            "last_updated": "2026-12-11",
+            "modalities": {
+              "input": [
+                "text",
+                "image",
+                "pdf",
+                "audio"
+              ],
+              "output": [
+                "text"
+              ]
+            },
+            "open_weights": false,
+            "limit": {
+              "context": 1050000,
+              "input": 922000,
+              "output": 128000
+            },
+            "experimental": {
+              "modes": {
+                "fast": {
+                  "cost": {
+                    "input": 16,
+                    "output": 80,
+                    "cache_read": 0.8,
+                    "cache_write": 20,
+                    "input_audio": 16
+                  },
+                  "provider": {
+                    "body": {
+                      "service_tier": "priority"
+                    }
+                  }
+                }
+              }
+            },
+            "cost": {
+              "input": 8,
+              "output": 40,
+              "cache_read": 0.4,
+              "cache_write": 10,
+              "input_audio": 8,
+              "tiers": [
+                {
+                  "input": 16,
+                  "output": 60,
+                  "cache_read": 0.8,
+                  "cache_write": 20,
+                  "tier": {
+                    "type": "context",
+                    "size": 272000
+                  }
+                }
+              ],
+              "context_over_200k": {
+                "input": 16,
+                "output": 60,
+                "cache_read": 0.8,
+                "cache_write": 20
+              }
+            },
+            "canonical_model_id": "openai/gpt-6.3-astra"
+          },
+          "gpt-6.1-terra-healthcare": {
+            "id": "gpt-6.1-terra-healthcare",
+            "name": "GPT-6.1 Terra Healthcare",
+            "description": "GPT-6.1 Terra paired with a harness tailored to clinical questions; its web search uses a dedicated index of medical sources.",
+            "family": "gpt-terra",
+            "attachment": true,
+            "reasoning": true,
+            "reasoning_options": [
+              {
+                "type": "effort",
+                "values": [
+                  "none",
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ]
+              }
+            ],
+            "tool_call": true,
+            "structured_output": true,
+            "temperature": true,
+            "knowledge": "2026-06-01",
+            "release_date": "2026-12-11",
+            "last_updated": "2026-12-11",
+            "modalities": {
+              "input": [
+                "text",
+                "image",
+                "pdf"
+              ],
+              "output": [
+                "text"
+              ]
+            },
+            "open_weights": false,
+            "limit": {
+              "context": 1050000,
+              "input": 922000,
+              "output": 128000
+            },
+            "experimental": {
+              "modes": {
+                "fast": {
+                  "cost": {
+                    "input": 2,
+                    "output": 10,
+                    "cache_read": 0.1,
+                    "cache_write": 2.5
+                  },
+                  "provider": {
+                    "body": {
+                      "service_tier": "priority"
+                    }
+                  }
+                }
+              }
+            },
+            "cost": {
+              "input": 1,
+              "output": 5,
+              "cache_read": 0.05,
+              "cache_write": 1.25,
+              "tiers": [
+                {
+                  "input": 2,
+                  "output": 7.5,
+                  "cache_read": 0.1,
+                  "cache_write": 2.5,
+                  "tier": {
+                    "type": "context",
+                    "size": 272000
+                  }
+                }
+              ],
+              "context_over_200k": {
+                "input": 2,
+                "output": 7.5,
+                "cache_read": 0.1,
+                "cache_write": 2.5
+              }
+            },
+            "canonical_model_id": "openai/gpt-6.1-terra-healthcare"
+          },
+          "gpt-6.3-astra-healthcare": {
+            "id": "gpt-6.3-astra-healthcare",
+            "name": "GPT-6.3 Astra Healthcare",
+            "description": "GPT-6.3 Astra paired with a harness tailored to clinical questions; its web search uses a dedicated index of medical sources.",
+            "family": "gpt-astra",
+            "attachment": true,
+            "reasoning": true,
+            "reasoning_options": [
+              {
+                "type": "effort",
+                "values": [
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ]
+              }
+            ],
+            "tool_call": true,
+            "structured_output": true,
+            "temperature": false,
+            "knowledge": "2026-05-18",
+            "release_date": "2026-12-11",
+            "last_updated": "2026-12-11",
+            "modalities": {
+              "input": [
+                "text",
+                "image",
+                "pdf",
+                "audio"
+              ],
+              "output": [
+                "text"
+              ]
+            },
+            "open_weights": false,
+            "limit": {
+              "context": 1050000,
+              "input": 922000,
+              "output": 128000
+            },
+            "experimental": {
+              "modes": {
+                "fast": {
+                  "cost": {
+                    "input": 16,
+                    "output": 80,
+                    "cache_read": 0.8,
+                    "cache_write": 20
+                  },
+                  "provider": {
+                    "body": {
+                      "service_tier": "priority"
+                    }
+                  }
+                }
+              }
+            },
+            "cost": {
+              "input": 8,
+              "output": 40,
+              "cache_read": 0.4,
+              "cache_write": 10,
+              "tiers": [
+                {
+                  "input": 16,
+                  "output": 60,
+                  "cache_read": 0.8,
+                  "cache_write": 20,
+                  "tier": {
+                    "type": "context",
+                    "size": 272000
+                  }
+                }
+              ],
+              "context_over_200k": {
+                "input": 16,
+                "output": 60,
+                "cache_read": 0.8,
+                "cache_write": 20
+              }
+            },
+            "canonical_model_id": "openai/gpt-6.3-astra-healthcare"
+          },
+          "gpt-6-luna-healthcare": {
+            "id": "gpt-6-luna-healthcare",
+            "name": "GPT-6 Luna Healthcare",
+            "description": "GPT-6 Luna paired with a harness tailored to clinical questions; its web search uses a dedicated index of medical sources.",
+            "family": "gpt-luna",
+            "attachment": true,
+            "reasoning": true,
+            "reasoning_options": [
+              {
+                "type": "effort",
+                "values": [
+                  "none",
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ]
+              }
+            ],
+            "tool_call": true,
+            "structured_output": true,
+            "temperature": true,
+            "knowledge": "2026-05-18",
+            "release_date": "2026-12-11",
+            "last_updated": "2026-12-11",
+            "modalities": {
+              "input": [
+                "text",
+                "image",
+                "pdf"
+              ],
+              "output": [
+                "text"
+              ]
+            },
+            "open_weights": false,
+            "limit": {
+              "context": 1050000,
+              "input": 922000,
+              "output": 128000
+            },
+            "experimental": {
+              "modes": {
+                "fast": {
+                  "cost": {
+                    "input": 0.2,
+                    "output": 1,
+                    "cache_read": 0.02,
+                    "cache_write": 0.25
+                  },
+                  "provider": {
+                    "body": {
+                      "service_tier": "priority"
+                    }
+                  }
+                }
+              }
+            },
+            "cost": {
+              "input": 0.1,
+              "output": 0.5,
+              "cache_read": 0.01,
+              "cache_write": 0.125,
+              "tiers": [
+                {
+                  "input": 0.2,
+                  "output": 0.75,
+                  "cache_read": 0.02,
+                  "cache_write": 0.25,
+                  "tier": {
+                    "type": "context",
+                    "size": 272000
+                  }
+                }
+              ],
+              "context_over_200k": {
+                "input": 0.2,
+                "output": 0.75,
+                "cache_read": 0.02,
+                "cache_write": 0.25
+              }
+            },
+            "canonical_model_id": "openai/gpt-6-luna-healthcare"
           }
         }
       },
@@ -4191,7 +4558,8 @@
               "cache_read": 0.3,
               "cache_write": 3.75
             },
-            "canonical_model_id": "anthropic/claude-sonnet-4-5"
+            "canonical_model_id": "anthropic/claude-sonnet-4-5",
+            "unlisted": true
           },
           "claude-opus-5-5": {
             "id": "claude-opus-5-5",
@@ -4566,7 +4934,8 @@
               "output": 15,
               "cache_read": 0.3,
               "cache_write": 3.75
-            }
+            },
+            "unlisted": true
           },
           "claude-sonnet-5": {
             "id": "claude-sonnet-5",
@@ -5111,7 +5480,8 @@
               "input": 1.5,
               "output": 17.5
             },
-            "canonical_model_id": "google/gemini-omni-flash-preview"
+            "canonical_model_id": "google/gemini-omni-flash-preview",
+            "unlisted": true
           },
           "gemini-3.1-flash-image-preview": {
             "id": "gemini-3.1-flash-image-preview",
@@ -5153,7 +5523,8 @@
             "cost": {
               "input": 0.5,
               "output": 60
-            }
+            },
+            "unlisted": true
           },
           "veo-3.1-lite-generate-preview": {
             "id": "veo-3.1-lite-generate-preview",
@@ -5180,7 +5551,8 @@
               "context": 480,
               "output": 8192
             },
-            "canonical_model_id": "google/veo-3.1-lite-generate-preview"
+            "canonical_model_id": "google/veo-3.1-lite-generate-preview",
+            "unlisted": true
           },
           "lyria-3-pro-preview": {
             "id": "lyria-3-pro-preview",
@@ -5482,7 +5854,8 @@
               "input": 2,
               "output": 120
             },
-            "canonical_model_id": "google/gemini-3-pro-image-preview"
+            "canonical_model_id": "google/gemini-3-pro-image-preview",
+            "unlisted": true
           },
           "gemini-2.5-pro-preview-tts": {
             "id": "gemini-2.5-pro-preview-tts",
@@ -5747,7 +6120,8 @@
                 "output": 15
               }
             },
-            "canonical_model_id": "google/gemini-2.5-computer-use-preview-10-2025"
+            "canonical_model_id": "google/gemini-2.5-computer-use-preview-10-2025",
+            "unlisted": true
           },
           "gemini-3.5-flash": {
             "id": "gemini-3.5-flash",
@@ -6147,7 +6521,8 @@
               "context": 480,
               "output": 8192
             },
-            "canonical_model_id": "google/veo-3.1-fast-generate-preview"
+            "canonical_model_id": "google/veo-3.1-fast-generate-preview",
+            "unlisted": true
           },
           "gemini-3.7-flash": {
             "id": "gemini-3.7-flash",
@@ -6224,7 +6599,8 @@
               "output": 8192
             },
             "status": "beta",
-            "canonical_model_id": "google/veo-3.1-generate-preview"
+            "canonical_model_id": "google/veo-3.1-generate-preview",
+            "unlisted": true
           },
           "gemini-3.1-pro-preview-customtools": {
             "id": "gemini-3.1-pro-preview-customtools",
@@ -6544,7 +6920,8 @@
               "output": 1.5,
               "cache_read": 0.025,
               "input_audio": 0.5
-            }
+            },
+            "unlisted": true
           },
           "gemini-3.1-flash-live-preview": {
             "id": "gemini-3.1-flash-live-preview",
@@ -7034,7 +7411,8 @@
             "cost": {
               "input": 0.65,
               "output": 0.75
-            }
+            },
+            "unlisted": true
           },
           "sao10k/l3.1-euryale-70b": {
             "id": "sao10k/l3.1-euryale-70b",
@@ -7065,7 +7443,8 @@
             "cost": {
               "input": 0.85,
               "output": 0.85
-            }
+            },
+            "unlisted": true
           },
           "bytedance-seed/seed-1.6-flash": {
             "id": "bytedance-seed/seed-1.6-flash",
@@ -7112,7 +7491,8 @@
                   }
                 }
               ]
-            }
+            },
+            "unlisted": true
           },
           "bytedance-seed/seed-2.0-lite": {
             "id": "bytedance-seed/seed-2.0-lite",
@@ -7151,7 +7531,7 @@
             "open_weights": false,
             "limit": {
               "context": 262144,
-              "input": 224000,
+              "input": 229376,
               "output": 131072
             },
             "cost": {
@@ -7200,7 +7580,7 @@
             "open_weights": false,
             "limit": {
               "context": 262144,
-              "output": 256000
+              "output": 262144
             },
             "cost": {
               "input": 0.5,
@@ -7245,7 +7625,7 @@
             "open_weights": false,
             "limit": {
               "context": 262144,
-              "input": 224000,
+              "input": 229376,
               "output": 131072
             },
             "cost": {
@@ -7318,7 +7698,8 @@
                 }
               ]
             },
-            "canonical_model_id": "bytedance-seed/seed-2.0-code"
+            "canonical_model_id": "bytedance-seed/seed-2.0-code",
+            "unlisted": true
           },
           "bytedance-seed/seed-1.6": {
             "id": "bytedance-seed/seed-1.6",
@@ -7365,7 +7746,8 @@
                   }
                 }
               ]
-            }
+            },
+            "unlisted": true
           },
           "~moonshotai/kimi-latest": {
             "id": "~moonshotai/kimi-latest",
@@ -7406,9 +7788,9 @@
               "output": 943718
             },
             "cost": {
-              "input": 0.1453,
-              "output": 12.2894,
-              "cache_read": 0.14
+              "input": 0.192,
+              "output": 15.9,
+              "cache_read": 0.182
             }
           },
           "poolside/laguna-s-2.1:free": {
@@ -7444,7 +7826,8 @@
             "cost": {
               "input": 0,
               "output": 0
-            }
+            },
+            "unlisted": true
           },
           "poolside/laguna-s-2.1": {
             "id": "poolside/laguna-s-2.1",
@@ -7480,7 +7863,8 @@
               "input": 0.09,
               "output": 0.18,
               "cache_read": 0.009
-            }
+            },
+            "unlisted": true
           },
           "poolside/laguna-xs-2.1:free": {
             "id": "poolside/laguna-xs-2.1:free",
@@ -7516,7 +7900,8 @@
               "input": 0,
               "output": 0
             },
-            "canonical_model_id": "poolside/laguna-xs-2.1"
+            "canonical_model_id": "poolside/laguna-xs-2.1",
+            "unlisted": true
           },
           "poolside/laguna-xs-2.1": {
             "id": "poolside/laguna-xs-2.1",
@@ -7553,7 +7938,8 @@
               "output": 0.12,
               "cache_read": 0.03
             },
-            "canonical_model_id": "poolside/laguna-xs-2.1"
+            "canonical_model_id": "poolside/laguna-xs-2.1",
+            "unlisted": true
           },
           "prism-ml/ternary-bonsai-2-27b": {
             "id": "prism-ml/ternary-bonsai-2-27b",
@@ -8273,7 +8659,8 @@
                 "cache_read": 0.6,
                 "cache_write": 7.5
               }
-            }
+            },
+            "unlisted": true
           },
           "anthropic/claude-sonnet-5": {
             "id": "anthropic/claude-sonnet-5",
@@ -8478,7 +8865,8 @@
               "input": 0.025,
               "output": 0.1,
               "cache_read": 0.0025
-            }
+            },
+            "unlisted": true
           },
           "nex-agi/nex-n2.5-pro": {
             "id": "nex-agi/nex-n2.5-pro",
@@ -8520,7 +8908,8 @@
               "input": 0.075,
               "output": 0.25,
               "cache_read": 0.015
-            }
+            },
+            "unlisted": true
           },
           "cohere/command-r-08-2024": {
             "id": "cohere/command-r-08-2024",
@@ -8658,7 +9047,8 @@
             "cost": {
               "input": 0,
               "output": 0
-            }
+            },
+            "unlisted": true
           },
           "cohere/command-r7b-12-2024": {
             "id": "cohere/command-r7b-12-2024",
@@ -8845,7 +9235,7 @@
               "output": 384000
             },
             "cost": {
-              "input": 0.0503,
+              "input": 0.05,
               "output": 0.48,
               "cache_read": 0.018
             },
@@ -9000,9 +9390,9 @@
               "output": 393216
             },
             "cost": {
-              "input": 0.1307,
-              "output": 4.4,
-              "cache_read": 0.13
+              "input": 0.55,
+              "output": 2,
+              "cache_read": 0.3
             },
             "canonical_model_id": "deepseek/deepseek-v4-pro-0813"
           },
@@ -9105,7 +9495,8 @@
               "input": 0.7,
               "output": 2.5
             },
-            "canonical_model_id": "deepseek/deepseek-r1"
+            "canonical_model_id": "deepseek/deepseek-r1",
+            "unlisted": true
           },
           "deepseek/deepseek-v4-pro": {
             "id": "deepseek/deepseek-v4-pro",
@@ -9147,7 +9538,7 @@
               "output": 393216
             },
             "cost": {
-              "input": 0.89,
+              "input": 0.888188,
               "output": 1.5069,
               "cache_read": 0.2
             },
@@ -9215,12 +9606,12 @@
             "open_weights": true,
             "limit": {
               "context": 163840,
-              "output": 64000
+              "output": 65536
             },
             "cost": {
-              "input": 0.259,
-              "output": 0.8,
-              "cache_read": 0.14
+              "input": 0.28,
+              "output": 0.42,
+              "cache_read": 0.028
             },
             "canonical_model_id": "deepseek/deepseek-v3.2"
           },
@@ -9299,7 +9690,8 @@
               "input": 0.8,
               "output": 3.2,
               "cache_read": 0.03
-            }
+            },
+            "unlisted": true
           },
           "unbiased/pareto": {
             "id": "unbiased/pareto",
@@ -9331,7 +9723,8 @@
               "output": 7.5,
               "cache_read": 0.25
             },
-            "canonical_model_id": "unbiased/pareto"
+            "canonical_model_id": "unbiased/pareto",
+            "unlisted": true
           },
           "tencent/hy3-preview": {
             "id": "tencent/hy3-preview",
@@ -9373,7 +9766,8 @@
               "output": 0.6,
               "cache_read": 0.06
             },
-            "canonical_model_id": "tencent/hy3-preview"
+            "canonical_model_id": "tencent/hy3-preview",
+            "unlisted": true
           },
           "tencent/hunyuan-a13b-instruct": {
             "id": "tencent/hunyuan-a13b-instruct",
@@ -9409,7 +9803,8 @@
             "cost": {
               "input": 0.14,
               "output": 0.57
-            }
+            },
+            "unlisted": true
           },
           "tencent/hy-mt2-30b-a3b": {
             "id": "tencent/hy-mt2-30b-a3b",
@@ -9514,7 +9909,8 @@
               "output": 0.528,
               "cache_read": 0.033
             },
-            "canonical_model_id": "tencent/hy3"
+            "canonical_model_id": "tencent/hy3",
+            "unlisted": true
           },
           "tencent/hy-mt2-7b": {
             "id": "tencent/hy-mt2-7b",
@@ -9588,7 +9984,8 @@
               "output": 2.501,
               "cache_read": 0.042
             },
-            "canonical_model_id": "tencent/hy4-preview"
+            "canonical_model_id": "tencent/hy4-preview",
+            "unlisted": true
           },
           "anthracite-org/magnum-v4-72b": {
             "id": "anthracite-org/magnum-v4-72b",
@@ -9618,7 +10015,8 @@
             "cost": {
               "input": 2.5,
               "output": 5
-            }
+            },
+            "unlisted": true
           },
           "meta-llama/llama-4-scout": {
             "id": "meta-llama/llama-4-scout",
@@ -9814,7 +10212,8 @@
             "cost": {
               "input": 0.027,
               "output": 0.201
-            }
+            },
+            "unlisted": true
           },
           "meta-llama/llama-3.2-3b-instruct": {
             "id": "meta-llama/llama-3.2-3b-instruct",
@@ -10212,8 +10611,8 @@
             "tool_call": true,
             "structured_output": false,
             "temperature": true,
-            "release_date": "2026-04-01",
-            "last_updated": "2026-04-01",
+            "release_date": "2026-04-02",
+            "last_updated": "2026-04-02",
             "modalities": {
               "input": [
                 "image",
@@ -10274,9 +10673,9 @@
               "output": 131072
             },
             "cost": {
-              "input": 0.15,
-              "output": 0.5,
-              "cache_read": 0.03
+              "input": 0.074,
+              "output": 0.24,
+              "cache_read": 0.02
             },
             "canonical_model_id": "zhipuai/glm-5.3-flash"
           },
@@ -10516,10 +10915,11 @@
               "context": 202752,
               "output": 131072
             },
+            "status": "deprecated",
             "cost": {
-              "input": 0.4,
-              "output": 1.75,
-              "cache_read": 0.08
+              "input": 0.6,
+              "output": 2.2,
+              "cache_read": 0.11
             },
             "canonical_model_id": "zhipuai/glm-4.7"
           },
@@ -10546,8 +10946,8 @@
             },
             "structured_output": true,
             "temperature": true,
-            "release_date": "2026-06-13",
-            "last_updated": "2026-06-13",
+            "release_date": "2026-06-16",
+            "last_updated": "2026-06-16",
             "modalities": {
               "input": [
                 "text"
@@ -10562,9 +10962,9 @@
               "output": 131072
             },
             "cost": {
-              "input": 0.007,
-              "output": 5.8,
-              "cache_read": 0.006
+              "input": 0.62,
+              "output": 2.42,
+              "cache_read": 0.14
             },
             "canonical_model_id": "zhipuai/glm-5.2"
           },
@@ -10626,8 +11026,8 @@
             },
             "structured_output": false,
             "temperature": true,
-            "release_date": "2026-03-16",
-            "last_updated": "2026-03-16",
+            "release_date": "2026-03-15",
+            "last_updated": "2026-03-15",
             "modalities": {
               "input": [
                 "text"
@@ -10836,7 +11236,8 @@
               "input": 0,
               "output": 0
             },
-            "canonical_model_id": "thinkingmachines/inkling-small"
+            "canonical_model_id": "thinkingmachines/inkling-small",
+            "unlisted": true
           },
           "thinkingmachines/inkling-small": {
             "id": "thinkingmachines/inkling-small",
@@ -10864,6 +11265,7 @@
             },
             "structured_output": false,
             "temperature": true,
+            "knowledge": "2026-04",
             "release_date": "2026-07-30",
             "last_updated": "2026-07-30",
             "modalities": {
@@ -10932,7 +11334,8 @@
               "input": 0,
               "output": 0
             },
-            "canonical_model_id": "thinkingmachines/inkling"
+            "canonical_model_id": "thinkingmachines/inkling",
+            "unlisted": true
           },
           "thinkingmachines/inkling": {
             "id": "thinkingmachines/inkling",
@@ -10960,6 +11363,7 @@
             },
             "structured_output": false,
             "temperature": true,
+            "knowledge": "2026-04",
             "release_date": "2026-07-15",
             "last_updated": "2026-07-15",
             "modalities": {
@@ -10975,12 +11379,12 @@
             "open_weights": true,
             "limit": {
               "context": 1048576,
-              "output": 524288
+              "output": 262144
             },
             "cost": {
-              "input": 1,
-              "output": 4.05,
-              "cache_read": 0.17
+              "input": 1.2,
+              "output": 5,
+              "cache_read": 0.27
             },
             "canonical_model_id": "thinkingmachines/inkling"
           },
@@ -11021,7 +11425,8 @@
               "input": 0.3,
               "output": 1.2,
               "cache_read": 0.006
-            }
+            },
+            "unlisted": true
           },
           "openrouter/bodybuilder": {
             "id": "openrouter/bodybuilder",
@@ -11046,7 +11451,8 @@
             "limit": {
               "context": 128000,
               "output": 128000
-            }
+            },
+            "unlisted": true
           },
           "openrouter/free": {
             "id": "openrouter/free",
@@ -11412,12 +11818,12 @@
             "open_weights": true,
             "limit": {
               "context": 131072,
-              "output": 16384
+              "output": 131072
             },
             "cost": {
-              "input": 0.3,
-              "output": 1.2,
-              "cache_read": 0.04
+              "input": 0.13,
+              "output": 0.9,
+              "cache_read": 0.02
             },
             "canonical_model_id": "meta/muse-glimmer-30b"
           },
@@ -11637,7 +12043,8 @@
             "cost": {
               "input": 0.7,
               "output": 0.7
-            }
+            },
+            "unlisted": true
           },
           "nousresearch/hermes-3-llama-3.1-405b": {
             "id": "nousresearch/hermes-3-llama-3.1-405b",
@@ -11668,7 +12075,8 @@
             "cost": {
               "input": 1,
               "output": 1
-            }
+            },
+            "unlisted": true
           },
           "nousresearch/hermes-4-405b": {
             "id": "nousresearch/hermes-4-405b",
@@ -11786,7 +12194,7 @@
             "open_weights": false,
             "limit": {
               "context": 1048576,
-              "output": 131072
+              "output": 943718
             },
             "cost": {
               "input": 1.2,
@@ -11825,7 +12233,8 @@
               "output": 0.8,
               "cache_read": 0.06
             },
-            "canonical_model_id": "arcee-ai/trinity-large-thinking"
+            "canonical_model_id": "arcee-ai/trinity-large-thinking",
+            "unlisted": true
           },
           "~openai/gpt-terra-latest": {
             "id": "~openai/gpt-terra-latest",
@@ -12052,7 +12461,8 @@
               "input": [
                 "pdf",
                 "image",
-                "text"
+                "text",
+                "audio"
               ],
               "output": [
                 "text"
@@ -12299,7 +12709,8 @@
             "cost": {
               "input": 0.42,
               "output": 1.25
-            }
+            },
+            "unlisted": true
           },
           "x-ai/grok-4.20-multi-agent": {
             "id": "x-ai/grok-4.20-multi-agent",
@@ -12322,9 +12733,8 @@
             "tool_call": false,
             "structured_output": true,
             "temperature": true,
-            "knowledge": "2025-09-01",
-            "release_date": "2026-03-31",
-            "last_updated": "2026-03-31",
+            "release_date": "2026-03-09",
+            "last_updated": "2026-03-09",
             "modalities": {
               "input": [
                 "text",
@@ -12338,7 +12748,7 @@
             "open_weights": false,
             "limit": {
               "context": 2000000,
-              "output": 1800000
+              "output": 30000
             },
             "cost": {
               "input": 1.25,
@@ -12360,7 +12770,8 @@
                 "output": 5,
                 "cache_read": 0.4
               }
-            }
+            },
+            "canonical_model_id": "xai/grok-4.20-multi-agent-0309"
           },
           "x-ai/grok-4.7": {
             "id": "x-ai/grok-4.7",
@@ -12594,7 +13005,8 @@
                 "cache_read": 0.4
               }
             },
-            "canonical_model_id": "xai/grok-build-0.1"
+            "canonical_model_id": "xai/grok-build-0.1",
+            "unlisted": true
           },
           "x-ai/grok-4.20": {
             "id": "x-ai/grok-4.20",
@@ -12952,7 +13364,8 @@
               "input": 0.15,
               "output": 0.6,
               "cache_read": 0.015
-            }
+            },
+            "unlisted": true
           },
           "upstage/solar-pro4": {
             "id": "upstage/solar-pro4",
@@ -13044,7 +13457,8 @@
               "input": 0.05,
               "output": 0.2,
               "cache_read": 0.005
-            }
+            },
+            "unlisted": true
           },
           "~deepseek/deepseek-flash-latest": {
             "id": "~deepseek/deepseek-flash-latest",
@@ -13084,9 +13498,9 @@
               "output": 384000
             },
             "cost": {
-              "input": 0.02,
-              "output": 0.2,
-              "cache_read": 0.001
+              "input": 0.026,
+              "output": 0.26,
+              "cache_read": 0.0013
             }
           },
           "~deepseek/deepseek-pro-latest": {
@@ -13126,9 +13540,9 @@
               "output": 393216
             },
             "cost": {
-              "input": 0.1307,
-              "output": 4.4,
-              "cache_read": 0.13
+              "input": 0.55,
+              "output": 2,
+              "cache_read": 0.3
             }
           },
           "~deepseek/deepseek-v4-flash-latest": {
@@ -13298,7 +13712,8 @@
             "cost": {
               "input": 0,
               "output": 0
-            }
+            },
+            "unlisted": true
           },
           "google/gemma-4-31b-it": {
             "id": "google/gemma-4-31b-it",
@@ -13442,12 +13857,11 @@
             "open_weights": true,
             "limit": {
               "context": 131072,
-              "output": 131072
+              "output": 16384
             },
             "cost": {
               "input": 0.08,
-              "output": 0.45,
-              "cache_read": 0.04
+              "output": 0.16
             },
             "canonical_model_id": "google/gemma-3-27b-it"
           },
@@ -13682,9 +14096,9 @@
               "output": 32768
             },
             "cost": {
-              "input": 0.0675,
-              "output": 0.225,
-              "cache_read": 0.0375
+              "input": 0.09,
+              "output": 0.27,
+              "cache_read": 0.045
             },
             "canonical_model_id": "google/gemma-4-26b-a4b-it"
           },
@@ -14070,7 +14484,8 @@
                 "cache_read": 0.25
               }
             },
-            "canonical_model_id": "google/gemini-2.5-pro"
+            "canonical_model_id": "google/gemini-2.5-pro",
+            "unlisted": true
           },
           "google/gemini-3-pro-image": {
             "id": "google/gemini-3-pro-image",
@@ -14154,7 +14569,8 @@
               "cache_read": 0.03,
               "cache_write": 0.083333
             },
-            "canonical_model_id": "google/gemini-2.5-flash"
+            "canonical_model_id": "google/gemini-2.5-flash",
+            "unlisted": true
           },
           "google/gemini-3.1-flash-lite-image": {
             "id": "google/gemini-3.1-flash-lite-image",
@@ -14492,7 +14908,6 @@
               "context": 1048576,
               "output": 65535
             },
-            "status": "deprecated",
             "cost": {
               "input": 0.1,
               "output": 0.4,
@@ -14772,7 +15187,8 @@
             "cost": {
               "input": 0.017,
               "output": 0.112
-            }
+            },
+            "unlisted": true
           },
           "ibm-granite/granite-4.2-8b": {
             "id": "ibm-granite/granite-4.2-8b",
@@ -14989,7 +15405,8 @@
               "output": 2,
               "cache_read": 0.04
             },
-            "canonical_model_id": "mistral/devstral-2512"
+            "canonical_model_id": "mistral/devstral-2512",
+            "unlisted": true
           },
           "mistralai/mistral-saba": {
             "id": "mistralai/mistral-saba",
@@ -15022,7 +15439,8 @@
               "input": 0.2,
               "output": 0.6,
               "cache_read": 0.02
-            }
+            },
+            "unlisted": true
           },
           "mistralai/mistral-medium-3-5": {
             "id": "mistralai/mistral-medium-3-5",
@@ -15099,7 +15517,8 @@
               "input": 0.4,
               "output": 2,
               "cache_read": 0.04
-            }
+            },
+            "unlisted": true
           },
           "mistralai/mistral-small-3.2-24b-instruct": {
             "id": "mistralai/mistral-small-3.2-24b-instruct",
@@ -15125,7 +15544,7 @@
             },
             "open_weights": true,
             "limit": {
-              "context": 256000,
+              "context": 131072,
               "output": 16384
             },
             "cost": {
@@ -15165,7 +15584,8 @@
               "input": 2,
               "output": 6,
               "cache_read": 0.2
-            }
+            },
+            "unlisted": true
           },
           "mistralai/mistral-small-2603": {
             "id": "mistralai/mistral-small-2603",
@@ -15242,7 +15662,8 @@
               "input": 0.4,
               "output": 2,
               "cache_read": 0.04
-            }
+            },
+            "unlisted": true
           },
           "mistralai/voxtral-small-24b-2507": {
             "id": "mistralai/voxtral-small-24b-2507",
@@ -15344,7 +15765,8 @@
               "input": 2,
               "output": 6,
               "cache_read": 0.2
-            }
+            },
+            "unlisted": true
           },
           "mistralai/ministral-14b-2512": {
             "id": "mistralai/ministral-14b-2512",
@@ -15519,7 +15941,8 @@
               "input": 2,
               "output": 6,
               "cache_read": 0.2
-            }
+            },
+            "unlisted": true
           },
           "mistralai/codestral-2508": {
             "id": "mistralai/codestral-2508",
@@ -15547,6 +15970,7 @@
               "context": 256000,
               "output": 204800
             },
+            "status": "deprecated",
             "cost": {
               "input": 0.3,
               "output": 0.9,
@@ -15794,7 +16218,8 @@
             "cost": {
               "input": 0,
               "output": 0
-            }
+            },
+            "unlisted": true
           },
           "inclusionai/ling-3.0-flash": {
             "id": "inclusionai/ling-3.0-flash",
@@ -15902,6 +16327,7 @@
               "context": 131072,
               "output": 32768
             },
+            "status": "deprecated",
             "cost": {
               "input": 0.06,
               "output": 0.18,
@@ -15943,7 +16369,8 @@
               "input": 0.042,
               "output": 0.1232,
               "cache_read": 0.0084
-            }
+            },
+            "unlisted": true
           },
           "moonshotai/kimi-k3": {
             "id": "moonshotai/kimi-k3",
@@ -15984,9 +16411,9 @@
               "output": 1048576
             },
             "cost": {
-              "input": 0.192,
-              "output": 15.9,
-              "cache_read": 0.182
+              "input": 1.5,
+              "output": 7.5,
+              "cache_read": 0.15
             },
             "canonical_model_id": "moonshotai/kimi-k3"
           },
@@ -16026,9 +16453,9 @@
               "output": 262144
             },
             "cost": {
-              "input": 0.95,
-              "output": 4,
-              "cache_read": 0.16
+              "input": 0.65,
+              "output": 3.41,
+              "cache_read": 0.15
             },
             "canonical_model_id": "moonshotai/kimi-k2.6"
           },
@@ -16066,7 +16493,8 @@
               "input": 0.6,
               "output": 2.5
             },
-            "canonical_model_id": "moonshotai/kimi-k2-thinking"
+            "canonical_model_id": "moonshotai/kimi-k2-thinking",
+            "unlisted": true
           },
           "moonshotai/kimi-k2.5": {
             "id": "moonshotai/kimi-k2.5",
@@ -16139,7 +16567,8 @@
             "cost": {
               "input": 0.6,
               "output": 2.5
-            }
+            },
+            "unlisted": true
           },
           "moonshotai/kimi-k2": {
             "id": "moonshotai/kimi-k2",
@@ -16170,7 +16599,8 @@
             "cost": {
               "input": 0.57,
               "output": 2.3
-            }
+            },
+            "unlisted": true
           },
           "moonshotai/kimi-k2.7-code": {
             "id": "moonshotai/kimi-k2.7-code",
@@ -16305,7 +16735,8 @@
             "cost": {
               "input": 0,
               "output": 0
-            }
+            },
+            "unlisted": true
           },
           "nvidia/nemotron-3-nano-30b-a3b": {
             "id": "nvidia/nemotron-3-nano-30b-a3b",
@@ -16380,7 +16811,8 @@
               "input": 0,
               "output": 0
             },
-            "canonical_model_id": "nvidia/nemotron-3.5-content-safety"
+            "canonical_model_id": "nvidia/nemotron-3.5-content-safety",
+            "unlisted": true
           },
           "nvidia/nemotron-3.5-lightning": {
             "id": "nvidia/nemotron-3.5-lightning",
@@ -16410,13 +16842,13 @@
             },
             "open_weights": true,
             "limit": {
-              "context": 262144,
-              "output": 32768
+              "context": 1048576,
+              "output": 262144
             },
             "cost": {
-              "input": 0.06,
-              "output": 0.16,
-              "cache_read": 0.03
+              "input": 0.02,
+              "output": 0.09,
+              "cache_read": 0.005
             },
             "canonical_model_id": "nvidia/nemotron-3.5-lightning"
           },
@@ -16592,9 +17024,9 @@
               "output": 128000
             },
             "cost": {
-              "input": 0.5,
-              "output": 2.15,
-              "cache_read": 0.1
+              "input": 0.3,
+              "output": 1.2,
+              "cache_read": 0.06
             },
             "canonical_model_id": "nvidia/nemotron-3-ultra-550b-a55b"
           },
@@ -16642,7 +17074,8 @@
               "input": 0,
               "output": 0
             },
-            "canonical_model_id": "nvidia/nemotron-3-super-120b-a12b"
+            "canonical_model_id": "nvidia/nemotron-3-super-120b-a12b",
+            "unlisted": true
           },
           "nvidia/nemotron-3.5-content-safety": {
             "id": "nvidia/nemotron-3.5-content-safety",
@@ -16679,7 +17112,8 @@
               "input": 0.2,
               "output": 0.2
             },
-            "canonical_model_id": "nvidia/nemotron-3.5-content-safety"
+            "canonical_model_id": "nvidia/nemotron-3.5-content-safety",
+            "unlisted": true
           },
           "nvidia/nemotron-3.5-lightning:free": {
             "id": "nvidia/nemotron-3.5-lightning:free",
@@ -16800,7 +17234,8 @@
               "output": 0.28,
               "cache_read": 0.0028
             },
-            "canonical_model_id": "xiaomi/mimo-v2.5"
+            "canonical_model_id": "xiaomi/mimo-v2.5",
+            "unlisted": true
           },
           "xiaomi/mimo-v2.6-pro-ultraspeed": {
             "id": "xiaomi/mimo-v2.6-pro-ultraspeed",
@@ -16881,7 +17316,8 @@
               "output": 0.87,
               "cache_read": 0.0036
             },
-            "canonical_model_id": "xiaomi/mimo-v2.5-pro"
+            "canonical_model_id": "xiaomi/mimo-v2.5-pro",
+            "unlisted": true
           },
           "xiaomi/mimo-v2.6-flash": {
             "id": "xiaomi/mimo-v2.6-flash",
@@ -16951,7 +17387,8 @@
             "cost": {
               "input": 0.35,
               "output": 0.65
-            }
+            },
+            "unlisted": true
           },
           "gryphe/mythomax-l2-13b": {
             "id": "gryphe/mythomax-l2-13b",
@@ -17050,7 +17487,8 @@
             "cost": {
               "input": 0.2,
               "output": 1.1
-            }
+            },
+            "unlisted": true
           },
           "minimax/minimax-m2-her": {
             "id": "minimax/minimax-m2-her",
@@ -17082,7 +17520,8 @@
               "output": 1.2,
               "cache_read": 0.03
             },
-            "canonical_model_id": "minimax/MiniMax-M2-Her"
+            "canonical_model_id": "minimax/MiniMax-M2-Her",
+            "unlisted": true
           },
           "minimax/minimax-m2.7": {
             "id": "minimax/minimax-m2.7",
@@ -17150,7 +17589,8 @@
             "cost": {
               "input": 0.55,
               "output": 2.2
-            }
+            },
+            "unlisted": true
           },
           "minimax/minimax-m3": {
             "id": "minimax/minimax-m3",
@@ -17225,7 +17665,8 @@
               "output": 1.2,
               "cache_read": 0.03
             },
-            "canonical_model_id": "minimax/MiniMax-M2.1"
+            "canonical_model_id": "minimax/MiniMax-M2.1",
+            "unlisted": true
           },
           "minimax/minimax-m2": {
             "id": "minimax/minimax-m2",
@@ -17260,7 +17701,8 @@
               "input": 0.3,
               "output": 1.2
             },
-            "canonical_model_id": "minimax/MiniMax-M2"
+            "canonical_model_id": "minimax/MiniMax-M2",
+            "unlisted": true
           },
           "mancer/weaver": {
             "id": "mancer/weaver",
@@ -17291,7 +17733,8 @@
             "cost": {
               "input": 0.4,
               "output": 0.75
-            }
+            },
+            "unlisted": true
           },
           "stepfun/step-3.5-flash": {
             "id": "stepfun/step-3.5-flash",
@@ -17323,7 +17766,8 @@
               "input": 0.1,
               "output": 0.3
             },
-            "canonical_model_id": "stepfun/step-3.5-flash"
+            "canonical_model_id": "stepfun/step-3.5-flash",
+            "unlisted": true
           },
           "stepfun/step-3.7-flash": {
             "id": "stepfun/step-3.7-flash",
@@ -17404,7 +17848,8 @@
             "cost": {
               "input": 0,
               "output": 0
-            }
+            },
+            "unlisted": true
           },
           "inception/mercury-2.5": {
             "id": "inception/mercury-2.5",
@@ -17446,7 +17891,8 @@
               "input": 0.04,
               "output": 0.15,
               "cache_read": 0.004
-            }
+            },
+            "unlisted": true
           },
           "inception/mercury-2": {
             "id": "inception/mercury-2",
@@ -17488,7 +17934,8 @@
               "input": 0.25,
               "output": 0.75,
               "cache_read": 0.025
-            }
+            },
+            "unlisted": true
           },
           "amazon/ergo-1.0": {
             "id": "amazon/ergo-1.0",
@@ -17675,7 +18122,8 @@
               "output": 12.5,
               "cache_read": 0.625
             },
-            "canonical_model_id": "amazon/nova-premier"
+            "canonical_model_id": "amazon/nova-premier",
+            "unlisted": true
           },
           "amazon/nova-micro-v1": {
             "id": "amazon/nova-micro-v1",
@@ -18010,9 +18458,8 @@
               "output": 16384
             },
             "cost": {
-              "input": 0.14,
-              "output": 0.8,
-              "cache_read": 0.05
+              "input": 0.09,
+              "output": 0.55
             },
             "canonical_model_id": "alibaba/qwen3-235b-a22b-instruct-2507"
           },
@@ -18040,12 +18487,12 @@
             "open_weights": true,
             "limit": {
               "context": 262144,
-              "output": 32768
+              "output": 16384
             },
             "cost": {
-              "input": 0.21,
-              "output": 1.9,
-              "cache_read": 0.1
+              "input": 0.2,
+              "output": 0.88,
+              "cache_read": 0.11
             },
             "canonical_model_id": "alibaba/qwen3-vl-235b-a22b-instruct"
           },
@@ -18126,9 +18573,9 @@
               "output": 131072
             },
             "cost": {
-              "input": 0.06,
-              "output": 1.96,
-              "cache_read": 0.059
+              "input": 0.45,
+              "output": 3,
+              "cache_read": 0.1
             },
             "canonical_model_id": "alibaba/qwen3.8-27b"
           },
@@ -18164,7 +18611,8 @@
               "input": 0.4,
               "output": 4
             },
-            "canonical_model_id": "alibaba/qwen3-vl-235b-a22b-thinking"
+            "canonical_model_id": "alibaba/qwen3-vl-235b-a22b-thinking",
+            "unlisted": true
           },
           "qwen/qwen3.8-2.4t-a95b": {
             "id": "qwen/qwen3.8-2.4t-a95b",
@@ -18277,7 +18725,8 @@
               "input": 0.15,
               "output": 1.2
             },
-            "canonical_model_id": "alibaba/qwen3-next-80b-a3b-thinking"
+            "canonical_model_id": "alibaba/qwen3-next-80b-a3b-thinking",
+            "unlisted": true
           },
           "qwen/qwen3-coder-next": {
             "id": "qwen/qwen3-coder-next",
@@ -18551,7 +19000,8 @@
                 }
               ]
             },
-            "canonical_model_id": "alibaba/qwen3-max"
+            "canonical_model_id": "alibaba/qwen3-max",
+            "unlisted": true
           },
           "qwen/qwen3-coder-30b-a3b-instruct": {
             "id": "qwen/qwen3-coder-30b-a3b-instruct",
@@ -18579,8 +19029,8 @@
               "output": 65536
             },
             "cost": {
-              "input": 0.07,
-              "output": 0.28
+              "input": 0.15,
+              "output": 0.6
             },
             "canonical_model_id": "alibaba/qwen3-coder-30b-a3b-instruct"
           },
@@ -18689,7 +19139,8 @@
             "cost": {
               "input": 0.23,
               "output": 2.3
-            }
+            },
+            "unlisted": true
           },
           "qwen/qwen3-235b-a22b": {
             "id": "qwen/qwen3-235b-a22b",
@@ -18726,7 +19177,8 @@
               "input": 0.455,
               "output": 1.82
             },
-            "canonical_model_id": "alibaba/qwen3-235b-a22b"
+            "canonical_model_id": "alibaba/qwen3-235b-a22b",
+            "unlisted": true
           },
           "qwen/qwen3.5-122b-a10b": {
             "id": "qwen/qwen3.5-122b-a10b",
@@ -18809,7 +19261,8 @@
                 "input": 0.78,
                 "output": 2.34
               }
-            }
+            },
+            "unlisted": true
           },
           "qwen/qwen3.6-35b-a3b": {
             "id": "qwen/qwen3.6-35b-a3b",
@@ -18844,9 +19297,9 @@
               "output": 65536
             },
             "cost": {
-              "input": 0.116,
-              "output": 0.867,
-              "cache_read": 0.104
+              "input": 0.12,
+              "output": 0.9,
+              "cache_read": 0.108
             },
             "canonical_model_id": "alibaba/qwen3.6-35b-a3b"
           },
@@ -18873,12 +19326,11 @@
             "open_weights": true,
             "limit": {
               "context": 262144,
-              "output": 32768
+              "output": 16384
             },
             "cost": {
-              "input": 0.1,
-              "output": 1.1,
-              "cache_read": 0.07
+              "input": 0.09,
+              "output": 1.1
             },
             "canonical_model_id": "alibaba/qwen3-next-80b-a3b-instruct"
           },
@@ -18913,7 +19365,8 @@
             "cost": {
               "input": 0.2,
               "output": 2.4
-            }
+            },
+            "unlisted": true
           },
           "qwen/qwen3.6-flash": {
             "id": "qwen/qwen3.6-flash",
@@ -19144,7 +19597,8 @@
                   }
                 }
               ]
-            }
+            },
+            "unlisted": true
           },
           "qwen/qwen3-coder-plus": {
             "id": "qwen/qwen3-coder-plus",
@@ -19200,7 +19654,8 @@
                 }
               ]
             },
-            "canonical_model_id": "alibaba/qwen3-coder-plus"
+            "canonical_model_id": "alibaba/qwen3-coder-plus",
+            "unlisted": true
           },
           "qwen/qwen3.5-9b": {
             "id": "qwen/qwen3.5-9b",
@@ -19380,7 +19835,8 @@
             "cost": {
               "input": 0.15,
               "output": 0.47,
-              "cache_read": 0.016
+              "cache_read": 0.016,
+              "cache_write": 0.2
             },
             "canonical_model_id": "alibaba/qwen3.8-flash"
           },
@@ -19470,7 +19926,8 @@
                 }
               ]
             },
-            "canonical_model_id": "alibaba/qwen3.6-max-preview"
+            "canonical_model_id": "alibaba/qwen3.6-max-preview",
+            "unlisted": true
           },
           "qwen/qwen3-30b-a3b": {
             "id": "qwen/qwen3-30b-a3b",
@@ -19538,12 +19995,12 @@
             "open_weights": true,
             "limit": {
               "context": 262144,
-              "output": 65536
+              "output": 64000
             },
             "cost": {
-              "input": 0.5,
+              "input": 0.6,
               "output": 3.6,
-              "cache_read": 0.3
+              "cache_read": 0.12
             },
             "canonical_model_id": "alibaba/qwen3.5-397b-a17b"
           },
@@ -19581,7 +20038,8 @@
             "cost": {
               "input": 0.117,
               "output": 0.455
-            }
+            },
+            "unlisted": true
           },
           "qwen/qwen3-vl-32b-instruct": {
             "id": "qwen/qwen3-vl-32b-instruct",
@@ -19612,7 +20070,8 @@
             "cost": {
               "input": 0.104,
               "output": 0.416
-            }
+            },
+            "unlisted": true
           },
           "qwen/qwen3-vl-8b-instruct": {
             "id": "qwen/qwen3-vl-8b-instruct",
@@ -19742,7 +20201,8 @@
             "cost": {
               "input": 0.1,
               "output": 0.2
-            }
+            },
+            "unlisted": true
           },
           "qwen/qwen3.5-plus-02-15": {
             "id": "qwen/qwen3.5-plus-02-15",
@@ -19856,7 +20316,8 @@
             "cost": {
               "input": 0.2,
               "output": 2.4
-            }
+            },
+            "unlisted": true
           },
           "qwen/qwen3.6-27b": {
             "id": "qwen/qwen3.6-27b",
@@ -19888,12 +20349,11 @@
             "open_weights": true,
             "limit": {
               "context": 262144,
-              "output": 65536
+              "output": 81920
             },
             "cost": {
-              "input": 0.25,
-              "output": 2,
-              "cache_read": 0.025
+              "input": 0.32,
+              "output": 3.2
             },
             "canonical_model_id": "alibaba/qwen3.6-27b"
           },
@@ -20018,7 +20478,8 @@
             "cost": {
               "input": 0.18,
               "output": 2.1
-            }
+            },
+            "unlisted": true
           },
           "qwen/qwen3.7-plus": {
             "id": "qwen/qwen3.7-plus",
@@ -20052,16 +20513,16 @@
               "output": 131072
             },
             "cost": {
-              "input": 0.32,
-              "output": 1.28,
-              "cache_read": 0.064,
-              "cache_write": 0.4,
+              "input": 0.2208,
+              "output": 0.8808,
+              "cache_read": 0.0448,
+              "cache_write": 0.2752,
               "tiers": [
                 {
-                  "input": 0.96,
-                  "output": 3.84,
-                  "cache_read": 0.192,
-                  "cache_write": 1.2,
+                  "input": 0.6608,
+                  "output": 2.6408,
+                  "cache_read": 0.1328,
+                  "cache_write": 0.8256,
                   "tier": {
                     "type": "context",
                     "size": 256000
@@ -20069,10 +20530,10 @@
                 }
               ],
               "context_over_200k": {
-                "input": 0.96,
-                "output": 3.84,
-                "cache_read": 0.192,
-                "cache_write": 1.2
+                "input": 0.6608,
+                "output": 2.6408,
+                "cache_read": 0.1328,
+                "cache_write": 0.8256
               }
             },
             "canonical_model_id": "alibaba/qwen3.7-plus"
@@ -20119,7 +20580,8 @@
             "cost": {
               "input": 2,
               "output": 6,
-              "cache_read": 0.25
+              "cache_read": 0.25,
+              "cache_write": 2.5
             },
             "canonical_model_id": "alibaba/qwen3.8-max-0902"
           },
@@ -20423,7 +20885,8 @@
               "input": 0.5,
               "output": 1.5
             },
-            "canonical_model_id": "openai/gpt-3.5-turbo"
+            "canonical_model_id": "openai/gpt-3.5-turbo",
+            "unlisted": true
           },
           "openai/gpt-6-astra-pro": {
             "id": "openai/gpt-6-astra-pro",
@@ -20627,6 +21090,7 @@
               "context": 128000,
               "output": 4096
             },
+            "status": "deprecated",
             "cost": {
               "input": 5,
               "output": 15
@@ -20953,7 +21417,7 @@
             "tool_call": true,
             "structured_output": true,
             "temperature": false,
-            "knowledge": "2024-05-30",
+            "knowledge": "2024-05-31",
             "release_date": "2025-08-07",
             "last_updated": "2025-08-07",
             "modalities": {
@@ -20976,7 +21440,7 @@
             "cost": {
               "input": 0.25,
               "output": 2,
-              "cache_read": 0.025
+              "cache_read": 0.03
             },
             "canonical_model_id": "openai/gpt-5-mini"
           },
@@ -21063,7 +21527,8 @@
               "output": 4.4,
               "cache_read": 0.275
             },
-            "canonical_model_id": "openai/o4-mini"
+            "canonical_model_id": "openai/o4-mini",
+            "unlisted": true
           },
           "openai/o3-mini": {
             "id": "openai/o3-mini",
@@ -21102,7 +21567,8 @@
               "output": 4.4,
               "cache_read": 0.55
             },
-            "canonical_model_id": "openai/o3-mini"
+            "canonical_model_id": "openai/o3-mini",
+            "unlisted": true
           },
           "openai/gpt-4": {
             "id": "openai/gpt-4",
@@ -21134,7 +21600,8 @@
               "input": 30,
               "output": 60
             },
-            "canonical_model_id": "openai/gpt-4"
+            "canonical_model_id": "openai/gpt-4",
+            "unlisted": true
           },
           "openai/gpt-5.3-codex": {
             "id": "openai/gpt-5.3-codex",
@@ -21240,7 +21707,7 @@
             "tool_call": true,
             "structured_output": true,
             "temperature": false,
-            "knowledge": "2024-05-30",
+            "knowledge": "2024-05-31",
             "release_date": "2025-08-07",
             "last_updated": "2025-08-07",
             "modalities": {
@@ -21263,7 +21730,7 @@
             "cost": {
               "input": 0.05,
               "output": 0.4,
-              "cache_read": 0.005
+              "cache_read": 0.01
             },
             "canonical_model_id": "openai/gpt-5-nano"
           },
@@ -21305,7 +21772,8 @@
               "output": 60,
               "cache_read": 7.5
             },
-            "canonical_model_id": "openai/o1"
+            "canonical_model_id": "openai/o1",
+            "unlisted": true
           },
           "openai/gpt-5-pro": {
             "id": "openai/gpt-5-pro",
@@ -21349,7 +21817,8 @@
               "input": 15,
               "output": 120
             },
-            "canonical_model_id": "openai/gpt-5-pro"
+            "canonical_model_id": "openai/gpt-5-pro",
+            "unlisted": true
           },
           "openai/gpt-3.5-turbo-instruct": {
             "id": "openai/gpt-3.5-turbo-instruct",
@@ -21380,7 +21849,8 @@
             "cost": {
               "input": 1.5,
               "output": 2
-            }
+            },
+            "unlisted": true
           },
           "openai/gpt-6.1-sol": {
             "id": "openai/gpt-6.1-sol",
@@ -21699,7 +22169,8 @@
               "input": 2.5,
               "output": 2,
               "cache_read": 0.25
-            }
+            },
+            "unlisted": true
           },
           "openai/gpt-4o-mini": {
             "id": "openai/gpt-4o-mini",
@@ -21774,7 +22245,8 @@
               "input": 20,
               "output": 80
             },
-            "canonical_model_id": "openai/o3-pro"
+            "canonical_model_id": "openai/o3-pro",
+            "unlisted": true
           },
           "openai/gpt-oss-20b": {
             "id": "openai/gpt-oss-20b",
@@ -21900,7 +22372,8 @@
               "input": 1.1,
               "output": 4.4,
               "cache_read": 0.55
-            }
+            },
+            "unlisted": true
           },
           "openai/gpt-3.5-turbo-16k": {
             "id": "openai/gpt-3.5-turbo-16k",
@@ -21931,7 +22404,8 @@
             "cost": {
               "input": 3,
               "output": 4
-            }
+            },
+            "unlisted": true
           },
           "openai/gpt-5.2-chat": {
             "id": "openai/gpt-5.2-chat",
@@ -21965,7 +22439,8 @@
               "input": 1.75,
               "output": 14,
               "cache_read": 0.175
-            }
+            },
+            "unlisted": true
           },
           "openai/gpt-6-sol-pro": {
             "id": "openai/gpt-6-sol-pro",
@@ -22072,7 +22547,8 @@
               "output": 10,
               "cache_read": 1.25
             },
-            "canonical_model_id": "openai/gpt-5-image"
+            "canonical_model_id": "openai/gpt-5-image",
+            "unlisted": true
           },
           "openai/gpt-5.4-mini": {
             "id": "openai/gpt-5.4-mini",
@@ -22447,7 +22923,8 @@
             "cost": {
               "input": 1,
               "output": 2
-            }
+            },
+            "unlisted": true
           },
           "openai/gpt-4.1-mini": {
             "id": "openai/gpt-4.1-mini",
@@ -22727,7 +23204,8 @@
               "input": 1.1,
               "output": 4.4,
               "cache_read": 0.275
-            }
+            },
+            "unlisted": true
           },
           "openai/gpt-6-luna-pro": {
             "id": "openai/gpt-6-luna-pro",
@@ -22896,7 +23374,8 @@
               "input": 10,
               "output": 30
             },
-            "canonical_model_id": "openai/gpt-4-turbo"
+            "canonical_model_id": "openai/gpt-4-turbo",
+            "unlisted": true
           },
           "openai/gpt-oss-120b": {
             "id": "openai/gpt-oss-120b",
@@ -23024,7 +23503,8 @@
               "output": 8,
               "cache_read": 0.5
             },
-            "canonical_model_id": "openai/o3"
+            "canonical_model_id": "openai/o3",
+            "unlisted": true
           },
           "openai/gpt-5": {
             "id": "openai/gpt-5",
@@ -23247,11 +23727,12 @@
               "input": 150,
               "output": 600
             },
-            "canonical_model_id": "openai/o1-pro"
+            "canonical_model_id": "openai/o1-pro",
+            "unlisted": true
           },
           "microsoft/phi-4": {
             "id": "microsoft/phi-4",
-            "name": "Phi 4",
+            "name": "Phi-4",
             "description": "Open-weight instruction model for adaptable chat and self-hosted production workloads",
             "family": "phi",
             "attachment": false,
@@ -23259,9 +23740,9 @@
             "tool_call": false,
             "structured_output": true,
             "temperature": true,
-            "knowledge": "2024-06-30",
-            "release_date": "2025-01-10",
-            "last_updated": "2025-01-10",
+            "knowledge": "2024-06",
+            "release_date": "2024-12-12",
+            "last_updated": "2024-12-12",
             "modalities": {
               "input": [
                 "text"
@@ -23273,13 +23754,14 @@
             "open_weights": true,
             "limit": {
               "context": 16384,
-              "output": 14745
+              "output": 16384
             },
             "status": "deprecated",
             "cost": {
               "input": 0.07,
               "output": 0.14
-            }
+            },
+            "canonical_model_id": "microsoft/phi-4"
           },
           "microsoft/wizardlm-2-8x22b": {
             "id": "microsoft/wizardlm-2-8x22b",
@@ -23309,7 +23791,8 @@
             "cost": {
               "input": 0.62,
               "output": 0.62
-            }
+            },
+            "unlisted": true
           },
           "nvidia/nemotron-3.5-super-vl": {
             "id": "nvidia/nemotron-3.5-super-vl",
@@ -23426,7 +23909,7 @@
             "limit": {
               "context": 1048576,
               "input": 1000000,
-              "output": 65536
+              "output": 64000
             },
             "cost": {
               "input": 1,
@@ -23479,7 +23962,8 @@
               "input": 0,
               "output": 0
             },
-            "canonical_model_id": "particle-ai/particle-1"
+            "canonical_model_id": "particle-ai/particle-1",
+            "unlisted": true
           },
           "particle-ai/particle-1": {
             "id": "particle-ai/particle-1",
@@ -23552,8 +24036,9 @@
             "tool_call": true,
             "structured_output": true,
             "temperature": true,
-            "release_date": "2026-11-24",
-            "last_updated": "2026-11-24",
+            "knowledge": "2026-08",
+            "release_date": "2026-12-03",
+            "last_updated": "2026-12-03",
             "modalities": {
               "input": [
                 "text"
@@ -23571,7 +24056,8 @@
               "input": 0.01,
               "output": 0.04,
               "cache_read": 0.001
-            }
+            },
+            "canonical_model_id": "upstage/solar-mini-4-5"
           },
           "upstage/solar-pro-4-contributor": {
             "id": "upstage/solar-pro-4-contributor",
@@ -23674,7 +24160,7 @@
               }
             ],
             "tool_call": true,
-            "structured_output": true,
+            "structured_output": false,
             "temperature": true,
             "release_date": "2026-09-27",
             "last_updated": "2026-09-27",
@@ -23695,9 +24181,9 @@
               "output": 32768
             },
             "cost": {
-              "input": 0.25,
-              "output": 0.5,
-              "cache_read": 0.025
+              "input": 0.5,
+              "output": 1,
+              "cache_read": 0.05
             },
             "canonical_model_id": "xiaomi/mimo-v2.6-flash-mopd"
           },
@@ -23740,7 +24226,8 @@
             "cost": {
               "input": 0,
               "output": 0
-            }
+            },
+            "unlisted": true
           },
           "baidu/ernie-light-dt-1.0-intl": {
             "id": "baidu/ernie-light-dt-1.0-intl",
@@ -23914,7 +24401,8 @@
             "cost": {
               "input": 0,
               "output": 0
-            }
+            },
+            "unlisted": true
           },
           "reflection/beam-1.0-501b-a23b": {
             "id": "reflection/beam-1.0-501b-a23b",
@@ -23955,9 +24443,9 @@
               "output": 131072
             },
             "cost": {
-              "input": 0.3,
+              "input": 0.25,
               "output": 1,
-              "cache_read": 0.04
+              "cache_read": 0.05
             },
             "canonical_model_id": "reflection/beam-1.0-501b-a23b"
           },
@@ -24130,9 +24618,9 @@
               "output": 65536
             },
             "cost": {
-              "input": 0.06,
-              "output": 0.36,
-              "cache_read": 0.003
+              "input": 0.024,
+              "output": 0.144,
+              "cache_read": 0.0012
             },
             "canonical_model_id": "alibaba/qwen4-35b-a3b",
             "weights_url": "https://huggingface.co/Qwen/Qwen4-35B-A3B",
@@ -24290,7 +24778,8 @@
             "cost": {
               "input": 0.1,
               "output": 0.5,
-              "cache_read": 0.004
+              "cache_read": 0.004,
+              "cache_write": 0.125
             },
             "canonical_model_id": "meta/muse-ember-1.0"
           },
@@ -24451,8 +24940,8 @@
             "tool_call": true,
             "structured_output": true,
             "temperature": true,
-            "release_date": "2026-11-06",
-            "last_updated": "2026-11-06",
+            "release_date": "2026-10-27",
+            "last_updated": "2026-10-27",
             "modalities": {
               "input": [
                 "text"
@@ -24470,7 +24959,8 @@
               "input": 0.08,
               "output": 0.2,
               "cache_read": 0.02
-            }
+            },
+            "canonical_model_id": "liquid/lfm3-1.7b"
           },
           "liquid/lfm-3-1.7b:free": {
             "id": "liquid/lfm-3-1.7b:free",
@@ -24483,8 +24973,8 @@
             "tool_call": true,
             "structured_output": true,
             "temperature": true,
-            "release_date": "2026-11-06",
-            "last_updated": "2026-11-06",
+            "release_date": "2026-10-27",
+            "last_updated": "2026-10-27",
             "modalities": {
               "input": [
                 "text"
@@ -24501,7 +24991,8 @@
             "cost": {
               "input": 0,
               "output": 0
-            }
+            },
+            "canonical_model_id": "liquid/lfm3-1.7b"
           },
           "liquid/lfm-2.5-24b-a2b": {
             "id": "liquid/lfm-2.5-24b-a2b",
@@ -24545,7 +25036,7 @@
             "reasoning": true,
             "reasoning_options": [],
             "tool_call": false,
-            "structured_output": true,
+            "structured_output": false,
             "temperature": true,
             "release_date": "2025-07-02",
             "last_updated": "2025-07-02",
@@ -25067,7 +25558,7 @@
           },
           "radixark/daisyrose-27b": {
             "id": "radixark/daisyrose-27b",
-            "name": "DaisyRose 27B",
+            "name": "DaisyRose-27B",
             "description": "Multimodal reasoning model for visual analysis, planning, and tool use",
             "family": "daisyrose",
             "attachment": true,
@@ -25086,8 +25577,8 @@
             "tool_call": true,
             "structured_output": true,
             "temperature": true,
-            "release_date": "2026-11-21",
-            "last_updated": "2026-11-21",
+            "release_date": "2026-11-18",
+            "last_updated": "2026-11-18",
             "modalities": {
               "input": [
                 "text",
@@ -25100,13 +25591,14 @@
             "open_weights": true,
             "limit": {
               "context": 262144,
-              "output": 235929
+              "output": 262144
             },
             "cost": {
               "input": 0.15,
               "output": 1.875,
               "cache_read": 0.0375
-            }
+            },
+            "canonical_model_id": "radixark/daisyrose-27b"
           },
           "thinkingmachines/inkling-2-mini": {
             "id": "thinkingmachines/inkling-2-mini",
@@ -25134,6 +25626,7 @@
             },
             "structured_output": true,
             "temperature": true,
+            "knowledge": "2026-09",
             "release_date": "2026-11-20",
             "last_updated": "2026-11-20",
             "modalities": {
@@ -25151,9 +25644,9 @@
               "output": 65536
             },
             "cost": {
-              "input": 0.06,
-              "output": 0.24,
-              "cache_read": 0.012
+              "input": 0.075,
+              "output": 0.3,
+              "cache_read": 0.015
             },
             "canonical_model_id": "thinkingmachines/inkling-2-mini"
           },
@@ -25182,6 +25675,7 @@
             },
             "structured_output": true,
             "temperature": true,
+            "knowledge": "2026-09",
             "release_date": "2026-11-05",
             "last_updated": "2026-11-12",
             "modalities": {
@@ -25199,8 +25693,8 @@
               "output": 262144
             },
             "cost": {
-              "input": 0.15,
-              "output": 0.5,
+              "input": 0.3,
+              "output": 1,
               "cache_read": 0.03
             },
             "canonical_model_id": "thinkingmachines/inkling-2-small"
@@ -25280,12 +25774,12 @@
             "open_weights": true,
             "limit": {
               "context": 1048576,
-              "output": 384000
+              "output": 393216
             },
             "cost": {
-              "input": 0.02,
-              "output": 0.2,
-              "cache_read": 0.001
+              "input": 0.15,
+              "output": 0.6,
+              "cache_read": 0.003
             },
             "canonical_model_id": "deepseek/deepseek-v4.1-flash-1017"
           },
@@ -25338,6 +25832,7 @@
             "id": "inclusionai/ling-3.2-air",
             "name": "Ling 3.2 Air",
             "description": "Multimodal reasoning model for visual analysis, planning, and tool use",
+            "family": "ling-air",
             "attachment": true,
             "reasoning": true,
             "reasoning_options": [
@@ -25348,8 +25843,8 @@
             "tool_call": true,
             "structured_output": false,
             "temperature": true,
-            "release_date": "2026-11-25",
-            "last_updated": "2026-11-25",
+            "release_date": "2026-11-24",
+            "last_updated": "2026-11-24",
             "modalities": {
               "input": [
                 "text",
@@ -25368,7 +25863,8 @@
               "input": 0.5,
               "output": 1,
               "cache_read": 0.05
-            }
+            },
+            "canonical_model_id": "inclusionai/ling-3.2-air"
           },
           "inclusionai/lingsante-3.1-air-vl": {
             "id": "inclusionai/lingsante-3.1-air-vl",
@@ -25401,10 +25897,11 @@
               "context": 131072,
               "output": 32768
             },
+            "status": "deprecated",
             "cost": {
-              "input": 0.06,
-              "output": 0.18,
-              "cache_read": 0.012
+              "input": 0.12,
+              "output": 0.36,
+              "cache_read": 0.024
             },
             "canonical_model_id": "inclusionai/lingsante-3.1-air-vl"
           },
@@ -25444,12 +25941,12 @@
             "open_weights": false,
             "limit": {
               "context": 1048576,
-              "output": 943718
+              "output": 693000
             },
             "cost": {
-              "input": 0.2403,
-              "output": 8.1523,
-              "cache_read": 0.2
+              "input": 0.23,
+              "output": 8.1,
+              "cache_read": 0.18
             }
           },
           "tencent/hy4-flash": {
@@ -25529,9 +26026,9 @@
               "output": 65536
             },
             "cost": {
-              "input": 0.834,
-              "output": 2.501,
-              "cache_read": 0.042
+              "input": 0.417,
+              "output": 1.2505,
+              "cache_read": 0.021
             },
             "canonical_model_id": "tencent/hy4"
           },
@@ -25868,9 +26365,9 @@
               "cache_read": 0.26
             },
             "canonical_model_id": "zhipuai/glm-5.4",
-            "release_date_source_url": "https://z.ai/blog/glm-5.4?lang=en",
+            "source_url": "https://openrouter.ai/z-ai/glm-5.4",
             "provider_listed_at": "2026-12-02",
-            "source_url": "https://openrouter.ai/z-ai/glm-5.4"
+            "release_date_source_url": "https://z.ai/blog/glm-5.4?lang=en"
           },
           "z-ai/glm-5.3-flashx-legal": {
             "id": "z-ai/glm-5.3-flashx-legal",
@@ -26094,13 +26591,14 @@
             "open_weights": true,
             "limit": {
               "context": 131072,
-              "output": 117964
+              "output": 131072
             },
             "cost": {
               "input": 0.2,
               "output": 0.6,
               "cache_read": 0.02
-            }
+            },
+            "canonical_model_id": "ricursiveai/ripple-65b-preview"
           },
           "recursive/flint-v1.1:free": {
             "id": "recursive/flint-v1.1:free",
@@ -26170,10 +26668,10 @@
             "open_weights": true,
             "limit": {
               "context": 1048576,
-              "output": 1048576
+              "output": 770000
             },
             "cost": {
-              "input": 0.253,
+              "input": 0.23,
               "output": 8.1,
               "cache_read": 0.18
             },
@@ -26250,7 +26748,8 @@
             "cost": {
               "input": 0.0,
               "output": 0.0
-            }
+            },
+            "unlisted": true
           },
           "anthropic/claude-mythos-5.2": {
             "id": "anthropic/claude-mythos-5.2",
@@ -26287,6 +26786,625 @@
             },
             "access": "restricted",
             "catalog_only": true
+          },
+          "google/gemma-4-31b-it:tee": {
+            "id": "google/gemma-4-31b-it:tee",
+            "name": "Gemma 4 31B (TEE)",
+            "description": "Open Gemma instruction model for efficient chat and self-hosted deployments",
+            "family": "gemma",
+            "attachment": true,
+            "reasoning": true,
+            "reasoning_options": [
+              {
+                "type": "toggle"
+              }
+            ],
+            "tool_call": true,
+            "structured_output": true,
+            "temperature": true,
+            "knowledge": "2025-01",
+            "release_date": "2026-04-02",
+            "last_updated": "2026-04-02",
+            "modalities": {
+              "input": [
+                "image",
+                "text",
+                "video"
+              ],
+              "output": [
+                "text"
+              ]
+            },
+            "open_weights": true,
+            "limit": {
+              "context": 131072,
+              "output": 65536
+            },
+            "cost": {
+              "input": 0.096,
+              "output": 0.296,
+              "cache_read": 0.05664
+            },
+            "canonical_model_id": "google/gemma-4-31b-it"
+          },
+          "google/gemma-4-26b-a4b-it:tee": {
+            "id": "google/gemma-4-26b-a4b-it:tee",
+            "name": "Gemma 4 26B A4B  (TEE)",
+            "description": "Open Gemma instruction model for efficient chat and self-hosted deployments",
+            "family": "gemma",
+            "attachment": true,
+            "reasoning": true,
+            "reasoning_options": [
+              {
+                "type": "toggle"
+              }
+            ],
+            "tool_call": true,
+            "structured_output": true,
+            "temperature": true,
+            "release_date": "2026-04-02",
+            "last_updated": "2026-04-02",
+            "modalities": {
+              "input": [
+                "image",
+                "text",
+                "video"
+              ],
+              "output": [
+                "text"
+              ]
+            },
+            "open_weights": true,
+            "limit": {
+              "context": 262144,
+              "output": 65536
+            },
+            "cost": {
+              "input": 0.032,
+              "output": 0.117,
+              "cache_read": 0.00864
+            },
+            "canonical_model_id": "google/gemma-4-26b-a4b-it"
+          },
+          "google/gemini-nano-banana-3": {
+            "id": "google/gemini-nano-banana-3",
+            "type": "image",
+            "name": "Nano Banana 3",
+            "description": "Image model for prompt-driven generation, editing, and visual design workflows",
+            "family": "nano-banana",
+            "attachment": true,
+            "reasoning": true,
+            "reasoning_options": [
+              {
+                "type": "effort",
+                "values": [
+                  "none",
+                  "minimal",
+                  "high"
+                ]
+              }
+            ],
+            "tool_call": true,
+            "structured_output": false,
+            "temperature": true,
+            "release_date": "2026-12-08",
+            "last_updated": "2026-12-08",
+            "modalities": {
+              "input": [
+                "image",
+                "text"
+              ],
+              "output": [
+                "text",
+                "image"
+              ]
+            },
+            "open_weights": false,
+            "limit": {
+              "context": 131072,
+              "output": 65536
+            },
+            "cost": {
+              "input": 1.5,
+              "output": 7.5
+            },
+            "canonical_model_id": "google/gemini-nano-banana-3"
+          },
+          "z-ai/glm-5.1:tee": {
+            "id": "z-ai/glm-5.1:tee",
+            "name": "GLM 5.1 (TEE)",
+            "description": "Flagship GLM model for hybrid reasoning, coding, and agentic engineering",
+            "family": "glm",
+            "attachment": false,
+            "reasoning": true,
+            "reasoning_options": [
+              {
+                "type": "toggle"
+              }
+            ],
+            "tool_call": true,
+            "interleaved": {
+              "field": "reasoning_content"
+            },
+            "structured_output": true,
+            "temperature": true,
+            "release_date": "2026-04-07",
+            "last_updated": "2026-04-07",
+            "modalities": {
+              "input": [
+                "text"
+              ],
+              "output": [
+                "text"
+              ]
+            },
+            "open_weights": true,
+            "limit": {
+              "context": 202752,
+              "output": 65535
+            },
+            "cost": {
+              "input": 0.94,
+              "output": 2.95,
+              "cache_read": 0.17014
+            },
+            "canonical_model_id": "zhipuai/glm-5.1"
+          },
+          "meta/muse-ember-1.1:free": {
+            "id": "meta/muse-ember-1.1:free",
+            "name": "Muse Ember 1.1 (free)",
+            "description": "Open Llama multimodal model for image understanding and text reasoning",
+            "family": "muse-ember",
+            "attachment": true,
+            "reasoning": true,
+            "reasoning_options": [
+              {
+                "type": "effort",
+                "values": [
+                  "minimal",
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ]
+              }
+            ],
+            "tool_call": true,
+            "structured_output": true,
+            "temperature": true,
+            "release_date": "2026-12-08",
+            "last_updated": "2026-12-08",
+            "modalities": {
+              "input": [
+                "text",
+                "image",
+                "video",
+                "pdf",
+                "audio"
+              ],
+              "output": [
+                "text"
+              ]
+            },
+            "open_weights": false,
+            "limit": {
+              "context": 1048576,
+              "output": 524288
+            },
+            "cost": {
+              "input": 0,
+              "output": 0
+            },
+            "canonical_model_id": "meta/muse-ember-1.1"
+          },
+          "openai/gpt-6.3-astra": {
+            "id": "openai/gpt-6.3-astra",
+            "name": "GPT-6.3 Astra",
+            "description": "GPT model for general reasoning, writing, coding, and tool-assisted tasks",
+            "family": "gpt-astra",
+            "attachment": true,
+            "reasoning": true,
+            "reasoning_options": [
+              {
+                "type": "effort",
+                "values": [
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ]
+              }
+            ],
+            "tool_call": true,
+            "structured_output": true,
+            "temperature": false,
+            "knowledge": "2026-05-18",
+            "release_date": "2026-12-11",
+            "last_updated": "2026-12-11",
+            "modalities": {
+              "input": [
+                "text",
+                "image",
+                "pdf",
+                "audio"
+              ],
+              "output": [
+                "text"
+              ]
+            },
+            "open_weights": false,
+            "limit": {
+              "context": 1050000,
+              "input": 922000,
+              "output": 128000
+            },
+            "cost": {
+              "input": 8,
+              "output": 40,
+              "cache_read": 0.4,
+              "cache_write": 10,
+              "tiers": [
+                {
+                  "input": 16,
+                  "output": 60,
+                  "cache_read": 0.8,
+                  "cache_write": 20,
+                  "tier": {
+                    "type": "context",
+                    "size": 272000
+                  }
+                }
+              ],
+              "context_over_200k": {
+                "input": 16,
+                "output": 60,
+                "cache_read": 0.8,
+                "cache_write": 20
+              }
+            },
+            "canonical_model_id": "openai/gpt-6.3-astra"
+          },
+          "qwen/qwen3.8-27b:tee": {
+            "id": "qwen/qwen3.8-27b:tee",
+            "name": "Qwen3.8 27B (TEE)",
+            "description": "Qwen vision-language model for visual reasoning, documents, and agent tasks",
+            "family": "qwen",
+            "attachment": true,
+            "reasoning": true,
+            "reasoning_options": [
+              {
+                "type": "effort",
+                "values": [
+                  "none",
+                  "low",
+                  "medium",
+                  "xhigh"
+                ]
+              }
+            ],
+            "tool_call": true,
+            "structured_output": true,
+            "temperature": true,
+            "release_date": "2026-08-14",
+            "last_updated": "2026-08-14",
+            "modalities": {
+              "input": [
+                "text",
+                "image",
+                "video"
+              ],
+              "output": [
+                "text"
+              ]
+            },
+            "open_weights": true,
+            "limit": {
+              "context": 262144,
+              "output": 65536
+            },
+            "cost": {
+              "input": 0.06,
+              "output": 1.25,
+              "cache_read": 0.01632
+            },
+            "canonical_model_id": "alibaba/qwen3.8-27b"
+          },
+          "qwen/qwen3.5-27b:tee": {
+            "id": "qwen/qwen3.5-27b:tee",
+            "name": "Qwen3.5-27B (TEE)",
+            "description": "Qwen vision-language model for visual reasoning, documents, and agent tasks",
+            "family": "qwen",
+            "attachment": true,
+            "reasoning": true,
+            "reasoning_options": [
+              {
+                "type": "toggle"
+              }
+            ],
+            "tool_call": true,
+            "structured_output": true,
+            "temperature": true,
+            "release_date": "2026-02-23",
+            "last_updated": "2026-02-23",
+            "modalities": {
+              "input": [
+                "text",
+                "image",
+                "video"
+              ],
+              "output": [
+                "text"
+              ]
+            },
+            "open_weights": true,
+            "limit": {
+              "context": 262144,
+              "output": 65536
+            },
+            "cost": {
+              "input": 0.18,
+              "output": 1.5,
+              "cache_read": 0.045
+            },
+            "canonical_model_id": "alibaba/qwen3.5-27b"
+          },
+          "qwen/qwen4-35b-a3b:tee": {
+            "id": "qwen/qwen4-35b-a3b:tee",
+            "name": "Qwen4 35B A3B (TEE)",
+            "description": "Qwen vision-language model for visual reasoning, documents, and agent tasks",
+            "family": "qwen",
+            "attachment": true,
+            "reasoning": true,
+            "reasoning_options": [
+              {
+                "type": "effort",
+                "values": [
+                  "none",
+                  "low",
+                  "high",
+                  "xhigh"
+                ]
+              }
+            ],
+            "tool_call": true,
+            "structured_output": true,
+            "temperature": true,
+            "release_date": "2026-12-04",
+            "last_updated": "2026-12-04",
+            "modalities": {
+              "input": [
+                "text",
+                "image",
+                "video"
+              ],
+              "output": [
+                "text"
+              ]
+            },
+            "open_weights": true,
+            "limit": {
+              "context": 1048576,
+              "output": 65536
+            },
+            "cost": {
+              "input": 0.029,
+              "output": 0.175,
+              "cache_read": 0.00145
+            },
+            "canonical_model_id": "alibaba/qwen4-35b-a3b"
+          },
+          "qwen/qwen3.6-27b:tee": {
+            "id": "qwen/qwen3.6-27b:tee",
+            "name": "Qwen3.6 27B (TEE)",
+            "description": "Qwen vision-language model for visual reasoning, documents, and agent tasks",
+            "family": "qwen",
+            "attachment": true,
+            "reasoning": true,
+            "reasoning_options": [
+              {
+                "type": "toggle"
+              }
+            ],
+            "tool_call": true,
+            "structured_output": true,
+            "temperature": true,
+            "release_date": "2026-04-22",
+            "last_updated": "2026-04-22",
+            "modalities": {
+              "input": [
+                "text",
+                "image",
+                "video"
+              ],
+              "output": [
+                "text"
+              ]
+            },
+            "open_weights": true,
+            "limit": {
+              "context": 262144,
+              "output": 65536
+            },
+            "cost": {
+              "input": 0.249,
+              "output": 2.43,
+              "cache_read": 0.09462
+            },
+            "canonical_model_id": "alibaba/qwen3.6-27b"
+          },
+          "thinkingmachines/inkling-2-mini:tee": {
+            "id": "thinkingmachines/inkling-2-mini:tee",
+            "name": "Inkling 2 Mini (TEE)",
+            "description": "Multimodal reasoning model for visual analysis, planning, and tool use",
+            "family": "inkling-mini",
+            "attachment": true,
+            "reasoning": true,
+            "reasoning_options": [
+              {
+                "type": "effort",
+                "values": [
+                  "none",
+                  "minimal",
+                  "low",
+                  "medium",
+                  "high",
+                  "max"
+                ]
+              }
+            ],
+            "tool_call": true,
+            "structured_output": true,
+            "temperature": true,
+            "knowledge": "2026-09",
+            "release_date": "2026-11-20",
+            "last_updated": "2026-11-20",
+            "modalities": {
+              "input": [
+                "text",
+                "image"
+              ],
+              "output": [
+                "text"
+              ]
+            },
+            "open_weights": true,
+            "limit": {
+              "context": 262144,
+              "output": 65536
+            },
+            "cost": {
+              "input": 0.0241,
+              "output": 0.0965,
+              "cache_read": 0.011399
+            },
+            "canonical_model_id": "thinkingmachines/inkling-2-mini"
+          },
+          "baidu/ernie-5.5-flash-preview": {
+            "id": "baidu/ernie-5.5-flash-preview",
+            "name": "ERNIE-5.5-Flash-Preview",
+            "description": "Flagship model for demanding analysis, coding, and production agent workflows",
+            "family": "ernie",
+            "attachment": false,
+            "reasoning": true,
+            "reasoning_options": [
+              {
+                "type": "effort",
+                "values": [
+                  "none",
+                  "low",
+                  "medium",
+                  "high"
+                ]
+              }
+            ],
+            "tool_call": true,
+            "structured_output": true,
+            "temperature": true,
+            "release_date": "2026-11-10",
+            "last_updated": "2026-11-10",
+            "modalities": {
+              "input": [
+                "text"
+              ],
+              "output": [
+                "text"
+              ]
+            },
+            "open_weights": true,
+            "limit": {
+              "context": 1024000,
+              "output": 921600
+            },
+            "cost": {
+              "input": 0.28,
+              "output": 1.13,
+              "cache_read": 0.028
+            }
+          },
+          "amazon/ergo-1.0:tee": {
+            "id": "amazon/ergo-1.0:tee",
+            "name": "Amazon Ergo (TEE)",
+            "description": "Reasoning model for deliberate analysis, multi-step problem solving, and tool use",
+            "family": "ergo",
+            "attachment": false,
+            "reasoning": true,
+            "reasoning_options": [
+              {
+                "type": "effort",
+                "values": [
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ]
+              }
+            ],
+            "tool_call": true,
+            "structured_output": true,
+            "temperature": true,
+            "knowledge": "2026-05",
+            "release_date": "2026-12-01",
+            "last_updated": "2026-12-01",
+            "modalities": {
+              "input": [
+                "text"
+              ],
+              "output": [
+                "text"
+              ]
+            },
+            "open_weights": true,
+            "limit": {
+              "context": 1048576,
+              "output": 131072
+            },
+            "cost": {
+              "input": 0.6375,
+              "output": 1.9875,
+              "cache_read": 0.021356
+            },
+            "canonical_model_id": "amazon/ergo-1.0"
+          },
+          "inclusionai/ling-3.2-flash": {
+            "id": "inclusionai/ling-3.2-flash",
+            "name": "Ling 3.2 Flash",
+            "description": "Multimodal reasoning model for visual analysis, planning, and tool use",
+            "family": "ling-flash",
+            "attachment": true,
+            "reasoning": true,
+            "reasoning_options": [
+              {
+                "type": "toggle"
+              }
+            ],
+            "tool_call": true,
+            "structured_output": true,
+            "temperature": true,
+            "release_date": "2026-11-05",
+            "last_updated": "2026-11-05",
+            "modalities": {
+              "input": [
+                "text",
+                "image"
+              ],
+              "output": [
+                "text"
+              ]
+            },
+            "open_weights": true,
+            "limit": {
+              "context": 262144,
+              "output": 32768
+            },
+            "cost": {
+              "input": 0.3,
+              "output": 0.9,
+              "cache_read": 0.06
+            },
+            "canonical_model_id": "inclusionai/ling-3.2-flash"
           }
         }
       }

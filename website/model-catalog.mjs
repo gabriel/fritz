@@ -40,7 +40,7 @@ export async function serveModelCatalogPage(request) {
 
 const providerNames = {
   openai: 'OpenAI', anthropic: 'Anthropic', gemini: 'Google Gemini', openrouter: 'OpenRouter',
-  'amazon-bedrock-runtime': 'Amazon Bedrock Runtime',
+  'amazon-bedrock-runtime': 'Amazon Bedrock',
 };
 const creatorNames = {
   ...providerNames,
@@ -211,11 +211,11 @@ function select(label, name, entries) {
     `<option value="${escape(value)}">${escape(text)}</option>`).join('')}</select></label>`;
 }
 
-function pills(label, name, entries) {
+function pills(label, name, entries, selected = '') {
   return `<div class="pills" role="group" aria-label="${label}">
-    <input type="hidden" name="${name}" value="">
+    <input type="hidden" name="${name}" value="${selected}">
     ${entries.map(([value, title]) =>
-      `<button type="button" aria-pressed="false" value="${value}">${title}</button>`).join('')}
+      `<button type="button" aria-pressed="${value === selected}" value="${value}">${title}</button>`).join('')}
   </div>`;
 }
 
@@ -250,29 +250,41 @@ function filters({ local = false, models }) {
     </div>
     <div class="results"><p class="catalog-status" role="status"></p><button type="reset" hidden>Clear filters</button></div>
     <div class="quick">
-      ${local ? pills('Source', 'source', [['Local', 'Local'], ['Ollama', 'Ollama']]) : ''}
+      ${local ? pills('Source', 'source', [['Local', 'Local'], ['Ollama', 'Ollama']], 'Local') : ''}
       ${pills('Model type', 'type', types)}
     </div>
   </form>`;
 }
 
+const unavailableStatuses = new Set(['deprecated', 'discontinued', 'retired', 'unavailable']);
+
+function isListed(model) {
+  return !model.unlisted && model.available !== false && model.access !== 'restricted'
+    && !unavailableStatuses.has(model.status);
+}
+
 function renderPage() {
-  const native = catalog.local_chat.models.concat(catalog.local_decision.models);
+  const native = catalog.local_chat.models.concat(catalog.local_decision.models).filter(isListed);
   const nativeOllamaIDs = new Set(native.map(linkedOllamaID));
   const local = native.map(localRow).concat(catalog.ollama_local.models
-    .filter(({ id }) => !nativeOllamaIDs.has(id))
+    .filter((model) => isListed(model) && !nativeOllamaIDs.has(model.id))
     .map(ollamaRow));
   const remote = Object.entries(catalog.model_info.providers).flatMap(([provider, { models }]) =>
-    Object.entries(models).map(([id, model]) => remoteRow(provider, id, model)));
+    Object.entries(models)
+      .filter(([id, model]) => isListed(model)
+        && (provider !== 'openai' || !unavailableStatuses.has(catalog.reviewed_openai.models[id]?.status)))
+      .map(([id, model]) => remoteRow(provider, id, model)));
   for (const [id, reviewed] of Object.entries(catalog.reviewed_openai.models)) {
-    if (reviewed.limit && !catalog.model_info.providers.openai.models[id]) {
+    if (reviewed.limit && isListed(reviewed) && !catalog.model_info.providers.openai.models[id]) {
       remote.push(remoteRow('openai', id, { name: reviewed.displayName, limit: reviewed.limit }));
     }
   }
-  remote.push(...Object.entries(catalog.remote_decision).map(([provider, model]) =>
-    remoteRow(model.provider_name, model.id, model, {
+  for (const [provider, model] of Object.entries(catalog.remote_decision)) {
+    if (!isListed(model)) continue;
+    remote.push(remoteRow(model.provider_name, model.id, model, {
       creator: provider === 'openai-decisions' ? 'OpenAI' : model.provider_name, type: 'Decision',
-    })));
+    }));
+  }
   const localColumns = [['Model', 'text'], ['Released', 'text'], ['Download', 'number'], ['Est. RAM', 'number'],
     ['Context', 'number'], ['Capabilities', 'text'], ['Source', 'text']];
   const remoteColumns = [['Model', 'text'], ['Released', 'text'], ['Provider', 'text'], ['Input', 'number'],

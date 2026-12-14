@@ -369,7 +369,7 @@ def import_info(upstream, previous):
         old_models = previous.get(catalog_id, {}).get("models", {})
         for model_id, model in models.items():
             known = old_models.get(model_id, {})
-            for field in (*WEIGHT_FIELDS, "catalog_only", "api_method"):
+            for field in (*WEIGHT_FIELDS, "catalog_only", "api_method", "source_url", "provider_listed_at", "access"):
                 if field in known:
                     model[field] = known[field]
             if known.get("release_date_source_url") or not model.get("release_date"):
@@ -377,7 +377,13 @@ def import_info(upstream, previous):
                     if field in known:
                         model[field] = known[field]
         # Discovery determines availability. Keep metadata for IDs used by saved sessions.
-        providers[catalog_id] = {"models": old_models | models}
+        # A fresh upstream entry replaces the unlisted flag if an ID returns.
+        # Separately curated catalog-only models are outside this feed.
+        retained = {
+            key: value if key in models or value.get("catalog_only") else {**value, "unlisted": True}
+            for key, value in old_models.items()
+        }
+        providers[catalog_id] = {"models": retained | models}
     return previous | providers
 
 
