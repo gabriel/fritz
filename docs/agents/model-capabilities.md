@@ -117,3 +117,33 @@ the pinned repository’s GGUF metadata and record the source in
 record the usable input cap from their pinned configuration or Fritz runtime.
 The website displays the published snapshot. Fritz refreshes provider-reported
 limits through model discovery and leaves unreported limits unknown.
+
+## Capability probes
+
+The local chat inventory records template hints in `capabilities`. Native tools
+means the GGUF template references tools. Other templates use emulation.
+Reasoning tags come from thinking or effort markers and Ollama metadata.
+Coding is a name-based discovery hint. Publisher modality tags do not install
+projectors or enable image input. The website and app combine selected filters
+by intersection.
+
+Run an offline probe against one installed pin. The probe hashes the weights
+before loading them. Set `FRITZ_MODELS_DIR` to the folder with the pinned files
+when using an isolated store. No provider account or real folder action is
+needed. Capture the report and review it before importing.
+
+```sh
+mise probe-capabilities qwen3-0.6b-q4_k_m > /tmp/fritz-probe.log
+mise exec -- python3 scripts/update-model-catalog.py --capability-results /tmp/fritz-probe.log
+```
+
+The probe compares reasoning output with thinking enabled and disabled,
+checks schema-constrained output, asks for a file by relative path and supplies
+a synthetic result. It never dispatches a generated call. A failed reasoning
+control check means the probe could not demonstrate both modes. It does not
+establish whether the model can reason. Missing results are untested. Only
+successful selection, argument and result checks together earn Verified tools.
+Results are tied to the model ID, SHA-256 and tool mode. They do not mark
+`runtime_verified` or establish general model quality. Remove stale results
+when changing weights or the tool protocol. CI runs the protocol and importer
+tests without downloading weights.

@@ -1,6 +1,7 @@
 mod browser;
 mod compaction;
 mod context;
+pub(crate) mod emulation;
 mod host_tools;
 pub(crate) use host_tools::{desktop_tool_catalog, desktop_tool_timeout};
 mod native;
@@ -707,6 +708,7 @@ impl Session {
                 &self.input.connection,
                 self.input.api_key.as_deref(),
                 &request,
+                &[],
                 &|event| match event["type"].as_str() {
                     Some("delta") => {
                         if let Some(delta) = event["text"].as_str() {
@@ -743,12 +745,12 @@ impl Session {
             local.turn(tools, &observe).await?
         } else {
             let remote = self.remote.as_mut().unwrap();
-            remote.set_tools(tools)?;
             remote
                 .turn(
                     &self.input.connection,
                     self.input.api_key.as_deref(),
                     &self.input.request,
+                    tools,
                     &observe,
                 )
                 .await?

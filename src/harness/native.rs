@@ -296,11 +296,38 @@ impl Session {
         Ok(())
     }
 
+    fn prepare_emulation(
+        connection: &Connection,
+        model: &str,
+        tools: &[ToolDefinition],
+        body: &mut Value,
+    ) -> Result<bool> {
+        let emulate = provider::model_context::emulates_tools(connection, model);
+        if emulate {
+            super::emulation::prepare(body, !tools.is_empty())?;
+            if !tools.is_empty() {
+                let fields = body.as_object_mut().unwrap();
+                fields.remove("tools");
+                let schema = fields
+                    .remove("response_schema")
+                    .context("Missing action schema")?;
+                body["response_format"] = json!({"type":"json_schema","json_schema":{"name":"fritz_action","schema":schema}});
+                anyhow::ensure!(
+                    body["provider"].is_null() || body["provider"].is_object(),
+                    "Invalid OpenRouter routing options"
+                );
+                body["provider"]["require_parameters"] = json!(true);
+            }
+        }
+        Ok(emulate && !tools.is_empty())
+    }
+
     pub async fn turn(
         &mut self,
         connection: &Connection,
         key: Option<&str>,
         request: &ChatRequest,
+        tools: &[ToolDefinition],
         emit: &(impl Fn(Value) + Sync),
     ) -> Result<Vec<Call>> {
         let field = match self.kind {
@@ -308,8 +335,10 @@ impl Session {
             ProviderKind::Gemini => "contents",
             _ => "messages",
         };
+        self.set_tools(tools)?;
         let mut body = self.base.clone();
         body[field] = json!(self.history);
+        let structured = Self::prepare_emulation(connection, &request.model, tools, &mut body)?;
         if serde_json::to_vec(&body)?.len() > self.request_byte_limit {
             return Err(provider::ContextOverflow.into());
         }
@@ -321,17 +350,26 @@ impl Session {
             &request.model,
             self.suffix,
             &body,
-            emit,
+            |event| {
+                if !structured || event["type"] == "usage" {
+                    emit(event);
+                }
+            },
             |v| {
                 round.lock().unwrap().push(self.kind, v)?;
-                preview(self.kind, v, &mut previews.lock().unwrap(), emit);
+                if !structured {
+                    preview(self.kind, v, &mut previews.lock().unwrap(), emit);
+                }
                 Ok(())
             },
         )
         .await?;
-        let round = round.into_inner().unwrap();
+        let mut round = round.into_inner().unwrap();
         if !round.complete {
             bail!("The provider did not finish a complete tool turn. No tools were executed.");
+        }
+        if structured {
+            round.decode_emulated(tools, emit)?;
         }
         let (items, calls) = round.finish(self.kind)?;
         self.history.extend(items);
@@ -676,6 +714,24 @@ impl Round {
         }
         Ok(())
     }
+    fn decode_emulated(&mut self, tools: &[ToolDefinition], emit: &impl Fn(Value)) -> Result<()> {
+        anyhow::ensure!(
+            self.complete && self.items.is_empty(),
+            "Unexpected incomplete or mixed tool response"
+        );
+        let mut parsed = super::emulation::decode(&json!({"content":self.text}), tools)?;
+        self.text.clear();
+        if let Some(answer) = parsed["content"].as_str() {
+            self.text.push_str(answer);
+            emit(json!({"type":"delta","text":answer}));
+        } else {
+            let mut function = parsed["tool_calls"][0]["function"].take();
+            function["arguments"] = json!(function["arguments"].to_string());
+            self.items.insert(0,json!({"type":"function","id":uuid::Uuid::new_v4().to_string(),"function":function}));
+        }
+        Ok(())
+    }
+
     fn finish(mut self, kind: ProviderKind) -> Result<(Vec<Value>, Vec<Call>)> {
         let round_id = uuid::Uuid::new_v4();
         for (i, args) in &self.args {
@@ -988,6 +1044,50 @@ mod tests {
             assert!(!encoded.contains("live evidence"));
             assert!(!encoded.contains("Old data to remove"));
         }
+    }
+
+    #[test]
+    fn openrouter_emulation_uses_only_declared_models_and_reassembles_fragmented_calls() {
+        let id = "meta-llama/llama-3.2-3b-instruct";
+        let mut connection = Connection {
+            id: uuid::Uuid::new_v4(),
+            name: "Fixture".into(),
+            provider: ProviderKind::Openrouter,
+            base_url: None,
+            model_id: id.into(),
+        };
+        let tool = crate::tools::definitions().remove(0);
+        let tools = [serde_json::from_value(tool.clone()).unwrap()];
+        let mut body = json!({"messages":[{"role":"system","content":"system"}],"tools":[{"type":"function","function":tool}]});
+        let mut native = body.clone();
+        assert!(!Session::prepare_emulation(&connection, "unknown", &tools, &mut native).unwrap());
+        assert_eq!(body, native);
+        assert!(Session::prepare_emulation(&connection, id, &tools, &mut body).unwrap());
+        assert_eq!(body["provider"]["require_parameters"], true);
+        assert!(body.get("tools").is_none());
+        assert_eq!(body["response_format"]["type"], "json_schema");
+        connection.base_url = Some("https://example.invalid".into());
+        assert!(!Session::prepare_emulation(&connection, id, &tools, &mut native).unwrap());
+        let mut round = Round::default();
+        for (piece, finish) in [
+            (r#"{"list_files":"#, Value::Null),
+            (r#"{"path":"."}}"#, json!("stop")),
+        ] {
+            round
+                .push(
+                    ProviderKind::Openrouter,
+                    &json!({"choices":[{"delta":{"content":piece},"finish_reason":finish}]}),
+                )
+                .unwrap();
+        }
+        round
+            .decode_emulated(&tools, &|_| panic!("tool JSON cannot be emitted to chat"))
+            .unwrap();
+        let (history, calls) = round.finish(ProviderKind::Openrouter).unwrap();
+        assert_eq!(calls.len(), 1);
+        assert_eq!(calls[0].name, "list_files");
+        assert_eq!(calls[0].arguments, r#"{"path":"."}"#);
+        assert_eq!(history[0]["tool_calls"][0]["id"], calls[0].id);
     }
 
     #[test]

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "catalog_version": 28,
+  "catalog_version": 29,
   "generated_at": "2026-12-06T02:18:03+00:00",
   "minimum_rel_version": "0.1.11",
   "verification_contract": "A verified model completed REL's bounded text generation and synthetic tool-call round trip through the named provider adapter.",
@@ -27958,7 +27958,11 @@
           "quantized_bytes": 1719042048
         },
         "release_date": "2026-11-20",
-        "release_date_source_url": "https://thinkingmachines.ai/news/inkling-2-mini/"
+        "release_date_source_url": "https://thinkingmachines.ai/news/inkling-2-mini/",
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "inkling-2-mini-ud-iq3_xxs",
@@ -27987,7 +27991,11 @@
           "tokens": 16384,
           "standard_bytes": 3225059328,
           "quantized_bytes": 1719042048
-        }
+        },
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "apodex-1.1-mini-q4_k_m",
@@ -28015,7 +28023,11 @@
           "standard_bytes": 5434572800,
           "quantized_bytes": 2920775680
         },
-        "quantization": "Q4_K_M"
+        "quantization": "Q4_K_M",
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "apodex-1.1-mini-q3_k_m",
@@ -28043,7 +28055,11 @@
           "tokens": 262144,
           "standard_bytes": 5434572800,
           "quantized_bytes": 2920775680
-        }
+        },
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "qwopus3.8-27b-flash-q4_k_m",
@@ -28072,7 +28088,11 @@
         "release_date": "2026-11-07",
         "release_date_source_url": "https://huggingface.co/Jackrong/Qwopus3.8-27B-Flash-GGUF/commit/002f131b886df35843254e96425eb3a7e5a8cdd8",
         "release_date_basis": "weight_publication",
-        "quantization": "Q4_K_M"
+        "quantization": "Q4_K_M",
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "qwopus3.8-27b-flash-q5_k_m",
@@ -28101,7 +28121,11 @@
         },
         "release_date": "2026-11-07",
         "release_date_source_url": "https://huggingface.co/Jackrong/Qwopus3.8-27B-Flash-GGUF/commit/002f131b886df35843254e96425eb3a7e5a8cdd8",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "muse-glimmer-30b-q4_k_m",
@@ -28129,7 +28153,10 @@
           "tokens": 131072,
           "standard_bytes": 6979321856,
           "quantized_bytes": 3712024576
-        }
+        },
+        "capabilities": [
+          "Native tools"
+        ]
       },
       {
         "id": "qwen4-35b-a3b-iq3_xxs",
@@ -28159,7 +28186,11 @@
           "quantized_bytes": 182976512
         },
         "release_date": "2026-12-04",
-        "release_date_source_url": "https://github.com/QwenLM/Qwen4"
+        "release_date_source_url": "https://github.com/QwenLM/Qwen4",
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "qwen3.8-27b-ud-q4_k_m",
@@ -28193,7 +28224,11 @@
           "quantized_bytes": 9288155136
         },
         "quantization": "Q4_K_M",
-        "ollama_library_id": "qwen3.8"
+        "ollama_library_id": "qwen3.8",
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "qwen3.8-9b-distill-q4_k_m",
@@ -28222,7 +28257,11 @@
         "release_date": "2026-08-16",
         "release_date_source_url": "https://huggingface.co/empero-ai/Qwen3.8-9B-Distill-GGUF/commit/760121cd70bb4c36b2b5ec58eb765e0df5987efe",
         "release_date_basis": "weight_publication",
-        "quantization": "Q4_K_M"
+        "quantization": "Q4_K_M",
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "qwen3.6-27b-q4_k_m",
@@ -28250,7 +28289,11 @@
           "standard_bytes": 17336762368,
           "quantized_bytes": 9288155136
         },
-        "quantization": "Q4_K_M"
+        "quantization": "Q4_K_M",
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "qwen3.5-0.8b-q4_k_m",
@@ -28278,7 +28321,11 @@
           "standard_bytes": 3241426944,
           "quantized_bytes": 1733148672
         },
-        "quantization": "Q4_K_M"
+        "quantization": "Q4_K_M",
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "qwen3.5-2b-q4_k_m",
@@ -28306,7 +28353,11 @@
           "standard_bytes": 3241426944,
           "quantized_bytes": 1733148672
         },
-        "quantization": "Q4_K_M"
+        "quantization": "Q4_K_M",
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "qwen3.5-4b-q4_k_m",
@@ -28334,7 +28385,11 @@
           "standard_bytes": 8642625536,
           "quantized_bytes": 4618321920
         },
-        "quantization": "Q4_K_M"
+        "quantization": "Q4_K_M",
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "qwen3.5-9b-q4_k_m",
@@ -28363,7 +28418,11 @@
           "quantized_bytes": 4618321920
         },
         "quantization": "Q4_K_M",
-        "ollama_library_id": "qwen3.5"
+        "ollama_library_id": "qwen3.5",
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "qwen3-0.6b-ollama-q4_k_m",
@@ -28392,7 +28451,11 @@
           "quantized_bytes": 2497904640
         },
         "release_date": "2025-04-29",
-        "release_date_source_url": "https://qwenlm.github.io/blog/qwen3/"
+        "release_date_source_url": "https://qwenlm.github.io/blog/qwen3/",
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "qwen3-0.6b-q4_k_m",
@@ -28420,7 +28483,18 @@
           "standard_bytes": 4697620480,
           "quantized_bytes": 2497904640
         },
-        "quantization": "Q4_K_M"
+        "quantization": "Q4_K_M",
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ],
+        "capability_tests": {
+          "reasoning_control": false,
+          "structured_output": true,
+          "tool_selection": true,
+          "tool_arguments": true,
+          "tool_result": true
+        }
       },
       {
         "id": "qwen3-1.7b-q4_k_m",
@@ -28448,7 +28522,11 @@
           "standard_bytes": 4697620480,
           "quantized_bytes": 2497904640
         },
-        "quantization": "Q4_K_M"
+        "quantization": "Q4_K_M",
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "qwen3-4b-q4_k_m",
@@ -28476,7 +28554,11 @@
           "standard_bytes": 6039797760,
           "quantized_bytes": 3211591680
         },
-        "quantization": "Q4_K_M"
+        "quantization": "Q4_K_M",
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "qwen3-4b-instruct-2507-abliterated-q4_k_m",
@@ -28506,7 +28588,11 @@
         "release_date": "2025-08-08",
         "release_date_source_url": "https://huggingface.co/mradermacher/Huihui-Qwen3-4B-Instruct-2507-abliterated-GGUF/commit/e9f0c220749cab54b7a349fdb095e7ab087ef0e6",
         "release_date_basis": "weight_publication",
-        "quantization": "Q4_K_M"
+        "quantization": "Q4_K_M",
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "qwen3-8b-q4_k_m",
@@ -28534,7 +28620,11 @@
           "standard_bytes": 6039797760,
           "quantized_bytes": 3211591680
         },
-        "quantization": "Q4_K_M"
+        "quantization": "Q4_K_M",
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "qwen3-8b-abliterated-v2-q4_k_m",
@@ -28564,7 +28654,11 @@
         "release_date": "2026-11-15",
         "release_date_source_url": "https://huggingface.co/NuevaTechLLC/Qwen3-8B-abliterated-v2-GGUF/commit/791aa755e27d584baedebfb24fdb24fe2a440cdc",
         "release_date_basis": "weight_publication",
-        "quantization": "Q4_K_M"
+        "quantization": "Q4_K_M",
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "qwen3-14b-q4_k_m",
@@ -28592,7 +28686,11 @@
           "standard_bytes": 6710886400,
           "quantized_bytes": 3568435200
         },
-        "quantization": "Q4_K_M"
+        "quantization": "Q4_K_M",
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "qwen3-30b-a3b-q4_k_m",
@@ -28620,7 +28718,11 @@
           "tokens": 40960,
           "standard_bytes": 4026531840,
           "quantized_bytes": 2143027200
-        }
+        },
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "qwen2.5-1.5b-instruct-q4_k_m",
@@ -28648,7 +28750,10 @@
           "standard_bytes": 234881024,
           "quantized_bytes": 127074304
         },
-        "quantization": "Q4_K_M"
+        "quantization": "Q4_K_M",
+        "capabilities": [
+          "Native tools"
+        ]
       },
       {
         "id": "dolphin3.0-llama3.2-3b-q4_k_m",
@@ -28677,7 +28782,17 @@
         "release_date": "2025-01-05",
         "release_date_source_url": "https://huggingface.co/bartowski/Dolphin3.0-Llama3.2-3B-GGUF/commit/4d86e2754e2ed8fe8b2780549aa38e21277b027c",
         "release_date_basis": "weight_publication",
-        "quantization": "Q4_K_M"
+        "quantization": "Q4_K_M",
+        "capabilities": [
+          "Emulated tools"
+        ],
+        "capability_tests": {
+          "reasoning_control": false,
+          "structured_output": true,
+          "tool_selection": true,
+          "tool_arguments": true,
+          "tool_result": true
+        }
       },
       {
         "id": "dolphin3.0-llama3.2-3b-q3_k_m",
@@ -28706,7 +28821,10 @@
         },
         "release_date": "2025-01-05",
         "release_date_source_url": "https://huggingface.co/bartowski/Dolphin3.0-Llama3.2-3B-GGUF/commit/4d86e2754e2ed8fe8b2780549aa38e21277b027c",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "dolphin3.0-llama3.1-8b-q4_k_m",
@@ -28735,7 +28853,10 @@
         "release_date": "2025-01-05",
         "release_date_source_url": "https://huggingface.co/bartowski/Dolphin3.0-Llama3.1-8B-GGUF/commit/8bb04258fbdc5c039046310da747585db05b9374",
         "release_date_basis": "weight_publication",
-        "quantization": "Q4_K_M"
+        "quantization": "Q4_K_M",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "hermes3-llama3.1-8b-q4_k_m",
@@ -28764,7 +28885,10 @@
         "release_date": "2024-08-15",
         "release_date_source_url": "https://huggingface.co/bartowski/Hermes-3-Llama-3.1-8B-GGUF/commit/71a7d26284e657163754c259094ced78fe466f69",
         "release_date_basis": "weight_publication",
-        "quantization": "Q4_K_M"
+        "quantization": "Q4_K_M",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "hermes3-llama3.2-3b-q4_k_m",
@@ -28793,7 +28917,10 @@
         },
         "release_date": "2024-12-11",
         "release_date_source_url": "https://huggingface.co/bartowski/Hermes-3-Llama-3.2-3B-GGUF/commit/0ac8b1103678ecfabecc7969f1afe89717710e02",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "mistral-nemo-12b-instruct-q4_k_m",
@@ -28821,7 +28948,10 @@
           "standard_bytes": 20971520000,
           "quantized_bytes": 11144396800
         },
-        "quantization": "Q4_K_M"
+        "quantization": "Q4_K_M",
+        "capabilities": [
+          "Native tools"
+        ]
       },
       {
         "id": "mistral-small-3.2-24b-instruct-q4_k_m",
@@ -28850,7 +28980,10 @@
           "standard_bytes": 21474836480,
           "quantized_bytes": 11411783680
         },
-        "ollama_library_id": "mistral-small3.2"
+        "ollama_library_id": "mistral-small3.2",
+        "capabilities": [
+          "Native tools"
+        ]
       },
       {
         "id": "ollama-ripple-preview-latest-a392aaeadf2a",
@@ -28879,7 +29012,11 @@
           "quantized_bytes": 1432616960
         },
         "release_date": "2026-11-04",
-        "release_date_source_url": "https://www.ricursive.com/ripple"
+        "release_date_source_url": "https://www.ricursive.com/ripple",
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "ollama-nemotron-3.5-lightning-latest-5c19f6282f4f",
@@ -28908,7 +29045,11 @@
           "quantized_bytes": 77160448
         },
         "release_date": "2026-08-11",
-        "release_date_source_url": "https://models.dev/?search=nvidia/nemotron-3.5-lightning"
+        "release_date_source_url": "https://models.dev/?search=nvidia/nemotron-3.5-lightning",
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "ollama-lfm3-latest-3793e1e6e226",
@@ -28937,7 +29078,11 @@
           "quantized_bytes": 99581952
         },
         "release_date": "2026-10",
-        "release_date_source_url": "https://www.liquid.ai/blog/lfm3"
+        "release_date_source_url": "https://www.liquid.ai/blog/lfm3",
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "ollama-ornith-latest-af63361d2ac3",
@@ -28966,7 +29111,11 @@
           "quantized_bytes": 197525504
         },
         "release_date": "2026-06",
-        "release_date_source_url": "https://ornith.ai/ornith_1_0.html"
+        "release_date_source_url": "https://ornith.ai/ornith_1_0.html",
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "ollama-flint-latest-97cc8009ff9b",
@@ -28996,7 +29145,11 @@
         },
         "release_date": "2026-10-21",
         "release_date_source_url": "https://huggingface.co/RecursiveSI/flint/commit/2a247be0c0aec895ccb0ac7ca92229ec6df37288",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "ollama-granite4.2-latest-16a9369d0805",
@@ -29025,7 +29178,11 @@
           "quantized_bytes": 716308480
         },
         "release_date": "2026-08-31",
-        "release_date_source_url": "https://models.dev/?search=ibm-granite/granite-4.2-8b"
+        "release_date_source_url": "https://models.dev/?search=ibm-granite/granite-4.2-8b",
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "ollama-laguna-s-2.1-latest-948255a146c0",
@@ -29054,7 +29211,11 @@
           "quantized_bytes": 859570176
         },
         "release_date": "2026-07-21",
-        "release_date_source_url": "https://poolside.ai/blog/introducing-laguna-s-2-1"
+        "release_date_source_url": "https://poolside.ai/blog/introducing-laguna-s-2-1",
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "ollama-laguna-xs-2.1-latest-1ac7079101fc",
@@ -29084,7 +29245,11 @@
         },
         "release_date": "2026-07-02",
         "release_date_source_url": "https://huggingface.co/poolside/Laguna-XS-2.1/commit/c0a69d7d6cc11e551559a841fc20bf9998760e94",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "ollama-north-mini-code-1.0-latest-2e6b0d32b7ff",
@@ -29114,7 +29279,12 @@
         },
         "release_date": "2026-06-05",
         "release_date_source_url": "https://huggingface.co/CohereLabs/North-Mini-Code-1.0/commit/82a8417c95310f0d8504b61df910f48082573001",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Native tools",
+          "Reasoning",
+          "Coding"
+        ]
       },
       {
         "id": "ollama-granite4.1-3b-662b0626cd58",
@@ -29144,7 +29314,10 @@
         },
         "release_date": "2026-04-08",
         "release_date_source_url": "https://huggingface.co/ibm-granite/granite-4.1-8b/commit/516fe471a03b41af8352a4ace003ee107352f631",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Native tools"
+        ]
       },
       {
         "id": "ollama-nemotron-3-nano-latest-a70437c41b3b",
@@ -29173,7 +29346,11 @@
           "quantized_bytes": 77160448
         },
         "release_date": "2025-12-15",
-        "release_date_source_url": "https://models.dev/?search=nvidia/nemotron-3-nano-30b-a3b"
+        "release_date_source_url": "https://models.dev/?search=nvidia/nemotron-3-nano-30b-a3b",
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "ollama-medgemma-latest-d1d201b9e957",
@@ -29197,7 +29374,10 @@
         },
         "ollama_tag": "latest",
         "release_date": "2025-05-20",
-        "release_date_source_url": "https://huggingface.co/google/medgemma-4b-it"
+        "release_date_source_url": "https://huggingface.co/google/medgemma-4b-it",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-rnj-1-latest-e0785291058c",
@@ -29222,7 +29402,10 @@
         "ollama_tag": "latest",
         "release_date": "2025-12-06",
         "release_date_source_url": "https://huggingface.co/EssentialAI/rnj-1-instruct/commit/f9af95cb5052435c86d69bf02a6274e9bc35b3cc",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Native tools"
+        ]
       },
       {
         "id": "ollama-granite4.1-guardian-8b-0061355a4ef8",
@@ -29252,7 +29435,10 @@
         },
         "release_date": "2026-04-29",
         "release_date_source_url": "https://huggingface.co/ibm-granite/granite-guardian-4.1-8b/commit/e30b8a2343efe8030479777d467ebb305ca109e9",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Native tools"
+        ]
       },
       {
         "id": "ollama-deepseek-r1-latest-e6a7edc1a4d7",
@@ -29281,7 +29467,10 @@
           "quantized_bytes": 644677632
         },
         "release_date": "2025-01-20",
-        "release_date_source_url": "https://models.dev/?search=deepseek/deepseek-r1"
+        "release_date_source_url": "https://models.dev/?search=deepseek/deepseek-r1",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-llama3.1-latest-667b0c1932bc",
@@ -29310,7 +29499,10 @@
           "quantized_bytes": 573046784
         },
         "release_date": "2024-07-23",
-        "release_date_source_url": "https://ai.meta.com/blog/meta-llama-3-1/"
+        "release_date_source_url": "https://ai.meta.com/blog/meta-llama-3-1/",
+        "capabilities": [
+          "Native tools"
+        ]
       },
       {
         "id": "ollama-llama3.2-latest-dde5aa3fc5ff",
@@ -29339,7 +29531,10 @@
           "quantized_bytes": 501415936
         },
         "release_date": "2024-09-25",
-        "release_date_source_url": "https://models.dev/?search=meta-llama/llama-3.2-3b-instruct"
+        "release_date_source_url": "https://models.dev/?search=meta-llama/llama-3.2-3b-instruct",
+        "capabilities": [
+          "Native tools"
+        ]
       },
       {
         "id": "ollama-qwen3-latest-a3de86cd1c13",
@@ -29368,7 +29563,11 @@
           "quantized_bytes": 644677632
         },
         "release_date": "2025-04-29",
-        "release_date_source_url": "https://qwenlm.github.io/blog/qwen3/"
+        "release_date_source_url": "https://qwenlm.github.io/blog/qwen3/",
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "ollama-qwen2.5-latest-2bada8a74506",
@@ -29397,7 +29596,10 @@
           "quantized_bytes": 251854848
         },
         "release_date": "2024-09-19",
-        "release_date_source_url": "https://qwenlm.github.io/blog/qwen2.5-llm/"
+        "release_date_source_url": "https://qwenlm.github.io/blog/qwen2.5-llm/",
+        "capabilities": [
+          "Native tools"
+        ]
       },
       {
         "id": "ollama-gemma2-latest-ff1d1fc78170",
@@ -29426,7 +29628,10 @@
           "quantized_bytes": 1509064704
         },
         "release_date": "2024-06-27",
-        "release_date_source_url": "https://blog.google/innovation-and-ai/technology/developers-tools/google-gemma-2/"
+        "release_date_source_url": "https://blog.google/innovation-and-ai/technology/developers-tools/google-gemma-2/",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-qwen3-coder-latest-1194192cf2a1",
@@ -29455,7 +29660,11 @@
           "quantized_bytes": 431751168
         },
         "release_date": "2025-07-23",
-        "release_date_source_url": "https://models.dev/?search=qwen/qwen3-coder"
+        "release_date_source_url": "https://models.dev/?search=qwen/qwen3-coder",
+        "capabilities": [
+          "Native tools",
+          "Coding"
+        ]
       },
       {
         "id": "ollama-qwen2.5-coder-latest-60e05f210007",
@@ -29484,7 +29693,11 @@
           "quantized_bytes": 251854848
         },
         "release_date": "2024-11-12",
-        "release_date_source_url": "https://qwenlm.github.io/blog/qwen2.5-coder-family/"
+        "release_date_source_url": "https://qwenlm.github.io/blog/qwen2.5-coder-family/",
+        "capabilities": [
+          "Native tools",
+          "Coding"
+        ]
       },
       {
         "id": "ollama-llama3-latest-6a0746a1ec1a",
@@ -29513,7 +29726,10 @@
           "quantized_bytes": 573046784
         },
         "release_date": "2024-04-18",
-        "release_date_source_url": "https://ai.meta.com/blog/meta-llama-3/"
+        "release_date_source_url": "https://ai.meta.com/blog/meta-llama-3/",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-mistral-latest-f5074b1221da",
@@ -29542,7 +29758,10 @@
           "quantized_bytes": 573046784
         },
         "release_date": "2023-09-27",
-        "release_date_source_url": "https://mistral.ai/news/announcing-mistral-7b/"
+        "release_date_source_url": "https://mistral.ai/news/announcing-mistral-7b/",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-phi3-latest-633fc5be925f",
@@ -29571,7 +29790,10 @@
           "quantized_bytes": 1711276032
         },
         "release_date": "2024-04-23",
-        "release_date_source_url": "https://azure.microsoft.com/en-us/blog/introducing-phi-3-redefining-whats-possible-with-slms/"
+        "release_date_source_url": "https://azure.microsoft.com/en-us/blog/introducing-phi-3-redefining-whats-possible-with-slms/",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-phi4-latest-fd7b6731c33c",
@@ -29600,7 +29822,10 @@
         },
         "release_date": "2024-12-11",
         "release_date_source_url": "https://huggingface.co/microsoft/phi-4/commit/8ee52dc636b27b99caf046e717a87fb37ad9f33e",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-gemma-latest-ef311de6af9d",
@@ -29629,7 +29854,10 @@
           "quantized_bytes": 2004287488
         },
         "release_date": "2024-02-21",
-        "release_date_source_url": "https://blog.google/innovation-and-ai/technology/developers-tools/gemma-open-models/"
+        "release_date_source_url": "https://blog.google/innovation-and-ai/technology/developers-tools/gemma-open-models/",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-qwen-latest-46bb65206e0e",
@@ -29659,7 +29887,10 @@
         },
         "release_date": "2023-09-24",
         "release_date_source_url": "https://huggingface.co/Qwen/Qwen-7B-Chat/commit/3ef28b8ce565f4e30e264e7eb4d6ac408db5a6bb",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-dolphin3-latest-1eee69535308",
@@ -29689,7 +29920,10 @@
         },
         "release_date": "2024-12-29",
         "release_date_source_url": "https://huggingface.co/cognitivecomputations/Dolphin3.0-Llama3.1-8B/commit/89713c67d789dcb620050c39075a2c1c75f5007d",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-llama3.3-latest-4824460d29f2",
@@ -29718,7 +29952,10 @@
           "quantized_bytes": 1432616960
         },
         "release_date": "2024-12-06",
-        "release_date_source_url": "https://models.dev/?search=meta-llama/llama-3.3-70b-instruct"
+        "release_date_source_url": "https://models.dev/?search=meta-llama/llama-3.3-70b-instruct",
+        "capabilities": [
+          "Native tools"
+        ]
       },
       {
         "id": "ollama-qwen2-latest-43f7a214e532",
@@ -29747,7 +29984,10 @@
           "quantized_bytes": 251854848
         },
         "release_date": "2024-06-07",
-        "release_date_source_url": "https://qwenlm.github.io/blog/qwen2/"
+        "release_date_source_url": "https://qwenlm.github.io/blog/qwen2/",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-mistral-nemo-latest-b559938ab7a0",
@@ -29776,7 +30016,10 @@
           "quantized_bytes": 716308480
         },
         "release_date": "2024-07-18",
-        "release_date_source_url": "https://mistral.ai/news/mistral-nemo/"
+        "release_date_source_url": "https://mistral.ai/news/mistral-nemo/",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-deepseek-v3-latest-d83c18fb2a2c",
@@ -29805,7 +30048,10 @@
           "quantized_bytes": 21749465088
         },
         "release_date": "2024-12-26",
-        "release_date_source_url": "https://api-docs.deepseek.com/news/news1226/"
+        "release_date_source_url": "https://api-docs.deepseek.com/news/news1226/",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-olmo2-latest-ea89e3927d5e",
@@ -29835,7 +30081,10 @@
         },
         "release_date": "2024-12-18",
         "release_date_source_url": "https://huggingface.co/allenai/OLMo-2-1124-7B-Instruct/commit/77a260950f991084f37ec8adcff362a18782d7a8",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-smollm2-latest-4d2396b16114",
@@ -29865,7 +30114,10 @@
         },
         "release_date": "2024-10-31",
         "release_date_source_url": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/commit/e682e54cd28bfbd993ed4549dbab7aafbd3e44b7",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-tinyllama-latest-2af3b81862c6",
@@ -29895,7 +30147,10 @@
         },
         "release_date": "2023-12-30",
         "release_date_source_url": "https://huggingface.co/TinyLlama/TinyLlama-1.1B-Chat-v1.0/commit/5243d158d6f4b356f1142ea8fd6a99cb5ac2c0e1",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-granite4-latest-5c7ac4aead1b",
@@ -29925,7 +30180,10 @@
         },
         "release_date": "2025-09-22",
         "release_date_source_url": "https://huggingface.co/ibm-granite/granite-4.0-h-small/commit/76b0d8d0370a8ca541d59a5b11d1595884539081",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Native tools"
+        ]
       },
       {
         "id": "ollama-llama2-latest-8934d96d3f08",
@@ -29954,7 +30212,10 @@
           "quantized_bytes": 1143472128
         },
         "release_date": "2023-07-18",
-        "release_date_source_url": "https://ai.meta.com/blog/llama-2/"
+        "release_date_source_url": "https://ai.meta.com/blog/llama-2/",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-granite3.1-moe-latest-4cbc52994d8c",
@@ -29984,7 +30245,10 @@
         },
         "release_date": "2024-12-12",
         "release_date_source_url": "https://huggingface.co/ibm-granite/granite-3.1-3b-a800m-instruct/commit/0f46c0f5ebf6d47780597b5af8265a6853316947",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Native tools"
+        ]
       },
       {
         "id": "ollama-cogito-latest-75e23a78e375",
@@ -30014,7 +30278,11 @@
         },
         "release_date": "2025-03-31",
         "release_date_source_url": "https://huggingface.co/deepcogito/cogito-v1-preview-llama-3B/commit/aab2e5d686c95260d78ac9c9f3dda2c9959739fd",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "ollama-falcon3-latest-3717a52b7aea",
@@ -30044,7 +30312,10 @@
         },
         "release_date": "2024-12-17",
         "release_date_source_url": "https://huggingface.co/tiiuae/Falcon3-7B-Instruct/commit/33e9db526e979ada04268c7ebf8f6e9222b81b67",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-mistral-small-latest-102a747c1376",
@@ -30073,7 +30344,10 @@
           "quantized_bytes": 716308480
         },
         "release_date": "2025-01-30",
-        "release_date_source_url": "https://models.dev/?search=mistralai/mistral-small-24b-instruct-2501"
+        "release_date_source_url": "https://models.dev/?search=mistralai/mistral-small-24b-instruct-2501",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-deepseek-coder-latest-d040cc185215",
@@ -30103,7 +30377,11 @@
         },
         "release_date": "2023-10-29",
         "release_date_source_url": "https://huggingface.co/deepseek-ai/deepseek-coder-6.7b-instruct/commit/4a6c861c9028ef2df6a93517e034bec682081d87",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools",
+          "Coding"
+        ]
       },
       {
         "id": "ollama-qwen3-coder-next-latest-30e51a7cb1cf",
@@ -30127,7 +30405,11 @@
         },
         "ollama_tag": "latest",
         "release_date": "2026-02-03",
-        "release_date_source_url": "https://models.dev/?search=qwen/qwen3-coder-next"
+        "release_date_source_url": "https://models.dev/?search=qwen/qwen3-coder-next",
+        "capabilities": [
+          "Native tools",
+          "Coding"
+        ]
       },
       {
         "id": "ollama-llama4-latest-9d507a36062c",
@@ -30151,7 +30433,10 @@
         },
         "ollama_tag": "latest",
         "release_date": "2025-04-05",
-        "release_date_source_url": "https://models.dev/?search=meta-llama/llama-4-scout"
+        "release_date_source_url": "https://models.dev/?search=meta-llama/llama-4-scout",
+        "capabilities": [
+          "Native tools"
+        ]
       },
       {
         "id": "ollama-deepseek-coder-v2-latest-5ff0abeeac1d",
@@ -30181,7 +30466,11 @@
         },
         "release_date": "2024-06-14",
         "release_date_source_url": "https://huggingface.co/deepseek-ai/DeepSeek-Coder-V2-Lite-Instruct/commit/34397f99b3aa319e6b7313c75cff0f5374f9220b",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools",
+          "Coding"
+        ]
       },
       {
         "id": "ollama-phi4-reasoning-latest-89f38c5f78de",
@@ -30210,7 +30499,11 @@
         },
         "release_date": "2025-04-15",
         "release_date_source_url": "https://huggingface.co/microsoft/Phi-4-reasoning/commit/5c8c76599009c541a4b5a30756d4dfdb62473cc5",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "ollama-qwq-latest-7ccc6415b2c7",
@@ -30240,7 +30533,11 @@
         },
         "release_date": "2025-03-05",
         "release_date_source_url": "https://huggingface.co/Qwen/QwQ-32B/commit/883729b9c747f181372c3ce0cc90bfd609f6d41a",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "ollama-phi4-mini-latest-3c168af1dea0",
@@ -30270,7 +30567,10 @@
         },
         "release_date": "2025-02-19",
         "release_date_source_url": "https://huggingface.co/microsoft/Phi-4-mini-instruct/commit/618e63e60172e9efa181cbfeee9d7012e5b2ad66",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Native tools"
+        ]
       },
       {
         "id": "ollama-smollm-latest-6cafb858555d",
@@ -30300,7 +30600,10 @@
         },
         "release_date": "2024-07-15",
         "release_date_source_url": "https://huggingface.co/HuggingFaceTB/SmolLM-135M-Instruct/commit/9b5ba39893d4302f7afb5f79720fa7d541bda3d0",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-devstral-latest-b3a2c9a8fef9",
@@ -30330,7 +30633,10 @@
         },
         "release_date": "2025-05-21",
         "release_date_source_url": "https://huggingface.co/mistralai/Devstral-Small-2505/commit/e3a289e3fee6877d6badc229829ea9cfbb666e10",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-mixtral-latest-f2dc41fa964b",
@@ -30360,7 +30666,10 @@
         },
         "release_date": "2023-12-11",
         "release_date_source_url": "https://huggingface.co/mistralai/Mixtral-8x7B-Instruct-v0.1/commit/858fdc292793fc3e671bf51fc5586c5cc10fbe3a",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-granite3.3-latest-77bcee066a76",
@@ -30390,7 +30699,11 @@
         },
         "release_date": "2025-04-09",
         "release_date_source_url": "https://huggingface.co/ibm-granite/granite-3.3-8b-instruct/commit/3efd179a48ad7cb28ccf46568985af8cf38cbba9",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "ollama-hermes3-latest-c8985d236593",
@@ -30420,7 +30733,10 @@
         },
         "release_date": "2024-07-28",
         "release_date_source_url": "https://huggingface.co/NousResearch/Hermes-3-Llama-3.1-8B/commit/46ed7f46fd64dd4b09cd0d663f71bb2b1177505d",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-dolphin-llama3-latest-ea025c107c1c",
@@ -30450,7 +30766,10 @@
         },
         "release_date": "2024-04-20",
         "release_date_source_url": "https://huggingface.co/cognitivecomputations/dolphin-2.9-llama3-8b/commit/38c66ec9fc4e0220a870071fa6412d7bdf52d126",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-deepscaler-latest-95ff0bccfe60",
@@ -30480,7 +30799,10 @@
         },
         "release_date": "2025-02-10",
         "release_date_source_url": "https://huggingface.co/agentica-org/DeepScaleR-1.5B-Preview/commit/9cf3f598e1d9dd822d9950aa685cd77a50992dbd",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-deepseek-v3.1-latest-8eeb17099860",
@@ -30509,7 +30831,11 @@
           "quantized_bytes": 306823168
         },
         "release_date": "2025-08-21",
-        "release_date_source_url": "https://models.dev/?search=deepseek/deepseek-chat-v3.1"
+        "release_date_source_url": "https://models.dev/?search=deepseek/deepseek-chat-v3.1",
+        "capabilities": [
+          "Emulated tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "ollama-openthinker-latest-8c43c12af507",
@@ -30539,7 +30865,10 @@
         },
         "release_date": "2025-01-28",
         "release_date_source_url": "https://huggingface.co/open-thoughts/OpenThinker-7B/commit/b70fa618b8c3024cd674af57b842a98bde0240ec",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Native tools"
+        ]
       },
       {
         "id": "ollama-deepcoder-latest-a814bd1f5db7",
@@ -30569,7 +30898,12 @@
         },
         "release_date": "2025-04-07",
         "release_date_source_url": "https://huggingface.co/agentica-org/DeepCoder-14B-Preview/commit/906e60f0ca3f92a64634087e5e22b570bb789bc4",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools",
+          "Reasoning",
+          "Coding"
+        ]
       },
       {
         "id": "ollama-granite-code-latest-9699e81546fa",
@@ -30598,7 +30932,11 @@
         },
         "release_date": "2024-05-04",
         "release_date_source_url": "https://huggingface.co/ibm-granite/granite-8b-code-instruct/commit/2ff4d6450e42955e48226e1442631326325a8de1",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools",
+          "Coding"
+        ]
       },
       {
         "id": "ollama-qwen3-next-latest-8476acca2ca7",
@@ -30627,7 +30965,11 @@
           "quantized_bytes": 189333504
         },
         "release_date": "2025-09-11",
-        "release_date_source_url": "https://github.com/QwenLM/Qwen3.8"
+        "release_date_source_url": "https://github.com/QwenLM/Qwen3.8",
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "ollama-openhermes-latest-54ee2a70d129",
@@ -30657,7 +30999,10 @@
         },
         "release_date": "2023-10-29",
         "release_date_source_url": "https://huggingface.co/teknium/OpenHermes-2.5-Mistral-7B/commit/7346b498cccb7c6926c924400fa335bd82f66d2d",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-dolphin-mixtral-latest-5041ba427842",
@@ -30687,7 +31032,10 @@
         },
         "release_date": "2023-12-14",
         "release_date_source_url": "https://huggingface.co/ehartford/dolphin-2.5-mixtral-8x7b/commit/d4d12c16be14547a94ac9b9a5db1511eebe3ee0e",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-granite3.1-dense-latest-44d19d212d76",
@@ -30717,7 +31065,10 @@
         },
         "release_date": "2024-12-12",
         "release_date_source_url": "https://huggingface.co/ibm-granite/granite-3.1-8b-instruct/commit/96fedcdf5764b7e36d2737d129bc07caff913e72",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Native tools"
+        ]
       },
       {
         "id": "ollama-dolphin-mistral-latest-11a57a9bd0bc",
@@ -30747,7 +31098,10 @@
         },
         "release_date": "2024-03-28",
         "release_date_source_url": "https://huggingface.co/cognitivecomputations/dolphin-2.8-mistral-7b-v02/commit/d46ca7ab7af04364e64f2a9e263b819eef33a4c7",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-mistral-large-latest-f40bfe11b0b1",
@@ -30777,7 +31131,10 @@
         },
         "release_date": "2024-11-18",
         "release_date_source_url": "https://huggingface.co/mistralai/Mistral-Large-Instruct-2411/commit/e5e6759fbb730c40a26e5bbd7e8fa7a6c1fa15a4",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-command-r-latest-8e0609b8f0fe",
@@ -30806,7 +31163,10 @@
           "quantized_bytes": 716308480
         },
         "release_date": "2024-03-11",
-        "release_date_source_url": "https://cohere.com/blog/command-r"
+        "release_date_source_url": "https://cohere.com/blog/command-r",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-aya-expanse-latest-d1ee5fdcfdb2",
@@ -30835,7 +31195,10 @@
           "quantized_bytes": 573046784
         },
         "release_date": "2024-10-24",
-        "release_date_source_url": "https://cohere.com/blog/aya-expanse-connecting-our-world"
+        "release_date_source_url": "https://cohere.com/blog/aya-expanse-connecting-our-world",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-llama-guard3-latest-883f1adfefb2",
@@ -30864,7 +31227,10 @@
           "quantized_bytes": 573046784
         },
         "release_date": "2024-07-23",
-        "release_date_source_url": "https://ai.meta.com/blog/meta-llama-3-1/"
+        "release_date_source_url": "https://ai.meta.com/blog/meta-llama-3-1/",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-qwen2-math-latest-857e2f21d3ff",
@@ -30894,7 +31260,10 @@
         },
         "release_date": "2024-08-08",
         "release_date_source_url": "https://huggingface.co/Qwen/Qwen2-Math-7B-Instruct/commit/b294907e4b482e138e7eb50519590b04334febaf",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-granite3-dense-latest-63dd4fe4571a",
@@ -30924,7 +31293,10 @@
         },
         "release_date": "2024-10-15",
         "release_date_source_url": "https://huggingface.co/ibm-granite/granite-3.0-8b-instruct/commit/e0a466fb25b9e07e9c2dc93380a360189700d1f8",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Native tools"
+        ]
       },
       {
         "id": "ollama-glm4-latest-b506a070d115",
@@ -30954,7 +31326,10 @@
         },
         "release_date": "2024-06-04",
         "release_date_source_url": "https://huggingface.co/THUDM/glm-4-9b-chat/commit/4b556ad4d70c38924cb8c120adbf21a0012de6ce",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Native tools"
+        ]
       },
       {
         "id": "ollama-exaone-deep-latest-383cc0823946",
@@ -30984,7 +31359,10 @@
         },
         "release_date": "2025-03-18",
         "release_date_source_url": "https://huggingface.co/LGAI-EXAONE/EXAONE-Deep-32B/commit/20b9a765bcb5f89b94adc6f646f64743d2d1a4e9",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-yi-coder-latest-8169bd33ad13",
@@ -31014,7 +31392,11 @@
         },
         "release_date": "2024-08-27",
         "release_date_source_url": "https://huggingface.co/01-ai/Yi-Coder-9B-Chat/commit/8f20f7379c68bd546cd7925d72d7dbc3e161a059",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools",
+          "Coding"
+        ]
       },
       {
         "id": "ollama-dolphin-phi-latest-4eca7304a07a",
@@ -31043,7 +31425,10 @@
         },
         "release_date": "2023-12-23",
         "release_date_source_url": "https://huggingface.co/cognitivecomputations/dolphin-2_6-phi-2/commit/108bde7f99b46ea429a5ca2963b32b7074007ace",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-granite3-moe-latest-6bd48eb2b42c",
@@ -31072,7 +31457,10 @@
         },
         "release_date": "2024-10-11",
         "release_date_source_url": "https://huggingface.co/ibm-granite/granite-3.0-3b-a800m-instruct/commit/0840c2a2f6e873e6d3eb373a3998ed161cfa6494",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Native tools"
+        ]
       },
       {
         "id": "ollama-deepseek-v2-latest-d8d69f2a1bfa",
@@ -31102,7 +31490,10 @@
         },
         "release_date": "2024-05-06",
         "release_date_source_url": "https://huggingface.co/deepseek-ai/DeepSeek-V2/commit/4c2b2d14d44c19274c99545cb5d64b5e2642e62e",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-shieldgemma-latest-0461c50bb48f",
@@ -31131,7 +31522,10 @@
           "quantized_bytes": 1509064704
         },
         "release_date": "2024-07-31",
-        "release_date_source_url": "https://developers.googleblog.com/en/smaller-safer-more-transparent-advancing-responsible-ai-with-gemma/"
+        "release_date_source_url": "https://developers.googleblog.com/en/smaller-safer-more-transparent-advancing-responsible-ai-with-gemma/",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-phi3.5-latest-b5374915da53",
@@ -31161,7 +31555,10 @@
         },
         "release_date": "2024-08-17",
         "release_date_source_url": "https://huggingface.co/microsoft/Phi-3.5-mini-instruct/commit/02b3eb6589aad99c9ed68bd8070080aedd841546",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-yi-latest-3502ee168c97",
@@ -31190,7 +31587,10 @@
           "quantized_bytes": 145227776
         },
         "release_date": "2024-05-13",
-        "release_date_source_url": "https://github.com/01-ai/Yi"
+        "release_date_source_url": "https://github.com/01-ai/Yi",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-internlm2-latest-fc9cdb4d5d78",
@@ -31220,7 +31620,10 @@
         },
         "release_date": "2024-06-27",
         "release_date_source_url": "https://huggingface.co/internlm/internlm2_5-7b-chat/commit/cb63b7388e7a29a434a3b0ef4201b165aa4bae7d",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-reader-lm-latest-b730ecb20584",
@@ -31250,7 +31653,10 @@
         },
         "release_date": "2024-09-06",
         "release_date_source_url": "https://huggingface.co/jinaai/reader-lm-1.5b/commit/3a87eca5c2dc5d27cf486ab85f196901905ef5f2",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-aya-latest-495401f864a6",
@@ -31279,7 +31685,10 @@
           "quantized_bytes": 573046784
         },
         "release_date": "2024-05-23",
-        "release_date_source_url": "https://cohere.com/blog/aya23"
+        "release_date_source_url": "https://cohere.com/blog/aya23",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-llama3-groq-tool-use-latest-23e78d0ea1ab",
@@ -31309,7 +31718,10 @@
         },
         "release_date": "2024-06-24",
         "release_date_source_url": "https://huggingface.co/Groq/Llama-3-Groq-8B-Tool-Use/commit/7aa289b69d7b38d3374efa2c43aa771a70087a49",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-codeqwen-latest-504cedf78c8f",
@@ -31339,7 +31751,11 @@
         },
         "release_date": "2024-04-15",
         "release_date_source_url": "https://huggingface.co/Qwen/CodeQwen1.5-7B-Chat/commit/ae56217bf0cfc954c7d8baa29956c3e5835a8ac3",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools",
+          "Coding"
+        ]
       },
       {
         "id": "ollama-openchat-latest-1cecc26325a1",
@@ -31369,7 +31785,10 @@
         },
         "release_date": "2023-10-30",
         "release_date_source_url": "https://huggingface.co/openchat/openchat_3.5/commit/1025f2b6e6b5ebc593d5fb5090b0f25e0ff80276",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-deepseek-llm-latest-60cfdbde0472",
@@ -31399,7 +31818,10 @@
         },
         "release_date": "2023-11-29",
         "release_date_source_url": "https://huggingface.co/deepseek-ai/deepseek-llm-7b-chat/commit/14f0c7930b4f76d0c63181f0331bb845ea878d18",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-llama3-gradient-latest-011c3962dbd7",
@@ -31429,7 +31851,10 @@
         },
         "release_date": "2024-04-29",
         "release_date_source_url": "https://huggingface.co/gradientai/Llama-3-8B-Instruct-Gradient-1048k/commit/89f078522f10908ed735e2a8e812d92036ff1863",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-stablelm2-latest-85fc69561fdc",
@@ -31459,7 +31884,10 @@
         },
         "release_date": "2024-04-08",
         "release_date_source_url": "https://huggingface.co/stabilityai/stablelm-2-1_6b-chat/commit/244d3376e44f48530d3ab9e6912acde0fc6888d5",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-dolphincoder-latest-c7e53d942613",
@@ -31489,7 +31917,11 @@
         },
         "release_date": "2024-03-04",
         "release_date_source_url": "https://huggingface.co/cognitivecomputations/dolphincoder-starcoder2-15b/commit/895467e7d0f32c077a753fc6ad858ce9e0a951fc",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools",
+          "Coding"
+        ]
       },
       {
         "id": "ollama-zephyr-latest-730ebed2578e",
@@ -31519,7 +31951,10 @@
         },
         "release_date": "2023-10-26",
         "release_date_source_url": "https://huggingface.co/HuggingFaceH4/zephyr-7b-beta/commit/97ecdb438aa4c44e5d4e533949b65a4fe64ec186",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-stable-code-latest-2c0d857fd309",
@@ -31548,7 +31983,11 @@
         },
         "release_date": "2024-01-09",
         "release_date_source_url": "https://huggingface.co/stabilityai/stable-code-3b/commit/0032b1476ed0af85ee6d0ab0c789fa7cef0f1de6",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools",
+          "Coding"
+        ]
       },
       {
         "id": "ollama-opencoder-latest-27d438e34eba",
@@ -31578,7 +32017,11 @@
         },
         "release_date": "2024-11-08",
         "release_date_source_url": "https://huggingface.co/infly/OpenCoder-8B-Instruct/commit/a43f3f091f6318616e9c188e1a5f3376556f447e",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools",
+          "Coding"
+        ]
       },
       {
         "id": "ollama-nemotron-mini-latest-1dcbd925825b",
@@ -31608,7 +32051,10 @@
         },
         "release_date": "2024-09-11",
         "release_date_source_url": "https://huggingface.co/nvidia/Nemotron-Mini-4B-Instruct/commit/b4d4a52be744f06bd4bd5cf86a4ffb57e416b63f",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Native tools"
+        ]
       },
       {
         "id": "ollama-exaone3.5-latest-fffbdeec0c33",
@@ -31638,7 +32084,10 @@
         },
         "release_date": "2024-12-09",
         "release_date_source_url": "https://huggingface.co/LGAI-EXAONE/EXAONE-3.5-7.8B-Instruct/commit/496aef060b296b34c6b0035149f5af9e2b8c168c",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-nemotron-latest-c147388e9931",
@@ -31668,7 +32117,10 @@
         },
         "release_date": "2024-10-12",
         "release_date_source_url": "https://huggingface.co/nvidia/Llama-3.1-Nemotron-70B-Instruct-HF/commit/475e82d053a28c901c453234e332b7461a5ff172",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Native tools"
+        ]
       },
       {
         "id": "ollama-athene-v2-latest-e1921ce81aa9",
@@ -31698,7 +32150,10 @@
         },
         "release_date": "2024-11-12",
         "release_date_source_url": "https://huggingface.co/Nexusflow/Athene-V2-Chat/commit/7ac28a40163d0d3a3414b553b3d9fb2b1de6e839",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Native tools"
+        ]
       },
       {
         "id": "ollama-starling-lm-latest-77bf5506c1e8",
@@ -31728,7 +32183,10 @@
         },
         "release_date": "2023-11-25",
         "release_date_source_url": "https://huggingface.co/berkeley-nest/Starling-LM-7B-alpha/commit/fa6178cd755cbff88076cf21192dcbc6e6ef4aea",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-command-r-plus-latest-75e800abd059",
@@ -31757,7 +32215,10 @@
           "quantized_bytes": 1146093568
         },
         "release_date": "2024-04-04",
-        "release_date_source_url": "https://docs.cohere.com/changelog/command-r-is-a-scalable-llm-for-business"
+        "release_date_source_url": "https://docs.cohere.com/changelog/command-r-is-a-scalable-llm-for-business",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-cogito-2.1-latest-fca0589090b8",
@@ -31786,7 +32247,11 @@
           "quantized_bytes": 306823168
         },
         "release_date": "2025-11-19",
-        "release_date_source_url": "https://www.deepcogito.com/research/cogito-v2-1"
+        "release_date_source_url": "https://www.deepcogito.com/research/cogito-v2-1",
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "ollama-llama-pro-latest-444d96c83284",
@@ -31816,7 +32281,10 @@
         },
         "release_date": "2024-01-06",
         "release_date_source_url": "https://huggingface.co/TencentARC/LLaMA-Pro-8B-Instruct/commit/e9d10ee1be1e1e6d7b9a79dfcd537c433642cb8e",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-granite3.2-latest-59c55d0e7b6a",
@@ -31846,7 +32314,10 @@
         },
         "release_date": "2025-02-20",
         "release_date_source_url": "https://huggingface.co/ibm-granite/granite-3.2-8b-instruct/commit/fbdfed2fe9f892d3a849348348e6ad9366280c38",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Native tools"
+        ]
       },
       {
         "id": "ollama-reflection-latest-7db55972654f",
@@ -31876,7 +32347,10 @@
         },
         "release_date": "2024-09-08",
         "release_date_source_url": "https://huggingface.co/mattshumer/ref_70_e3/commit/5d2d9dbb9e0bf61879255f63f1b787296fe524cc",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Native tools"
+        ]
       },
       {
         "id": "ollama-r1-1776-latest-2991b8dc6964",
@@ -31905,7 +32379,10 @@
           "quantized_bytes": 1432616960
         },
         "release_date": "2025-02-18",
-        "release_date_source_url": "https://huggingface.co/posts/fdaudens/121352437859372"
+        "release_date_source_url": "https://huggingface.co/posts/fdaudens/121352437859372",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-bespoke-minicheck-latest-78b0a71988a5",
@@ -31935,7 +32412,10 @@
         },
         "release_date": "2024-08-09",
         "release_date_source_url": "https://huggingface.co/bespokelabs/Bespoke-MiniCheck-7B/commit/f4f8a7b5f42b3b53a8767d0992e7541fca6460b2",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-nuextract-latest-2fbe5c091143",
@@ -31965,7 +32445,10 @@
         },
         "release_date": "2024-05-31",
         "release_date_source_url": "https://huggingface.co/numind/NuExtract/commit/a70f0fdc4e5f892bb1fd9571a916596c4ad3d57e",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-phi4-mini-reasoning-latest-f4dd2368e6c3",
@@ -31995,7 +32478,10 @@
         },
         "release_date": "2025-04-29",
         "release_date_source_url": "https://huggingface.co/microsoft/Phi-4-mini-reasoning/commit/661e72224c678e7360429603fd898712ee0c74b9",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Native tools"
+        ]
       },
       {
         "id": "ollama-sailor2-latest-617bf8228b8d",
@@ -32025,7 +32511,10 @@
         },
         "release_date": "2024-12-03",
         "release_date_source_url": "https://huggingface.co/sail/Sailor2-1B-Chat/commit/c863a05ef856b6b22bf338d6844d8d7c5fa055d2",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-firefunction-v2-latest-753c611024aa",
@@ -32055,7 +32544,10 @@
         },
         "release_date": "2024-06-05",
         "release_date_source_url": "https://huggingface.co/fireworks-ai/llama-3-firefunction-v2/commit/15178b41d847c67fff61ea4e311b57d5157d84f0",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Native tools"
+        ]
       },
       {
         "id": "ollama-tulu3-latest-fc9f6f010f22",
@@ -32085,7 +32577,10 @@
         },
         "release_date": "2024-11-20",
         "release_date_source_url": "https://huggingface.co/allenai/Llama-3.1-Tulu-3-8B/commit/715ae6854d054d54bf4c1a7ebf804a9cf396d949",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-falcon2-latest-ad5d403531dd",
@@ -32115,7 +32610,10 @@
         },
         "release_date": "2024-05-09",
         "release_date_source_url": "https://huggingface.co/tiiuae/falcon-11B/commit/bcf87a60e2784885178455097cd741af3b894407",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-command-r7b-latest-b32d935e114c",
@@ -32144,7 +32642,10 @@
           "quantized_bytes": 573046784
         },
         "release_date": "2024-12-13",
-        "release_date_source_url": "https://docs.cohere.com/v2/changelog/command-r-7b"
+        "release_date_source_url": "https://docs.cohere.com/v2/changelog/command-r-7b",
+        "capabilities": [
+          "Native tools"
+        ]
       },
       {
         "id": "ollama-nous-hermes2-mixtral-latest-96e6f7d988dd",
@@ -32174,7 +32675,10 @@
         },
         "release_date": "2024-01-11",
         "release_date_source_url": "https://huggingface.co/NousResearch/Nous-Hermes-2-Mixtral-8x7B-DPO/commit/b8e3f2416e666cd2ed79a8100556fbfea346a86d",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-megadolphin-latest-c3fb7b7af35d",
@@ -32204,7 +32708,10 @@
         },
         "release_date": "2024-01-10",
         "release_date_source_url": "https://huggingface.co/cognitivecomputations/MegaDolphin-120b/commit/a40d7e1d5d3a77434d8898af09c01fff08acd08e",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-notus-latest-3da3b49a4fe1",
@@ -32234,7 +32741,10 @@
         },
         "release_date": "2023-11-19",
         "release_date_source_url": "https://huggingface.co/argilla/notus-7b-v1/commit/e24828fec088d4efa8111265cf89ff2419d26249",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-notux-latest-ed9002d88b83",
@@ -32259,7 +32769,10 @@
         "ollama_tag": "latest",
         "release_date": "2023-12-13",
         "release_date_source_url": "https://huggingface.co/argilla/notux-8x7b-v1/commit/86c89d182babd29521a41a54528e5bf8331ed4cd",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-granite3-guardian-latest-ded6c5f885f5",
@@ -32289,7 +32802,10 @@
         },
         "release_date": "2024-10-20",
         "release_date_source_url": "https://huggingface.co/ibm-granite/granite-guardian-3.0-8b/commit/071b1eeaf25591dc2593bd955e4992bcd5d0c4b4",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-stablelm-zephyr-latest-b6d8c8161765",
@@ -32317,7 +32833,10 @@
           "standard_bytes": 1342177280
         },
         "release_date": "2023-12-07",
-        "release_date_source_url": "https://stability.ai/news-updates/stablelm-zephyr-3b-stability-llm"
+        "release_date_source_url": "https://stability.ai/news-updates/stablelm-zephyr-3b-stability-llm",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-command-a-latest-ffd0081a9718",
@@ -32346,7 +32865,10 @@
           "quantized_bytes": 1146093568
         },
         "release_date": "2025-03-13",
-        "release_date_source_url": "https://cohere.com/blog/command-a"
+        "release_date_source_url": "https://cohere.com/blog/command-a",
+        "capabilities": [
+          "Native tools"
+        ]
       },
       {
         "id": "ollama-smallthinker-latest-ad361f123f77",
@@ -32376,7 +32898,10 @@
         },
         "release_date": "2024-12-12",
         "release_date_source_url": "https://huggingface.co/PowerInfer/SmallThinker-3B-Preview/commit/9dedae320f56b2f7a6aeb629ca93afd392ac1e0e",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-deepseek-v2.5-latest-799587243b19",
@@ -32405,7 +32930,10 @@
           "quantized_bytes": 21392916480
         },
         "release_date": "2024-09-05",
-        "release_date_source_url": "https://api-docs.deepseek.com/news/news0905/"
+        "release_date_source_url": "https://api-docs.deepseek.com/news/news0905/",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-dbrx-latest-1d12441f1943",
@@ -32434,7 +32962,10 @@
           "quantized_bytes": 716308480
         },
         "release_date": "2024-03-27",
-        "release_date_source_url": "https://www.databricks.com/blog/introducing-dbrx-new-state-art-open-llm"
+        "release_date_source_url": "https://www.databricks.com/blog/introducing-dbrx-new-state-art-open-llm",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-command-r7b-arabic-latest-8640927b1bd5",
@@ -32463,7 +32994,10 @@
           "quantized_bytes": 573046784
         },
         "release_date": "2025-02-27",
-        "release_date_source_url": "https://cohere.com/blog/command-r7b-arabic"
+        "release_date_source_url": "https://cohere.com/blog/command-r7b-arabic",
+        "capabilities": [
+          "Native tools"
+        ]
       },
       {
         "id": "ollama-marco-o1-latest-234ea779a388",
@@ -32493,7 +33027,10 @@
         },
         "release_date": "2024-11-13",
         "release_date_source_url": "https://huggingface.co/AIDC-AI/Marco-o1/commit/57eab065d1b117efb6cb05f4304269efeefc1c2c",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "capabilities": [
+          "Emulated tools"
+        ]
       },
       {
         "id": "ollama-flint-1.1-latest-bc381275acbc",
@@ -32520,7 +33057,11 @@
           "tokens": 8192,
           "standard_bytes": 822083584,
           "quantized_bytes": 440745984
-        }
+        },
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "qwen4-35b-a3b-ollama-q4_k_m",
@@ -32548,7 +33089,11 @@
           "tokens": 8192,
           "standard_bytes": 275873792,
           "quantized_bytes": 182976512
-        }
+        },
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "qwen4-35b-a3b-iq1_m",
@@ -32577,7 +33122,11 @@
           "tokens": 8192,
           "standard_bytes": 275873792,
           "quantized_bytes": 182976512
-        }
+        },
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "gguf-13e6af49c47760a4",
@@ -32608,7 +33157,11 @@
         "release_date": "2026-12-09",
         "release_date_source_url": "https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF/commit/c7c67e71910e2bcd363d05d8808c155c9c72cea7",
         "release_date_basis": "weight_publication",
-        "runtime_verified": true
+        "runtime_verified": true,
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "gguf-5d89fb9600b8ffa8",
@@ -32639,7 +33192,11 @@
         "release_date": "2026-12-09",
         "release_date_source_url": "https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF/commit/c7c67e71910e2bcd363d05d8808c155c9c72cea7",
         "release_date_basis": "weight_publication",
-        "runtime_verified": true
+        "runtime_verified": true,
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "gguf-ce7e36fe9782fbe4",
@@ -32670,7 +33227,11 @@
         "release_date": "2026-12-09",
         "release_date_source_url": "https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF/commit/c7c67e71910e2bcd363d05d8808c155c9c72cea7",
         "release_date_basis": "weight_publication",
-        "runtime_verified": true
+        "runtime_verified": true,
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "gguf-dabbb25b4fb947d9",
@@ -32701,7 +33262,11 @@
         "release_date": "2026-12-09",
         "release_date_source_url": "https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF/commit/c7c67e71910e2bcd363d05d8808c155c9c72cea7",
         "release_date_basis": "weight_publication",
-        "runtime_verified": true
+        "runtime_verified": true,
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "gguf-2f60415c7d53ee5e",
@@ -32733,7 +33298,11 @@
         "release_date": "2026-12-11",
         "release_date_source_url": "https://huggingface.co/bartowski/ukisai_Swift-Qwen4-35B-A3B-GGUF/commit/af164ddd0ef8d491fad8f0ebd2bd09fc8a250f77",
         "release_date_basis": "weight_publication",
-        "runtime_verified": true
+        "runtime_verified": true,
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "gguf-19692bebd415ee84",
@@ -32765,7 +33334,11 @@
         "release_date": "2026-12-11",
         "release_date_source_url": "https://huggingface.co/bartowski/ukisai_Swift-Qwen4-35B-A3B-GGUF/commit/8b1433cc700e77de1722e2b172099c44d18c0f76",
         "release_date_basis": "weight_publication",
-        "runtime_verified": false
+        "runtime_verified": false,
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "gguf-89cd2a603220a3a5",
@@ -32798,7 +33371,11 @@
         "release_date": "2026-12-10",
         "release_date_source_url": "https://huggingface.co/mradermacher/Huihui-Qwen4-35B-A3B-abliterated-i1-GGUF/commit/44736638af8018999f6c36cd83c1826417b76c1c",
         "release_date_basis": "weight_publication",
-        "runtime_verified": false
+        "runtime_verified": false,
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "gguf-39261ddf8bc20ca7",
@@ -32831,7 +33408,11 @@
         "release_date": "2026-12-10",
         "release_date_source_url": "https://huggingface.co/mradermacher/Huihui-Qwen4-35B-A3B-abliterated-i1-GGUF/commit/bbb38d1efeac343b94ef75082d0c34abe7506765",
         "release_date_basis": "weight_publication",
-        "runtime_verified": false
+        "runtime_verified": false,
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "gguf-ec9f7bb8f191c4e8",
@@ -32863,7 +33444,11 @@
           "tokens": 8192,
           "standard_bytes": 275873792,
           "quantized_bytes": 182976512
-        }
+        },
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "gguf-ecc91950beaff35d",
@@ -32894,7 +33479,11 @@
           "tokens": 8192,
           "standard_bytes": 7381975040,
           "quantized_bytes": 3946250240
-        }
+        },
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "gguf-15de1f950864ffa5",
@@ -32926,7 +33515,11 @@
           "tokens": 8192,
           "standard_bytes": 275873792,
           "quantized_bytes": 182976512
-        }
+        },
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "gguf-a7254fdeb94baa5f",
@@ -32958,7 +33551,11 @@
           "tokens": 8192,
           "standard_bytes": 275873792,
           "quantized_bytes": 182976512
-        }
+        },
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "gguf-d69c3ce95548bfbc",
@@ -32990,7 +33587,11 @@
           "tokens": 8192,
           "standard_bytes": 275873792,
           "quantized_bytes": 182976512
-        }
+        },
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "gguf-412000bbbca3f164",
@@ -33022,7 +33623,11 @@
           "tokens": 8192,
           "standard_bytes": 275873792,
           "quantized_bytes": 182976512
-        }
+        },
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "gguf-412efb6176a3fac8",
@@ -33054,7 +33659,11 @@
           "tokens": 8192,
           "standard_bytes": 275873792,
           "quantized_bytes": 182976512
-        }
+        },
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "gguf-1d7422fa4aa77eb1",
@@ -33085,7 +33694,11 @@
           "tokens": 8192,
           "standard_bytes": 1845493760,
           "quantized_bytes": 992706560
-        }
+        },
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "gguf-daa7d7c2e4f122df",
@@ -33117,7 +33730,11 @@
           "tokens": 8192,
           "standard_bytes": 275873792,
           "quantized_bytes": 182976512
-        }
+        },
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "gguf-9cff2adfa4e32eb2",
@@ -33148,7 +33765,11 @@
           "tokens": 2048,
           "standard_bytes": 83886080,
           "quantized_bytes": 45219840
-        }
+        },
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "gguf-af08c459099d2cd2",
@@ -33179,7 +33800,11 @@
           "tokens": 8192,
           "standard_bytes": 185188352,
           "quantized_bytes": 99581952
-        }
+        },
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       },
       {
         "id": "gguf-bc3200b06c84314d",
@@ -33210,7 +33835,11 @@
           "tokens": 8192,
           "standard_bytes": 335974400,
           "quantized_bytes": 181964800
-        }
+        },
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ]
       }
     ]
   },

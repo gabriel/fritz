@@ -65,7 +65,14 @@ function enableCatalog(section) {
     extra.hidden = !extra.hidden;
     more.setAttribute('aria-expanded', String(!extra.hidden));
   });
-  const groups = form.querySelectorAll('.pills');
+  const groups = form.querySelectorAll('.pills:not(.features)');
+  const features = [...form.querySelectorAll('.features button')];
+  for (const feature of features) {
+    feature.addEventListener('click', () => {
+      feature.setAttribute('aria-pressed', String(feature.getAttribute('aria-pressed') !== 'true'));
+      applyFilters();
+    });
+  }
   function selectPill(group, value) {
     group.querySelector('input').value = value;
     for (const button of group.querySelectorAll('button')) {
@@ -150,8 +157,10 @@ function enableCatalog(section) {
     const active = [...extra.querySelectorAll('input, select')].filter((control) => filters[control.name]);
     count.hidden = !active.length;
     count.textContent = active.length;
-    clear.hidden = !Object.values(filters).some(Boolean);
+    const required = features.filter(button => button.getAttribute('aria-pressed') === 'true').map(button => button.value);
+    clear.hidden = !required.length && !Object.values(filters).some(Boolean);
     results = rows.filter((row) => row.searchable.includes(query)
+      && required.every(tag => row.capabilities.includes(tag))
       && (!filters.creator || filters.creator === row.creator)
       && (!filters.type || filters.type === row.type)
       && (!filters.capability || row.capabilities.includes(filters.capability))
@@ -181,6 +190,7 @@ function enableCatalog(section) {
   // The reset event fires before the browser restores the controls.
   form.addEventListener('reset', () => requestAnimationFrame(() => {
     for (const group of groups) selectPill(group, '');
+    for (const feature of features) feature.setAttribute('aria-pressed', 'false');
     applyFilters();
     form.elements.query.focus();
   }));

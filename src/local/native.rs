@@ -34,6 +34,7 @@ unsafe extern "C" {
         error: *mut *mut c_char,
     ) -> *mut c_void;
     fn fl_model_free(model: *mut c_void);
+    fn fl_has_tool_template(model: *const c_void) -> bool;
     fn fl_model_context_size(model: *const c_void) -> i32;
     fn fl_gguf_metadata(path: *const c_char) -> *mut c_char;
     fn fl_string_free(value: *mut c_char);
@@ -79,6 +80,7 @@ impl Drop for Handle {
 pub(crate) struct Model {
     inner: Mutex<Handle>,
     pub(crate) context_size: usize,
+    pub(crate) has_tool_template: bool,
     _storage_use: std::fs::File,
 }
 
@@ -245,6 +247,7 @@ impl Model {
                 );
             };
             Ok(Arc::new(Self {
+                has_tool_template: unsafe { fl_has_tool_template(value.as_ptr()) },
                 context_size: unsafe { fl_model_context_size(value.as_ptr()) } as usize,
                 inner: Mutex::new(Handle(value)),
                 _storage_use: storage_use,

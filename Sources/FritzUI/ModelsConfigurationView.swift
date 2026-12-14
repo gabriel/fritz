@@ -733,6 +733,7 @@ struct ProviderModelsSheet: View {
     let connectionID: UUID?
     var title = "Models"
     var releaseDate: ((String) -> String?)?
+    var capabilities: ((String) -> [String])?
     @State private var searchText = ""
     @State private var sort: ModelReleaseSort = .defaultOrder
 
@@ -801,6 +802,9 @@ struct ProviderModelsSheet: View {
                 if model.id != model.displayName { Text(model.id).font(.caption).foregroundStyle(.secondary) }
                 Text(model.context?.summary ?? "Context limit unknown")
                     .font(.caption).foregroundStyle(.secondary)
+                if let tags = capabilities?(model.id), !tags.isEmpty {
+                    Text(tags.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
+                }
                 if let releaseDate {
                     Text(releaseDate(model.id).map { "Released \($0)" } ?? "Release date unknown")
                         .font(.caption).foregroundStyle(.secondary)

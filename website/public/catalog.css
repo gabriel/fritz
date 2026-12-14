@@ -63,6 +63,9 @@ h1 { font: 680 clamp(1.55rem, 3vw, 2rem)/1.2 system-ui, sans-serif; letter-spaci
 .catalog-nav a[aria-current] { border-color: currentColor; }
 .catalog-nav a[aria-current] span, .more span { color: var(--accent); background: var(--selected); }
 section { scroll-margin-top: 12rem; }
+.capability-key { color: var(--muted); font-size: 0.8rem; margin: 0 0 0.6rem; }
+.capability-key summary { width: fit-content; }
+.capability-key p { max-width: 90ch; margin: 0.5rem 1rem; }
 .catalog-note { margin: 1.2rem 0; font-size: 0.82rem; color: var(--muted); max-width: 100ch; }
 .catalog-filters {
   display: grid;

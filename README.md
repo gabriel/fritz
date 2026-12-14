@@ -49,6 +49,13 @@ The details show when that variant is already installed. To use an Ollama-hosted
 chat model, connect Ollama in **Remote Models**. The **Local** filter includes
 compatible, checksum-pinned Ollama GGUF downloads for native text chat.
 
+Use **Capabilities** in Local Models or **Filter Models → Capabilities** in
+Remote Models to combine filters. **Native tools** uses the model’s tool format.
+**Emulated tools** asks for one structured action or answer at a time. The
+green seal means Fritz verified tool selection, arguments, and result handling
+on those weights. Other tags describe the model or its template. Vision tags
+can describe the publisher’s model even though local GGUF chat is text only.
+
 An **Unverified** catalog entry has passed format checks but hasn't completed
 a Fritz inference test. You can still download it and try it on your Mac.
 

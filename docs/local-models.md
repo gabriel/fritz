@@ -174,10 +174,17 @@ The native runtime's licenses ship in the app; each model's license is linked in
 download sheet. Memory recommendations are estimates. Local chat supports an 8,192-token
 context and up to 2,048 output tokens per model turn.
 
-In a folder-attached thread, a downloaded Fritz model can use the current folder actions
-if its GGUF chat template and checkpoint support structured tool calls. The same action
-and turn limits apply as for remote providers. In a conversation without a folder, local
-models answer without actions.
+In a folder-attached thread, Fritz uses native function calls for GGUF templates
+that reference tools. Otherwise Fritz asks llama.cpp for one schema-constrained
+action or final answer per turn. It waits for a complete response before showing
+an emulated answer or dispatching a call. Both modes use the same selected folder
+permissions, cancellation, activity history and execution limits. No folder
+means no folder actions. The app can separately supply other tools.
+
+A template can accept tool definitions without reliably choosing a tool.
+Use **Verified tools** to see models that passed a synthetic read and response
+check. [Capability probes](agents/model-capabilities.md#capability-probes)
+are independent of chat verification.
 
 ## Start a model in chat
 
