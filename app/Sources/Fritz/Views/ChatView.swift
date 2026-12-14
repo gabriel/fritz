@@ -433,68 +433,135 @@ struct ChatContextView: View {
     let chat: ChatStore
     let tabs: BrowserTabs
     @Environment(\.dismiss) private var dismiss
-    @State private var messages: [ContextMessage] = []
-    @State private var memories: [String] = []
+    @State private var memories: [FritzMemorySettingsView.Entry] = []
+    @State private var managingMemories = false
+    @State private var history: [ContextMessage] = []
+    @State private var draft: String?
     @State private var error: String?
     @State private var loading = true
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 16) {
                     if let usage = chat.contextUsage {
-                        LabeledContent("Context usage", value: usage.tokenDescription)
-                            .monospacedDigit()
-                    }
-                    Text("Next message preview · Before provider formatting, tool instructions and any new compaction")
-                        .font(.callout).foregroundStyle(.secondary)
-                    if let error { Text(error).foregroundStyle(.orange) }
-                    if let instructions = chat.chatInstructions, !instructions.isEmpty {
-                        section("Chat instructions", instructions)
-                    }
-                    if let prompt = chat.openUIInstructions, !prompt.isEmpty {
-                        DisclosureGroup("OpenUI prompt") { Text(prompt) }
-                    }
-                    if !memories.isEmpty { section("Saved memories", memories.joined(separator: "\n")) }
-                    if loading {
-                        ProgressView()
-                    } else if chat.selectedModel == nil {
-                        Text("Select a model to preview history.")
-                    }
-                    ForEach(messages.indices, id: \.self) { index in
-                        let message = messages[index]
-                        section(message.contextTitle, message.content)
-                        ForEach(message.tools, id: \.id) { tool in
-                            DisclosureGroup(tool.name) { Text(tool.arguments + "\n" + tool.result) }
+                        VStack(spacing: 6) {
+                            HStack {
+                                Text("Context usage").font(.headline)
+                                Spacer()
+                                Text(usage.tokenDescription).monospacedDigit().foregroundStyle(.secondary)
+                            }
+                            ProgressView(value: min(Double(usage.used) / Double(usage.total), 1))
+                                .accessibilityHidden(true)
                         }
                     }
+                    if loading {
+                        ProgressView().controlSize(.small).accessibilityLabel("Loading context")
+                    } else {
+                        memorySection
+                        Divider()
+                        if let error {
+                            Text(error).foregroundStyle(.orange)
+                        } else if chat.selectedModel == nil {
+                            Text("Select a model to preview history.").foregroundStyle(.secondary)
+                        }
+                        if let draft {
+                            DisclosureGroup("Draft") { detail(draft) }
+                        }
+                        if !history.isEmpty {
+                            DisclosureGroup("Conversation") { conversation }
+                        }
+                    }
+                    if let instructions = chat.chatInstructions, !instructions.isEmpty {
+                        DisclosureGroup("Chat instructions") { detail(instructions) }
+                    }
+                    if let prompt = chat.openUIInstructions, !prompt.isEmpty {
+                        DisclosureGroup("OpenUI prompt") { detail(prompt) }
+                    }
+                    Text("Fritz may summarize the conversation and add tool instructions before sending.")
+                        .font(.footnote).foregroundStyle(.secondary)
                 }
-                .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding()
+                .padding(20)
             }
             .navigationTitle("Chat Context")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
+            .navigationDestination(isPresented: $managingMemories) {
+                FritzMemorySettingsView(agent: chat.agent, request: .list)
+                    .navigationTitle("Memories")
+            }
         }
-        .frame(width: 620, height: 520)
-        .task(id: chat.isResponding) {
-            do {
-                let list: FritzMemorySettingsView.MemoryList = try await chat.agent.request("memory.list")
-                memories = list.entries.map(\.text)
-                let prompt = tabs.chatScope(chat.mentionDraft).prompt.trimmingCharacters(in: .whitespacesAndNewlines)
-                messages = try await chat.previewContext(prompt: prompt)
-                error = nil
-            } catch { self.error = error.localizedDescription }
-            loading = false
+        .frame(width: 560, height: 420)
+        .task(id: managingMemories ? nil : chat.isResponding) {
+            if !managingMemories { await load() }
         }
     }
 
-    private func section(_ title: String, _ content: String) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(title).font(.headline)
-            Text(content)
+    private var memorySection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Memories").font(.headline)
+                Spacer()
+                Button("Manage") { managingMemories = true }
+                    .buttonStyle(.link)
+                    .accessibilityLabel("Manage Memories")
+            }
+            ForEach(memories) { entry in
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("•").foregroundStyle(.secondary).accessibilityHidden(true)
+                    Text(entry.text).textSelection(.enabled)
+                }
+            }
+        }
+    }
+
+    private var conversation: some View {
+        LazyVStack(alignment: .leading, spacing: 16) {
+            ForEach(history.indices, id: \.self) { index in
+                let message = history[index]
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(message.contextTitle).font(.headline)
+                    if !message.content.isEmpty { Text(message.content).textSelection(.enabled) }
+                    ForEach(message.tools, id: \.id) { tool in
+                        DisclosureGroup(tool.name) { detail(tool.arguments + "\n" + tool.result) }
+                    }
+                }
+            }
+        }
+        .padding(.top, 8)
+        .padding(.leading, 12)
+    }
+
+    private func detail(_ content: String) -> some View {
+        Text(content)
+            .textSelection(.enabled)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 6)
+            .padding(.leading, 12)
+    }
+
+    private func load() async {
+        loading = true
+        memories = []
+        defer { if !Task.isCancelled { loading = false } }
+        do {
+            let list: FritzMemorySettingsView.MemoryList = try await chat.agent.request("memory.list")
+            guard !Task.isCancelled else { return }
+            memories = list.entries
+            let prompt = tabs.chatScope(chat.mentionDraft).prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+            let hasDraft = !prompt.isEmpty || !chat.attachments.isEmpty
+            var messages = try await chat.previewContext(prompt: prompt)
+            guard !Task.isCancelled else { return }
+            draft = hasDraft ? messages.popLast()?.content : nil
+            history = messages
+            error = nil
+        } catch {
+            guard !Task.isCancelled else { return }
+            draft = nil
+            history = []
+            self.error = error.localizedDescription
         }
     }
 }
