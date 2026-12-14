@@ -16,7 +16,9 @@ Compare [local models](https://getfritz.app/catalog#local) by download size,
 estimated RAM and context window, or check [remote models](https://getfritz.app/catalog#remote)
 for provider pricing and limits. Filter by capabilities such as reasoning and
 tool use. In the Mac app, choose **Models → Local Models…** and click **Runnable**
-to filter by your Mac’s memory and Metal support.
+to filter by your Mac’s memory and Metal support. With **Context Budget** set to
+**Automatic**, Fritz [fits the chat window](docs/local-models.md#context-and-memory)
+to available memory each time it loads a local model.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/local-models-dark.png">

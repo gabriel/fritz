@@ -324,7 +324,7 @@ def native_pin(listing, artifact, architectures, quantizations):
         "file": f"{model_id}.gguf", "size": size, "sha256": sha256,
         "architecture": architecture, "quantization": quantization, "disable_thinking": False,
         "memory_gb": max(8, (size + gib - 1) // gib + 4), "license_url": source_url,
-        "limit": {"context": context, "automatic_target": min(8192, context), "source_url": source_url},
+        "limit": {"context": context, "source_url": source_url},
         "ollama_tag": tag,
         "capabilities": chat_capabilities(fields, name),
     }
@@ -398,7 +398,7 @@ def hub_pin(repository, requested, architectures, quantizations):
         **({"disk_backed_weight_bytes": disk} if disk else {}),
         "memory_gb": max(8, (size - disk + (1 << 30) - 1) // (1 << 30) + 4),
         "license_url": f"{url}#license", "weights_url": f"{url}/blob/{revision}/{name}",
-        "limit": {"context": context, "automatic_target": min(8192, context), "source_url": url},
+        "limit": {"context": context, "source_url": url},
         "release_date": date.isoformat(), "release_date_source_url": f'{url}/commit/{commit["id"]}',
         "release_date_basis": "weight_publication", "runtime_verified": False,
         "capabilities": chat_capabilities(fields, title),
@@ -471,14 +471,18 @@ def add_native_ollama_pins(catalog, llama_source):
     return len(pins) != before
 
 
-def default_context(model):
+def cache_reference_tokens(model):
     limit = model["limit"]
-    maximum = limit.get("context") or limit["input"]
-    return min(limit.get("automatic_target", maximum), maximum)
+    if model["category"] != "llm":
+        return limit.get("context") or limit["input"]
+    # Preserve measured samples. New pins use a modest reference window for
+    # comparing RAM estimates, independent of the runtime's memory budget.
+    reference = model.get("kv_cache_estimate", {}).get("tokens", 8192)
+    return min(reference, limit["context"])
 
 
 def estimate_cache(model, estimator):
-    tokens = default_context(model)
+    tokens = cache_reference_tokens(model)
     is_chat = model["category"] == "llm"
     if is_chat:
         filename, size = model["file"], model["size"]
@@ -530,7 +534,7 @@ def add_cache_estimates(catalog, estimator):
     pins = catalog["local_chat"]["models"] + [
         model for model in catalog["local_decision"]["models"] if model.get("entry_file", "").endswith(".gguf")
     ]
-    models = [model for model in pins if model.get("kv_cache_estimate", {}).get("tokens") != default_context(model)]
+    models = [model for model in pins if model.get("kv_cache_estimate", {}).get("tokens") != cache_reference_tokens(model)]
     measured = 0
     with ThreadPoolExecutor(max_workers=8) as pool:
         for model, estimate in zip(models, pool.map(measure, models), strict=True):

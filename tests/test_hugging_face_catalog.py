@@ -108,7 +108,8 @@ class HubRefreshTests(unittest.TestCase):
                 catalog = json.loads(path.read_text())
                 (model,) = catalog["local_chat"]["models"]
                 self.assertEqual(model["repository"], "publisher/large")
-                self.assertEqual(model["limit"]["automatic_target"], 8192)
+                self.assertEqual(model["limit"]["context"], 16384)
+                self.assertNotIn("automatic_target", model["limit"])
                 self.assertFalse(model["runtime_verified"])
                 model["runtime_verified"] = True
                 path.write_text(json.dumps(catalog))

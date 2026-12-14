@@ -14,8 +14,6 @@ pub struct ModelContext {
     /// An advertised route or configured runtime limit, where available.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub effective_window_tokens: Option<u32>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub automatic_window_tokens: Option<u32>,
     pub source: ContextSource,
 }
 

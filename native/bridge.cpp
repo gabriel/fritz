@@ -286,6 +286,9 @@ extern "C" Model * fl_model_load(const char * path, int context, int minimum_con
                     return false;
                 }
             };
+            // llama.cpp rounds single-sequence contexts up to 256 tokens.
+            // Probe the exact model limit first, then search whole allocation blocks.
+            constexpr uint32_t step = 256;
             uint32_t fitting = config.n_ctx;
             uint32_t too_large = fitting;
             while (!fits(fitting)) {
@@ -312,10 +315,8 @@ extern "C" Model * fl_model_load(const char * path, int context, int minimum_con
                     return nullptr;
                 }
                 too_large = fitting;
-                fitting = std::max(fitting / 2, minimum);
+                fitting = std::max(fitting / 2 / step * step, minimum);
             }
-            // Refine the bracket in useful increments without probing every token count.
-            constexpr uint32_t step = 4096;
             while (too_large - fitting > step) {
                 const uint32_t mid = fitting + (too_large - fitting) / 2;
                 const uint32_t candidate = std::max(mid / step * step, fitting + step);
