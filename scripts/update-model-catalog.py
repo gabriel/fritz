@@ -290,17 +290,22 @@ def add_native_ollama_pins(catalog, llama_source):
     return len(pins) != before
 
 
+def default_context(model):
+    limit = model["limit"]
+    maximum = limit.get("context") or limit["input"]
+    return min(limit.get("automatic_target", maximum), maximum)
+
+
 def estimate_cache(model, estimator):
+    tokens = default_context(model)
     is_chat = model["category"] == "llm"
     if is_chat:
-        tokens = min(8192, model["limit"]["context"])
         filename, size = model["file"], model["size"]
         if "ollama_tag" in model:
             url = f'{OLLAMA_REGISTRY}/{model["repository"].removeprefix("library/")}/blobs/sha256:{model["sha256"]}'
         else:
             url = f'https://huggingface.co/{model["repository"]}/resolve/{model["revision"]}/{quote(filename)}'
     else:
-        tokens = model["limit"].get("context") or model["limit"]["input"]
         file = next(file for file in model["files"] if file["file"] == model["entry_file"])
         filename, size, url = file["file"], file["size"], file["url"]
 
@@ -344,7 +349,7 @@ def add_cache_estimates(catalog, estimator):
     pins = catalog["local_chat"]["models"] + [
         model for model in catalog["local_decision"]["models"] if model.get("entry_file", "").endswith(".gguf")
     ]
-    models = [model for model in pins if "kv_cache_estimate" not in model]
+    models = [model for model in pins if model.get("kv_cache_estimate", {}).get("tokens") != default_context(model)]
     measured = 0
     with ThreadPoolExecutor(max_workers=8) as pool:
         for model, estimate in zip(models, pool.map(measure, models), strict=True):

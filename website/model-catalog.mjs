@@ -53,6 +53,20 @@ const ollamaListings = new Map(catalog.ollama_local.models.map((model) => [model
 const ollamaURL = (id) => `https://ollama.com/library/${encodeURIComponent(id)}`;
 const ollamaLink = (id) => `<a href="${ollamaURL(id)}">Ollama</a>`;
 
+const icons = {
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
+  moon: '<path d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z"/>',
+  code: '<path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/>',
+  laptop: '<rect x="4" y="4" width="16" height="13" rx="2"/><path d="M2 20h20"/>',
+  cloud: '<path d="M7 19a5 5 0 0 1-1-10 7 7 0 0 1 13 2 4 4 0 0 1-1 8Z"/>',
+  search: '<circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/>',
+  filters: '<path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/>',
+};
+
+function icon(name) {
+  return `<svg class="icon" aria-hidden="true" viewBox="0 0 24 24">${icons[name]}</svg>`;
+}
+
 function modelDetails(id, name, creator, type, metadata, listing = metadata) {
   const sources = metadata.weight_variants ?? listing.weight_variants ?? [{ url: metadata.weights_url ?? listing.weights_url }];
   const weights = sources.filter(({ url }) => url?.startsWith('https://huggingface.co/'))
@@ -60,11 +74,17 @@ function modelDetails(id, name, creator, type, metadata, listing = metadata) {
   const variants = listing.variants?.map(({ tag, download_sizes: sizes }) =>
     `<li><a href="${ollamaURL(`${listing.id ?? id}:${tag}`)}">${escape(tag)}</a> · ${escape(sizes.join('–'))}</li>`).join('');
   const tags = variants ? `<ul aria-label="Ollama tags">${variants}</ul>` : '';
-  return `<details><summary>${escape(name || id)} <span class="model-type">${escape(type)}</span><small>${escape(creator)} · ${escape(id)}</small></summary>${weights}${tags}<pre>${escape(JSON.stringify(metadata, null, 2))}</pre></details>`;
+  return `<details><summary>
+    <span class="identity">${escape(name || id)} <span class="model-type">${escape(type)}</span></span>
+    </summary><div class="metadata"><small>${escape(creator)} · ${escape(id)}</small>${weights}${tags}<pre>${escape(JSON.stringify(metadata, null, 2))}</pre></div></details>`;
 }
 
 function cell(value, format = escape, className = '') {
   return `<td${className ? ` class="${className}"` : ''} data-value="${escape(value)}">${value == null ? '—' : format(value)}</td>`;
+}
+
+function capabilityCell(capabilities) {
+  return cell(capabilities.join(', ') || null, (text) => `<span title="${escape(text)}">${escape(text)}</span>`, 'capabilities');
 }
 
 function releaseCell(model) {
@@ -91,28 +111,44 @@ function modelRow({ id, name, creator, type, metadata, listing, abliterated, met
 function table(title, headings, models) {
   const columns = headings.map(([heading, mode]) =>
     `<th scope="col" data-sort-type="${mode}"><button type="button" disabled>${escape(heading)}</button></th>`).join('');
-  return `<div class="catalog-table" tabindex="0" role="region" aria-label="${escape(title)}">
+  return `<div class="catalog-table" role="region" aria-label="${escape(title)}">
     <table><thead><tr>${columns}</tr></thead><tbody>${models.map(({ html }) => html).join('')}</tbody></table></div>`;
 }
 
 const linkedOllamaID = (model) => model.ollama_library_id
   ?? (model.ollama_tag ? model.repository.split('/').at(-1) : undefined);
 
+function memoryCell(model, tokens) {
+  const cache = model.kv_cache_estimate;
+  if (!cache || cache.tokens !== tokens) return cell(null);
+  const resident = Math.max(0, model.size - (model.disk_backed_weight_bytes ?? 0));
+  const gib = (resident + cache.standard_bytes) / 2 ** 30;
+  return cell(gib, () => `<span title="Resident weights and standard KV cache at ${number(tokens)} tokens">${number(Math.ceil(gib * 10) / 10)} GiB</span>`);
+}
+
+function contextCell(maximum, tokens) {
+  if (tokens === maximum) return cell(maximum, number);
+  const compact = (n) => n % 1048576 === 0 ? `${n / 1048576}M` : n % 1024 === 0 ? `${n / 1024}k` : number(n);
+  const hint = `Default: ${number(tokens)} tokens. Maximum: ${number(maximum)} tokens.`;
+  return cell(maximum, () => `<span title="${hint}">${compact(tokens)}/${compact(maximum)}</span>`);
+}
+
 function localRow(model) {
   const type = model.category === 'decision' ? 'Decision' : 'LLM';
-  const score = model.benchmark_score;
+  const { benchmark_score, ...metadata } = model;
+  const maximum = model.limit.context ?? model.limit.input;
+  const tokens = Math.min(model.limit.automatic_target ?? maximum, maximum);
   const ollamaID = linkedOllamaID(model);
   const listing = ollamaListings.get(ollamaID);
   const capabilities = listing?.capabilities ?? [];
   return modelRow({
-    id: model.id, name: model.name, creator: model.family, type, capabilities, metadata: model, listing,
+    id: model.id, name: model.name, creator: model.family, type, capabilities, metadata, listing,
     abliterated: model.abliterated === true, metal: type === 'LLM' || ['bosun', 'pplx'].includes(model.engine),
     cells: [
       cell(model.size, gigabytes),
-      cell(model.memory_gb, (memory) => `${number(memory)} GB`),
-      cell(score?.points, (points) => `<a href="${escape(score.source_url)}" title="${escape(score.configuration)}">${points}</a>`),
-      cell(model.limit?.context ?? model.limit?.input, number),
-      cell(capabilities.join(', ') || null, escape, 'capabilities'),
+      memoryCell(model, tokens),
+      contextCell(maximum, tokens),
+      capabilityCell(capabilities),
       model.ollama_tag && ollamaID ? cell('Ollama', () => ollamaLink(ollamaID)) : cell('Local'),
     ].join(''),
   });
@@ -138,8 +174,8 @@ function ollamaRow(model) {
     id: `ollama:${id}`, name: model.name, creator: model.family, type: ollamaType(id, capabilities), capabilities, metadata: model,
     cells: [
       cell(bytes, () => escape(sizes.join('–'))),
-      cell(null), cell(null), cell(tokens, number),
-      cell(capabilities.join(', ') || null, escape, 'capabilities'), cell('Ollama', () => ollamaLink(id)),
+      cell(null), cell(tokens, number),
+      capabilityCell(capabilities), cell('Ollama', () => ollamaLink(id)),
     ].join(''),
   });
 }
@@ -165,26 +201,29 @@ function remoteRow(provider, id, model, { creator = model.creator ?? remoteCreat
       cell(providerNames[provider] ?? provider),
       cell((model.cost ?? model.audio_cost)?.input, price), cell((model.cost ?? model.audio_cost)?.output, price),
       cell(model.cost?.cache_read, price),
-      cell((model.limit?.context || model.limit?.input) || null, number), cell(capabilities.join(', ') || null, escape, 'capabilities'),
+      cell((model.limit?.context || model.limit?.input) || null, number), capabilityCell(capabilities),
     ].join(''),
   });
 }
 
 function select(label, name, entries) {
-  return `<label>${escape(label)} <select name="${name}">${entries.map(([value, text]) =>
+  return `<label><span>${escape(label)}</span><select name="${name}">${entries.map(([value, text]) =>
     `<option value="${escape(value)}">${escape(text)}</option>`).join('')}</select></label>`;
+}
+
+function pills(label, name, entries) {
+  return `<div class="pills" role="group" aria-label="${label}">
+    <input type="hidden" name="${name}" value="">
+    ${entries.map(([value, title]) =>
+      `<button type="button" aria-pressed="false" value="${value}">${title}</button>`).join('')}
+  </div>`;
 }
 
 function filters({ local = false, models }) {
   const creators = [...new Set(models.map(({ creator }) => creator))].sort((a, b) => a.localeCompare(b));
   const creatorFilter = select('Creator', 'creator', [['', 'All creators'], ...creators.map((name) => [name, name])]);
-  const scores = [...new Set(catalog.local_chat.models.concat(catalog.local_decision.models)
-    .map((model) => model.benchmark_score?.points).filter(Number.isFinite))].sort((a, b) => a - b);
   const localFilters = [
-    select('Source', 'source', [['', 'All sources'], ['Local', 'Local'], ['Ollama', 'Ollama']]),
-    select('Score', 'score', [['', 'All scores'], ['scored', 'Scored only'], ['unscored', 'Unscored only'],
-      ...scores.slice(1).map((points) => [points, `At least ${points}`])]),
-    '<label>Max RAM (GB) <input name="memory" type="number" min="1" step="1" inputmode="numeric"></label>',
+    '<label>Max RAM (GiB) <input name="memory" type="number" min="0.1" step="0.1" inputmode="decimal"></label>',
     select('Hardware', 'hardware', [['', 'Any hardware'], ['cpu', 'CPU only']]),
     '<label class="check"><input name="abliterated" type="checkbox"> Abliterated</label>',
   ];
@@ -194,16 +233,27 @@ function filters({ local = false, models }) {
   ];
   const capabilities = [...new Set(models.flatMap((model) => model.capabilities))]
     .sort((a, b) => a.localeCompare(b));
+  const types = [['LLM', 'LLMs'], ['Decision', 'Decision Models'], ['Speech', 'Speech']];
+  if (local) {
+    types.splice(2, 0, ['Embedding', 'Embeddings']);
+    types.push(['OCR', 'OCR']);
+  }
+  const id = local ? 'local' : 'remote';
   return `<form class="catalog-filters" hidden>
-    <label class="catalog-search">Search models <input name="query" type="search" placeholder="Name, ID, creator, or capability"></label>
+    <label class="catalog-search">${icon('search')}<input name="query" type="search" aria-label="Search models" placeholder="Search models, creators, capabilities…"></label>
     ${creatorFilter}
-    ${select('Model type', 'type', [['', 'All model types'], ['LLM', 'LLMs'], ['Decision', 'Decision models'], ['Speech', 'Speech models'], ...(local ? [['Embedding', 'Embedding'], ['OCR', 'OCR']] : [])])}
+    <button class="more" type="button" aria-expanded="false" aria-controls="${id}-filters">${icon('filters')} Filters <span hidden></span></button>
+    <div class="extra" id="${id}-filters" hidden>
     ${(local ? localFilters : remoteFilters).join('')}
     ${select('Capability', 'capability', [['', 'All capabilities'],
       ...capabilities.map((value) => [value, value[0].toUpperCase() + value.slice(1)])])}
-    <button type="reset">Clear filters</button>
-  </form>
-  <p class="catalog-status" role="status" hidden></p>`;
+    </div>
+    <div class="results"><p class="catalog-status" role="status"></p><button type="reset" hidden>Clear filters</button></div>
+    <div class="quick">
+      ${local ? pills('Source', 'source', [['Local', 'Local'], ['Ollama', 'Ollama']]) : ''}
+      ${pills('Model type', 'type', types)}
+    </div>
+  </form>`;
 }
 
 function renderPage() {
@@ -223,28 +273,33 @@ function renderPage() {
     remoteRow(model.provider_name, model.id, model, {
       creator: provider === 'openai-decisions' ? 'OpenAI' : model.provider_name, type: 'Decision',
     })));
-  const localColumns = [['Model', 'text'], ['Released', 'text'], ['Download', 'number'], ['RAM (GB)', 'number'],
-    ['Score', 'number'], ['Context', 'number'], ['Capabilities', 'text'], ['Source', 'text']];
+  const localColumns = [['Model', 'text'], ['Released', 'text'], ['Download', 'number'], ['Est. RAM', 'number'],
+    ['Context', 'number'], ['Capabilities', 'text'], ['Source', 'text']];
   const remoteColumns = [['Model', 'text'], ['Released', 'text'], ['Provider', 'text'], ['Input', 'number'],
     ['Output', 'number'], ['Cache read', 'number'], ['Context', 'number'], ['Capabilities', 'text']];
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fritz model catalog</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/styles.css">
-<link rel="stylesheet" href="/catalog.css?v=3"><script src="/catalog.mjs?v=4" type="module"></script></head>
-<body><header class="nav"><div class="nav-inner">
+<link rel="stylesheet" href="/catalog.css?v=6"><script src="/catalog.mjs?v=7" type="module"></script></head>
+<body><header><div class="bar">
   <a class="wordmark" href="/" aria-label="Fritz home"><span class="raven raven--mark" aria-hidden="true"></span><span>fritz</span></a>
-  <a href="/supported-models.json">View JSON</a>
+  <a class="json" href="/supported-models.json">${icon('code')} View JSON</a>
+  <div class="theme" role="group" aria-label="Appearance" hidden>
+    <button type="button" data-theme="light" aria-label="Light mode" title="Light mode">${icon('sun')}</button>
+    <button type="button" data-theme="dark" aria-label="Dark mode" title="Dark mode">${icon('moon')}</button>
+  </div>
 </div></header>
 <main class="catalog">
-  <h1>Model catalog</h1><p class="catalog-version">Version ${escape(catalog.catalog_version)}</p>
+  <div class="title"><h1>Model catalog</h1><span class="catalog-version">Version ${escape(catalog.catalog_version)}</span></div>
   <nav class="catalog-nav" aria-label="Model locations">
-    <a href="#local">Local models</a><a href="#remote">Remote models</a>
+    <a href="#local">${icon('laptop')} Local models <span>${local.length}</span></a>
+    <a href="#remote">${icon('cloud')} Remote models <span>${remote.length}</span></a>
   </nav>
   <section id="local" data-catalog-location>
     <h2>Local models</h2>
     ${filters({ local: true, models: local })}
     ${table('Local models', localColumns, local)}
-    <p class="catalog-note"><a href="https://artificialanalysis.ai/methodology/intelligence-benchmarking">Score methodology</a></p>
+    <p class="catalog-note">Est. RAM includes resident weights and the standard KV cache at the default context. Runtime buffers require additional memory. Context shows default / maximum tokens when they differ. Ollama Library listings show the published maximum.</p>
   </section>
   <section id="remote" data-catalog-location>
     <h2>Remote models</h2>
