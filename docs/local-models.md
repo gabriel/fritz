@@ -187,11 +187,15 @@ asks for confirmation. Cancelling keeps the running model and your draft.
 you stop during startup, your draft stays in the composer. The next load uses
 the current context budget and KV cache settings.
 
-The upper-right toolbar shows free and total memory in GiB. A green dot means
-a local model is loaded or running. An orange clock indicates startup or shutdown
-when no other model is ready. Click the indicator to see each model’s status
-and estimated model weights when available. Hover over **Chat Context** in the
-composer to see token usage when available. An ≈ marks an estimate. Select a model to open **Model Status**. The dialog shows live
+The upper-right toolbar shows the percentage of system memory free. When a
+local model is active, its short name appears first, as in **Inkling 2 · 10% free**.
+A green dot means a local model is loaded or running. An orange clock indicates
+startup or shutdown when no other model is ready. Click the indicator to see
+free and total memory in GiB, each model’s full name and status, and estimated
+model weights when available. Hover over **Chat Context** in the composer to
+see token usage when available. An ≈ marks an estimate.
+
+Select a model in the popover to open **Model Status**. The dialog shows live
 startup progress, KV cache usage, and Local API process details. Use **Stop** to
 cancel startup or stop the model and its active chats. **Open in Finder**
 reveals the installed file.

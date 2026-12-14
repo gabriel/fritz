@@ -25,9 +25,11 @@ the following surfaces, include these behaviors:
   Confirm OpenUI renders by default and that a saved opt-out survives restart.
 - **Local model status:** Check the upper-right toolbar at minimum and normal
   widths. Verify the chat extends to the bottom inset with no status bar or View
-  toggle. Check free and total memory with no model loaded and during remote chat.
-  Load a local model without sending a message. Check the green indicator for a
-  loaded or running model and the orange clock during startup and shutdown.
+  toggle. Check the free memory percentage with no model loaded and during remote chat.
+  Load a local model without sending a message. Check its short name and separator
+  before the percentage, and its full name and free/total GiB in the popover.
+  Check the green indicator for a loaded or running model and the orange clock
+  during startup and shutdown.
   Open the popover and verify live phases and model weight estimates. Check
   the composer’s Chat Context tooltip and sheet for matching token usage. Switch chat models and check that resident models remain listed.
   Click each model's status to open its Model Status sheet. Check live startup
