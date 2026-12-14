@@ -138,6 +138,7 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
     @State private var error: String?
     @State private var discoveryError: String?
     @State private var discoveryFinished = false
+    @State private var formHeight: CGFloat = 240
     @State private var showsAdvanced = false
     @State private var showsModels = false
     @State private var showsDownload = false
@@ -204,7 +205,6 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
             } else {
                 ModelProviderEditor(
                     title: editorTitle, primaryActionTitle: primaryActionTitle, canSave: canSubmit && !store.modelStorage.isBusy, isSaving: isSaving,
-                    height: editorHeight,
                     cancel: { dismiss() }, save: submit,
                     downloadModels: existing == nil && initialModel == nil && !remoteOnly && providerOptions == nil ? { showsDownload = true } : nil,
                     isInstalling: nativeModel.state.isBusy
@@ -342,7 +342,14 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
         }
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
-        .contentMargins(.top, 0, for: .scrollContent)
+        .contentMargins(.vertical, 0, for: .scrollContent)
+        .onScrollGeometryChange(for: CGFloat.self) { geometry in
+            (geometry.contentSize.height + geometry.contentInsets.top + geometry.contentInsets.bottom).rounded(.up)
+        } action: { _, height in
+            if height > 0 { formHeight = height }
+        }
+        // Leave the actions visible and let unusually long feedback scroll within the form.
+        .frame(height: min(formHeight, 480))
         .disabled(isSaving)
     }
 
@@ -538,22 +545,6 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
     private var editorTitle: String {
         initialModel.map { "Set Up \($0.displayName)" }
             ?? (existing == nil ? (remoteOnly ? "New Remote Model" : providerOptions != nil ? "New Local Model" : "New Models") : "Edit Models")
-    }
-    private var editorHeight: CGFloat {
-        let base: CGFloat
-        if managesLocalModels {
-            base = 340
-                + (managesLocalAPI || nativeModel.state == .installed ? 65 : 0)
-                + (nativeModel.installedURL == nil ? 44 : 50)
-        } else if category == .decision {
-            base = 350
-        } else {
-            base = 370 + (requiresEndpoint ? 64 : 0)
-                + (discoveryError == nil ? 0 : 60)
-        }
-        let advancedRows = (requiresEndpoint ? 0 : 1) + (category == .llm ? 1 : 0) + (showsManualModelID ? 1 : 0)
-        let advancedHeight: CGFloat = !managesLocalModels && showsAdvanced ? CGFloat(advancedRows) * 40 : 0
-        return base + advancedHeight - (existing == nil ? 32 : 0) + (duplicateConnection == nil ? 0 : 44)
     }
     private var canSubmit: Bool {
         if showsDecisionControls { return localSession.status != .stopping }

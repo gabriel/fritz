@@ -181,6 +181,10 @@ the following surfaces, include these behaviors:
   Local Models has no Provider column or provider picker in local setup/edit.
   Remote Models shows providers with recent models first in comma-separated,
   tail-truncated summaries; setup/edit/remove acts on the selected provider.
+  In New Remote Model, switch between OpenAI Decisions and Amazon Bedrock.
+  Expand and collapse Advanced. Verify the form fits without scrolling, including
+  the last field, and that the sheet shrinks again. Check that long errors can
+  still scroll while the action buttons remain visible.
   The composer always offers Choose Model; Local and Remote filters precede
   providers and filter without opening setup. In the chat picker,
   verify that Local shows Fritz-managed models and Ollama remains a separate
