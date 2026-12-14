@@ -422,8 +422,6 @@ def main():
         previous = {model["id"]: model for model in catalog.get("ollama_local", {}).get("models", [])}
         for model in listings["models"]:
             reviewed = previous.get(model["id"], {})
-            if "benchmark_score" in reviewed and model.get("reference_variant") == reviewed.get("reference_variant"):
-                model["benchmark_score"] = reviewed["benchmark_score"]
             for field in OLLAMA_REVIEWED_FIELDS:
                 if field in reviewed:
                     model[field] = reviewed[field]

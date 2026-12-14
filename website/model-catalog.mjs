@@ -103,7 +103,7 @@ function modelRow({ id, name, creator, type, metadata, listing, abliterated, met
   const model = `<td data-value="${escape(name || id)}">${modelDetails(id, name, creator, type, metadata, listing)}</td>`;
   const released = releaseCell(metadata.release_date ? metadata : listing ?? metadata);
   return {
-    creator, capabilities, score: metadata.benchmark_score?.points,
+    creator, capabilities,
     html: `<tr data-creator="${escape(creator)}" data-type="${type}" data-model-id="${escape(id)}"${abliterated ? ' data-abliterated' : ''}${metal ? ' data-metal' : ''}${capabilities.length ? ` data-capabilities="${escape(capabilities.join(', '))}"` : ''}>${model}${released}${cells}</tr>`,
   };
 }
@@ -117,11 +117,6 @@ function table(title, headings, models) {
 
 const linkedOllamaID = (model) => model.ollama_library_id
   ?? (model.ollama_tag ? model.repository.split('/').at(-1) : undefined);
-
-function scoreCell(score) {
-  return cell(score?.points, (points) =>
-    `<a href="${escape(score.source_url)}" title="${escape(score.configuration)}">${points}</a>`);
-}
 
 function memoryCell(model, tokens) {
   const cache = model.kv_cache_estimate;
@@ -140,18 +135,18 @@ function contextCell(maximum, tokens) {
 
 function localRow(model) {
   const type = model.category === 'decision' ? 'Decision' : 'LLM';
+  const { benchmark_score, ...metadata } = model;
   const maximum = model.limit.context ?? model.limit.input;
   const tokens = Math.min(model.limit.automatic_target ?? maximum, maximum);
   const ollamaID = linkedOllamaID(model);
   const listing = ollamaListings.get(ollamaID);
   const capabilities = listing?.capabilities ?? [];
   return modelRow({
-    id: model.id, name: model.name, creator: model.family, type, capabilities, metadata: model, listing,
+    id: model.id, name: model.name, creator: model.family, type, capabilities, metadata, listing,
     abliterated: model.abliterated === true, metal: type === 'LLM' || ['bosun', 'pplx'].includes(model.engine),
     cells: [
       cell(model.size, gigabytes),
       memoryCell(model, tokens),
-      scoreCell(model.benchmark_score),
       contextCell(maximum, tokens),
       capabilityCell(capabilities),
       model.ollama_tag && ollamaID ? cell('Ollama', () => ollamaLink(ollamaID)) : cell('Local'),
@@ -179,7 +174,7 @@ function ollamaRow(model) {
     id: `ollama:${id}`, name: model.name, creator: model.family, type: ollamaType(id, capabilities), capabilities, metadata: model,
     cells: [
       cell(bytes, () => escape(sizes.join('–'))),
-      cell(null), scoreCell(model.benchmark_score), cell(tokens, number),
+      cell(null), cell(tokens, number),
       capabilityCell(capabilities), cell('Ollama', () => ollamaLink(id)),
     ].join(''),
   });
@@ -227,10 +222,7 @@ function pills(label, name, entries) {
 function filters({ local = false, models }) {
   const creators = [...new Set(models.map(({ creator }) => creator))].sort((a, b) => a.localeCompare(b));
   const creatorFilter = select('Creator', 'creator', [['', 'All creators'], ...creators.map((name) => [name, name])]);
-  const scores = [...new Set(models.map((model) => model.score).filter(Number.isFinite))].sort((a, b) => a - b);
   const localFilters = [
-    select('Score', 'score', [['', 'All scores'], ['scored', 'Scored only'], ['unscored', 'Unscored only'],
-      ...scores.slice(1).map((points) => [points, `At least ${points}`])]),
     '<label>Max RAM (GiB) <input name="memory" type="number" min="0.1" step="0.1" inputmode="decimal"></label>',
     select('Hardware', 'hardware', [['', 'Any hardware'], ['cpu', 'CPU only']]),
     '<label class="check"><input name="abliterated" type="checkbox"> Abliterated</label>',
@@ -282,13 +274,13 @@ function renderPage() {
       creator: provider === 'openai-decisions' ? 'OpenAI' : model.provider_name, type: 'Decision',
     })));
   const localColumns = [['Model', 'text'], ['Released', 'text'], ['Download', 'number'], ['Est. RAM', 'number'],
-    ['Score', 'number'], ['Context', 'number'], ['Capabilities', 'text'], ['Source', 'text']];
+    ['Context', 'number'], ['Capabilities', 'text'], ['Source', 'text']];
   const remoteColumns = [['Model', 'text'], ['Released', 'text'], ['Provider', 'text'], ['Input', 'number'],
     ['Output', 'number'], ['Cache read', 'number'], ['Context', 'number'], ['Capabilities', 'text']];
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fritz model catalog</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/styles.css">
-<link rel="stylesheet" href="/catalog.css?v=5"><script src="/catalog.mjs?v=6" type="module"></script></head>
+<link rel="stylesheet" href="/catalog.css?v=6"><script src="/catalog.mjs?v=7" type="module"></script></head>
 <body><header><div class="bar">
   <a class="wordmark" href="/" aria-label="Fritz home"><span class="raven raven--mark" aria-hidden="true"></span><span>fritz</span></a>
   <a class="json" href="/supported-models.json">${icon('code')} View JSON</a>
@@ -307,7 +299,6 @@ function renderPage() {
     <h2>Local models</h2>
     ${filters({ local: true, models: local })}
     ${table('Local models', localColumns, local)}
-    <p class="catalog-note"><a href="https://artificialanalysis.ai/methodology/intelligence-benchmarking">Score methodology</a> · Artificial Analysis Intelligence Index v5.0.2. Scores refer to the linked model configuration. A dash means no comparable score or RAM estimate is available.</p>
     <p class="catalog-note">Est. RAM includes resident weights and the standard KV cache at the default context. Runtime buffers require additional memory. Context shows default / maximum tokens when they differ. Ollama Library listings show the published maximum.</p>
   </section>
   <section id="remote" data-catalog-location>

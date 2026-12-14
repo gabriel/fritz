@@ -138,8 +138,7 @@ th {
 }
 th:first-child { width: 30%; }
 th:nth-child(2) { width: 7.25rem; }
-#local th:nth-child(5) { width: 6%; }
-#local th:nth-child(7), #remote th:last-child { width: 16%; }
+#local th:nth-child(6), #remote th:last-child { width: 16%; }
 #remote th:nth-child(3) { width: 13%; }
 th + th::before { content: ""; position: absolute; left: 0; inset-block: 25%; border-left: 1px solid var(--rule); }
 th button { width: 100%; text-align: left; }

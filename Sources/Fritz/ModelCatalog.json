@@ -26869,11 +26869,6 @@
           "tokens": 16384,
           "standard_bytes": 3225059328,
           "quantized_bytes": 1719042048
-        },
-        "benchmark_score": {
-          "points": 20,
-          "configuration": "Inkling 2 Mini",
-          "source_url": "https://artificialanalysis.ai/models/inkling-2-mini"
         }
       },
       {
@@ -27016,11 +27011,6 @@
           "tokens": 131072,
           "standard_bytes": 6979321856,
           "quantized_bytes": 3712024576
-        },
-        "benchmark_score": {
-          "points": 6,
-          "configuration": "Muse Glimmer",
-          "source_url": "https://artificialanalysis.ai/models/muse-glimmer"
         }
       },
       {
@@ -27051,12 +27041,7 @@
           "quantized_bytes": 182976512
         },
         "release_date": "2026-12-04",
-        "release_date_source_url": "https://github.com/QwenLM/Qwen4",
-        "benchmark_score": {
-          "points": 25,
-          "configuration": "Qwen4 35B A3B (xhigh)",
-          "source_url": "https://artificialanalysis.ai/models/qwen4-35b-a3b"
-        }
+        "release_date_source_url": "https://github.com/QwenLM/Qwen4"
       },
       {
         "id": "qwen3.8-27b-ud-q4_k_m",
@@ -27805,12 +27790,7 @@
           "quantized_bytes": 77160448
         },
         "release_date": "2026-08-11",
-        "release_date_source_url": "https://models.dev/?search=nvidia/nemotron-3.5-lightning",
-        "benchmark_score": {
-          "points": 6,
-          "configuration": "Nemotron 3.5 Lightning",
-          "source_url": "https://artificialanalysis.ai/models/nemotron-3-5-lightning"
-        }
+        "release_date_source_url": "https://models.dev/?search=nvidia/nemotron-3.5-lightning"
       },
       {
         "id": "ollama-lfm3-latest-3793e1e6e226",
@@ -27839,12 +27819,7 @@
           "quantized_bytes": 99581952
         },
         "release_date": "2026-10",
-        "release_date_source_url": "https://www.liquid.ai/blog/lfm3",
-        "benchmark_score": {
-          "points": 6,
-          "configuration": "LFM3-1.7B",
-          "source_url": "https://artificialanalysis.ai/models/lfm3-1-7b"
-        }
+        "release_date_source_url": "https://www.liquid.ai/blog/lfm3"
       },
       {
         "id": "ollama-ornith-latest-af63361d2ac3",
@@ -28021,12 +27996,7 @@
         },
         "release_date": "2026-06-05",
         "release_date_source_url": "https://huggingface.co/CohereLabs/North-Mini-Code-1.0/commit/82a8417c95310f0d8504b61df910f48082573001",
-        "release_date_basis": "weight_publication",
-        "benchmark_score": {
-          "points": 3,
-          "configuration": "North Mini Code",
-          "source_url": "https://artificialanalysis.ai/models/north-mini-code"
-        }
+        "release_date_basis": "weight_publication"
       },
       {
         "id": "ollama-granite4.1-3b-662b0626cd58",
@@ -31460,11 +31430,6 @@
           "tokens": 8192,
           "standard_bytes": 275873792,
           "quantized_bytes": 182976512
-        },
-        "benchmark_score": {
-          "points": 25,
-          "configuration": "Qwen4 35B A3B (xhigh)",
-          "source_url": "https://artificialanalysis.ai/models/qwen4-35b-a3b"
         }
       },
       {
@@ -31494,11 +31459,6 @@
           "tokens": 8192,
           "standard_bytes": 275873792,
           "quantized_bytes": 182976512
-        },
-        "benchmark_score": {
-          "points": 14,
-          "configuration": "Qwen4 35B A3B (non-reasoning)",
-          "source_url": "https://artificialanalysis.ai/models/qwen4-35b-a3b"
         }
       }
     ]
@@ -32032,12 +31992,7 @@
           ]
         },
         "release_date": "2026-08-14",
-        "release_date_source_url": "https://github.com/QwenLM/Qwen3.8",
-        "benchmark_score": {
-          "points": 20,
-          "configuration": "Qwen3.8 27B (xhigh)",
-          "source_url": "https://artificialanalysis.ai/models/qwen3-8-27b"
-        }
+        "release_date_source_url": "https://github.com/QwenLM/Qwen3.8"
       },
       {
         "id": "mimo-v2.6",
@@ -32295,12 +32250,7 @@
           ]
         },
         "release_date": "2026-10-19",
-        "release_date_source_url": "https://ai.meta.com/research/publications/muse-glimmer-30b-an-on-device-agentic-model/",
-        "benchmark_score": {
-          "points": 6,
-          "configuration": "Muse Glimmer",
-          "source_url": "https://artificialanalysis.ai/models/muse-glimmer"
-        }
+        "release_date_source_url": "https://ai.meta.com/research/publications/muse-glimmer-30b-an-on-device-agentic-model/"
       },
       {
         "id": "tev1",
@@ -32417,12 +32367,7 @@
         },
         "release_date": "2026-08-26",
         "release_date_source_url": "https://huggingface.co/Qwen/Qwen3.8-Flash-Next/commit/34567a4712bc9766c4449e2e98e4468bfa24d915",
-        "release_date_basis": "weight_publication",
-        "benchmark_score": {
-          "points": 28,
-          "configuration": "Qwen3.8-Flash-Next",
-          "source_url": "https://artificialanalysis.ai/models/qwen3-8-flash-next"
-        }
+        "release_date_basis": "weight_publication"
       },
       {
         "id": "pplx-decider-flash",
@@ -32494,12 +32439,7 @@
           ]
         },
         "release_date": "2026-10",
-        "release_date_source_url": "https://www.liquid.ai/blog/lfm3",
-        "benchmark_score": {
-          "points": 2,
-          "configuration": "LFM3-VL-2B",
-          "source_url": "https://artificialanalysis.ai/models/lfm3-vl-2b"
-        }
+        "release_date_source_url": "https://www.liquid.ai/blog/lfm3"
       },
       {
         "id": "strands-decider",
@@ -32810,12 +32750,7 @@
         },
         "release_date": "2026-10-13",
         "release_date_source_url": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16/commit/29dc69da86089034c9e6e89d547af1be8f69b94a",
-        "release_date_basis": "weight_publication",
-        "benchmark_score": {
-          "points": 14,
-          "configuration": "Nemotron 3.5 Super VL",
-          "source_url": "https://artificialanalysis.ai/models/nemotron-3-5-super-vl"
-        }
+        "release_date_basis": "weight_publication"
       },
       {
         "id": "laya",
@@ -32888,12 +32823,7 @@
           ]
         },
         "release_date": "2026-04-02",
-        "release_date_source_url": "https://models.dev/?search=google/gemma-4-31b-it",
-        "benchmark_score": {
-          "points": 5,
-          "configuration": "Gemma 4 E4B",
-          "source_url": "https://artificialanalysis.ai/models/gemma-4-e4b"
-        }
+        "release_date_source_url": "https://models.dev/?search=google/gemma-4-31b-it"
       },
       {
         "id": "qwen3.5",
@@ -33263,12 +33193,7 @@
           ]
         },
         "release_date": "2026-04-30",
-        "release_date_source_url": "https://models.dev/?search=mistralai/mistral-medium-3-5",
-        "benchmark_score": {
-          "points": 5,
-          "configuration": "Mistral Medium 3.5",
-          "source_url": "https://artificialanalysis.ai/models/mistral-medium-3-5"
-        }
+        "release_date_source_url": "https://models.dev/?search=mistralai/mistral-medium-3-5"
       },
       {
         "id": "rnj-1",

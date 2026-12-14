@@ -118,26 +118,11 @@ The estimator reads bounded GGUF prefixes and uses llama.cpp's no-allocation
 memory measurement. It uses the pinned engine and records an 8-bit endpoint
 when the engine reports a smaller cache with that mode.
 
-Click the **Score** column in Local Models or Download Local Model to sort by the
-[Artificial Analysis Intelligence Index v5.0.2](https://artificialanalysis.ai/methodology/intelligence-benchmarking).
-This independent index combines nine evaluations across knowledge, reasoning,
-coding, and multi-step work. It uses some private test material, which limits
-direct practice on those items. Scores are published results for the evaluated
-model configurations. The downloadable GGUFs can perform differently due to
-quantization, runtime, and context limits.
-
-The website's **Score** column links to the tested configuration. For example,
-[Qwen4 35B A3B](https://artificialanalysis.ai/models/qwen4-35b-a3b) has separate
-xhigh and non-reasoning scores. These are model-level references, not measurements
-of individual quantizations. Keep the index version consistent across scores.
-Check the Ollama reference tag again when updating a listing.
-
 The website uses standard cache precision and shows estimated GiB rounded up
-to a tenth. The RAM filter uses the underlying byte count. Entries lacking a
-matching cache measurement or comparable score show a dash in that column.
-Ollama Library listings have no fixed Fritz runtime context. Their download
-size is shown separately. The website's **Score** filter includes scored and
-unscored models and minimum score thresholds.
+to a tenth. The RAM filter uses the underlying byte count. A dash means no
+cache measurement is available for the default context. Ollama Library
+listings have no fixed Fritz runtime context. Their download size is shown
+separately.
 
 **Runnable on This Mac** checks installed RAM against the catalog's recommendation
 and checks for a Metal device for models that require it. It estimates fit on

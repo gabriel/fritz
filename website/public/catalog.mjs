@@ -100,11 +100,11 @@ function enableCatalog(section) {
       return headings[index].dataset.sortType === 'number' ? Number(cell.dataset.value) : cell.dataset.value;
     });
     const { modelId, creator, type, capabilities = '' } = element.dataset;
-    const [name, , provider, memory, score] = values;
+    const [name, , provider, memory] = values;
     const source = local ? values.at(-1) : provider;
     const searchable = [name, modelId, creator, source, type, capabilities,
       element.hasAttribute('data-abliterated') ? 'abliterated' : ''].join(' ').toLowerCase();
-    return { element, values, creator, type, source, memory, score, searchable, capabilities: capabilities.split(', ') };
+    return { element, values, creator, type, source, memory, searchable, capabilities: capabilities.split(', ') };
   });
 
   // Keep the full data set available for filtering and sorting. Only mount
@@ -159,8 +159,7 @@ function enableCatalog(section) {
       && (!filters.provider || filters.provider === row.source)
       && (!filters.memory || (row.memory !== null && row.memory <= Number(filters.memory)))
       && (!filters.hardware || !row.element.hasAttribute('data-metal'))
-      && (!filters.abliterated || row.element.hasAttribute('data-abliterated'))
-      && (!local || matchesScore(row.score, filters.score)));
+      && (!filters.abliterated || row.element.hasAttribute('data-abliterated')));
     body.replaceChildren();
     appendBatch();
     const matches = results.length;
@@ -186,13 +185,4 @@ function enableCatalog(section) {
     form.elements.query.focus();
   }));
   form.hidden = false;
-}
-
-function matchesScore(score, filter) {
-  switch (filter) {
-    case '': return true;
-    case 'scored': return score !== null;
-    case 'unscored': return score === null;
-    default: return score !== null && score >= Number(filter);
-  }
 }
