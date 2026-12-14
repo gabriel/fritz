@@ -67,19 +67,6 @@ function icon(name) {
   return `<svg class="icon" aria-hidden="true" viewBox="0 0 24 24">${icons[name]}</svg>`;
 }
 
-// A mirrored pixel pattern gives each creator a consistent visual marker.
-function creatorMark(creator) {
-  let hash = 0;
-  for (const character of creator) hash = Math.imul(31, hash) + character.codePointAt(0) | 0;
-  let pixels = '';
-  for (let y = 0; y < 5; y++) {
-    for (let x = 0; x < 5; x++) {
-      if (hash & (1 << (3 * y + Math.min(x, 4 - x)))) pixels += `M${x} ${y}h1v1h-1z`;
-    }
-  }
-  return `<svg class="mark tint-${Math.abs(hash) % 6}" aria-hidden="true" viewBox="0 0 5 5"><path d="${pixels}"/></svg>`;
-}
-
 function modelDetails(id, name, creator, type, metadata, listing = metadata) {
   const sources = metadata.weight_variants ?? listing.weight_variants ?? [{ url: metadata.weights_url ?? listing.weights_url }];
   const weights = sources.filter(({ url }) => url?.startsWith('https://huggingface.co/'))
@@ -87,9 +74,9 @@ function modelDetails(id, name, creator, type, metadata, listing = metadata) {
   const variants = listing.variants?.map(({ tag, download_sizes: sizes }) =>
     `<li><a href="${ollamaURL(`${listing.id ?? id}:${tag}`)}">${escape(tag)}</a> · ${escape(sizes.join('–'))}</li>`).join('');
   const tags = variants ? `<ul aria-label="Ollama tags">${variants}</ul>` : '';
-  return `<details><summary>${creatorMark(creator)}
-    <span class="identity">${escape(name || id)} <span class="model-type">${escape(type)}</span><small>${escape(creator)} · ${escape(id)}</small></span>
-    </summary><div class="metadata">${weights}${tags}<pre>${escape(JSON.stringify(metadata, null, 2))}</pre></div></details>`;
+  return `<details><summary>
+    <span class="identity">${escape(name || id)} <span class="model-type">${escape(type)}</span></span>
+    </summary><div class="metadata"><small>${escape(creator)} · ${escape(id)}</small>${weights}${tags}<pre>${escape(JSON.stringify(metadata, null, 2))}</pre></div></details>`;
 }
 
 function cell(value, format = escape, className = '') {
@@ -97,8 +84,7 @@ function cell(value, format = escape, className = '') {
 }
 
 function capabilityCell(capabilities) {
-  return cell(capabilities.join(', ') || null, () =>
-    capabilities.map((value) => `<span>${escape(value)}</span>`).join(' '), 'capabilities');
+  return cell(capabilities.join(', ') || null, (text) => `<span title="${escape(text)}">${escape(text)}</span>`, 'capabilities');
 }
 
 function releaseCell(model) {
@@ -125,7 +111,7 @@ function modelRow({ id, name, creator, type, metadata, listing, abliterated, met
 function table(title, headings, models) {
   const columns = headings.map(([heading, mode]) =>
     `<th scope="col" data-sort-type="${mode}"><button type="button" disabled>${escape(heading)}</button></th>`).join('');
-  return `<div class="catalog-table" tabindex="0" role="region" aria-label="${escape(title)}">
+  return `<div class="catalog-table" role="region" aria-label="${escape(title)}">
     <table><thead><tr>${columns}</tr></thead><tbody>${models.map(({ html }) => html).join('')}</tbody></table></div>`;
 }
 
@@ -209,13 +195,20 @@ function select(label, name, entries) {
     `<option value="${escape(value)}">${escape(text)}</option>`).join('')}</select></label>`;
 }
 
+function pills(label, name, entries) {
+  return `<div class="pills" role="group" aria-label="${label}">
+    <input type="hidden" name="${name}" value="">
+    ${entries.map(([value, title]) =>
+      `<button type="button" aria-pressed="false" value="${value}">${title}</button>`).join('')}
+  </div>`;
+}
+
 function filters({ local = false, models }) {
   const creators = [...new Set(models.map(({ creator }) => creator))].sort((a, b) => a.localeCompare(b));
   const creatorFilter = select('Creator', 'creator', [['', 'All creators'], ...creators.map((name) => [name, name])]);
   const scores = [...new Set(catalog.local_chat.models.concat(catalog.local_decision.models)
     .map((model) => model.benchmark_score?.points).filter(Number.isFinite))].sort((a, b) => a - b);
   const localFilters = [
-    select('Source', 'source', [['', 'All sources'], ['Local', 'Local'], ['Ollama', 'Ollama']]),
     select('Score', 'score', [['', 'All scores'], ['scored', 'Scored only'], ['unscored', 'Unscored only'],
       ...scores.slice(1).map((points) => [points, `At least ${points}`])]),
     '<label>Max RAM (GB) <input name="memory" type="number" min="1" step="1" inputmode="numeric"></label>',
@@ -228,20 +221,26 @@ function filters({ local = false, models }) {
   ];
   const capabilities = [...new Set(models.flatMap((model) => model.capabilities))]
     .sort((a, b) => a.localeCompare(b));
-  const [origin, ...extra] = local ? localFilters : remoteFilters;
+  const types = [['LLM', 'LLMs'], ['Decision', 'Decision Models'], ['Speech', 'Speech']];
+  if (local) {
+    types.splice(2, 0, ['Embedding', 'Embeddings']);
+    types.push(['OCR', 'OCR']);
+  }
   const id = local ? 'local' : 'remote';
   return `<form class="catalog-filters" hidden>
     <label class="catalog-search">${icon('search')}<input name="query" type="search" aria-label="Search models" placeholder="Search models, creators, capabilities…"></label>
     ${creatorFilter}
-    ${select('Model type', 'type', [['', 'All model types'], ['LLM', 'LLMs'], ['Decision', 'Decision models'], ['Speech', 'Speech models'], ...(local ? [['Embedding', 'Embedding'], ['OCR', 'OCR']] : [])])}
     <button class="more" type="button" aria-expanded="false" aria-controls="${id}-filters">${icon('filters')} Filters <span hidden></span></button>
     <div class="extra" id="${id}-filters" hidden>
-    ${origin}
+    ${(local ? localFilters : remoteFilters).join('')}
     ${select('Capability', 'capability', [['', 'All capabilities'],
       ...capabilities.map((value) => [value, value[0].toUpperCase() + value.slice(1)])])}
-    ${extra.join('')}
     </div>
     <div class="results"><p class="catalog-status" role="status"></p><button type="reset" hidden>Clear filters</button></div>
+    <div class="quick">
+      ${local ? pills('Source', 'source', [['Local', 'Local'], ['Ollama', 'Ollama']]) : ''}
+      ${pills('Model type', 'type', types)}
+    </div>
   </form>`;
 }
 
@@ -269,7 +268,7 @@ function renderPage() {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fritz model catalog</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/styles.css">
-<link rel="stylesheet" href="/catalog.css?v=4"><script src="/catalog.mjs?v=5" type="module"></script></head>
+<link rel="stylesheet" href="/catalog.css?v=5"><script src="/catalog.mjs?v=6" type="module"></script></head>
 <body><header><div class="bar">
   <a class="wordmark" href="/" aria-label="Fritz home"><span class="raven raven--mark" aria-hidden="true"></span><span>fritz</span></a>
   <a class="json" href="/supported-models.json">${icon('code')} View JSON</a>

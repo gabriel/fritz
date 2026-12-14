@@ -65,6 +65,21 @@ function enableCatalog(section) {
     extra.hidden = !extra.hidden;
     more.setAttribute('aria-expanded', String(!extra.hidden));
   });
+  const groups = form.querySelectorAll('.pills');
+  function selectPill(group, value) {
+    group.querySelector('input').value = value;
+    for (const button of group.querySelectorAll('button')) {
+      button.setAttribute('aria-pressed', String(button.value === value));
+    }
+  }
+  for (const group of groups) {
+    group.addEventListener('click', (event) => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      selectPill(group, button.getAttribute('aria-pressed') === 'true' ? '' : button.value);
+      applyFilters();
+    });
+  }
   const table = section.querySelector('table');
   const headings = [...table.tHead.rows[0].cells];
   const mobileSort = document.createElement('select');
@@ -92,6 +107,21 @@ function enableCatalog(section) {
     return { element, values, creator, type, source, memory, score, searchable, capabilities: capabilities.split(', ') };
   });
 
+  // Keep the full data set available for filtering and sorting. Only mount
+  // the next batch when the last rendered row approaches the viewport.
+  const batchSize = 50;
+  let results = [];
+  const observer = new IntersectionObserver((entries) => {
+    if (entries.some((entry) => entry.isIntersecting && entry.target === body.lastElementChild)) appendBatch();
+  }, { rootMargin: '500px 0px' });
+
+  function appendBatch() {
+    observer.disconnect();
+    const start = body.rows.length;
+    body.append(...results.slice(start, start + batchSize).map((row) => row.element));
+    if (body.rows.length < results.length) observer.observe(body.lastElementChild);
+  }
+
   let sortColumn;
   function sort(index, direction) {
     if (sortColumn !== undefined) headings[sortColumn].removeAttribute('aria-sort');
@@ -111,7 +141,7 @@ function enableCatalog(section) {
       }
       return collation.compare(a.values[0], b.values[0]);
     });
-    body.append(...rows.map((row) => row.element));
+    applyFilters();
   }
 
   function applyFilters() {
@@ -121,21 +151,19 @@ function enableCatalog(section) {
     count.hidden = !active.length;
     count.textContent = active.length;
     clear.hidden = !Object.values(filters).some(Boolean);
-    let matches = 0;
-    for (const row of rows) {
-      const visible = row.searchable.includes(query)
-        && (!filters.creator || filters.creator === row.creator)
-        && (!filters.type || filters.type === row.type)
-        && (!filters.capability || row.capabilities.includes(filters.capability))
-        && (!filters.source || filters.source === row.source)
-        && (!filters.provider || filters.provider === row.source)
-        && (!filters.memory || (row.memory !== null && row.memory <= Number(filters.memory)))
-        && (!filters.hardware || !row.element.hasAttribute('data-metal'))
-        && (!filters.abliterated || row.element.hasAttribute('data-abliterated'))
-        && (!local || matchesScore(row.score, filters.score));
-      row.element.hidden = !visible;
-      if (visible) matches++;
-    }
+    results = rows.filter((row) => row.searchable.includes(query)
+      && (!filters.creator || filters.creator === row.creator)
+      && (!filters.type || filters.type === row.type)
+      && (!filters.capability || row.capabilities.includes(filters.capability))
+      && (!filters.source || filters.source === row.source)
+      && (!filters.provider || filters.provider === row.source)
+      && (!filters.memory || (row.memory !== null && row.memory <= Number(filters.memory)))
+      && (!filters.hardware || !row.element.hasAttribute('data-metal'))
+      && (!filters.abliterated || row.element.hasAttribute('data-abliterated'))
+      && (!local || matchesScore(row.score, filters.score)));
+    body.replaceChildren();
+    appendBatch();
+    const matches = results.length;
     status.classList.toggle('empty', !matches);
     status.textContent = matches ? `${matches} ${matches === 1 ? 'model' : 'models'}` : 'No models match your filters.';
     table.parentElement.hidden = matches === 0;
@@ -148,14 +176,16 @@ function enableCatalog(section) {
   }
   sort(1, -1); // Released, newest first.
   form.addEventListener('submit', (event) => event.preventDefault());
-  form.addEventListener('input', applyFilters);
+  form.addEventListener('input', (event) => {
+    if (event.target !== mobileSort) applyFilters();
+  });
   // The reset event fires before the browser restores the controls.
   form.addEventListener('reset', () => requestAnimationFrame(() => {
+    for (const group of groups) selectPill(group, '');
     applyFilters();
     form.elements.query.focus();
   }));
   form.hidden = false;
-  applyFilters();
 }
 
 function matchesScore(score, filter) {
