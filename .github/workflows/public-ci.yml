@@ -190,7 +190,7 @@ jobs:
         # Compile first, then serialize only execution in the login session.
         # Take the session lock before the build-cache lock, matching other jobs.
         # Swift scratch state is checkout-specific and protected by that lock.
-        run: lockf -k "$HOME/Library/Caches/runner-mac-mini-session.lock" python3 scripts/with-test-keychain.py mise test
+        run: lockf -k "$HOME/Library/Caches/runner-mac-mini-session.lock" python3 scripts/with-test-keychain.py mise test-local
       - name: Upload snapshot failures
         if: failure()
         uses: actions/upload-artifact@v4

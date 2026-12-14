@@ -19,15 +19,31 @@ for setup and action behavior.
 
 ## Checks and staged artifact
 
-For runtime changes:
+`mise test`, `make test`, and the Codex Test button run CI on the Mac mini
+under `runner-ci`. They use GitHub CLI
+authenticated for `gabriel/fritz` and require a clean checkout with the current
+branch pushed under the same name. A detached checkout must match remote
+`main`. The command joins active CI for that branch and commit or dispatches
+CI, prints the run URL, and waits for success including the isolated macOS job.
+It never commits, pushes, or runs tests on the local desktop. An automatic PR
+run for the same head already covers these tests and `mise check`. See
+[CI](#ci) for runner requirements and snapshot artifacts.
+
+The macOS suite names `mise test-swift`, `mise test-runtime`, and
+`mise check-ui-snapshots` also run full CI. To run an individual suite
+on this Mac, use `mise test-swift-local`, `mise test-runtime-local`, or
+`mise check-ui-snapshots-local`. Local Swift flags and snapshot settings
+stay on this Mac. Local GUI tests can take focus.
+
+For explicitly requested local runtime verification:
 
 ```sh
-mise test
+mise test-local
 mise check
 CONFIGURATION=release mise build
 ```
 
-`mise test` runs Rust tests, root Swift-library tests, app Swift tests, and the real CLI/agent integration
+`mise test-local` runs Rust tests, root Swift-library tests, app Swift tests, and the real CLI/agent integration
 harness. The harness starts `tests/mock_provider.py` on a free loopback port,
 creates temporary data, and checks discovery, streaming, provider errors,
 cancellation, persistence, and agent shutdown without personal API keys.
@@ -184,11 +200,11 @@ and Clippy checks, and builds both Swift test packages, with Rust and Swift
 preparation concurrent. It uses the normal build-cache locks without touching
 Keychain preferences or running UI tests.
 The job then runs
-`SWIFT_TEST_FLAGS=--skip-build python3 scripts/with-test-keychain.py mise test`
+`SWIFT_TEST_FLAGS=--skip-build python3 scripts/with-test-keychain.py mise test-local`
 with `FRITZ_SNAPSHOT_MODE=compare` and `SNAPSHOT_ARTIFACTS` pointing to
 `dist/snapshot-failures`. Rust/runtime and Swift test groups run concurrently;
 visual comparisons execute in the root Swift suite instead of a separate
-SwiftPM invocation. Ordinary `mise test` still builds as needed and skips
+SwiftPM invocation. Ordinary `mise test-local` still builds as needed and skips
 visual comparisons. Use `--skip-build` only after preparation for that checkout.
 Cargo still checks freshness during execution. The pinned WhatsApp protocol
 crate has a [build-freshness backport](cargo-build-freshness.md) so its generated
@@ -282,7 +298,7 @@ Under `FRITZ_BUILD_ROOT`:
   source paths and are not shared as writable state across worktrees.
 - `.lock`: an advisory output lock held across builds, tests, and staging.
   Commands sharing a build root wait; separate roots proceed independently.
-  `mise test` runs Rust and Swift groups concurrently inside the lock.
+  `mise test-local` runs Rust and Swift groups concurrently inside the lock.
 - `worktrees/<path-hash>/.lock`: a checkout lock taken before the output lock.
   Setup holds only this lock so another checkout can build while it resolves
   dependencies. Setup and builds in the same checkout serialize access to its
@@ -409,8 +425,7 @@ directories or Xcode DerivedData between worktrees.
 ## Shared libraries
 
 The root `Package.swift` publishes `Fritz`, `FritzState` and `FritzUpdates`; the app package
-and Xcode target consume them. Run `mise test-swift` for public-library and application tests using the
-configured build storage. The model catalog lives
+and Xcode target consume them. Use `mise test` for public-library and application tests on the Mac mini. The model catalog lives
 in `Sources/Fritz/ModelCatalog.json` and is consumed by both Swift and Rust.
 The staged Xcode app must include the Fritz resource bundle as well as Sparkle
 and Textual resources. See [the library guide](../libraries.md).

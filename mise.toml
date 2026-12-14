@@ -72,9 +72,15 @@ shell = "{{ vars.locked_shell }}"
 run = "./scripts/build-ios.sh upload"
 
 [tasks.test]
-description = "Run Rust, runtime, and Swift tests"
+alias = ["test-runtime", "test-swift", "check-ui-snapshots"]
+description = "Run CI for the pushed commit on the Mac mini under runner-ci"
+run = "python3 scripts/test-mac-mini.py"
+
+# CI invokes this directly under the runner's session lock.
+[tasks.test-local]
+description = "Run Rust, runtime, and Swift tests on this Mac"
 shell = "{{ vars.locked_shell }}"
-run = "mise run test-runtime ::: test-swift"
+run = "mise run test-runtime-local ::: test-swift-local"
 
 # Compile before CI takes the account-wide Keychain/UI session lock.
 # Cargo rechecks freshness when the tests run inside the session lock.
@@ -109,7 +115,7 @@ export FRITZ_PROBE_MODEL="$usage_model"
 cargo test --locked --lib probe_local_capabilities -- --ignored --nocapture
 '''
 
-[tasks.test-runtime]
+[tasks.test-runtime-local]
 description = "Run Rust and runtime integration tests"
 shell = "{{ vars.locked_shell }}"
 run = '''
@@ -130,7 +136,7 @@ python3 tests/test_bosun_transport.py
 python3 tests/test_milestone_selection_eval.py
 '''
 
-[tasks.test-swift]
+[tasks.test-swift-local]
 description = "Run the Swift library and app tests"
 shell = "{{ vars.locked_shell }}"
 run = '''
@@ -150,7 +156,7 @@ export FRITZ_WEBSITE_EVAL_AGENT="$PWD/dist/$app_name.app/Contents/Resources/frit
 swift test --package-path app --scratch-path "$FRITZ_APP_SWIFT_BUILD" --cache-path "$FRITZ_SWIFT_CACHE" --filter WebsiteInteractionEvals
 '''
 
-[tasks.check-ui-snapshots]
+[tasks.check-ui-snapshots-local]
 description = "Compare Swift UI snapshots"
 shell = "{{ vars.locked_shell }}"
 run = "./scripts/check-ui-snapshots.sh"
