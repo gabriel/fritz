@@ -90,6 +90,10 @@ public struct OllamaModelListing: Decodable, Identifiable, Sendable {
         URL(string: "https://ollama.com/library")!.appending(path: id)
     }
 
+    public var catalogCapabilities: [String] {
+        capabilities.map { $0 == "thinking" ? "Reasoning" : $0.capitalized }
+    }
+
     public var capabilitySummary: String {
         capabilities.map { $0.capitalized }.joined(separator: ", ")
     }
@@ -106,6 +110,24 @@ public struct NativeModelDescriptor: Decodable, Identifiable, Equatable, Sendabl
     public let benchmarkScore: BenchmarkScore?
     public let kvCacheEstimate: KVCacheEstimate?
     public let runtimeVerified: Bool?
+    private let capabilities: [String]?
+    public let capabilityTests: [String: Bool]?
+
+    public var catalogCapabilities: [String] {
+        var tags = capabilities ?? []
+        let tests = capabilityTests ?? [:]
+        if ["tool_selection", "tool_arguments", "tool_result"].allSatisfy({ tests[$0] == true }) {
+            tags.append("Verified tools")
+        }
+        if tests["structured_output"] == true { tags.append("Structured output") }
+        if tests["reasoning_control"] == true { tags.append("Verified reasoning control") }
+        for tag in ollamaListing?.catalogCapabilities ?? [] where tag != "Tools" && !tags.contains(tag) {
+            tags.append(tag)
+        }
+        if tags.contains("Native tools") || tags.contains("Emulated tools") { tags.append("Tools") }
+        if let runtimeVerified { tags.append(runtimeVerified ? "Verified chat" : "Unverified chat") }
+        return tags
+    }
     private let abliterated: Bool?
     private let engine: String?
     private let limit: CatalogLimit?
@@ -192,6 +214,8 @@ public struct NativeModelDescriptor: Decodable, Identifiable, Equatable, Sendabl
         benchmarkScore = nil
         kvCacheEstimate = nil
         runtimeVerified = nil
+        capabilities = nil
+        capabilityTests = nil
         engine = nil
         limit = nil
         quantizedKVCacheRecommendedThroughGB = nil
@@ -211,6 +235,8 @@ public struct NativeModelDescriptor: Decodable, Identifiable, Equatable, Sendabl
         case benchmarkScore = "benchmark_score"
         case kvCacheEstimate = "kv_cache_estimate"
         case runtimeVerified = "runtime_verified"
+        case capabilities
+        case capabilityTests = "capability_tests"
         case quantizedKVCacheRecommendedThroughGB = "quantized_kv_cache_recommended_through_gb"
         case memoryGB = "memory_gb", licenseURL = "license_url"
     }

@@ -86,6 +86,9 @@ function cell(value, format = escape, className = '') {
 }
 
 function capabilityCell(capabilities) {
+  if (capabilities.includes('Native tools') || capabilities.includes('Emulated tools')) {
+    capabilities = capabilities.filter(tag => tag !== 'Tools');
+  }
   return cell(capabilities.join(', ') || null, (text) => `<span title="${escape(text)}">${escape(text)}</span>`, 'capabilities');
 }
 
@@ -135,6 +138,10 @@ function contextCell(maximum, tokens) {
   return cell(maximum, () => `<span title="${hint}">${compact(tokens)}/${compact(maximum)}</span>`);
 }
 
+function libraryTags(listing) {
+  return (listing?.capabilities ?? []).map(tag => tag === 'thinking' ? 'Reasoning' : tag[0].toUpperCase() + tag.slice(1));
+}
+
 function localRow(model) {
   const type = model.category === 'decision' ? 'Decision' : 'LLM';
   const { benchmark_score, ...metadata } = model;
@@ -142,7 +149,16 @@ function localRow(model) {
   const tokens = Math.min(model.limit.automatic_target ?? maximum, maximum);
   const ollamaID = linkedOllamaID(model);
   const listing = ollamaListings.get(ollamaID);
-  const capabilities = listing?.capabilities ?? [];
+  const tests = model.capability_tests ?? {};
+  const verified = tests.tool_selection && tests.tool_arguments && tests.tool_result;
+  const tags = model.capabilities ?? [];
+  const capabilities = [...new Set([
+    ...tags, verified && 'Verified tools', tests.structured_output && 'Structured output',
+    tests.reasoning_control && 'Verified reasoning control',
+    ...libraryTags(listing).filter(tag => tag !== 'Tools'),
+    tags.some(tag => tag.endsWith(' tools')) && 'Tools',
+    model.runtime_verified === true && 'Verified chat', model.runtime_verified === false && 'Unverified chat',
+  ].filter(Boolean))];
   return modelRow({
     id: model.id, name: model.name, creator: model.family, type, capabilities, metadata, listing,
     abliterated: model.abliterated === true, metal: type === 'LLM' || ['bosun', 'pplx'].includes(model.engine),
@@ -150,7 +166,7 @@ function localRow(model) {
       cell(model.size, gigabytes),
       memoryCell(model, tokens),
       contextCell(maximum, tokens),
-      capabilityCell(capabilities),
+      capabilityCell(capabilities.filter(tag => tag !== 'Unverified chat')),
       model.ollama_tag && ollamaID ? cell('Ollama', () => ollamaLink(ollamaID)) : cell('Local'),
     ].join(''),
   });
@@ -166,14 +182,15 @@ function ollamaType(id, capabilities) {
 }
 
 function ollamaRow(model) {
-  const { id, capabilities, reference_variant: variant } = model;
+  const { id, reference_variant: variant } = model;
+  const capabilities = libraryTags(model);
   const sizes = variant?.download_sizes ?? [];
   const size = /^(\d+(?:\.\d+)?) ([KMGT])B$/.exec(sizes[0]);
   const bytes = size ? Number(size[1]) * 1000 ** ('KMGT'.indexOf(size[2]) + 1) : null;
   const context = /^(\d+(?:\.\d+)?)([KM])?$/.exec(variant?.context_window);
   const tokens = context ? Number(context[1]) * ({ K: 1e3, M: 1e6 }[context[2]] ?? 1) : null;
   return modelRow({
-    id: `ollama:${id}`, name: model.name, creator: model.family, type: ollamaType(id, capabilities), capabilities, metadata: model,
+    id: `ollama:${id}`, name: model.name, creator: model.family, type: ollamaType(id, model.capabilities), capabilities, metadata: model,
     cells: [
       cell(bytes, () => escape(sizes.join('–'))),
       cell(null), cell(tokens, number),
@@ -190,8 +207,13 @@ function remoteCreator(provider, id) {
 }
 
 function remoteRow(provider, id, model, { creator = model.creator ?? remoteCreator(provider, id), type = model.api_method === 'BidiGenerateContent' ? 'Speech' : 'LLM' } = {}) {
+  const emulated = provider === 'openrouter' && model.tool_call === false
+    && model.structured_output === true && model.modalities?.output?.includes('text');
   const capabilities = [
-    model.reasoning && 'Reasoning', model.tool_call && 'Tools', model.attachment && 'Attachments',
+    model.reasoning && 'Reasoning', model.tool_call && 'Native tools', emulated && 'Emulated tools',
+    (model.tool_call || emulated) && 'Tools',
+    model.modalities?.input?.includes('image') && 'Vision', model.structured_output && 'Structured output',
+    /code[r]?|coding/i.test(model.name) && 'Coding', model.attachment && 'Attachments',
     ...(model.modalities?.input ?? []).map((value) => `${value} input`),
     ...(model.modalities?.output ?? []).map((value) => `${value} output`),
   ].filter(Boolean);
@@ -253,6 +275,10 @@ function filters({ local = false, models }) {
     <div class="results"><p class="catalog-status" role="status"></p><button type="reset" hidden>Clear filters</button></div>
     <div class="quick">
       ${local ? pills('Source', 'source', [['Local', 'Local'], ['Ollama', 'Ollama']], 'Local') : ''}
+      <div class="pills features" role="group" aria-label="Capabilities">
+        ${['Reasoning', 'Tools', 'Vision', 'Coding', 'Verified tools'].filter(tag => capabilities.includes(tag))
+          .map(tag => `<button type="button" aria-pressed="false" value="${tag}">${tag}</button>`).join('')}
+      </div>
       ${pills('Model type', 'type', types)}
     </div>
   </form>`;
@@ -294,7 +320,7 @@ function renderPage() {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fritz model catalog</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/styles.css">
-<link rel="stylesheet" href="/catalog.css?v=7"><script src="/catalog.mjs?v=7" type="module"></script></head>
+<link rel="stylesheet" href="/catalog.css?v=8"><script src="/catalog.mjs?v=8" type="module"></script></head>
 <body><header><div class="bar">
   <a class="wordmark" href="/" aria-label="Fritz home"><span class="raven raven--mark" aria-hidden="true"></span><span>fritz</span></a>
   <a class="json" href="/supported-models.json">${icon('code')} View JSON</a>
@@ -312,6 +338,8 @@ function renderPage() {
   <section id="local" data-catalog-location>
     <h2>Local models</h2>
     ${filters({ local: true, models: local })}
+    <details class="capability-key"><summary>About capabilities</summary>
+    <p>Native and emulated tools describe how Fritz requests actions. Verified tools passed a call, argument and result check. Reasoning and vision can reflect the publisher’s model. Fritz runs local GGUFs in text mode. Chat verification is separate.</p></details>
     ${table('Local models', localColumns, local)}
     <p class="catalog-note">Est. RAM includes resident weights and the standard KV cache at the default context. Runtime buffers require additional memory. Context shows default / maximum tokens when they differ. Ollama Library listings show the published maximum.</p>
   </section>

@@ -46,6 +46,25 @@ class HubRefreshTests(unittest.TestCase):
         fields = read(header + tensor(b"per_layer_token_embd.weight", 0) + tensor(b"output.weight", 6 << 30))
         self.assertEqual(fields["disk_backed_weight_bytes"], 6 << 30)
 
+    def test_capability_probe_is_bound_to_the_exact_weights_and_tool_mode(self):
+        apply = runpy.run_path(str(SCRIPT))["apply_probe_results"]
+        pin = {"id": "example", "sha256": "a" * 64, "capabilities": ["Emulated tools"]}
+        catalog = {"local_chat": {"models": [pin]}}
+        report = {"id": "example", "sha256": "a" * 64, "tool_mode": "emulated",
+                  "structured_output": True, "tool_selection": False}
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder) / "probe.log"
+            for change in ({"sha256": "b" * 64}, {"tool_mode": "native"}, {"tool_result": "yes"}):
+                log.write_text("FRITZ_CAPABILITIES " + json.dumps(report | change))
+                with self.assertRaises(ValueError):
+                    apply(catalog, log)
+                self.assertNotIn("capability_tests", pin)
+            log.write_text("FRITZ_CAPABILITIES " + json.dumps(report))
+            self.assertTrue(apply(catalog, log))
+            self.assertEqual(pin["capability_tests"], {"structured_output": True, "tool_selection": False})
+            self.assertNotIn("runtime_verified", pin)
+            self.assertFalse(apply(catalog, log))
+
     def test_normal_refresh_keeps_unverified_single_files_and_preserves_verified_pins(self):
         revision = "a" * 40
         today = datetime.date.today().isoformat()

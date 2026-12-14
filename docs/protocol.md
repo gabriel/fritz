@@ -175,8 +175,19 @@ retains its existing 8,192-token ceiling.
 Fritz local models use the shared harness tool loop when a folder is
 attached. The pinned GGUF runs in process through llama.cpp. Catalog models
 marked to disable thinking use reasoning effort off; tool choice is automatic.
-Structured calls and tool results remain
-in model-native history for the next turn. Folderless turns can use tools enabled
+The harness retains canonical calls, IDs and results for history and compaction.
+When a GGUF template has no tools variable, Fritz renders the available tools
+and prior exchanges as text and constrains generation with a JSON schema.
+The standard OpenRouter endpoint uses structured outputs for bundled text models
+with explicit `tool_call: false` and `structured_output: true`. Custom endpoints
+retain their provider protocol. Emulation does not switch models or providers.
+
+With tools available, an emulated response must be one complete JSON object with
+either an `answer` string or a single offered tool name and an arguments object.
+Fritz buffers the response, validates arguments and passes accepted calls through
+the normal dispatcher. Truncated responses, unknown tools and invalid arguments
+fail the turn. Ordinary chat prose never triggers an action. Emulated answers
+arrive as a single delta. Folderless turns can use tools enabled
 by the app, including the decision tool.
 
 `fritz local-models serve` exposes loopback-only Ollama-shaped `/api/tags`,

@@ -179,6 +179,10 @@ static bool fits_context(const char * path, const llama_model_params & model,
 
 extern "C" void fl_string_free(char * value) { delete[] value; }
 extern "C" void fl_model_free(Model * model) { delete model; }
+extern "C" bool fl_has_tool_template(const Model * model) {
+    const char * source = llama_model_chat_template(model->weights.get(), nullptr);
+    return source && std::string_view(source).find("tools") != std::string_view::npos;
+}
 extern "C" int fl_model_context_size(const Model * model) { return model->capacity; }
 
 extern "C" char * fl_gguf_metadata(const char * path) {
@@ -469,6 +473,10 @@ extern "C" char * fl_chat(Model * model, const char * input, Cancel cancel, void
         inputs.parallel_tool_calls = true;
         if (request.contains("tools")) inputs.tools = common_chat_tools_parse_oaicompat(request["tools"]);
         if (request.value("json_format",false)) inputs.json_schema = "{}";
+        if (request.contains("response_schema")) {
+            require(inputs.tools.empty(), "Cannot mix native tools with a structured reply");
+            inputs.json_schema = request.at("response_schema").dump();
+        }
         const auto * vocab = llama_model_get_vocab(model->weights.get());
         common_chat_session session(model->templates.get(),vocab,inputs);
         const auto prompt = session.prompt().str();

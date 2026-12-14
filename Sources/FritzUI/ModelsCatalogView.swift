@@ -31,7 +31,7 @@ public struct ModelsCatalogView: View {
     @AppStorage("localModels.downloadFilter") private var downloadFilter: DownloadFilter = .all
     @AppStorage("localModels.runnableOnly") private var runnableOnly = false
     @AppStorage("localModels.abliteratedOnly") private var abliteratedOnly = false
-    @AppStorage("localModels.ollamaCapability") private var ollamaCapability: String?
+    @State private var requiredCapabilities: Set<String> = []
     private let hardware = LocalModelHardware.current
     @State private var inventoryRevision = 0
     @State private var installedDecisionIDs: Set<String>?
@@ -223,6 +223,7 @@ public struct ModelsCatalogView: View {
                 && matchesDownloadFilter($0) && (query.isEmpty
                     || $0.displayName.localizedStandardContains(query)
                     || $0.modelID.localizedStandardContains(query)
+                    || descriptors[$0.modelID]?.catalogCapabilities.joined(separator: " ").localizedStandardContains(query) == true
                     || descriptors[$0.modelID]?.ollamaListing?.matchesCatalogSearch(query) == true
                     || (descriptors[$0.modelID]?.family ?? $0.displayProvider.displayName)
                         .localizedStandardContains(query))
@@ -230,7 +231,7 @@ public struct ModelsCatalogView: View {
         return models.compactMap { model in
             let descriptor = descriptors[model.modelID]
             guard localSource != .ollama || descriptor?.isFromOllama == true,
-                  matchesOllamaCapability(descriptor?.ollamaListing),
+                  requiredCapabilities.isSubset(of: descriptor?.catalogCapabilities ?? []),
                   !runnableOnly || descriptor.map(hardware.canRun) == true,
                   !abliteratedOnly || descriptor?.isAbliterated == true else { return nil }
             // Read observable status while building the rows, before Table renders its cells.
@@ -249,15 +250,53 @@ public struct ModelsCatalogView: View {
               !runnableOnly, !abliteratedOnly else { return [] }
         return NativeModelDescriptor.standaloneOllamaListings.compactMap { listing in
             guard localKind == nil || listing.kind == localKind,
-                  matchesOllamaCapability(listing),
+                  requiredCapabilities.isSubset(of: listing.catalogCapabilities),
                   query.isEmpty || listing.matchesCatalogSearch(query) else { return nil }
             return .ollama(listing)
         }
     }
 
-    private func matchesOllamaCapability(_ listing: OllamaModelListing?) -> Bool {
-        guard let ollamaCapability else { return true }
-        return listing?.capabilities.contains(ollamaCapability) == true
+    private func remoteTags(_ model: ChatModelOption) -> [String] {
+        let info = store.modelCatalog.metadata(provider: model.provider, modelID: model.modelID) ?? [:]
+        var tags: [String] = []
+        if info["reasoning"] == .bool(true) { tags.append("Reasoning") }
+        if info["tool_call"] == .bool(true) { tags += ["Tools", "Native tools"] }
+        if model.provider == .openRouter, info["tool_call"] == .bool(false),
+           info["structured_output"] == .bool(true),
+           case let .object(modes) = info["modalities"], case let .array(outputs) = modes["output"],
+           outputs.contains(.string("text")) {
+            let url = store.connections.first { $0.id == model.connectionID }?.baseURL ?? ""
+            if url.isEmpty || url == "https://openrouter.ai/api/v1" { tags += ["Tools", "Emulated tools"] }
+        }
+        if info["structured_output"] == .bool(true) { tags.append("Structured output") }
+        if case let .object(modes) = info["modalities"], case let .array(inputs) = modes["input"] {
+            if inputs.contains(.string("image")) { tags.append("Vision") }
+            if inputs.contains(.string("audio")) { tags.append("Audio") }
+        }
+        if model.displayName.localizedCaseInsensitiveContains("code")
+            || model.displayName.localizedCaseInsensitiveContains("coding") { tags.append("Coding") }
+        return tags
+    }
+
+    private var capabilityOptions: some View {
+        let options = location == .local
+            ? Set(store.nativeModelCatalog.flatMap(\.catalogCapabilities)
+                  + NativeModelDescriptor.standaloneOllamaListings.flatMap(\.catalogCapabilities))
+            : Set(store.availableModels.filter { ModelsLocation.remote.contains($0) }.flatMap { remoteTags($0) })
+        return Group {
+            if !requiredCapabilities.isEmpty {
+                Button("Clear Capabilities") { requiredCapabilities.removeAll() }
+                Divider()
+            }
+            ForEach(options.union(requiredCapabilities).sorted(), id: \.self) { tag in
+                Toggle(tag, isOn: Binding(
+                    get: { requiredCapabilities.contains(tag) },
+                    set: { selected in
+                        if selected { requiredCapabilities.insert(tag) }
+                        else { requiredCapabilities.remove(tag) }
+                    }))
+            }
+        }
     }
 
     private var selected: ChatModelOption? {
@@ -288,7 +327,7 @@ public struct ModelsCatalogView: View {
         let recents = store.recentIDs
         func row(_ preset: AIProviderPreset, connection: ProviderConnection?) -> RemoteProviderRow {
             let candidates = available.filter {
-                $0.displayProvider == preset && ($0.connectionID == nil || $0.connectionID == connection?.id)
+                $0.displayProvider == preset && (requiredCapabilities.isEmpty || requiredCapabilities.isSubset(of: remoteTags($0))) && ($0.connectionID == nil || $0.connectionID == connection?.id)
             }
             let ordered = candidates.enumerated().sorted { lhs, rhs in
                 let left = recents.firstIndex(of: lhs.element.id) ?? Int.max
@@ -308,7 +347,7 @@ public struct ModelsCatalogView: View {
             if !rows.contains(where: { $0.preset == preset }) { rows.append(row(preset, connection: nil)) }
         }
         let matching = rows.filter { row in
-            (showsOllamaProvider || row.preset.provider != .ollama)
+            (requiredCapabilities.isEmpty || !row.models.isEmpty) && (showsOllamaProvider || row.preset.provider != .ollama)
                 && (category == nil || row.preset.category == category) && (query.isEmpty
                 || row.name.localizedStandardContains(query)
                 || row.preset.displayName.localizedStandardContains(query)
@@ -333,7 +372,8 @@ public struct ModelsCatalogView: View {
                     .help(row.models.map { model in
                         let context = model.context?.summary ?? "Context limit unknown"
                         let date = store.modelCatalog.releaseDate(provider: row.preset, modelID: model.modelID)
-                        return "\(model.displayName) · \(context)" + (date.map { " · Released \($0)" } ?? "")
+                        let tags = remoteTags(model).filter { $0 != "Tools" }.map { " · " + $0 }.joined()
+                        return "\(model.displayName) · \(context)" + tags + (date.map { " · Released \($0)" } ?? "")
                     }.joined(separator: "\n"))
             }.width(min: 240, max: .infinity)
             TableColumn("Status") { row in
@@ -381,11 +421,15 @@ public struct ModelsCatalogView: View {
                         .help(listing.id)
                 }
             }.width(min: 180, max: .infinity)
+            TableColumn("Capabilities") { row in
+                let tags = row.modelRow?.descriptor?.catalogCapabilities ?? row.ollamaListing?.catalogCapabilities ?? []
+                capabilityCell(tags)
+            }.width(114)
             TableColumn("Released", sortUsing: LocalModelSort(column: .released)) { row in
                 Text(row.releaseDate ?? "—")
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
-            }.width(94)
+            }.width(82)
             TableColumn("Status", sortUsing: LocalModelSort(column: .status)) { row in
                 if let model = row.modelRow {
                     Text(model.status)
@@ -395,7 +439,7 @@ public struct ModelsCatalogView: View {
                 } else {
                     Text(row.status).foregroundStyle(.secondary)
                 }
-            }.width(132)
+            }.width(106)
             TableColumn("Download", sortUsing: LocalModelSort(column: .download)) { row in
                 if let descriptor = row.modelRow?.descriptor {
                     Text(compactSize(descriptor.size))
@@ -406,7 +450,7 @@ public struct ModelsCatalogView: View {
                         .help(listing.libraryDownloadDetails)
                         .monospacedDigit()
                 }
-            }.width(76)
+            }.width(66)
             TableColumn("Est. RAM", sortUsing: LocalModelSort(column: .memory)) { row in
                 if let model = row.modelRow, let descriptor = model.descriptor {
                     let estimate = localMemory(for: descriptor, quantized: model.quantizedKVCache)
@@ -424,7 +468,7 @@ public struct ModelsCatalogView: View {
                 } else if row.modelRow != nil {
                     Text("—").help("RAM estimate unavailable.")
                 }
-            }.width(122)
+            }.width(71)
             TableColumn("Context", sortUsing: LocalModelSort(column: .context)) { row in
                 if let model = row.modelRow {
                     let context = localContext(for: model)
@@ -448,7 +492,8 @@ public struct ModelsCatalogView: View {
                     Text(listing.libraryContextWindow).lineLimit(1)
                         .help(listing.libraryContextDetails)
                 }
-            }.width(168)
+            }.width(131)
+
         }
         .scrollIndicators(.never, axes: .horizontal)
         .accessibilityLabel("Local Models")
@@ -477,6 +522,25 @@ public struct ModelsCatalogView: View {
                 ollamaDetails = listing
             }
         }
+    }
+
+    private func capabilityCell(_ tags: [String]) -> some View {
+        let summary = tags.joined(separator: ", ")
+        return HStack(spacing: 4) {
+            if tags.contains("Emulated tools") { Text("Emulated") }
+            else if tags.contains("Native tools") { Text("Native") }
+            else if tags.contains("Tools") { Text("Tools") }
+            if tags.contains("Verified tools") { Image(systemName: "checkmark.seal.fill").foregroundStyle(.green) }
+            if tags.contains("Reasoning") { Image(systemName: "brain") }
+            if tags.contains("Vision") { Image(systemName: "eye") }
+            if tags.contains("Coding") { Image(systemName: "chevron.left.forwardslash.chevron.right") }
+            if tags.contains("Audio") { Image(systemName: "waveform") }
+            if tags.isEmpty { Text("—") }
+        }
+        .font(.caption).lineLimit(1).foregroundStyle(.secondary)
+        .help(summary)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(summary)
     }
 
     private func modelName(_ name: String, type: String, unverified: Bool = false) -> some View {
@@ -589,7 +653,14 @@ public struct ModelsCatalogView: View {
             .help("Runnable on this Mac")
             .padding(.leading, 12)
 
-            Spacer(minLength: 16)
+            Menu(requiredCapabilities.isEmpty ? "Capabilities" : "Capabilities (\(requiredCapabilities.count))") {
+                capabilityOptions
+            }
+            .fixedSize()
+            .padding(.leading, 8)
+            .help("Filter by all selected capabilities. Local GGUFs use text only. Verified tools passed a call and result check.")
+
+            Spacer(minLength: 8)
 
             HStack(spacing: 6) {
                 ForEach(OllamaModelListing.Kind.allCases, id: \.self) { kind in
@@ -626,6 +697,7 @@ public struct ModelsCatalogView: View {
         }
         .onChange(of: decisionFilterRequest, initial: true) {
             if decisionFilterRequest != nil {
+                requiredCapabilities.removeAll()
                 if location == .local { localKind = .decision }
                 else { category = .decision }
                 selection = nil
@@ -702,7 +774,8 @@ public struct ModelsCatalogView: View {
             ProviderModelsSheet(
                 models: row.models.map { DiscoveredAIModel(id: $0.modelID, displayName: $0.displayName, context: $0.context) },
                 recentModelIDs: store.recentIDs, connectionID: row.connection?.id, title: row.name,
-                releaseDate: { store.modelCatalog.releaseDate(provider: row.preset, modelID: $0) }
+                releaseDate: { store.modelCatalog.releaseDate(provider: row.preset, modelID: $0) },
+                capabilities: { id in row.models.first { $0.modelID == id }.map { remoteTags($0).filter { $0 != "Tools" } } ?? [] }
             )
         }
         .sheet(item: $providerSetup) { row in
@@ -740,10 +813,8 @@ public struct ModelsCatalogView: View {
 
     private func setLocalSource(_ source: LocalSource) {
         switch source {
-        case .all:
+        case .all, .fritz:
             break
-        case .fritz:
-            ollamaCapability = nil
         case .ollama:
             downloadFilter = .all
             runnableOnly = false
@@ -755,25 +826,18 @@ public struct ModelsCatalogView: View {
     @ViewBuilder
     private var localFilterOptions: some View {
         if localKind != nil || localSource != .all || downloadFilter != .all
-            || runnableOnly || abliteratedOnly || ollamaCapability != nil {
+            || runnableOnly || abliteratedOnly || !requiredCapabilities.isEmpty {
             Button("Clear") {
                 localKind = nil
                 localSource = .all
                 downloadFilter = .all
                 runnableOnly = false
                 abliteratedOnly = false
-                ollamaCapability = nil
+                requiredCapabilities.removeAll()
             }
             Divider()
         }
-        if localSource != .fritz {
-            Picker("Ollama Capability", selection: $ollamaCapability) {
-                Text("All Capabilities").tag(nil as String?)
-                ForEach(NativeModelDescriptor.ollamaCapabilities, id: \.self) { capability in
-                    Text(capability.capitalized).tag(capability as String?)
-                }
-            }
-        }
+        Menu("Capabilities") { capabilityOptions }
         Picker("Download Status", selection: $downloadFilter) {
             ForEach(DownloadFilter.allCases, id: \.self) { filter in
                 Text(filter.rawValue).tag(filter)
@@ -788,12 +852,13 @@ public struct ModelsCatalogView: View {
     }
 
     private var remoteFilterMenu: some View {
-        let isActive = category != nil || !showsOllamaProvider
+        let isActive = category != nil || !showsOllamaProvider || !requiredCapabilities.isEmpty
         return Menu {
             if isActive {
                 Button("Clear") {
                     category = nil
                     showsOllamaProvider = true
+                    requiredCapabilities.removeAll()
                 }
                 Divider()
             }
@@ -803,6 +868,7 @@ public struct ModelsCatalogView: View {
                     Text(category.title).tag(category as AIModelCategory?)
                 }
             }
+            Menu("Capabilities") { capabilityOptions }
             Toggle("Show Ollama", isOn: $showsOllamaProvider)
         } label: {
             Label("Filter Models", systemImage: isActive

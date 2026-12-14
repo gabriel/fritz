@@ -123,3 +123,22 @@ test('Hugging Face pins remain visible with verification status and weight links
     assert.ok(row.includes(`href="${model.weights_url}"`), model.name);
   }
 });
+
+test('catalog distinguishes tool mode, verified tool use and chat verification', async () => {
+  const html = await (await request('/catalog')).text();
+  const catalog = await (await request('/supported-models.json')).json();
+  const rows = new Map([...html.matchAll(/<tr [^>]*data-model-id="([^"]+)"[^>]*data-capabilities="([^"]*)"/g)]
+    .map(([, id, tags]) => [id, tags.split(', ')]));
+  for (const model of catalog.local_chat.models) {
+    const tags = rows.get(model.id);
+    if (!tags && ['unlisted', 'deprecated', 'retired', 'unavailable', 'discontinued'].includes(model.status)) continue;
+    assert.ok(tags?.includes('Tools'), model.id);
+    assert.notEqual(tags.includes('Native tools'), tags.includes('Emulated tools'), model.id);
+    const evidence = model.capability_tests ?? {};
+    assert.equal(tags.includes('Verified tools'),
+      ['tool_selection', 'tool_arguments', 'tool_result'].every(key => evidence[key] === true), model.id);
+    assert.equal(tags.includes('Verified chat'), model.runtime_verified === true, model.id);
+  }
+  assert.ok(rows.get('dolphin3.0-llama3.2-3b-q4_k_m').includes('Emulated tools'));
+  assert.ok(rows.get('qwen3-0.6b-q4_k_m').includes('Native tools'));
+});

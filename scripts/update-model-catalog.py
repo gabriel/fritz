@@ -264,6 +264,43 @@ def chat_format(fields, architectures, quantizations):
     return architecture, context
 
 
+def chat_capabilities(fields, name):
+    """Template features are hints. Only a matching inference probe verifies behavior."""
+    template = fields["tokenizer.chat_template"]
+    tags = ["Native tools" if "tools" in template else "Emulated tools"]
+    if "enable_thinking" in template or "reasoning_effort" in template or "<think>" in template:
+        tags.append("Reasoning")
+    if re.search(r"code[r]?|coding", name, re.I):
+        tags.append("Coding")
+    return tags
+
+
+def apply_probe_results(catalog, path):
+    models = {model["id"]: model for model in catalog["local_chat"]["models"]}
+    changed = False
+    reports = 0
+    for line in path.read_text().splitlines():
+        if not line.startswith("FRITZ_CAPABILITIES "):
+            continue
+        report = json.loads(line.split(" ", 1)[1])
+        model = models[report.pop("id")]
+        if model["sha256"] != report.pop("sha256"):
+            raise ValueError("Probe checksum does not match this catalog revision")
+        mode = report.pop("tool_mode")
+        if mode not in ("native", "emulated") or f"{mode.capitalize()} tools" not in model["capabilities"]:
+            raise ValueError("Probe tool mode differs from the catalog")
+        allowed = {"reasoning_control", "structured_output", "tool_selection", "tool_arguments", "tool_result"}
+        if not report or not report.keys() <= allowed or not all(isinstance(v, bool) for v in report.values()):
+            raise ValueError("Invalid capability probe result")
+        reports += 1
+        if model.get("capability_tests") != report:
+            model["capability_tests"] = report
+            changed = True
+    if not reports:
+        raise ValueError("No Fritz capability reports found")
+    return changed
+
+
 def native_pin(listing, artifact, architectures, quantizations):
     if artifact is None:
         return None
@@ -289,6 +326,7 @@ def native_pin(listing, artifact, architectures, quantizations):
         "memory_gb": max(8, (size + gib - 1) // gib + 4), "license_url": source_url,
         "limit": {"context": context, "automatic_target": min(8192, context), "source_url": source_url},
         "ollama_tag": tag,
+        "capabilities": chat_capabilities(fields, name),
     }
 
 
@@ -363,6 +401,7 @@ def hub_pin(repository, requested, architectures, quantizations):
         "limit": {"context": context, "automatic_target": min(8192, context), "source_url": url},
         "release_date": date.isoformat(), "release_date_source_url": f'{url}/commit/{commit["id"]}',
         "release_date_basis": "weight_publication", "runtime_verified": False,
+        "capabilities": chat_capabilities(fields, title),
     }
 
 
@@ -548,6 +587,7 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check-version", metavar="BASE", help="Check that changes since a Git revision increase catalog_version")
     mode.add_argument("--input", type=Path, help="Import an already downloaded models.dev API response")
+    mode.add_argument("--capability-results", type=Path, metavar="LOG", help="Import checksum-matched Fritz probe results")
     mode.add_argument("--hugging-face", nargs="*", metavar="OWNER/REPO[:FILE]",
                       help="Refresh trending public GGUFs or pin selected Hugging Face files")
     mode.add_argument("--ollama", action="store_true", help="Refresh Ollama's local library listings")
@@ -563,6 +603,9 @@ def main():
     catalog = json.loads(catalog_path.read_text())
     if args.estimate_kv_cache:
         if not add_cache_estimates(catalog, args.estimate_kv_cache.resolve(strict=True)):
+            return
+    elif args.capability_results:
+        if not apply_probe_results(catalog, args.capability_results):
             return
     elif args.hugging_face is not None:
         if not add_hub_pins(catalog, args.hugging_face):

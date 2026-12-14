@@ -1,6 +1,7 @@
 //! Fritz's built-in provider. Pinned weights are installed explicitly and used offline.
 const LEGACY_CHAT_CONTEXT_TOKENS: u32 = 8192;
 
+use crate::harness::emulation;
 pub mod inference;
 pub mod models;
 pub(crate) mod native;
@@ -350,15 +351,24 @@ impl Session {
         let output_limit = self
             .output_limit
             .unwrap_or_else(|| (model.context_size / 2).clamp(1, 2048));
-        let result = model
-            .chat(
-                json!({
-                    "messages":self.messages,"tools":tools,"limit":output_limit,
-                    "reuse_prompt":self.reuse_prompt,
-                    "disable_thinking":models::manifest(self.engine.model_id())?.disable_thinking
-                }),
-                emit,
-            )
+        let mut request = json!({
+            "messages":self.messages,"tools":tools,"limit":output_limit,
+            "reuse_prompt":self.reuse_prompt,
+            "disable_thinking":models::manifest(self.engine.model_id())?.disable_thinking
+        });
+        let emulate = !model.has_tool_template && !definitions.is_empty();
+        if !model.has_tool_template {
+            emulation::prepare(&mut request, emulate)?;
+            if emulate {
+                request["disable_thinking"] = json!(true);
+            }
+        }
+        let mut result = model
+            .chat(request, &|event| {
+                if !emulate {
+                    emit(event);
+                }
+            })
             .await
             .map_err(|error| {
                 if error.to_string().contains(
@@ -378,6 +388,12 @@ impl Session {
             bail!(
                 "The local model stopped before completing the turn (length). No tools were executed."
             );
+        }
+        if emulate {
+            result = emulation::decode(&result, definitions)?;
+            if let Some(answer) = result["content"].as_str() {
+                emit(json!({"type":"delta","text":answer}));
+            }
         }
         let text = result["content"].as_str().unwrap_or("").to_owned();
         let mut calls = Vec::new();

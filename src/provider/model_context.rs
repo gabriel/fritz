@@ -18,6 +18,20 @@ fn catalog() -> &'static Value {
     })
 }
 
+pub(crate) fn emulates_tools(connection: &Connection, model: &str) -> bool {
+    if connection.provider != ProviderKind::Openrouter
+        || connection.base_url() != connection.provider.default_url()
+    {
+        return false;
+    }
+    let entry = &catalog()["model_info"]["providers"]["openrouter"]["models"][model];
+    entry["tool_call"] == false
+        && entry["structured_output"] == true
+        && entry["modalities"]["output"]
+            .as_array()
+            .is_some_and(|values| values.iter().any(|v| v == "text"))
+}
+
 pub(super) fn bedrock_runtime_model(model: &str) -> &'static Value {
     &catalog()["model_info"]["providers"]["amazon-bedrock-runtime"]["models"][model]
 }

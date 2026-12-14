@@ -96,6 +96,15 @@ swift build --build-tests --scratch-path "$FRITZ_SWIFT_BUILD" --cache-path "$FRI
 swift build --build-tests --package-path app --scratch-path "$FRITZ_APP_SWIFT_BUILD" --cache-path "$FRITZ_SWIFT_CACHE"
 '''
 
+[tasks.probe-capabilities]
+usage = 'arg "<model>"'
+description = "Probe one installed local GGUF using synthetic tool results"
+shell = "{{ vars.locked_shell }}"
+run = '''
+export FRITZ_PROBE_MODEL="$usage_model"
+cargo test --locked --lib probe_local_capabilities -- --ignored --nocapture
+'''
+
 [tasks.test-runtime]
 description = "Run Rust and runtime integration tests"
 shell = "{{ vars.locked_shell }}"
