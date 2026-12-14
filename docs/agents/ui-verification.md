@@ -173,9 +173,11 @@ the following surfaces, include these behaviors:
   Remote Models, check that the toolbar indicator resets.
   Check compact Context values, exact token counts in help, and the selected
   cache mode or 8-bit recommendation alongside the count.
-  Check the Context column uses the latest measured Automatic fit for the
-  selected KV cache setting. It shows one count when Automatic equals the model
-  maximum and Automatic/maximum when the counts differ.
+  Before the first Automatic load, check that Context shows the model maximum
+  and help explains startup fitting. Afterward, check that Context uses the
+  latest measured Automatic fit for the selected KV cache setting. It shows
+  one count when Automatic equals the model maximum and Automatic/maximum
+  when the counts differ.
   Start a model download, close the sheet, and check progress in Local Models.
   Reopen the sheet during the transfer and use Stop Download. Verify that
   downloading again resumes the saved bytes and closing the sheet leaves the

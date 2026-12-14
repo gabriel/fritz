@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "catalog_version": 29,
+  "catalog_version": 30,
   "generated_at": "2026-12-06T02:18:03+00:00",
   "minimum_rel_version": "0.1.11",
   "verification_contract": "A verified model completed REL's bounded text generation and synthetic tool-call round trip through the named provider adapter.",
@@ -27948,8 +27948,7 @@
         "repository_created": "2026-11-20",
         "limit": {
           "context": 1048576,
-          "source_url": "https://ollama.com/library/inkling-2-mini:26b-a5b-iq4_NL",
-          "automatic_target": 16384
+          "source_url": "https://ollama.com/library/inkling-2-mini:26b-a5b-iq4_NL"
         },
         "ollama_tag": "26b-a5b-iq4_NL",
         "kv_cache_estimate": {
@@ -27982,8 +27981,7 @@
         "repository_created": "2026-11-20",
         "limit": {
           "context": 1048576,
-          "source_url": "https://huggingface.co/api/models/unsloth/Inkling-2-Mini-GGUF/revision/8078d149286eec7193795413b9e0643da6d11fa1",
-          "automatic_target": 16384
+          "source_url": "https://huggingface.co/api/models/unsloth/Inkling-2-Mini-GGUF/revision/8078d149286eec7193795413b9e0643da6d11fa1"
         },
         "release_date": "2026-11-20",
         "release_date_source_url": "https://thinkingmachines.ai/news/inkling-2-mini/",
@@ -28177,7 +28175,6 @@
         "repository_created": "2026-12-04",
         "limit": {
           "context": 1048576,
-          "automatic_target": 8192,
           "source_url": "https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/e45bb9529f2e6c3f4c2c91984926a3e1619f296d/config.json"
         },
         "kv_cache_estimate": {
@@ -29002,7 +28999,6 @@
         "license_url": "https://ollama.com/library/ripple-preview:latest",
         "limit": {
           "context": 2097152,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/ripple-preview:latest"
         },
         "ollama_tag": "latest",
@@ -29035,7 +29031,6 @@
         "license_url": "https://ollama.com/library/nemotron-3.5-lightning:latest",
         "limit": {
           "context": 1048576,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/nemotron-3.5-lightning:latest"
         },
         "ollama_tag": "latest",
@@ -29068,7 +29063,6 @@
         "license_url": "https://ollama.com/library/lfm3:latest",
         "limit": {
           "context": 262144,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/lfm3:latest"
         },
         "ollama_tag": "latest",
@@ -29101,7 +29095,6 @@
         "license_url": "https://ollama.com/library/ornith:latest",
         "limit": {
           "context": 262144,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/ornith:latest"
         },
         "ollama_tag": "latest",
@@ -29134,7 +29127,6 @@
         "license_url": "https://ollama.com/library/flint:latest",
         "limit": {
           "context": 262144,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/flint:latest"
         },
         "ollama_tag": "latest",
@@ -29168,7 +29160,6 @@
         "license_url": "https://ollama.com/library/granite4.2:latest",
         "limit": {
           "context": 131072,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/granite4.2:latest"
         },
         "ollama_tag": "latest",
@@ -29201,7 +29192,6 @@
         "license_url": "https://ollama.com/library/laguna-s-2.1:latest",
         "limit": {
           "context": 262144,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/laguna-s-2.1:latest"
         },
         "ollama_tag": "latest",
@@ -29234,7 +29224,6 @@
         "license_url": "https://ollama.com/library/laguna-xs-2.1:latest",
         "limit": {
           "context": 262144,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/laguna-xs-2.1:latest"
         },
         "ollama_tag": "latest",
@@ -29268,7 +29257,6 @@
         "license_url": "https://ollama.com/library/north-mini-code-1.0:latest",
         "limit": {
           "context": 500000,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/north-mini-code-1.0:latest"
         },
         "ollama_tag": "latest",
@@ -29303,7 +29291,6 @@
         "license_url": "https://ollama.com/library/granite4.1:3b",
         "limit": {
           "context": 131072,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/granite4.1:3b"
         },
         "ollama_tag": "3b",
@@ -29336,7 +29323,6 @@
         "license_url": "https://ollama.com/library/nemotron-3-nano:latest",
         "limit": {
           "context": 1048576,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/nemotron-3-nano:latest"
         },
         "ollama_tag": "latest",
@@ -29369,7 +29355,6 @@
         "license_url": "https://ollama.com/library/medgemma:latest",
         "limit": {
           "context": 131072,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/medgemma:latest"
         },
         "ollama_tag": "latest",
@@ -29396,7 +29381,6 @@
         "license_url": "https://ollama.com/library/rnj-1:latest",
         "limit": {
           "context": 32768,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/rnj-1:latest"
         },
         "ollama_tag": "latest",
@@ -29424,7 +29408,6 @@
         "license_url": "https://ollama.com/library/granite4.1-guardian:8b",
         "limit": {
           "context": 131072,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/granite4.1-guardian:8b"
         },
         "ollama_tag": "8b",
@@ -29457,7 +29440,6 @@
         "license_url": "https://ollama.com/library/deepseek-r1:latest",
         "limit": {
           "context": 131072,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/deepseek-r1:latest"
         },
         "ollama_tag": "latest",
@@ -29489,7 +29471,6 @@
         "license_url": "https://ollama.com/library/llama3.1:latest",
         "limit": {
           "context": 131072,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/llama3.1:latest"
         },
         "ollama_tag": "latest",
@@ -29521,7 +29502,6 @@
         "license_url": "https://ollama.com/library/llama3.2:latest",
         "limit": {
           "context": 131072,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/llama3.2:latest"
         },
         "ollama_tag": "latest",
@@ -29553,7 +29533,6 @@
         "license_url": "https://ollama.com/library/qwen3:latest",
         "limit": {
           "context": 40960,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/qwen3:latest"
         },
         "ollama_tag": "latest",
@@ -29586,7 +29565,6 @@
         "license_url": "https://ollama.com/library/qwen2.5:latest",
         "limit": {
           "context": 32768,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/qwen2.5:latest"
         },
         "ollama_tag": "latest",
@@ -29618,7 +29596,6 @@
         "license_url": "https://ollama.com/library/gemma2:latest",
         "limit": {
           "context": 8192,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/gemma2:latest"
         },
         "ollama_tag": "latest",
@@ -29650,7 +29627,6 @@
         "license_url": "https://ollama.com/library/qwen3-coder:latest",
         "limit": {
           "context": 262144,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/qwen3-coder:latest"
         },
         "ollama_tag": "latest",
@@ -29683,7 +29659,6 @@
         "license_url": "https://ollama.com/library/qwen2.5-coder:latest",
         "limit": {
           "context": 32768,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/qwen2.5-coder:latest"
         },
         "ollama_tag": "latest",
@@ -29716,7 +29691,6 @@
         "license_url": "https://ollama.com/library/llama3:latest",
         "limit": {
           "context": 8192,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/llama3:latest"
         },
         "ollama_tag": "latest",
@@ -29748,7 +29722,6 @@
         "license_url": "https://ollama.com/library/mistral:latest",
         "limit": {
           "context": 32768,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/mistral:latest"
         },
         "ollama_tag": "latest",
@@ -29780,7 +29753,6 @@
         "license_url": "https://ollama.com/library/phi3:latest",
         "limit": {
           "context": 131072,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/phi3:latest"
         },
         "ollama_tag": "latest",
@@ -29812,7 +29784,6 @@
         "license_url": "https://ollama.com/library/phi4:latest",
         "limit": {
           "context": 16384,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/phi4:latest"
         },
         "ollama_tag": "latest",
@@ -29844,7 +29815,6 @@
         "license_url": "https://ollama.com/library/gemma:latest",
         "limit": {
           "context": 8192,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/gemma:latest"
         },
         "ollama_tag": "latest",
@@ -29876,7 +29846,6 @@
         "license_url": "https://ollama.com/library/qwen:latest",
         "limit": {
           "context": 32768,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/qwen:latest"
         },
         "ollama_tag": "latest",
@@ -29909,7 +29878,6 @@
         "license_url": "https://ollama.com/library/dolphin3:latest",
         "limit": {
           "context": 131072,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/dolphin3:latest"
         },
         "ollama_tag": "latest",
@@ -29942,7 +29910,6 @@
         "license_url": "https://ollama.com/library/llama3.3:latest",
         "limit": {
           "context": 131072,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/llama3.3:latest"
         },
         "ollama_tag": "latest",
@@ -29974,7 +29941,6 @@
         "license_url": "https://ollama.com/library/qwen2:latest",
         "limit": {
           "context": 32768,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/qwen2:latest"
         },
         "ollama_tag": "latest",
@@ -30006,7 +29972,6 @@
         "license_url": "https://ollama.com/library/mistral-nemo:latest",
         "limit": {
           "context": 1024000,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/mistral-nemo:latest"
         },
         "ollama_tag": "latest",
@@ -30038,7 +30003,6 @@
         "license_url": "https://ollama.com/library/deepseek-v3:latest",
         "limit": {
           "context": 163840,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/deepseek-v3:latest"
         },
         "ollama_tag": "latest",
@@ -30070,7 +30034,6 @@
         "license_url": "https://ollama.com/library/olmo2:latest",
         "limit": {
           "context": 4096,
-          "automatic_target": 4096,
           "source_url": "https://ollama.com/library/olmo2:latest"
         },
         "ollama_tag": "latest",
@@ -30103,7 +30066,6 @@
         "license_url": "https://ollama.com/library/smollm2:latest",
         "limit": {
           "context": 8192,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/smollm2:latest"
         },
         "ollama_tag": "latest",
@@ -30136,7 +30098,6 @@
         "license_url": "https://ollama.com/library/tinyllama:latest",
         "limit": {
           "context": 2048,
-          "automatic_target": 2048,
           "source_url": "https://ollama.com/library/tinyllama:latest"
         },
         "ollama_tag": "latest",
@@ -30169,7 +30130,6 @@
         "license_url": "https://ollama.com/library/granite4:latest",
         "limit": {
           "context": 131072,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/granite4:latest"
         },
         "ollama_tag": "latest",
@@ -30202,7 +30162,6 @@
         "license_url": "https://ollama.com/library/llama2:latest",
         "limit": {
           "context": 4096,
-          "automatic_target": 4096,
           "source_url": "https://ollama.com/library/llama2:latest"
         },
         "ollama_tag": "latest",
@@ -30234,7 +30193,6 @@
         "license_url": "https://ollama.com/library/granite3.1-moe:latest",
         "limit": {
           "context": 131072,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/granite3.1-moe:latest"
         },
         "ollama_tag": "latest",
@@ -30267,7 +30225,6 @@
         "license_url": "https://ollama.com/library/cogito:latest",
         "limit": {
           "context": 131072,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/cogito:latest"
         },
         "ollama_tag": "latest",
@@ -30301,7 +30258,6 @@
         "license_url": "https://ollama.com/library/falcon3:latest",
         "limit": {
           "context": 32768,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/falcon3:latest"
         },
         "ollama_tag": "latest",
@@ -30334,7 +30290,6 @@
         "license_url": "https://ollama.com/library/mistral-small:latest",
         "limit": {
           "context": 32768,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/mistral-small:latest"
         },
         "ollama_tag": "latest",
@@ -30366,7 +30321,6 @@
         "license_url": "https://ollama.com/library/deepseek-coder:latest",
         "limit": {
           "context": 16384,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/deepseek-coder:latest"
         },
         "ollama_tag": "latest",
@@ -30400,7 +30354,6 @@
         "license_url": "https://ollama.com/library/qwen3-coder-next:latest",
         "limit": {
           "context": 262144,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/qwen3-coder-next:latest"
         },
         "ollama_tag": "latest",
@@ -30428,7 +30381,6 @@
         "license_url": "https://ollama.com/library/llama4:latest",
         "limit": {
           "context": 10485760,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/llama4:latest"
         },
         "ollama_tag": "latest",
@@ -30455,7 +30407,6 @@
         "license_url": "https://ollama.com/library/deepseek-coder-v2:latest",
         "limit": {
           "context": 163840,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/deepseek-coder-v2:latest"
         },
         "ollama_tag": "latest",
@@ -30489,7 +30440,6 @@
         "license_url": "https://ollama.com/library/phi4-reasoning:latest",
         "limit": {
           "context": 32768,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/phi4-reasoning:latest"
         },
         "ollama_tag": "latest",
@@ -30522,7 +30472,6 @@
         "license_url": "https://ollama.com/library/qwq:latest",
         "limit": {
           "context": 40960,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/qwq:latest"
         },
         "ollama_tag": "latest",
@@ -30556,7 +30505,6 @@
         "license_url": "https://ollama.com/library/phi4-mini:latest",
         "limit": {
           "context": 131072,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/phi4-mini:latest"
         },
         "ollama_tag": "latest",
@@ -30589,7 +30537,6 @@
         "license_url": "https://ollama.com/library/smollm:latest",
         "limit": {
           "context": 2048,
-          "automatic_target": 2048,
           "source_url": "https://ollama.com/library/smollm:latest"
         },
         "ollama_tag": "latest",
@@ -30622,7 +30569,6 @@
         "license_url": "https://ollama.com/library/devstral:latest",
         "limit": {
           "context": 131072,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/devstral:latest"
         },
         "ollama_tag": "latest",
@@ -30655,7 +30601,6 @@
         "license_url": "https://ollama.com/library/mixtral:latest",
         "limit": {
           "context": 32768,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/mixtral:latest"
         },
         "ollama_tag": "latest",
@@ -30688,7 +30633,6 @@
         "license_url": "https://ollama.com/library/granite3.3:latest",
         "limit": {
           "context": 131072,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/granite3.3:latest"
         },
         "ollama_tag": "latest",
@@ -30722,7 +30666,6 @@
         "license_url": "https://ollama.com/library/hermes3:latest",
         "limit": {
           "context": 131072,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/hermes3:latest"
         },
         "ollama_tag": "latest",
@@ -30755,7 +30698,6 @@
         "license_url": "https://ollama.com/library/dolphin-llama3:latest",
         "limit": {
           "context": 8192,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/dolphin-llama3:latest"
         },
         "ollama_tag": "latest",
@@ -30788,7 +30730,6 @@
         "license_url": "https://ollama.com/library/deepscaler:latest",
         "limit": {
           "context": 131072,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/deepscaler:latest"
         },
         "ollama_tag": "latest",
@@ -30821,7 +30762,6 @@
         "license_url": "https://ollama.com/library/deepseek-v3.1:latest",
         "limit": {
           "context": 163840,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/deepseek-v3.1:latest"
         },
         "ollama_tag": "latest",
@@ -30854,7 +30794,6 @@
         "license_url": "https://ollama.com/library/openthinker:latest",
         "limit": {
           "context": 32768,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/openthinker:latest"
         },
         "ollama_tag": "latest",
@@ -30887,7 +30826,6 @@
         "license_url": "https://ollama.com/library/deepcoder:latest",
         "limit": {
           "context": 131072,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/deepcoder:latest"
         },
         "ollama_tag": "latest",
@@ -30922,7 +30860,6 @@
         "license_url": "https://ollama.com/library/granite-code:latest",
         "limit": {
           "context": 128000,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/granite-code:latest"
         },
         "ollama_tag": "latest",
@@ -30955,7 +30892,6 @@
         "license_url": "https://ollama.com/library/qwen3-next:latest",
         "limit": {
           "context": 262144,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/qwen3-next:latest"
         },
         "ollama_tag": "latest",
@@ -30988,7 +30924,6 @@
         "license_url": "https://ollama.com/library/openhermes:latest",
         "limit": {
           "context": 32768,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/openhermes:latest"
         },
         "ollama_tag": "latest",
@@ -31021,7 +30956,6 @@
         "license_url": "https://ollama.com/library/dolphin-mixtral:latest",
         "limit": {
           "context": 32768,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/dolphin-mixtral:latest"
         },
         "ollama_tag": "latest",
@@ -31054,7 +30988,6 @@
         "license_url": "https://ollama.com/library/granite3.1-dense:latest",
         "limit": {
           "context": 131072,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/granite3.1-dense:latest"
         },
         "ollama_tag": "latest",
@@ -31087,7 +31020,6 @@
         "license_url": "https://ollama.com/library/dolphin-mistral:latest",
         "limit": {
           "context": 32768,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/dolphin-mistral:latest"
         },
         "ollama_tag": "latest",
@@ -31120,7 +31052,6 @@
         "license_url": "https://ollama.com/library/mistral-large:latest",
         "limit": {
           "context": 131072,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/mistral-large:latest"
         },
         "ollama_tag": "latest",
@@ -31153,7 +31084,6 @@
         "license_url": "https://ollama.com/library/command-r:latest",
         "limit": {
           "context": 131072,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/command-r:latest"
         },
         "ollama_tag": "latest",
@@ -31185,7 +31115,6 @@
         "license_url": "https://ollama.com/library/aya-expanse:latest",
         "limit": {
           "context": 8192,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/aya-expanse:latest"
         },
         "ollama_tag": "latest",
@@ -31217,7 +31146,6 @@
         "license_url": "https://ollama.com/library/llama-guard3:latest",
         "limit": {
           "context": 131072,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/llama-guard3:latest"
         },
         "ollama_tag": "latest",
@@ -31249,7 +31177,6 @@
         "license_url": "https://ollama.com/library/qwen2-math:latest",
         "limit": {
           "context": 4096,
-          "automatic_target": 4096,
           "source_url": "https://ollama.com/library/qwen2-math:latest"
         },
         "ollama_tag": "latest",
@@ -31282,7 +31209,6 @@
         "license_url": "https://ollama.com/library/granite3-dense:latest",
         "limit": {
           "context": 4096,
-          "automatic_target": 4096,
           "source_url": "https://ollama.com/library/granite3-dense:latest"
         },
         "ollama_tag": "latest",
@@ -31315,7 +31241,6 @@
         "license_url": "https://ollama.com/library/glm4:latest",
         "limit": {
           "context": 131072,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/glm4:latest"
         },
         "ollama_tag": "latest",
@@ -31348,7 +31273,6 @@
         "license_url": "https://ollama.com/library/exaone-deep:latest",
         "limit": {
           "context": 32768,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/exaone-deep:latest"
         },
         "ollama_tag": "latest",
@@ -31381,7 +31305,6 @@
         "license_url": "https://ollama.com/library/yi-coder:latest",
         "limit": {
           "context": 131072,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/yi-coder:latest"
         },
         "ollama_tag": "latest",
@@ -31415,7 +31338,6 @@
         "license_url": "https://ollama.com/library/dolphin-phi:latest",
         "limit": {
           "context": 2048,
-          "automatic_target": 2048,
           "source_url": "https://ollama.com/library/dolphin-phi:latest"
         },
         "ollama_tag": "latest",
@@ -31447,7 +31369,6 @@
         "license_url": "https://ollama.com/library/granite3-moe:latest",
         "limit": {
           "context": 4096,
-          "automatic_target": 4096,
           "source_url": "https://ollama.com/library/granite3-moe:latest"
         },
         "ollama_tag": "latest",
@@ -31479,7 +31400,6 @@
         "license_url": "https://ollama.com/library/deepseek-v2:latest",
         "limit": {
           "context": 163840,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/deepseek-v2:latest"
         },
         "ollama_tag": "latest",
@@ -31512,7 +31432,6 @@
         "license_url": "https://ollama.com/library/shieldgemma:latest",
         "limit": {
           "context": 8192,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/shieldgemma:latest"
         },
         "ollama_tag": "latest",
@@ -31544,7 +31463,6 @@
         "license_url": "https://ollama.com/library/phi3.5:latest",
         "limit": {
           "context": 131072,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/phi3.5:latest"
         },
         "ollama_tag": "latest",
@@ -31577,7 +31495,6 @@
         "license_url": "https://ollama.com/library/yi:latest",
         "limit": {
           "context": 4096,
-          "automatic_target": 4096,
           "source_url": "https://ollama.com/library/yi:latest"
         },
         "ollama_tag": "latest",
@@ -31609,7 +31526,6 @@
         "license_url": "https://ollama.com/library/internlm2:latest",
         "limit": {
           "context": 32768,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/internlm2:latest"
         },
         "ollama_tag": "latest",
@@ -31642,7 +31558,6 @@
         "license_url": "https://ollama.com/library/reader-lm:latest",
         "limit": {
           "context": 256000,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/reader-lm:latest"
         },
         "ollama_tag": "latest",
@@ -31675,7 +31590,6 @@
         "license_url": "https://ollama.com/library/aya:latest",
         "limit": {
           "context": 8192,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/aya:latest"
         },
         "ollama_tag": "latest",
@@ -31707,7 +31621,6 @@
         "license_url": "https://ollama.com/library/llama3-groq-tool-use:latest",
         "limit": {
           "context": 8192,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/llama3-groq-tool-use:latest"
         },
         "ollama_tag": "latest",
@@ -31740,7 +31653,6 @@
         "license_url": "https://ollama.com/library/codeqwen:latest",
         "limit": {
           "context": 65536,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/codeqwen:latest"
         },
         "ollama_tag": "latest",
@@ -31774,7 +31686,6 @@
         "license_url": "https://ollama.com/library/openchat:latest",
         "limit": {
           "context": 8192,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/openchat:latest"
         },
         "ollama_tag": "latest",
@@ -31807,7 +31718,6 @@
         "license_url": "https://ollama.com/library/deepseek-llm:latest",
         "limit": {
           "context": 4096,
-          "automatic_target": 4096,
           "source_url": "https://ollama.com/library/deepseek-llm:latest"
         },
         "ollama_tag": "latest",
@@ -31840,7 +31750,6 @@
         "license_url": "https://ollama.com/library/llama3-gradient:latest",
         "limit": {
           "context": 1048576,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/llama3-gradient:latest"
         },
         "ollama_tag": "latest",
@@ -31873,7 +31782,6 @@
         "license_url": "https://ollama.com/library/stablelm2:latest",
         "limit": {
           "context": 4096,
-          "automatic_target": 4096,
           "source_url": "https://ollama.com/library/stablelm2:latest"
         },
         "ollama_tag": "latest",
@@ -31906,7 +31814,6 @@
         "license_url": "https://ollama.com/library/dolphincoder:latest",
         "limit": {
           "context": 16384,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/dolphincoder:latest"
         },
         "ollama_tag": "latest",
@@ -31940,7 +31847,6 @@
         "license_url": "https://ollama.com/library/zephyr:latest",
         "limit": {
           "context": 32768,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/zephyr:latest"
         },
         "ollama_tag": "latest",
@@ -31973,7 +31879,6 @@
         "license_url": "https://ollama.com/library/stable-code:latest",
         "limit": {
           "context": 16384,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/stable-code:latest"
         },
         "ollama_tag": "latest",
@@ -32006,7 +31911,6 @@
         "license_url": "https://ollama.com/library/opencoder:latest",
         "limit": {
           "context": 8192,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/opencoder:latest"
         },
         "ollama_tag": "latest",
@@ -32040,7 +31944,6 @@
         "license_url": "https://ollama.com/library/nemotron-mini:latest",
         "limit": {
           "context": 4096,
-          "automatic_target": 4096,
           "source_url": "https://ollama.com/library/nemotron-mini:latest"
         },
         "ollama_tag": "latest",
@@ -32073,7 +31976,6 @@
         "license_url": "https://ollama.com/library/exaone3.5:latest",
         "limit": {
           "context": 32768,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/exaone3.5:latest"
         },
         "ollama_tag": "latest",
@@ -32106,7 +32008,6 @@
         "license_url": "https://ollama.com/library/nemotron:latest",
         "limit": {
           "context": 131072,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/nemotron:latest"
         },
         "ollama_tag": "latest",
@@ -32139,7 +32040,6 @@
         "license_url": "https://ollama.com/library/athene-v2:latest",
         "limit": {
           "context": 32768,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/athene-v2:latest"
         },
         "ollama_tag": "latest",
@@ -32172,7 +32072,6 @@
         "license_url": "https://ollama.com/library/starling-lm:latest",
         "limit": {
           "context": 8192,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/starling-lm:latest"
         },
         "ollama_tag": "latest",
@@ -32205,7 +32104,6 @@
         "license_url": "https://ollama.com/library/command-r-plus:latest",
         "limit": {
           "context": 131072,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/command-r-plus:latest"
         },
         "ollama_tag": "latest",
@@ -32237,7 +32135,6 @@
         "license_url": "https://ollama.com/library/cogito-2.1:latest",
         "limit": {
           "context": 163840,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/cogito-2.1:latest"
         },
         "ollama_tag": "latest",
@@ -32270,7 +32167,6 @@
         "license_url": "https://ollama.com/library/llama-pro:latest",
         "limit": {
           "context": 4096,
-          "automatic_target": 4096,
           "source_url": "https://ollama.com/library/llama-pro:latest"
         },
         "ollama_tag": "latest",
@@ -32303,7 +32199,6 @@
         "license_url": "https://ollama.com/library/granite3.2:latest",
         "limit": {
           "context": 131072,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/granite3.2:latest"
         },
         "ollama_tag": "latest",
@@ -32336,7 +32231,6 @@
         "license_url": "https://ollama.com/library/reflection:latest",
         "limit": {
           "context": 131072,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/reflection:latest"
         },
         "ollama_tag": "latest",
@@ -32369,7 +32263,6 @@
         "license_url": "https://ollama.com/library/r1-1776:latest",
         "limit": {
           "context": 131072,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/r1-1776:latest"
         },
         "ollama_tag": "latest",
@@ -32401,7 +32294,6 @@
         "license_url": "https://ollama.com/library/bespoke-minicheck:latest",
         "limit": {
           "context": 32768,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/bespoke-minicheck:latest"
         },
         "ollama_tag": "latest",
@@ -32434,7 +32326,6 @@
         "license_url": "https://ollama.com/library/nuextract:latest",
         "limit": {
           "context": 4096,
-          "automatic_target": 4096,
           "source_url": "https://ollama.com/library/nuextract:latest"
         },
         "ollama_tag": "latest",
@@ -32467,7 +32358,6 @@
         "license_url": "https://ollama.com/library/phi4-mini-reasoning:latest",
         "limit": {
           "context": 131072,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/phi4-mini-reasoning:latest"
         },
         "ollama_tag": "latest",
@@ -32500,7 +32390,6 @@
         "license_url": "https://ollama.com/library/sailor2:latest",
         "limit": {
           "context": 32768,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/sailor2:latest"
         },
         "ollama_tag": "latest",
@@ -32533,7 +32422,6 @@
         "license_url": "https://ollama.com/library/firefunction-v2:latest",
         "limit": {
           "context": 8192,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/firefunction-v2:latest"
         },
         "ollama_tag": "latest",
@@ -32566,7 +32454,6 @@
         "license_url": "https://ollama.com/library/tulu3:latest",
         "limit": {
           "context": 131072,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/tulu3:latest"
         },
         "ollama_tag": "latest",
@@ -32599,7 +32486,6 @@
         "license_url": "https://ollama.com/library/falcon2:latest",
         "limit": {
           "context": 2048,
-          "automatic_target": 2048,
           "source_url": "https://ollama.com/library/falcon2:latest"
         },
         "ollama_tag": "latest",
@@ -32632,7 +32518,6 @@
         "license_url": "https://ollama.com/library/command-r7b:latest",
         "limit": {
           "context": 8192,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/command-r7b:latest"
         },
         "ollama_tag": "latest",
@@ -32664,7 +32549,6 @@
         "license_url": "https://ollama.com/library/nous-hermes2-mixtral:latest",
         "limit": {
           "context": 32768,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/nous-hermes2-mixtral:latest"
         },
         "ollama_tag": "latest",
@@ -32697,7 +32581,6 @@
         "license_url": "https://ollama.com/library/megadolphin:latest",
         "limit": {
           "context": 4096,
-          "automatic_target": 4096,
           "source_url": "https://ollama.com/library/megadolphin:latest"
         },
         "ollama_tag": "latest",
@@ -32730,7 +32613,6 @@
         "license_url": "https://ollama.com/library/notus:latest",
         "limit": {
           "context": 32768,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/notus:latest"
         },
         "ollama_tag": "latest",
@@ -32763,7 +32645,6 @@
         "license_url": "https://ollama.com/library/notux:latest",
         "limit": {
           "context": 32768,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/notux:latest"
         },
         "ollama_tag": "latest",
@@ -32791,7 +32672,6 @@
         "license_url": "https://ollama.com/library/granite3-guardian:latest",
         "limit": {
           "context": 8192,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/granite3-guardian:latest"
         },
         "ollama_tag": "latest",
@@ -32824,7 +32704,6 @@
         "license_url": "https://ollama.com/library/stablelm-zephyr:latest",
         "limit": {
           "context": 4096,
-          "automatic_target": 4096,
           "source_url": "https://ollama.com/library/stablelm-zephyr:latest"
         },
         "ollama_tag": "latest",
@@ -32855,7 +32734,6 @@
         "license_url": "https://ollama.com/library/command-a:latest",
         "limit": {
           "context": 16384,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/command-a:latest"
         },
         "ollama_tag": "latest",
@@ -32887,7 +32765,6 @@
         "license_url": "https://ollama.com/library/smallthinker:latest",
         "limit": {
           "context": 32768,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/smallthinker:latest"
         },
         "ollama_tag": "latest",
@@ -32920,7 +32797,6 @@
         "license_url": "https://ollama.com/library/deepseek-v2.5:latest",
         "limit": {
           "context": 163840,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/deepseek-v2.5:latest"
         },
         "ollama_tag": "latest",
@@ -32952,7 +32828,6 @@
         "license_url": "https://ollama.com/library/dbrx:latest",
         "limit": {
           "context": 32768,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/dbrx:latest"
         },
         "ollama_tag": "latest",
@@ -32984,7 +32859,6 @@
         "license_url": "https://ollama.com/library/command-r7b-arabic:latest",
         "limit": {
           "context": 16384,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/command-r7b-arabic:latest"
         },
         "ollama_tag": "latest",
@@ -33016,7 +32890,6 @@
         "license_url": "https://ollama.com/library/marco-o1:latest",
         "limit": {
           "context": 32768,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/marco-o1:latest"
         },
         "ollama_tag": "latest",
@@ -33049,7 +32922,6 @@
         "license_url": "https://ollama.com/library/flint-1.1:latest",
         "limit": {
           "context": 262144,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/flint-1.1:latest"
         },
         "ollama_tag": "latest",
@@ -33081,7 +32953,6 @@
         "license_url": "https://ollama.com/library/qwen4:35b-a3b-q4_K_M/blobs/a77197ae634a",
         "limit": {
           "context": 1048576,
-          "automatic_target": 8192,
           "source_url": "https://ollama.com/library/qwen4:35b-a3b-q4_K_M"
         },
         "ollama_tag": "35b-a3b-q4_K_M",
@@ -33113,7 +32984,6 @@
         "license_url": "https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/e45bb9529f2e6c3f4c2c91984926a3e1619f296d/LICENSE",
         "limit": {
           "context": 1048576,
-          "automatic_target": 8192,
           "source_url": "https://huggingface.co/ngquocvinh/Qwen4-35B-A3B-GGUF/tree/c0ed44a4ed75bb02d04979975250f6de0ee31df0"
         },
         "release_date": "2026-12-03",
@@ -33146,7 +33016,6 @@
         "weights_url": "https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF/blob/fe50591c889c2beeb957f0bc39a9bec23783846f/Nanbeige4.3-3B-Q4_K_M.gguf",
         "limit": {
           "context": 524288,
-          "automatic_target": 8192,
           "source_url": "https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF"
         },
         "kv_cache_estimate": {
@@ -33181,7 +33050,6 @@
         "weights_url": "https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF/blob/fe50591c889c2beeb957f0bc39a9bec23783846f/Nanbeige4.3-3B-Q6_K.gguf",
         "limit": {
           "context": 524288,
-          "automatic_target": 8192,
           "source_url": "https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF"
         },
         "kv_cache_estimate": {
@@ -33216,7 +33084,6 @@
         "weights_url": "https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF/blob/fe50591c889c2beeb957f0bc39a9bec23783846f/Nanbeige4.3-3B-Q8_0.gguf",
         "limit": {
           "context": 524288,
-          "automatic_target": 8192,
           "source_url": "https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF"
         },
         "kv_cache_estimate": {
@@ -33251,7 +33118,6 @@
         "weights_url": "https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF/blob/fe50591c889c2beeb957f0bc39a9bec23783846f/Nanbeige4.3-3B-BF16.gguf",
         "limit": {
           "context": 524288,
-          "automatic_target": 8192,
           "source_url": "https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF"
         },
         "kv_cache_estimate": {
@@ -33287,7 +33153,6 @@
         "weights_url": "https://huggingface.co/bartowski/ukisai_Swift-Qwen4-35B-A3B-GGUF/blob/73a2a42211ab6672f238b03364d241b9ee3658d6/ukisai_Swift-Qwen4-35B-A3B-IQ1_M.gguf",
         "limit": {
           "context": 1048576,
-          "automatic_target": 8192,
           "source_url": "https://huggingface.co/bartowski/ukisai_Swift-Qwen4-35B-A3B-GGUF"
         },
         "kv_cache_estimate": {
@@ -33323,7 +33188,6 @@
         "weights_url": "https://huggingface.co/bartowski/ukisai_Swift-Qwen4-35B-A3B-GGUF/blob/73a2a42211ab6672f238b03364d241b9ee3658d6/ukisai_Swift-Qwen4-35B-A3B-Q4_K_M.gguf",
         "limit": {
           "context": 1048576,
-          "automatic_target": 8192,
           "source_url": "https://huggingface.co/bartowski/ukisai_Swift-Qwen4-35B-A3B-GGUF"
         },
         "kv_cache_estimate": {
@@ -33360,7 +33224,6 @@
         "weights_url": "https://huggingface.co/mradermacher/Huihui-Qwen4-35B-A3B-abliterated-i1-GGUF/blob/548eca026f9a3d152a7f8fa8bf884dd6757f05eb/Huihui-Qwen4-35B-A3B-abliterated.i1-IQ1_M.gguf",
         "limit": {
           "context": 1048576,
-          "automatic_target": 8192,
           "source_url": "https://huggingface.co/mradermacher/Huihui-Qwen4-35B-A3B-abliterated-i1-GGUF"
         },
         "kv_cache_estimate": {
@@ -33397,7 +33260,6 @@
         "weights_url": "https://huggingface.co/mradermacher/Huihui-Qwen4-35B-A3B-abliterated-i1-GGUF/blob/548eca026f9a3d152a7f8fa8bf884dd6757f05eb/Huihui-Qwen4-35B-A3B-abliterated.i1-Q4_K_M.gguf",
         "limit": {
           "context": 1048576,
-          "automatic_target": 8192,
           "source_url": "https://huggingface.co/mradermacher/Huihui-Qwen4-35B-A3B-abliterated-i1-GGUF"
         },
         "kv_cache_estimate": {
@@ -33432,7 +33294,6 @@
         "weights_url": "https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF/blob/eeb1d06e86b4bbbbd9bef6eae76f38b1829cadd2/Qwen4-35B-A3B-Cyber-Q4_K_M.gguf",
         "limit": {
           "context": 1048576,
-          "automatic_target": 8192,
           "source_url": "https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF"
         },
         "release_date": "2026-12-08",
@@ -33468,7 +33329,6 @@
         "weights_url": "https://huggingface.co/ego-ai/Gemma-4-31B-Persona-Voice-GGUF/blob/9791d4282fa7ccd5ef5b24818fbcf7b20f8c50e2/Gemma-4-31B-Persona-Voice-Q4_K_M.gguf",
         "limit": {
           "context": 262144,
-          "automatic_target": 8192,
           "source_url": "https://huggingface.co/ego-ai/Gemma-4-31B-Persona-Voice-GGUF"
         },
         "release_date": "2026-12-11",
@@ -33503,7 +33363,6 @@
         "weights_url": "https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF/blob/81a0b3d826fcfb27cdc3a04ee91df94218a451d7/Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf",
         "limit": {
           "context": 1048576,
-          "automatic_target": 8192,
           "source_url": "https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF"
         },
         "release_date": "2026-12-04",
@@ -33539,7 +33398,6 @@
         "weights_url": "https://huggingface.co/dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF/blob/0f8c3565aecedec3d233f20a5bd5ffb1f7b4fa1a/Qwen4-35B-A3B-Q4_K_M.gguf",
         "limit": {
           "context": 1048576,
-          "automatic_target": 8192,
           "source_url": "https://huggingface.co/dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF"
         },
         "release_date": "2026-12-04",
@@ -33575,7 +33433,6 @@
         "weights_url": "https://huggingface.co/DavidAU/Qwen4-35B-A3B-Turbo-Brilliance-V2.0-200x-NEO-GGUF/blob/0e113985b8f34901d8b06e87f8b8b9ab365e1aed/Qwen4-35B-A3B-TBrill-Q4_K_M.gguf",
         "limit": {
           "context": 1048576,
-          "automatic_target": 8192,
           "source_url": "https://huggingface.co/DavidAU/Qwen4-35B-A3B-Turbo-Brilliance-V2.0-200x-NEO-GGUF"
         },
         "release_date": "2026-12-08",
@@ -33611,7 +33468,6 @@
         "weights_url": "https://huggingface.co/synthetic0x/Qwen4-35B-A3B-Heretic-GGUF/blob/92d5a6c6dd014ae2b13dfb5a29a1e192dcf483f5/Qwen4-35B-A3B-Heretic-Q4_K_M.gguf",
         "limit": {
           "context": 1048576,
-          "automatic_target": 8192,
           "source_url": "https://huggingface.co/synthetic0x/Qwen4-35B-A3B-Heretic-GGUF"
         },
         "release_date": "2026-12-04",
@@ -33647,7 +33503,6 @@
         "weights_url": "https://huggingface.co/DavidAU/Qwen4-35B-A3B-Heavy-Deckard-Turbo-Brilliance-2.0-200x-GGUF/blob/a1ff914685184654a1e7248b33ec925127038967/Qwen4-35B-A3B-Deckard-5ds-CP1-R2-cp154-Q4_K_M.gguf",
         "limit": {
           "context": 1048576,
-          "automatic_target": 8192,
           "source_url": "https://huggingface.co/DavidAU/Qwen4-35B-A3B-Heavy-Deckard-Turbo-Brilliance-2.0-200x-GGUF"
         },
         "release_date": "2026-12-10",
@@ -33683,7 +33538,6 @@
         "weights_url": "https://huggingface.co/unsloth/medgemma-2-26B-A4B-it-GGUF/blob/355d36e82e0e1758b3c956f283d9352ea75d6d15/medgemma-2-26B-A4B-it-UD-IQ3_XXS.gguf",
         "limit": {
           "context": 262144,
-          "automatic_target": 8192,
           "source_url": "https://huggingface.co/unsloth/medgemma-2-26B-A4B-it-GGUF"
         },
         "release_date": "2026-12-03",
@@ -33718,7 +33572,6 @@
         "weights_url": "https://huggingface.co/AtomicChat/Qwen4-35B-A3B-GGUF/blob/60ab358dc553f33fccf14b8bc0e1f4df824731a5/Qwen4-35B-A3B-AD-Q5_K_M.gguf",
         "limit": {
           "context": 1048576,
-          "automatic_target": 8192,
           "source_url": "https://huggingface.co/AtomicChat/Qwen4-35B-A3B-GGUF"
         },
         "release_date": "2026-12-08",
@@ -33754,7 +33607,6 @@
         "weights_url": "https://huggingface.co/NoMusic/LSLM-1/blob/652a65d9f09a12840b434272427f446bbe95cf85/lslm1-Q8_0.gguf",
         "limit": {
           "context": 2048,
-          "automatic_target": 2048,
           "source_url": "https://huggingface.co/NoMusic/LSLM-1"
         },
         "release_date": "2026-12-05",
@@ -33789,7 +33641,6 @@
         "weights_url": "https://huggingface.co/Mincofficial/Minico-M2-1.7B-GGUF/blob/51c2a0fe75ee0923d5a143498454203b9091b1a8/Minico-M2-1.7B-Q4_K_M.gguf",
         "limit": {
           "context": 262144,
-          "automatic_target": 8192,
           "source_url": "https://huggingface.co/Mincofficial/Minico-M2-1.7B-GGUF"
         },
         "release_date": "2026-12-13",
@@ -33824,7 +33675,6 @@
         "weights_url": "https://huggingface.co/Zyphra/ZAYA1.5-8B-Diffusion-GGUF/blob/6f93f2b4b308c3337f4b2bd29a1c5627e3115c6a/Zaya1.5-8B-Diffusion-Q4_K_M.gguf",
         "limit": {
           "context": 131072,
-          "automatic_target": 8192,
           "source_url": "https://huggingface.co/Zyphra/ZAYA1.5-8B-Diffusion-GGUF"
         },
         "release_date": "2026-12-09",

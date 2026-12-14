@@ -110,8 +110,10 @@ metadata and details for the native row.
 
 The catalog records the published model limit. Fritz measures how much
 context fits when a local chat starts, using the selected cache format and
-available Metal memory. A model may set a lower Automatic startup ceiling in
-`limit.automatic_target`. For pinned GGUFs, use the publisher’s context limit or
+available Metal and system memory. The RAM estimate’s `kv_cache_estimate.tokens`
+records a sample size independent of the chat window. New chat estimates use
+up to 8,192 tokens and existing measurements keep their reference size.
+For pinned GGUFs, use the publisher’s context limit or
 the pinned repository’s GGUF metadata and record the source in
 `limit.source_url`. Local decision models
 record the usable input cap from their pinned configuration or Fritz runtime.

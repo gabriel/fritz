@@ -71,8 +71,7 @@ impl Engine {
         let pin = super::models::manifest(model_id)?;
         let mut engine = Self::installed_in(store, model_id).await?;
         let maximum = u64::from(pin.limit.context);
-        let automatic = pin.limit.automatic_target.unwrap_or(pin.limit.context);
-        let target = requested.unwrap_or(u64::from(automatic)).min(maximum);
+        let target = requested.unwrap_or(maximum).min(maximum);
         engine.context_size = usize::try_from(target)?;
         engine.quantize_kv_cache = quantize_kv_cache;
         engine.automatic_context = requested.is_none();
@@ -169,17 +168,21 @@ mod tests {
     use crate::local::models;
 
     #[tokio::test]
-    async fn inkling_starts_smaller_on_automatic_and_honors_fixed_context() -> anyhow::Result<()> {
+    async fn automatic_probes_the_model_limit_and_respects_fixed_budgets() -> anyhow::Result<()> {
         let directory = tempfile::tempdir()?;
         let store = models::ModelStore::new(directory.path());
-        for id in ["inkling-2-mini-iq4_nl", "inkling-2-mini-ud-iq3_xxs"] {
+        for (id, maximum) in [
+            ("qwen4-35b-a3b-iq3_xxs", 1_048_576),
+            ("inkling-2-mini-iq4_nl", 1_048_576),
+            ("qwen2.5-1.5b-instruct-q4_k_m", 8_192),
+        ] {
             let pin = models::manifest(id)?;
             std::fs::File::create(directory.path().join(&pin.file))?;
 
             let automatic = Engine::for_chat(&store, id, None, true).await?;
-            assert_eq!(automatic.context_size(), 16_384);
+            assert_eq!(automatic.context_size(), maximum, "{id}");
             let fixed = Engine::for_chat(&store, id, Some(32_768), true).await?;
-            assert_eq!(fixed.context_size(), 32_768);
+            assert_eq!(fixed.context_size(), maximum.min(32_768), "{id}");
         }
         Ok(())
     }

@@ -47,8 +47,7 @@ pub(crate) fn bundled(connection: &Connection, model: &str) -> ModelContext {
         ProviderKind::Fritz => {
             let pin = crate::local::models::manifest(model).ok();
             return ModelContext {
-                window_tokens: pin.as_ref().map(|pin| pin.limit.context),
-                automatic_window_tokens: pin.and_then(|pin| pin.limit.automatic_target),
+                window_tokens: pin.map(|pin| pin.limit.context),
                 source: ContextSource::Fritz,
                 ..Default::default()
             };

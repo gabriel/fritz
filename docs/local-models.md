@@ -65,26 +65,29 @@ a Fritz inference test. You can still download it and try it on your Mac.
 
 **Download** shows the file size. **Est. RAM** shows approximate weights plus
 KV cache for the selected cache mode, rounded to the nearest half GiB. An
-8-bit estimate has a `≅` prefix. Chat estimates use the Automatic target, or the model maximum
-when no smaller target is set. Hover for the reference token count and available cache
-estimates. Compute buffers and other runtime allocations add memory. Where
+8-bit estimate has a `≅` prefix. Hover to see the reference token count used for
+each estimate. The chat window can be larger or smaller, so actual cache memory
+can vary. Compute buffers and other runtime allocations add memory. Where
 the catalog identifies weights read from disk on demand, the estimate uses
 the remaining weight size. Other rows without cache data, including Ollama
 Library listings, estimate weight memory from download size when available.
 
 ## Context and memory
 
-**Context** shows the Automatic target and the model maximum when they differ,
-such as `16k/1M` for Inkling 2 Mini. The column also shows the selected cache
-mode and flags models where 8-bit can help. After an Automatic chat starts,
-Fritz shows the last context that fit on this Mac with that cache setting.
+**Context** shows the model maximum until Fritz has measured a fit on this Mac
+with the selected KV cache setting. After an Automatic load, the column shows
+the last fit and the maximum if they differ. Hover for exact counts. The column
+also shows the selected cache mode and flags models where 8-bit can help.
 
-For local chat, Automatic sizes the window at startup using both Metal’s
-allocation budget and estimated available system memory. It reserves at least
+With **Settings → Harness → Context Budget** set to **Automatic**, Fritz
+starts at the model maximum and estimates the largest window that fits both
+Metal’s allocation budget and available system memory. It accounts for model
+weights, the selected KV cache format and compute buffers. It reserves at least
 4 GiB or a quarter of Metal’s recommended working set, whichever is larger,
 and keeps at least 1 GiB of estimated system memory available.
-Inkling 2 Mini starts at up to 16,384 tokens in Automatic
-mode. Fritz continues local chat through warning-level memory pressure and
+A fixed Context Budget requests a specific window up to the model maximum.
+Stop and reload the model to recalculate the fit or apply a changed budget.
+Fritz continues local chat through warning-level memory pressure and
 swap growth. It stops local chat if macOS reports critical pressure.
 
 In **Local Models**, select a chat model and open **Set Up Model** to change
@@ -113,8 +116,7 @@ Actual fit depends on context size, available memory, and other running apps.
 Fritz recommends 32 GB of unified memory for **IQ1_M** (20.42 GB) and
 **IQ3_XXS** (27.92 GB). IQ1_M uses Qwen 4’s non-thinking chat mode.
 IQ3_XXS includes an 11.52 GB lookup table that the runtime reads from SSD on
-demand. Both start with an 8,192-token Automatic context target. Fritz recommends
-64 GB for Ollama’s **Q4_K_M** build (36.08 GB).
+demand. Fritz recommends 64 GB for Ollama’s **Q4_K_M** build (36.08 GB).
 
 The **Abliterated** filter includes Huihui Qwen3 4B Instruct 2507 and Nueva Tech Qwen3
 8B v2, two variants modified to reduce refusals. The same filter is available
@@ -292,6 +294,5 @@ when the engine reports a smaller cache with that mode.
 
 The website uses standard cache precision and shows estimated GiB rounded up
 to a tenth. The RAM filter uses the underlying byte count. A dash means no
-cache measurement is available for the default context. Ollama Library
-listings have no fixed Fritz runtime context. Their download size is shown
-separately.
+cache measurement is available. Ollama Library listings have no fixed Fritz
+runtime context. Their download size is shown separately.

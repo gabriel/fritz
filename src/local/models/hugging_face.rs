@@ -237,10 +237,7 @@ pub(crate) async fn import(
         id,
         architecture: String::new(),
         disable_thinking: false,
-        limit: ContextLimit {
-            context: 0,
-            automatic_target: None,
-        },
+        limit: ContextLimit { context: 0 },
         quantization: None,
         repository: repo.id(),
         revision: model.sha.clone(),
@@ -280,10 +277,7 @@ pub(crate) async fn import(
         }
     };
     pin.architecture = architecture;
-    pin.limit = ContextLimit {
-        context,
-        automatic_target: Some(context.min(8192)),
-    };
+    pin.limit.context = context;
     save(&pin, directory)?;
     Ok(json!({"modelId":pin.id,"installed":true}))
 }

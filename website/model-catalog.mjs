@@ -123,19 +123,12 @@ function table(title, headings, models) {
 const linkedOllamaID = (model) => model.ollama_library_id
   ?? (model.ollama_tag ? model.repository.split('/').at(-1) : undefined);
 
-function memoryCell(model, tokens) {
+function memoryCell(model, maximum) {
   const cache = model.kv_cache_estimate;
-  if (!cache || cache.tokens !== tokens) return cell(null);
+  if (!cache || !(cache.tokens > 0 && cache.tokens <= maximum)) return cell(null);
   const resident = Math.max(0, model.size - (model.disk_backed_weight_bytes ?? 0));
   const gib = (resident + cache.standard_bytes) / 2 ** 30;
-  return cell(gib, () => `<span title="Resident weights and standard KV cache at ${number(tokens)} tokens">${number(Math.ceil(gib * 10) / 10)} GiB</span>`);
-}
-
-function contextCell(maximum, tokens) {
-  if (tokens === maximum) return cell(maximum, number);
-  const compact = (n) => n % 1048576 === 0 ? `${n / 1048576}M` : n % 1024 === 0 ? `${n / 1024}k` : number(n);
-  const hint = `Default: ${number(tokens)} tokens. Maximum: ${number(maximum)} tokens.`;
-  return cell(maximum, () => `<span title="${hint}">${compact(tokens)}/${compact(maximum)}</span>`);
+  return cell(gib, () => `<span title="Resident weights and standard KV cache at ${number(cache.tokens)} tokens">${number(Math.ceil(gib * 10) / 10)} GiB</span>`);
 }
 
 function libraryTags(listing) {
@@ -146,7 +139,6 @@ function localRow(model) {
   const type = model.category === 'decision' ? 'Decision' : 'LLM';
   const { benchmark_score, ...metadata } = model;
   const maximum = model.limit.context ?? model.limit.input;
-  const tokens = Math.min(model.limit.automatic_target ?? maximum, maximum);
   const ollamaID = linkedOllamaID(model);
   const listing = ollamaListings.get(ollamaID);
   const tests = model.capability_tests ?? {};
@@ -164,8 +156,8 @@ function localRow(model) {
     abliterated: model.abliterated === true, metal: type === 'LLM' || ['bosun', 'pplx'].includes(model.engine),
     cells: [
       cell(model.size, gigabytes),
-      memoryCell(model, tokens),
-      contextCell(maximum, tokens),
+      memoryCell(model, maximum),
+      cell(maximum, number),
       capabilityCell(capabilities.filter(tag => tag !== 'Unverified chat')),
       model.ollama_tag && ollamaID ? cell('Ollama', () => ollamaLink(ollamaID)) : cell('Local'),
     ].join(''),
@@ -341,7 +333,7 @@ function renderPage() {
     <details class="capability-key"><summary>About capabilities</summary>
     <p>Native and emulated tools describe how Fritz requests actions. Verified tools passed a call, argument and result check. Reasoning and vision can reflect the publisher’s model. Fritz runs local GGUFs in text mode. Chat verification is separate.</p></details>
     ${table('Local models', localColumns, local)}
-    <p class="catalog-note">Est. RAM includes resident weights and the standard KV cache at the default context. Runtime buffers require additional memory. Context shows default / maximum tokens when they differ. Ollama Library listings show the published maximum.</p>
+    <p class="catalog-note">Context shows the published maximum. Fritz fits the local chat window to available memory at startup. Est. RAM includes resident weights and the standard KV cache at the token count shown on hover. Runtime buffers require additional memory.</p>
   </section>
   <section id="remote" data-catalog-location>
     <h2>Remote models</h2>

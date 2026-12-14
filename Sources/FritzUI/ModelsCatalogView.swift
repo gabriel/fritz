@@ -107,9 +107,7 @@ public struct ModelsCatalogView: View {
         var context: ModelContext? { descriptor?.context ?? model.context }
         var maximumContext: UInt32? { context?.windowTokens ?? context?.inputTokens }
         var contextTokens: UInt32? {
-            guard let maximumContext else { return nil }
-            guard kind == .llm else { return maximumContext }
-            return automaticContextFit ?? context?.automaticWindowTokens ?? maximumContext
+            kind == .llm ? automaticContextFit ?? maximumContext : maximumContext
         }
     }
 
@@ -617,8 +615,7 @@ public struct ModelsCatalogView: View {
             return (title,
                     "Last Automatic fit on this Mac: \(fit.formatted()) tokens. \(maximumDetails) Available memory can change between chats.")
         }
-        return (title,
-                "Automatic target: up to \(available.formatted()) tokens. \(maximumDetails) Fritz checks available memory when the chat starts.")
+        return (title, "\(maximumDetails) Automatic fits the context to available memory when the model loads.")
     }
 
     private func compactSize(_ bytes: UInt64) -> String {

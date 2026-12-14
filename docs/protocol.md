@@ -61,9 +61,7 @@ as a string up to 128 KiB. `details` remains the bounded display field.
 Model discovery returns a `context` object for each model. `windowTokens`
 is the advertised model window, `inputTokens` and `outputTokens` are separate
 caps where published, and `effectiveWindowTokens` is a reported route or
-runtime capacity. For native models with a startup ceiling,
-`automaticWindowTokens` is the maximum Fritz considers in Automatic mode.
-The actual automatic local window is determined when the model loads.
+runtime capacity. Fritz determines the Automatic local window when the model loads.
 `source` is `provider`, `catalog`, `fritz`, or `unknown`.
 Missing limits are omitted. Discovery takes live values from the connected
 endpoint. Ollama provides architecture limits via `/api/show` and reports
@@ -75,10 +73,12 @@ The optional `context` object accepts `automaticCompaction` (defaults to true),
 adapt to the model. Local budgeting uses the window actually allocated by
 llama.cpp. Without an explicit reply budget, native chat reserves up to 2,048
 tokens or half the loaded model’s context window, whichever is smaller.
-Automatic measures candidate windows up to the catalog startup
-ceiling or the model’s published limit and accounts for model weights, KV cache,
-compute buffers, and runtime headroom. Inkling can use smaller prompt-processing
-batches to fit a larger window. Automatic reserves at least 4 GiB or one quarter
+Automatic probes the published model limit first. If it exceeds the memory
+budget, Fritz searches for the largest fitting window in llama.cpp’s 256-token
+allocation blocks, down to 8,192 tokens or the model limit if smaller.
+The estimate includes model weights, KV cache, compute buffers and runtime
+headroom. Inkling can use smaller prompt-processing batches to fit a larger
+window. Automatic reserves at least 4 GiB or one quarter
 of Metal’s recommended working set, whichever is larger. It also limits the
 allocation to estimated available system memory minus 1 GiB. This system-wide
 estimate includes memory in use by other apps and is sampled during startup.
