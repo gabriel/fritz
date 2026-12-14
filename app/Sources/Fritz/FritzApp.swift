@@ -476,7 +476,8 @@ private struct FritzWorkspaceView: View {
             }
             ToolbarItem(placement: .primaryAction) {
                 let instances = localModelInstances
-                ModelStatusButton(models: activeLocalModels(instances), modelWeights: modelWeightBytes(instances)) {
+                ModelStatusButton(models: activeLocalModels(instances), chatModel: state.localChat.current?.status,
+                                  modelWeights: modelWeightBytes(instances)) {
                     selectedModelStatus = $0
                 }
             }
@@ -550,6 +551,10 @@ struct LocalModelStatus: Identifiable {
         return ModelsRuntimeSession.startupTitle(loadProgress: loadProgress)
     }
 
+    var toolbarName: String {
+        name.prefix { $0 != "(" }.split(whereSeparator: \.isWhitespace).prefix(2).joined(separator: " ")
+    }
+
     init?(id: String, session: ModelsRuntimeSession, name: String?) {
         let phase: Phase
         switch session.status {
@@ -566,16 +571,24 @@ struct LocalModelStatus: Identifiable {
 private struct ModelStatusButton: View {
     @State private var showingDetails = false
     let models: [LocalModelStatus]
+    let chatModel: LocalModelStatus?
     let modelWeights: UInt64?
     let selectModel: (LocalModelStatus) -> Void
     @State private var freeMemory: UInt64?
     private let totalMemory = ProcessInfo.processInfo.physicalMemory
 
     var body: some View {
+        let percentFree = freeMemory.map {
+            (Double($0) / Double(totalMemory)).formatted(.percent.precision(.fractionLength(0)))
+        }
         let free = freeMemory.map { "\(gibibytes($0))G" } ?? "—"
         let weights = modelWeights.flatMap { $0 > 0 ? gibibytes($0) : nil }
         let total = gibibytes(totalMemory)
-        let spokenFree = freeMemory.map { "\(gibibytes($0)) GiB free" } ?? "Free memory unavailable"
+        let spokenFree = if let freeMemory, let percentFree {
+            "\(percentFree) free (\(gibibytes(freeMemory)) GiB)"
+        } else {
+            "Free memory unavailable"
+        }
         let spokenMemory = "\(spokenFree), \(total) GiB total" + (weights.map { ", \($0) GiB estimated model weights" } ?? "")
         let active = models.contains { $0.phase == .loaded || $0.phase == .running }
         let status = models.map { "\($0.name) · \($0.title)" }.joined(separator: "\n")
@@ -585,16 +598,20 @@ private struct ModelStatusButton: View {
             showingDetails.toggle()
         } label: {
             HStack(spacing: 6) {
-                if models.isEmpty {
-                    Image(systemName: "memorychip")
-                } else {
+                if let model = chatModel ?? models.first {
                     Image(systemName: active ? "circle.fill" : "clock.fill")
                         .font(.caption)
                         .foregroundStyle(active ? Color.green : Color.orange)
+                    Text(model.toolbarName)
+                        .lineLimit(1)
+                        .frame(maxWidth: 110)
+                    Text("·")
+                } else {
+                    Image(systemName: "memorychip")
                 }
-                Text("\(free) / \(total)G")
-                    .font(.callout.monospacedDigit())
+                Text(percentFree.map { "\($0) free" } ?? "—")
             }
+            .font(.callout.monospacedDigit())
             .fixedSize()
             .padding(.horizontal, 8)
         }

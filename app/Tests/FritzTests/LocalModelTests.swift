@@ -5,6 +5,19 @@ import FritzUI
 @testable import FritzApp
 
 final class LocalModelTests: XCTestCase {
+    func testToolbarNameKeepsShortNamesAndOmitsVariantDetails() {
+        for (name, expected) in [
+            ("Inkling 2 Mini", "Inkling 2"),
+            ("Inkling 2 Mini (UD-IQ3_XXS)", "Inkling 2"),
+            ("Qwen3.8 9B Distill", "Qwen3.8 9B"),
+            ("Ornith (Ollama)", "Ornith"),
+            ("Laya", "Laya"),
+        ] {
+            let model = LocalModelStatus(id: "local", name: name, phase: .loaded)
+            XCTAssertEqual(model.toolbarName, expected, name)
+        }
+    }
+
     func testBundledCatalogAndFritzProvider() throws {
         let catalog = NativeModelDescriptor.catalog
         XCTAssertFalse(catalog.isEmpty)
