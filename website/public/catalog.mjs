@@ -1,3 +1,32 @@
+const theme = document.querySelector('.theme');
+const systemDark = matchMedia('(prefers-color-scheme: dark)');
+const themeKey = 'fritz.catalog.theme';
+let preference;
+try {
+  preference = localStorage.getItem(themeKey);
+} catch { /* Storage is optional in private browsing. */ }
+
+function applyTheme() {
+  const mode = preference || (systemDark.matches ? 'dark' : 'light');
+  document.documentElement.dataset.theme = mode;
+  for (const button of theme.querySelectorAll('button')) {
+    button.setAttribute('aria-pressed', String(button.dataset.theme === mode));
+  }
+}
+
+for (const button of theme.querySelectorAll('button')) {
+  button.addEventListener('click', () => {
+    preference = button.dataset.theme;
+    applyTheme();
+    try {
+      localStorage.setItem(themeKey, preference);
+    } catch { /* Keep the choice for this page. */ }
+  });
+}
+systemDark.addEventListener('change', applyTheme);
+applyTheme();
+theme.hidden = false;
+
 const navigation = document.querySelector('.catalog-nav');
 if (navigation) {
   const links = [...navigation.querySelectorAll('a')];
@@ -28,12 +57,30 @@ function enableCatalog(section) {
   section.querySelector('h2').classList.add('visually-hidden');
   const form = section.querySelector('form');
   const status = section.querySelector('.catalog-status');
+  const clear = form.querySelector('[type="reset"]');
+  const more = form.querySelector('.more');
+  const extra = form.querySelector('.extra');
+  const count = more.querySelector('span');
+  more.addEventListener('click', () => {
+    extra.hidden = !extra.hidden;
+    more.setAttribute('aria-expanded', String(!extra.hidden));
+  });
   const table = section.querySelector('table');
   const headings = [...table.tHead.rows[0].cells];
+  const mobileSort = document.createElement('select');
+  mobileSort.setAttribute('aria-label', 'Sort models');
+  for (const [index, heading] of headings.entries()) {
+    for (const direction of [1, -1]) {
+      mobileSort.add(new Option(`${heading.textContent} ${direction === 1 ? '↑' : '↓'}`, `${index}:${direction}`));
+    }
+  }
+  mobileSort.addEventListener('change', () => sort(...mobileSort.value.split(':').map(Number)));
+  form.querySelector('.results').append(mobileSort);
   const collation = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
   const body = table.tBodies[0];
   const rows = [...body.rows].map((element) => {
     const values = [...element.cells].map((cell, index) => {
+      cell.dataset.label = headings[index].textContent;
       if (cell.dataset.value === '') return null;
       return headings[index].dataset.sortType === 'number' ? Number(cell.dataset.value) : cell.dataset.value;
     });
@@ -49,6 +96,9 @@ function enableCatalog(section) {
   function sort(index, direction) {
     if (sortColumn !== undefined) headings[sortColumn].removeAttribute('aria-sort');
     sortColumn = index;
+    // Clearing filters should retain the current order on mobile too.
+    mobileSort.value = `${index}:${direction}`;
+    for (const option of mobileSort.options) option.defaultSelected = option.selected;
     headings[index].setAttribute('aria-sort', direction > 0 ? 'ascending' : 'descending');
     rows.sort((a, b) => {
       const left = a.values[index];
@@ -67,6 +117,10 @@ function enableCatalog(section) {
   function applyFilters() {
     const filters = Object.fromEntries(new FormData(form));
     const query = filters.query.toLowerCase().trim();
+    const active = [...extra.querySelectorAll('input, select')].filter((control) => filters[control.name]);
+    count.hidden = !active.length;
+    count.textContent = active.length;
+    clear.hidden = !Object.values(filters).some(Boolean);
     let matches = 0;
     for (const row of rows) {
       const visible = row.searchable.includes(query)
@@ -82,6 +136,7 @@ function enableCatalog(section) {
       row.element.hidden = !visible;
       if (visible) matches++;
     }
+    status.classList.toggle('empty', !matches);
     status.textContent = matches ? `${matches} ${matches === 1 ? 'model' : 'models'}` : 'No models match your filters.';
     table.parentElement.hidden = matches === 0;
   }
@@ -95,9 +150,11 @@ function enableCatalog(section) {
   form.addEventListener('submit', (event) => event.preventDefault());
   form.addEventListener('input', applyFilters);
   // The reset event fires before the browser restores the controls.
-  form.addEventListener('reset', () => requestAnimationFrame(applyFilters));
+  form.addEventListener('reset', () => requestAnimationFrame(() => {
+    applyFilters();
+    form.elements.query.focus();
+  }));
   form.hidden = false;
-  status.hidden = false;
   applyFilters();
 }
 

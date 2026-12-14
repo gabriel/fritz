@@ -53,6 +53,33 @@ const ollamaListings = new Map(catalog.ollama_local.models.map((model) => [model
 const ollamaURL = (id) => `https://ollama.com/library/${encodeURIComponent(id)}`;
 const ollamaLink = (id) => `<a href="${ollamaURL(id)}">Ollama</a>`;
 
+const icons = {
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
+  moon: '<path d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z"/>',
+  code: '<path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/>',
+  laptop: '<rect x="4" y="4" width="16" height="13" rx="2"/><path d="M2 20h20"/>',
+  cloud: '<path d="M7 19a5 5 0 0 1-1-10 7 7 0 0 1 13 2 4 4 0 0 1-1 8Z"/>',
+  search: '<circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/>',
+  filters: '<path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/>',
+};
+
+function icon(name) {
+  return `<svg class="icon" aria-hidden="true" viewBox="0 0 24 24">${icons[name]}</svg>`;
+}
+
+// A mirrored pixel pattern gives each creator a consistent visual marker.
+function creatorMark(creator) {
+  let hash = 0;
+  for (const character of creator) hash = Math.imul(31, hash) + character.codePointAt(0) | 0;
+  let pixels = '';
+  for (let y = 0; y < 5; y++) {
+    for (let x = 0; x < 5; x++) {
+      if (hash & (1 << (3 * y + Math.min(x, 4 - x)))) pixels += `M${x} ${y}h1v1h-1z`;
+    }
+  }
+  return `<svg class="mark tint-${Math.abs(hash) % 6}" aria-hidden="true" viewBox="0 0 5 5"><path d="${pixels}"/></svg>`;
+}
+
 function modelDetails(id, name, creator, type, metadata, listing = metadata) {
   const sources = metadata.weight_variants ?? listing.weight_variants ?? [{ url: metadata.weights_url ?? listing.weights_url }];
   const weights = sources.filter(({ url }) => url?.startsWith('https://huggingface.co/'))
@@ -60,11 +87,18 @@ function modelDetails(id, name, creator, type, metadata, listing = metadata) {
   const variants = listing.variants?.map(({ tag, download_sizes: sizes }) =>
     `<li><a href="${ollamaURL(`${listing.id ?? id}:${tag}`)}">${escape(tag)}</a> · ${escape(sizes.join('–'))}</li>`).join('');
   const tags = variants ? `<ul aria-label="Ollama tags">${variants}</ul>` : '';
-  return `<details><summary>${escape(name || id)} <span class="model-type">${escape(type)}</span><small>${escape(creator)} · ${escape(id)}</small></summary>${weights}${tags}<pre>${escape(JSON.stringify(metadata, null, 2))}</pre></details>`;
+  return `<details><summary>${creatorMark(creator)}
+    <span class="identity">${escape(name || id)} <span class="model-type">${escape(type)}</span><small>${escape(creator)} · ${escape(id)}</small></span>
+    </summary><div class="metadata">${weights}${tags}<pre>${escape(JSON.stringify(metadata, null, 2))}</pre></div></details>`;
 }
 
 function cell(value, format = escape, className = '') {
   return `<td${className ? ` class="${className}"` : ''} data-value="${escape(value)}">${value == null ? '—' : format(value)}</td>`;
+}
+
+function capabilityCell(capabilities) {
+  return cell(capabilities.join(', ') || null, () =>
+    capabilities.map((value) => `<span>${escape(value)}</span>`).join(' '), 'capabilities');
 }
 
 function releaseCell(model) {
@@ -112,7 +146,7 @@ function localRow(model) {
       cell(model.memory_gb, (memory) => `${number(memory)} GB`),
       cell(score?.points, (points) => `<a href="${escape(score.source_url)}" title="${escape(score.configuration)}">${points}</a>`),
       cell(model.limit?.context ?? model.limit?.input, number),
-      cell(capabilities.join(', ') || null, escape, 'capabilities'),
+      capabilityCell(capabilities),
       model.ollama_tag && ollamaID ? cell('Ollama', () => ollamaLink(ollamaID)) : cell('Local'),
     ].join(''),
   });
@@ -139,7 +173,7 @@ function ollamaRow(model) {
     cells: [
       cell(bytes, () => escape(sizes.join('–'))),
       cell(null), cell(null), cell(tokens, number),
-      cell(capabilities.join(', ') || null, escape, 'capabilities'), cell('Ollama', () => ollamaLink(id)),
+      capabilityCell(capabilities), cell('Ollama', () => ollamaLink(id)),
     ].join(''),
   });
 }
@@ -165,13 +199,13 @@ function remoteRow(provider, id, model, { creator = model.creator ?? remoteCreat
       cell(providerNames[provider] ?? provider),
       cell((model.cost ?? model.audio_cost)?.input, price), cell((model.cost ?? model.audio_cost)?.output, price),
       cell(model.cost?.cache_read, price),
-      cell((model.limit?.context || model.limit?.input) || null, number), cell(capabilities.join(', ') || null, escape, 'capabilities'),
+      cell((model.limit?.context || model.limit?.input) || null, number), capabilityCell(capabilities),
     ].join(''),
   });
 }
 
 function select(label, name, entries) {
-  return `<label>${escape(label)} <select name="${name}">${entries.map(([value, text]) =>
+  return `<label><span>${escape(label)}</span><select name="${name}">${entries.map(([value, text]) =>
     `<option value="${escape(value)}">${escape(text)}</option>`).join('')}</select></label>`;
 }
 
@@ -194,16 +228,21 @@ function filters({ local = false, models }) {
   ];
   const capabilities = [...new Set(models.flatMap((model) => model.capabilities))]
     .sort((a, b) => a.localeCompare(b));
+  const [origin, ...extra] = local ? localFilters : remoteFilters;
+  const id = local ? 'local' : 'remote';
   return `<form class="catalog-filters" hidden>
-    <label class="catalog-search">Search models <input name="query" type="search" placeholder="Name, ID, creator, or capability"></label>
+    <label class="catalog-search">${icon('search')}<input name="query" type="search" aria-label="Search models" placeholder="Search models, creators, capabilities…"></label>
     ${creatorFilter}
     ${select('Model type', 'type', [['', 'All model types'], ['LLM', 'LLMs'], ['Decision', 'Decision models'], ['Speech', 'Speech models'], ...(local ? [['Embedding', 'Embedding'], ['OCR', 'OCR']] : [])])}
-    ${(local ? localFilters : remoteFilters).join('')}
+    <button class="more" type="button" aria-expanded="false" aria-controls="${id}-filters">${icon('filters')} Filters <span hidden></span></button>
+    <div class="extra" id="${id}-filters" hidden>
+    ${origin}
     ${select('Capability', 'capability', [['', 'All capabilities'],
       ...capabilities.map((value) => [value, value[0].toUpperCase() + value.slice(1)])])}
-    <button type="reset">Clear filters</button>
-  </form>
-  <p class="catalog-status" role="status" hidden></p>`;
+    ${extra.join('')}
+    </div>
+    <div class="results"><p class="catalog-status" role="status"></p><button type="reset" hidden>Clear filters</button></div>
+  </form>`;
 }
 
 function renderPage() {
@@ -230,15 +269,20 @@ function renderPage() {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fritz model catalog</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/styles.css">
-<link rel="stylesheet" href="/catalog.css?v=3"><script src="/catalog.mjs?v=4" type="module"></script></head>
-<body><header class="nav"><div class="nav-inner">
+<link rel="stylesheet" href="/catalog.css?v=4"><script src="/catalog.mjs?v=5" type="module"></script></head>
+<body><header><div class="bar">
   <a class="wordmark" href="/" aria-label="Fritz home"><span class="raven raven--mark" aria-hidden="true"></span><span>fritz</span></a>
-  <a href="/supported-models.json">View JSON</a>
+  <a class="json" href="/supported-models.json">${icon('code')} View JSON</a>
+  <div class="theme" role="group" aria-label="Appearance" hidden>
+    <button type="button" data-theme="light" aria-label="Light mode" title="Light mode">${icon('sun')}</button>
+    <button type="button" data-theme="dark" aria-label="Dark mode" title="Dark mode">${icon('moon')}</button>
+  </div>
 </div></header>
 <main class="catalog">
-  <h1>Model catalog</h1><p class="catalog-version">Version ${escape(catalog.catalog_version)}</p>
+  <div class="title"><h1>Model catalog</h1><span class="catalog-version">Version ${escape(catalog.catalog_version)}</span></div>
   <nav class="catalog-nav" aria-label="Model locations">
-    <a href="#local">Local models</a><a href="#remote">Remote models</a>
+    <a href="#local">${icon('laptop')} Local models <span>${local.length}</span></a>
+    <a href="#remote">${icon('cloud')} Remote models <span>${remote.length}</span></a>
   </nav>
   <section id="local" data-catalog-location>
     <h2>Local models</h2>
