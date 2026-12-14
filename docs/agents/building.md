@@ -4,7 +4,7 @@
 
 ## Build and run
 
-Requires macOS 15+, full Xcode with Swift 6.3+, and mise. `mise.toml` is the
+Requires macOS 15+, full Xcode with Swift 6.3+, and [mise](https://mise.jdx.dev/getting-started.html). `mise.toml` is the
 source of truth for development tasks as well as Rust (including rustfmt and Clippy), Python, CMake, Node/npm,
 XcodeGen, GitHub CLI, sccache, and the checksum-verified llama.cpp source archive.
 `mise setup` installs these versions before resolving dependencies. Xcode
@@ -30,9 +30,11 @@ checkout on any branch, or on `main` in a linked worktree, without a PR lookup. 
 linked branches use `dist/FritzDebug{PR number}.app` when GitHub CLI can resolve a PR;
 linked branches without a resolvable PR and all detached checkouts use
 `dist/FritzDebug{checkout hash}.app`. Chromium uses the same naming rules with
-the `FritzCrDebug` prefix. The checkout-path hash still gives each Debug app
-a separate bundle ID, data directory, Keychain service, and UserDefaults domain. Debug
-builds have no update feed. When a new Debug instance starts, it waits for earlier
+the `FritzCrDebug` prefix. Each checkout has its own data directory, Keychain service and UserDefaults domain.
+WebKit Debug builds share a bundle ID and Apple Development signing identity
+so macOS can recognize them across rebuilds. Set `FRITZ_CODE_SIGN_IDENTITY`
+to your Apple Development certificate name if you build with a different identity.
+Chromium Debug builds have checkout-specific IDs. Debug builds have no update feed. When a new Debug instance starts, it waits for earlier
 instances of the same bundle identity in its staging directory to quit normally
 before opening its data. `CONFIGURATION=release mise build` stages the optimized
 `dist/Fritz.app`; neither command installs to `/Applications`. Both bundles include the
@@ -44,6 +46,40 @@ launching, notarizing, packaging, or publishing. Rust and Xcode compile concurre
 with full logs in `dist/build-logs/`. Local Swift builds use only the host architecture;
 distribution keeps its existing architecture settings and always stages a fresh
 artifact.
+
+If Fritz reports a newer state database schema, reopen the profile with the Fritz
+build that last used it or a later compatible build. Keep the database files to
+preserve your saved state. For local development, `mise dev-open` uses a Debug
+profile specific to the checkout. When testing a local Release build, set
+`FRITZ_DATA_DIR` to an isolated directory to protect your regular profile from
+schema upgrades.
+
+## Chromium edition
+
+The default app uses system WebKit. To build the Chromium edition from the same
+source, set `BROWSER_ENGINE` when you build.
+
+```sh
+BROWSER_ENGINE=chromium mise dev-open
+BROWSER_ENGINE=chromium CONFIGURATION=release mise build
+```
+
+Apple silicon Chromium builds use the [pinned rel-tools framework and corresponding source](https://github.com/rel-me/rel-tools/releases/tag/cef-158.0.7-macos-arm64.1).
+Intel builds use the pinned upstream x86_64 CEF distribution. Both builds verify
+the archive SHA-256 before compiling. To use an existing compatible
+macOS CEF binary distribution, set `FRITZ_CEF_ROOT` to its extracted directory
+when running the Chromium build. The bridge builds against the supplied headers
+and the app bundles the matching framework. The build uses the distribution’s `CEFPreferenceDefaults.json` when present.
+To override its request-context preferences, set `FRITZ_CEF_PREFERENCES` to a JSON object mapping
+preference names to their typed defaults. Fritz bundles this file at build time. The optimized app stages
+at `dist/Fritz Chromium.app`. Chromium has its own app identity, settings, and
+website data. Each Chromium Debug or ad-hoc rebuild receives its own encrypted
+browser profile and Keychain namespace. A certificate-signed Release build uses
+a stable Fritz Chromium namespace across updates.
+
+The [Fritz download page](https://getfritz.app/) offers a separate Apple silicon
+installer. Use that installer or rebuild from source to update Chromium.
+In-app automatic updates are available for the default WebKit edition.
 
 ## Build caches
 

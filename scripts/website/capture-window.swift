@@ -41,11 +41,28 @@ import ScreenCaptureKit
                   ["Ask Fritz anything", "Ask for follow-up changes"].contains(prompt) else { return }
             guard AXUIElementSetAttributeValue(editor, kAXValueAttribute as CFString, args[3] as CFString) == .success
             else { throw failure("Could not enter the example message.") }
-            // Send Return or Tab only to this app instance.
-            let key: CGKeyCode = args[4] == "send" ? 36 : 48
-            try await Task.sleep(for: .milliseconds(200))
-            for down in [true, false] {
-                CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: down)?.postToPid(app.processIdentifier)
+            if args[4] == "send" {
+                // The composer can still be updating its enabled state after the edit.
+                func pressSend(in element: AXUIElement) -> Bool {
+                    if attribute(element, kAXRoleAttribute) as? String == "AXButton",
+                       attribute(element, kAXDescriptionAttribute) as? String == "Send",
+                       attribute(element, kAXEnabledAttribute) as? Bool == true {
+                        return AXUIElementPerformAction(element, kAXPressAction as CFString) == .success
+                    }
+                    for child in attribute(element, kAXChildrenAttribute) as? [AXUIElement] ?? [] {
+                        if pressSend(in: child) { return true }
+                    }
+                    return false
+                }
+                guard let window = attribute(process, kAXFocusedWindowAttribute) else { return }
+                for _ in 0..<20 {
+                    try await Task.sleep(for: .milliseconds(100))
+                    if pressSend(in: window as! AXUIElement) {
+                        print("entered")
+                        return
+                    }
+                }
+                throw failure("Could not press Send in the example chat.")
             }
             print("entered")
             return
@@ -61,7 +78,7 @@ import ScreenCaptureKit
                 && $0.frame.width >= 540 && $0.frame.height >= 440
         }
         guard windows.count == 1, let window = windows.first else {
-            throw failure("Expected exactly one visible Fritz chat window; close other app windows.")
+            throw failure("Expected exactly one visible Fritz window; close other app windows.")
         }
         let filter = SCContentFilter(desktopIndependentWindow: window)
         let configuration = SCStreamConfiguration()
