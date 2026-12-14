@@ -71,6 +71,10 @@ description = "Upload the signed iOS archive to App Store Connect"
 shell = "{{ vars.locked_shell }}"
 run = "./scripts/build-ios.sh upload"
 
+[tasks.test-mac-mini]
+description = "Run CI for the pushed commit on the Mac mini under runner-ci"
+run = "python3 scripts/test-mac-mini.py"
+
 [tasks.test]
 description = "Run Rust, runtime, and Swift tests"
 shell = "{{ vars.locked_shell }}"

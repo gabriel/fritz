@@ -19,7 +19,16 @@ for setup and action behavior.
 
 ## Checks and staged artifact
 
-For runtime changes:
+In Codex, use the Test button or `mise test-mac-mini`. Both use GitHub CLI
+authenticated for `gabriel/fritz` and require a clean checkout with the current
+branch pushed under the same name. A detached checkout must match remote
+`main`. The command joins active CI for that branch and commit or dispatches
+CI, prints the run URL, and waits for success including the isolated macOS job.
+It never commits, pushes, or runs tests on the local desktop. An automatic PR
+run for the same head already covers these tests and `mise check`. See
+[CI](#ci) for runner requirements and snapshot artifacts.
+
+For explicitly requested local runtime verification:
 
 ```sh
 mise test

@@ -253,7 +253,10 @@ AppKit scroll views are also pinned to overlay scrollers.
 Native table column widths are rounded up to whole points before capture to avoid
 a half-point autosizing variation in header dividers across AppKit initialization contexts.
 
-Run `mise check-ui-snapshots` before committing shared UI changes. CI enables
+In Codex, use PR CI or `mise test-mac-mini` for shared UI changes. Keep
+interactive checks and snapshot recording off the local desktop unless
+explicitly requested. Report any manual checks that remain unverified.
+For local comparison, run `mise check-ui-snapshots`. CI enables
 comparison mode in the full root Swift test suite after compiling it, and
 uploads mismatches from `dist/snapshot-failures`. Ordinary
 `mise test` skips the visual suite so CLI/unit tests work without a GUI session.

@@ -39,8 +39,9 @@ requires the corresponding user request.
 
 ## Tests, logging, and signing
 
-Run the affected repository checks (`mise test` and `mise check` for runtime
-changes). Distinguish setup/fixture failures, compiler errors, assertions,
+Use PR CI or `mise test-mac-mini` for tests and runtime checks in Codex.
+Only exercise the local desktop when the user requests local testing.
+Distinguish setup/fixture failures, compiler errors, assertions,
 crashes, and async timing failures. Narrow reruns around the failing case; a
 suspected flake needs evidence. Visual changes also require
 [native UI checks](../../../docs/agents/ui-verification.md).
