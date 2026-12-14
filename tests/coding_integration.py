@@ -5,7 +5,6 @@ from pathlib import Path
 from contextlib import ExitStack
 import queue
 import signal
-import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -70,15 +69,15 @@ def main():
     url = f"http://127.0.0.1:{server.server_address[1]}"
     with tempfile.TemporaryDirectory(prefix="fritz-code-") as directory, ExitStack() as restore_trash:
         root = Path(directory)
-        project = root / "project"
-        project.mkdir()
-        (project / "AGENTS.md").write_text("Preserve unrelated files.\n")
+        folder = root / "folder"
+        folder.mkdir()
+        (folder / "AGENTS.md").write_text("Preserve unrelated files.\n")
         env = dict(os.environ, FRITZ_DATA_DIR=str(root / "data"))
         connection_id = str(uuid.uuid4())
         def request(kind="openai-compatible", model="coding-test", **overrides):
-            return {"connectionId": connection_id, "model": model, "messages": [{"role": "user", "content": "Change before to after in hello.txt and verify it."}], "projectPath": str(project), **overrides}
+            return {"connectionId": connection_id, "model": model, "messages": [{"role": "user", "content": "Change before to after in hello.txt and verify it."}], "folderPath": str(folder), **overrides}
         def config(kind="openai-compatible", model="coding-test", **overrides):
-            return {"request": request(kind, model, **overrides), "connection": {"id": connection_id, "name": "Mock", "provider": kind, "baseUrl": url if kind == "ollama" else url + "/v1", "modelId": model}, "apiKey": None, "projectAccess": "commands"}
+            return {"request": request(kind, model, **overrides), "connection": {"id": connection_id, "name": "Mock", "provider": kind, "baseUrl": url if kind == "ollama" else url + "/v1", "modelId": model}, "apiKey": None, "folderAccess": "commands"}
         def run(config):
             p = Process(["fritz-harness", "chat"], env)
             p.send(config)
@@ -91,7 +90,7 @@ def main():
             p.finish()
             return events
         for kind in ["openai-compatible", "openrouter", "openai", "anthropic", "gemini", "ollama"]:
-            (project / "hello.txt").write_text("before\n")
+            (folder / "hello.txt").write_text("before\n")
             events = run(config(kind))
             assert events[-1]["type"] == "result", (kind, events)
             usage_events = [event for event in events if event["type"] == "usage"]
@@ -100,13 +99,13 @@ def main():
             if kind == "anthropic":
                 assert all(event["usage"].get("input_tokens") == 10 and event["usage"].get("output_tokens") == 32 for event in usage_events), usage_events
 
-            assert (project / "hello.txt").read_text() == "after\n", kind
+            assert (folder / "hello.txt").read_text() == "after\n", kind
             assert len([e for e in events if e["type"] == "tool_start"]) == 3, kind
             assert all(e["success"] for e in events if e["type"] == "tool_end"), kind
             assert "verified" in "".join(e.get("text", "") for e in events), kind
             print(f"PASS: {kind} read → edit → command → answer")
         for model, last_type in [("invalid-tool", "result"), ("unsafe-path", "result"), ("partial-tool", "error"), ("loop-test", "error")]:
-            (project / "hello.txt").write_text("before\n")
+            (folder / "hello.txt").write_text("before\n")
             events = run(config(model=model, maxTurns=3))
             assert events[-1]["type"] == last_type, events
             assert not (root / "outside.txt").exists()
@@ -115,23 +114,23 @@ def main():
             if model == "loop-test":
                 assert len([e for e in events if e["type"] == "tool_start"]) == 2
         for kind in ["openai-compatible", "openrouter", "openai", "anthropic", "gemini", "ollama"]:
-            events = run(config(kind, projectPath=None))
+            events = run(config(kind, folderPath=None))
             assert events[-1]["type"] == "result", (kind, events)
             assert not any(e["type"].startswith("tool_") for e in events), kind
             assert "tools" not in CodingProvider.requests[-1], kind
         # A provider cannot execute unadvertised tools without an attached workspace.
-        events = run(config(model="cancel-command", projectPath=None))
-        assert events[-1]["type"] == "error" and "without an attached project" in events[-1]["message"]
+        events = run(config(model="cancel-command", folderPath=None))
+        assert events[-1]["type"] == "error" and "without an attached folder" in events[-1]["message"]
         assert not any(e["type"] == "tool_start" for e in events)
-        assert not (project / "running.pid").exists()
-        events = run(config(projectPath=str(root / "missing")))
+        assert not (folder / "running.pid").exists()
+        events = run(config(folderPath=str(root / "missing")))
         assert events[-1]["type"] == "error"
         # A direct harness must stop the command and descendants on private-stdin EOF.
         for termination in ("eof", "sigterm"):
             p = Process(["fritz-harness", "chat"], env)
             p.send(config(model="cancel-command"))
-            shell = wait_file(project / "running.pid")
-            descendant = wait_file(project / "descendant.pid")
+            shell = wait_file(folder / "running.pid")
+            descendant = wait_file(folder / "descendant.pid")
             if termination == "sigterm":
                 p.child.terminate()
             else:
@@ -139,17 +138,34 @@ def main():
             p.finish()
             assert_gone(shell)
             assert_gone(descendant)
-            (project / "running.pid").unlink()
-            (project / "descendant.pid").unlink()
+            (folder / "running.pid").unlink()
+            (folder / "descendant.pid").unlink()
         # Service/CLI launches exercise the packaged sibling lookup and private credential handoff.
         data = root / "data"
         data.mkdir(exist_ok=True)
         saved = subprocess.run([str(BIN / "fritz"), "add-provider", "--name", "Test", "--provider", "openai-compatible", "--base-url", config()["connection"]["baseUrl"], "--model", "coding-test", "--default"], capture_output=True, text=True, env=env, check=True)
         connection_id = json.loads(saved.stdout)["defaultConnectionId"]
-        (project / "hello.txt").write_text("before\n")
-        cli = subprocess.run([str(BIN / "fritz"), "chat", "Fix hello.txt", "--project", str(project), "--project-access", "commands"], capture_output=True, text=True, env=env, timeout=15)
+        (folder / "hello.txt").write_text("before\n")
+        cli = subprocess.run([str(BIN / "fritz"), "chat", "Fix hello.txt", "--folder", str(folder), "--folder-access", "commands"], capture_output=True, text=True, env=env, timeout=15)
         assert cli.returncode == 0 and "verified" in cli.stdout, cli.stderr
         service = Process(["fritz", "--agent"], env)
+        service.send({"id": "catalog", "method": "tools.list", "params": {}})
+        catalog = service.receive()["result"]
+        assert set(catalog) == {"decision", "browser", "integrations"}, catalog
+        names = {tool["name"] for group in catalog.values() for tool in group}
+        assert "ask_user" in names and "search_past_chats" not in names
+        assert not any(name.startswith(("linear_", "github_", "inbox_", "project_")) for name in names)
+        for method, params in [
+            ("linear.inbox", {}), ("memory.recallPastChats", {}), ("github.list", {}),
+            ("inbox.list", {}), ("projects.list", {}),
+            ("chat", {"projectPath": str(folder)}), ("chat", {"projectAccess": "commands"}),
+            ("chat", {"recallPastChats": True}),
+        ]:
+            service.send({"id": "retired", "method": method, "params": params})
+            event = service.receive()
+            assert event["type"] == "error" and event["id"] == "retired", event
+            if method == "chat":
+                assert "Unsupported chat parameter" in event["message"], event
         # Exercise current request permissions through the agent and its child.
         # The provider deliberately requests the same tools even when omitted.
         reads = {"list_files", "read_file"}
@@ -158,25 +174,25 @@ def main():
             write_tools.append("trash_file")
         writes = reads | {"create_file", *write_tools}
         attempts = ["read_file", *write_tools, "run_command"]
-        sentinel = project / "command-ran"
+        sentinel = folder / "command-ran"
         for access, advertised, successful in [
             (None, reads, ["read_file"]),
             ("readWrite", writes, ["read_file", *write_tools]),
             ("disabled", set(), []),
             ("commands", writes | {"run_command"}, attempts),
         ]:
-            (project / "hello.txt").write_text("before\n")
-            model = "project-access"
+            (folder / "hello.txt").write_text("before\n")
+            model = "folder-access"
             if sys.platform == "darwin":
                 name = f"trash-{uuid.uuid4()}"
-                source = project / f"{name}.txt"
+                source = folder / f"{name}.txt"
                 trashed = Path.home() / ".Trash" / source.name
                 source.write_text("A recoverable Fritz test file.\n")
                 restore_trash.callback(trashed.unlink, missing_ok=True)
                 model += f"-{name}"
             params = request(model=model)
             if access is not None:
-                params["projectAccess"] = access
+                params["folderAccess"] = access
             first_request = len(CodingProvider.requests)
             service.send({"id": "permissions", "method": "chat", "params": params})
             completed = []
@@ -186,7 +202,7 @@ def main():
                 if event["type"] == "tool_end":
                     completed.append((event["name"], event["success"]))
                     if not event["success"]:
-                        assert "Project access does not allow" in event["details"], event
+                        assert "Folder access does not allow" in event["details"], event
                 if event["type"] in ("result", "error", "cancelled"):
                     assert event["type"] == "result", (access, event)
                     break
@@ -196,36 +212,36 @@ def main():
             wire = CodingProvider.requests[first_request]
             assert {tool["function"]["name"] for tool in wire.get("tools", [])} == advertised, access
             assert ("Preserve unrelated files." in json.dumps(wire)) == (access != "disabled")
-            assert (project / "hello.txt").read_text() == ("after\n" if "edit_file" in successful else "before\n")
+            assert (folder / "hello.txt").read_text() == ("after\n" if "edit_file" in successful else "before\n")
             assert sentinel.exists() == ("run_command" in successful)
             if sys.platform == "darwin":
                 assert source.exists() == ("trash_file" not in successful)
                 if "trash_file" in successful:
                     assert trashed.read_text() == "A recoverable Fritz test file.\n"
-        print("PASS: project access controls advertisement, dispatch, and folder guidance")
+        print("PASS: folder access controls advertisement, dispatch, and folder guidance")
         if sys.platform == "darwin":
             outside = root / "outside.txt"
             outside.write_text("keep outside")
-            (project / "subfolder").mkdir()
-            (project / "subfolder" / "keep").write_text("keep folder")
-            (project / "outside-link.txt").symlink_to(outside)
-            (project / "inside-link.txt").symlink_to(project / "hello.txt")
-            (project / ".git").mkdir()
-            (project / ".git" / "config").write_text("keep metadata")
+            (folder / "subfolder").mkdir()
+            (folder / "subfolder" / "keep").write_text("keep folder")
+            (folder / "outside-link.txt").symlink_to(outside)
+            (folder / "inside-link.txt").symlink_to(folder / "hello.txt")
+            (folder / ".git").mkdir()
+            (folder / ".git" / "config").write_text("keep metadata")
             events = run(config(model="trash-paths"))
             assert events[-1]["type"] == "result", events
             failures = [e for e in events if e["type"] == "tool_end"]
             assert len(failures) == 6 and all(not e["success"] for e in failures), failures
-            assert "relative project path" in failures[0]["details"]
-            assert all("regular project file" in e["details"] for e in failures[1:5]), failures
-            assert "relative project path" in failures[5]["details"]
+            assert "relative folder path" in failures[0]["details"]
+            assert all("regular file" in e["details"] for e in failures[1:5]), failures
+            assert "relative folder path" in failures[5]["details"]
             assert outside.read_text() == "keep outside"
-            assert (project / "subfolder" / "keep").read_text() == "keep folder"
-            assert (project / "outside-link.txt").is_symlink()
-            assert (project / "inside-link.txt").is_symlink()
-            assert (project / "hello.txt").read_text() == "after\n"
-            assert (project / ".git" / "config").read_text() == "keep metadata"
-            print("PASS: Trash rejects project root, directories, symlinks, traversal and Git metadata")
+            assert (folder / "subfolder" / "keep").read_text() == "keep folder"
+            assert (folder / "outside-link.txt").is_symlink()
+            assert (folder / "inside-link.txt").is_symlink()
+            assert (folder / "hello.txt").read_text() == "after\n"
+            assert (folder / ".git" / "config").read_text() == "keep metadata"
+            print("PASS: Trash rejects folder root, directories, symlinks, traversal and Git metadata")
         # Exercise the bidirectional service/harness wire with an app-side tab.
         # A mismatched reply cannot complete the pending invocation.
         tab = {"id": str(uuid.uuid4()), "title": "Live Tool Fixture", "url": url + "/browser-fixture"}
@@ -275,10 +291,10 @@ def main():
                 assert event["type"] == "result", event
                 break
         assert host_actions == ["inspect_page", "fill_field", "inspect_page", "click_element", "inspect_page", "read_page"]
-        print("PASS: scoped live browser calls and replies alongside project tools")
-        # An unattended condition turn has just one tool, even with a provider
-        # that supports the interactive browser and project tools in normal chat.
-        condition = request(model="inbox-condition", projectPath=None, browserTabs=[
+        print("PASS: scoped live browser calls and replies alongside folder tools")
+        # A read-only browser turn has just one tool, even with a provider
+        # that supports the interactive browser and folder tools in normal chat.
+        condition = request(model="read-only-tab", folderPath=None, browserTabs=[
             {**tab, "nativeObservation": True, "observationOnly": True}])
         service.send({"id": "condition", "method": "chat", "params": condition})
         answer = ""
@@ -298,76 +314,10 @@ def main():
                 assert event["type"] == "result", event
                 break
         assert json.loads(answer) == {"matched": True, "observation": "Pickup ready"}
-        print("PASS: Inbox condition reads a tab through the shared Rust reader with only read_page available")
-        transcript_path = data / "projects.sqlite"
-        project_id, another_project, current, source, other, archived = (str(uuid.uuid4()).upper() for _ in range(6))
-        source_url = f"fritz://past-chat/{source.lower()}"
-        with sqlite3.connect(transcript_path) as db:
-            db.executescript("""
-                CREATE TABLE threads(id TEXT PRIMARY KEY, project_id TEXT, title TEXT, archived INTEGER);
-                CREATE TABLE entries(id TEXT PRIMARY KEY, thread_id TEXT, status INTEGER, preview TEXT, body_bytes INTEGER);
-                CREATE TABLE bodies(entry_id TEXT, chunk INTEGER, text TEXT);
-            """)
-            for thread, scope, title, is_archived in [
-                (current, project_id, "Current", 0), (source, project_id, "Earlier plans", 0),
-                (other, another_project, "Outside project", 0), (archived, project_id, "Archived", 1),
-            ]:
-                db.execute("INSERT INTO threads VALUES (?, ?, ?, ?)", (thread, scope, title, is_archived))
-                message = str(uuid.uuid4()).upper()
-                body = "background " * 600 + "The plan is Cedar."
-                db.execute("INSERT INTO entries VALUES (?, ?, 1, ?, ?)", (message, thread, body[:5000], len(body)))
-                db.executemany("INSERT INTO bodies VALUES (?, ?, ?)", [(message, 0, body[:-4]), (message, 1, body[-4:])])
-            db.execute("INSERT INTO entries VALUES (?, ?, 0, 'Cedar unfinished', 16)", (str(uuid.uuid4()), source))
-
-        def lookup_recall(query):
-            service.send({"id": "recall-lookup", "method": "memory.recallPastChats",
-                          "params": {"threadId": current, "query": query}})
-            while True:
-                event = service.receive()
-                assert event["type"] == "result", event
-                if event["id"] == "recall-lookup":
-                    return event["result"]
-
-        match, = lookup_recall("CEDAR resolution")["matches"]
-        assert match["title"] == "Earlier plans" and match["sourceURL"] == source_url, match
-        assert "The plan is Cedar." in match["excerpt"], match
-        for recall in (False, True, False):
-            params = request(model="past-chat-search", projectPath=None,
-                             messages=[{"role": "user", "content": "Recall Cedar" if recall else "Say hello"}])
-            if recall:
-                params["recallPastChats"] = True
-            service.send({"id": "recall", "method": "chat", "params": params})
-            searches = 0
-            reply = ""
-            while True:
-                event = service.receive()
-                if event["id"] != "recall":
-                    assert event["type"] == "result", event
-                    continue
-                if event["type"] == "host_tool_call":
-                    assert recall and event["name"] == "search_past_chats", event
-                    assert json.loads(event["details"]) == {"query": "Cedar"}
-                    searches += 1
-                    result = lookup_recall("Cedar")
-                    match, = result["matches"]
-                    assert match["sourceURL"] == source_url, match
-                    service.send({"id": "recall-reply", "method": "chat.toolResult", "params": {
-                        "requestId": "recall", "toolCallId": event["toolCallId"], "result": result,
-                    }})
-                elif event["type"] == "delta":
-                    reply += event["text"]
-                elif event["type"] in ("result", "error"):
-                    assert event["type"] == "result", event
-                    break
-            assert searches == int(recall)
-            assert (f"[Source chat]({source_url})" in reply) == recall, reply
-        with sqlite3.connect(transcript_path) as db:
-            db.execute("DELETE FROM threads WHERE id = ?", (source,))
-        assert lookup_recall("Cedar") == {"matches": []}
-        print("PASS: FritzClaw recall is opt-in, project-scoped, and excludes deleted sources")
+        print("PASS: Read-only scope reads a tab through the shared Rust reader with only read_page available")
         event_url = f"fritz://calendar-event/{uuid.uuid4()}"
         for enabled in (False, True, False):
-            params = request(model="calendar-test", projectPath=None, messages=[
+            params = request(model="calendar-test", folderPath=None, messages=[
                 {"role": "user", "content": "Check Calendar" if enabled else "Say hello"}
             ])
             if enabled:
@@ -402,7 +352,7 @@ def main():
         # A desktop turn can use a read tool followed by an outbound proposal.
         # The host's decline is returned to the model and message text is absent from activity.
         service.send({"id": "integrations", "method": "chat", "params": request(
-            model="integration-tools", projectPath=None, includeCalendar=True,
+            model="integration-tools", folderPath=None, includeCalendar=True,
             desktopTools=["channel_send"], desktopChannels=["whatsapp"], messages=[
                 {"role": "user", "content": "Send tomorrow's calendar summary to WhatsApp."}
             ],
@@ -435,9 +385,9 @@ def main():
         print("PASS: Calendar read is per-message, with a source link and redacted tool activity")
         for termination in ("cancel", "eof", "sigterm"):
             service = Process(["fritz", "--agent"], env)
-            service.send({"id": "run", "method": "chat", "params": request(model="cancel-command", projectAccess="commands")})
-            shell = wait_file(project / "running.pid")
-            descendant = wait_file(project / "descendant.pid")
+            service.send({"id": "run", "method": "chat", "params": request(model="cancel-command", folderAccess="commands")})
+            shell = wait_file(folder / "running.pid")
+            descendant = wait_file(folder / "descendant.pid")
             if termination == "cancel":
                 service.send({"id": "stop", "method": "cancel", "params": {"requestId": "run"}})
                 while True:
@@ -455,8 +405,8 @@ def main():
                 service.finish()
             assert_gone(shell)
             assert_gone(descendant)
-            (project / "running.pid").unlink()
-            (project / "descendant.pid").unlink()
+            (folder / "running.pid").unlink()
+            (folder / "descendant.pid").unlink()
         print("PASS: recovery, path rejection, incomplete tools, turn limit, conversations without a workspace, EOF, SIGTERM, service Stop, descendant cleanup, and CLI")
     server.shutdown()
 

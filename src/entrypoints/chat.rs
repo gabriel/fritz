@@ -20,7 +20,7 @@ struct Cli {
 #[derive(Subcommand)]
 enum Command {
     /// Read one run configuration from stdin, then stream events. Keep stdin open;
-    /// closing it cancels the run. For interactive use, prefer fritz chat --project.
+    /// closing it cancels the run. For interactive use, prefer fritz chat --folder.
     Chat,
     /// Keep one local model loaded and accept sequential, independent turns over stdin.
     LocalSession {

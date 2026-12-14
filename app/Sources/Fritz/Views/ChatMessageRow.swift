@@ -8,10 +8,9 @@ struct ChatMessageRow: View {
     let isOpenUIEnabled: Bool
     let activity: ChatTurnActivity?
     let activeTools: [ChatToolActivity]
-    let repository: ProjectRepository
+    let repository: ChatRepository
     let openBody: () -> Void
     let copyResponse: @MainActor () async -> Bool
-    let saveToInbox: (() -> Void)?
     let addFollowUp: (String) -> Void
 
     var body: some View {
@@ -29,7 +28,7 @@ struct ChatMessageRow: View {
                     .padding(.trailing, 14)
                     .frame(maxWidth: .infinity, alignment: .trailing)
                 }
-                if !message.content.isEmpty { ChatUserMessage(content: message.content, saveToInbox: saveToInbox) }
+                if !message.content.isEmpty { ChatUserMessage(content: message.content) }
             } else {
                 if isActive {
                     if let activity { ChatTurnStatus(activity: activity) }
@@ -45,7 +44,7 @@ struct ChatMessageRow: View {
                                          isOpenUIEnabled: isOpenUIEnabled,
                                          allowsActions: !isActive && message.isComplete,
                                          copy: copyResponse,
-                                         saveToInbox: saveToInbox, addFollowUp: addFollowUp)
+                                         addFollowUp: addFollowUp)
                 }
                 if !isActive && !message.isComplete && !wasStopped {
                     if let failure = message.failureMessage {
@@ -85,14 +84,14 @@ struct ChatActivityRow: View {
     let maximumActivityCount: Int?
     let isActive: Bool
     let entryID: UUID
-    let repository: ProjectRepository
+    let repository: ChatRepository
 
     init(
         activities: [ChatToolActivity],
         maximumActivityCount: Int? = 6,
         isActive: Bool = true,
         entryID: UUID,
-        repository: ProjectRepository
+        repository: ChatRepository
     ) {
         self.activities = activities
         self.maximumActivityCount = maximumActivityCount
@@ -119,7 +118,7 @@ struct ChatActivityRow: View {
 
 struct ChatStoredBody: View {
     let entry: ChatMessage
-    let repository: ProjectRepository
+    let repository: ChatRepository
     @Environment(\.dismiss) private var dismiss
     @State private var chunks: [String] = []
     @State private var cursor: Int64 = 0
@@ -169,7 +168,7 @@ private struct ChatStoredToolDetails: View {
     let activity: ChatToolActivity
     let isActive: Bool
     let entryID: UUID
-    let repository: ProjectRepository
+    let repository: ChatRepository
     @State private var loaded: ChatToolActivity?
     @State private var error: String?
 

@@ -64,42 +64,6 @@ final class BrowserTabs: @preconcurrency BonsplitDelegate {
         }
     }
 
-    #if !FRITZ_CHROMIUM
-    func releaseConditionWindows(except active: Set<String>) {
-        for tab in pages.values where !active.contains(tab.referenceID.uuidString) {
-            tab.page?.endConditionMonitoring()
-        }
-    }
-    #endif
-
-    func conditionScope(_ reference: BrowserToolScope.Tab) async throws -> BrowserToolScope {
-        guard let tab = pages.values.first(where: { $0.referenceID.uuidString == reference.id }),
-              let url = tab.sessionEntry.url, let origin = websiteOrigin(reference.url),
-              websiteOrigin(url) == origin else {
-            throw AgentFailure(message: "The referenced tab was closed or left the original website.")
-        }
-        tab.activate()
-        guard let page = tab.page else { throw AgentFailure(message: "The referenced tab is unavailable.") }
-        #if !FRITZ_CHROMIUM
-        page.beginConditionMonitoring()
-        #endif
-        // Restored tabs load lazily. Let navigation settle before starting a model turn.
-        let deadline = ContinuousClock.now + .seconds(12)
-        while page.state.isLoading && ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(100))
-        }
-        let scope = BrowserToolScope(prompt: "", tabs: [reference], observationOnly: true) { [weak self] id in
-            guard let tab = self?.pages.values.first(where: { $0.referenceID.uuidString == id }),
-                  let current = tab.page, let url = current.state.url,
-                  websiteOrigin(url) == origin else { return nil }
-            return current
-        }
-        guard scope.page(reference.id) === page, !page.state.isLoading, page.state.error == nil else {
-            throw AgentFailure(message: page.state.error ?? "The referenced tab is loading or unavailable.")
-        }
-        return scope
-    }
-
     init(database: AppDatabase) {
         self.database = database
         for id in controller.allTabIds { controller.closeTab(id) }
@@ -159,6 +123,10 @@ final class BrowserTabs: @preconcurrency BonsplitDelegate {
     private func title(for id: TabID) -> String {
         guard let entry = pages[id]?.sessionEntry else { return "New Tab" }
         return entry.title.isEmpty ? entry.url?.host ?? "New Tab" : entry.title
+    }
+
+    func tab(for page: BrowserPage) -> BrowserTab? {
+        pages.values.first { $0.page === page }
     }
 
     func newTab() {
@@ -517,9 +485,9 @@ struct BrowserToolScope {
         tabs.map { ["id": $0.id, "title": $0.title, "url": $0.url.absoluteString, "nativeObservation": true, "observationOnly": observationOnly] }
     }
 
-    func execute(_ event: AgentEvent) async -> [String: Any] {
+    func execute(_ event: AgentEvent, onUse: (BrowserPage) -> Void = { _ in }) async -> [String: Any] {
         guard let action = event.name.flatMap(BrowserPageAction.init(rawValue:)),
-              (!observationOnly || action == .read),
+              !observationOnly || action == .read,
               let details = event.details,
               let arguments = (try? JSONSerialization.jsonObject(with: Data(details.utf8))) as? [String: Any],
               let id = arguments["tab"] as? String,
@@ -532,6 +500,7 @@ struct BrowserToolScope {
               action != .fill || (value?.utf16.count ?? Int.max) <= 4_000 else {
             return ["error": "Use an element ID from the latest inspection and a text value of up to 4,000 characters."]
         }
+        onUse(browser)
         let result = await browser.runTool(action, origin: tab.url, session: session, element: element, value: value ?? "")
         guard page(id) === browser else { return ["error": "The referenced tab was closed."] }
         return result

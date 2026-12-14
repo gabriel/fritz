@@ -14,7 +14,7 @@ import ScreenCaptureKit
     @MainActor static func capture() async throws {
         _ = NSApplication.shared
         let args = CommandLine.arguments
-        guard args.count >= 3 else { throw failure("Expected pid|quit|capture APP [OUTPUT]") }
+        guard args.count >= 3 else { throw failure("Expected pid|quit|message|capture APP [OUTPUT]") }
         let appURL = URL(fileURLWithPath: args[2]).resolvingSymlinksInPath()
         let apps = NSWorkspace.shared.runningApplications.filter {
             $0.bundleURL?.resolvingSymlinksInPath() == appURL
@@ -25,6 +25,31 @@ import ScreenCaptureKit
             return
         }
         guard apps.count == 1, let app = apps.first else { throw failure("Capture app is not running.") }
+        if args[1] == "message", args.count == 5 {
+            let process = AXUIElementCreateApplication(app.processIdentifier)
+            func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
+                var result: CFTypeRef?
+                AXUIElementCopyAttributeValue(element, name as CFString, &result)
+                return result
+            }
+            app.activate()
+            try await Task.sleep(for: .milliseconds(200))
+            guard app.isActive, let focused = attribute(process, kAXFocusedUIElementAttribute) else { return }
+            let editor = focused as! AXUIElement
+            guard attribute(editor, kAXRoleAttribute) as? String == "AXTextField",
+                  let prompt = attribute(editor, kAXPlaceholderValueAttribute) as? String,
+                  ["Ask Fritz anything", "Ask for follow-up changes"].contains(prompt) else { return }
+            guard AXUIElementSetAttributeValue(editor, kAXValueAttribute as CFString, args[3] as CFString) == .success
+            else { throw failure("Could not enter the example message.") }
+            // Send Return or Tab only to this app instance.
+            let key: CGKeyCode = args[4] == "send" ? 36 : 48
+            try await Task.sleep(for: .milliseconds(200))
+            for down in [true, false] {
+                CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: down)?.postToPid(app.processIdentifier)
+            }
+            print("entered")
+            return
+        }
         if args[1] == "quit" {
             guard app.terminate() else { throw failure("Could not quit the capture app.") }
             return
@@ -33,7 +58,7 @@ import ScreenCaptureKit
         let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
         let windows = content.windows.filter {
             $0.owningApplication?.processID == app.processIdentifier && $0.windowLayer == 0
-                && $0.frame.width >= 900 && $0.frame.height >= 620
+                && $0.frame.width >= 540 && $0.frame.height >= 440
         }
         guard windows.count == 1, let window = windows.first else {
             throw failure("Expected exactly one visible Fritz chat window; close other app windows.")

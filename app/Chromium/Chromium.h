@@ -4,7 +4,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 @interface FritzChromiumApplication : NSApplication
 + (void)prepare;
-+ (BOOL)startBrowserWithDataDirectory:(NSURL *)directory NS_SWIFT_NAME(startBrowser(dataDirectory:));
++ (BOOL)startBrowserWithDataDirectory:(NSURL *)directory workspace:(nullable NSUUID *)workspace NS_SWIFT_NAME(startBrowser(dataDirectory:workspace:));
 + (BOOL)finishBrowserShutdown:(void (^)(void))completion;
 @end
 

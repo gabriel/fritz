@@ -355,7 +355,7 @@ private:
     }
 }
 
-+ (BOOL)startBrowserWithDataDirectory:(NSURL *)directory {
++ (BOOL)startBrowserWithDataDirectory:(NSURL *)directory workspace:(NSUUID *)workspace {
     if (startupAttempted) return initialized;
     startupAttempted = true;
 
@@ -363,6 +363,7 @@ private:
     NSString *service = [NSBundle.mainBundle objectForInfoDictionaryKey:@"FritzBrowserKeychainService"];
     NSString *account = [NSBundle.mainBundle objectForInfoDictionaryKey:@"FritzBrowserKeychainAccount"];
     if (![NSApp isKindOfClass:self] || !storage.length || !service.length || !account.length) return NO;
+    if (workspace) service = [service stringByAppendingFormat:@".%@", workspace.UUIDString];
     directory = [directory URLByAppendingPathComponent:storage isDirectory:YES];
     if (![NSFileManager.defaultManager createDirectoryAtURL:directory
                                withIntermediateDirectories:YES attributes:nil error:nullptr]) return NO;

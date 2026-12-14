@@ -11,45 +11,25 @@ relevant light/dark, empty, populated, loading, and error states. For changes to
 the following surfaces, include these behaviors:
 
 - **Window and toolbar:** traffic lights, drag regions, resize/minimum width,
-  the native left sidebar toggle in the toolbar and View menu, selection when hiding
-  and showing the sidebar in Chat and Inbox, + menu, New Project default folder creation,
-  custom folder selection/cancel, and Settings
-  opening with Command-comma. The toolbar CPU and cloud buttons open Local Models and Remote Models directly, without a dropdown.
-  Enter and exit fullscreen in light and dark appearance; the toolbar background
-  should match the workspace surround in both modes. Preserve the sidebar's rounded
-  outline through the titlebar around the traffic lights; it must not stop below
-  a flat toolbar strip.
-  Compare the toolbar with the exposed padding around the rounded detail corner:
-  the color must remain continuous in fullscreen as well as in a normal window.
-- **Inbox:** Check that the list sits directly on the workspace background in
-  light and dark appearance. Verify the empty messages and select a populated
-  row with the mouse and keyboard. Check the subdued separators and date
-  capsules. Only the selected row should expand. Check capped previews and local triage actions.
-  Open Debug Inbox Item from a hovered or selected row. Verify the JSON includes
-  the complete long comment, matching GitHub and Linear references and local triage
-  state. Dismiss the sheet and check that selection is preserved.
-  Repeat selection in GitHub and Linear. Hover an unselected row and open
-  Message Fritz. Check the draft refers to that row and preserves existing chats.
-  Check one-shot workflow setup, cancellation and account-specific event matching.
-  Open a pending approval and review its full content before resolving it.
-  In New Request, open the shared model picker, search configured chat models,
-  select a default, and reopen the sheet to verify that selection persists.
-  Verify that the picker opens Local and Remote Models when no model is configured.
-- **Local model status bar:** Check the bottom of the main window while a local
-  model starts, runs, and stops. Verify memory updates, idle and remote-only chats,
-  the View menu toggle, and preference restoration after relaunch. The resident
-  model should remain visible when switching chats and projects.
-  With fresh settings, verify that the bar is visible and shows free and total
-  memory at the trailing edge, for example `5.3G / 32G (free)`. A positive
-  estimate adds `18G weights`, using the sum of catalog weight sizes across
-  loaded model instances. Zero and unavailable estimates are hidden. The bar
-  should keep the same height when model status appears or disappears, leaving
-  the composer in place.
-  Check that showing the bar leaves the composer and sidebar above it at the
-  minimum window size and with the browser inspector open.
-  Start a local model without sending a message. Verify the bar shows it as
-  Loaded and shows its weight estimate once ready. Check that the estimate
-  clears when the model stops.
+  and Settings opening with Command-comma. Verify one conversation with no sidebar,
+  project or inbox actions. Switch models and relaunch with a draft and history.
+  Confirm the toolbar order is Browser, Local Models, Remote Models, Memories.
+  Open Chat Context next to Attach Files in the composer.
+- **Workspaces:** In a disposable profile, enable Workspaces, save a draft and a
+  memory, then create another workspace. Verify Fritz reopens without that draft,
+  memory or provider. Switch back and verify restoration. Disable the feature and
+  confirm the switcher disappears and the other workspace survives re-enabling.
+- **Memory and context:** Save a synthetic fact with /remember, check /memories,
+  and compare Chat Context with a mock request after compaction. Verify /forget
+  requires confirmation and that deletion removes the entry from the next memory snapshot.
+  Confirm OpenUI renders by default and that a saved opt-out survives restart.
+- **Local model status:** Check the upper-right toolbar at minimum and normal
+  widths. Verify the chat extends to the bottom inset with no status bar or View
+  toggle. Check free and total memory with no model loaded and during remote chat.
+  Load a local model without sending a message. Check the green indicator for a
+  loaded or running model and the orange clock during startup and shutdown.
+  Open the popover and verify live phases and model weight estimates. Check
+  the composer’s Chat Context tooltip and sheet for matching token usage. Switch chat models and check that resident models remain listed.
   Click each model's status to open its Model Status sheet. Check live startup
   progress as a whole percentage, Local API details, and the installed
   file action. In Edit Models, start the Local API and check that its status row
@@ -57,7 +37,7 @@ the following surfaces, include these behaviors:
   “Preparing context…” before Running. Check that stopping or failing clears
   the progress bar. Stop a model from the sheet and start it again while the sheet stays
   open. Verify Stop cancels chats using that model,
-  including in another thread. Check Escape and Command-Q with the sheet open.
+  including an active turn. Check Escape and Command-Q with the sheet open.
   In the composer, check that an installed, stopped local model has a play
   button to the left of the picker. Use the cancel icon to cancel startup or
   stop a running model, and verify it is disabled while stopping. Confirm that
@@ -76,16 +56,12 @@ the following surfaces, include these behaviors:
   HTTPS test page, follow a link, and exercise back, forward, reload, and stop.
   During a slow load, verify the progress overlay stays inside the address field
   without shifting the page and clears after completion, Stop, or an error.
-  Verify opening and reopening splits the workspace evenly after excluding the
-  left sidebar, including after dragging the divider or resizing the window.
-  Check the browser’s 320-point minimum while resizing.
+  Click the picture-in-picture preview to reopen a live page. Verify closing
+  the window during web research leaves the turn running and the preview visible.
   Close the last tab and confirm a centered New Tab button on the native
   selected-tab background with no tab strip or +, including after hiding and
-  reopening the sidebar. Open a new tab with New Tab, switch back
-  to a populated tab, and check focus and
-  shortcuts with chat and the browser sidebar focused. Hide and reopen the sidebar,
-  confirming tabs, page history, and the selected conversation survive. Quit with
-  several tabs open, then relaunch and open the sidebar. Verify the tab order and
+  reopening the window. Check focused tab shortcuts, history and session persistence.
+  Quit with several tabs open, then relaunch and open the browser. Verify the tab order and
   selection, and use a local HTTP fixture to confirm each page loads only when
   first shown. Close a tab and repeat the restart to verify it stays closed. Check a refused
   connection, light and dark appearance, resize, and app quit with pages open.
@@ -94,49 +70,17 @@ the following surfaces, include these behaviors:
   prompt. Check that rebuilds have distinct Keychain service/account values
   and browser profile identifiers in their Info.plist. The default bundle should
   contain no CEF framework or helpers.
-- **Projects and threads:** blank sidebar and detail surfaces when no project or
-  thread exists, with creation available from the toolbar and menu. Check stable
-  selection, rename, New Thread/Command-N, independent transcripts and drafts,
-  model settings, and launch restoration. Main chat has no tab strip. Check that
-  the native right inspector opens without tabs, resizes using its divider, hides
-  from the toolbar toggle, and can be hidden and reopened without changing the selected conversation. Check the panel toggle
-  at minimum window width. New Chat and the panel toggle use native toolbar
-  placement and styling when the inspector opens and resizes; there is no bottom panel or
-  chat-tab keyboard commands.
 - **Composer and chat:** model search/filter/recent choices, Return to send,
   Shift-Return for a newline, Escape to stop, Markdown rendering, scrolling,
-  error feedback, and switching threads while a response streams. A new thread
-  shows only the composer, without an empty conversation message.
-  Use the paperclip to open the project folder, cancel the picker, then attach
+  and error feedback. Empty chat should show the composer without a placeholder.
+  Use the paperclip, cancel the picker, then attach
   a photo, PDF and text file. Check removal, attachment-only sending, filename
-  display in the transcript, and independent attachment drafts after switching
-  chats and relaunching. Verify an unreadable file leaves the valid attachments
-  in place and that a text-only Fritz model leaves photos in the draft.
-  On macOS 26, verify that the chat header's Inferno variable Gaussian blur
-  (up to 24 points at 30% opacity) affects only
-  transcript content beneath it, with a gradual transition from the window top
-  through 48 points below the chat heading. Text farther down stays sharp.
-  Scroll text across the bottom of the heading and across message boundaries
-  within the fade to check for a visible cutoff.
-  The header has no horizontal divider or bar background.
-  Verify that actual scrolling content extends behind the toolbar to the top
-  window edge, without reflection or repetition, while foreground controls stay sharp.
-  Empty space must stay clear, with no material tint. Check the top of history,
-  empty chats, thread switching, and inspector reflow in light and dark appearance.
-  The blur copy disables text selection so Inferno can render it as a SwiftUI
-  layer; verify text and code selection still work in the original transcript.
+  display in the transcript, and attachment drafts after relaunching. Verify that a
+  text-only model leaves unsupported photos in the draft.
   Relaunch with a saved Markdown transcript taller than the viewport. Before
   scrolling, drag to select part of a visible response paragraph and copy it
   with Command-C. Repeat for a user message and a code block.
-  Check paragraphs and code blocks for shader placeholders while scrolling.
-  Blur must spread past the text column's left and right edges without a hard
-  cutoff, while message wrapping and alignment stay unchanged.
-  Reduced Transparency fades the overlapping content without the blurred copy.
-  With a long Markdown transcript, resize between minimum and wide window sizes
-  and open/close the inspector, both at the bottom and while reading history.
-  Check that the native scrollbar thumb sits flush with the right edge of the
-  chat pane, with the inspector both open and closed, while the messages and
-  composer retain their insets. Check both overlay and always-visible scrollbars.
+  Resize the window while reading history and at the bottom in both appearances.
   Verify messages remain visible, the latest message stays above the composer
   when following, and scrolling reaches both ends without blank overscroll.
 - **Model storage:** native pop-up path control aligned at the trailing edge in General Settings; download setup
@@ -147,7 +91,7 @@ the following surfaces, include these behaviors:
 - **Settings:** exactly one app-menu Settings item and Command-comma reopening the
   selected page. Navigate the Chat, Integrations, and Advanced sidebar groups by
   keyboard and confirm the visible controls or empty state track the selection.
-  OpenUI is the final sidebar item. Check the shared title-free
+  OpenUI appears under Advanced. Check the shared title-free
   unified toolbar, native traffic lights, a
   persistent sidebar without a toggle, and a detail background that fills its
   column in light/dark appearance. Verify that pane names appear in the sidebar
@@ -157,7 +101,7 @@ the following surfaces, include these behaviors:
   chevron in General’s Licenses row. Verify the sheet scrolls through the local
   model licenses and Ollama link and closes with Done. In Memory, verify the
   native list and toolbar in empty and populated states, and exercise adding,
-  editing by double-click, and deleting a selected memory. In long Settings
+  searching, editing by double-click and deleting from the row menu. In long Settings
   pages, check that overlay and always-visible scrollbars stay on the right
   edge of the detail column.
   In Decision, verify the unboxed catalog links and their diagonal arrows.
@@ -238,7 +182,7 @@ the following surfaces, include these behaviors:
   Remote Models shows providers with recent models first in comma-separated,
   tail-truncated summaries; setup/edit/remove acts on the selected provider.
   The composer always offers Choose Model; Local and Remote filters precede
-  providers and filter without opening setup. In the chat and Inbox pickers,
+  providers and filter without opening setup. In the chat picker,
   verify that Local shows Fritz-managed models and Ollama remains a separate
   provider filter. In mixed Recent results, check that installed Fritz models
   show the drive icon alone and Ollama models show the provider name once.
@@ -251,9 +195,8 @@ the following surfaces, include these behaviors:
   native setup/edit/download/import/export titles, forms, pickers, disclosure
   controls and buttons in light/dark appearance,
   successful setup selecting the chosen model, and decision-model exclusion from
-  chat. With two conversations, open setup from Local Models and choose Use
-  Model. Verify the original conversation’s picker and saved selection update
-  while the other conversation keeps its selection. Check blank/populated lists
+  chat. Open setup from Local Models and choose Use Model. Verify the
+  composer’s model selection updates and survives a relaunch. Check blank/populated lists
   and model process controls (manual startup, weight load/unload, installed path
   and Finder reveal, PID, address, HTTP 503 while unloaded, errors, and quit
   cleanup), an empty Local API listener at app launch, Service status, and
@@ -347,7 +290,7 @@ download and browser dialogs change state while one sheet stays attached,
 and the tests assert that the native window grows to fit new content.
 
 The suite uses synthetic model transfers, browser profiles and account names,
-project names, and stored message text. It does not read browser profiles or
+and stored message text. It does not read browser profiles or
 Keychain items, or use the clipboard. Model provider setup and catalog download
 also retain their hosted-view snapshots. System file panels, native confirmation
 menus, keyboard routing, and actual window interaction require separate native

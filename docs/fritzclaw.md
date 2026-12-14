@@ -8,8 +8,7 @@ Cargo workspace builds them from source alongside Fritz.
   permissions, and tools through its host interfaces.
 - `fritzclaw-memory` provides editable personal memory and FTS5 keyword
   ranking. It opens the existing `personal-memory/memory/brain.db` store in
-  place. For past-chat recall, Fritz supplies a temporary SQLite index with
-  only the passages that the current chat may search.
+  place. The app supplies saved memories separately from the transcript.
 
 Fritz adapts [ZeroClaw's autonomy levels](https://docs.zeroclaw.com/stable/en/security/autonomy.html)
 to its attached-folder tools. The desktop app resolves a chat's saved permission

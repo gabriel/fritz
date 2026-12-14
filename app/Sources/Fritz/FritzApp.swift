@@ -5,7 +5,6 @@ import FritzUpdates
 import Fritz
 import SwiftUI
 import ToastUI
-import UserNotifications
 
 @MainActor @Observable final class FritzState {
     static let shared = FritzState()
@@ -17,36 +16,31 @@ import UserNotifications
     let settings: AppSettings
     let calendar: CalendarAccess
     let browserTabs: BrowserTabs
-    @ObservationIgnored lazy var inboxConditions = InboxConditionRunner(state: self)
-    let linear: LinearStore
-    let github: GitHubIntegration
     let integrations: DesktopIntegrations
     var settingsTab: FritzSettingsTab {
         FritzSettingsTab(rawValue: settings.selectedTab) ?? .general
     }
     var localDecisionCatalogRequest: UUID?
     var remoteDecisionCatalogRequest: UUID?
-    var isBrowserPresented = false
-    var isCreatingProject = false
-
     init() {
-        let agent = AgentClient()
+        let environment = Workspaces.shared.current.environment(in: FritzPaths.root)
+        let executable = Bundle.main.resourceURL?.appendingPathComponent("fritz")
+        let agent = AgentClient(executableURL: executable, environment: environment)
         self.agent = agent
         let modelSlot = LocalModelSlot()
         localChat = LocalChatRuntime(agent: agent, slot: modelSlot, shareLocalAPI: true)
         workspace = WorkspaceStore(agent: agent, localChat: localChat)
         providers = ProviderStore(agent: agent, database: workspace.database, modelCatalog: workspace.modelCatalog)
         settings = workspace.appSettings
-        github = GitHubIntegration(database: workspace.database, inbox: workspace.inbox)
         browserTabs = BrowserTabs(database: workspace.database)
         calendar = CalendarAccess(database: workspace.database)
-        linear = LinearStore(agent: agent, database: workspace.database)
-        integrations = DesktopIntegrations(database: workspace.database, agent: agent, linear: linear)
+        integrations = DesktopIntegrations(database: workspace.database, agent: agent)
         let runtime = localChat
         let settings = settings
         let providers = providers
         runtime.confirmSwitch = Self.confirmModelSwitch
-        localModels = LocalModelRuntimeStore(agent: agent, modelSlot: modelSlot, sharedChat: .init(
+        localModels = LocalModelRuntimeStore(agent: agent, executableURL: executable, environment: environment,
+                                             modelSlot: modelSlot, sharedChat: .init(
             confirm: { id, start in
                 let name = providers.nativeModelCatalog.first { $0.id == id }?.name ?? id
                 runtime.confirmStart(id, name: name, start: start)
@@ -74,69 +68,17 @@ import UserNotifications
             Task { @MainActor in reply(response == .alertFirstButtonReturn) }
         }
     }
-    var inboxModels: [ChatModelOption] {
-        providers.models.filter { model in
-            model.category == .llm && providers.connections.contains(where: { $0.id == model.connectionID })
-                && (model.provider != .fritz || providers.installedLocalModelIDs.contains(model.modelID))
-        }
-    }
-
-    var inboxDefaultModel: ChatModelOption? {
-        if let id = settings.inboxModelID { return inboxModels.first { $0.id == id } }
-        guard let connection = providers.connections.first(where: { $0.id == providers.registry.defaultConnectionId }) else {
-            return nil
-        }
-        return inboxModels.first { $0.connectionID == connection.id && $0.modelID == connection.modelID }
-    }
-
-    func newThread() {
-        guard workspace.canSave, !workspace.isEditing else { return }
-        if let project = workspace.selectedProject ?? workspace.projects.first(where: { workspace.isAvailable($0) }) {
-            Task {
-                await workspace.createThread(in: project.id) {
-                    guard let model = runningChatModel else { return nil }
-                    if model.connectionID != nil { return model }
-                    let prepared = try await providers.prepareLocalModel(model)
-                    return runningChatModel?.modelID == model.modelID ? prepared : nil
-                }
-            }
-        } else { isCreatingProject = true }
-    }
-
-    private var runningChatModel: ChatModelOption? {
-        let residentID = localChat.current.flatMap { $0.isLoaded ? $0.status.id : nil }
-        return providers.availableModels.first { model in
-            guard model.provider == .fritz else { return false }
-            if let residentID { return model.modelID == residentID }
-            return localModels.sessions[model.modelID]?.status == .running
-        }
-    }
-
     func selectSettings(_ tab: FritzSettingsTab) {
         settings.selectedTab = tab.rawValue
     }
 
 }
 
-@MainActor final class FritzAppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        [.banner, .sound]
-    }
-
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
-        await MainActor.run { FritzState.shared.workspace.showInbox() }
-    }
-
+@MainActor final class FritzAppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
-        UNUserNotificationCenter.current().delegate = self
         let state = FritzState.shared
         let agent = state.agent
         agent.start()
-        Task {
-            await state.linear.restore()
-            state.linear.startListening()
-        }
         state.integrations.start(agent: agent)
         // Use the original silhouette where AppKit lets the running app set its own icon.
         if #available(macOS 26.0, *),
@@ -197,9 +139,6 @@ import UserNotifications
         case .shuttingDown: return .terminateCancel
         case .idle: termination = .shuttingDown
         }
-        FritzState.shared.inboxConditions.shutdown()
-        FritzState.shared.github.stop()
-        FritzState.shared.linear.stopListening()
         FritzState.shared.integrations.stop()
         NotificationCenter.default.post(name: .closeFritzBrowser, object: nil)
         FritzState.shared.browserTabs.shutDown()
@@ -225,6 +164,7 @@ import UserNotifications
     func applicationWillTerminate(_ notification: Notification) {
         FritzState.shared.localModels.stopAll()
         FritzState.shared.agent.stop()
+        Workspaces.shared.reopenIfNeeded()
     }
 }
 
@@ -236,7 +176,8 @@ enum FritzMain {
         #if FRITZ_CHROMIUM
         FritzChromiumApplication.prepare()
         let directory = FritzPaths.data.appendingPathComponent("Chromium", isDirectory: true)
-        _ = FritzChromiumApplication.startBrowser(dataDirectory: directory)
+        let profile = Workspaces.shared.current
+        _ = FritzChromiumApplication.startBrowser(dataDirectory: directory, workspace: profile.isPrimary ? nil : profile.id)
         #endif
         FritzApp.main()
     }
@@ -292,7 +233,7 @@ struct FritzApp: App {
         return image
     }()
 
-    private let preferences = (Bundle.main.object(forInfoDictionaryKey: "FritzPreferencesSuite") as? String)
+    private let preferences = Workspaces.shared.current.preferencesSuite
         .flatMap(UserDefaults.init(suiteName:)) ?? .standard
     @NSApplicationDelegateAdaptor(FritzAppDelegate.self) private var delegate
     @State private var state = FritzState.shared
@@ -313,17 +254,14 @@ struct FritzApp: App {
                     // The first SwiftUI task can run before the app delegate's launch callback.
                     state.agent.start()
                     state.localModels.startService()
-                    state.github.start()
                     await state.providers.refresh()
-                    state.inboxConditions.start()
                     await state.localModels.refresh()
                 }
         }
         .defaultAppStorage(preferences)
-        .defaultSize(width: 1080, height: 760)
+        .defaultSize(width: ChatVisualStyle.minimumWindowWidth, height: 760)
         .fritzWindowStyle()
         .commands {
-            SidebarCommands()
             CommandGroup(replacing: .appInfo) {
                 let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Fritz"
                 Button("About \(appName)") {
@@ -334,24 +272,16 @@ struct FritzApp: App {
                 CheckForUpdatesCommand(updater: updater)
             }
             CommandGroup(replacing: .newItem) {
-                Button("New Project…") { state.isCreatingProject = true; openWindow(id: "main") }
-                    .keyboardShortcut("n", modifiers: [.command, .shift])
-                Button("New Chat", action: newChat)
-                    .keyboardShortcut("n")
-                    .disabled(!canStartChat)
-                Divider()
                 Button("New Local Model") { openWindow(id: "local-models") }
                 Button("New Remote Model") { openWindow(id: "remote-models") }
-            }
-            CommandGroup(after: .toolbar) {
-                Button(state.settings.showsStatusBar ? "Hide Status Bar" : "Show Status Bar") {
-                    state.settings.showsStatusBar.toggle()
-                }
             }
             CommandMenu("Chat") {
                 Button("Show Chat") { openWindow(id: "main") }.keyboardShortcut("1")
                 Button("Stop Response") { state.workspace.selectedChat?.stopByUser() }.keyboardShortcut(".")
                     .disabled(state.workspace.selectedChat?.isResponding != true)
+            }
+            if Workspaces.shared.enabled {
+                CommandMenu("Workspaces") { WorkspaceChoices() }
             }
             CommandMenu("Models") {
                 Button("Local Models…") { openWindow(id: "local-models") }
@@ -362,6 +292,29 @@ struct FritzApp: App {
             BrowserCommands(showBrowser: showBrowser)
         }
 
+        Window("Browser", id: "browser") {
+            BrowserPanel(tabs: state.browserTabs)
+                .onChange(of: state.browserTabs.selectedTab?.id, initial: true) {
+                    state.browserTabs.selectedTab?.activate()
+                }
+                .onChange(of: state.browserTabs.session) { state.browserTabs.saveSession() }
+                .clipShape(.rect(cornerRadius: FritzWindowStyle.cornerRadius))
+                .padding(8)
+                .frame(minWidth: 520, minHeight: 360)
+                .fritzWindowBackground()
+        }
+        .defaultSize(width: 960, height: 720)
+        .defaultLaunchBehavior(.suppressed)
+        .fritzWindowStyle()
+
+        Window("Web Research", id: "research") {
+            ResearchWindow(workspace: state.workspace)
+                .fritzWindowBackground()
+        }
+        .defaultSize(width: 1000, height: 800)
+        .defaultLaunchBehavior(.suppressed)
+        .fritzWindowStyle()
+
         Window("Local Models", id: "local-models") {
             @Bindable var settings = state.settings
             let chat = state.workspace.selectedChat
@@ -370,9 +323,7 @@ struct FritzApp: App {
                               automaticContextFits: state.localChat.automaticContextFits,
                               quantizedKVCacheModelIDs: $settings.quantizedKVCacheModelIDs,
                               modelSettingsError: settings.error) { [weak chat] model in
-                guard let chat, chat.isReady, !chat.isResponding, state.workspace.selectedChat === chat,
-                      state.workspace.selectedThread?.isArchived == false,
-                      let project = state.workspace.selectedProject, state.workspace.isAvailable(project) else { return }
+                guard let chat, chat.isReady, !chat.isResponding, state.workspace.selectedChat === chat else { return }
                 chat.select(model)
                 state.providers.record(model)
             }
@@ -405,9 +356,10 @@ struct FritzApp: App {
 
         MenuBarExtra(isInserted: $settings.showsMenuBarExtra) {
             Button("Show Fritz") { showWindow("main") }
-            Button("New Chat", action: newChat)
-                .disabled(!canStartChat)
             Button("Show Browser", action: showBrowser)
+            if Workspaces.shared.enabled {
+                Menu("Workspaces") { WorkspaceChoices() }
+            }
 
             Divider()
 
@@ -430,20 +382,8 @@ struct FritzApp: App {
         .menuBarExtraStyle(.menu)
     }
 
-    private var canStartChat: Bool {
-        let workspace = state.workspace
-        return workspace.canSave && !workspace.isEditing &&
-            (workspace.projects.isEmpty || workspace.canCreateThread)
-    }
-
-    private func newChat() {
-        state.newThread()
-        showWindow("main")
-    }
-
     private func showBrowser() {
-        state.isBrowserPresented = true
-        showWindow("main")
+        showWindow("browser")
     }
 
     private func showWindow(_ id: String) {
@@ -456,207 +396,91 @@ private struct FritzWorkspaceView: View {
     @Bindable var state: FritzState
     @Environment(\.openWindow) private var openWindow
     private var browserTabs: BrowserTabs { state.browserTabs }
-    @State private var browserOpeningID = 0
-    @State private var workspaceWidth: CGFloat = 900
-    @State private var chatHeaderFrame: CGRect = .zero
+    @State private var memories: MemoryRequest?
     @State private var selectedModelStatus: LocalModelStatus?
 
     var body: some View {
-        VStack(spacing: 0) {
-            workspace
-            if state.settings.showsStatusBar {
+        workspace
+            .fritzWindowBackground()
+            .frame(minWidth: ChatVisualStyle.minimumWindowWidth, minHeight: 440)
+            .toastHost(state.workspace.errorToasts)
+            .task { await state.workspace.restoreConversation() }
+            .task { await state.calendar.refresh() }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                Task { await state.calendar.refresh() }
+            }
+            .onChange(of: browserTabs.mentionItems, initial: true) { _, items in
+                browserTabs.updateMentionRegistry(items)
+            }
+            .sheet(item: $memories) { request in
+                NavigationStack {
+                    FritzMemorySettingsView(agent: state.agent, request: request)
+                        .navigationTitle("Memories")
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) {
+                                Button("Done") { memories = nil }
+                            }
+                        }
+                }
+                .frame(width: 560, height: 420)
+            }
+            .sheet(item: $selectedModelStatus) { model in
+                LocalModelStatusSheet(store: state.providers, runtime: state.localModels,
+                                      modelID: model.id, name: model.name,
+                                      activeStatus: {
+                    activeLocalModels(localModelInstances).first { $0.id == model.id }?.title
+                }, canStopChats: {
+                    state.localChat.current.map { $0.status.id == model.id && $0.status.phase != .stopping } ?? false
+                }, stopChats: {
+                    state.localChat.stop(model.id)
+                })
+            }
+    }
+
+    private var workspace: some View {
+        Group {
+            if let chat = state.workspace.selectedChat {
+                ChatView(store: chat, providers: state.providers, localModels: state.localModels,
+                         openModels: { openWindow(id: $0 == .local ? "local-models" : "remote-models") },
+                         browserTabs: browserTabs, calendar: state.calendar, integrations: state.integrations,
+                         showMemories: { memories = $0 })
+            } else if state.workspace.isLoading {
+                ProgressView("Opening Chat")
+            } else {
+                ContentUnavailableView("Chat Unavailable", systemImage: "exclamationmark.triangle",
+                                       description: Text(state.workspace.error ?? "Could not open the conversation."))
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipShape(.rect(cornerRadius: FritzWindowStyle.cornerRadius))
+        .padding([.horizontal, .bottom], 8)
+        .toolbar {
+            ToolbarItemGroup(placement: .navigation) {
+                Button("Browser", systemImage: "safari") { openWindow(id: "browser") }
+                    .help("Browser")
+                Button("Local Models", systemImage: "cpu") { openWindow(id: "local-models") }
+                    .help("Local Models")
+                Button("Remote Models", systemImage: "cloud") { openWindow(id: "remote-models") }
+                    .help("Remote Models")
+                if Workspaces.shared.enabled {
+                    Menu("Workspaces", systemImage: "square.stack.3d.up") { WorkspaceChoices() }
+                        .help("Workspace · " + Workspaces.shared.current.name)
+                }
+                Button("Memories", systemImage: "brain") { memories = .list }
+                    .help("Memories")
+            }
+            if #available(macOS 26.0, *) {
+                ToolbarSpacer(.flexible, placement: .primaryAction)
+            } else {
+                ToolbarItem(placement: .automatic) { Spacer() }
+            }
+            ToolbarItem(placement: .primaryAction) {
                 let instances = localModelInstances
-                FritzStatusBar(models: activeLocalModels(instances), modelWeights: modelWeightBytes(instances),
-                               contextUsage: state.workspace.selectedChat?.contextUsage) {
+                ModelStatusButton(models: activeLocalModels(instances), modelWeights: modelWeightBytes(instances)) {
                     selectedModelStatus = $0
                 }
             }
         }
-        .fritzWindowBackground()
-        .frame(minWidth: 900, minHeight: 620)
-        .toastHost(state.workspace.errorToasts)
-        .task { await state.workspace.restore() }
-        .onReceive(Timer.publish(every: 2, on: .main, in: .common).autoconnect()) { _ in
-            state.workspace.inbox.wakeDueRequests()
-            state.linear.wakeDueSnoozes()
-            Task { await state.workspace.refreshAvailability() }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            Task { await state.workspace.refreshAvailability() }
-        }
-        .onChange(of: state.github.account?.id) { _, accountID in
-            if accountID == nil, state.workspace.destination == .github { state.workspace.showInbox() }
-        }
-        .onChange(of: browserTabs.session) { browserTabs.saveSession() }
-        .onChange(of: state.isBrowserPresented ? browserTabs.selectedTab?.id : nil, initial: true) {
-            if state.isBrowserPresented { browserTabs.selectedTab?.activate() }
-        }
-        .onChange(of: browserTabs.mentionItems, initial: true) { _, items in
-            browserTabs.updateMentionRegistry(items)
-        }
-        .sheet(isPresented: $state.isCreatingProject) { NewProjectSheet(workspace: state.workspace) }
-        .sheet(item: $selectedModelStatus) { model in
-            LocalModelStatusSheet(store: state.providers, runtime: state.localModels,
-                                  modelID: model.id, name: model.name,
-                                  activeStatus: {
-                activeLocalModels(localModelInstances).first { $0.id == model.id }?.title
-            }, canStopChats: {
-                state.localChat.current.map { $0.status.id == model.id && $0.status.phase != .stopping } ?? false
-            }, stopChats: {
-                state.localChat.stop(model.id)
-            })
-        }
-    }
-
-    private var workspace: some View {
-        NavigationSplitView {
-            ProjectsSidebar(workspace: state.workspace, linear: state.linear, github: state.github)
-                .frame(minWidth: 240, idealWidth: 280, maxWidth: 360)
-                .navigationSplitViewColumnWidth(min: 240, ideal: 280, max: 360)
-        } detail: {
-            let trailingInset: CGFloat = 8
-            VStack(spacing: 0) {
-                if state.workspace.destination == .linear, state.linear.connection != nil {
-                    LinearBrowserView(state: state)
-                } else if state.workspace.destination == .github, let account = state.github.account {
-                    GitHubWorkspaceView(state: state)
-                        .id(account.id)
-                } else if state.workspace.destination != .chat {
-                    InboxView(state: state) { location in
-                        openWindow(id: location == .local ? "local-models" : "remote-models")
-                    }
-                } else if let project = state.workspace.selectedProject,
-                   let thread = state.workspace.selectedThread, let chat = state.workspace.selectedChat {
-                    let chatView = ChatView(store: chat, providers: state.providers,
-                                            localModels: state.localModels,
-                                            openModels: { openWindow(id: $0 == .local ? "local-models" : "remote-models") },
-                                            headerFrame: chatHeaderFrame,
-                                            contentTrailingInset: state.isBrowserPresented ? 0 : trailingInset,
-                                            isProjectFolderAvailable: state.workspace.isAvailable(project),
-                                            isArchived: thread.isArchived,
-                                            browserTabs: browserTabs,
-                                            calendar: state.calendar, integrations: state.integrations,
-                                            openPastChat: { source in
-                                                Task { await state.workspace.openPastChat(source, from: thread.id) }
-                                            },
-                                            saveToInbox: { message in
-                                                guard state.inboxDefaultModel != nil, state.agent.isRunning else {
-                                                    state.workspace.showInbox()
-                                                    state.workspace.error = "Choose an available default chat model in New Request before saving messages to Inbox."
-                                                    return
-                                                }
-                                                let projectID = project.id == ProjectRepository.standaloneID ? nil : project.id
-                                                Task {
-                                                    await state.workspace.captureChatMessage(
-                                                        message, projectID: projectID, threadID: thread.id)
-                                                }
-                                            })
-                        .task { await state.calendar.refresh() }
-                        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-                            Task { await state.calendar.refresh() }
-                        }
-                        .id(thread.id)
-                    Group {
-                        if #available(macOS 26.0, *) {
-                            GeometryReader { geometry in
-                                // Extend real transcript content behind the toolbar;
-                                // reserve its inset for the sharp foreground title.
-                                chatView
-                                    .safeAreaInset(edge: .top, spacing: 0) {
-                                        chatHeader(projectName: project.name,
-                                                   threadTitle: thread.title)
-                                            .padding(.top, geometry.safeAreaInsets.top)
-                                            .onGeometryChange(for: CGRect.self) {
-                                                $0.frame(in: .global)
-                                            } action: { chatHeaderFrame = $0 }
-                                    }
-                                    .scrollEdgeEffectHidden(for: .top)
-                                    .clipShape(RoundedRectangle(cornerRadius: FritzWindowStyle.cornerRadius, style: .continuous))
-                                    .ignoresSafeArea(.container, edges: .top)
-                            }
-                        } else {
-                            chatView
-                                .safeAreaInset(edge: .top, spacing: 0) {
-                                    chatHeader(projectName: project.name,
-                                               threadTitle: thread.title)
-                                }
-                                .clipShape(RoundedRectangle(cornerRadius: FritzWindowStyle.cornerRadius, style: .continuous))
-                        }
-                    }
-                    .background(FritzWindowStyle.workspaceBackground)
-                } else {
-                    FritzWindowStyle.workspaceBackground
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding(.leading, 4)
-            .padding(.trailing, state.isBrowserPresented ? trailingInset : 0)
-            .padding(.bottom, 8)
-            .background { FritzWorkspaceBackground().ignoresSafeArea() }
-        }
-        .navigationSplitViewStyle(.prominentDetail)
-        .onChange(of: state.isBrowserPresented, initial: true) { _, isPresented in
-            if isPresented {
-                browserOpeningID += 1
-            }
-        }
-        .inspector(isPresented: $state.isBrowserPresented) {
-            WorkspaceRightPanel(tabs: browserTabs)
-                .background(BrowserInspectorSizing(openingID: browserOpeningID))
-                .inspectorColumnWidth(min: 320, ideal: 320, max: max(320, workspaceWidth))
-        }
-        .transaction(value: state.isBrowserPresented) { transaction in
-            transaction.disablesAnimations = true
-        }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: {
-            workspaceWidth = $0
-        }
-        .toolbar {
-            ToolbarItemGroup(placement: .navigation) {
-                WindowNewItemMenu(canCreateThread: state.workspace.canCreateThread,
-                                  createProject: { state.isCreatingProject = true },
-                                  createThread: state.newThread,
-                                  createRemoteModel: { openWindow(id: "remote-models") },
-                                  createLocalModel: { openWindow(id: "local-models") })
-                newThreadToolbarButton
-            }
-            ToolbarItemGroup(placement: .principal) {
-                Button("Local Models", systemImage: "cpu") { openWindow(id: "local-models") }
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(FritzButtonStyle(.toolbar))
-                    .help("Local Models")
-                Button("Remote Models", systemImage: "cloud") { openWindow(id: "remote-models") }
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(FritzButtonStyle(.toolbar))
-                    .help("Remote Models")
-            }
-            ToolbarItem(placement: .primaryAction) {
-                Button("Toggle Browser", systemImage: "safari") {
-                    state.isBrowserPresented.toggle()
-                }
-                .labelStyle(.iconOnly)
-                .help(state.isBrowserPresented ? "Hide Browser" : "Show Browser")
-                .accessibilityValue(state.isBrowserPresented ? "Shown" : "Hidden")
-            }
-        }
-    }
-
-    private func chatHeader(projectName: String, threadTitle: String) -> some View {
-        HStack(spacing: 8) {
-            Text(projectName).foregroundStyle(.secondary)
-            Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary)
-            Text(threadTitle).lineLimit(1).truncationMode(.tail)
-            Spacer()
-        }
-        .font(.callout)
-        .padding(.horizontal, 20).padding(.vertical, 14)
-    }
-
-    private var newThreadToolbarButton: some View {
-        Button("New Chat", systemImage: "square.and.pencil", action: state.newThread)
-            .labelStyle(.iconOnly).help("New Chat (⌘N)")
-            .disabled(!state.workspace.canCreateThread)
     }
 
     private var localModelInstances: [LocalModelStatus] {
@@ -739,10 +563,10 @@ struct LocalModelStatus: Identifiable {
     }
 }
 
-private struct FritzStatusBar: View {
+private struct ModelStatusButton: View {
+    @State private var showingDetails = false
     let models: [LocalModelStatus]
     let modelWeights: UInt64?
-    let contextUsage: ChatContextUsage?
     let selectModel: (LocalModelStatus) -> Void
     @State private var freeMemory: UInt64?
     private let totalMemory = ProcessInfo.processInfo.physicalMemory
@@ -751,61 +575,65 @@ private struct FritzStatusBar: View {
         let free = freeMemory.map { "\(gibibytes($0))G" } ?? "—"
         let weights = modelWeights.flatMap { $0 > 0 ? gibibytes($0) : nil }
         let total = gibibytes(totalMemory)
-        let memorySummary = "\(free) / \(total)G (free)" + (weights.map { " · \($0)G weights" } ?? "")
         let spokenFree = freeMemory.map { "\(gibibytes($0)) GiB free" } ?? "Free memory unavailable"
         let spokenMemory = "\(spokenFree), \(total) GiB total" + (weights.map { ", \($0) GiB estimated model weights" } ?? "")
-        VStack(spacing: 0) {
-            Divider()
-            HStack(spacing: 16) {
+        let active = models.contains { $0.phase == .loaded || $0.phase == .running }
+        let status = models.map { "\($0.name) · \($0.title)" }.joined(separator: "\n")
+        let summary = models.isEmpty ? "No local model running" : status
+
+        Button {
+            showingDetails.toggle()
+        } label: {
+            HStack(spacing: 6) {
                 if models.isEmpty {
-                    Spacer(minLength: 8)
+                    Image(systemName: "memorychip")
                 } else {
-                    ScrollView(.horizontal) {
-                        HStack(spacing: 16) {
-                            ForEach(models) { model in
-                                let summary = "\(model.name) · \(model.title)"
-                                Button {
-                                    selectModel(model)
-                                } label: {
-                                    Label(summary, systemImage: "cpu").lineLimit(1)
-                                }
-                                .buttonStyle(.link)
-                                .help(summary)
-                                .accessibilityHint("Opens Model Status")
-                            }
-                        }
-                    }
-                    .scrollIndicators(.never)
+                    Image(systemName: active ? "circle.fill" : "clock.fill")
+                        .font(.caption)
+                        .foregroundStyle(active ? Color.green : Color.orange)
                 }
-                if let contextUsage {
-                    let used = ModelContext.compactTokenCount(contextUsage.used)
-                    let total = ModelContext.compactTokenCount(UInt64(contextUsage.total))
-                    let estimate = contextUsage.estimated ? "≈" : ""
-                    let details = "\(contextUsage.estimated ? "About " : "")\(contextUsage.used.formatted()) of \(contextUsage.total.formatted()) tokens"
-                    Text("Context \(estimate)\(used) / \(total)")
-                        .monospacedDigit()
-                        .fixedSize()
-                        .help(details)
-                        .accessibilityLabel("Chat context")
-                        .accessibilityValue(details)
-                }
-                Text(memorySummary)
-                    .monospacedDigit()
-                    .fixedSize()
-                    .help(spokenMemory)
-                    .accessibilityLabel("System memory")
-                    .accessibilityValue(spokenMemory)
+                Text("\(free) / \(total)G")
+                    .font(.callout.monospacedDigit())
             }
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .frame(height: 16)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 5)
+            .fixedSize()
+            .padding(.horizontal, 8)
         }
-        .fixedSize(horizontal: false, vertical: true)
-        .background(.bar)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Status Bar")
+        .buttonStyle(.plain)
+        .accessibilityLabel("Model Status")
+        .accessibilityValue("\(summary), \(spokenMemory)")
+        .help("\(summary)\n\(spokenMemory)")
+        .popover(isPresented: $showingDetails, arrowEdge: .bottom) {
+            VStack(alignment: .leading, spacing: 12) {
+                if models.isEmpty {
+                    Text(summary).foregroundStyle(.secondary)
+                } else {
+                    ForEach(models) { model in
+                        Button {
+                            showingDetails = false
+                            selectModel(model)
+                        } label: {
+                            HStack {
+                                Text(model.name)
+                                Spacer()
+                                Text(model.title).foregroundStyle(.secondary)
+                                Image(systemName: "chevron.right").font(.caption)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Opens Model Status")
+                    }
+                }
+                Divider()
+                LabeledContent("Free memory", value: "\(free) / \(total)G")
+                if let weights {
+                    LabeledContent("Model weights", value: "\(weights)G")
+                }
+            }
+            .monospacedDigit()
+            .frame(minWidth: 270, idealWidth: 320, maxWidth: 380)
+            .padding()
+        }
         .task {
             while !Task.isCancelled {
                 freeMemory = ModelsLocalRuntime.usedMemoryBytes.map { totalMemory - $0 }

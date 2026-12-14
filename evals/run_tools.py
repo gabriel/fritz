@@ -321,7 +321,7 @@ def main():
                 envelope = {"connection": {"id": connection_id, "name": "Tool evaluation", "provider": "openai", "modelId": args.model},
                             "request": {"connectionId": connection_id, "model": args.model,
                                         "messages": [{"role": "user", "content": case["prompt"]}],
-                                        "projectPath": str(project) if case.get("folder", True) else None,
+                                        "folderPath": str(project) if case.get("folder", True) else None,
                                         "maxTurns": args.max_turns}, "apiKey": key}
                 env = {k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "TMPDIR", "LANG", "LC_ALL")}
                 env.update(FRITZ_DATA_DIR=str(root / "data"), FRITZ_KEYCHAIN_SERVICE=f"dev.fritz.eval.{uuid.uuid4()}")

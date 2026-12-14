@@ -2,13 +2,11 @@
 
 [Back to README](../README.md)
 
-Use **+ → New Project** to name a project and create its first thread. Fritz creates its
-folder at `~/Documents/Fritz/{ProjectName}`, replacing spaces and invalid path
-characters with hyphens. You can also choose an existing folder. The current app uses
-“Project” for a folder group; this is a temporary part of its navigation. Use **New
-Chat** from the + or File menu, or press ⌘N, for another conversation. Threads retain
-separate transcripts, drafts, and model settings. Their titles come from the first
-message; project and thread context menus also offer Rename.
+Fritz opens one conversation and restores its transcript, model settings and draft.
+The brain button opens saved memories. Use `/remember I prefer metric units` to review
+a new entry, `/memories` to list entries, and `/forget metric` to review a deletion.
+Ask Fritz about remembered facts in ordinary messages. Saved memories are supplied
+to the selected model independently of history compaction.
 
 Chat uses REL’s native conversation layout: a floating composer, compact live tool
 activity, and a “Worked for…” summary above each completed answer. Expand the summary to
@@ -21,9 +19,6 @@ without a recorded result may have taken effect. Review the activity before
 retrying. Chats open on their latest messages. Scroll up to load earlier pages,
 or use **Load Older Messages**. **Jump** returns to the latest response.
 Use **Read Full Message** to open the paged text of an unusually large message.
-
-The **+** and **File** menus also offer **New Model** to add a connection and **New
-Local Model** to open the download chooser in Settings.
 
 ## Model selection and keyboard shortcuts
 
@@ -55,14 +50,9 @@ model adds it to Recent before you send a message. Fritz remembers the last eigh
 distinct selections and setups, and can fill remaining slots with previously set up
 local models.
 
-The message field receives focus when opening or switching threads, without a focus
-border. Return sends; Shift-Return inserts a newline. Escape stops generation. ⌘N
-creates a chat, ⇧⌘N opens New Project, and ⌘, opens Settings. The toolbar opens its
-Models page directly. Project chat lists start expanded. Use a folder’s disclosure
-arrow to show or hide its chats. Each folder keeps its own visibility across chat
-switches and relaunches. Fritz also restores the selected thread. Large sidebars
-page projects and each project’s chats independently.
-Switching threads keeps an in-progress response attached to its original thread.
+Return sends, Shift-Return inserts a newline, and Escape stops generation.
+Use ⌘1 for chat, ⌘2 for the browser and ⌘, for Settings. Open Local Models and
+Remote Models from the toolbar or Models menu.
 
 ## Activity and usage
 
@@ -73,24 +63,11 @@ prices in the shared model catalog, accounting for cache and context tiers. Miss
 usage or pricing is shown as unavailable. Earlier summaries remain attached to their
 responses after another request or a model change.
 
-## Right panel
+## Context and browsing
 
-The toolbar toggles a blank native inspector on the right, with a resizable divider.
-Conversations stay in the main chat area and are selected from the project sidebar.
-There is no bottom panel.
+Open **Chat Context** beside the attachment button in the composer to inspect the current instructions, memories, selected model’s
+saved summary, recent conversation and draft. This preview precedes any new compaction
+or provider formatting. Switching models can change which summary applies.
 
-Thread context menus offer **Archive Thread** and **Delete Thread**. **Settings → Archived Chats**
-lists archived threads across projects, most recent activity first. Open an archived chat to
-read it or choose **Restore** to return it to its project with its history and draft.
-Deleting a thread asks for confirmation and permanently removes its messages and settings.
-
-Right-click a project and choose **Delete Project…** to remove it and all its threads from Fritz. This also removes archived threads and drafts. The folder and its files stay on disk.
-
-If a project folder is missing or inaccessible, you can still read, rename, archive, and delete its threads. Reconnect the folder to send messages or create a new chat. Right-click the project and choose **Recreate Folder** to restore the saved path or **Choose Another Folder…** to select an existing folder. Choosing another folder preserves conversations and uses the replacement folder for future actions. Folder availability is checked while the app is open and when it becomes active.
-
-## Switching to the project database
-
-The first launch using `projects.sqlite` starts with an empty project sidebar.
-Earlier projects, threads, and drafts stay in the old database on disk. App
-settings, provider connections, and model locations carry forward. Project
-folders and their files stay where they are.
+Click a web preview to open the live page in a window. Closing the window keeps
+the browser tab or research turn running. Closing a tab ends access to that tab.
