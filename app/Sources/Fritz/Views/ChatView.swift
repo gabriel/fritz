@@ -447,36 +447,36 @@ struct ChatContextView: View {
                     if let usage = chat.contextUsage {
                         VStack(spacing: 6) {
                             HStack {
-                                Text("Context usage").font(.headline)
+                                heading("Context usage")
                                 Spacer()
                                 Text(usage.tokenDescription).monospacedDigit().foregroundStyle(.secondary)
                             }
                             ProgressView(value: min(Double(usage.used) / Double(usage.total), 1))
                                 .accessibilityHidden(true)
                         }
+                        Divider()
                     }
                     if loading {
                         ProgressView().controlSize(.small).accessibilityLabel("Loading context")
                     } else {
                         memorySection
-                        Divider()
                         if let error {
                             Text(error).foregroundStyle(.orange)
                         } else if chat.selectedModel == nil {
                             Text("Select a model to preview history.").foregroundStyle(.secondary)
                         }
                         if let draft {
-                            DisclosureGroup("Draft") { detail(draft) }
+                            contextSection("Draft") { Text(draft) }
                         }
                         if !history.isEmpty {
-                            DisclosureGroup("Conversation") { conversation }
+                            contextSection("Conversation") { conversation }
                         }
                     }
                     if let instructions = chat.chatInstructions, !instructions.isEmpty {
-                        DisclosureGroup("Chat instructions") { detail(instructions) }
+                        contextSection("Chat instructions") { Text(instructions) }
                     }
                     if let prompt = chat.openUIInstructions, !prompt.isEmpty {
-                        DisclosureGroup("OpenUI prompt") { detail(prompt) }
+                        contextSection("OpenUI prompt") { Text(prompt) }
                     }
                     Text("Fritz may summarize the conversation and add tool instructions before sending.")
                         .font(.footnote).foregroundStyle(.secondary)
@@ -499,10 +499,23 @@ struct ChatContextView: View {
         }
     }
 
+    private func heading(_ title: LocalizedStringKey) -> some View {
+        Text(title).font(.headline).accessibilityAddTraits(.isHeader)
+    }
+
+    @ViewBuilder
+    private func contextSection(_ title: LocalizedStringKey, @ViewBuilder content: () -> some View) -> some View {
+        Divider()
+        VStack(alignment: .leading, spacing: 8) {
+            heading(title)
+            content().textSelection(.enabled)
+        }
+    }
+
     private var memorySection: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Memories").font(.headline)
+                heading("Memories")
                 Spacer()
                 Button("Manage") { managingMemories = true }
                     .buttonStyle(.link)
@@ -522,24 +535,26 @@ struct ChatContextView: View {
             ForEach(history.indices, id: \.self) { index in
                 let message = history[index]
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(message.contextTitle).font(.headline)
-                    if !message.content.isEmpty { Text(message.content).textSelection(.enabled) }
+                    Text(message.contextTitle).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                    if !message.content.isEmpty { Text(message.content) }
                     ForEach(message.tools, id: \.id) { tool in
-                        DisclosureGroup(tool.name) { detail(tool.arguments + "\n" + tool.result) }
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(tool.name).font(.subheadline.weight(.semibold))
+                            if !tool.arguments.isEmpty {
+                                Text("Arguments").font(.caption).foregroundStyle(.secondary)
+                                Text(tool.arguments).monospaced()
+                            }
+                            if !tool.result.isEmpty {
+                                Text("Result").font(.caption).foregroundStyle(.secondary)
+                                Text(tool.result).monospaced()
+                            }
+                        }
+                        .padding(.leading, 12)
+                        .padding(.top, 4)
                     }
                 }
             }
         }
-        .padding(.top, 8)
-        .padding(.leading, 12)
-    }
-
-    private func detail(_ content: String) -> some View {
-        Text(content)
-            .textSelection(.enabled)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, 6)
-            .padding(.leading, 12)
     }
 
     private func load() async {

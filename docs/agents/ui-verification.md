@@ -14,7 +14,9 @@ the following surfaces, include these behaviors:
   and Settings opening with Command-comma. Verify one conversation with no sidebar,
   project or inbox actions. Switch models and relaunch with a draft and history.
   Confirm the toolbar order is Browser, Local Models, Remote Models, Memories.
-  Open Chat Context next to Attach Files in the composer.
+  Open Chat Context with the info button next to Attach Files in the composer.
+  With a draft and a long conversation, scroll through the messages, tool
+  arguments and results, and instructions without expanding any sections.
 - **Workspaces:** In a disposable profile, enable Workspaces, save a draft and a
   memory, then create another workspace. Verify Fritz reopens without that draft,
   memory or provider. Switch back and verify restoration. Disable the feature and

@@ -119,12 +119,12 @@ messages may still contain information discussed before the edit or deletion.
 
 ## Context and browsing
 
-Open **Chat Context** beside the paperclip to see which memories Fritz will send
-with your next message. Choose **Manage** to add, edit or delete memories.
-Expand **Draft** to review the pending message or **Conversation** to inspect
-compacted history, recent messages and tool results. You can also review chat
-instructions and the OpenUI prompt. Fritz may add tool rules and summarize
-history again before generation.
+Click the info button beside the paperclip to open **Chat Context**. The sheet
+lists the memories Fritz will send with your next message. Choose **Manage**
+to add, edit or delete memories. Scroll through your draft, compacted history,
+recent messages, tool arguments and results, chat instructions and the OpenUI
+prompt. Each section appears in full when available. Fritz may add tool rules
+and summarize history again before generation.
 
 Switching models can change which summary applies. In **Settings → Harness**,
 chat uses the selected model’s limits by default. Automatic compaction summarizes
