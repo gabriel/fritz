@@ -176,7 +176,7 @@ identities, and own persistence and new-tab actions. The default controller star
 with a Welcome tab; hosts can close it before restoring their own records.
 The library reads no settings and starts no processes.
 
-Fritz opens a single conversation. Browser previews open in separate windows.
+Fritz shows one chat at a time in its main window. Browser previews open in separate windows.
 
 ## SQLite state
 

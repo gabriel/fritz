@@ -25,10 +25,10 @@ actor ChatRepository {
         if let connection { return connection }
         let database = try StateDatabase(
             url: directory.appendingPathComponent("projects.sqlite"),
-            migrations: [Self.schema, Self.archivedChatsIndex, Self.rigContextSchema, Self.chatInstructionsSchema],
+            migrations: [Self.schema, Self.archivedChatsIndex, Self.rigContextSchema, Self.chatInstructionsSchema, Self.sessionSchema],
             schema: [
                 "projects": ["position", "id", "name", "directory", "created_at", "instructions"],
-                "threads": ["position", "id", "project_id", "title", "automatic_title", "archived", "created_at", "updated_at", "next_sequence", "instructions"],
+                "threads": ["position", "id", "project_id", "title", "automatic_title", "archived", "created_at", "updated_at", "next_sequence", "instructions", "session"],
                 "navigation": ["singleton", "thread_id"],
                 "preferences": ["thread_id", "payload"],
                 "entries": ["thread_id", "sequence", "id", "turn_id", "role", "status", "preview", "body_bytes", "tool_count", "metadata", "created_at"],
@@ -110,21 +110,94 @@ actor ChatRepository {
         ALTER TABLE threads ADD COLUMN instructions TEXT;
         """
 
+    // Earlier standalone chats share the reserved project. Only the fixed
+    // workspace conversation and sessions created here belong to this history.
+    private static let originalID = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2))
+    private static let sessionSchema = """
+        ALTER TABLE threads ADD COLUMN session INTEGER NOT NULL DEFAULT 0;
+        UPDATE threads SET session = 1
+            WHERE id = '\(originalID.uuidString)' AND project_id = '\(standaloneID.uuidString)';
+        CREATE INDEX sessions_by_activity ON threads(archived, updated_at DESC, position DESC) WHERE session = 1;
+        """
+
     func conversation() throws -> UUID {
-        let id = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2))
         let database = try db()
         return try database.transaction {
+            if let current = try database.query("""
+                SELECT id FROM threads WHERE session = 1 AND archived = 0
+                ORDER BY id IS (SELECT thread_id FROM navigation) DESC, updated_at DESC, position DESC LIMIT 1
+                """).first {
+                let id = try current.id("id")
+                try selectSession(id)
+                return id
+            }
             try database.execute("""
                 INSERT INTO projects(id, name, created_at) VALUES (?, 'No project', unixepoch())
                 ON CONFLICT(id) DO NOTHING
                 """, [.id(Self.standaloneID)])
-            try database.execute("""
-                INSERT INTO threads(id, project_id, title, created_at, updated_at, instructions)
-                VALUES (?, ?, 'Chat', unixepoch(), unixepoch(), '')
-                ON CONFLICT(id) DO NOTHING
-                """, [.id(id), .id(Self.standaloneID)])
+            try insertSession(Self.originalID)
+            return Self.originalID
+        }
+    }
+
+    private func insertSession(_ id: UUID) throws {
+        try db().execute("""
+            INSERT INTO threads(id, project_id, title, created_at, updated_at, instructions, session)
+            VALUES (?, ?, 'New Chat', unixepoch(), unixepoch(), '', 1)
+            """, [.id(id), .id(Self.standaloneID)])
+        try selectSession(id)
+    }
+
+    func newSession(preferences: ChatPreferences) throws -> UUID {
+        let id = UUID()
+        return try db().transaction {
+            try insertSession(id)
+            try save(preferences: preferences, for: id)
             return id
         }
+    }
+
+    func selectSession(_ id: UUID) throws {
+        let database = try db()
+        guard try database.query("SELECT 1 FROM threads WHERE session = 1 AND archived = 0 AND id = ?", [.id(id)]).first != nil else {
+            throw AgentFailure(message: "This chat is no longer available.")
+        }
+        try database.execute("UPDATE navigation SET thread_id = ? WHERE singleton = 1", [.id(id)])
+    }
+
+    struct Session: Identifiable, Sendable {
+        let id: UUID
+        let title: String
+        let updated: Date
+        let archived: Bool
+    }
+
+    func previousSessions() throws -> [Session] {
+        try db().query("""
+            SELECT id, updated_at, archived, CASE WHEN automatic_title = 1 THEN
+                coalesce((SELECT nullif(substr(json_extract(payload, '$.draft'), 1, 56), '')
+                          FROM preferences WHERE thread_id = threads.id), title)
+                ELSE title END AS title
+            FROM threads WHERE session = 1 AND id != (SELECT thread_id FROM navigation)
+            ORDER BY archived, updated_at DESC, position DESC
+            """).map { row in
+                try Session(id: row.id("id"), title: row.text("title"),
+                            updated: Date(timeIntervalSince1970: Double(row.number("updated_at"))),
+                            archived: row.number("archived") == 1)
+            }
+    }
+
+    enum HistoryAction { case archive, restore, delete }
+
+    func updateSession(_ id: UUID, action: HistoryAction) throws {
+        let change = switch action {
+        case .archive: "UPDATE threads SET archived = 1"
+        case .restore: "UPDATE threads SET archived = 0"
+        case .delete: "DELETE FROM threads"
+        }
+        try db().execute("""
+            \(change) WHERE session = 1 AND id = ? AND id != (SELECT thread_id FROM navigation)
+            """, [.id(id)])
     }
 
     func preferences(for id: UUID) throws -> ChatPreferences? {
@@ -478,6 +551,93 @@ actor ChatRepository {
     }
 
     private typealias Row = [String: SQLValue]
+}
+
+// Tool reads are scoped again on every call, including continuation pages.
+// Only sent text is available here. Never assemble model context or load attachments.
+extension ChatRepository {
+    typealias HistoryResult = [String: any Sendable]
+
+    func searchPastChats(_ details: String?, excluding current: UUID) -> HistoryResult {
+        guard let details, let args = try? JSONDecoder().decode([String: String].self, from: Data(details.utf8)),
+              args.keys.allSatisfy({ ["query", "chatId", "cursor"].contains($0) }) else {
+            return ["error": "Supply an optional query or chatId and optional cursor."]
+        }
+        do {
+            try Task.checkCancellation()
+            if let raw = args["chatId"] {
+                guard let id = UUID(uuidString: raw), id != current, args["query"] == nil else {
+                    return ["error": "Use a previous chatId without a query."]
+                }
+                return try readSession(id, cursor: args["cursor"])
+            }
+            let query = args["query"]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            guard query.unicodeScalars.count <= 120, let offset = Int64(args["cursor"] ?? "0"), offset >= 0 else {
+                return ["error": "Use a query up to 120 characters and the returned list cursor."]
+            }
+            let rows = try db().query("""
+                SELECT t.id, datetime(t.updated_at, 'unixepoch') AS updated, e.sequence,
+                       substr(e.preview, max(1, instr(lower(e.preview), lower(?)) - 80), 240) AS excerpt
+                FROM threads t JOIN entries e ON e.thread_id = t.id AND e.sequence = (
+                    SELECT sequence FROM entries WHERE thread_id = t.id AND status = 1
+                    AND preview != '' AND instr(lower(preview), lower(?)) > 0
+                    ORDER BY sequence LIMIT 1
+                )
+                WHERE t.session = 1 AND t.archived = 0 AND t.id != ?
+                ORDER BY t.updated_at DESC, t.position DESC LIMIT 11 OFFSET ?
+                """, [.text(query), .text(query), .id(current), .integer(offset)])
+            let chats = try rows.prefix(10).map { row in
+                ["chatId": try row.text("id"), "updatedUTC": try row.text("updated"),
+                 "excerpt": try row.text("excerpt"), "cursor": "\(try row.number("sequence")):0:0"]
+            }
+            var result: HistoryResult = ["chats": chats]
+            if rows.count > 10 { result["nextCursor"] = String(offset + 10) }
+            return result
+        } catch {
+            return ["error": "Could not read chat history. Try again later."]
+        }
+    }
+
+    private func readSession(_ id: UUID, cursor: String?) throws -> HistoryResult {
+        let fields = (cursor ?? "1:0:0").split(separator: ":", omittingEmptySubsequences: false)
+        guard fields.count == 3, let sequence = Int64(fields[0]), sequence > 0,
+              let chunk = Int64(fields[1]), chunk >= 0, let offset = Int(fields[2]), offset >= 0 else {
+            return ["error": "Use a cursor returned for this chat."]
+        }
+        let rows = try db().query("""
+            SELECT e.sequence, e.role, b.chunk, b.text FROM threads t
+            JOIN entries e ON e.thread_id = t.id JOIN bodies b ON b.entry_id = e.id
+            WHERE t.id = ? AND t.session = 1 AND t.archived = 0 AND e.status = 1
+              AND e.sequence >= ? AND (e.sequence > ? OR b.chunk >= ?)
+            ORDER BY e.sequence, b.chunk LIMIT 17
+            """, [.id(id), .integer(sequence), .integer(sequence), .integer(chunk)])
+        guard !rows.isEmpty else { return ["error": "Chat or page unavailable. Search again."] }
+
+        // Leave room for JSON escaping within the 64 KiB host reply limit.
+        var remaining = 8_192
+        var messages: [HistoryResult] = []
+        var result: HistoryResult = [:]
+        for (index, row) in rows.enumerated() {
+            let number = try row.number("sequence")
+            let part = try row.number("chunk")
+            let start = index == 0 ? offset : 0
+            let bytes = try row.text("text").utf8
+            guard start < bytes.count, let text = String(bytes: bytes.dropFirst(start), encoding: .utf8) else {
+                return ["error": "Invalid message offset. Search again."]
+            }
+            let piece = Self.prefix(text, bytes: index == 16 ? 0 : remaining)
+            if !piece.isEmpty {
+                messages.append(["sequence": number, "role": try row.text("role"), "text": piece])
+                remaining -= piece.utf8.count
+            }
+            if piece.utf8.count < text.utf8.count {
+                result["nextCursor"] = "\(number):\(part):\(start + piece.utf8.count)"
+                break
+            }
+        }
+        result["messages"] = messages
+        return result
+    }
 }
 
 private extension SQLValue {

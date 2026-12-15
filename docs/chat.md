@@ -2,10 +2,26 @@
 
 [Back to README](../README.md)
 
-Fritz opens one conversation per workspace and restores its transcript, model,
-settings and draft. Earlier project and standalone threads stay on disk, separate
-from this conversation. The chat has no attached folder. Use the paperclip to
-share individual files.
+Fritz restores the last chat you opened in each workspace. Each chat keeps its
+own transcript, model settings, draft and attachments. Use the paperclip to
+share individual files. Older project and standalone threads remain separate.
+
+## Previous chats
+
+Choose **New Chat** (⌘N) to start with an empty transcript and the same model
+settings. Open **Previous Chats** in the toolbar to search titles and resume a
+chat in the same window. Finish or stop a response before switching.
+
+- **Archive** moves a chat to **Archived** and excludes it from agent lookups.
+  **Restore** returns it to Previous Chats.
+- **Delete** asks for confirmation, then removes the saved chat, including its
+  draft and attachments. Saved memories and text already quoted elsewhere remain.
+
+Ask a model with tool support a question like “What ferry did we pick in our trip
+chat?” Fritz can search message previews and read earlier messages in this
+workspace on demand. The selected model, including a remote provider, receives
+the retrieved text. The tool skips drafts, attachments and tool records. Starting
+a new chat keeps earlier transcripts out of the initial conversation context.
 
 ## Workspaces
 
@@ -14,7 +30,7 @@ enter a name and choose **Create & Switch**. Use the Workspaces menu or toolbar 
 to return to a saved workspace. Switching saves the draft, stops running tasks and
 reopens Fritz. Turning Workspaces off returns to Default and preserves the other workspaces.
 
-Each workspace keeps its own conversation, compacted context, memories, settings, providers,
+Each workspace keeps its own chats, compacted context, memories, settings, providers,
 credentials, browser data, integrations and default model storage. macOS permissions,
 installed software and external accounts or folders you explicitly connect in both are shared.
 The standalone CLI continues to use its own configured paths, independent of the app’s selection.
@@ -48,7 +64,7 @@ exclude known specialty and legacy completion models. This ordering is a display
 heuristic, not a measured popularity or quality ranking.
 
 Its text-only model selector shows friendly model names, the reasoning level, and any
-nonstandard speed (Fast or Flex) beside the model name. New chats default to Medium
+nonstandard speed (Fast or Flex) beside the model name. The first chat defaults to Medium
 reasoning and Standard speed. None reasoning is offered only for models with confirmed
 support.
 

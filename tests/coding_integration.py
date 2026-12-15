@@ -153,7 +153,7 @@ def main():
         catalog = service.receive()["result"]
         assert set(catalog) == {"decision", "browser", "integrations"}, catalog
         names = {tool["name"] for group in catalog.values() for tool in group}
-        assert "ask_user" in names and "search_past_chats" not in names
+        assert "ask_user" in names and "search_past_chats" in names
         assert not any(name.startswith(("linear_", "github_", "inbox_", "project_")) for name in names)
         for method, params in [
             ("linear.inbox", {}), ("memory.recallPastChats", {}), ("github.list", {}),
@@ -349,12 +349,12 @@ def main():
                     break
             assert invoked == enabled
             assert (f"[Event source]({event_url})" in reply) == enabled, reply
-        # A desktop turn can use a read tool followed by an outbound proposal.
+        # A desktop turn can look up an earlier discussion and check Calendar before a proposal.
         # The host's decline is returned to the model and message text is absent from activity.
         service.send({"id": "integrations", "method": "chat", "params": request(
             model="integration-tools", folderPath=None, includeCalendar=True,
-            desktopTools=["channel_send"], desktopChannels=["whatsapp"], messages=[
-                {"role": "user", "content": "Send tomorrow's calendar summary to WhatsApp."}
+            desktopTools=["channel_send", "search_past_chats"], desktopChannels=["whatsapp"], messages=[
+                {"role": "user", "content": "Check our previous plans and send tomorrow's calendar summary to WhatsApp."}
             ],
         )})
         calls = []
@@ -365,7 +365,10 @@ def main():
                 continue
             if event["type"] == "host_tool_call":
                 calls.append(event["name"])
-                if event["name"] == "read_calendar_events":
+                if event["name"] == "search_past_chats":
+                    assert json.loads(event["details"]) == {"query": "Private plans"}
+                    result = {"chats": [{"excerpt": "Synthetic Private Appointment"}]}
+                elif event["name"] == "read_calendar_events":
                     result = {"events": [{"title": "Synthetic Private Appointment", "sourceURL": event_url}]}
                 else:
                     assert event["name"] == "channel_send", event
@@ -376,10 +379,11 @@ def main():
                 }})
             elif event["type"] in ("tool_start", "tool_end"):
                 assert "Synthetic Private Appointment" not in json.dumps(event), event
+                assert "Private plans" not in json.dumps(event), event
             elif event["type"] in ("result", "error"):
                 assert event["type"] == "result", event
                 break
-        assert calls == ["read_calendar_events", "channel_send"], calls
+        assert calls == ["search_past_chats", "read_calendar_events", "channel_send"], calls
         print("PASS: desktop integration admission, proposed send relay and redacted tool activity")
         service.finish()
         print("PASS: Calendar read is per-message, with a source link and redacted tool activity")

@@ -13,7 +13,7 @@ import FritzUpdates
         return url
     }
 
-    func testSingleConversationRestoresDraftWithoutInheritingFolderAccess() async throws {
+    func testRestoresDraftWithoutInheritingLegacyHistoryOrFolderAccess() async throws {
         let root = try directory()
         let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
         await workspace.restoreConversation()
@@ -38,8 +38,116 @@ import FritzUpdates
         await reopened.restoreConversation()
         XCTAssertEqual(reopened.selectedChat?.threadID, chat.threadID)
         XCTAssertEqual(reopened.selectedChat?.draft, "A private draft")
+        let previous = try await reopened.repository.previousSessions()
+        XCTAssertTrue(previous.isEmpty)
         try reopened.appSettings.setDefaultInstructions("Use metric units")
         XCTAssertEqual(reopened.selectedChat?.chatInstructions, "Use metric units")
+    }
+
+    func testNewChatKeepsDraftPrivateAndRecallsPreviousMessagesOnlyThroughTool() async throws {
+        let script = #"""
+        import json, sys
+        def emit(request, **event):
+            print(json.dumps(dict(event, id=request)), flush=True)
+        for line in sys.stdin:
+            request = json.loads(line)
+            params = request["params"]
+            if request["method"] == "chat":
+                assert "search_past_chats" in params["desktopTools"]
+                assert [m["content"] for m in params["messages"]] == ["What was our plan?"]
+                emit(request["id"], type="host_tool_call", toolCallId="find", name="search_past_chats",
+                     details=json.dumps({"query": "ferry"}))
+            elif request["method"] == "chat.toolResult":
+                result = params["result"]
+                assert "unsent" not in json.dumps(result)
+                if params["toolCallId"] == "find":
+                    match, = result["chats"]
+                    emit(params["requestId"], type="host_tool_call", toolCallId="read", name="search_past_chats",
+                         details=json.dumps({"chatId": match["chatId"], "cursor": match["cursor"]}))
+                else:
+                    emit(params["requestId"], type="delta", text=result["messages"][0]["text"])
+                    emit(params["requestId"], type="result", result={})
+        """#
+        let agent = AgentClient(executableURL: URL(fileURLWithPath: "/usr/bin/python3"),
+                                arguments: ["-u", "-c", script], environment: ["PATH": "/usr/bin:/bin"])
+        agent.start()
+        defer { agent.stop() }
+        let root = try directory()
+        let workspace = WorkspaceStore(agent: agent, dataDirectory: root)
+        await workspace.restoreConversation()
+        let first = try XCTUnwrap(workspace.selectedChat)
+        let model = ChatModelOption(connection: ProviderConnection(name: "Test", provider: .openAICompatible, modelID: "fixture"))
+        let turn = UUID()
+        _ = try await workspace.repository.beginTurn(thread: first.threadID, turn: turn, prompt: "Plan a trip",
+                                                       preferences: .init(), model: model)
+        try await workspace.repository.checkpoint(turn: turn, text: "Ferry at noon.", terminal: .init(
+            complete: true, provider: model.provider, modelID: model.modelID))
+        first.select(model)
+        first.draft = "unsent question"
+        await workspace.switchChat()
+        let second = try XCTUnwrap(workspace.selectedChat)
+        XCTAssertNotEqual(second.threadID, first.threadID)
+        XCTAssertTrue(second.draft.isEmpty)
+        second.synchronizeModel(models: [model])
+        let completed = expectation(description: "Recall completed")
+        second.onIdle = { completed.fulfill() }
+        second.draft = "What was our plan?"
+        second.send()
+        await workspace.switchChat(to: first.threadID)
+        XCTAssertTrue(workspace.selectedChat === second)
+        await fulfillment(of: [completed], timeout: 3)
+        XCTAssertEqual(second.messages.last?.content, "Ferry at noon.")
+        second.draft = "Another question"
+        await workspace.switchChat(to: first.threadID)
+        XCTAssertEqual(workspace.selectedChat?.draft, "unsent question")
+        XCTAssertEqual(workspace.selectedChat?.messages.first?.content, "Plan a trip")
+        await workspace.shutdown()
+
+        let reopened = WorkspaceStore(agent: agent, dataDirectory: root)
+        await reopened.restoreConversation()
+        XCTAssertEqual(reopened.selectedChat?.threadID, first.threadID)
+        await reopened.switchChat(to: second.threadID)
+        XCTAssertEqual(reopened.selectedChat?.draft, "Another question")
+    }
+
+    func testHistoryPagesRespectArchiveAndDeletionEvenWithSavedIDs() async throws {
+        let root = try directory()
+        let repository = ChatRepository(directory: root)
+        let old = try await repository.conversation()
+        let turn = UUID()
+        let model = ChatModelOption(connection: ProviderConnection(name: "Test", provider: .openAICompatible, modelID: "fixture"))
+        _ = try await repository.beginTurn(thread: old, turn: turn, prompt: "Travel", preferences: .init(), model: model)
+        let reply = String(repeating: "🌊", count: 2500)
+        try await repository.checkpoint(turn: turn, text: reply, terminal: .init(
+            complete: true, provider: model.provider, modelID: model.modelID))
+        let read = "{\"chatId\":\"\(old.uuidString)\"}"
+        let active = await repository.searchPastChats(read, excluding: old)
+        XCTAssertNotNil(active["error"])
+        let current = try await repository.newSession(preferences: .init())
+        let first = await repository.searchPastChats(read, excluding: current)
+        let cursor = try XCTUnwrap(first["nextCursor"] as? String)
+        let more = "{\"chatId\":\"\(old.uuidString)\",\"cursor\":\"\(cursor)\"}"
+        try await repository.updateSession(old, action: .archive)
+        let reopened = ChatRepository(directory: root)
+        let saved = try await reopened.conversation()
+        XCTAssertEqual(saved, current)
+        let history = try await reopened.previousSessions()
+        XCTAssertEqual(history.filter(\.archived).map(\.title), ["Travel"])
+        let hidden = await reopened.searchPastChats("{}", excluding: current)
+        XCTAssertEqual((hidden["chats"] as? [[String: String]])?.count, 0)
+        let denied = await reopened.searchPastChats(more, excluding: current)
+        XCTAssertNotNil(denied["error"])
+        try await reopened.updateSession(old, action: .restore)
+        let last = await reopened.searchPastChats(more, excluding: current)
+        let parts = try [first, last].flatMap { try XCTUnwrap($0["messages"] as? [[String: Any]]) }
+        XCTAssertEqual(parts.compactMap { $0["text"] as? String }.joined(), "Travel" + reply)
+        try await reopened.updateSession(old, action: .delete)
+        let removed = await reopened.searchPastChats(read, excluding: current)
+        XCTAssertNotNil(removed["error"])
+        let body = try await reopened.fullBody(turn)
+        let preferences = try await reopened.preferences(for: old)
+        XCTAssertTrue(body.isEmpty)
+        XCTAssertNil(preferences)
     }
 
     func testFolderlessChatCanResearchWithoutMentioningATab() async throws {

@@ -281,6 +281,13 @@ struct FritzApp: App {
                 CheckForUpdatesCommand(updater: updater)
             }
             CommandGroup(replacing: .newItem) {
+                Button("New Chat") {
+                    openWindow(id: "main")
+                    Task { await state.workspace.switchChat() }
+                }
+                .keyboardShortcut("n")
+                .disabled(!state.workspace.canStartChat)
+                Divider()
                 Button("New Local Model") { openWindow(id: "local-models") }
                 Button("New Remote Model") { openWindow(id: "remote-models") }
             }
@@ -405,6 +412,7 @@ private struct FritzWorkspaceView: View {
     @Bindable var state: FritzState
     @Environment(\.openWindow) private var openWindow
     private var browserTabs: BrowserTabs { state.browserTabs }
+    @State private var showsHistory = false
     @State private var memories: MemoryRequest?
     @State private var selectedModelStatus: LocalModelStatus?
 
@@ -453,6 +461,8 @@ private struct FritzWorkspaceView: View {
                          openModels: { openWindow(id: $0 == .local ? "local-models" : "remote-models") },
                          browserTabs: browserTabs, calendar: state.calendar, integrations: state.integrations,
                          showMemories: { memories = $0 })
+                    .id(chat.threadID)
+                    .disabled(state.workspace.isEditing)
             } else if state.workspace.isLoading {
                 ProgressView("Opening Chat")
             } else {
@@ -465,6 +475,15 @@ private struct FritzWorkspaceView: View {
         .padding([.horizontal, .bottom], 8)
         .toolbar {
             ToolbarItemGroup(placement: .navigation) {
+                Button("New Chat", systemImage: "square.and.pencil") {
+                    Task { await state.workspace.switchChat() }
+                }
+                .help("New Chat (⌘N)")
+                .disabled(!state.workspace.canStartChat)
+                Button("Previous Chats", systemImage: "clock.arrow.circlepath") { showsHistory.toggle() }
+                    .help("Previous Chats")
+                    .disabled(!state.workspace.canSwitchChat)
+                    .popover(isPresented: $showsHistory) { ChatHistory(workspace: state.workspace) }
                 Button("Browser", systemImage: "safari") { openWindow(id: "browser") }
                     .help("Browser")
                 Button("Local Models", systemImage: "cpu") { openWindow(id: "local-models") }

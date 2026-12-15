@@ -529,7 +529,7 @@ private struct CompactionReceipt: Decodable {
                     guard !stopRequested else { throw CancellationError() }
                     var desktopTools = integrationScope?.tools.map(\.rawValue) ?? []
                     desktopTools += WebResearch.Tool.allCases.map(\.rawValue)
-                    desktopTools.append("ask_user")
+                    desktopTools += ["ask_user", "search_past_chats"]
                     if !desktopTools.isEmpty { params["desktopTools"] = desktopTools.sorted() }
                     if let integrationScope {
                         params["desktopChannels"] = integrationScope.destinations.keys.map(\.rawValue).sorted()
@@ -543,6 +543,8 @@ private struct CompactionReceipt: Decodable {
                                 let result: [String: Any]
                                 if event.name == "ask_user" {
                                     result = await askUser(event.details, entryID: turn)
+                                } else if event.name == "search_past_chats" {
+                                    result = await repository.searchPastChats(event.details, excluding: threadID)
                                 } else if event.name == "read_calendar_events" {
                                     if usedCalendar {
                                         result = ["error": "Calendar already returned the events for this message."]
@@ -881,6 +883,11 @@ private struct CompactionReceipt: Decodable {
         if let activeMessage, let index = messages.lastIndex(where: { $0.id == activeMessage.id }) {
             messages[index] = activeMessage
         }
+    }
+
+    var newChatPreferences: ChatPreferences {
+        ChatPreferences(connectionID: loadedPreferences.connectionID, modelID: loadedPreferences.modelID,
+                        effort: effort, speed: speed)
     }
 
     private var preferences: ChatPreferences {

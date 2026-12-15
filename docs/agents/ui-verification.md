@@ -11,9 +11,13 @@ relevant light/dark, empty, populated, loading, and error states. For changes to
 the following surfaces, include these behaviors:
 
 - **Window and toolbar:** traffic lights, drag regions, resize/minimum width,
-  and Settings opening with Command-comma. Verify one conversation with no sidebar,
-  project or inbox actions. Switch models and relaunch with a draft and history.
-  Confirm the toolbar order is Browser, Local Models, Remote Models, Memories.
+  and Settings opening with Command-comma. Verify one visible chat with no sidebar.
+  Start a new chat with ⌘N, switch models, then reopen the first chat from
+  Previous Chats. Check each draft and transcript after relaunch. Verify title
+  search, archive, restore, delete cancellation and confirmed deletion. Check
+  that a mock history lookup excludes archived and deleted messages.
+  Confirm the toolbar starts with New Chat, Previous Chats, Browser, Local Models,
+  Remote Models and Memories, with the optional workspace picker before Memories.
   Open Chat Context with the info button next to Attach Files in the composer.
   With a draft and a long conversation, scroll through the messages, tool
   arguments and results, and instructions without expanding any sections.
