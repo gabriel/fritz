@@ -110,8 +110,9 @@ struct ConfigurationTransferSheet<Store: ModelsProviderStore>: View {
                         TextEditor(text: $text)
                             .font(.system(.body, design: .monospaced))
                             .frame(minHeight: 180)
-                            .accessibilityLabel("cURL to import").privacySensitive()
+                            .accessibilityLabel("Provider configuration to import").privacySensitive()
                             .disabled(isImporting)
+                            .onChange(of: text) { error = nil }
                     }
                 } footer: {
                     Text(guidance)
@@ -154,10 +155,10 @@ struct ConfigurationTransferSheet<Store: ModelsProviderStore>: View {
         } else {
             Button("Paste", systemImage: "doc.on.clipboard") {
                 guard let value = NSPasteboard.general.string(forType: .string), !value.isEmpty else {
-                    error = "Copy a cURL request first, then paste it here."
+                    error = "Copy a provider configuration first."
                     return
                 }
-                guard value.utf8.count <= 1_048_576 else {
+                guard value.utf8.count <= ProviderConfigurationTransfer.maximumBytes else {
                     error = "The configuration must be no larger than 1 MB."
                     return
                 }
@@ -168,7 +169,9 @@ struct ConfigurationTransferSheet<Store: ModelsProviderStore>: View {
 
     private var guidance: String {
         guard let exported else {
-            return "Paste a cURL provider export. Included API keys are saved in Keychain. Providers without keys can be completed later."
+            let format = ProviderConfigurationTransfer.Format.detect(in: text)
+            let prompt = format.map { "\($0.rawValue) detected." } ?? "Paste a provider configuration in cURL, JSON, or plain text."
+            return "\(prompt) Included API keys are saved in Keychain. Providers without keys can be completed later."
         }
         return exported.includesKeys
             ? "This export includes API keys. Share it only with people who should have access."

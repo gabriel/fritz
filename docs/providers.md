@@ -78,10 +78,21 @@ saved settings. Choose a format, review the preview, then click **Copy**.
 the preview and includes it in copied text (as `apiKey` in JSON and plain text).
 Keep that text private.
 
-Choose **Import…** in the toolbar to paste a cURL export or GET check to a
-`models`, `api/tags`, or `health` endpoint with standard API key headers.
-Fritz parses cURL without executing shell commands. JSON and plain text are
-export-only. **Overwrite existing** is checked by default and updates a single
+Choose **Import…** in the toolbar and paste any of the three formats. Fritz
+shows the detected format before you click **Import**. JSON accepts one provider
+object. Plain text accepts one provider with quoted or unquoted values. Use
+the provider ID from an export and include `baseUrl` for custom endpoints.
+For example, you can import a local Ollama service with these two lines.
+
+```text
+provider=ollama
+baseUrl=http://localhost:11434
+```
+
+Fritz also accepts cURL GET checks to a `models`, `api/tags`, or `health` endpoint
+with standard API key headers. It parses cURL without executing shell commands.
+
+**Overwrite existing** is checked by default and updates a single
 matching service while preserving its identity and saved key when the endpoint
 is unchanged. Uncheck it to leave matching services alone. Ambiguous matches
 require removing duplicates first. Imports without required keys show
