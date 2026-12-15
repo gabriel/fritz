@@ -13,6 +13,7 @@ def error_category(request):
     message = request["events"][-1].get("message", "")
     # The original diagnostics may contain paths, arguments or generated text.
     for fragment, label in [
+        ("does not match the expected peg-native format", "format"),
         ("stopped before completing the turn (length)", "length"),
         ("reached its model-turn limit", "turn_limit"),
         ("exceeds the configured Harness context budget", "context"),
@@ -42,7 +43,9 @@ def rows(directory):
                            status=turn["status"], error=error_category(turn), passed=turn["passed"])
                 checks = turn.get("checks", {})
                 if isinstance(checks, list):
-                    row["misses"] = " ".join(c["check"] for c in checks if not c["passed"])
+                    # File check names may include a model-generated filename.
+                    row["misses"] = " ".join(c["check"].split(":")[0] if c["check"].startswith("file:")
+                                             else c["check"] for c in checks if not c["passed"])
                     row.update(calls=turn["model_calls"], tool_calls=len(turn["calls"]),
                                tool_errors=turn["tool_errors"])
                     usage = turn["usage"] if turn["usage_complete"] else []
