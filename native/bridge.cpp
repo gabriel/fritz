@@ -294,7 +294,10 @@ extern "C" Model * fl_model_load(const char * path, int context, int minimum_con
             uint32_t too_large = fitting;
             while (!fits(fitting)) {
                 if (fitting == minimum) {
-                    require(automatic, "The local context does not fit available Metal memory. Choose a smaller Context Budget, a smaller model, or close other models.");
+                    // ContextSettings::validate rejects explicit budgets below 4,096.
+                    require(automatic, fitting > 4096
+                        ? "The local context does not fit available Metal memory. Choose a smaller Context Budget, a smaller model, or close other models."
+                        : "The model and its minimum context do not fit available Metal memory. Close other models or choose a smaller model.");
                     if (allow_memory_overcommit) {
                         too_large = fitting;
                         break;

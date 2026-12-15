@@ -13,6 +13,7 @@ def error_category(request):
     message = request["events"][-1].get("message", "")
     # The original diagnostics may contain paths, arguments or generated text.
     for fragment, label in [
+        ("fit available Metal memory", "metal_memory"),
         ("does not match the expected peg-native format", "format"),
         ("stopped before completing the turn (length)", "length"),
         ("reached its model-turn limit", "turn_limit"),
