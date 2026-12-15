@@ -735,13 +735,94 @@ h3 {
   color: var(--ink);
 }
 
-.features a {
+.intro-copy a:not(.button),
+.runtime-step a {
   text-underline-offset: 0.16em;
 }
 
-.model-choice {
+.inference {
   padding-top: 0;
   scroll-margin-top: 88px;
+}
+
+.runtime-step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 16px clamp(24px, 4vw, 64px);
+  border-top: 1px solid var(--rule);
+  margin-top: clamp(28px, 4vw, 48px);
+  padding-top: 24px;
+  scroll-margin-top: 72px;
+  overflow-wrap: anywhere;
+}
+
+.runtime-step h3 {
+  font-size: 1.25rem;
+  line-height: 1.25;
+  margin-bottom: 8px;
+}
+
+.runtime-step header a {
+  font: 500 0.9rem var(--font-brand);
+  color: var(--caption);
+}
+
+.runtime-step > div {
+  display: grid;
+  gap: 1em;
+  color: var(--ink-2);
+}
+
+.runtime-step strong,
+.runtime-step code {
+  color: var(--ink);
+}
+
+.cache-estimates {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--ink);
+  font: 400 clamp(0.8rem, 1.6vw, 0.95rem)/1.4 var(--font-brand);
+  font-variant-numeric: tabular-nums;
+}
+
+.cache-estimates caption {
+  text-align: left;
+  color: var(--caption);
+  padding-block: 6px;
+}
+
+.cache-estimates :is(th, td) {
+  border-bottom: 1px solid var(--rule);
+  padding-block: 10px;
+  text-align: left;
+}
+
+.cache-estimates :is(th, td):not(:first-child) {
+  text-align: right;
+  white-space: nowrap;
+  padding-left: clamp(8px, 2vw, 24px);
+}
+
+.prefill {
+  margin: 4px 0;
+  color: var(--caption);
+}
+
+.prefill::before {
+  content: "";
+  display: block;
+  height: 20px;
+  border-radius: 4px;
+  background: linear-gradient(to right, currentColor 80%, var(--blueprint) 80%);
+}
+
+.prefill figcaption {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  font: 500 0.85rem/1.4 var(--font-mono);
 }
 
 .model-choice h2 {
@@ -776,7 +857,8 @@ h3 {
 }
 
 @media (max-width: 800px) {
-  .intro {
+  .intro,
+  .runtime-step {
     grid-template-columns: minmax(0, 1fr);
   }
 

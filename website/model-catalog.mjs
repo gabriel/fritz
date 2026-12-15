@@ -333,7 +333,7 @@ function renderPage() {
     <details class="capability-key"><summary>About capabilities</summary>
     <p>Native and emulated tools describe how Fritz requests actions. Verified tools passed a call, argument and result check. Reasoning and vision can reflect the publisher’s model. Fritz runs local GGUFs in text mode. Chat verification is separate.</p></details>
     ${table('Local models', localColumns, local)}
-    <p class="catalog-note">Context shows the published maximum. Fritz fits the local chat window to available memory at startup. Est. RAM includes resident weights and the standard KV cache at the token count shown on hover. Runtime buffers require additional memory.</p>
+    <p class="catalog-note">Context shows the published maximum. Fritz <a href="/#memory">fits the local chat window to available memory</a> at startup. Est. RAM includes resident weights and the standard KV cache at the token count shown on hover. Runtime buffers require additional memory.</p>
   </section>
   <section id="remote" data-catalog-location>
     <h2>Remote models</h2>

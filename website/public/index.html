@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Fritz — A personal AI assistant for Mac</title>
-  <meta name="description" content="Think through decisions, write better emails, and make plans with an assistant that remembers what matters to you.">
+  <meta name="description" content="Run GGUF chat models on your Mac with llama.cpp and Metal. See how Fritz sizes the context window, reuses prompt tokens and scores decisions locally.">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#F3EFE7" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#121011" media="(prefers-color-scheme: dark)">
@@ -14,7 +14,7 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Fritz">
   <meta property="og:title" content="Fritz — A personal AI assistant for Mac">
-  <meta property="og:description" content="Think through decisions, write better emails, and make plans with an assistant that remembers what matters to you.">
+  <meta property="og:description" content="Run GGUF chat models on your Mac with llama.cpp and Metal. See how Fritz sizes the context window, reuses prompt tokens and scores decisions locally.">
   <meta property="og:url" content="https://getfritz.app/">
   <meta property="og:image" content="https://getfritz.app/social.png">
   <meta property="og:image:width" content="1200">
@@ -36,6 +36,7 @@
       <nav aria-label="Sections">
         <ul class="nav-links">
           <li><a href="/catalog">Model catalog</a></li>
+          <li><a href="#inference">Inference</a></li>
           <li><a href="#models">Privacy</a></li>
           <li><a href="https://github.com/gabriel/fritz">GitHub</a></li>
         </ul>
@@ -51,12 +52,12 @@
           A <em class="cycling-word"><span>personal</span><span aria-hidden="true">local</span><span aria-hidden="true">private</span></em>
           <span class="hero-subject">AI assistant for Mac</span>
         </h1>
-        <p class="hero-lede">Think through decisions, write better emails, and make plans with an assistant that remembers what matters to you.</p>
+        <p class="hero-lede">Run GGUF chat models on your Mac with <a href="#inference">llama.cpp and Metal</a>. Fritz keeps the model loaded between turns and fits the context window to available memory.</p>
         <ul class="features">
-          <li><strong>Run models locally.</strong> Let your LLM call a decision model as a tool to score options or estimate probabilities.</li>
+          <li><strong>Score decisions locally.</strong> Let your LLM call a <a href="#decisions">decision model</a> as a tool to compare options or estimate probabilities.</li>
           <li><strong>Configure agent tools and integrations.</strong> Choose which apps, calendars, and browser tabs Fritz can access.</li>
           <li><strong>Find models that fit your Mac.</strong> Check RAM estimates in the <a href="/catalog">model catalog</a>, then try new models with your own prompts.</li>
-          <li><strong>Keep sensitive work private.</strong> Run inference offline to keep prompts and saved memories on your Mac.</li>
+          <li><strong>Keep sensitive work private.</strong> Run inference offline and choose <a href="#models">what leaves your Mac</a>.</li>
         </ul>
         <div class="download-edition">
           <a class="button" href="/download" data-download>
@@ -74,6 +75,85 @@
         </picture>
         <figcaption>A weekend plan, with room in the budget for a pastry.</figcaption>
       </figure>
+    </section>
+
+    <section class="section inference" id="inference" aria-labelledby="inference-title">
+      <h2 id="inference-title">How Fritz runs local models</h2>
+
+      <section class="runtime-step">
+        <header>
+          <h3>From GGUF to the first token</h3>
+          <a href="https://github.com/gabriel/fritz/blob/main/native/bridge.cpp">C++ inference bridge ↗</a>
+        </header>
+        <div>
+          <p>Fritz checks each new catalog download against its expected byte count and SHA-256 hash. The GGUF file supplies the weights, tokenizer and chat template. Fritz statically links <a href="https://github.com/gabriel/fritz/blob/main/mise.toml">a pinned revision of llama.cpp</a> into its Rust worker, with the Metal kernels embedded. You can run the model without installing Ollama or starting a separate model server.</p>
+          <p>The Mac app talks to its agent over private pipes. Chat and the loopback API share one resident language model. The worker handles one sequence at a time, and each chat turn brings its own history and tool definitions.</p>
+          <p>The worker selects the Metal GPU and requests offload for all model layers by default. llama.cpp renders the template and tokenizes the prompt. After reserving room for the reply, Fritz calls <code>llama_decode</code> on batches of up to 512 prompt tokens. This first pass, called <em>prefill</em>, produces the scores for the first reply token.</p>
+          <p>Fritz samples one token at a time, feeding each back into the model to predict the next. The streaming parser holds back incomplete UTF-8 characters and possible stop sequences until it can safely emit the text.</p>
+        </div>
+      </section>
+
+      <section class="runtime-step" id="memory">
+        <header>
+          <h3>How much context fits?</h3>
+          <a href="/catalog">Model catalog →</a>
+        </header>
+        <div>
+          <p>The GGUF file size tells you how much to download. A running model also needs compute buffers and a key/value (KV) cache. The cache stores attention keys and values for earlier tokens so the model can refer back to them during generation. A longer window can leave less memory for other apps.</p>
+          <p>With <strong>Automatic</strong> context sizing, Fritz asks llama.cpp to estimate those allocations at the model’s maximum window before loading the weights. If that exceeds the budget, Fritz halves the window until it finds a fit, then uses binary search in 256-token blocks to recover as much context as possible.</p>
+          <p>Two limits apply on a Mac with unified memory. Fritz reserves the larger of 4 GiB or 25% of Metal’s recommended working set. It also checks the combined CPU and GPU allocations against available system memory, leaving 1 GiB free in the estimate.</p>
+          <p>The smallest window Fritz tries is 8,192 tokens or the model’s limit, whichever is smaller. If that still exceeds the budget, Fritz asks before loading. While the worker runs, Fritz checks memory pressure every 500 ms and stops local chat if macOS reports critical pressure.</p>
+          <p><strong>8-bit Chat KV Cache</strong> sets both keys and values to <code>Q8_0</code> and enables Flash Attention. The model weights stay unchanged. The savings depend on the architecture.</p>
+          <table class="cache-estimates">
+            <caption>Estimated KV cache in MiB, excluding weights and compute buffers</caption>
+            <thead>
+              <tr><th scope="col">Model</th><th scope="col">Tokens</th><th scope="col">Standard</th><th scope="col">8-bit</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">Inkling 2 Mini IQ4_NL</th><td>16,384</td><td>3,076</td><td>1,639</td></tr>
+              <tr><th scope="row">Qwen 4 35B-A3B IQ3_XXS</th><td>8,192</td><td>263</td><td>175</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="runtime-step">
+        <header>
+          <h3>What a follow-up can skip</h3>
+          <a href="https://github.com/gabriel/fritz/blob/main/docs/protocol.md">Agent protocol ↗</a>
+        </header>
+        <div>
+          <p>Suppose a follow-up contains 5,120 tokens and the first 4,096 exactly match the previous checkpoint. Fritz can skip those 4,096 tokens of prefill. Only the remaining 1,024 need to run through the model before it can start answering.</p>
+          <figure class="prefill">
+            <figcaption><span>4,096 reused</span><span>1,024 evaluated</span></figcaption>
+          </figure>
+          <p>The worker keeps one prefix in memory. It excludes any trailing template cue that can change when the reply becomes history. On an exact token match, it restores recurrent and sliding-window state, trims the old attention cache at the boundary and evaluates the new suffix for fresh scores.</p>
+          <p>Fritz caps the partial checkpoint at 256 MiB. If the prefix changes or restoration fails, it clears the sequence and processes the full prompt. Usage reports include reused tokens in <code>input_tokens</code> and break them out as <code>cached_input_tokens</code>.</p>
+        </div>
+      </section>
+
+      <section class="runtime-step">
+        <header>
+          <h3>Model-specific optimizations</h3>
+          <a href="https://github.com/gabriel/fritz/blob/main/docs/local-models.md#example-models">Model notes ↗</a>
+        </header>
+        <div>
+          <p><strong>Inkling 2 Mini.</strong> When Metal has less than 20 GiB available, Fritz places the expert weights for the first six layers in CPU buffers. That leaves more of the GPU working set for the repeating layers. Fritz tests the context with 128-token microbatches to reduce peak compute memory, then uses 512 if the same window still fits.</p>
+          <p><strong>Qwen 4 35B-A3B.</strong> The 27.92 GB <code>IQ3_XXS</code> file includes an 11.52 GB per-layer token embedding table. On systems that support memory mapping, llama.cpp reads pages of that table on demand. Fritz excludes the full table from its resident weight estimate. Accessing a page for the first time can still require a disk read.</p>
+          <p>Fritz also adjusts sampling for Qwen 4. Both modes keep the top 20 candidates. Thinking mode uses temperature 1.0 and top-p 0.95. Non-thinking mode uses temperature 0.7, top-p 0.8 and a presence penalty of 1.5 to discourage repetition.</p>
+        </div>
+      </section>
+
+      <section class="runtime-step" id="decisions">
+        <header>
+          <h3>How a model scores a decision</h3>
+          <a href="https://github.com/gabriel/fritz/blob/main/src/decision/local/pplx.rs">Decider Flash adapter ↗</a>
+        </header>
+        <div>
+          <p>A chat model can call <code>evaluate_decision</code> with a question, supporting evidence and any options to score. Fritz uses the GGUF’s native tool format when available. Otherwise it constrains generation to a JSON schema for one action or a final answer. A reply cut short by the token limit can’t trigger a tool.</p>
+          <p>A separate worker runs the selected decision model. For example, the experimental local PPLX Decider Flash uses noncausal attention, so the full prompt must fit in one microbatch. Fritz marks each question’s answer position and requests logits there in a single <code>llama_decode</code> call. It selects the scores for the allowed answer tokens and applies a temperature-scaled softmax to return probabilities to chat.</p>
+        </div>
+      </section>
     </section>
 
     <section class="section model-choice" id="models" aria-labelledby="models-title">
