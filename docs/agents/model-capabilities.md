@@ -123,7 +123,9 @@ limits through model discovery and leaves unreported limits unknown.
 ## Capability probes
 
 The local chat inventory records template hints in `capabilities`. Native tools
-means the GGUF template references tools. Other templates use emulation.
+means the GGUF template references tools and lacks the nine-character ID
+check that rejects the bundled parser’s analysis calls. Templates with that
+check and those without tool definitions use emulation.
 Reasoning tags come from thinking or effort markers and Ollama metadata.
 Coding is a name-based discovery hint. Publisher modality tags do not install
 projectors or enable image input. The website and app combine selected filters

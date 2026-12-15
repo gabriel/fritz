@@ -267,7 +267,9 @@ def chat_format(fields, architectures, quantizations):
 def chat_capabilities(fields, name):
     """Template features are hints. Only a matching inference probe verifies behavior."""
     template = fields["tokenizer.chat_template"]
-    tags = ["Native tools" if "tools" in template else "Emulated tools"]
+    # Keep in sync with fl_has_tool_template in native/bridge.cpp.
+    native = "tools" in template and "tool_call.id|length != 9" not in template
+    tags = ["Native tools" if native else "Emulated tools"]
     if "enable_thinking" in template or "reasoning_effort" in template or "<think>" in template:
         tags.append("Reasoning")
     if re.search(r"code[r]?|coding", name, re.I):

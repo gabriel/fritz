@@ -176,8 +176,9 @@ Fritz local models use the shared harness tool loop when a folder is
 attached. The pinned GGUF runs in process through llama.cpp. Catalog models
 marked to disable thinking use reasoning effort off; tool choice is automatic.
 The harness retains canonical calls, IDs and results for history and compaction.
-When a GGUF template has no tools variable, Fritz renders the available tools
-and prior exchanges as text. A JSON schema constrains generated tokens after
+Fritz uses emulation for GGUF templates without a tools variable and for
+Mistral templates whose nine-character tool ID check rejects the bundled
+parser’s analysis calls. Fritz renders tools and prior exchanges as text. A JSON schema constrains generated tokens after
 the template’s assistant cue. Each tool result can lead to another action or a final answer.
 The standard OpenRouter endpoint uses structured outputs for bundled text models
 with explicit `tool_call: false` and `structured_output: true`. Custom endpoints

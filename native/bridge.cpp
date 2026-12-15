@@ -182,7 +182,12 @@ extern "C" void fl_string_free(char * value) { delete[] value; }
 extern "C" void fl_model_free(Model * model) { delete model; }
 extern "C" bool fl_has_tool_template(const Model * model) {
     const char * source = llama_model_chat_template(model->weights.get(), nullptr);
-    return source && std::string_view(source).find("tools") != std::string_view::npos;
+    if (!source) return false;
+    const std::string_view tmpl(source);
+    // The pinned parser's analysis calls cannot satisfy Mistral's nine-character
+    // ID check. Choose structured emulation before sending any tools or history.
+    return tmpl.find("tools") != std::string_view::npos &&
+           tmpl.find("tool_call.id|length != 9") == std::string_view::npos;
 }
 extern "C" int fl_model_context_size(const Model * model) { return model->capacity; }
 

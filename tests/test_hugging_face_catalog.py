@@ -34,6 +34,12 @@ def gguf(split_count, architecture=b"llama"):
 
 
 class HubRefreshTests(unittest.TestCase):
+    def test_nine_character_tool_id_templates_use_structured_emulation(self):
+        capabilities = runpy.run_path(str(SCRIPT))["chat_capabilities"]
+        template = "{% if tools %}{% if tool_call.id|length != 9 %}error{% endif %}{% endif %}"
+        self.assertEqual(capabilities({"tokenizer.chat_template": template}, "Example"), ["Emulated tools"])
+        self.assertEqual(capabilities({"tokenizer.chat_template": "{{ tools }}"}, "Example"), ["Native tools"])
+
     def test_qwen4_requires_a_lookup_table_and_reports_lazy_weights(self):
         read = runpy.run_path(str(SCRIPT))["gguf_metadata"]
         def tensor(name, offset):
