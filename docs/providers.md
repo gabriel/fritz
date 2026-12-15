@@ -27,7 +27,7 @@ last in either direction. Control-click a provider and choose **Show Models…**
 to search by name or ID and see available context limits, capabilities and
 release dates.
 
-Above the table, toggle **Show Ollama** or select **LLMs** or **Decision Models**.
+Above the table, select **LLMs** or **Decision Models** to filter by type.
 Click the selected model type again to show both types. Select any combination
 of capability buttons to require all of them on the same model. Click a selected
 capability to remove it or **Clear** to reset the filters without changing the search.

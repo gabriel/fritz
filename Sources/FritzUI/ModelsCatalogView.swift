@@ -27,7 +27,6 @@ public struct ModelsCatalogView: View {
     @State private var category: AIModelCategory?
     @AppStorage("localModels.kind") private var localKind: OllamaModelListing.Kind?
     @AppStorage("localModels.source") private var localSource: LocalSource = .fritz
-    @State private var showsOllamaProvider = true
     @AppStorage("localModels.downloadFilter") private var downloadFilter: DownloadFilter = .all
     @AppStorage("localModels.runnableOnly") private var runnableOnly = false
     @AppStorage("localModels.abliteratedOnly") private var abliteratedOnly = false
@@ -370,7 +369,7 @@ public struct ModelsCatalogView: View {
             if !rows.contains(where: { $0.preset == preset }) { rows.append(row(preset, connection: nil)) }
         }
         let matching = rows.filter { row in
-            (requiredCapabilities.isEmpty || !row.models.isEmpty) && (showsOllamaProvider || row.preset.provider != .ollama)
+            (requiredCapabilities.isEmpty || !row.models.isEmpty)
                 && (category == nil || row.preset.category == category) && (query.isEmpty
                 || row.name.localizedStandardContains(query)
                 || row.preset.displayName.localizedStandardContains(query)
@@ -678,19 +677,15 @@ public struct ModelsCatalogView: View {
                 Spacer(minLength: 8)
             } else {
                 WrappingHStackLayout(spacing: 6) {
-                    ModelPickerFilterButton(title: "Show Ollama", isSelected: showsOllamaProvider) {
-                        showsOllamaProvider.toggle()
-                    }
                     ForEach(capabilities, id: \.self) { tag in
                         ModelPickerFilterButton(title: tag, isSelected: requiredCapabilities.contains(tag)) {
                             requiredCapabilities.formSymmetricDifference([tag])
                         }
                         .help("Filter by all selected capabilities.")
                     }
-                    if category != nil || !showsOllamaProvider || !requiredCapabilities.isEmpty {
+                    if category != nil || !requiredCapabilities.isEmpty {
                         Button("Clear") {
                             category = nil
-                            showsOllamaProvider = true
                             requiredCapabilities.removeAll()
                         }
                         .buttonStyle(.borderless)

@@ -17,3 +17,11 @@ The screenshot shows the Ollama provider’s model list in Remote Models.
 ## Delegated follow-up
 
 > I reviewed both provider dialog images and pushed the updated references. Resume monitoring PR #328 on the new head through completion, following the original instructions.
+
+## Follow-up
+
+> Remove Show/hide Ollama in Remote models.. just always show it
+
+## Delegated follow-up
+
+> Monitor PR #328 again after the Ollama visibility change. Verify the latest head through completion, fix any change-related failures and monitor replacement heads using the original instructions.

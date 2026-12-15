@@ -173,7 +173,8 @@ the following surfaces, include these behaviors:
   search by name and ID, clearing, no matches, recent grouping, scrolling and
   Escape. Check that missing metadata is omitted and release sorting appears
   only for providers with dated models. Check Show Models in the provider editor.
-  Toggle Show Ollama for catalog and configured providers. Combine model type,
+  Verify that Ollama appears before and after setup and follows the same
+  filters as other providers. Combine model type,
   two capability capsules and search. Verify that each matching model has both
   capabilities and the capsules wrap at minimum width. Deselect each independently
   and verify Clear resets the filters without changing the query.
