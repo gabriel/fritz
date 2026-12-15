@@ -145,3 +145,25 @@ test('catalog distinguishes tool mode, verified tool use and chat verification',
   assert.ok(rows.get('dolphin3.0-llama3.2-3b-q4_k_m').includes('Emulated tools'));
   assert.ok(rows.get('qwen3-0.6b-q4_k_m').includes('Native tools'));
 });
+
+test('local trials show separate chat and decision scores only for evaluated pins', async () => {
+  const catalog = await (await request('/supported-models.json')).json();
+  const html = await (await request('/catalog')).text();
+  const cases = ['handoff', 'revision', 'departure', 'lookup', 'repair'];
+  for (const [group, title] of [[catalog.local_chat, 'Chat and file actions'], [catalog.local_decision, 'Reminder intent']]) {
+    assert.ok(group.models.some(model => model.local_evaluation));
+    for (const model of group.models) {
+      const start = html.indexOf(`data-model-id="${model.id}"`);
+      if (model.status === 'unavailable') {
+        assert.equal(start, -1, model.id);
+        continue;
+      }
+      const row = html.slice(start, html.indexOf('</tr>', start));
+      const score = model.local_evaluation;
+      assert.equal(row.includes('/evals/results/2026-12-14-local-models.md'), !!score, model.id);
+      if (!score) continue;
+      assert.deepEqual(score.passed, cases.filter(name => score.passed.includes(name)), model.id);
+      assert.ok(row.includes(`${title} · ${score.passed.length} of 5 passed`), model.id);
+    }
+  }
+});

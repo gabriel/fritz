@@ -58,8 +58,10 @@ means Fritz tested tool selection, arguments and result handling on those weight
 Other capabilities can come from the publisher or chat template. A Vision tag
 can describe the original model even though Fritz runs local GGUFs in text mode.
 
-An **Unverified** catalog entry has passed format checks but hasn't completed
-a Fritz inference test. You can still download it and try it on your Mac.
+**Unverified** means Fritz has no recorded pass for its separate streaming,
+cancellation and shutdown check. You can still download the model and try it.
+[Five local scenarios](../evals/results/2026-12-14-local-models.md) show how
+individual downloads handled reminders, follow-ups and file actions on one Mac.
 
 ### Download size and memory
 

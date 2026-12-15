@@ -67,9 +67,17 @@ function icon(name) {
   return `<svg class="icon" aria-hidden="true" viewBox="0 0 24 24">${icons[name]}</svg>`;
 }
 
+function localEvaluation(model) {
+  const result = model.local_evaluation;
+  if (result?.suite !== '2026-12-14') return '';
+  const label = model.category === 'decision' ? 'Reminder intent' : 'Chat and file actions';
+  const report = 'https://github.com/gabriel/fritz/blob/main/evals/results/2026-12-14-local-models.md';
+  return `<p><a href="${report}">${label} · ${result.passed.length} of 5 passed</a> in one local run</p>`;
+}
+
 function modelDetails(id, name, creator, type, metadata, listing = metadata) {
   const verification = metadata.runtime_verified === false
-    ? '<span class="model-type verification" title="This file has not completed a Fritz inference check">Unverified</span>' : '';
+    ? '<span class="model-type verification" title="Fritz has no recorded pass for the separate streaming, cancellation and shutdown check">Unverified</span>' : '';
   const sources = metadata.weight_variants ?? listing.weight_variants ?? [{ url: metadata.weights_url ?? listing.weights_url }];
   const weights = sources.filter(({ url }) => url?.startsWith('https://huggingface.co/'))
     .map(({ format, url }) => `<p><a href="${escape(url)}">${format ? `${escape(format)} weights` : 'Weights'} on Hugging Face</a></p>`).join('');
@@ -78,7 +86,7 @@ function modelDetails(id, name, creator, type, metadata, listing = metadata) {
   const tags = variants ? `<ul aria-label="Ollama tags">${variants}</ul>` : '';
   return `<details><summary>
     <span class="identity">${escape(name || id)} <span class="model-type">${escape(type)}</span></span>${verification}
-    </summary><div class="metadata"><small>${escape(creator)} · ${escape(id)}</small>${weights}${tags}<pre>${escape(JSON.stringify(metadata, null, 2))}</pre></div></details>`;
+    </summary><div class="metadata"><small>${escape(creator)} · ${escape(id)}</small>${localEvaluation(metadata)}${weights}${tags}<pre>${escape(JSON.stringify(metadata, null, 2))}</pre></div></details>`;
 }
 
 function cell(value, format = escape, className = '') {

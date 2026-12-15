@@ -62,6 +62,14 @@ represents a session start or request. Empty token counts indicate missing
 usage or incomplete call counts. The five scenarios do not replace the [capability probe](model-capabilities.md#capability-probes)
 or the [native lifecycle check](runtime-verification.md#isolated-ui-and-cli-verification).
 
+The [December local report](../../evals/results/2026-12-14-local-models.md)
+records results in each measured manifest’s `local_evaluation`. The suite date
+identifies the published run. The `passed` list contains case IDs in corpus
+order. An empty list means five attempts and zero passes. Omit the field for
+startup failures and unmeasured pins. Remove it when replacing the weights
+or changing tool mode. Keep it separate from capability tests and lifecycle
+verification. The website labels decision and chat results separately.
+
 ## Live folder-tool suite
 
 Build the current checkout and explicitly start a paid live run:

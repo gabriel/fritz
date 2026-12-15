@@ -14,6 +14,8 @@ def error_category(request):
     # The original diagnostics may contain paths, arguments or generated text.
     for fragment, label in [
         ("fit available Metal memory", "metal_memory"),
+        ("Unable to generate parser for this template", "template"),
+        ("Invalid structured tool response", "invalid_action"),
         ("does not match the expected peg-native format", "format"),
         ("stopped before completing the turn (length)", "length"),
         ("reached its model-turn limit", "turn_limit"),
@@ -34,7 +36,8 @@ def rows(directory):
         report = json.loads((directory / f"{model}.json").read_text())
         if report["model"] != model:
             raise ValueError(f"{directory}: mismatched model receipt")
-        base = dict(run=run["run_id"], model=model, revision=report["revision"])
+        base = dict(run=run["run_id"], binary=run["sha256"]["fritz"][:12],
+                    cache=run.get("kv_cache"), model=model, revision=report["revision"])
         for start in [*report.get("previous_starts", []), report.get("setup") or report["startup"]]:
             yield dict(base, case="startup", status=start["status"], error=error_category(start), seconds=start["seconds"],
                        context=next((e["contextTokens"] for e in start["events"] if e.get("contextTokens")), None))
@@ -65,7 +68,7 @@ def main():
     parser.add_argument("directories", type=Path, nargs="+")
     args = parser.parse_args()
     writer = csv.DictWriter(sys.stdout, fieldnames=[
-        "run", "model", "revision", "case", "turn", "status", "error", "seconds", "context", "passed",
+        "run", "binary", "cache", "model", "revision", "case", "turn", "status", "error", "seconds", "context", "passed",
         "misses", "calls", "tool_calls", "tool_errors", "input_tokens", "output_tokens",
         "cached_input_tokens", "choice", "probability",
     ], lineterminator="\n")
