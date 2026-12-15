@@ -128,6 +128,7 @@ public struct NativeModelDescriptor: Decodable, Identifiable, Equatable, Sendabl
         if let runtimeVerified { tags.append(runtimeVerified ? "Verified chat" : "Unverified chat") }
         return tags
     }
+    private let status: String?
     private let abliterated: Bool?
     private let engine: String?
     private let limit: CatalogLimit?
@@ -203,6 +204,7 @@ public struct NativeModelDescriptor: Decodable, Identifiable, Equatable, Sendabl
         self.size = size
         self.memoryGB = memoryGB
         self.licenseURL = licenseURL
+        status = nil
         abliterated = isAbliterated ? true : nil
         benchmarkScore = nil
         kvCacheEstimate = nil
@@ -220,7 +222,7 @@ public struct NativeModelDescriptor: Decodable, Identifiable, Equatable, Sendabl
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, family, category, size, abliterated, engine, limit, repository
+        case id, name, family, category, size, status, abliterated, engine, limit, repository
         case diskBackedWeightBytes = "disk_backed_weight_bytes"
         case ollamaTag = "ollama_tag"
         case ollamaLibraryID = "ollama_library_id"
@@ -256,7 +258,7 @@ public struct NativeModelDescriptor: Decodable, Identifiable, Equatable, Sendabl
         return catalog
     }()
 
-    public static let catalog = inventories.local_chat.models
+    public static let catalog = inventories.local_chat.models.filter { $0.status != "unavailable" }
     public static let decisionCatalog = inventories.local_decision.models
     public static let ollamaCatalog = inventories.ollama_local.models
     public static let standaloneOllamaListings: [OllamaModelListing] = {

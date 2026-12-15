@@ -242,10 +242,12 @@ pub(crate) async fn import(
         repository: repo.id(),
         revision: model.sha.clone(),
         ollama_tag: None,
+        status: None,
         source_file: Some(file.into()),
         size: lfs.size,
         sha256: hash,
     };
+    pin.ensure_available()?;
     let directory = store.directory_for(&pin.id);
     let url = download_url(&pin)?;
     let path = directory.join(&pin.file);

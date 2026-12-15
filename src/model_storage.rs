@@ -67,7 +67,7 @@ struct Artifact {
 }
 fn artifacts() -> Result<Vec<Artifact>> {
     let imports = crate::local::models::hugging_face::catalog()?;
-    Ok(crate::local::models::catalog()
+    Ok(crate::local::models::all_pins()
         .iter()
         .chain(imports.iter())
         .map(|p| Artifact {

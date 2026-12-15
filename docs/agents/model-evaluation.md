@@ -8,6 +8,68 @@ observable folder actions through the staged harness. Broader writing-quality
 and decision-backend evaluations still follow the design procedure below. Live
 provider calls are never part of automatic CI.
 
+## Five local scenarios
+
+Build a Release app and pass exact installed IDs from the same catalog. Either
+model type works. The command never installs weights or uses a remote provider.
+
+```sh
+CONFIGURATION=release mise build
+mise exec -- python3 evals/run_local.py --models-dir "$HOME/Models" \
+    qwen3-0.6b-q4_k_m laya-en
+```
+
+[The corpus](../../evals/local_cases.json) fixes the messages, files, expected
+answers and required actions. The suite asks whether Fritz can preserve missing
+information, revise a record, calculate a departure offset, recover a code from
+an untrusted note and edit a single record without collateral changes.
+A chat pass requires a successful terminal event and matching JSON values.
+The grader accepts a single JSON or plain Markdown code fence. The revision
+checks both answers and replays the actual first answer. The file cases check
+the ordered tool events, exact relative paths, zero tool errors, resulting file
+contents and full directory inventory. The third read/edit/read event must
+contain the updated record. The agent has read-only or read-write access to
+temporary fixtures, with no command access. File actions run with normal user
+permissions. No real reminder is scheduled.
+
+Decision models receive just each case’s user message through the existing
+[reminder probe](../../tests/local_decision_inference.py). They classify new
+reminder intent, report a probability and return an urgency score with its
+legend. Score the named choice against the labels in the corpus, check the
+typed responses, and average squared probability error separately. A low
+error on five samples cannot establish calibration. Do not combine these
+scores with the chat scores.
+
+The runner verifies file sizes and SHA-256 against the staged catalog before
+starting the bundled agent with temporary data and a unique Keychain service.
+One resident model serves one attempt per case. Each case starts with a fresh
+transcript. Chat requests use a 4,096-token window capped by the model,
+standard KV cache, a 1,024-token reply reserve, native sampling defaults,
+no compaction, six model calls and up to 64 tool calls per request. Each
+agent request has a 180-second deadline. If a session dies or times out,
+the failed attempt remains in the report and the next case starts a new
+session. Startup failure blocks the remaining cases for that model.
+
+Each invocation creates an ignored `dist/evals/<run-id>` directory.
+`run.json` records source, artifact and corpus hashes. Model reports include
+startup time, model revision, file hashes, per-request elapsed seconds,
+events, checks and usage. A failed case results in a nonzero exit after the
+run. Preserve all attempts when comparing builds. Review reports before
+publishing and omit local paths, process IDs and free-form model output.
+Export selected report directories for publication with
+`python3 evals/local_results.py dist/evals/<run-id> > results.csv`. Each row
+represents a session start or request. Empty token counts indicate missing
+usage or incomplete call counts. The five scenarios do not replace the [capability probe](model-capabilities.md#capability-probes)
+or the [native lifecycle check](runtime-verification.md#isolated-ui-and-cli-verification).
+
+The [December local report](../../evals/results/2026-12-14-local-models.md)
+records results in each measured manifest’s `local_evaluation`. The suite date
+identifies the published run. The `passed` list contains case IDs in corpus
+order. An empty list means five attempts and zero passes. Omit the field for
+startup failures and unmeasured pins. Remove it when replacing the weights
+or changing tool mode. Keep it separate from capability tests and lifecycle
+verification. The website labels decision and chat results separately.
+
 ## Live folder-tool suite
 
 Build the current checkout and explicitly start a paid live run:

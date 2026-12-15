@@ -58,8 +58,10 @@ means Fritz tested tool selection, arguments and result handling on those weight
 Other capabilities can come from the publisher or chat template. A Vision tag
 can describe the original model even though Fritz runs local GGUFs in text mode.
 
-An **Unverified** catalog entry has passed format checks but hasn't completed
-a Fritz inference test. You can still download it and try it on your Mac.
+**Unverified** means Fritz has no recorded pass for its separate streaming,
+cancellation and shutdown check. You can still download the model and try it.
+[Five local scenarios](../evals/results/2026-12-14-local-models.md) show how
+individual downloads handled reminders, follow-ups and file actions on one Mac.
 
 ### Download size and memory
 
@@ -272,9 +274,13 @@ mise exec -- sh -c 'python3 scripts/update-model-catalog.py --ollama-native "$FR
 The importer scans each listing's reference variant. It pins unique, causal
 single-file GGUFs with embedded chat templates, a recognized architecture and
 quantization, and no external projector or adapter. Other variants remain
-available through the Ollama service. Existing pins stay available by their
-original ID and checksum. Check the resulting diff and smoke-test representative
-downloads on the bundled runtime.
+available through the Ollama service. Fritz keeps existing IDs and checksums
+for saved connections. Mark an exact
+pin `status: "unavailable"` when the bundled runtime cannot load that artifact.
+This removes its native download and blocks inference, including imports with
+the same SHA-256. The Ollama Library entry remains separate. Check the pin
+again before restoring availability after an engine upgrade. Check the resulting diff
+and smoke-test representative downloads on the bundled runtime.
 
 To refresh missing or outdated KV cache estimates for pinned GGUFs, build the catalog estimator
 on a Metal-capable Mac and run it against the catalog:

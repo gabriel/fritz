@@ -17,7 +17,7 @@ pub(crate) fn prepare(request: &mut Value, enabled: bool) -> Result<()> {
     for message in messages {
         if message["role"] == "tool" {
             let hint = if enabled {
-                "\nUse this result to answer the original request with {\"answer\":\"...\"}. Do not repeat a completed call."
+                "\nCheck the result. Request the next tool if needed, including verification. Use {\"answer\":\"...\"} only when finished. Never claim a failed action succeeded."
             } else {
                 ""
             };

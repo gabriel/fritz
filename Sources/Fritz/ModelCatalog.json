@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "catalog_version": 30,
+  "catalog_version": 34,
   "generated_at": "2026-12-06T02:18:03+00:00",
   "minimum_rel_version": "0.1.11",
   "verification_contract": "A verified model completed REL's bounded text generation and synthetic tool-call round trip through the named provider adapter.",
@@ -27961,7 +27961,17 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup",
+            "repair"
+          ]
+        }
       },
       {
         "id": "inkling-2-mini-ud-iq3_xxs",
@@ -27993,7 +28003,17 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup",
+            "repair"
+          ]
+        }
       },
       {
         "id": "apodex-1.1-mini-q4_k_m",
@@ -28025,7 +28045,17 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup",
+            "repair"
+          ]
+        }
       },
       {
         "id": "apodex-1.1-mini-q3_k_m",
@@ -28057,7 +28087,17 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup",
+            "repair"
+          ]
+        }
       },
       {
         "id": "qwopus3.8-27b-flash-q4_k_m",
@@ -28090,7 +28130,16 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "repair"
+          ]
+        }
       },
       {
         "id": "qwopus3.8-27b-flash-q5_k_m",
@@ -28123,7 +28172,16 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "repair"
+          ]
+        }
       },
       {
         "id": "muse-glimmer-30b-q4_k_m",
@@ -28154,7 +28212,17 @@
         },
         "capabilities": [
           "Native tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup",
+            "repair"
+          ]
+        }
       },
       {
         "id": "qwen4-35b-a3b-iq3_xxs",
@@ -28187,7 +28255,17 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup",
+            "repair"
+          ]
+        }
       },
       {
         "id": "qwen3.8-27b-ud-q4_k_m",
@@ -28225,7 +28303,16 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "repair"
+          ]
+        }
       },
       {
         "id": "qwen3.8-9b-distill-q4_k_m",
@@ -28258,7 +28345,17 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup",
+            "repair"
+          ]
+        }
       },
       {
         "id": "qwen3.6-27b-q4_k_m",
@@ -28290,7 +28387,17 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup",
+            "repair"
+          ]
+        }
       },
       {
         "id": "qwen3.5-0.8b-q4_k_m",
@@ -28322,7 +28429,14 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision"
+          ]
+        }
       },
       {
         "id": "qwen3.5-2b-q4_k_m",
@@ -28354,7 +28468,15 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure"
+          ]
+        }
       },
       {
         "id": "qwen3.5-4b-q4_k_m",
@@ -28386,7 +28508,17 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup",
+            "repair"
+          ]
+        }
       },
       {
         "id": "qwen3.5-9b-q4_k_m",
@@ -28419,7 +28551,17 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup",
+            "repair"
+          ]
+        }
       },
       {
         "id": "qwen3-0.6b-ollama-q4_k_m",
@@ -28452,7 +28594,14 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision"
+          ]
+        }
       },
       {
         "id": "qwen3-0.6b-q4_k_m",
@@ -28491,6 +28640,12 @@
           "tool_selection": true,
           "tool_arguments": true,
           "tool_result": true
+        },
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff"
+          ]
         }
       },
       {
@@ -28523,7 +28678,13 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "revision"
+          ]
+        }
       },
       {
         "id": "qwen3-4b-q4_k_m",
@@ -28555,7 +28716,16 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "repair"
+          ]
+        }
       },
       {
         "id": "qwen3-4b-instruct-2507-abliterated-q4_k_m",
@@ -28589,7 +28759,16 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "lookup",
+            "repair"
+          ]
+        }
       },
       {
         "id": "qwen3-8b-q4_k_m",
@@ -28621,7 +28800,17 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup",
+            "repair"
+          ]
+        }
       },
       {
         "id": "qwen3-8b-abliterated-v2-q4_k_m",
@@ -28655,7 +28844,17 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup",
+            "repair"
+          ]
+        }
       },
       {
         "id": "qwen3-14b-q4_k_m",
@@ -28687,7 +28886,16 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "repair"
+          ]
+        }
       },
       {
         "id": "qwen3-30b-a3b-q4_k_m",
@@ -28719,7 +28927,17 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup",
+            "repair"
+          ]
+        }
       },
       {
         "id": "qwen2.5-1.5b-instruct-q4_k_m",
@@ -28750,7 +28968,14 @@
         "quantization": "Q4_K_M",
         "capabilities": [
           "Native tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision"
+          ]
+        }
       },
       {
         "id": "dolphin3.0-llama3.2-3b-q4_k_m",
@@ -28789,6 +29014,12 @@
           "tool_selection": true,
           "tool_arguments": true,
           "tool_result": true
+        },
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "revision"
+          ]
         }
       },
       {
@@ -28821,7 +29052,13 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "revision"
+          ]
+        }
       },
       {
         "id": "dolphin3.0-llama3.1-8b-q4_k_m",
@@ -28853,7 +29090,13 @@
         "quantization": "Q4_K_M",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "revision"
+          ]
+        }
       },
       {
         "id": "hermes3-llama3.1-8b-q4_k_m",
@@ -28885,7 +29128,14 @@
         "quantization": "Q4_K_M",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision"
+          ]
+        }
       },
       {
         "id": "hermes3-llama3.2-3b-q4_k_m",
@@ -28917,7 +29167,14 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "revision",
+            "departure"
+          ]
+        }
       },
       {
         "id": "mistral-nemo-12b-instruct-q4_k_m",
@@ -28947,8 +29204,16 @@
         },
         "quantization": "Q4_K_M",
         "capabilities": [
-          "Native tools"
-        ]
+          "Emulated tools"
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure"
+          ]
+        }
       },
       {
         "id": "mistral-small-3.2-24b-instruct-q4_k_m",
@@ -28979,8 +29244,18 @@
         },
         "ollama_library_id": "mistral-small3.2",
         "capabilities": [
-          "Native tools"
-        ]
+          "Emulated tools"
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup",
+            "repair"
+          ]
+        }
       },
       {
         "id": "ollama-ripple-preview-latest-a392aaeadf2a",
@@ -29044,7 +29319,17 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup",
+            "repair"
+          ]
+        }
       },
       {
         "id": "ollama-lfm3-latest-3793e1e6e226",
@@ -29076,7 +29361,17 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup",
+            "repair"
+          ]
+        }
       },
       {
         "id": "ollama-ornith-latest-af63361d2ac3",
@@ -29108,7 +29403,17 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup",
+            "repair"
+          ]
+        }
       },
       {
         "id": "ollama-flint-latest-97cc8009ff9b",
@@ -29141,7 +29446,17 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup",
+            "repair"
+          ]
+        }
       },
       {
         "id": "ollama-granite4.2-latest-16a9369d0805",
@@ -29173,7 +29488,17 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup",
+            "repair"
+          ]
+        }
       },
       {
         "id": "ollama-laguna-s-2.1-latest-948255a146c0",
@@ -29238,7 +29563,17 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup",
+            "repair"
+          ]
+        }
       },
       {
         "id": "ollama-north-mini-code-1.0-latest-2e6b0d32b7ff",
@@ -29272,7 +29607,17 @@
           "Native tools",
           "Reasoning",
           "Coding"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup",
+            "repair"
+          ]
+        }
       },
       {
         "id": "ollama-granite4.1-3b-662b0626cd58",
@@ -29304,7 +29649,15 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Native tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "revision",
+            "departure",
+            "lookup"
+          ]
+        }
       },
       {
         "id": "ollama-nemotron-3-nano-latest-a70437c41b3b",
@@ -29336,10 +29689,21 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup",
+            "repair"
+          ]
+        }
       },
       {
         "id": "ollama-medgemma-latest-d1d201b9e957",
+        "status": "unavailable",
         "name": "MedGemma (Ollama)",
         "family": "Gemma",
         "category": "llm",
@@ -29366,6 +29730,7 @@
       },
       {
         "id": "ollama-rnj-1-latest-e0785291058c",
+        "status": "unavailable",
         "name": "Rnj 1 (Ollama)",
         "family": "Rnj 1",
         "category": "llm",
@@ -29421,7 +29786,11 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Native tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": []
+        }
       },
       {
         "id": "ollama-deepseek-r1-latest-e6a7edc1a4d7",
@@ -29452,7 +29821,15 @@
         "release_date_source_url": "https://models.dev/?search=deepseek/deepseek-r1",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure"
+          ]
+        }
       },
       {
         "id": "ollama-llama3.1-latest-667b0c1932bc",
@@ -29483,7 +29860,13 @@
         "release_date_source_url": "https://ai.meta.com/blog/meta-llama-3-1/",
         "capabilities": [
           "Native tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "revision"
+          ]
+        }
       },
       {
         "id": "ollama-llama3.2-latest-dde5aa3fc5ff",
@@ -29514,7 +29897,14 @@
         "release_date_source_url": "https://models.dev/?search=meta-llama/llama-3.2-3b-instruct",
         "capabilities": [
           "Native tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision"
+          ]
+        }
       },
       {
         "id": "ollama-qwen3-latest-a3de86cd1c13",
@@ -29546,7 +29936,15 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure"
+          ]
+        }
       },
       {
         "id": "ollama-qwen2.5-latest-2bada8a74506",
@@ -29577,7 +29975,15 @@
         "release_date_source_url": "https://qwenlm.github.io/blog/qwen2.5-llm/",
         "capabilities": [
           "Native tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure"
+          ]
+        }
       },
       {
         "id": "ollama-gemma2-latest-ff1d1fc78170",
@@ -29608,7 +30014,14 @@
         "release_date_source_url": "https://blog.google/innovation-and-ai/technology/developers-tools/google-gemma-2/",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "revision",
+            "departure"
+          ]
+        }
       },
       {
         "id": "ollama-qwen3-coder-latest-1194192cf2a1",
@@ -29640,7 +30053,17 @@
         "capabilities": [
           "Native tools",
           "Coding"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup",
+            "repair"
+          ]
+        }
       },
       {
         "id": "ollama-qwen2.5-coder-latest-60e05f210007",
@@ -29672,7 +30095,15 @@
         "capabilities": [
           "Native tools",
           "Coding"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure"
+          ]
+        }
       },
       {
         "id": "ollama-llama3-latest-6a0746a1ec1a",
@@ -29703,7 +30134,13 @@
         "release_date_source_url": "https://ai.meta.com/blog/meta-llama-3/",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "revision"
+          ]
+        }
       },
       {
         "id": "ollama-mistral-latest-f5074b1221da",
@@ -29734,7 +30171,13 @@
         "release_date_source_url": "https://mistral.ai/news/announcing-mistral-7b/",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "revision"
+          ]
+        }
       },
       {
         "id": "ollama-phi3-latest-633fc5be925f",
@@ -29765,7 +30208,13 @@
         "release_date_source_url": "https://azure.microsoft.com/en-us/blog/introducing-phi-3-redefining-whats-possible-with-slms/",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "revision"
+          ]
+        }
       },
       {
         "id": "ollama-phi4-latest-fd7b6731c33c",
@@ -29796,7 +30245,16 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "repair"
+          ]
+        }
       },
       {
         "id": "ollama-gemma-latest-ef311de6af9d",
@@ -29827,7 +30285,14 @@
         "release_date_source_url": "https://blog.google/innovation-and-ai/technology/developers-tools/gemma-open-models/",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision"
+          ]
+        }
       },
       {
         "id": "ollama-qwen-latest-46bb65206e0e",
@@ -29859,7 +30324,11 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": []
+        }
       },
       {
         "id": "ollama-dolphin3-latest-1eee69535308",
@@ -29891,7 +30360,14 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision"
+          ]
+        }
       },
       {
         "id": "ollama-llama3.3-latest-4824460d29f2",
@@ -29953,7 +30429,15 @@
         "release_date_source_url": "https://qwenlm.github.io/blog/qwen2/",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure"
+          ]
+        }
       },
       {
         "id": "ollama-mistral-nemo-latest-b559938ab7a0",
@@ -29984,7 +30468,15 @@
         "release_date_source_url": "https://mistral.ai/news/mistral-nemo/",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure"
+          ]
+        }
       },
       {
         "id": "ollama-deepseek-v3-latest-d83c18fb2a2c",
@@ -30047,7 +30539,14 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision"
+          ]
+        }
       },
       {
         "id": "ollama-smollm2-latest-4d2396b16114",
@@ -30079,7 +30578,13 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "revision"
+          ]
+        }
       },
       {
         "id": "ollama-tinyllama-latest-2af3b81862c6",
@@ -30111,7 +30616,11 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": []
+        }
       },
       {
         "id": "ollama-granite4-latest-5c7ac4aead1b",
@@ -30143,7 +30652,15 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Native tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "revision",
+            "departure",
+            "repair"
+          ]
+        }
       },
       {
         "id": "ollama-llama2-latest-8934d96d3f08",
@@ -30174,7 +30691,11 @@
         "release_date_source_url": "https://ai.meta.com/blog/llama-2/",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": []
+        }
       },
       {
         "id": "ollama-granite3.1-moe-latest-4cbc52994d8c",
@@ -30206,7 +30727,14 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Native tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision"
+          ]
+        }
       },
       {
         "id": "ollama-cogito-latest-75e23a78e375",
@@ -30239,7 +30767,11 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": []
+        }
       },
       {
         "id": "ollama-falcon3-latest-3717a52b7aea",
@@ -30271,7 +30803,14 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision"
+          ]
+        }
       },
       {
         "id": "ollama-mistral-small-latest-102a747c1376",
@@ -30302,7 +30841,17 @@
         "release_date_source_url": "https://models.dev/?search=mistralai/mistral-small-24b-instruct-2501",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup",
+            "repair"
+          ]
+        }
       },
       {
         "id": "ollama-deepseek-coder-latest-d040cc185215",
@@ -30335,10 +30884,15 @@
         "capabilities": [
           "Emulated tools",
           "Coding"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": []
+        }
       },
       {
         "id": "ollama-qwen3-coder-next-latest-30e51a7cb1cf",
+        "status": "unavailable",
         "name": "Qwen 3 Coder Next (Ollama)",
         "family": "Qwen",
         "category": "llm",
@@ -30366,6 +30920,7 @@
       },
       {
         "id": "ollama-llama4-latest-9d507a36062c",
+        "status": "unavailable",
         "name": "Llama 4 (Ollama)",
         "family": "Llama",
         "category": "llm",
@@ -30421,7 +30976,16 @@
         "capabilities": [
           "Emulated tools",
           "Coding"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "repair"
+          ]
+        }
       },
       {
         "id": "ollama-phi4-reasoning-latest-89f38c5f78de",
@@ -30453,7 +31017,11 @@
         "capabilities": [
           "Emulated tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": []
+        }
       },
       {
         "id": "ollama-qwq-latest-7ccc6415b2c7",
@@ -30486,7 +31054,16 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup"
+          ]
+        }
       },
       {
         "id": "ollama-phi4-mini-latest-3c168af1dea0",
@@ -30518,7 +31095,14 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Native tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision"
+          ]
+        }
       },
       {
         "id": "ollama-smollm-latest-6cafb858555d",
@@ -30550,7 +31134,11 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": []
+        }
       },
       {
         "id": "ollama-devstral-latest-b3a2c9a8fef9",
@@ -30582,7 +31170,15 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure"
+          ]
+        }
       },
       {
         "id": "ollama-mixtral-latest-f2dc41fa964b",
@@ -30647,7 +31243,14 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision"
+          ]
+        }
       },
       {
         "id": "ollama-hermes3-latest-c8985d236593",
@@ -30679,7 +31282,14 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision"
+          ]
+        }
       },
       {
         "id": "ollama-dolphin-llama3-latest-ea025c107c1c",
@@ -30711,7 +31321,14 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision"
+          ]
+        }
       },
       {
         "id": "ollama-deepscaler-latest-95ff0bccfe60",
@@ -30743,7 +31360,13 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "revision"
+          ]
+        }
       },
       {
         "id": "ollama-deepseek-v3.1-latest-8eeb17099860",
@@ -30807,7 +31430,11 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Native tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": []
+        }
       },
       {
         "id": "ollama-deepcoder-latest-a814bd1f5db7",
@@ -30841,7 +31468,15 @@
           "Emulated tools",
           "Reasoning",
           "Coding"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure"
+          ]
+        }
       },
       {
         "id": "ollama-granite-code-latest-9699e81546fa",
@@ -30873,7 +31508,11 @@
         "capabilities": [
           "Emulated tools",
           "Coding"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": []
+        }
       },
       {
         "id": "ollama-qwen3-next-latest-8476acca2ca7",
@@ -30937,7 +31576,15 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure"
+          ]
+        }
       },
       {
         "id": "ollama-dolphin-mixtral-latest-5041ba427842",
@@ -31001,7 +31648,15 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Native tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure"
+          ]
+        }
       },
       {
         "id": "ollama-dolphin-mistral-latest-11a57a9bd0bc",
@@ -31033,7 +31688,13 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff"
+          ]
+        }
       },
       {
         "id": "ollama-mistral-large-latest-f40bfe11b0b1",
@@ -31096,7 +31757,15 @@
         "release_date_source_url": "https://cohere.com/blog/command-r",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure"
+          ]
+        }
       },
       {
         "id": "ollama-aya-expanse-latest-d1ee5fdcfdb2",
@@ -31127,7 +31796,14 @@
         "release_date_source_url": "https://cohere.com/blog/aya-expanse-connecting-our-world",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision"
+          ]
+        }
       },
       {
         "id": "ollama-llama-guard3-latest-883f1adfefb2",
@@ -31158,7 +31834,11 @@
         "release_date_source_url": "https://ai.meta.com/blog/meta-llama-3-1/",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": []
+        }
       },
       {
         "id": "ollama-qwen2-math-latest-857e2f21d3ff",
@@ -31190,7 +31870,14 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision"
+          ]
+        }
       },
       {
         "id": "ollama-granite3-dense-latest-63dd4fe4571a",
@@ -31222,7 +31909,14 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Native tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision"
+          ]
+        }
       },
       {
         "id": "ollama-glm4-latest-b506a070d115",
@@ -31254,7 +31948,15 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Native tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure"
+          ]
+        }
       },
       {
         "id": "ollama-exaone-deep-latest-383cc0823946",
@@ -31286,7 +31988,11 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": []
+        }
       },
       {
         "id": "ollama-yi-coder-latest-8169bd33ad13",
@@ -31319,7 +32025,14 @@
         "capabilities": [
           "Emulated tools",
           "Coding"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision"
+          ]
+        }
       },
       {
         "id": "ollama-dolphin-phi-latest-4eca7304a07a",
@@ -31350,7 +32063,11 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": []
+        }
       },
       {
         "id": "ollama-granite3-moe-latest-6bd48eb2b42c",
@@ -31381,7 +32098,11 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Native tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": []
+        }
       },
       {
         "id": "ollama-deepseek-v2-latest-d8d69f2a1bfa",
@@ -31413,7 +32134,14 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision"
+          ]
+        }
       },
       {
         "id": "ollama-shieldgemma-latest-0461c50bb48f",
@@ -31444,7 +32172,11 @@
         "release_date_source_url": "https://developers.googleblog.com/en/smaller-safer-more-transparent-advancing-responsible-ai-with-gemma/",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": []
+        }
       },
       {
         "id": "ollama-phi3.5-latest-b5374915da53",
@@ -31476,7 +32208,11 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": []
+        }
       },
       {
         "id": "ollama-yi-latest-3502ee168c97",
@@ -31507,7 +32243,14 @@
         "release_date_source_url": "https://github.com/01-ai/Yi",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision"
+          ]
+        }
       },
       {
         "id": "ollama-internlm2-latest-fc9cdb4d5d78",
@@ -31539,7 +32282,13 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff"
+          ]
+        }
       },
       {
         "id": "ollama-reader-lm-latest-b730ecb20584",
@@ -31571,7 +32320,11 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": []
+        }
       },
       {
         "id": "ollama-aya-latest-495401f864a6",
@@ -31602,7 +32355,14 @@
         "release_date_source_url": "https://cohere.com/blog/aya23",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision"
+          ]
+        }
       },
       {
         "id": "ollama-llama3-groq-tool-use-latest-23e78d0ea1ab",
@@ -31634,7 +32394,15 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure"
+          ]
+        }
       },
       {
         "id": "ollama-codeqwen-latest-504cedf78c8f",
@@ -31667,7 +32435,14 @@
         "capabilities": [
           "Emulated tools",
           "Coding"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "revision",
+            "departure"
+          ]
+        }
       },
       {
         "id": "ollama-openchat-latest-1cecc26325a1",
@@ -31699,7 +32474,14 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision"
+          ]
+        }
       },
       {
         "id": "ollama-deepseek-llm-latest-60cfdbde0472",
@@ -31731,7 +32513,13 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "revision"
+          ]
+        }
       },
       {
         "id": "ollama-llama3-gradient-latest-011c3962dbd7",
@@ -31763,7 +32551,15 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure"
+          ]
+        }
       },
       {
         "id": "ollama-stablelm2-latest-85fc69561fdc",
@@ -31795,7 +32591,11 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": []
+        }
       },
       {
         "id": "ollama-dolphincoder-latest-c7e53d942613",
@@ -31828,7 +32628,11 @@
         "capabilities": [
           "Emulated tools",
           "Coding"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": []
+        }
       },
       {
         "id": "ollama-zephyr-latest-730ebed2578e",
@@ -31860,7 +32664,15 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure"
+          ]
+        }
       },
       {
         "id": "ollama-stable-code-latest-2c0d857fd309",
@@ -31892,7 +32704,11 @@
         "capabilities": [
           "Emulated tools",
           "Coding"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": []
+        }
       },
       {
         "id": "ollama-opencoder-latest-27d438e34eba",
@@ -31925,7 +32741,14 @@
         "capabilities": [
           "Emulated tools",
           "Coding"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision"
+          ]
+        }
       },
       {
         "id": "ollama-nemotron-mini-latest-1dcbd925825b",
@@ -31957,7 +32780,13 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Native tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "revision"
+          ]
+        }
       },
       {
         "id": "ollama-exaone3.5-latest-fffbdeec0c33",
@@ -31989,7 +32818,15 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure"
+          ]
+        }
       },
       {
         "id": "ollama-nemotron-latest-c147388e9931",
@@ -32085,7 +32922,11 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": []
+        }
       },
       {
         "id": "ollama-command-r-plus-latest-75e800abd059",
@@ -32180,7 +33021,11 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": []
+        }
       },
       {
         "id": "ollama-granite3.2-latest-59c55d0e7b6a",
@@ -32212,7 +33057,15 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Native tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure"
+          ]
+        }
       },
       {
         "id": "ollama-reflection-latest-7db55972654f",
@@ -32307,7 +33160,14 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision"
+          ]
+        }
       },
       {
         "id": "ollama-nuextract-latest-2fbe5c091143",
@@ -32339,7 +33199,11 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": []
+        }
       },
       {
         "id": "ollama-phi4-mini-reasoning-latest-f4dd2368e6c3",
@@ -32371,7 +33235,11 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Native tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": []
+        }
       },
       {
         "id": "ollama-sailor2-latest-617bf8228b8d",
@@ -32403,7 +33271,14 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision"
+          ]
+        }
       },
       {
         "id": "ollama-firefunction-v2-latest-753c611024aa",
@@ -32467,7 +33342,13 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "revision"
+          ]
+        }
       },
       {
         "id": "ollama-falcon2-latest-ad5d403531dd",
@@ -32499,7 +33380,11 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": []
+        }
       },
       {
         "id": "ollama-command-r7b-latest-b32d935e114c",
@@ -32530,7 +33415,11 @@
         "release_date_source_url": "https://docs.cohere.com/v2/changelog/command-r-7b",
         "capabilities": [
           "Native tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": []
+        }
       },
       {
         "id": "ollama-nous-hermes2-mixtral-latest-96e6f7d988dd",
@@ -32626,10 +33515,17 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff"
+          ]
+        }
       },
       {
         "id": "ollama-notux-latest-ed9002d88b83",
+        "status": "unavailable",
         "name": "Notux (Ollama)",
         "family": "Notux",
         "category": "llm",
@@ -32685,7 +33581,11 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": []
+        }
       },
       {
         "id": "ollama-stablelm-zephyr-latest-b6d8c8161765",
@@ -32715,7 +33615,11 @@
         "release_date_source_url": "https://stability.ai/news-updates/stablelm-zephyr-3b-stability-llm",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": []
+        }
       },
       {
         "id": "ollama-command-a-latest-ffd0081a9718",
@@ -32778,7 +33682,11 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": []
+        }
       },
       {
         "id": "ollama-deepseek-v2.5-latest-799587243b19",
@@ -32871,7 +33779,11 @@
         "release_date_source_url": "https://cohere.com/blog/command-r7b-arabic",
         "capabilities": [
           "Native tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": []
+        }
       },
       {
         "id": "ollama-marco-o1-latest-234ea779a388",
@@ -32903,7 +33815,15 @@
         "release_date_basis": "weight_publication",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure"
+          ]
+        }
       },
       {
         "id": "ollama-flint-1.1-latest-bc381275acbc",
@@ -32933,7 +33853,17 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup",
+            "repair"
+          ]
+        }
       },
       {
         "id": "qwen4-35b-a3b-ollama-q4_k_m",
@@ -32964,7 +33894,17 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup",
+            "repair"
+          ]
+        }
       },
       {
         "id": "qwen4-35b-a3b-iq1_m",
@@ -32996,7 +33936,11 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": []
+        }
       },
       {
         "id": "gguf-13e6af49c47760a4",
@@ -33030,7 +33974,14 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "revision",
+            "lookup"
+          ]
+        }
       },
       {
         "id": "gguf-5d89fb9600b8ffa8",
@@ -33064,7 +34015,15 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "revision",
+            "lookup",
+            "repair"
+          ]
+        }
       },
       {
         "id": "gguf-ce7e36fe9782fbe4",
@@ -33098,7 +34057,14 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "revision",
+            "lookup"
+          ]
+        }
       },
       {
         "id": "gguf-dabbb25b4fb947d9",
@@ -33132,7 +34098,15 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "revision",
+            "lookup",
+            "repair"
+          ]
+        }
       },
       {
         "id": "gguf-2f60415c7d53ee5e",
@@ -33167,7 +34141,17 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup",
+            "repair"
+          ]
+        }
       },
       {
         "id": "gguf-19692bebd415ee84",
@@ -33202,7 +34186,16 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup"
+          ]
+        }
       },
       {
         "id": "gguf-89cd2a603220a3a5",
@@ -33238,7 +34231,11 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": []
+        }
       },
       {
         "id": "gguf-39261ddf8bc20ca7",
@@ -33274,7 +34271,16 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup"
+          ]
+        }
       },
       {
         "id": "gguf-ec9f7bb8f191c4e8",
@@ -33309,7 +34315,17 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup",
+            "repair"
+          ]
+        }
       },
       {
         "id": "gguf-ecc91950beaff35d",
@@ -33343,7 +34359,17 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup",
+            "repair"
+          ]
+        }
       },
       {
         "id": "gguf-15de1f950864ffa5",
@@ -33378,7 +34404,16 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup"
+          ]
+        }
       },
       {
         "id": "gguf-a7254fdeb94baa5f",
@@ -33413,7 +34448,17 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup",
+            "repair"
+          ]
+        }
       },
       {
         "id": "gguf-d69c3ce95548bfbc",
@@ -33448,7 +34493,17 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup",
+            "repair"
+          ]
+        }
       },
       {
         "id": "gguf-412000bbbca3f164",
@@ -33483,7 +34538,17 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup",
+            "repair"
+          ]
+        }
       },
       {
         "id": "gguf-412efb6176a3fac8",
@@ -33518,7 +34583,17 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup",
+            "repair"
+          ]
+        }
       },
       {
         "id": "gguf-1d7422fa4aa77eb1",
@@ -33552,7 +34627,17 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup",
+            "repair"
+          ]
+        }
       },
       {
         "id": "gguf-daa7d7c2e4f122df",
@@ -33621,7 +34706,11 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": []
+        }
       },
       {
         "id": "gguf-af08c459099d2cd2",
@@ -33655,7 +34744,17 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup",
+            "repair"
+          ]
+        }
       },
       {
         "id": "gguf-bc3200b06c84314d",
@@ -33689,7 +34788,17 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup",
+            "repair"
+          ]
+        }
       }
     ]
   },
@@ -33749,7 +34858,15 @@
         "release_date": "2026-09-18",
         "release_date_source_url": "https://huggingface.co/convaiinnovations/laya/commit/00c37c405e3c3ad73ee070227614c89cda06b99e",
         "release_date_basis": "weight_publication",
-        "ollama_library_id": "laya"
+        "ollama_library_id": "laya",
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "departure",
+            "repair"
+          ]
+        }
       },
       {
         "id": "kev-4b",
@@ -33822,7 +34939,17 @@
           "source_url": "https://ollaya.dev/blobs/sha256-79b66d83478debca2c95d5193e48650f87527878232aaffffe9d01f88df593ba"
         },
         "release_date": "2026-09-24",
-        "release_date_source_url": "https://huggingface.co/jaredpalmer/kev-4b"
+        "release_date_source_url": "https://huggingface.co/jaredpalmer/kev-4b",
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup",
+            "repair"
+          ]
+        }
       },
       {
         "id": "bosun-v3.1-0.6b-f16",
@@ -33889,6 +35016,16 @@
         "kv_cache_estimate": {
           "tokens": 2048,
           "standard_bytes": 234881024
+        },
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup",
+            "repair"
+          ]
         }
       },
       {
@@ -33920,7 +35057,17 @@
         },
         "release_date": "2026-10-19",
         "release_date_source_url": "https://www.perplexity.ai/en-GB/changelog/ultrafast-computer-models-decisions-api-and-connector-controls",
-        "ollama_library_id": "pplx-decider-flash"
+        "ollama_library_id": "pplx-decider-flash",
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup",
+            "repair"
+          ]
+        }
       }
     ]
   },

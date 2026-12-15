@@ -55,9 +55,9 @@ pub fn definitions() -> Vec<Value> {
     let number = json!({"type":"integer","minimum":1});
     [
         ("list_files", "List one directory, sorted by name. Use path '.' to list the attached folder. Use offset to page through large directories. Symlinks are labeled; .git is excluded.", json!({"path":path,"offset":{"type":"integer","minimum":0}}), json!(["path"])),
-        ("read_file", "Read a UTF-8 file with display-only line numbers. The 'N: ' prefixes are not file content; omit them when editing. start_line is one-based; max_lines defaults to 200 (maximum 1000). Read files before editing; output and file size are bounded.", json!({"path":path,"start_line":number,"max_lines":number}), json!(["path"])),
+        ("read_file", "Read literal UTF-8 text before editing. start_line is one-based. max_lines defaults to 200 (maximum 1000). Line endings are preserved.", json!({"path":path,"start_line":number,"max_lines":number}), json!(["path"])),
         ("create_file", "Create a new UTF-8 file without overwriting an existing file. The parent directory must exist. Maximum 512 KiB.", json!({"path":path,"content":string}), json!(["path","content"])),
-        ("edit_file", "Atomically replace exactly one occurrence of old_text in an existing UTF-8 file. Read first and include enough context for a unique match. Use literal file text without read_file's display-only line-number prefixes in old_text and new_text. An empty or ambiguous old_text fails without writing.", json!({"path":path,"old_text":string,"new_text":string}), json!(["path","old_text","new_text"])),
+        ("edit_file", "Replace one exact, unique occurrence of old_text in an existing UTF-8 file. Read first. Use literal text, including any line endings.", json!({"path":path,"old_text":string,"new_text":string}), json!(["path","old_text","new_text"])),
         #[cfg(target_os = "macos")]
         ("trash_file", "Move one regular file to the macOS Trash when the user asks to remove it. Use a relative file path. Directories and symbolic links are rejected.", json!({"path":path}), json!(["path"])),
         ("run_command", "Run a noninteractive /bin/bash command in the folder, with optional relative working directory. Commands run with the user's permissions, not in an OS sandbox. Use only for the user's task; do not access unrelated files or secrets. Timeout defaults to 30 seconds, maximum 120. Output is capped; background processes are terminated when the command finishes. No interactive stdin.", json!({"command":string,"working_directory":path,"timeout_seconds":{"type":"integer","minimum":1,"maximum":120}}), json!(["command"])),
@@ -244,17 +244,17 @@ impl Workspace {
                     bail!("Use start_line >= 1 and max_lines between 1 and 1000.");
                 }
                 let content = self.read(&self.resolve(&a.path, false)?)?;
-                let text = content
-                    .lines()
-                    .enumerate()
+                // Keep the model's edit input literal, including CRLF and final newlines.
+                let text: String = content
+                    .split_inclusive('\n')
                     .skip(start - 1)
                     .take(count)
-                    .map(|(i, l)| format!("{}: {l}", i + 1))
-                    .collect::<Vec<_>>()
-                    .join("\n");
-                Ok(
-                    json!({"text":bounded(&text, OUTPUT_LIMIT),"total_lines":content.lines().count(),"truncated":text.len()>OUTPUT_LIMIT}),
-                )
+                    .collect();
+                let end = text.floor_char_boundary(OUTPUT_LIMIT.min(text.len()));
+                Ok(json!({
+                    "text": &text[..end], "start_line": start,
+                    "total_lines": content.lines().count(), "truncated": end < text.len()
+                }))
             }
             "create_file" => {
                 #[derive(Deserialize)]
@@ -289,9 +289,10 @@ impl Workspace {
                 }
                 let path = self.resolve(&a.path, false)?;
                 let before = self.read(&path)?;
-                if before.matches(&a.old_text).count() != 1 {
+                let first = before.find(&a.old_text);
+                if first.is_none() || first != before.rfind(&a.old_text) {
                     bail!(
-                        "old_text must match exactly once. Use literal file text without read_file's display-only line numbers; read again and include more context."
+                        "old_text must match exactly once. Read the file again and include enough literal text for a unique match."
                     );
                 }
                 let after = before.replacen(&a.old_text, &a.new_text, 1);
@@ -500,6 +501,53 @@ mod tests {
             "two\n"
         );
     }
+    #[tokio::test]
+    async fn selected_lines_round_trip_through_an_exact_edit() {
+        let root = tempfile::tempdir().unwrap();
+        let file = root.path().join("orders.txt");
+        fs::write(&file, "aaa\r\n2: Zoë pending\r\nB pending\r\nC packed").unwrap();
+        let workspace = Workspace::new(root.path().to_str().unwrap()).unwrap();
+        let page = workspace
+            .execute(
+                "read_file",
+                json!({"path":"orders.txt","start_line":2,"max_lines":2}),
+            )
+            .await
+            .unwrap();
+        assert_eq!(page["text"], "2: Zoë pending\r\nB pending\r\n");
+        assert_eq!(page["start_line"], 2);
+        assert_eq!(page["total_lines"], 4);
+        workspace
+            .execute(
+                "edit_file",
+                json!({"path":"orders.txt","old_text":page["text"],"new_text":"B packed\r\n"}),
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            fs::read_to_string(file).unwrap(),
+            "aaa\r\nB packed\r\nC packed"
+        );
+    }
+
+    #[tokio::test]
+    async fn overlapping_edit_matches_are_ambiguous() {
+        let root = tempfile::tempdir().unwrap();
+        let file = root.path().join("note.txt");
+        fs::write(&file, "aaa").unwrap();
+        let workspace = Workspace::new(root.path().to_str().unwrap()).unwrap();
+        assert!(
+            workspace
+                .execute(
+                    "edit_file",
+                    json!({"path":"note.txt","old_text":"aa","new_text":"b"})
+                )
+                .await
+                .is_err()
+        );
+        assert_eq!(fs::read_to_string(file).unwrap(), "aaa");
+    }
+
     #[tokio::test]
     async fn command_status_output_and_timeout() {
         let root = tempfile::tempdir().unwrap();

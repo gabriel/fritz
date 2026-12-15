@@ -4,6 +4,7 @@
 #include "chat.h"
 #include "fit.h"
 #include "sampling.h"
+#include "json-schema-to-grammar.h"
 #include "src/llama-arch.h"
 #include "unicode.h"
 #include <algorithm>
@@ -181,7 +182,12 @@ extern "C" void fl_string_free(char * value) { delete[] value; }
 extern "C" void fl_model_free(Model * model) { delete model; }
 extern "C" bool fl_has_tool_template(const Model * model) {
     const char * source = llama_model_chat_template(model->weights.get(), nullptr);
-    return source && std::string_view(source).find("tools") != std::string_view::npos;
+    if (!source) return false;
+    const std::string_view tmpl(source);
+    // The pinned parser's analysis calls cannot satisfy Mistral's nine-character
+    // ID check. Choose structured emulation before sending any tools or history.
+    return tmpl.find("tools") != std::string_view::npos &&
+           tmpl.find("tool_call.id|length != 9") == std::string_view::npos;
 }
 extern "C" int fl_model_context_size(const Model * model) { return model->capacity; }
 
@@ -293,7 +299,10 @@ extern "C" Model * fl_model_load(const char * path, int context, int minimum_con
             uint32_t too_large = fitting;
             while (!fits(fitting)) {
                 if (fitting == minimum) {
-                    require(automatic, "The local context does not fit available Metal memory. Choose a smaller Context Budget, a smaller model, or close other models.");
+                    // ContextSettings::validate rejects explicit budgets below 4,096.
+                    require(automatic, fitting > 4096
+                        ? "The local context does not fit available Metal memory. Choose a smaller Context Budget, a smaller model, or close other models."
+                        : "The model and its minimum context do not fit available Metal memory. Close other models or choose a smaller model.");
                     if (allow_memory_overcommit) {
                         too_large = fitting;
                         break;
@@ -476,7 +485,7 @@ extern "C" char * fl_chat(Model * model, const char * input, Cancel cancel, void
         if (request.value("json_format",false)) inputs.json_schema = "{}";
         if (request.contains("response_schema")) {
             require(inputs.tools.empty(), "Cannot mix native tools with a structured reply");
-            inputs.json_schema = request.at("response_schema").dump();
+            require(!inputs.enable_thinking, "Structured replies require thinking off");
         }
         const auto * vocab = llama_model_get_vocab(model->weights.get());
         common_chat_session session(model->templates.get(),vocab,inputs);
@@ -499,6 +508,12 @@ extern "C" char * fl_chat(Model * model, const char * input, Cancel cancel, void
             sampling.penalty_present = inputs.enable_thinking ? 0.0f : 1.5f;
         }
         session.apply_sampling(sampling);
+        if (request.contains("response_schema")) {
+            // Emulation constrains just the generated JSON. Feeding the template's
+            // assistant cue into that grammar can fail before the first token.
+            sampling.grammar = {COMMON_GRAMMAR_TYPE_USER, json_schema_to_grammar(request.at("response_schema"))};
+            sampling.grammar_lazy = false;
+        }
         auto sampler = std::unique_ptr<common_sampler,decltype(&common_sampler_free)>(
             common_sampler_init(model->weights.get(),sampling), common_sampler_free);
         require(bool(sampler), "Could not initialize local sampling");

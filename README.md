@@ -19,6 +19,8 @@ tool use. In the Mac app, choose **Models → Local Models…** and click **Runn
 to filter by your Mac’s memory and Metal support. With **Context Budget** set to
 **Automatic**, Fritz [fits the chat window](docs/local-models.md#context-and-memory)
 to available memory each time it loads a local model.
+[Compare local test results](evals/results/2026-12-14-local-models.md) for
+follow-up questions, time calculations, file actions and reminder intent.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/local-models-dark.png">

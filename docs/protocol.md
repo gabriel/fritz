@@ -176,8 +176,10 @@ Fritz local models use the shared harness tool loop when a folder is
 attached. The pinned GGUF runs in process through llama.cpp. Catalog models
 marked to disable thinking use reasoning effort off; tool choice is automatic.
 The harness retains canonical calls, IDs and results for history and compaction.
-When a GGUF template has no tools variable, Fritz renders the available tools
-and prior exchanges as text and constrains generation with a JSON schema.
+Fritz uses emulation for GGUF templates without a tools variable and for
+Mistral templates whose nine-character tool ID check rejects the bundled
+parser’s analysis calls. Fritz renders tools and prior exchanges as text. A JSON schema constrains generated tokens after
+the template’s assistant cue. Each tool result can lead to another action or a final answer.
 The standard OpenRouter endpoint uses structured outputs for bundled text models
 with explicit `tool_call: false` and `structured_output: true`. Custom endpoints
 retain their provider protocol. Emulation does not switch models or providers.
@@ -392,8 +394,10 @@ The final permitted model turn cannot dispatch further tool calls.
 
 Folder tools are `list_files`, `read_file`, `create_file`, `edit_file`, and
 `run_command`. See `src/tools.rs` for typed arguments and runtime validation.
-`read_file` displays `N: ` line-number prefixes. These prefixes are metadata,
-not file content; `edit_file` expects literal text without those prefixes.
+`read_file` returns literal UTF-8 `text`, including original line endings, with
+one-based `start_line` and `total_lines` alongside it. A byte limit sets
+`truncated` and cuts at a character boundary. `edit_file` requires exactly one
+literal match, including when possible matches overlap.
 File `path` and process `working_directory` arguments are relative to the
 attached folder; `.` identifies its root. Their model-facing schemas describe
 this requirement. Absolute paths, `..`, and `.git` are rejected with corrective

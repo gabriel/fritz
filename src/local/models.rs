@@ -38,6 +38,8 @@ pub struct Manifest {
     revision: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     ollama_tag: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    status: Option<String>,
     #[serde(default)]
     source_file: Option<String>,
     pub size: u64,
@@ -50,6 +52,26 @@ pub(crate) struct ContextLimit {
 }
 
 impl Manifest {
+    // Keep known IDs resolvable for saved connections and storage relocation.
+    // An imported copy of the same incompatible blob cannot run either.
+    fn unavailable(&self) -> bool {
+        self.status.as_deref() == Some("unavailable")
+            || (self.id.starts_with("hf-")
+                && all_pins().iter().any(|pin| {
+                    pin.sha256 == self.sha256 && pin.status.as_deref() == Some("unavailable")
+                }))
+    }
+
+    fn ensure_available(&self) -> Result<()> {
+        if self.unavailable() {
+            anyhow::bail!(
+                "{} is incompatible with this version of Fritz. Choose another GGUF in Local Models.",
+                self.name
+            );
+        }
+        Ok(())
+    }
+
     fn download_url(&self) -> Result<reqwest::Url> {
         if self.ollama_tag.is_none() {
             return hugging_face::download_url(self);
@@ -65,7 +87,13 @@ impl Manifest {
     }
 }
 
+/// The same supported pins exposed by ModelStore inventory, excluding imports.
 pub fn catalog() -> &'static [Manifest] {
+    let pins = all_pins();
+    &pins[..pins.partition_point(|pin| pin.status.as_deref() != Some("unavailable"))]
+}
+
+pub(crate) fn all_pins() -> &'static [Manifest] {
     #[derive(Deserialize)]
     struct Inventory {
         models: Vec<Manifest>,
@@ -76,10 +104,13 @@ pub fn catalog() -> &'static [Manifest] {
     }
     static CATALOG: std::sync::OnceLock<Vec<Manifest>> = std::sync::OnceLock::new();
     CATALOG.get_or_init(|| {
-        serde_json::from_str::<Catalog>(crate::MODEL_CATALOG_JSON)
+        let mut pins = serde_json::from_str::<Catalog>(crate::MODEL_CATALOG_JSON)
             .expect("checked-in local model catalog")
             .local_chat
-            .models
+            .models;
+        // Preserve display order within the supported portion of the catalog.
+        pins.sort_by_key(|pin| pin.status.as_deref() == Some("unavailable"));
+        pins
     })
 }
 
@@ -87,7 +118,7 @@ pub fn manifest(id: &str) -> Result<Cow<'static, Manifest>> {
     if id.starts_with("hf-") {
         return hugging_face::manifest(id).map(Cow::Owned);
     }
-    catalog()
+    all_pins()
         .iter()
         .find(|model| model.id == id)
         .map(Cow::Borrowed)
@@ -137,6 +168,7 @@ impl ModelStore {
 
     pub async fn installed_path(&self, model_id: &str) -> Result<PathBuf> {
         let pin = manifest(model_id)?;
+        pin.ensure_available()?;
         let path = self.directory_for(model_id).join(&pin.file);
         if path.is_file() {
             Ok(path)
@@ -160,6 +192,7 @@ pub async fn download(model_id: &str, emit: &(impl Fn(Value) + Sync)) -> Result<
 impl ModelStore {
     pub async fn download(&self, model_id: &str, emit: &(impl Fn(Value) + Sync)) -> Result<()> {
         let pin = manifest(model_id)?;
+        pin.ensure_available()?;
         let url = pin.download_url()?;
         download_to(self.directory_for(model_id), url.as_str(), &pin, emit).await
     }
@@ -370,7 +403,8 @@ pub async fn inventory_model(id: &str) -> Result<Value> {
 
 impl ModelStore {
     pub async fn inventory(&self) -> Result<Value> {
-        let imports = hugging_face::catalog()?;
+        let mut imports = hugging_face::catalog()?;
+        imports.retain(|pin| !pin.unavailable());
         let mut inventory = self
             .inventory_for(catalog().iter().chain(imports.iter()))
             .await?;
@@ -385,6 +419,7 @@ impl ModelStore {
 
     pub async fn inventory_model(&self, id: &str) -> Result<Value> {
         let pin = manifest(id)?;
+        pin.ensure_available()?;
         self.inventory_for(std::iter::once(pin.as_ref())).await
     }
 
@@ -409,10 +444,23 @@ mod tests {
     use std::{io::Read, net::TcpListener, sync::Mutex};
 
     #[test]
+    fn imports_of_incompatible_artifacts_are_blocked_by_digest() {
+        let mut imported = manifest("ollama-medgemma-latest-d1d201b9e957")
+            .unwrap()
+            .into_owned();
+        imported.status = None;
+        imported.id = format!("hf-{}", imported.sha256);
+        assert!(imported.ensure_available().is_err());
+        imported.sha256 = "0".repeat(64);
+        imported.id = format!("hf-{}", imported.sha256);
+        assert!(imported.ensure_available().is_ok());
+    }
+
+    #[test]
     fn catalog_pins_are_complete_unique_and_confined_to_model_directories() {
         let mut ids = std::collections::HashSet::new();
         let mut paths = std::collections::HashSet::new();
-        for pin in catalog() {
+        for pin in all_pins() {
             assert!(ids.insert(&pin.id));
             assert!(
                 pin.id
@@ -458,6 +506,7 @@ mod tests {
                 repository: String::new(),
                 revision: String::new(),
                 ollama_tag: None,
+                status: None,
                 source_file: None,
                 size: data.len() as u64,
                 sha256: hex::encode(Sha256::digest(data)),
@@ -543,6 +592,7 @@ mod tests {
             repository: String::new(),
             revision: String::new(),
             ollama_tag: None,
+            status: None,
             source_file: None,
             size: data.len() as u64,
             sha256: hex::encode(Sha256::digest(data)),
@@ -582,6 +632,7 @@ mod tests {
             repository: String::new(),
             revision: String::new(),
             ollama_tag: None,
+            status: None,
             source_file: None,
             size: data.len() as u64,
             sha256: hex::encode(Sha256::digest(data)),
@@ -658,6 +709,7 @@ mod tests {
             repository: String::new(),
             revision: String::new(),
             ollama_tag: None,
+            status: None,
             source_file: None,
             size: data.len() as u64,
             sha256: hex::encode(Sha256::digest(data)),

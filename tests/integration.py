@@ -449,6 +449,12 @@ def main():
         assert len(local_models) > 1 and not any(model["installed"] for model in local_models)
         assert not (Path(directory) / "Models").exists()
         assert "Unknown Fritz local model" in cli("local-models", "install", "../../outside", success=False).stderr
+        # This exact blob lacks the text decoder's required normalization parameter.
+        incompatible = "ollama-medgemma-latest-d1d201b9e957"
+        assert incompatible not in {item["id"] for item in local_models}
+        assert "incompatible" in cli("local-models", "list", incompatible, success=False).stderr
+        assert "incompatible" in cli("local-models", "install", incompatible, success=False).stderr
+        assert not (Path(directory) / "Models").exists()
         native_id = local_models[-1]["id"]
         cli("add-provider", "--name", "Fritz", "--provider", "fritz", "--model", native_id)
         assert "already exists" in cli("add-provider", "--name", "Same local model", "--provider", "fritz", "--model", native_id, success=False).stderr
