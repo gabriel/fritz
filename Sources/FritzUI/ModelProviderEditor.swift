@@ -10,6 +10,7 @@ public struct ModelProviderEditor<Content: View>: View {
     let height: CGFloat?
     let cancel: () -> Void
     let save: () -> Void
+    let exportProvider: (() -> Void)?
     let downloadModels: (() -> Void)?
     let modelStorage: ModelStorage?
     let isInstalling: Bool
@@ -19,6 +20,7 @@ public struct ModelProviderEditor<Content: View>: View {
         title: String, primaryActionTitle: String, canSave: Bool, isSaving: Bool = false,
         width: CGFloat = 600, height: CGFloat? = nil,
         cancel: @escaping () -> Void, save: @escaping () -> Void,
+        exportProvider: (() -> Void)? = nil,
         downloadModels: (() -> Void)? = nil,
         modelStorage: ModelStorage? = nil,
         isInstalling: Bool = false, @ViewBuilder content: () -> Content
@@ -31,6 +33,7 @@ public struct ModelProviderEditor<Content: View>: View {
         self.height = height
         self.cancel = cancel
         self.save = save
+        self.exportProvider = exportProvider
         self.downloadModels = downloadModels
         self.modelStorage = modelStorage
         self.isInstalling = isInstalling
@@ -59,6 +62,9 @@ public struct ModelProviderEditor<Content: View>: View {
         } actions: {
             if isSaving {
                 ProgressView().controlSize(.small).accessibilityLabel("Saving model")
+                Spacer()
+            } else if let exportProvider {
+                Button("Export Saved Provider…", action: exportProvider)
                 Spacer()
             }
             Button("Cancel", action: cancel)

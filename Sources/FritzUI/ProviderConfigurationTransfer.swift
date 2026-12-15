@@ -4,6 +4,12 @@ import Fritz
 enum ProviderConfigurationTransfer {
     static let maximumBytes = 1_048_576
 
+    enum Format: String, CaseIterable {
+        case curl = "cURL"
+        case json = "JSON"
+        case text = "Plain Text"
+    }
+
     struct TransferError: LocalizedError {
         let message: String
         var errorDescription: String? { message }
@@ -15,7 +21,16 @@ enum ProviderConfigurationTransfer {
 
         init(_ connection: ProviderConnection, apiKey: String? = nil) {
             self.connection = connection
-            self.apiKey = apiKey
+            self.apiKey = apiKey?.isEmpty == true ? nil : apiKey
+        }
+
+        func checkedEndpoint() throws -> URL {
+            guard !connection.provider.isNative else {
+                throw TransferError(message: "Only providers with HTTP endpoints can be exported.")
+            }
+            try checkCredential(apiKey)
+            let base = connection.baseURL.flatMap { $0.isEmpty ? nil : $0 } ?? connection.provider.endpoint
+            return try checkedURL(base)
         }
     }
 
@@ -24,15 +39,38 @@ enum ProviderConfigurationTransfer {
         let apiKey: String?
     }
 
+    static func export(_ configuration: Configuration, format: Format) throws -> String {
+        if format == .curl { return try exportCURL([configuration]) }
+
+        let connection = configuration.connection
+        var fields = [
+            "name": connection.name,
+            "provider": connection.provider.rawValue,
+            "baseUrl": try configuration.checkedEndpoint().absoluteString,
+            "modelId": connection.modelID,
+        ]
+        fields["apiKey"] = configuration.apiKey
+
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .prettyPrinted, .withoutEscapingSlashes]
+        let text: String
+        if format == .json {
+            text = String(decoding: try encoder.encode(fields), as: UTF8.self)
+        } else {
+            // JSON string quoting keeps each value on one line, including embedded quotes and newlines.
+            text = try fields.sorted { $0.key < $1.key }.map { key, value in
+                key + "=" + String(decoding: try encoder.encode(value), as: UTF8.self)
+            }.joined(separator: "\n")
+        }
+        try checkSize(text.utf8.count)
+        return text
+    }
+
     static func exportCURL(_ configurations: [Configuration]) throws -> String {
         guard !configurations.isEmpty else { throw TransferError(message: "Select at least one provider to export.") }
         let commands = try configurations.map { configuration in
             let connection = configuration.connection
-            guard !connection.provider.isNative else {
-                throw TransferError(message: "This selection contains local model connections without an HTTP endpoint. Select only HTTP providers to export cURL.")
-            }
-            let base = connection.baseURL.flatMap { $0.isEmpty ? nil : $0 } ?? connection.provider.endpoint
-            let url = try checkedURL(base)
+            let url = try configuration.checkedEndpoint()
             let endpoint: URL
             switch connection.provider {
             case .ollama: endpoint = url.appendingPathComponent("api/tags")
@@ -41,8 +79,7 @@ enum ProviderConfigurationTransfer {
             }
             var headers: [String] = []
             if connection.provider == .anthropic { headers.append("anthropic-version: 2023-06-01") }
-            let key = configuration.apiKey.flatMap { $0.isEmpty ? nil : $0 }
-            try checkCredential(key)
+            let key = configuration.apiKey
             let preset = AIProviderPreset.matching(provider: connection.provider, baseURL: connection.baseURL)
             if key != nil || preset.requiresAPIKey {
                 let header = switch connection.provider {

@@ -110,7 +110,8 @@ final class ProviderTransferTests: XCTestCase {
             let model = includesKey ? special : ""
             let connection = ProviderConnection(name: special, provider: provider,
                                                 baseURL: "http://127.0.0.1:\(port)/v1" + (provider == .jev ? "/systemone" : ""), modelID: model)
-            let command = try ProviderConfigurationTransfer.exportCURL([.init(connection, apiKey: includesKey ? special : nil)])
+            let command = try ProviderConfigurationTransfer.export(.init(connection, apiKey: includesKey ? special : nil),
+                                                                   format: .curl)
             let shell = Process()
             shell.executableURL = URL(fileURLWithPath: "/bin/sh")
             let input = Pipe()
@@ -160,11 +161,45 @@ final class ProviderTransferTests: XCTestCase {
         XCTAssertNil(items[1].apiKey)
     }
 
-    func testCURLRejectsNativeConnectionsWithoutHTTPEndpoints() throws {
-        for provider in [AIProviderKind.fritz, .ollaya] {
-            let configuration = ProviderConfigurationTransfer.Configuration(
-                ProviderConnection(name: provider.name, provider: provider, modelID: "local-model"))
-            XCTAssertThrowsError(try ProviderConfigurationTransfer.exportCURL([configuration]))
+    func testDataExportsPreserveFieldsAndOnlyIncludeAnExplicitKey() throws {
+        let connection = ProviderConnection(name: "Team \"A\"\nprovider=other", provider: .openAI,
+                                            modelID: "path\\model=1")
+        var expected = ["name": connection.name, "provider": "openai",
+                        "baseUrl": "https://api.openai.com/v1", "modelId": connection.modelID]
+        for key in [nil, "example=\"key\"\\"] {
+            let configuration = ProviderConfigurationTransfer.Configuration(connection, apiKey: key)
+            expected["apiKey"] = key
+            let json = try ProviderConfigurationTransfer.export(configuration, format: .json)
+            XCTAssertEqual(try JSONDecoder().decode([String: String].self, from: Data(json.utf8)), expected)
+
+            let text = try ProviderConfigurationTransfer.export(configuration, format: .text)
+            var values: [String: String] = [:]
+            let lines = text.components(separatedBy: "\n")
+            XCTAssertEqual(lines.count, expected.count)
+            for line in lines {
+                let separator = try XCTUnwrap(line.firstIndex(of: "="))
+                let value = line[line.index(after: separator)...]
+                values[String(line[..<separator])] = try JSONDecoder().decode(String.self, from: Data(value.utf8))
+            }
+            XCTAssertEqual(values, expected)
+        }
+    }
+
+    func testExportsRejectNativeConnectionsUnsafeFieldsAndOversizeOutput() {
+        let remote = ProviderConnection(name: "Custom", provider: .openAICompatible, baseURL: "https://example.com/v1")
+        var oversized = remote
+        oversized.name = String(repeating: "a", count: ProviderConfigurationTransfer.maximumBytes)
+        let invalid: [ProviderConfigurationTransfer.Configuration] = [
+            .init(.init(name: "Local", provider: .fritz)),
+            .init(.init(name: "Decision", provider: .ollaya)),
+            .init(.init(name: "Query", provider: .openAI, baseURL: "https://example.com/v1?key=secret")),
+            .init(remote, apiKey: "invalid\nkey"),
+            .init(oversized),
+        ]
+        for format in ProviderConfigurationTransfer.Format.allCases {
+            for configuration in invalid {
+                XCTAssertThrowsError(try ProviderConfigurationTransfer.export(configuration, format: format))
+            }
         }
     }
 

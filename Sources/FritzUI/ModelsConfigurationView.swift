@@ -117,6 +117,7 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
     let store: Store
     @Bindable var localModels: Runtime
     let existing: ProviderConnection?
+    let exportSelection: Binding<ProviderConnection?>?
     let initialModel: ChatModelOption?
     let onSaved: ((ProviderConnection) -> Void)?
     let remoteOnly: Bool
@@ -150,8 +151,10 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
 
     public init(store: Store, localModels: Runtime, existing: ProviderConnection?, initialPreset: AIProviderPreset? = nil, initialModel: ChatModelOption? = nil,
                 remoteOnly: Bool = false, providerOptions: [AIProviderPreset]? = nil,
-                quantizedKVCacheModelIDs: Binding<Set<String>>? = nil, onSaved: ((ProviderConnection) -> Void)? = nil) {
+                quantizedKVCacheModelIDs: Binding<Set<String>>? = nil, exportSelection: Binding<ProviderConnection?>? = nil,
+                onSaved: ((ProviderConnection) -> Void)? = nil) {
         self.store = store; self.localModels = localModels; self.existing = existing
+        self.exportSelection = exportSelection
         self.initialModel = initialModel; self.remoteOnly = remoteOnly; self.onSaved = onSaved; self.providerOptions = providerOptions
         self.quantizedKVCacheModelIDs = quantizedKVCacheModelIDs
         let addedPresets = Set(store.connections.map {
@@ -206,6 +209,7 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
                 ModelProviderEditor(
                     title: editorTitle, primaryActionTitle: primaryActionTitle, canSave: canSubmit && !store.modelStorage.isBusy, isSaving: isSaving,
                     cancel: { dismiss() }, save: submit,
+                    exportProvider: exportAction,
                     downloadModels: existing == nil && initialModel == nil && !remoteOnly && providerOptions == nil ? { showsDownload = true } : nil,
                     isInstalling: nativeModel.state.isBusy
                 ) {
@@ -258,6 +262,11 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
             let name = nativeModel.catalog.first { $0.id == existing?.modelID }?.name ?? existing?.modelID ?? "the current model"
             Text("Saving this change will stop \(name) and cancel any active requests.")
         }
+    }
+
+    private var exportAction: (() -> Void)? {
+        guard let existing, !existing.provider.isNative, let exportSelection else { return nil }
+        return { exportSelection.wrappedValue = existing }
     }
 
     private var editorForm: some View {
