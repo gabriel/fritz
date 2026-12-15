@@ -6,6 +6,88 @@ struct ProviderTextExport: Identifiable {
     let id = UUID()
     let text: String
     let includesKeys: Bool
+    var format: ProviderConfigurationTransfer.Format = .curl
+
+    var preview: some View {
+        ScrollView {
+            Text(verbatim: text)
+                .font(.system(.body, design: .monospaced)).textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+        }
+        .frame(minHeight: 130)
+        .accessibilityLabel("Exported \(format.rawValue)")
+        .privacySensitive(includesKeys)
+    }
+
+    struct CopyButton: View {
+        let text: String
+        @State private var copied = false
+
+        var body: some View {
+            Button(copied ? "Copied" : "Copy", systemImage: "doc.on.doc") {
+                NSPasteboard.general.clearContents()
+                copied = NSPasteboard.general.setString(text, forType: .string)
+            }
+        }
+    }
+}
+
+struct ProviderExportSheet: View {
+    let store: ModelsStore
+    let connection: ProviderConnection
+    @Environment(\.dismiss) private var dismiss
+    @State private var format = ProviderConfigurationTransfer.Format.curl
+    @State private var includeKey = false
+    @State private var exported: ProviderTextExport?
+    @State private var error: String?
+
+    var body: some View {
+        FritzDialog("Export \(connection.name)") {
+            Form {
+                Section {
+                    Picker("Format", selection: $format) {
+                        ForEach(ProviderConfigurationTransfer.Format.allCases, id: \.self) { format in
+                            Text(format.rawValue).tag(format)
+                        }
+                    }
+                    Toggle("Include API Key", isOn: $includeKey).toggleStyle(.checkbox)
+                } footer: {
+                    if let error {
+                        Text(error).foregroundStyle(.red).textSelection(.enabled)
+                    } else if includeKey {
+                        Text("The API key is visible in the preview and copied text.")
+                    }
+                }
+                if let exported {
+                    Section { exported.preview.id(exported.id) }
+                }
+            }
+            .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
+            .contentMargins(.top, 0, for: .scrollContent)
+        } actions: {
+            if let exported {
+                ProviderTextExport.CopyButton(text: exported.text).id(exported.id)
+            }
+            Spacer()
+            Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
+        }
+        .padding(.vertical, 12)
+        .frame(width: 600, height: 460)
+        .onChange(of: format, initial: true) { updatePreview() }
+        .onChange(of: includeKey) { updatePreview() }
+    }
+
+    private func updatePreview() {
+        do {
+            let text = try store.exportProvider(connection, format: format, includeKey: includeKey)
+            exported = ProviderTextExport(text: text, includesKeys: includeKey, format: format)
+            error = nil
+        } catch {
+            exported = nil
+            self.error = error.localizedDescription
+        }
+    }
 }
 
 struct ConfigurationTransferSheet<Store: ModelsProviderStore>: View {
@@ -15,7 +97,6 @@ struct ConfigurationTransferSheet<Store: ModelsProviderStore>: View {
     @State private var text = ""
     @State private var overwritesExisting = true
     @State private var error: String?
-    @State private var copied = false
     @State private var isImporting = false
     @State private var importTask: Task<Void, Never>?
 
@@ -24,14 +105,7 @@ struct ConfigurationTransferSheet<Store: ModelsProviderStore>: View {
             Form {
                 Section {
                     if let exported {
-                        ScrollView {
-                            Text(exported.text)
-                                .font(.system(.body, design: .monospaced)).textSelection(.enabled)
-                                .frame(maxWidth: .infinity, alignment: .topLeading)
-                        }
-                        .frame(minHeight: 130)
-                        .accessibilityLabel("Exported cURL")
-                        .privacySensitive(exported.includesKeys)
+                        exported.preview
                     } else {
                         TextEditor(text: $text)
                             .font(.system(.body, design: .monospaced))
@@ -76,10 +150,7 @@ struct ConfigurationTransferSheet<Store: ModelsProviderStore>: View {
 
     @ViewBuilder private var transferAction: some View {
         if let exported {
-            Button(copied ? "Copied" : "Copy", systemImage: "doc.on.doc") {
-                NSPasteboard.general.clearContents()
-                copied = NSPasteboard.general.setString(exported.text, forType: .string)
-            }
+            ProviderTextExport.CopyButton(text: exported.text)
         } else {
             Button("Paste", systemImage: "doc.on.clipboard") {
                 guard let value = NSPasteboard.general.string(forType: .string), !value.isEmpty else {

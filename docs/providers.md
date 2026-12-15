@@ -63,22 +63,29 @@ local Hugging Face importer requires a compatible GGUF release.
 
 ## Import and export
 
-Use the **Import and Export** menu beside **+** to import or export providers as cURL.
-Command-click to select multiple providers. Import accepts cURL exports and GET checks
-to `models`, `api/tags`, or `health` endpoints with standard API key headers; it parses
-text without executing shell commands. JSON configurations are not supported.
-**Overwrite existing** is checked by default and updates a single matching service while
-preserving its identity and saved key when the endpoint is unchanged. Uncheck it to
-leave matching services alone. Ambiguous matches require removing duplicates first.
-Imports without required keys show **Needs Setup** until a key is added.
+In **Remote Models**, Control-click a saved provider and choose **Export Provider…**.
+You can also choose **Export Saved Provider…** while editing it. Both use the last
+saved settings. Choose a format, review the preview, then click **Copy**.
 
-Export offers **Without Keys** or **Including API Keys** and generates a GET request to
-the provider’s model list, without requiring a model or running inference. cURL comments
-preserve the provider, connection name, and selected model for import. Commands read
-their options from stdin, and required omitted keys use `YOUR_API_KEY`, which import
-treats as missing. Native local model connections without an HTTP endpoint cannot be
-exported as cURL. Included keys are readable in the copied command. The default chat
-provider preference and downloaded model files are not exported.
+- **cURL** (default) generates a GET request for the provider’s model list. It
+  reads options from stdin and preserves the connection settings in comments
+  for Fritz import. Required keys use `YOUR_API_KEY` when omitted.
+- **JSON** contains `name`, `provider`, `baseUrl` and `modelId` in one object.
+- **Plain Text** uses the same fields, one `key=value` per line, with JSON-quoted
+  values so newlines and quotes are preserved.
+
+**Include API Key** is off by default. Turning it on reveals the saved key in
+the preview and includes it in copied text (as `apiKey` in JSON and plain text).
+Keep that text private.
+
+Choose **Import…** in the toolbar to paste a cURL export or GET check to a
+`models`, `api/tags`, or `health` endpoint with standard API key headers.
+Fritz parses cURL without executing shell commands. JSON and plain text are
+export-only. **Overwrite existing** is checked by default and updates a single
+matching service while preserving its identity and saved key when the endpoint
+is unchanged. Uncheck it to leave matching services alone. Ambiguous matches
+require removing duplicates first. Imports without required keys show
+**Needs Setup** until a key is added.
 
 ## Chat model picker
 

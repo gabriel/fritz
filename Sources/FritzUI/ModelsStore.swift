@@ -232,6 +232,18 @@ import Security
         return try ProviderConfigurationTransfer.exportCURL(configurations)
     }
 
+    func exportProvider(_ connection: ProviderConnection, format: ProviderConfigurationTransfer.Format,
+                        includeKey: Bool) throws -> String {
+        guard connections.contains(connection) else {
+            throw ProviderConfigurationTransfer.TransferError(message: "This connection changed. Reopen the provider to export it.")
+        }
+        let key = includeKey ? try exportKey(for: connection) : nil
+        if includeKey && (key?.isEmpty ?? true) {
+            throw ProviderConfigurationTransfer.TransferError(message: "No API key is saved for this provider. Turn off Include API Key to export.")
+        }
+        return try ProviderConfigurationTransfer.export(.init(connection, apiKey: key), format: format)
+    }
+
     /// Only an explicit key-inclusive export reads credentials in the UI process.
     /// The agent protocol continues to return metadata only.
     private func exportKey(for connection: ProviderConnection) throws -> String? {

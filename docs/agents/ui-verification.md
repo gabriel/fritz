@@ -197,6 +197,12 @@ the following surfaces, include these behaviors:
   Local Models has no Provider column or provider picker in local setup/edit.
   Remote Models shows providers with recent models first in comma-separated,
   tail-truncated summaries; setup/edit/remove acts on the selected provider.
+  Check that Remote Models offers Import in the toolbar and Export Provider
+  only on saved rows. Open export from a row and from the editor with unsaved
+  changes. Verify both show only the saved connection, default to keyless cURL,
+  and copy the preview after switching to JSON or Plain Text. Use a synthetic
+  key to check opt-in, key removal and reopening. Check that missing keys show
+  an error without leaving an old preview available to copy.
   In New Remote Model, switch between OpenAI Decisions and Amazon Bedrock.
   Expand and collapse Advanced. Verify the form fits without scrolling, including
   the last field, and that the sheet shrinks again. Check that long errors can

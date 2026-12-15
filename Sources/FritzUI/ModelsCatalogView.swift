@@ -43,8 +43,8 @@ public struct ModelsCatalogView: View {
     @State private var showsCustomSetup = false
     @State private var showsImport = false
     @State private var showsHuggingFaceImport = false
-    @State private var export: ProviderTextExport?
-    @State private var confirmsExport = false
+    @State private var providerExport: ProviderConnection?
+    @State private var editorExport: ProviderConnection?
     @State private var removing: ProviderConnection?
 
     public init(store: ModelsStore, runtime: ModelsLocalRuntime, location: ModelsLocation,
@@ -405,6 +405,9 @@ public struct ModelsCatalogView: View {
             if let row = rows.first(where: { ids.contains($0.id) }) {
                 Button("Show Models…") { providerModels = row }.disabled(row.models.isEmpty)
                 Button("Set Up Provider…") { providerSetup = row }
+                if let connection = row.connection {
+                    Button("Export Provider…", systemImage: "square.and.arrow.up") { providerExport = connection }
+                }
                 let weights = Set(row.models.compactMap { store.modelCatalog.huggingFaceWeightsURL(for: $0) })
                 ForEach(weights.sorted(by: { $0.absoluteString < $1.absoluteString }), id: \.self) { url in
                     Button("\(url.lastPathComponent) Weights on Hugging Face") { openURL(url) }
@@ -783,11 +786,8 @@ public struct ModelsCatalogView: View {
                 .disabled(location == .local ? selected == nil && listing == nil : selectedProvider == nil)
                 .help(setupTitle)
                 if location == .remote {
-                    Menu {
-                        Button("Import…") { showsImport = true }
-                        Button("Export…") { confirmsExport = true }.disabled(connections.isEmpty)
-                    } label: { Label("Import and Export", systemImage: "ellipsis") }
-                    .help("Import and Export")
+                    Button("Import…", systemImage: "square.and.arrow.down") { showsImport = true }
+                        .help("Import Providers…")
                 }
             }
         }
@@ -820,19 +820,15 @@ public struct ModelsCatalogView: View {
         }
         .sheet(item: $providerSetup) { row in
             ModelsProviderEditor(store: store, localModels: runtime, existing: row.connection,
-                                 initialPreset: row.preset, remoteOnly: true)
+                                 initialPreset: row.preset, remoteOnly: true, exportSelection: $editorExport)
+                .sheet(item: $editorExport) { ProviderExportSheet(store: store, connection: $0) }
         }
         .sheet(isPresented: $showsCustomSetup) {
             ModelsProviderEditor(store: store, localModels: runtime, existing: nil, remoteOnly: true)
         }
         .sheet(isPresented: $showsImport) { ConfigurationTransferSheet(store: store) }
         .sheet(isPresented: $showsHuggingFaceImport) { HuggingFaceImportSheet(store: store) }
-        .sheet(item: $export) { ConfigurationTransferSheet(store: store, exported: $0) }
-        .confirmationDialog("Export", isPresented: $confirmsExport) {
-            Button("Export Without Keys") { exportConnections(keys: false) }
-            Button("Export Including API Keys") { exportConnections(keys: true) }
-            Button("Cancel", role: .cancel) {}
-        } message: { Text("Included API keys will be readable in the export.") }
+        .sheet(item: $providerExport) { ProviderExportSheet(store: store, connection: $0) }
         .confirmationDialog("Remove this connection?", isPresented: Binding(
             get: { removing != nil }, set: { if !$0 { removing = nil } }
         )) {
@@ -918,10 +914,6 @@ public struct ModelsCatalogView: View {
         if let downloaded = isDownloaded(model) { return downloaded ? "Downloaded" : "Not Downloaded" }
         return (model.category == .decision ? decisionInventoryError : runtime.error) == nil
             ? "Checking…" : "Unavailable"
-    }
-    private func exportConnections(keys: Bool) {
-        do { export = ProviderTextExport(text: try store.exportProviders(connections, includeKeys: keys), includesKeys: keys) }
-        catch { store.error = error.localizedDescription }
     }
 }
 
