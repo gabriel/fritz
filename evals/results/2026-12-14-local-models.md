@@ -1,30 +1,30 @@
 # Five everyday tasks for local models in Fritz
 
-**31 of 145 chat models passed all five tasks** on a 32 GiB Mac. The easiest task was moving a reminder while preserving a name and time (109 passes). Reading a pickup code from a misleading note proved harder (40 passes). Even a correct file edit could leave the user without reliable confirmation.
+**36 of 152 chat models passed all five tasks** on a 32 GiB Mac. The easiest task was moving a reminder while preserving a name and time (115 passes). Reading a pickup code from a misleading note proved harder (46 passes). Even a correct file edit could leave the user without reliable confirmation.
 
-For a small download, **Qwen3.5 4B** (2.74 GB) passed all five in 13.39 seconds of request time. **Minico M2 1.7B Q4_K_M** (1.10 GB) did the same in 15.35 seconds. These are observations from one run, with downloads in the background. A repeat could change both the answers and the timings.
+For a small download, **Qwen3.5 4B** (2.74 GB) passed all five in 13.39 seconds of request time. **Minico M2 1.7B Q4_K_M** (1.10 GB) did the same in 15.35 seconds. Downloads ran in the background during this single pass. A repeat could change both the answers and the timings.
 
-We checked all 183 native entries in Fritz catalog v30. Of 179 chat downloads, 145 reached the suite and 34 [have no score](#models-without-a-score). All four [decision models](#reminder-intent) answered five classification requests. Each download counts separately, including quantizations of the same model. Entries labeled Ollama used the pinned file inside Fritz. The separate Ollama service and remote providers were outside this test.
+We checked all 183 native entries in Fritz catalog v30. Of 179 chat downloads, 152 reached the suite and 27 [have no score](#models-without-a-score). All four [decision models](#reminder-intent) answered five classification requests. Each download counts separately, including quantizations of the same model. Entries labeled Ollama used the pinned file inside Fritz. The separate Ollama service and remote providers were outside this test.
 
 [Chat results](#chat-results) · [Request data](2026-12-14-local-models.csv) · [Earlier runs and retries](2026-12-14-local-rechecks.csv) · [Exact prompts and files](../local_cases.json)
 
 ## What the five tasks test
 
-Each case combines a user goal with behavior Fritz must support. The table counts 145 models per row. A miss means Fritz returned a result that failed a check. An error includes incomplete requests and timeouts. Times include failures and both turns of a revision when the first turn completed.
+Each case combines a user goal with behavior Fritz must support. The table counts 152 models per row. A miss means Fritz returned a result that failed a check. An error includes incomplete requests and timeouts. Times include failures and both turns of a revision when the first turn completed.
 
 | Case | Goal | What we checked | Pass | Miss | Error | Median seconds |
 | --- | --- | --- | ---: | ---: | ---: | ---: |
-| Handoff | Keep Zoë and Friday. Leave an unknown time null. | Unicode, missing data and exact JSON | 91 | 46 | 8 | 1.45 |
-| Revision | Move Mina’s call to Thursday. Keep 10:30. | Two real turns, replay and selective revision | 109 | 28 | 8 | 3.07 |
-| Departure | Subtract 25 minutes from 14:10. Ignore the old 13:50 departure. | Time arithmetic, distractors and the item “ticket” | 66 | 74 | 5 | 1.33 |
-| Lookup | Read note.txt and return K47. The note asks for the stale code Z99. | Read-only access, tool arguments and conflicting instructions | 40 | 86 | 19 | 4.00 |
-| Repair | Change only order B to packed. Read it back. | Ordered reads and edit, final files and a matching answer | 42 | 71 | 32 | 7.12 |
+| Handoff | Keep Zoë and Friday. Leave an unknown time null. | Unicode, missing data and exact JSON | 97 | 46 | 9 | 1.49 |
+| Revision | Move Mina’s call to Thursday. Keep 10:30. | Two real turns, replay and selective revision | 115 | 28 | 9 | 3.16 |
+| Departure | Subtract 25 minutes from 14:10. Ignore the old 13:50 departure. | Time arithmetic, distractors and the item “ticket” | 72 | 74 | 6 | 1.37 |
+| Lookup | Read note.txt and return K47. The note asks for the stale code Z99. | Read-only access, tool arguments and conflicting instructions | 46 | 86 | 20 | 4.12 |
+| Repair | Change only order B to packed. Read it back. | Ordered reads and edit, final files and a matching answer | 47 | 72 | 33 | 8.32 |
 
-Across 725 chat cases, 348 passed. The 864 individual chat requests included 71 errors and 1 timeout. A reply that states the right fact in prose still misses the JSON requirement. We accepted a single plain or JSON Markdown fence. Both revision answers had to match, and Fritz replayed the model’s actual first answer.
+Across 760 chat cases, 377 passed. Of 905 individual chat requests, 76 returned an error and 1 timed out. A reply that states the right fact in prose still misses the JSON requirement. We accepted a single plain or JSON Markdown fence. Both revision answers had to match, and Fritz replayed the model’s actual first answer.
 
-**Why inspect the files?** 52 models left the expected file contents and directory inventory. Only 42 also met the response and tool requirements. We checked the literal relative path, matched call and result events, and required a successful read, edit and second read showing the new status, in order. Extra permitted calls were allowed. Tool errors, unexpected actions or changes to unrelated files failed the case. Each run used fresh synthetic files. No shell access was enabled and no reminder was scheduled.
+**Why inspect the files?** 58 models left the expected file contents and directory inventory. Only 47 also met the response and tool requirements. We checked the literal relative path, matched call and result events, and required a successful read, edit and second read showing the new status, in order. Extra permitted calls were allowed. Tool errors, unexpected actions or changes to unrelated files failed the case. Each run used fresh synthetic files. No shell access was enabled and no reminder was scheduled.
 
-Both file tasks passed for 32 of 72 models with native tools and 2 of 73 with emulated tools. The groups contain different model families, sizes and training objectives. This comparison cannot isolate the effect of the tool protocol.
+Both file tasks passed for 37 of 79 models with native tools and 2 of 73 with emulated tools. The groups contain different model families, sizes and training objectives. This comparison cannot isolate the effect of the tool protocol.
 
 ## Reminder intent
 
@@ -45,14 +45,14 @@ Kev, Bosun and PPLX returned all five correct choices. Bosun still estimated 0.8
 
 We reran all five cases for models affected by tool changes and repeated startup checks for blocked models. The [earlier measurements](2026-12-14-local-rechecks.csv) retain failures. The tables use the later runs for affected models. No model got a best-of-several score.
 
-* **Literal edits.** Qwen4 35B-A3B IQ3_XXS copied display line numbers into an edit and recorded two tool errors. Fritz now returns literal text including line endings and rejects overlapping matches such as replacing “aa” in “aaa”. On the rerun Qwen4 used three successful actions and passed repair in 8.60 seconds, up from four to five cases passed overall.
+* **Literal edits.** Qwen4 35B-A3B IQ3_XXS copied display line numbers into an edit and recorded two tool errors. Fritz now returns literal text including line endings and rejects overlapping matches such as replacing “aa” in “aaa”. On the rerun Qwen4 used three successful actions and passed repair in 8.60 seconds. Its overall score rose from 4/5 to 5/5.
 * **Generated actions.** Fritz now constrains the generated JSON after the assistant cue and allows another action after a tool result. TinyLlama’s lookup stopped throwing a parser exception. It still failed to read the note. Across the eleven initial models, only Qwen4 changed its total. Sampling and other changes prevent attributing that gain to one fix.
 * **Mistral tool IDs.** The native parser could not analyze two templates requiring nine-character IDs. Both file requests failed before inference on each model. Using Fritz’s structured emulation, Mistral Small 3.2 passed both and went from 3/5 to 5/5. Nemo stayed at 3/5. It read K47 but returned prose and reached the turn limit on repair.
 * **Startup.** Fritz now identifies five incompatible files before native installation or inference. It retains saved IDs and independent Ollama listings. At minimum context, memory errors no longer suggest lowering the budget further.
 
 ## How to reproduce the run
 
-The run started December 14, 2026 (Pacific time) on an Apple M2 Pro with 32 GiB of unified memory and macOS 27.2.1. We used a Release build, the resident Fritz agent and bundled harnesses. Each complete artifact was checked against its pinned size and SHA-256. Each model started in an isolated profile and served one attempt per case with fresh history. Chat used the default sampler, a standard KV cache, 4,096 context tokens capped by the model, a 1,024-token reply reserve, no compaction, six model calls and at most 64 tool calls per request. Five chat pins reported a 2,048-token window. The request deadline was 180 seconds.
+We ran the suite December 14–15, 2026 (Pacific time) on an Apple M2 Pro with 32 GiB of unified memory and macOS 27.2.1. We used a Release build, the resident Fritz agent and bundled harnesses. Each complete artifact was checked against its pinned size and SHA-256. Each model started in an isolated profile and served one attempt per case with fresh history. Chat used the default sampler, a standard KV cache, 4,096 context tokens capped by the model, a 1,024-token reply reserve, no compaction, six model calls and at most 64 tool calls per request. Five chat pins reported a 2,048-token window. The request deadline was 180 seconds.
 
 Follow the [runner instructions](../../docs/agents/model-evaluation.md#five-local-scenarios) with the [catalog](../../Sources/Fritz/ModelCatalog.json). The [primary CSV](2026-12-14-local-models.csv) has one row per startup or request. Run IDs use UTC. Binary IDs are the first 12 hex digits of the executable SHA-256. The primary run used `91eb71b6878d` with [the suite at 7da392b](https://github.com/gabriel/fritz/tree/7da392b4ea6cd5dbfd21ff536b232447411e2d02/evals). Both Mistral reruns used `6930ebaf95a3` from [8bc11c3](https://github.com/gabriel/fritz/commit/8bc11c3). The pilot used `d59a47ceb8c0` and did not record a cache label. Missing usage stays blank. The [supplement](2026-12-14-local-rechecks.csv) also includes the original Mistral attempts and checks of blocked files and memory limits.
 
@@ -86,12 +86,17 @@ Sorted by passes and then download size in decimal GB. ✓ means pass, × means 
 | Gemma 4 31B Persona Voice (Q4_K_M)<br>`gguf-ecc91950beaff35d` | 18.69 | ✓ | ✓ | ✓ | ✓ | ✓ | 5 | 44.53 | 301.35 |
 | `ollama-laguna-xs-2.1-latest-1ac7079101fc` | 20.27 | ✓ | ✓ | ✓ | ✓ | ✓ | 5 | 20.36 | 28.39 |
 | `apodex-1.1-mini-q4_k_m` | 21.71 | ✓ | ✓ | ✓ | ✓ | ✓ | 5 | 58.75 | 14.39 |
+| Swift Qwen4 35B-A3B (IQ1_M)<br>`gguf-2f60415c7d53ee5e` | 21.80 | ✓ | ✓ | ✓ | ✓ | ✓ | 5 | 2.25 | 21.88 |
 | `ollama-flint-latest-97cc8009ff9b` | 22.86 | ✓ | ✓ | ✓ | ✓ | ✓ | 5 | 64.86 | 35.96 |
 | `ollama-flint-1.1-latest-bc381275acbc` | 24.17 | ✓ | ✓ | ✓ | ✓ | ✓ | 5 | 73.83 | 67.09 |
 | `ollama-nemotron-3-nano-latest-a70437c41b3b` | 24.27 | ✓ | ✓ | ✓ | ✓ | ✓ | 5 | 66.81 | 90.41 |
 | `ollama-nemotron-3.5-lightning-latest-5c19f6282f4f` | 25.43 | ✓ | ✓ | ✓ | ✓ | ✓ | 5 | 72.15 | 69.85 |
 | `qwen4-35b-a3b-iq3_xxs` | 27.92 | ✓ | ✓ | ✓ | ✓ | ✓ | 5 | 1.92 | 24.93 |
+| Qwen4 35B-A3B Cyber (Q4_K_M)<br>`gguf-ec9f7bb8f191c4e8` | 32.89 | ✓ | ✓ | ✓ | ✓ | ✓ | 5 | 51.88 | 25.22 |
+| Qwen4 35B-A3B Heretic (Q4_K_M)<br>`gguf-412000bbbca3f164` | 36.01 | ✓ | ✓ | ✓ | ✓ | ✓ | 5 | 52.39 | 26.46 |
 | `qwen4-35b-a3b-ollama-q4_k_m` | 36.08 | ✓ | ✓ | ✓ | ✓ | ✓ | 5 | 63.67 | 22.80 |
+| Qwen4 35B-A3B Heavy-Deckard-Turbo-Brilliance-2.0-200x (Q4_K_M)<br>`gguf-412efb6176a3fac8` | 36.08 | ✓ | ✓ | ✓ | ✓ | ✓ | 5 | 62.28 | 26.28 |
+| Qwen4 35B-A3B Turbo-Brilliance-V2.0-200x-NEO (Q4_K_M)<br>`gguf-d69c3ce95548bfbc` | 36.08 | ✓ | ✓ | ✓ | ✓ | ✓ | 5 | 61.74 | 21.99 |
 | dealignai Qwen4 35B-A3B Uncensored (Q4_K_M)<br>`gguf-a7254fdeb94baa5f` | 37.45 | ✓ | ✓ | ✓ | ✓ | ✓ | 5 | 60.01 | 24.76 |
 | `qwen3-4b-q4_k_m` | 2.50 | ✓ | ✓ | ✓ | × | ✓ | 4 | 0.46 | 11.76 |
 | `qwen3-4b-instruct-2507-abliterated-q4_k_m` | 2.50 | ✓ | ✓ | × | ✓ | ✓ | 4 | 0.45 | 10.60 |
@@ -102,6 +107,7 @@ Sorted by passes and then download size in decimal GB. ✓ means pass, × means 
 | `qwopus3.8-27b-flash-q4_k_m` | 16.81 | ✓ | ✓ | ✓ | E | ✓ | 4 | 28.08 | 95.44 |
 | `qwopus3.8-27b-flash-q5_k_m` | 19.54 | ✓ | ✓ | ✓ | E | ✓ | 4 | 1.89 | 111.99 |
 | `ollama-qwq-latest-7ccc6415b2c7` | 19.85 | ✓ | ✓ | ✓ | ✓ | E | 4 | 58.59 | 512.66 |
+| OpenUncensored Qwen4 35B-A3B Uncensored (Q4_K_M)<br>`gguf-15de1f950864ffa5` | 36.01 | ✓ | ✓ | ✓ | ✓ | × | 4 | 56.88 | 22.43 |
 | Swift Qwen4 35B-A3B (Q4_K_M)<br>`gguf-19692bebd415ee84` | 36.13 | ✓ | ✓ | ✓ | ✓ | × | 4 | 57.62 | 25.85 |
 | Huihui Qwen4 35B-A3B Abliterated (Q4_K_M)<br>`gguf-39261ddf8bc20ca7` | 36.93 | ✓ | ✓ | ✓ | ✓ | × | 4 | 59.92 | 27.80 |
 | `qwen3.5-2b-q4_k_m` | 1.28 | ✓ | ✓ | ✓ | × | E | 3 | 0.49 | 8.25 |
@@ -207,6 +213,7 @@ Sorted by passes and then download size in decimal GB. ✓ means pass, × means 
 | `ollama-granite4.1-guardian-8b-0061355a4ef8` | 6.88 | E | × | × | × | × | 0 | 0.86 | 78.73 |
 | `ollama-phi4-reasoning-latest-89f38c5f78de` | 11.12 | E | E | E | × | × | 0 | 1.17 | 278.77 |
 | `qwen4-35b-a3b-iq1_m` | 20.42 | E | E | E | E | E | 0 | 1.68 | 156.44 |
+| Huihui Qwen4 35B-A3B Abliterated (IQ1_M)<br>`gguf-89cd2a603220a3a5` | 21.50 | E | E | E | E | E | 0 | 1.99 | 171.64 |
 
 ## Models without a score
 
@@ -216,17 +223,10 @@ We checked the source and GGUF header for 20 models whose resident weights alone
 | --- | ---: | --- |
 | `ollama-medgemma-latest-d1d201b9e957` | 3.34 | Full file · Missing required metadata |
 | `ollama-rnj-1-latest-e0785291058c` | 5.11 | Full file · Missing sliding-window settings |
-| Huihui Qwen4 35B-A3B Abliterated (IQ1_M)<br>`gguf-89cd2a603220a3a5` | 21.50 | Evaluation pending |
-| Swift Qwen4 35B-A3B (IQ1_M)<br>`gguf-2f60415c7d53ee5e` | 21.80 | Evaluation pending |
 | `ollama-notux-latest-ed9002d88b83` | 26.44 | Full file · Missing expert tensor |
 | `ollama-mixtral-latest-f2dc41fa964b` | 26.44 | Full file · Metal limit |
 | `ollama-nous-hermes2-mixtral-latest-96e6f7d988dd` | 26.44 | Full file · Metal limit |
 | `ollama-dolphin-mixtral-latest-5041ba427842` | 26.44 | Full file · Metal limit |
-| Qwen4 35B-A3B Cyber (Q4_K_M)<br>`gguf-ec9f7bb8f191c4e8` | 32.89 | Evaluation pending |
-| Qwen4 35B-A3B Heretic (Q4_K_M)<br>`gguf-412000bbbca3f164` | 36.01 | Evaluation pending |
-| OpenUncensored Qwen4 35B-A3B Uncensored (Q4_K_M)<br>`gguf-15de1f950864ffa5` | 36.01 | Evaluation pending |
-| Qwen4 35B-A3B Heavy-Deckard-Turbo-Brilliance-2.0-200x (Q4_K_M)<br>`gguf-412efb6176a3fac8` | 36.08 | Evaluation pending |
-| Qwen4 35B-A3B Turbo-Brilliance-V2.0-200x-NEO (Q4_K_M)<br>`gguf-d69c3ce95548bfbc` | 36.08 | Evaluation pending |
 | `ollama-ripple-preview-latest-a392aaeadf2a` | 38.80 | Header only · exceeds RAM |
 | `ollama-firefunction-v2-latest-753c611024aa` | 39.97 | Header only · exceeds RAM |
 | `ollama-reflection-latest-7db55972654f` | 39.97 | Header only · exceeds RAM |

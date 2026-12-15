@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "catalog_version": 33,
+  "catalog_version": 34,
   "generated_at": "2026-12-06T02:18:03+00:00",
   "minimum_rel_version": "0.1.11",
   "verification_contract": "A verified model completed REL's bounded text generation and synthetic tool-call round trip through the named provider adapter.",
@@ -34141,7 +34141,17 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup",
+            "repair"
+          ]
+        }
       },
       {
         "id": "gguf-19692bebd415ee84",
@@ -34221,7 +34231,11 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": []
+        }
       },
       {
         "id": "gguf-39261ddf8bc20ca7",
@@ -34301,7 +34315,17 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup",
+            "repair"
+          ]
+        }
       },
       {
         "id": "gguf-ecc91950beaff35d",
@@ -34380,7 +34404,16 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup"
+          ]
+        }
       },
       {
         "id": "gguf-a7254fdeb94baa5f",
@@ -34460,7 +34493,17 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup",
+            "repair"
+          ]
+        }
       },
       {
         "id": "gguf-412000bbbca3f164",
@@ -34495,7 +34538,17 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup",
+            "repair"
+          ]
+        }
       },
       {
         "id": "gguf-412efb6176a3fac8",
@@ -34530,7 +34583,17 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "local_evaluation": {
+          "suite": "2026-12-14",
+          "passed": [
+            "handoff",
+            "revision",
+            "departure",
+            "lookup",
+            "repair"
+          ]
+        }
       },
       {
         "id": "gguf-1d7422fa4aa77eb1",
