@@ -168,9 +168,14 @@ the following surfaces, include these behaviors:
   Clear the source and verify that previous source changes cleared inapplicable
   filters. In Local Models, Control-click the table to open Filter Models.
   Check that Clear appears first with active filters, resets them, and disappears.
-  In Remote Models, check that the toolbar has no sort or filter button. Toggle
-  Show Ollama for catalog and configured providers. Combine the model type
-  capsules with Capabilities and search, click the selected type to deselect it,
+  In Remote Models, check that the toolbar has no sort, filter or Show Models
+  button. Control-click a provider and choose Show Models. Check the inline
+  search by name and ID, clearing, no matches, recent grouping, scrolling and
+  Escape. Check that missing metadata is omitted and release sorting appears
+  only for providers with dated models. Check Show Models in the provider editor.
+  Toggle Show Ollama for catalog and configured providers. Combine model type,
+  two capability capsules and search. Verify that each matching model has both
+  capabilities and the capsules wrap at minimum width. Deselect each independently
   and verify Clear resets the filters without changing the query.
   At minimum width, check that all four headers fit. Click each twice to check
   both sort directions. Verify Latest Model Release uses the newest known date

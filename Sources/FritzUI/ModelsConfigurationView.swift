@@ -727,40 +727,62 @@ struct ProviderModelsSheet: View {
     var capabilities: ((String) -> [String])?
     @State private var searchText = ""
     @State private var sort: ModelReleaseSort = .defaultOrder
+    @State private var listHeight: CGFloat = 340
 
     var body: some View {
-        NavigationStack {
-            FritzDialog {
-                List {
-                    if sort == .defaultOrder {
-                        if !recentModels.isEmpty {
-                            Section("Recent") { rows(recentModels) }
-                        }
-                        if !otherModels.isEmpty {
-                            Section(recentModels.isEmpty ? "Models" : "Other Models") { rows(otherModels) }
-                        }
-                    } else {
-                        rows(sort.sorted(filteredModels) { releaseDate?($0.id) })
-                    }
-                }
-                .overlay {
-                    if filteredModels.isEmpty { ContentUnavailableView.search(text: searchText) }
-                }
-            } actions: {
-                Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
-            }
-            .navigationTitle(title)
-            .searchable(text: $searchText, placement: .toolbar, prompt: "Search Models")
-            .toolbar {
+        let matches = filteredModels
+        let recent = sort == .defaultOrder ? recentModels(in: matches) : []
+        FritzDialog(separatesActions: true) {
+            HStack(spacing: 12) {
+                Text(title)
+                    .font(.title3.weight(.semibold))
+                    .accessibilityAddTraits(.isHeader)
+                    .lineLimit(1)
+                    .help(title)
+                Spacer(minLength: 0)
+                ModelSearchField(text: $searchText)
+                    .frame(width: 200)
                 if releaseDate != nil {
-                    ToolbarItem(placement: .primaryAction) {
-                        ModelReleaseSortMenu(sort: $sort, defaultTitle: "Provider Order")
-                    }
+                    ModelReleaseSortMenu(sort: $sort, defaultTitle: "Provider Order")
+                        .labelStyle(.iconOnly)
+                        .fixedSize()
                 }
             }
+            .padding(.horizontal, 24)
+
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    if recent.isEmpty {
+                        rows(sort.sorted(matches) { releaseDate?($0.id) })
+                    } else {
+                        let recentIDs = Set(recent.map(\.id))
+                        let others = matches.filter { !recentIDs.contains($0.id) }
+                        sectionTitle("Recent")
+                        rows(recent)
+                        if !others.isEmpty {
+                            sectionTitle("Other Models").padding(.top, 12)
+                            rows(others)
+                        }
+                    }
+                }
+                .padding(.horizontal, 24)
+            }
+            .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                min(max(geometry.contentSize.height.rounded(.up), 150), 340)
+            } action: { _, height in
+                // Keep the sheet steady as the search results change.
+                if searchText.isEmpty { listHeight = height }
+            }
+            .frame(height: listHeight)
+            .overlay {
+                if matches.isEmpty { ContentUnavailableView.search(text: searchText) }
+            }
+        } actions: {
+            Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
         }
-        .frame(width: 420, height: 360)
-        .buttonStyle(.automatic)
+        .padding(.top, 12)
+        .frame(width: 520)
+        .fritzFittedSheet()
     }
 
     private var filteredModels: [DiscoveredAIModel] {
@@ -771,38 +793,79 @@ struct ProviderModelsSheet: View {
         }
     }
 
-    private var recentModels: [DiscoveredAIModel] {
+    private func recentModels(in matches: [DiscoveredAIModel]) -> [DiscoveredAIModel] {
         guard let connectionID else { return [] }
         let prefix = "connection:\(connectionID.uuidString):"
         return recentModelIDs.compactMap { recentID in
             guard recentID.hasPrefix(prefix) else { return nil }
             let modelID = String(recentID.dropFirst(prefix.count))
-            return filteredModels.first { $0.id == modelID }
+            return matches.first { $0.id == modelID }
         }
     }
 
-    private var otherModels: [DiscoveredAIModel] {
-        let recentIDs = Set(recentModels.map(\.id))
-        return filteredModels.filter { !recentIDs.contains($0.id) }
+    private func sectionTitle(_ title: String) -> some View {
+        Text(title)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .accessibilityAddTraits(.isHeader)
+            .padding(.vertical, 4)
     }
 
     private func rows(_ models: [DiscoveredAIModel]) -> some View {
         ForEach(models) { model in
-            VStack(alignment: .leading) {
-                Text(model.displayName)
-                if model.id != model.displayName { Text(model.id).font(.caption).foregroundStyle(.secondary) }
-                Text(model.context?.summary ?? "Context limit unknown")
-                    .font(.caption).foregroundStyle(.secondary)
-                if let tags = capabilities?(model.id), !tags.isEmpty {
-                    Text(tags.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
+            if model.id != models.first?.id { Divider() }
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(model.displayName).font(.body.weight(.medium))
+                    Spacer(minLength: 12)
+                    if let date = releaseDate?(model.id) {
+                        Text("Released \(date)").monospacedDigit().foregroundStyle(.secondary).fixedSize()
+                    }
                 }
-                if let releaseDate {
-                    Text(releaseDate(model.id).map { "Released \($0)" } ?? "Release date unknown")
-                        .font(.caption).foregroundStyle(.secondary)
+                if model.id != model.displayName {
+                    Text(model.id).fontDesign(.monospaced).foregroundStyle(.secondary)
+                }
+                if let context = model.context, context.windowTokens != nil || context.effectiveWindowTokens != nil
+                    || context.inputTokens != nil || context.outputTokens != nil {
+                    Text(context.summary).foregroundStyle(.secondary)
+                }
+                if let tags = capabilities?(model.id), !tags.isEmpty {
+                    Text(tags.joined(separator: " · ")).foregroundStyle(.secondary)
                 }
             }
+            .font(.callout)
             .textSelection(.enabled)
+            .padding(.vertical, 9)
         }
+    }
+}
+
+/// Keep the native search field inline with the provider name in a sheet.
+private struct ModelSearchField: NSViewRepresentable {
+    @Binding var text: String
+
+    func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
+
+    func makeNSView(context: Context) -> NSSearchField {
+        let field = NSSearchField()
+        field.placeholderString = "Search Models"
+        field.setAccessibilityLabel("Search Models")
+        field.sendsSearchStringImmediately = true
+        field.target = context.coordinator
+        field.action = #selector(Coordinator.search(_:))
+        return field
+    }
+
+    func updateNSView(_ field: NSSearchField, context: Context) {
+        if field.stringValue != text { field.stringValue = text }
+    }
+
+    @MainActor final class Coordinator: NSObject {
+        @Binding var text: String
+
+        init(text: Binding<String>) { _text = text }
+
+        @objc func search(_ sender: NSSearchField) { text = sender.stringValue }
     }
 }
 

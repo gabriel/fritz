@@ -23,12 +23,14 @@ can use. The Remote Models window shows a summary for each provider with recent
 selections first. Click a column header to sort providers and click again to
 reverse the order. **Latest Model Release** shows the newest catalog release
 date among the models in the summary. Providers without a known date appear
-last in either direction. Select a provider and click **Show Models** for
-individual release dates.
+last in either direction. Control-click a provider and choose **Show Models…**
+to search by name or ID and see available context limits, capabilities and
+release dates.
 
 Above the table, toggle **Show Ollama** or select **LLMs** or **Decision Models**.
-Click the selected model type again to show both types. Use **Capabilities** to
-require all selected capabilities, or **Clear** to reset the filters.
+Click the selected model type again to show both types. Select any combination
+of capability buttons to require all of them on the same model. Click a selected
+capability to remove it or **Clear** to reset the filters without changing the search.
 
 [Decision models](decision-models.md)
 provide separate judgments. Choose one in **Settings → Decision** or leave
