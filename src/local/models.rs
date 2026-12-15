@@ -57,7 +57,7 @@ impl Manifest {
     fn unavailable(&self) -> bool {
         self.status.as_deref() == Some("unavailable")
             || (self.id.starts_with("hf-")
-                && catalog().iter().any(|pin| {
+                && all_pins().iter().any(|pin| {
                     pin.sha256 == self.sha256 && pin.status.as_deref() == Some("unavailable")
                 }))
     }
@@ -87,7 +87,13 @@ impl Manifest {
     }
 }
 
+/// The same supported pins exposed by ModelStore inventory, excluding imports.
 pub fn catalog() -> &'static [Manifest] {
+    let pins = all_pins();
+    &pins[..pins.partition_point(|pin| pin.status.as_deref() != Some("unavailable"))]
+}
+
+pub(crate) fn all_pins() -> &'static [Manifest] {
     #[derive(Deserialize)]
     struct Inventory {
         models: Vec<Manifest>,
@@ -98,10 +104,13 @@ pub fn catalog() -> &'static [Manifest] {
     }
     static CATALOG: std::sync::OnceLock<Vec<Manifest>> = std::sync::OnceLock::new();
     CATALOG.get_or_init(|| {
-        serde_json::from_str::<Catalog>(crate::MODEL_CATALOG_JSON)
+        let mut pins = serde_json::from_str::<Catalog>(crate::MODEL_CATALOG_JSON)
             .expect("checked-in local model catalog")
             .local_chat
-            .models
+            .models;
+        // Preserve display order within the supported portion of the catalog.
+        pins.sort_by_key(|pin| pin.status.as_deref() == Some("unavailable"));
+        pins
     })
 }
 
@@ -109,7 +118,7 @@ pub fn manifest(id: &str) -> Result<Cow<'static, Manifest>> {
     if id.starts_with("hf-") {
         return hugging_face::manifest(id).map(Cow::Owned);
     }
-    catalog()
+    all_pins()
         .iter()
         .find(|model| model.id == id)
         .map(Cow::Borrowed)
@@ -397,12 +406,7 @@ impl ModelStore {
         let mut imports = hugging_face::catalog()?;
         imports.retain(|pin| !pin.unavailable());
         let mut inventory = self
-            .inventory_for(
-                catalog()
-                    .iter()
-                    .filter(|pin| !pin.unavailable())
-                    .chain(imports.iter()),
-            )
+            .inventory_for(catalog().iter().chain(imports.iter()))
             .await?;
         inventory["importedModels"] = json!(
             imports
@@ -456,7 +460,7 @@ mod tests {
     fn catalog_pins_are_complete_unique_and_confined_to_model_directories() {
         let mut ids = std::collections::HashSet::new();
         let mut paths = std::collections::HashSet::new();
-        for pin in catalog() {
+        for pin in all_pins() {
             assert!(ids.insert(&pin.id));
             assert!(
                 pin.id
