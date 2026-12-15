@@ -626,11 +626,20 @@ extension SharedControlSnapshots {
     func testAttachedProviderModelsDialog() async throws {
         try DialogSnapshot.requireEnabled()
         let id = UUID()
-        let models = [DiscoveredAIModel(id: "sample-recent", displayName: "Sample Recent"),
-                      DiscoveredAIModel(id: "sample-other", displayName: "Sample Other")]
+        let models = [
+            DiscoveredAIModel(id: "sample-recent", displayName: "Sample Recent",
+                              context: .init(windowTokens: 1_048_576, source: .provider)),
+            DiscoveredAIModel(id: "sample-mini:latest", displayName: "sample-mini:latest"),
+            DiscoveredAIModel(id: "sample-other", displayName: "Sample Other",
+                              context: .init(windowTokens: 262_144, effectiveWindowTokens: 32_768, source: .provider)),
+        ]
         for appearance in DialogSnapshot.appearances {
-            let content = ProviderModelsSheet(models: models, recentModelIDs: ["connection:\(id.uuidString):sample-recent"],
-                                              connectionID: id)
+            let content = ProviderModelsSheet(
+                models: models, recentModelIDs: ["connection:\(id.uuidString):sample-recent"],
+                connectionID: id, title: "Sample Provider",
+                releaseDate: { $0 == "sample-recent" ? "2026-09-15" : nil },
+                capabilities: { $0 == "sample-recent" ? ["Reasoning", "Vision"] : [] }
+            )
             try await DialogSnapshot.withSheet(content, appearance: appearance) { sheet in
                 try await DialogSnapshot.check(sheet, name: "provider-models-recent", appearance: appearance)
             }

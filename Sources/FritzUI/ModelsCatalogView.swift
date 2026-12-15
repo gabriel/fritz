@@ -27,7 +27,6 @@ public struct ModelsCatalogView: View {
     @State private var category: AIModelCategory?
     @AppStorage("localModels.kind") private var localKind: OllamaModelListing.Kind?
     @AppStorage("localModels.source") private var localSource: LocalSource = .fritz
-    @State private var showsOllamaProvider = true
     @AppStorage("localModels.downloadFilter") private var downloadFilter: DownloadFilter = .all
     @AppStorage("localModels.runnableOnly") private var runnableOnly = false
     @AppStorage("localModels.abliteratedOnly") private var abliteratedOnly = false
@@ -264,11 +263,9 @@ public struct ModelsCatalogView: View {
         return tags
     }
 
-    private var capabilityOptions: some View {
-        let options = location == .local
-            ? Set(store.nativeModelCatalog.flatMap(\.catalogCapabilities)
-                  + NativeModelDescriptor.standaloneOllamaListings.flatMap(\.catalogCapabilities))
-            : Set(store.availableModels.filter { ModelsLocation.remote.contains($0) }.flatMap { remoteTags($0) })
+    private var localCapabilityOptions: some View {
+        let options = Set(store.nativeModelCatalog.flatMap(\.catalogCapabilities)
+                          + NativeModelDescriptor.standaloneOllamaListings.flatMap(\.catalogCapabilities))
         return Group {
             if !requiredCapabilities.isEmpty {
                 Button("Clear Capabilities") { requiredCapabilities.removeAll() }
@@ -340,12 +337,20 @@ public struct ModelsCatalogView: View {
         }
     }
 
-    private var remoteProviders: [RemoteProviderRow] {
-        let available = store.availableModels.filter { ModelsLocation.remote.contains($0) }
+    private var remoteCatalog: (providers: [RemoteProviderRow], capabilities: [String]) {
+        guard location == .remote else { return ([], []) }
+        // Collect the full set before filtering so every selection stays reversible.
+        var capabilities = requiredCapabilities
+        let available = store.availableModels.filter { model in
+            guard ModelsLocation.remote.contains(model) else { return false }
+            let tags = remoteTags(model)
+            capabilities.formUnion(tags)
+            return requiredCapabilities.isSubset(of: tags)
+        }
         let recents = store.recentIDs
         func row(_ preset: AIProviderPreset, connection: ProviderConnection?) -> RemoteProviderRow {
             let candidates = available.filter {
-                $0.displayProvider == preset && (requiredCapabilities.isEmpty || requiredCapabilities.isSubset(of: remoteTags($0))) && ($0.connectionID == nil || $0.connectionID == connection?.id)
+                $0.displayProvider == preset && ($0.connectionID == nil || $0.connectionID == connection?.id)
             }
             let ordered = candidates.enumerated().sorted { lhs, rhs in
                 let left = recents.firstIndex(of: lhs.element.id) ?? Int.max
@@ -364,13 +369,13 @@ public struct ModelsCatalogView: View {
             if !rows.contains(where: { $0.preset == preset }) { rows.append(row(preset, connection: nil)) }
         }
         let matching = rows.filter { row in
-            (requiredCapabilities.isEmpty || !row.models.isEmpty) && (showsOllamaProvider || row.preset.provider != .ollama)
+            (requiredCapabilities.isEmpty || !row.models.isEmpty)
                 && (category == nil || row.preset.category == category) && (query.isEmpty
                 || row.name.localizedStandardContains(query)
                 || row.preset.displayName.localizedStandardContains(query)
                 || row.models.contains { $0.displayName.localizedStandardContains(query) || $0.modelID.localizedStandardContains(query) })
         }
-        return remoteSortOrder.isEmpty ? matching : matching.sorted(using: remoteSortOrder)
+        return (remoteSortOrder.isEmpty ? matching : matching.sorted(using: remoteSortOrder), capabilities.sorted())
     }
 
     private func remoteProviderTable(_ rows: [RemoteProviderRow]) -> some View {
@@ -640,8 +645,8 @@ public struct ModelsCatalogView: View {
         }
     }
 
-    private var modelFilters: some View {
-        HStack(spacing: 0) {
+    private func modelFilters(capabilities: [String]) -> some View {
+        HStack(alignment: location == .local ? .center : .top, spacing: 0) {
             if location == .local {
                 HStack(spacing: 6) {
                     ModelPickerFilterButton(title: "Local", isSelected: localSource == .fritz) {
@@ -662,32 +667,34 @@ public struct ModelsCatalogView: View {
                 .disabled(localSource == .ollama)
                 .help("Runnable on this Mac")
                 .padding(.leading, 12)
-            } else {
-                ModelPickerFilterButton(title: "Show Ollama", isSelected: showsOllamaProvider) {
-                    showsOllamaProvider.toggle()
-                }
-            }
 
-            Menu(requiredCapabilities.isEmpty ? "Capabilities" : "Capabilities (\(requiredCapabilities.count))") {
-                capabilityOptions
-            }
-            .fixedSize()
-            .padding(.leading, 8)
-            .help(location == .local
-                  ? "Filter by all selected capabilities. Local GGUFs use text only. Verified tools passed a call and result check."
-                  : "Filter by all selected capabilities.")
-
-            if location == .remote && (category != nil || !showsOllamaProvider || !requiredCapabilities.isEmpty) {
-                Button("Clear") {
-                    category = nil
-                    showsOllamaProvider = true
-                    requiredCapabilities.removeAll()
+                Menu(requiredCapabilities.isEmpty ? "Capabilities" : "Capabilities (\(requiredCapabilities.count))") {
+                    localCapabilityOptions
                 }
-                .buttonStyle(.borderless)
+                .fixedSize()
                 .padding(.leading, 8)
+                .help("Filter by all selected capabilities. Local GGUFs use text only. Verified tools passed a call and result check.")
+                Spacer(minLength: 8)
+            } else {
+                WrappingHStackLayout(spacing: 6) {
+                    ForEach(capabilities, id: \.self) { tag in
+                        ModelPickerFilterButton(title: tag, isSelected: requiredCapabilities.contains(tag)) {
+                            requiredCapabilities.formSymmetricDifference([tag])
+                        }
+                        .help("Filter by all selected capabilities.")
+                    }
+                    if category != nil || !requiredCapabilities.isEmpty {
+                        Button("Clear") {
+                            category = nil
+                            requiredCapabilities.removeAll()
+                        }
+                        .buttonStyle(.borderless)
+                        .frame(height: 26)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.trailing, 8)
             }
-
-            Spacer(minLength: 8)
 
             HStack(spacing: 6) {
                 if location == .local {
@@ -704,6 +711,7 @@ public struct ModelsCatalogView: View {
                     }
                 }
             }
+            .fixedSize()
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Model Type")
         }
@@ -713,10 +721,10 @@ public struct ModelsCatalogView: View {
     }
 
     public var body: some View {
-        let providers = location == .remote ? remoteProviders : []
+        let (providers, capabilities) = remoteCatalog
         let selectedProvider = providers.first { $0.id == selection }
         VStack(spacing: 0) {
-            modelFilters
+            modelFilters(capabilities: capabilities)
             if location == .local {
                 localModelTable.task(id: inventoryRevision) { await refreshInventory() }
             } else {
@@ -747,9 +755,6 @@ public struct ModelsCatalogView: View {
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 if location == .remote {
-                    Button("Show Models…", systemImage: "list.bullet") { providerModels = selectedProvider }
-                        .disabled(selectedProvider?.models.isEmpty != false)
-                        .help("Show Models for the Selected Provider")
                     Button("New Remote Model…", systemImage: "plus") { showsCustomSetup = true }
                         .help("New Remote Model…")
                 } else {
@@ -809,7 +814,7 @@ public struct ModelsCatalogView: View {
             ProviderModelsSheet(
                 models: row.models.map { DiscoveredAIModel(id: $0.modelID, displayName: $0.displayName, context: $0.context) },
                 recentModelIDs: store.recentIDs, connectionID: row.connection?.id, title: row.name,
-                releaseDate: { store.modelCatalog.releaseDate(provider: row.preset, modelID: $0) },
+                releaseDate: row.latestRelease == nil ? nil : { store.modelCatalog.releaseDate(provider: row.preset, modelID: $0) },
                 capabilities: { id in row.models.first { $0.modelID == id }.map { remoteTags($0).filter { $0 != "Tools" } } ?? [] }
             )
         }
@@ -872,7 +877,7 @@ public struct ModelsCatalogView: View {
             }
             Divider()
         }
-        Menu("Capabilities") { capabilityOptions }
+        Menu("Capabilities") { localCapabilityOptions }
         Picker("Download Status", selection: $downloadFilter) {
             ForEach(DownloadFilter.allCases, id: \.self) { filter in
                 Text(filter.rawValue).tag(filter)
