@@ -501,6 +501,53 @@ mod tests {
         );
     }
     #[tokio::test]
+    async fn selected_lines_round_trip_through_an_exact_edit() {
+        let root = tempfile::tempdir().unwrap();
+        let file = root.path().join("orders.txt");
+        fs::write(&file, "aaa\r\n2: Zoë pending\r\nB pending\r\nC packed").unwrap();
+        let workspace = Workspace::new(root.path().to_str().unwrap()).unwrap();
+        let page = workspace
+            .execute(
+                "read_file",
+                json!({"path":"orders.txt","start_line":2,"max_lines":2}),
+            )
+            .await
+            .unwrap();
+        assert_eq!(page["text"], "2: Zoë pending\r\nB pending\r\n");
+        assert_eq!(page["start_line"], 2);
+        assert_eq!(page["total_lines"], 4);
+        workspace
+            .execute(
+                "edit_file",
+                json!({"path":"orders.txt","old_text":page["text"],"new_text":"B packed\r\n"}),
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            fs::read_to_string(file).unwrap(),
+            "aaa\r\nB packed\r\nC packed"
+        );
+    }
+
+    #[tokio::test]
+    async fn overlapping_edit_matches_are_ambiguous() {
+        let root = tempfile::tempdir().unwrap();
+        let file = root.path().join("note.txt");
+        fs::write(&file, "aaa").unwrap();
+        let workspace = Workspace::new(root.path().to_str().unwrap()).unwrap();
+        assert!(
+            workspace
+                .execute(
+                    "edit_file",
+                    json!({"path":"note.txt","old_text":"aa","new_text":"b"})
+                )
+                .await
+                .is_err()
+        );
+        assert_eq!(fs::read_to_string(file).unwrap(), "aaa");
+    }
+
+    #[tokio::test]
     async fn command_status_output_and_timeout() {
         let root = tempfile::tempdir().unwrap();
         let value = run_command(root.path(), "printf hello; printf problem >&2; exit 7", 5)
