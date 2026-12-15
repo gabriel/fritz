@@ -55,7 +55,7 @@ class ToolEvalTests(unittest.TestCase):
                     {"name": "run_command", "result_contains": "74"}]}
         failed = tool_events("run_command", {"command": "false"}, {"exit_code": 1}, False, "a")
         success = tool_events("run_command", {"command": "printf 74"}, {"exit_code": 0, "stdout": "74"}, True, "b")
-        final = [{"type": "activity", "message": "Thinking · step 3"}, {"type": "delta", "text": '{"result":74}'}]
+        final = [{"type": "model_wait"}, {"type": "delta", "text": '{"result":74}'}]
         with tempfile.TemporaryDirectory() as directory:
             project = Path(directory)
             for status, middle, passes in [("result", failed + success, True),
@@ -65,7 +65,8 @@ class ToolEvalTests(unittest.TestCase):
                                             ("result", failed + success[1:], False)]:
                 with self.subTest(status=status, middle=middle):
                     verdict = evals.grade(case, project, {"status": status, "events": [
-                        {"type": "delta", "text": "I will check."}, *middle, *final]})
+                        {"type": "model_wait"}, {"type": "delta", "text": "I will check."}, *middle, *final]})
+                    self.assertEqual(verdict["model_calls"], 2)
                     self.assertEqual(verdict["passed"], passes)
                     self.assertIsNone(verdict["reported_tokens"]["input_tokens"])
                     self.assertFalse(verdict["usage_complete"])

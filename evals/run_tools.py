@@ -157,7 +157,7 @@ def calls_and_answer(events):
     protocol_errors = []
     for event in events:
         kind = event.get("type")
-        if kind == "activity" and event.get("message", "").startswith("Thinking · step "):
+        if kind == "model_wait":
             answer = ""
         elif kind == "delta":
             answer += event.get("text", "")
@@ -243,7 +243,7 @@ def grade(case, project, run):
         check(f"trace:{index + 1}", found is not None, f"Required ordered tool evidence: {expected}")
         cursor = len(calls) if found is None else found + 1
     usages = [e["usage"] for e in run["events"] if e.get("type") == "usage"]
-    model_calls = sum(e.get("type") == "activity" and e.get("message", "").startswith("Thinking · step ") for e in run["events"])
+    model_calls = sum(e.get("type") == "model_wait" for e in run["events"])
     # Missing usage stays unknown, including on partial provider failures.
     tokens = {k: sum(u[k] for u in usages if isinstance(u.get(k), int))
               if usages and all(isinstance(u.get(k), int) for u in usages) else None
