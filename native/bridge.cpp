@@ -4,6 +4,7 @@
 #include "chat.h"
 #include "fit.h"
 #include "sampling.h"
+#include "json-schema-to-grammar.h"
 #include "src/llama-arch.h"
 #include "unicode.h"
 #include <algorithm>
@@ -476,7 +477,7 @@ extern "C" char * fl_chat(Model * model, const char * input, Cancel cancel, void
         if (request.value("json_format",false)) inputs.json_schema = "{}";
         if (request.contains("response_schema")) {
             require(inputs.tools.empty(), "Cannot mix native tools with a structured reply");
-            inputs.json_schema = request.at("response_schema").dump();
+            require(!inputs.enable_thinking, "Structured replies require thinking off");
         }
         const auto * vocab = llama_model_get_vocab(model->weights.get());
         common_chat_session session(model->templates.get(),vocab,inputs);
@@ -499,6 +500,12 @@ extern "C" char * fl_chat(Model * model, const char * input, Cancel cancel, void
             sampling.penalty_present = inputs.enable_thinking ? 0.0f : 1.5f;
         }
         session.apply_sampling(sampling);
+        if (request.contains("response_schema")) {
+            // Emulation constrains just the generated JSON. Feeding the template's
+            // assistant cue into that grammar can fail before the first token.
+            sampling.grammar = {COMMON_GRAMMAR_TYPE_USER, json_schema_to_grammar(request.at("response_schema"))};
+            sampling.grammar_lazy = false;
+        }
         auto sampler = std::unique_ptr<common_sampler,decltype(&common_sampler_free)>(
             common_sampler_init(model->weights.get(),sampling), common_sampler_free);
         require(bool(sampler), "Could not initialize local sampling");
