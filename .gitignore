@@ -11,3 +11,5 @@ __pycache__/
 /.swiftpm/
 # Leftover checkout from before mise managed the llama.cpp sources.
 /vendor/llama.cpp/
+/website/public/local-model-results/index.html
+/website/public/local-model-results/*.csv

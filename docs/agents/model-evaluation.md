@@ -242,3 +242,13 @@ the selected label in the model's answer. Each case uses isolated temporary
 agent data and a keyless local model connection. Live rankings, publisher
 content, model behavior, and site access can change. A failed assertion or
 unavailable prerequisite makes an explicit run fail.
+
+## Publishing the local report
+
+Wrangler runs `website/build-report.mjs` before deployment. The script renders
+the reviewed Markdown and copies the two public CSVs into the website’s
+`/local-model-results/` directory. Edit the report in `evals/results/`.
+Generated HTML and CSV copies stay out of Git. To preview the build output,
+run `mise exec -- npm --prefix website ci` and then
+`mise exec -- node website/build-report.mjs`. See the
+[website deployment procedure](releases.md#home-page) for publication.

@@ -71,7 +71,7 @@ function localEvaluation(model) {
   const result = model.local_evaluation;
   if (result?.suite !== '2026-12-14') return '';
   const label = model.category === 'decision' ? 'Reminder intent' : 'Chat and file actions';
-  const report = 'https://github.com/gabriel/fritz/blob/main/evals/results/2026-12-14-local-models.md';
+  const report = '/local-model-results/#model-' + encodeURIComponent(model.id);
   return `<p><a href="${report}">${label} · ${result.passed.length} of 5 passed</a> in one local run</p>`;
 }
 
@@ -338,6 +338,7 @@ function renderPage() {
   <section id="local" data-catalog-location>
     <h2>Local models</h2>
     ${filters({ local: true, models: local })}
+    <p class="catalog-note"><a href="/local-model-results/">Compare local model test results</a> across five everyday tasks.</p>
     <details class="capability-key"><summary>About capabilities</summary>
     <p>Native and emulated tools describe how Fritz requests actions. Verified tools passed a call, argument and result check. Reasoning and vision can reflect the publisher’s model. Fritz runs local GGUFs in text mode. Chat verification is separate.</p></details>
     ${table('Local models', localColumns, local)}

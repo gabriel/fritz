@@ -31,6 +31,7 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: python3 scripts/update-model-catalog.py --check-version "$BASE"
+      - run: npm --prefix website ci --ignore-scripts
       - run: npm --prefix website test
 
   macos:

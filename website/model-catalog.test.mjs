@@ -160,7 +160,7 @@ test('local trials show separate chat and decision scores only for evaluated pin
       }
       const row = html.slice(start, html.indexOf('</tr>', start));
       const score = model.local_evaluation;
-      assert.equal(row.includes('/evals/results/2026-12-14-local-models.md'), !!score, model.id);
+      assert.equal(row.includes(`href="/local-model-results/#model-${model.id}"`), !!score, model.id);
       if (!score) continue;
       assert.deepEqual(score.passed, cases.filter(name => score.passed.includes(name)), model.id);
       assert.ok(row.includes(`${title} · ${score.passed.length} of 5 passed`), model.id);
