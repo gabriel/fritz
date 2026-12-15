@@ -35,9 +35,9 @@ follow-up questions, time calculations, file actions and reminder intent.
    [download a model](docs/local-models.md) without an API key, or **Remote**
    to [connect a provider](docs/providers.md) such as OpenAI, Anthropic,
    Gemini, OpenRouter or Ollama. Fritz stores keys in macOS Keychain.
-3. Ask a question. Fritz saves the reply and your next draft. Open **Chat Context**
-   beside the paperclip to preview the instructions, memories and conversation
-   history before you send your next message.
+3. Ask a question. Fritz saves the reply and your next draft. Click the info
+   button beside the paperclip to open **Chat Context** and review your draft,
+   memories, conversation history and instructions before sending.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/chat-dark.png">

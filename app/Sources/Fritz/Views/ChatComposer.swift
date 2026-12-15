@@ -108,7 +108,7 @@ struct ChatComposer: View {
             canAttach: !isResponding && !isImportingAttachments,
             leadingAccessory: AnyView(
                 Button(action: showContext) {
-                    Image(systemName: "text.document")
+                    Image(systemName: "info.circle")
                         .frame(width: 28, height: 28)
                         .contentShape(Circle())
                 }
