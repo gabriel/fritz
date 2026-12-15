@@ -272,9 +272,13 @@ mise exec -- sh -c 'python3 scripts/update-model-catalog.py --ollama-native "$FR
 The importer scans each listing's reference variant. It pins unique, causal
 single-file GGUFs with embedded chat templates, a recognized architecture and
 quantization, and no external projector or adapter. Other variants remain
-available through the Ollama service. Existing pins stay available by their
-original ID and checksum. Check the resulting diff and smoke-test representative
-downloads on the bundled runtime.
+available through the Ollama service. Fritz keeps existing IDs and checksums
+for saved connections. Mark an exact
+pin `status: "unavailable"` when the bundled runtime cannot load that artifact.
+This removes its native download and blocks inference, including imports with
+the same SHA-256. The Ollama Library entry remains separate. Check the pin
+again before restoring availability after an engine upgrade. Check the resulting diff
+and smoke-test representative downloads on the bundled runtime.
 
 To refresh missing or outdated KV cache estimates for pinned GGUFs, build the catalog estimator
 on a Metal-capable Mac and run it against the catalog:

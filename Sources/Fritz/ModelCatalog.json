@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "catalog_version": 30,
+  "catalog_version": 31,
   "generated_at": "2026-12-06T02:18:03+00:00",
   "minimum_rel_version": "0.1.11",
   "verification_contract": "A verified model completed REL's bounded text generation and synthetic tool-call round trip through the named provider adapter.",
@@ -29340,6 +29340,7 @@
       },
       {
         "id": "ollama-medgemma-latest-d1d201b9e957",
+        "status": "unavailable",
         "name": "MedGemma (Ollama)",
         "family": "Gemma",
         "category": "llm",
@@ -29366,6 +29367,7 @@
       },
       {
         "id": "ollama-rnj-1-latest-e0785291058c",
+        "status": "unavailable",
         "name": "Rnj 1 (Ollama)",
         "family": "Rnj 1",
         "category": "llm",
@@ -30339,6 +30341,7 @@
       },
       {
         "id": "ollama-qwen3-coder-next-latest-30e51a7cb1cf",
+        "status": "unavailable",
         "name": "Qwen 3 Coder Next (Ollama)",
         "family": "Qwen",
         "category": "llm",
@@ -30366,6 +30369,7 @@
       },
       {
         "id": "ollama-llama4-latest-9d507a36062c",
+        "status": "unavailable",
         "name": "Llama 4 (Ollama)",
         "family": "Llama",
         "category": "llm",
@@ -32630,6 +32634,7 @@
       },
       {
         "id": "ollama-notux-latest-ed9002d88b83",
+        "status": "unavailable",
         "name": "Notux (Ollama)",
         "family": "Notux",
         "category": "llm",
