@@ -1,9 +1,9 @@
 # Initial Ollaya / Laya evaluation
 
 Laya English is available as an **experimental, explicitly invoked** local
-backend. It has not qualified for automatic reminder routing. No decision model
-is paired with chat automatically, and this integration does not create reminders
-or perform actions from a model judgment.
+backend. It has not qualified for automatic reminder routing. This evaluation
+did not measure [automatic memories](../chat.md#automatic-memories), an opt-in
+workflow that runs separately after a successful chat.
 
 ## Revisions and method
 

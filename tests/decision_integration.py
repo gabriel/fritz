@@ -7,7 +7,7 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 import subprocess
 import tempfile
-from threading import Thread
+from threading import Event, Thread
 from uuid import uuid4
 
 from coding_integration import Process, assert_gone
@@ -20,6 +20,8 @@ BIN = Path(os.environ.get("FRITZ_TEST_BIN_DIR", "target/debug")) / "fritz-decisi
 class DecisionEndpoint(CodingProvider):
     requests = []
     decision_paths = []
+    memory_started = Event()
+    memory_continue = Event()
 
     def log_message(self, *_):
         pass
@@ -61,6 +63,34 @@ class DecisionEndpoint(CodingProvider):
         request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         type(self).requests.append(request)
         assert request["model"] == "gpt-6-luna"
+        if request["questions"][0]["name"] == "memory":
+            question, = request["questions"]
+            assert question["type"] == "choice" and self.path == "/second/decisions"
+            evidence = json.loads(request["input"])
+            candidate = evidence["candidates"]["candidate0"]
+            choice, probability = "candidate0", 0.98
+            if candidate == "I favor metric measurements.":
+                assert evidence["saved"] == ["I prefer metric units."]
+                choice = "skip"
+            elif candidate == "I might like tea.":
+                probability = 0.5
+            elif candidate == "I live in Oslo.":
+                self.memory_started.set()
+                assert self.memory_continue.wait(10)
+            else:
+                assert evidence == {"candidates": {"candidate0": "I prefer metric units."}, "saved": []}
+            assert {item["value"] for item in question["choices"]} == {"candidate0", "skip"}
+            body = json.dumps({"model": "gpt-6-luna", "answers": [
+                {"type": "choice", "name": "memory", "choice": choice, "confidence": probability,
+                 "probabilities": [{"value": key, "probability": probability if key == choice else 1 - probability}
+                                   for key in ("candidate0", "skip")]}
+            ], "usage": {"input_tokens": 24, "output_tokens": 0}}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if request["questions"][0]["name"] == "judgment":
             assert request["questions"] == [{
                 "type": "predicate", "name": "judgment",
@@ -238,6 +268,7 @@ def chat_decision_tool(url):
                 assert finished["success"] and "Probability: 0.9" in text, (finished, text)
             assert DecisionEndpoint.decision_paths[-2:] == ["/v1/decisions", "/second/decisions"]
 
+            memory_generation(agent, request, options[1]["id"])
             request("providers.remove", {"id": decision_ids.pop()})
             finished, text = chat(options[1]["id"])
             assert not finished["success"] and "Settings → Decision" in text, text
@@ -249,6 +280,36 @@ def chat_decision_tool(url):
                 request("providers.remove", {"id": connection_id})
             agent.finish()
     print("PASS: decision tool availability, automatic and explicit selection, and removal")
+
+
+def memory_generation(agent, request, model):
+    def generate(*candidates):
+        return request("memory.generate", {"decisionModel": model, "candidates": candidates})[-1]["result"]["added"]
+
+    assert generate("I prefer metric units.", "i PREFER   metric units")
+    entry, = request("memory.list")[-1]["result"]["entries"]
+    assert entry["automatic"] and entry["text"] == "I prefer metric units."
+    calls = len(DecisionEndpoint.requests)
+    assert not generate("I prefer METRIC units!")
+    assert len(DecisionEndpoint.requests) == calls
+    assert not generate("I favor metric measurements.")
+    assert not generate("I might like tea.")
+    assert request("memory.list")[-1]["result"]["entries"] == [entry]
+    edited = {"id": entry["id"], "text": "Use metric units."}
+    assert request("memory.save", edited)[-1]["result"]["entries"] == [edited]
+
+    # A slow judgment must neither block a deletion nor write against stale evidence.
+    agent.send({"id": "slow", "method": "memory.generate",
+                "params": {"decisionModel": model, "candidates": ["I live in Oslo."]}})
+    try:
+        assert DecisionEndpoint.memory_started.wait(10)
+        assert request("memory.delete", {"id": entry["id"]})[-1]["result"]["entries"] == []
+    finally:
+        DecisionEndpoint.memory_continue.set()
+    event = agent.receive()
+    assert event["id"] == "slow" and not event["result"]["added"], event
+    assert request("memory.list")[-1]["result"]["entries"] == []
+    print("PASS: automatic memory generation, deduplication, editing and deletion during inference")
 
 
 def resident_slot_lifecycle():

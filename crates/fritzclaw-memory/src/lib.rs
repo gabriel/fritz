@@ -34,26 +34,48 @@ impl PersonalMemory {
     }
 
     pub fn entries(&self) -> Result<Vec<(String, String)>> {
+        Ok(self
+            .entries_with_origin()?
+            .into_iter()
+            .map(|(key, text, _)| (key, text))
+            .collect())
+    }
+
+    pub fn entries_with_origin(&self) -> Result<Vec<(String, String, bool)>> {
         let mut stmt = self.0.prepare(
-            "SELECT key, content FROM memories
-             WHERE superseded_by IS NULL AND principal_id IS NULL AND category = 'core'
+            "SELECT key, content, category = 'fritz_auto' FROM memories
+             WHERE superseded_by IS NULL AND principal_id IS NULL AND category IN ('core', 'fritz_auto')
              ORDER BY updated_at DESC LIMIT 1000",
         )?;
-        let rows = stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        let rows = stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?;
         Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
     }
 
     pub fn save(&self, key: Uuid, content: &str) -> Result<()> {
+        self.write(key, content, "core")
+    }
+
+    pub fn add_automatic(&self, content: &str) -> Result<()> {
+        self.write(Uuid::new_v4(), content, "fritz_auto")
+    }
+
+    fn write(&self, key: Uuid, content: &str, category: &str) -> Result<()> {
         let now = Local::now().to_rfc3339();
         let changed = self.0.execute(
             "INSERT INTO memories (id, key, content, category, created_at, updated_at, agent_id)
-             VALUES (?1, ?2, ?3, 'core', ?4, ?4, (SELECT id FROM agents WHERE alias = 'default'))
+             VALUES (?1, ?2, ?3, ?5, ?4, ?4, (SELECT id FROM agents WHERE alias = 'default'))
              ON CONFLICT(agent_id, key) DO UPDATE SET
                 content = excluded.content,
                 category = excluded.category,
                 updated_at = excluded.updated_at
              WHERE memories.principal_id IS NULL",
-            params![Uuid::new_v4().to_string(), key.to_string(), content, now],
+            params![
+                Uuid::new_v4().to_string(),
+                key.to_string(),
+                content,
+                now,
+                category
+            ],
         )?;
         ensure!(changed > 0, "The memory identifier is reserved.");
         Ok(())

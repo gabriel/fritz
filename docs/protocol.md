@@ -284,15 +284,31 @@ The harness adds these component and formatting instructions to the system
 prompt. Generated programs arrive as ordinary text deltas and are stored
 as assistant text. The macOS app renders the `openui-lang` fences when OpenUI is enabled. Other chat
 clients can omit this field. The app sets
-`includePersonalMemory: true` to load the current user-edited facts and
+`includePersonalMemory: true` to load the current saved facts and
 preferences from the agent's FritzClaw-backed store. The agent passes the
 entries to the private harness over stdin. The harness includes them as
 background data with no authority over tools. The CLI and other hosts omit
 the flag. The private `memory.list`, `memory.save` (`{id,text}`), and
-`memory.delete` (`{id}`) methods return `{entries:[{id,text}]}`. The agent
+`memory.delete` (`{id}`) methods return `{entries:[{id,text,automatic?}]}`. The agent
 accepts up to 24 nonblank entries, 1,024 UTF-8 bytes per entry and 4,096
-bytes overall. It imports any entries from the previous app settings store
-on first access and removes the previous copy after a successful import.
+bytes overall. Saving a duplicate under another ID returns an error. Comparison
+ignores case, repeated whitespace and trailing periods or exclamation marks.
+Only generated entries carry `automatic: true`. Manual edits clear the flag.
+
+With automatic memories enabled, the Mac app queues `memory.generate` after
+saving a successful chat turn. It sends `{decisionModel,candidates}` with the
+workspace decision preference and up to four sentences of at most 512 UTF-8
+bytes each from the original user message. The queue holds four pending jobs.
+Disabling generation, changing the decision model, confirming deletion of a
+memory or quitting cancels queued and active work. The agent returns `{added:bool}`.
+
+The agent filters duplicates and checks storage limits before inference. It
+passes candidate text and current memory text as evidence for one typed
+`memory` choice through the configured decision harness. The model can skip
+or select one candidate. Fritz saves the original sentence only if its choice
+has a majority of the probability mass and the stored snapshot is unchanged
+when the agent reacquires the profile lock. This conservative rule has no
+per-model quality guarantee. Errors fail this separate request only.
 
 Desktop chat never supplies a directory. Standalone clients can attach a folder
 per request. The CLI resolves `--folder` to an absolute path. The optional

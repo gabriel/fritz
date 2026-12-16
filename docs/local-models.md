@@ -13,8 +13,8 @@ Ollama service, use [Remote Models](providers.md) even if it runs on this Mac.
 2. Choose **LLMs** for chat and **Runnable** to check the recommended RAM and
    Metal requirements against this Mac. Available memory and disk space can
    still affect installation and startup.
-3. Double-click a model to open **Set Up Model**. Review its download size,
-   memory recommendation and destination, then choose **Download**.
+3. Double-click a model to open **Set Up Model**. Review its download source,
+   size, memory recommendation and destination, then choose **Download**.
 4. Choose **Use Model** to select it in the composer, or find it later under
    **Installed** in the chat model picker. Send a message to load it.
 
@@ -39,7 +39,9 @@ change the order and click again to reverse it. Missing values appear last.
 Download ranges sort by their lower bound. Fritz remembers the sort order
 and source selection across launches.
 
-- **Local** shows Fritz-managed downloads, including compatible GGUFs from Ollama.
+- **Local** shows Fritz-managed downloads. Double-click a model to see its
+  **Download source** before or after installation. Fritz runs GGUFs from
+  Ollama and Hugging Face directly on your Mac.
 - **Ollama** shows Ollama-sourced builds and Library listings. A matching Fritz
   variant replaces its Library listing. Control-click it for **Ollama Details**.
   Double-click a standalone listing to see its description, source, capabilities

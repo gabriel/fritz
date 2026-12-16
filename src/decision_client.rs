@@ -196,7 +196,23 @@ pub(crate) async fn run_tool(
         !args.state.trim().is_empty(),
         "Supply evidence for the decision."
     );
+    let response = evaluate_selected(
+        sessions,
+        preference,
+        json!(args.state),
+        BTreeMap::from([("judgment".into(), question)]),
+    )
+    .await?;
+    Ok(serde_json::to_value(response)?)
+}
 
+/// Resolve the workspace preference identically for chat tools and app-owned judgments.
+pub async fn evaluate_selected(
+    sessions: &DecisionSessions,
+    preference: &str,
+    state: Value,
+    questions: BTreeMap<String, Question>,
+) -> Result<DecisionResponse> {
     let store = local::ModelStore::configured()?;
     let models = available_models(&store).await?;
     anyhow::ensure!(
@@ -211,13 +227,13 @@ pub(crate) async fn run_tool(
         models.iter().find(|model| model.id == preference)
     }.context("The selected decision model is unavailable. Choose another model or Automatic in Settings → Decision.")?;
     let request = DecisionRequest {
-        state: json!(args.state),
+        state,
         model: model.model_id.clone(),
-        questions: BTreeMap::from([("judgment".into(), question)]),
+        questions,
     };
     request.validate()?;
-    let response = if let Some(connection) = &model.connection {
-        evaluate(connection_input(connection.clone(), request)?).await?
+    if let Some(connection) = &model.connection {
+        evaluate(connection_input(connection.clone(), request)?).await
     } else {
         sessions
             .evaluate_local(
@@ -229,9 +245,8 @@ pub(crate) async fn run_tool(
                 },
                 true,
             )
-            .await?
-    };
-    Ok(serde_json::to_value(response)?)
+            .await
+    }
 }
 
 pub async fn evaluate_with_input(

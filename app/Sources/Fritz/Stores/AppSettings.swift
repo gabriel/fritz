@@ -34,7 +34,19 @@ struct HarnessSettings: Codable, Equatable, Sendable {
     var updateChannel = AppUpdateChannel.release.rawValue { didSet { save(updateChannel, key: "updateChannel") } }
     var selectedTab = FritzSettingsTab.general.rawValue { didSet { save(selectedTab, key: "settingsTab") } }
     var showsMenuBarExtra = false { didSet { save(showsMenuBarExtra, key: "showsMenuBarExtra") } }
-    var decisionModel = AppSettings.automaticDecisionModel { didSet { save(decisionModel, key: "decisionModel") } }
+    let memoryGeneration = MemoryGeneration()
+    var automaticMemories = false {
+        didSet {
+            if !automaticMemories { memoryGeneration.cancel() }
+            save(automaticMemories, key: "automaticMemories")
+        }
+    }
+    var decisionModel = AppSettings.automaticDecisionModel {
+        didSet {
+            if oldValue != decisionModel { memoryGeneration.cancel() }
+            save(decisionModel, key: "decisionModel")
+        }
+    }
     var harness = HarnessSettings() { didSet { save(harness, key: "harness") } }
     var quantizedKVCacheModelIDs: Set<String> = [] {
         didSet { save(quantizedKVCacheModelIDs, key: "quantizedKVCacheModelIDs") }
@@ -54,6 +66,7 @@ struct HarnessSettings: Codable, Equatable, Sendable {
             selectedTab = try database.setting("settingsTab") ?? FritzSettingsTab.general.rawValue
             showsMenuBarExtra = try database.setting("showsMenuBarExtra") ?? false
             decisionModel = try database.setting("decisionModel") ?? Self.automaticDecisionModel
+            automaticMemories = try database.setting("automaticMemories") ?? false
             harness = try database.setting("harness") ?? HarnessSettings()
             defaultInstructions = try database.setting("defaultInstructions") ?? Self.builtInInstructions
             openUIInstructions = try database.setting("openUIInstructions") ?? Self.builtInOpenUIInstructions

@@ -70,6 +70,92 @@ import FritzUpdates
         XCTAssertEqual(saved?.draft, "Plan a trip")
     }
 
+    func testMemoryDraftLimitsCreditTheEntryBeingEdited() {
+        typealias Entry = FritzMemorySettingsView.Entry
+        typealias MemoryList = FritzMemorySettingsView.MemoryList
+
+        let full = MemoryList(entries: (0..<24).map { Entry(text: "Fact \($0)") })
+        XCTAssertNotNil(full.warning(for: Entry(text: "One more")))
+        let replacement = Entry(id: full.entries[0].id, text: String(repeating: "é", count: 512))
+        XCTAssertNil(full.warning(for: replacement))
+        XCTAssertNotNil(full.warning(for: Entry(id: replacement.id, text: replacement.text + "x")))
+
+        let large = (0..<3).map { _ in Entry(text: String(repeating: "a", count: 1024)) }
+        let original = Entry(text: String(repeating: "b", count: 1020))
+        let almostFull = MemoryList(entries: large + [original])
+        XCTAssertNil(almostFull.warning(for: Entry(text: "  cafe\n")))
+        XCTAssertNotNil(almostFull.warning(for: Entry(text: "café")))
+        XCTAssertNil(almostFull.warning(for: Entry(id: original.id, text: replacement.text)))
+    }
+
+    func testAutomaticMemoriesUseOnlyNewUserTextAfterSuccessfulOptedInTurns() async throws {
+        let script = #"""
+        import json, sys
+        calls = []
+        for line in sys.stdin:
+            request = json.loads(line)
+            params = request["params"]
+            def emit(**event):
+                print(json.dumps(dict(event, id=request["id"])), flush=True)
+            if request["method"] == "chat":
+                emit(type="delta", text="Assistant text.")
+                if params["messages"][-1]["content"] == "This turn fails.":
+                    emit(type="error", message="Interrupted.")
+                else:
+                    emit(type="result", result={})
+            elif request["method"] == "memory.generate":
+                calls.append(params)
+                emit(type="result", result={"added":True})
+            elif request["method"] == "calls":
+                emit(type="result", result=calls)
+        """#
+        let agent = AgentClient(executableURL: URL(fileURLWithPath: "/usr/bin/python3"),
+                                arguments: ["-u", "-c", script], environment: ["PATH": "/usr/bin:/bin"])
+        agent.start()
+        defer { agent.stop() }
+        let root = try directory()
+        let workspace = WorkspaceStore(agent: agent, dataDirectory: root)
+        await workspace.restoreConversation()
+        let chat = try XCTUnwrap(workspace.selectedChat)
+        chat.select(ChatModelOption(connection: ProviderConnection(name: "Mock", provider: .openAICompatible,
+                                                                  modelID: "fixture")))
+        func send(_ message: String) async {
+            let done = expectation(description: "Chat idle")
+            chat.onIdle = { done.fulfill() }
+            chat.draft = message
+            chat.send()
+            await fulfillment(of: [done], timeout: 3)
+        }
+        await send("I prefer coffee.")
+        workspace.appSettings.automaticMemories = true
+        workspace.appSettings.decisionModel = "local:laya-en"
+        XCTAssertTrue(AppSettings(database: workspace.database).automaticMemories)
+        await send("This turn fails.")
+        await send("My password is a test value.")
+
+        let file = root.appendingPathComponent("note.txt")
+        try Data("Attachment text.".utf8).write(to: file)
+        let imported = expectation(description: "Attachment loaded")
+        chat.onIdle = { imported.fulfill() }
+        chat.addAttachments([file])
+        await fulfillment(of: [imported], timeout: 3)
+        XCTAssertEqual(chat.attachments.count, 1)
+        let refreshed = expectation(description: "Memory list refreshed")
+        withObservationTracking {
+            _ = workspace.appSettings.memoryGeneration.revision
+        } onChange: { refreshed.fulfill() }
+        await send("I prefer tea. What do you recommend?")
+        await fulfillment(of: [refreshed], timeout: 3)
+        struct Call: Decodable {
+            let decisionModel: String
+            let candidates: [String]
+        }
+        let calls: [Call] = try await agent.request("calls")
+        XCTAssertEqual(calls.map(\.decisionModel), ["local:laya-en"])
+        XCTAssertEqual(calls.map(\.candidates), [["I prefer tea."]])
+        await workspace.shutdown()
+    }
+
     func testNewChatKeepsDraftPrivateAndRecallsPreviousMessagesOnlyThroughTool() async throws {
         let script = #"""
         import json, sys

@@ -128,6 +128,7 @@ def personal_memory(send, receive, connection_id):
     assert request("memory.list")["entries"] == []
     entry = dict(id=str(uuid.uuid4()), text="I prefer morning appointments.")
     assert request("memory.save", entry)["entries"] == [entry]
+    request("memory.save", dict(id=str(uuid.uuid4()), text="I prefer   MORNING appointments"), success=False)
     chat(False, [])
     chat(True, [entry["text"]])
     updated = dict(entry, text="I prefer afternoon appointments.")
