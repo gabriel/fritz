@@ -42,7 +42,7 @@ import ToastUI
 
     var canStartChat: Bool {
         guard let selectedChat else { return false }
-        return canSwitchChat && (!selectedChat.messages.isEmpty || !selectedChat.draft.isEmpty || !selectedChat.attachments.isEmpty)
+        return canSwitchChat && (!selectedChat.messages.isEmpty || selectedChat.hasDraftText || !selectedChat.attachments.isEmpty)
     }
 
     private func loadChat(_ id: UUID) async throws -> ChatStore {

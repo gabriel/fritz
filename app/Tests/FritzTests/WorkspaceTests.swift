@@ -1,4 +1,5 @@
 import AppKit
+import Observation
 import XCTest
 import Fritz
 import FritzState
@@ -42,6 +43,31 @@ import FritzUpdates
         XCTAssertTrue(previous.isEmpty)
         try reopened.appSettings.setDefaultInstructions("Use metric units")
         XCTAssertEqual(reopened.selectedChat?.chatInstructions, "Use metric units")
+    }
+
+    func testTypingWithinAnOrdinaryDraftKeepsChatControlsStableAndSavesLatestText() async throws {
+        let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: try directory())
+        await workspace.restoreConversation()
+        let chat = try XCTUnwrap(workspace.selectedChat)
+        XCTAssertFalse(workspace.canStartChat)
+        chat.editDraft(ChatMentionDraft(text: "/memories"))
+        XCTAssertTrue(chat.canSubmitMemoryRequest)
+        chat.editDraft(ChatMentionDraft(text: "Plan"))
+        XCTAssertFalse(chat.canSubmitMemoryRequest)
+        XCTAssertTrue(workspace.canStartChat)
+
+        // Assert invalidation directly, independent of runner speed or frame timing.
+        withObservationTracking {
+            _ = workspace.canStartChat
+            _ = chat.canSend
+            _ = chat.canSubmitMemoryRequest
+        } onChange: {
+            XCTFail("Ordinary typing invalidated the New Chat or Send controls.")
+        }
+        chat.editDraft(ChatMentionDraft(text: "Plan a trip"))
+        await chat.savePreferences()
+        let saved = try await workspace.repository.preferences(for: chat.threadID)
+        XCTAssertEqual(saved?.draft, "Plan a trip")
     }
 
     func testNewChatKeepsDraftPrivateAndRecallsPreviousMessagesOnlyThroughTool() async throws {
