@@ -49,10 +49,42 @@ final class ProviderTransferTests: XCTestCase {
         }
     }
 
-    func testRejectsJSONShellExecutionFilesAndUnsupportedRequests() throws {
-        let valid = "curl https://api.openai.com/v1/models"
+    func testDetectsProviderDataAndAppliesServiceAndCredentialRules() throws {
+        let json = #"{"provider":"jev","apiKey":"YOUR_API_KEY"}"#
+        let decision = try XCTUnwrap(ProviderConfigurationTransfer.decode(" \n" + json).first)
+        XCTAssertEqual(decision.connection.provider, .jev)
+        XCTAssertNil(decision.connection.baseURL)
+        XCTAssertEqual(decision.connection.modelID, "jev-latest")
+        XCTAssertNil(decision.apiKey)
+
+        let text = "\r\n provider = openai-compatible\r\nbaseUrl=https://api.fireworks.ai/inference/v1\r\napiKey=example=="
+        let configurations = try ProviderConfigurationTransfer.decode(text)
+        let saved = ProviderConnection(name: "My Fireworks", provider: .openAICompatible,
+                                       baseURL: "https://api.fireworks.ai/inference/v1")
+        let items = try ProviderConfigurationTransfer.plan(configurations, existing: [saved], policy: .overwrite)
+        XCTAssertEqual(items.map(\.connection), [saved])
+        XCTAssertEqual(items.first?.apiKey, "example==")
+    }
+
+    func testRejectsMalformedAndUnsafeProviderData() {
         for text in [
             "{", #"{"format":"fritz.provider","version":1,"configuration":{"name":"OpenAI"}}"#,
+            #"{"provider":"openai","apiKey":123}"#, #"{"provider":"openai","id":"external"}"#,
+            #"{"provider":"jev","baseUrl":"https://example.com"}"#,
+            #"{"provider":"openai","baseUrl":"https://example.com/v1?key=secret"}"#,
+            #"{"provider":"openai","apiKey":"line\nbreak"}"#,
+            "name=Unspecified", "provider=fritz", "provider=unknown", "provider=openai-compatible",
+            "provider=openai\nname=\"unterminated", "provider=openai\nprovider=ollama",
+            "provider=openai\nname=  ", "provider=openai\nbaseUrl=http://example.com",
+            "provider=openai-decisions\nmodelId=wrong", "provider=openai\ncurl https://example.com/models",
+        ] {
+            XCTAssertThrowsError(try ProviderConfigurationTransfer.decode(text), text)
+        }
+    }
+
+    func testRejectsShellExecutionFilesAndUnsupportedRequests() throws {
+        let valid = "curl https://api.openai.com/v1/models"
+        for text in [
             String(repeating: " ", count: ProviderConfigurationTransfer.maximumBytes + 1),
             valid + "; touch /tmp/should-not-run", valid + "\nwhoami", valid + " | sh",
             valid + " -H \"Authorization: Bearer $(whoami)\"", valid + " -H `whoami`",
@@ -182,6 +214,15 @@ final class ProviderTransferTests: XCTestCase {
                 values[String(line[..<separator])] = try JSONDecoder().decode(String.self, from: Data(value.utf8))
             }
             XCTAssertEqual(values, expected)
+
+            for exported in [json, text] {
+                let imported = try XCTUnwrap(ProviderConfigurationTransfer.decode(exported).first)
+                XCTAssertEqual(imported.connection.provider, .openAI)
+                XCTAssertEqual(imported.connection.name, connection.name)
+                XCTAssertEqual(imported.connection.modelID, connection.modelID)
+                XCTAssertEqual(imported.connection.baseURL, "https://api.openai.com/v1")
+                XCTAssertEqual(imported.apiKey, key)
+            }
         }
     }
 

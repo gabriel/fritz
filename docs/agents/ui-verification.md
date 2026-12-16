@@ -209,6 +209,9 @@ the following surfaces, include these behaviors:
   and copy the preview after switching to JSON or Plain Text. Use a synthetic
   key to check opt-in, key removal and reopening. Check that missing keys show
   an error without leaving an old preview available to copy.
+  Paste each format into Import with both Command-V and the Paste button.
+  Verify the detected format changes when replacing text, malformed input can
+  be corrected, and no provider is saved until Import is confirmed.
   In New Remote Model, switch between OpenAI Decisions and Amazon Bedrock.
   Expand and collapse Advanced. Verify the form fits without scrolling, including
   the last field, and that the sheet shrinks again. Check that long errors can

@@ -8,6 +8,14 @@ enum ProviderConfigurationTransfer {
         case curl = "cURL"
         case json = "JSON"
         case text = "Plain Text"
+
+        static func detect(in text: String) -> Self? {
+            let start = text.drop(while: \.isWhitespace)
+            if start.first == "{" || start.first == "[" { return .json }
+            if start.hasPrefix("curl") || start.first == "#" { return .curl }
+            if start.prefix(while: { !$0.isNewline }).contains("=") { return .text }
+            return nil
+        }
     }
 
     struct TransferError: LocalizedError {
@@ -116,6 +124,59 @@ enum ProviderConfigurationTransfer {
     /// Parse data only. Imported shell text is never executed or expanded.
     static func decode(_ text: String) throws -> [Configuration] {
         try checkSize(text.utf8.count)
+        switch Format.detect(in: text) {
+        case .curl:
+            return try decodeCURL(text)
+        case .json:
+            guard let fields = try? JSONDecoder().decode([String: String].self, from: Data(text.utf8)) else {
+                throw TransferError(message: "Paste one JSON provider object with string values.")
+            }
+            return [try configuration(from: fields)]
+        case .text:
+            return [try configuration(from: plainTextFields(text))]
+        case nil:
+            throw TransferError(message: "Paste a cURL request, a JSON provider object, or key=value lines.")
+        }
+    }
+
+    private static func plainTextFields(_ text: String) throws -> [String: String] {
+        var fields: [String: String] = [:]
+        let decoder = JSONDecoder()
+        for line in text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n") {
+            if line.trimmingCharacters(in: .whitespaces).isEmpty { continue }
+            guard let separator = line.firstIndex(of: "=") else {
+                throw TransferError(message: "Use one key=value pair per line.")
+            }
+            let key = line[..<separator].trimmingCharacters(in: .whitespaces)
+            guard fields[key] == nil else {
+                throw TransferError(message: "Use each provider field only once.")
+            }
+            let value = line[line.index(after: separator)...].trimmingCharacters(in: .whitespaces)
+            if value.hasPrefix("\"") {
+                guard let decoded = try? decoder.decode(String.self, from: Data(value.utf8)) else {
+                    throw TransferError(message: "Use valid JSON string syntax for quoted values.")
+                }
+                fields[key] = decoded
+            } else {
+                fields[key] = value
+            }
+        }
+        return fields
+    }
+
+    private static func configuration(from fields: [String: String]) throws -> Configuration {
+        guard fields.keys.allSatisfy({ ["provider", "baseUrl", "name", "modelId", "apiKey"].contains($0) }) else {
+            throw TransferError(message: "Use only provider, baseUrl, name, modelId and apiKey fields.")
+        }
+        guard let raw = fields["provider"], let provider = AIProviderKind(rawValue: raw), !provider.isNative else {
+            throw TransferError(message: "Specify a remote provider ID in the provider field.")
+        }
+        let endpoint = try checkedURL(fields["baseUrl"] ?? provider.endpoint)
+        return try importedConfiguration(provider: provider, baseURL: endpoint.absoluteString,
+                                         name: fields["name"], modelID: fields["modelId"], key: fields["apiKey"])
+    }
+
+    private static func decodeCURL(_ text: String) throws -> [Configuration] {
         let lines = text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
         var index = 0
         var configurations: [Configuration] = []
@@ -235,7 +296,6 @@ enum ProviderConfigurationTransfer {
                 default: throw TransferError(message: "This cURL request uses an unsupported header. Import a provider check request with its API key header.")
                 }
             }
-            try checkCredential(key)
             let provider: AIProviderKind
             if let raw = metadata["provider"] {
                 guard let kind = AIProviderKind(rawValue: raw), !kind.isNative else { throw invalidCURL() }
@@ -256,21 +316,34 @@ enum ProviderConfigurationTransfer {
             } else if endpoint.path.hasSuffix("/models") || endpoint.path.hasSuffix("/health") {
                 base = endpoint.deletingLastPathComponent()
             } else { throw TransferError(message: "Use a cURL GET request to a models, api/tags, or health endpoint.") }
-            let baseURL: String?
+            let baseURL: String
             if provider == .jev {
-                guard base.appendingPathComponent("systemone").absoluteString == provider.endpoint else { throw invalidCURL() }
-                baseURL = nil
+                baseURL = base.appendingPathComponent("systemone").absoluteString
             } else {
                 baseURL = base.absoluteString.hasSuffix("/") ? String(base.absoluteString.dropLast()) : base.absoluteString
             }
-            let preset = AIProviderPreset.matching(provider: provider, baseURL: baseURL)
-            let model = metadata["model"] ?? provider.decisionModelID
-            guard provider.decisionModelID.isEmpty || model.isEmpty || model == provider.decisionModelID else { throw invalidCURL() }
-            let name = metadata["name"] ?? preset.name
-            guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw invalidCURL() }
-            return Configuration(ProviderConnection(name: name, provider: provider, baseURL: baseURL, modelID: model),
-                                 apiKey: key == "YOUR_API_KEY" || key?.isEmpty == true ? nil : key)
+            return try importedConfiguration(provider: provider, baseURL: baseURL, name: metadata["name"],
+                                             modelID: metadata["model"], key: key)
         }
+    }
+
+    private static func importedConfiguration(provider: AIProviderKind, baseURL: String, name: String?,
+                                              modelID: String?, key: String?) throws -> Configuration {
+        try checkCredential(key)
+        guard provider != .jev || baseURL == provider.endpoint else {
+            throw TransferError(message: "Jev requires the fixed TypeSafe endpoint.")
+        }
+        let endpoint = provider == .jev ? nil : baseURL
+        let model = modelID ?? provider.decisionModelID
+        guard provider.decisionModelID.isEmpty || model.isEmpty || model == provider.decisionModelID else {
+            throw TransferError(message: "Use the provider’s decision model ID or omit modelId.")
+        }
+        let name = name ?? AIProviderPreset.matching(provider: provider, baseURL: endpoint).name
+        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw TransferError(message: "Enter a provider connection name.")
+        }
+        return Configuration(ProviderConnection(name: name, provider: provider, baseURL: endpoint, modelID: model),
+                             apiKey: key == "YOUR_API_KEY" ? nil : key)
     }
 
     private static func checkedURL(_ text: String) throws -> URL {
@@ -348,7 +421,7 @@ enum ProviderConfigurationTransfer {
     }
 
     private static func invalidCURL() -> TransferError {
-        TransferError(message: "Paste a complete cURL provider export or a GET check request. Shell commands, file references, and JSON configurations are not supported.")
+        TransferError(message: "Paste a complete cURL provider export or a GET check request. Shell commands and file references are not supported.")
     }
 
     static func plan(_ configurations: [Configuration], existing: [ProviderConnection],
