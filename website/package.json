@@ -8,6 +8,7 @@
     "deploy": "wrangler deploy --keep-vars"
   },
   "devDependencies": {
+    "marked": "18.4.2",
     "wrangler": "4.166.0"
   }
 }

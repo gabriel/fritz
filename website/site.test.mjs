@@ -34,3 +34,25 @@ test("home page avoids inline scripts and styles blocked by its CSP", () => {
   assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)[^>]*>/);
   assert.doesNotMatch(html, /\sstyle="|<style/);
 });
+
+test("the published report includes every measured model and separates unscored entries", async () => {
+  const { renderReport } = await import("./build-report.mjs");
+  const html = renderReport();
+  const catalog = JSON.parse(read("../Sources/Fritz/ModelCatalog.json"));
+  const rows = new Map([...html.matchAll(/<tr id="model-([^"]+)">(.+?)<\/tr>/g)]
+    .map(([, id, row]) => [id, row]));
+  assert.equal(rows.size, 183);
+  assert.equal(html.match(/<progress /g).length, 5);
+  for (const group of [catalog.local_chat, catalog.local_decision]) {
+    for (const model of group.models) {
+      if (model.local_evaluation?.suite !== "2026-12-14") continue;
+      const row = rows.get(model.id);
+      assert.ok(row, model.id);
+      const cells = [...row.matchAll(/<td>([^<]*)<\/td>/g)].map(match => match[1]);
+      const score = cells.at(group === catalog.local_chat ? -3 : -4);
+      assert.equal(Number(score), model.local_evaluation.passed.length, model.id);
+    }
+  }
+  assert.match(rows.get("ollama-medgemma-latest-d1d201b9e957"), /Missing required metadata/);
+  for (const [, id] of html.matchAll(/href="#([^"]+)"/g)) assert.ok(html.includes(`id="${id}"`), id);
+});
