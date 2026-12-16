@@ -32,6 +32,12 @@ Fritz is a native macOS personal assistant. Keep the current product focused on 
 
 ## Native UI and documentation
 
+Always use Apple's native Liquid Glass design for new and updated Fritz UI.
+Use system controls and toolbars that adopt it automatically, and apply native
+glass effects or Fritz's glass button styles to custom controls. Keep text and
+list rows legible, respect Reduce Transparency, and use native materials and
+controls on systems that predate Liquid Glass.
+
 For SwiftUI/AppKit changes, read [UI verification](docs/agents/ui-verification.md).
 Trace shared components to their consumers and check affected appearance,
 loading, empty, error, and populated states. Report what was actually exercised;

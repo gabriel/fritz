@@ -82,7 +82,68 @@ import ToastUI
 
     func shutdown() async {
         canSave = false
+        appSettings.memoryGeneration.cancel()
         selectedChat?.stop()
         await selectedChat?.finish()
+    }
+}
+
+/// One queue per workspace keeps successive judgments in order without delaying chat.
+@MainActor @Observable final class MemoryGeneration {
+    private struct Result: Decodable { let added: Bool }
+
+    private(set) var revision = UUID()
+    private(set) var error: String?
+    @ObservationIgnored private(set) var session = UUID()
+    @ObservationIgnored private var pending: [[String]] = []
+    private var worker: Task<Void, Never>?
+    var isRunning: Bool { worker != nil }
+
+    func cancel() {
+        session = UUID()
+        worker?.cancel()
+        worker = nil
+        pending.removeAll()
+        error = nil
+    }
+
+    func enqueue(_ message: String, agent: AgentClient, model: String) {
+        // Avoid sending documents, code blocks and common secret-bearing messages
+        // for an independent judgment. Only complete sentences are eligible.
+        guard message.utf8.count <= 4096,
+              !["```", "password", "api key", "api_key", "secret", "token", "sk-", "private key"]
+                .contains(where: message.localizedCaseInsensitiveContains) else { return }
+        var candidates: [String] = []
+        message.enumerateSubstrings(in: message.startIndex..., options: .bySentences) { sentence, _, _, stop in
+            guard let text = sentence?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !text.isEmpty, text.utf8.count <= 512, !text.hasSuffix("?"),
+                  !text.hasPrefix(">"), !text.hasPrefix("/"), !text.contains("://") else { return }
+            candidates.append(text)
+            stop = candidates.count == 4
+        }
+        guard !candidates.isEmpty else { return }
+        guard pending.count < 4 else {
+            error = "Automatic memory is busy. This message was skipped."
+            return
+        }
+        pending.append(candidates)
+        guard worker == nil else { return }
+        worker = Task {
+            defer { if !Task.isCancelled { worker = nil } }
+            while !pending.isEmpty, !Task.isCancelled {
+                let candidates = pending.removeFirst()
+                do {
+                    let result: Result = try await agent.request("memory.generate", params: [
+                        "decisionModel": model, "candidates": candidates,
+                    ])
+                    guard !Task.isCancelled else { return }
+                    if result.added { revision = UUID() }
+                    error = nil
+                } catch {
+                    guard !Task.isCancelled else { return }
+                    self.error = "Couldn’t generate a memory. \(error.localizedDescription)"
+                }
+            }
+        }
     }
 }

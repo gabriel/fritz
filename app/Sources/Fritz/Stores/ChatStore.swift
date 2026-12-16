@@ -243,6 +243,7 @@ private struct CompactionReceipt: Decodable {
     private var storageFailure = false
     private let modelCatalog: RemoteModelCatalog
     private let appSettings: AppSettings?
+    var memoryGeneration: MemoryGeneration? { appSettings?.memoryGeneration }
     private let localChat: LocalChatRuntime
 
     init(agent: AgentClient, repository: ChatRepository, threadID: UUID,
@@ -479,6 +480,7 @@ private struct CompactionReceipt: Decodable {
         stopReason = nil
         let harness = appSettings?.harness ?? HarnessSettings()
         let decisionModel = appSettings?.decisionModel ?? AppSettings.automaticDecisionModel
+        let memorySession = appSettings?.automaticMemories == true ? memoryGeneration?.session : nil
         let openUIInstructions = self.openUIInstructions
         let instructions = chatInstructions
         let originalDraft = mentionDraft
@@ -679,6 +681,10 @@ private struct CompactionReceipt: Decodable {
                 activeMessage?.usageSummary = usage
                 activeMessage?.failureMessage = turnFailure
                 publishActive()
+                if complete, !stopRequested, let memorySession, let memoryGeneration,
+                   memoryGeneration.session == memorySession, originalDraft.references.isEmpty {
+                    memoryGeneration.enqueue(originalDraft.text, agent: agent, model: decisionModel)
+                }
             }
             activeMessage = nil
             activeTools = []

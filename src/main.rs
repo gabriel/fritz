@@ -177,6 +177,9 @@ async fn dispatch(
     if request.method.starts_with("modelStorage.") {
         return fritz::model_storage::dispatch(&request.method, params, &emit).await;
     }
+    if request.method == "memory.generate" {
+        return personal_memory::generate(&sessions.decisions, params.clone()).await;
+    }
     if matches!(
         request.method.as_str(),
         "memory.list" | "memory.save" | "memory.delete"
