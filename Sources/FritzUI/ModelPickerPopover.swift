@@ -76,17 +76,20 @@ public struct ModelPickerPopover<Value>: View {
         .disabled(searchText.isEmpty)
         .accessibilityHidden(searchText.isEmpty)
 
-        if let configureModels {
-          Group {
-            if let configureLocalModels {
-              managementMenu(configureModels: configureModels, configureLocalModels: configureLocalModels)
-            } else {
-              Button(action: configureModels) { managementButtonLabel }
-                .buttonStyle(FritzButtonStyle(.inline))
-            }
+        if let configureLocalModels {
+          Button("Local Models", systemImage: "cpu", action: configureLocalModels)
+            .modifier(FritzPanelIconControl(isEmphasized: true))
+            .help("Local Models")
+          if let configureModels {
+            Button("Remote Models", systemImage: "cloud", action: configureModels)
+              .modifier(FritzPanelIconControl(isEmphasized: true))
+              .help("Remote Models")
           }
-          .accessibilityLabel("Open Models")
-          .help("Open Models")
+        } else if let configureModels {
+          Button(action: configureModels) { managementButtonLabel }
+            .buttonStyle(FritzButtonStyle(.inline))
+            .accessibilityLabel("Open Models")
+            .help("Open Models")
         }
       }
       .padding(12)
@@ -158,29 +161,6 @@ public struct ModelPickerPopover<Value>: View {
     }
   }
 
-  @ViewBuilder
-  private func managementMenu(
-    configureModels: @escaping () -> Void, configureLocalModels: @escaping () -> Void
-  ) -> some View {
-    let menu = Menu {
-      Button("Local Models…", action: configureLocalModels)
-      Button("Remote Models…", action: configureModels)
-    } label: {
-      Label("Open Models", systemImage: "cpu")
-    }
-    .labelStyle(.iconOnly)
-    .menuIndicator(.hidden)
-
-    if #available(macOS 26.0, *) {
-      menu
-        .menuStyle(.borderlessButton)
-        .frame(width: 28, height: 28)
-        .glassEffect(.regular.interactive(), in: Circle())
-    } else {
-      menu.buttonStyle(.borderless)
-    }
-  }
-
   private var managementButtonLabel: some View {
     Image(systemName: "cpu")
       .font(.callout).foregroundStyle(.white)
@@ -208,13 +188,6 @@ public struct ModelPickerPopover<Value>: View {
     let isSelected = providers.contains { $0 == selectedProvider }
 
     return Menu {
-      if let configureLocalModels {
-        Button("Local Models", action: configureLocalModels)
-      }
-      if let configureModels {
-        Button("Remote Models", action: configureModels)
-      }
-      if configureLocalModels != nil || configureModels != nil { Divider() }
       ForEach(providers) { provider in
         Toggle(provider.displayName, isOn: Binding(
           get: { selectedProvider == provider },

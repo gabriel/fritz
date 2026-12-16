@@ -74,10 +74,11 @@ defaults per model. Deprecated models remain selectable but are omitted from
 recommendations; retired models are unavailable for chat. Unknown model IDs remain
 selectable without extra controls until their capabilities are reviewed and added.
 
-Provider filters fill at most two rows across the available width, with OpenAI,
-Anthropic, Google, Ollama, and OpenRouter first. An ellipsis opens Models for providers
-that do not fit; the Models button also opens provider management. The selected model’s
-provider appears first in the model sections; search still includes all configured
+Beside the model search field, the chip icon opens **Local Models** and the cloud
+icon opens **Remote Models**. The **Local** and **Remote** filters below narrow the list.
+Provider filters fill up to two rows, with OpenAI, Anthropic, Google, Ollama, and
+OpenRouter first. The ellipsis shows additional providers. The selected model’s
+provider appears first in the model sections. Search includes all configured
 providers. Recent stays above the provider sections and shows up to five available
 models, excluding the current selection. Completing setup for a downloaded Fritz chat
 model adds it to Recent before you send a message. Fritz remembers the last eight

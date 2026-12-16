@@ -218,10 +218,10 @@ the following surfaces, include these behaviors:
   verify that Local shows Fritz-managed models and Ollama remains a separate
   provider filter. In mixed Recent results, check that installed Fritz models
   show the drive icon alone and Ollama models show the provider name once.
-  When provider chips overflow,
-  verify the ellipsis menu opens with Local Models and Remote Models first.
-  Check that both shortcuts open their list windows and that an overflow
-  provider can be selected and cleared while the picker stays open.
+  Verify the chip and cloud buttons beside search match the window toolbar.
+  Each should dismiss the picker and open Local Models or Remote Models directly.
+  When provider chips overflow, verify the ellipsis menu only lists provider
+  filters and that selecting and clearing a filter keeps the picker open.
   Verify ready selections, remote
   credential setup, local download confirmation, cancellation/draft retention,
   native setup/edit/download/import/export titles, forms, pickers, disclosure
