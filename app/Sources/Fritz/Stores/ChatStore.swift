@@ -364,11 +364,12 @@ private struct CompactionReceipt: Decodable {
     func select(_ model: ChatModelOption, restoring: Bool = false) {
         guard model.category == .llm, !isResponding else { return }
         let initial = loadedPreferences.modelID == nil && !restoring
+        let changed = loadedPreferences.modelID != model.modelID || loadedPreferences.connectionID != model.connectionID
         if selectedModel?.id != model.id { localMemoryWarning = nil }
         selectedModel = model
         loadedPreferences.connectionID = model.connectionID
         loadedPreferences.modelID = model.modelID
-        if initial || (model.capabilities.supportsReasoningEffort && !model.capabilities.reasoningEfforts.contains(effort)) {
+        if changed || !model.capabilities.reasoningEfforts.contains(effort) {
             effort = model.defaultReasoning ?? .medium
         }
         if initial || !model.capabilities.supportedSpeeds.contains(speed) { speed = model.defaultSpeed }

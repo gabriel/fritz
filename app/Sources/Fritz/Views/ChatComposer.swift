@@ -269,13 +269,15 @@ private struct ChatModelPicker: View {
                 Divider()
 
                 HStack(spacing: 12) {
-                    if selectedModel?.capabilities.supportsReasoningEffort == true {
+                    if let selectedModel, selectedModel.capabilities.reasoningEfforts.count == 1 {
+                        Text("Thinking · \(selectedEffort.displayName) only")
+                    } else if let selectedModel, selectedModel.capabilities.supportsReasoningEffort {
                         Picker("Thinking", selection: Binding(
                             get: { selectedEffort },
                             set: { selectEffort($0) }
                         )) {
-                            ForEach(selectedModel?.capabilities.reasoningEfforts ?? []) { effort in
-                                Text(effort.displayName).tag(effort)
+                            ForEach(selectedModel.capabilities.reasoningEfforts) { effort in
+                                Text(effort.displayName + (effort == selectedModel.defaultReasoning ? " (default)" : "")).tag(effort)
                             }
                         }
                         .fixedSize()
@@ -367,6 +369,6 @@ struct ChatModelPickerPopover: View {
               provider: .init(id: model.displayProvider.id, displayName: model.displayProvider.displayName,
                               groupID: model.provider.rawValue),
               sourceName: model.connectionName, isRecommended: model.capabilities.isRecommendedInChatPicker,
-              badge: badge, isInstalled: isInstalled)
+              badge: badge, isInstalled: isInstalled, details: model.guidance.details)
     }
 }

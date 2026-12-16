@@ -26,7 +26,8 @@ public struct ChatModelOption: Codable, Equatable, Identifiable, Sendable {
         }
 
         public static func inferred(provider: AIProviderKind, modelID: String) -> Self {
-            let modelID = modelID.lowercased()
+            let apiID = modelID
+            let modelID = apiID.lowercased()
             if provider == .openAI, let entry = OpenAIModelCatalog.entry(for: modelID) {
                 return Self(supportsReasoningEffort: !entry.reasoningEfforts.isEmpty,
                             supportedSpeeds: entry.speeds, isRecommendedInChatPicker: entry.status == .active,
@@ -41,10 +42,9 @@ public struct ChatModelOption: Codable, Equatable, Identifiable, Sendable {
                 "live", "moderation", "realtime", "rerank", "search-preview", "sora",
                 "speech", "transcribe", "tts", "video", "whisper", "deep-research",
             ].contains { modelID.contains($0) }
-            // Discovery does not describe capabilities. Unknown IDs remain selectable
-            // without speculating about their reasoning or service-tier support.
-            return Self(supportsReasoningEffort: false, supportedSpeeds: [.standard],
-                        isRecommendedInChatPicker: !isSpecializedModel)
+            let efforts = ModelGuidance.lookup(.adapter(provider), modelID: apiID).efforts
+            return Self(supportsReasoningEffort: !efforts.isEmpty, supportedSpeeds: [.standard],
+                        isRecommendedInChatPicker: !isSpecializedModel, reasoningEfforts: efforts.isEmpty ? nil : efforts)
         }
 
         public var reasoningEfforts: [ChatReasoningEffort] {
@@ -56,9 +56,8 @@ public struct ChatModelOption: Codable, Equatable, Identifiable, Sendable {
     public var status: OpenAIModelCatalog.Status? {
         provider == .openAI ? OpenAIModelCatalog.entry(for: modelID)?.status : nil
     }
-    public var defaultReasoning: ChatReasoningEffort? {
-        provider == .openAI ? OpenAIModelCatalog.entry(for: modelID)?.defaultReasoning : nil
-    }
+    public var guidance: ModelGuidance { .lookup(displayProvider, modelID: modelID) }
+    public var defaultReasoning: ChatReasoningEffort? { guidance.defaultEffort }
     public var defaultSpeed: ChatSpeed {
         (provider == .openAI ? OpenAIModelCatalog.entry(for: modelID)?.defaultSpeed : nil) ?? .standard
     }

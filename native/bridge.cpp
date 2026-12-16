@@ -479,6 +479,9 @@ extern "C" char * fl_chat(Model * model, const char * input, Cancel cancel, void
         common_chat_templates_inputs inputs;
         inputs.messages = common_chat_msgs_parse_oaicompat(request.at("messages"));
         inputs.enable_thinking = !request.value("disable_thinking",false);
+        for (const auto * key : {"reasoning_effort", "reasoning_strength"}) {
+            if (request.contains(key)) inputs.chat_template_kwargs[key] = request.at(key).dump();
+        }
         inputs.reasoning_format = COMMON_REASONING_FORMAT_DEEPSEEK;
         inputs.parallel_tool_calls = true;
         if (request.contains("tools")) inputs.tools = common_chat_tools_parse_oaicompat(request["tools"]);

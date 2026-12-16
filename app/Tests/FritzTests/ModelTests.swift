@@ -150,6 +150,20 @@ final class ModelTests: XCTestCase {
         store.effort = .max
         store.select(ChatModelOption(connection: ProviderConnection(name: "OpenAI", provider: .openAI, modelID: "gpt-5")))
         XCTAssertEqual(store.effort, .medium)
+        let base = ChatModelOption(connection: ProviderConnection(name: "Qwen", provider: .fritz, modelID: "qwen4-35b-a3b-iq3_xxs"))
+        store.select(base)
+        XCTAssertEqual(base.capabilities.reasoningEfforts, [.none, .low, .high, .xhigh])
+        XCTAssertEqual(store.effort, .high)
+        store.effort = .low
+        store.synchronizeModel(models: [base])
+        XCTAssertEqual(store.effort, .low)
+        let swift = ChatModelOption(connection: ProviderConnection(name: "Swift", provider: .fritz, modelID: "gguf-19692bebd415ee84"))
+        store.select(swift)
+        XCTAssertEqual(swift.capabilities.reasoningEfforts, [.xhigh])
+        XCTAssertEqual(store.effort, .xhigh)
+        // Extra High is legal on both, but is not the base model's default.
+        store.select(base)
+        XCTAssertEqual(store.effort, .high)
         store.select(ChatModelOption(connection: ProviderConnection(name: "Gateway", provider: .openAICompatible, modelID: "gpt-6.1-sol")))
         XCTAssertEqual(store.speed, .standard)
     }

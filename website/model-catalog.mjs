@@ -75,7 +75,25 @@ function localEvaluation(model) {
   return `<p><a href="${report}">${label} · ${result.passed.length} of 5 passed</a> in one local run</p>`;
 }
 
+function reasoningSummary(model) {
+  const reviewed = model.reviewed_request_capabilities;
+  const option = model.reasoning_options?.find(item => item.default);
+  const selected = reviewed?.defaultReasoning ?? option?.default;
+  if (!selected) {
+    return model.reasoning || model.capabilities?.some(tag => tag === 'Reasoning' || tag === 'thinking')
+      ? 'Reasoning managed by the model' : '';
+  }
+  const values = reviewed?.reasoningEfforts ?? (option.type === 'toggle' ? ['none', 'on'] : option.values);
+  const names = { none: 'Off', xhigh: 'Extra High' };
+  const label = value => names[value] ?? value[0].toUpperCase() + value.slice(1);
+  const levels = values.length === 1 ? `${label(selected)} only`
+    : values.map(value => label(value) + (value === selected ? ' (default)' : '')).join(', ');
+  return `Reasoning effort · ${levels}`;
+}
+
 function modelDetails(id, name, creator, type, metadata, listing = metadata) {
+  const guidance = [metadata.description ?? listing.description, reasoningSummary(metadata)]
+    .filter(Boolean).map(text => `<p class="guidance">${escape(text)}</p>`).join('');
   const verification = metadata.runtime_verified === false
     ? '<span class="model-type verification" title="Fritz has no recorded pass for the separate streaming, cancellation and shutdown check">Unverified</span>' : '';
   const sources = metadata.weight_variants ?? listing.weight_variants ?? [{ url: metadata.weights_url ?? listing.weights_url }];
@@ -86,7 +104,7 @@ function modelDetails(id, name, creator, type, metadata, listing = metadata) {
   const tags = variants ? `<ul aria-label="Ollama tags">${variants}</ul>` : '';
   return `<details><summary>
     <span class="identity">${escape(name || id)} <span class="model-type">${escape(type)}</span></span>${verification}
-    </summary><div class="metadata"><small>${escape(creator)} · ${escape(id)}</small>${localEvaluation(metadata)}${weights}${tags}<pre>${escape(JSON.stringify(metadata, null, 2))}</pre></div></details>`;
+    </summary><div class="metadata"><small>${escape(creator)} · ${escape(id)}</small>${guidance}${localEvaluation(metadata)}${weights}${tags}<details><summary>Technical details</summary><pre>${escape(JSON.stringify(metadata, null, 2))}</pre></details></div></details>`;
 }
 
 function cell(value, format = escape, className = '') {

@@ -10,6 +10,38 @@ Increase the top-level integer `catalog_version` on every content change.
 CI compares catalog content and version with the PR base. The import script
 bumps the version when it changes provider metadata.
 
+## Descriptions and reasoning
+
+Each model needs a short description covering what distinguishes it. Local
+Ollama pins inherit the library description unless the pin overrides it.
+On remote models, set `description_source_url` to keep a curated description
+through imports. Review the model card and exact template or adapter before
+enabling a control. A reasoning tag, numeric token budget or generic support
+for a field does not establish a set of usable effort levels.
+
+For providers other than OpenAI and for local pins, mark one entry in
+`reasoning_options` with a reviewed `default`. Use `type: effort` with ordered
+`values` containing that default, or `type: toggle` with `none` or `on`.
+A single level is fixed. Without a reviewed default Fritz sends no override.
+The importer preserves reviewed options and strips unreviewed defaults.
+Compare the preserved choices with provider changes at each refresh.
+For Ollama, `effort_tags` lists reviewed tags, including `latest` for bare IDs.
+
+* Check [Claude effort](https://platform.claude.com/docs/en/build-with-claude/effort),
+  [Gemini thinking](https://ai.google.dev/gemini-api/docs/thinking) and
+  [Ollama thinking](https://docs.ollama.com/capabilities/thinking).
+* For [OpenRouter](https://openrouter.ai/api/v1/models), use the route’s
+  `supported_efforts` and `default_effort`. For optional switches, follow
+  `default_enabled` when published and otherwise start off. [Amazon Ergo](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-ergo-1-0-coding-tools.html)
+  always reasons at fixed effort.
+* Inspect the pinned GGUF’s Jinja template. Named levels use
+  `reasoning_effort` unless `parameter` names a different template argument.
+  Off disables thinking and supplies an explicit value only when the
+  template requires `off_value`. Check the publisher for narrower guidance,
+  such as [Swift Qwen4](https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B#efficiency-across-reasoning-efforts).
+  Preserve prior evaluation records as historical runs with their original
+  settings. New downloads stay unverified until exercised.
+
 ## OpenAI capabilities
 
 The `reviewed_openai` section defines OpenAI chat model names, reasoning
@@ -24,9 +56,10 @@ change `schemaVersion` for incompatible format changes. Each entry has
 (`standard`, `priority`, `flex`), `defaultReasoning`, and `defaultSpeed`.
 `priority` is labeled Fast in the app. Defaults must belong to their capability
 lists. `defaultReasoning` is required and null only when `reasoningEfforts` is
-empty; otherwise the current default is `medium`. The current default speed is
-`standard`. New selections use these defaults; supported saved choices survive
-catalog refreshes and model changes.
+empty. Follow [OpenAI’s model documentation](https://developers.openai.com/api/docs/guides/reasoning)
+for per-model defaults. The default speed is `standard`. Switching models resets
+effort to the new default. Supported saved choices survive restoration and
+refresh of the same selection.
 
 Status is one of `active`, `deprecated`, or `retired`. Active entries are
 recommended normally. Deprecated entries remain selectable and usable but are

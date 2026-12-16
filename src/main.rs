@@ -85,7 +85,7 @@ enum Command {
         connection: Option<String>,
         #[arg(long)]
         model: Option<String>,
-        #[arg(long, value_parser = ["low", "medium", "high"])]
+        #[arg(long, value_parser = ["none", "on", "minimal", "low", "medium", "high", "xhigh", "max"])]
         effort: Option<String>,
         #[arg(long, value_parser = ["standard", "priority", "flex"])]
         speed: Option<String>,

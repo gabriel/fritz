@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "catalog_version": 34,
-  "generated_at": "2026-12-06T02:18:03+00:00",
+  "catalog_version": 35,
+  "generated_at": "2026-12-16T20:48:00+00:00",
   "minimum_rel_version": "0.1.11",
   "verification_contract": "A verified model completed REL's bounded text generation and synthetic tool-call round trip through the named provider adapter.",
   "providers": [
@@ -167,7 +167,7 @@
   ],
   "model_info": {
     "source": "https://models.dev/api.json",
-    "imported_at": "2026-12-14T07:58:30+00:00",
+    "imported_at": "2026-12-16T20:40:06+00:00",
     "currency": "USD",
     "unit": "per_million_tokens",
     "providers": {
@@ -177,7 +177,7 @@
           "global.amazon.ergo-1.0": {
             "id": "global.amazon.ergo-1.0",
             "name": "Amazon Ergo 1.0 (Global)",
-            "description": "Open-weight reasoning model for software engineering and multi-step workflows",
+            "description": "Amazon’s coding and tool-use model always reasons at a fixed effort. This profile can route across commercial AWS regions.",
             "creator": "Amazon",
             "reasoning": true,
             "tool_call": true,
@@ -207,7 +207,7 @@
           "us.amazon.ergo-1.0": {
             "id": "us.amazon.ergo-1.0",
             "name": "Amazon Ergo 1.0 (US)",
-            "description": "Open-weight reasoning model for software engineering and multi-step workflows",
+            "description": "Amazon’s coding and tool-use model always reasons at a fixed effort. This profile routes within the US.",
             "creator": "Amazon",
             "reasoning": true,
             "tool_call": true,
@@ -4046,7 +4046,8 @@
               ]
             },
             "source_url": "https://developers.openai.com/api/docs/models/gpt-5-chat-latest",
-            "unlisted": true
+            "unlisted": true,
+            "description": "Retired GPT-5 chat alias retained for older conversations."
           },
           "o1-mini": {
             "id": "o1-mini",
@@ -4071,7 +4072,8 @@
               ]
             },
             "source_url": "https://developers.openai.com/api/docs/models/o1-mini",
-            "unlisted": true
+            "unlisted": true,
+            "description": "Retired compact reasoning model for coding and math."
           },
           "gpt-6.3-astra": {
             "id": "gpt-6.3-astra",
@@ -4481,7 +4483,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "high"
               },
               {
                 "type": "budget_tokens",
@@ -4577,7 +4580,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -4642,7 +4646,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -4691,7 +4696,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "high"
               },
               {
                 "type": "budget_tokens",
@@ -4746,7 +4752,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -4814,7 +4821,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -4864,7 +4872,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -4956,7 +4965,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -5005,7 +5015,8 @@
                   "medium",
                   "high",
                   "max"
-                ]
+                ],
+                "default": "high"
               },
               {
                 "type": "budget_tokens",
@@ -5103,7 +5114,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -5165,7 +5177,8 @@
                   "medium",
                   "high",
                   "max"
-                ]
+                ],
+                "default": "high"
               },
               {
                 "type": "budget_tokens",
@@ -5216,7 +5229,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -5267,7 +5281,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -5314,7 +5329,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -5381,7 +5397,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -5496,7 +5513,8 @@
                 "values": [
                   "minimal",
                   "high"
-                ]
+                ],
+                "default": "minimal"
               }
             ],
             "tool_call": false,
@@ -5581,6 +5599,7 @@
               "context": 131072,
               "output": 65536
             },
+            "status": "beta",
             "canonical_model_id": "google/lyria-3-pro-preview"
           },
           "gemini-3.1-flash-tts-preview": {
@@ -5667,7 +5686,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "minimal"
               }
             ],
             "tool_call": true,
@@ -5752,7 +5772,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -5904,7 +5925,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "minimal"
               }
             ],
             "tool_call": true,
@@ -5952,7 +5974,8 @@
                 "values": [
                   "minimal",
                   "high"
-                ]
+                ],
+                "default": "minimal"
               }
             ],
             "tool_call": false,
@@ -6011,6 +6034,7 @@
               "context": 131072,
               "output": 65536
             },
+            "status": "beta",
             "canonical_model_id": "google/lyria-3-clip-preview"
           },
           "gemini-3.1-pro-preview": {
@@ -6027,7 +6051,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -6053,6 +6078,7 @@
               "context": 1048576,
               "output": 65536
             },
+            "status": "beta",
             "cost": {
               "input": 2,
               "output": 12,
@@ -6138,7 +6164,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -6231,7 +6258,8 @@
                 "values": [
                   "low",
                   "high"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": false,
@@ -6355,7 +6383,8 @@
                 "values": [
                   "minimal",
                   "high"
-                ]
+                ],
+                "default": "minimal"
               }
             ],
             "tool_call": true,
@@ -6418,6 +6447,7 @@
               "context": 1048576,
               "output": 65536
             },
+            "status": "beta",
             "cost": {
               "input": 2,
               "output": 12,
@@ -6472,6 +6502,7 @@
               "context": 1048576,
               "output": 65536
             },
+            "status": "beta",
             "cost": {
               "input": 2,
               "output": 12,
@@ -6538,7 +6569,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -6616,7 +6648,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -6642,6 +6675,7 @@
               "context": 1048576,
               "output": 65536
             },
+            "status": "beta",
             "cost": {
               "input": 2,
               "output": 12,
@@ -6679,7 +6713,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -6705,6 +6740,7 @@
               "context": 1048576,
               "output": 65536
             },
+            "status": "beta",
             "cost": {
               "input": 0.5,
               "output": 3,
@@ -6726,7 +6762,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -6786,6 +6823,7 @@
               "context": 16384,
               "output": 16384
             },
+            "status": "beta",
             "cost": {
               "input": 3.5,
               "output": 21,
@@ -6888,7 +6926,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "minimal"
               }
             ],
             "tool_call": true,
@@ -6939,7 +6978,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -6965,6 +7005,7 @@
               "context": 131072,
               "output": 65536
             },
+            "status": "beta",
             "cost": {
               "input": 0.75,
               "output": 4.5,
@@ -6988,7 +7029,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "minimal"
               }
             ],
             "tool_call": true,
@@ -7036,7 +7078,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -7100,7 +7143,8 @@
                   "medium",
                   "high",
                   "xhigh"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -7148,7 +7192,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -7196,7 +7241,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -7246,7 +7292,8 @@
                   "medium",
                   "high",
                   "xhigh"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -7510,7 +7557,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -7559,7 +7607,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -7604,7 +7653,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -7764,7 +7814,8 @@
                   "low",
                   "high",
                   "max"
-                ]
+                ],
+                "default": "max"
               }
             ],
             "tool_call": true,
@@ -7954,7 +8005,8 @@
                   "none",
                   "medium",
                   "xhigh"
-                ]
+                ],
+                "default": "xhigh"
               }
             ],
             "tool_call": true,
@@ -7991,7 +8043,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -8015,6 +8068,7 @@
               "context": 200000,
               "output": 32000
             },
+            "status": "deprecated",
             "cost": {
               "input": 15,
               "output": 75,
@@ -8032,7 +8086,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -8080,7 +8135,8 @@
                   "medium",
                   "high",
                   "max"
-                ]
+                ],
+                "default": "high"
               },
               {
                 "type": "budget_tokens"
@@ -8111,25 +8167,7 @@
               "input": 5,
               "output": 25,
               "cache_read": 0.5,
-              "cache_write": 6.25,
-              "tiers": [
-                {
-                  "input": 10,
-                  "output": 37.5,
-                  "cache_read": 1,
-                  "cache_write": 12.5,
-                  "tier": {
-                    "type": "context",
-                    "size": 200000
-                  }
-                }
-              ],
-              "context_over_200k": {
-                "input": 10,
-                "output": 37.5,
-                "cache_read": 1,
-                "cache_write": 12.5
-              }
+              "cache_write": 6.25
             },
             "canonical_model_id": "anthropic/claude-opus-4-6"
           },
@@ -8150,7 +8188,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -8178,25 +8217,7 @@
               "input": 5,
               "output": 25,
               "cache_read": 0.5,
-              "cache_write": 6.25,
-              "tiers": [
-                {
-                  "input": 10,
-                  "output": 37.5,
-                  "cache_read": 1,
-                  "cache_write": 12.5,
-                  "tier": {
-                    "type": "context",
-                    "size": 200000
-                  }
-                }
-              ],
-              "context_over_200k": {
-                "input": 10,
-                "output": 37.5,
-                "cache_read": 1,
-                "cache_write": 12.5
-              }
+              "cache_write": 6.25
             },
             "canonical_model_id": "anthropic/claude-opus-4-7"
           },
@@ -8217,7 +8238,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -8278,7 +8300,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -8319,7 +8342,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -8368,7 +8392,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -8416,7 +8441,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -8464,7 +8490,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -8505,7 +8532,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -8571,7 +8599,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -8679,7 +8708,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -8727,7 +8757,8 @@
                   "medium",
                   "high",
                   "max"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -8755,25 +8786,7 @@
               "input": 3,
               "output": 15,
               "cache_read": 0.3,
-              "cache_write": 3.75,
-              "tiers": [
-                {
-                  "input": 6,
-                  "output": 22.5,
-                  "cache_read": 0.6,
-                  "cache_write": 7.5,
-                  "tier": {
-                    "type": "context",
-                    "size": 200000
-                  }
-                }
-              ],
-              "context_over_200k": {
-                "input": 6,
-                "output": 22.5,
-                "cache_read": 0.6,
-                "cache_write": 7.5
-              }
+              "cache_write": 3.75
             },
             "canonical_model_id": "anthropic/claude-sonnet-4-6"
           },
@@ -8793,7 +8806,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -8952,7 +8966,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -9123,7 +9138,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -9167,7 +9183,8 @@
                   "low",
                   "high",
                   "max"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -9211,7 +9228,8 @@
                   "low",
                   "high",
                   "max"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -9256,7 +9274,8 @@
                   "low",
                   "high",
                   "max"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -9294,7 +9313,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -9345,11 +9365,11 @@
             "open_weights": true,
             "limit": {
               "context": 163840,
-              "output": 16384
+              "output": 16000
             },
             "cost": {
-              "input": 0.32,
-              "output": 0.89
+              "input": 0.2574,
+              "output": 1.0287
             },
             "canonical_model_id": "deepseek/deepseek-chat"
           },
@@ -9368,7 +9388,8 @@
                   "low",
                   "high",
                   "max"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -9390,9 +9411,9 @@
               "output": 393216
             },
             "cost": {
-              "input": 0.55,
-              "output": 2,
-              "cache_read": 0.3
+              "input": 0.66,
+              "output": 1.98,
+              "cache_read": 0.022
             },
             "canonical_model_id": "deepseek/deepseek-v4-pro-0813"
           },
@@ -9405,7 +9426,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -9512,7 +9534,8 @@
                   "none",
                   "high",
                   "xhigh"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -9538,8 +9561,8 @@
               "output": 393216
             },
             "cost": {
-              "input": 0.888188,
-              "output": 1.5069,
+              "input": 0.78599,
+              "output": 1.5594,
               "cache_read": 0.2
             },
             "canonical_model_id": "deepseek/deepseek-v4-pro"
@@ -9586,7 +9609,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -9629,7 +9653,8 @@
                   "none",
                   "high",
                   "xhigh"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -10294,7 +10319,8 @@
                   "medium",
                   "high",
                   "xhigh"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -10343,7 +10369,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -10375,23 +10402,7 @@
               "reasoning": 20,
               "cache_read": 0.2,
               "cache_write": 0.375,
-              "input_audio": 4,
-              "tiers": [
-                {
-                  "input": 4,
-                  "output": 18,
-                  "cache_read": 0.4,
-                  "tier": {
-                    "type": "context",
-                    "size": 200000
-                  }
-                }
-              ],
-              "context_over_200k": {
-                "input": 4,
-                "output": 18,
-                "cache_read": 0.4
-              }
+              "input_audio": 4
             }
           },
           "perceptron/perceptron-mk1": {
@@ -10403,7 +10414,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": false,
@@ -10447,7 +10459,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -10485,7 +10498,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -10525,7 +10539,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -10569,7 +10584,8 @@
                   "low",
                   "high",
                   "max"
-                ]
+                ],
+                "default": "max"
               }
             ],
             "tool_call": true,
@@ -10605,7 +10621,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "on"
               }
             ],
             "tool_call": true,
@@ -10649,7 +10666,8 @@
                   "low",
                   "high",
                   "max"
-                ]
+                ],
+                "default": "max"
               }
             ],
             "tool_call": true,
@@ -10688,7 +10706,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -10726,7 +10745,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "on"
               }
             ],
             "tool_call": true,
@@ -10766,7 +10786,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -10811,7 +10832,8 @@
                   "low",
                   "high",
                   "max"
-                ]
+                ],
+                "default": "max"
               }
             ],
             "tool_call": true,
@@ -10850,7 +10872,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "on"
               }
             ],
             "tool_call": true,
@@ -10890,7 +10913,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "on"
               }
             ],
             "tool_call": true,
@@ -10915,11 +10939,10 @@
               "context": 202752,
               "output": 131072
             },
-            "status": "deprecated",
             "cost": {
-              "input": 0.6,
-              "output": 2.2,
-              "cache_read": 0.11
+              "input": 0.4,
+              "output": 1.75,
+              "cache_read": 0.08
             },
             "canonical_model_id": "zhipuai/glm-4.7"
           },
@@ -10937,7 +10960,8 @@
                   "none",
                   "high",
                   "xhigh"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -10977,7 +11001,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "on"
               }
             ],
             "tool_call": true,
@@ -11002,9 +11027,9 @@
               "output": 131072
             },
             "cost": {
-              "input": 1.4,
-              "output": 4.4,
-              "cache_read": 0.26
+              "input": 0.9394,
+              "output": 2.9524,
+              "cache_read": 0.17446
             },
             "canonical_model_id": "zhipuai/glm-5.1"
           },
@@ -11017,7 +11042,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "on"
               }
             ],
             "tool_call": true,
@@ -11057,7 +11083,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -11100,7 +11127,8 @@
                   "low",
                   "high",
                   "max"
-                ]
+                ],
+                "default": "max"
               }
             ],
             "tool_call": true,
@@ -11256,7 +11284,8 @@
                   "medium",
                   "high",
                   "max"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -11354,7 +11383,8 @@
                   "medium",
                   "high",
                   "max"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -11737,7 +11767,7 @@
           "meta/muse-spark-1.3": {
             "id": "meta/muse-spark-1.3",
             "name": "Muse Spark 1.3",
-            "description": "Open Llama multimodal model for image understanding and text reasoning",
+            "description": "Muse Spark 1.3 is a multimodal reasoning model from Meta for long-running agentic, multi-agent, and coding workflows. It improves long-horizon agent collaboration, instruction following, and coding efficiency relative to Muse Spark 1.2.",
             "family": "muse-spark",
             "attachment": true,
             "reasoning": true,
@@ -11751,7 +11781,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -11797,7 +11828,8 @@
                   "medium",
                   "high",
                   "xhigh"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -11843,7 +11875,8 @@
                   "medium",
                   "high",
                   "xhigh"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -11890,7 +11923,8 @@
                   "medium",
                   "high",
                   "xhigh"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -11937,7 +11971,8 @@
                   "medium",
                   "high",
                   "xhigh"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -11984,7 +12019,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -12087,7 +12123,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": false,
@@ -12130,7 +12167,8 @@
                   "low",
                   "high",
                   "max"
-                ]
+                ],
+                "default": "max"
               }
             ],
             "tool_call": true,
@@ -12154,9 +12192,9 @@
               "output": 131072
             },
             "cost": {
-              "input": 0.0356,
-              "output": 0.0815,
-              "cache_read": 0.03
+              "input": 0.074,
+              "output": 0.24,
+              "cache_read": 0.02
             }
           },
           "~z-ai/glm-latest": {
@@ -12173,7 +12211,8 @@
                   "low",
                   "high",
                   "max"
-                ]
+                ],
+                "default": "max"
               }
             ],
             "tool_call": true,
@@ -12197,9 +12236,9 @@
               "output": 943718
             },
             "cost": {
-              "input": 1.2,
-              "output": 4,
-              "cache_read": 0.22
+              "input": 1.4,
+              "output": 4.4,
+              "cache_read": 0.26
             }
           },
           "arcee-ai/trinity-large-thinking": {
@@ -12253,7 +12292,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -12319,7 +12359,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -12384,7 +12425,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -12449,7 +12491,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -12514,7 +12557,8 @@
                   "medium",
                   "high",
                   "xhigh"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -12727,7 +12771,8 @@
                   "medium",
                   "high",
                   "xhigh"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": false,
@@ -12788,7 +12833,8 @@
                   "medium",
                   "high",
                   "xhigh"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -12850,7 +12896,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "low"
               }
             ],
             "tool_call": true,
@@ -12910,7 +12957,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -13017,7 +13065,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -13078,7 +13127,8 @@
                   "medium",
                   "high",
                   "xhigh"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -13141,7 +13191,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -13188,7 +13239,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -13246,7 +13298,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -13293,7 +13346,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -13385,7 +13439,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -13475,7 +13530,8 @@
                   "low",
                   "high",
                   "max"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -13495,12 +13551,12 @@
             "open_weights": false,
             "limit": {
               "context": 1048576,
-              "output": 384000
+              "output": 943718
             },
             "cost": {
-              "input": 0.026,
-              "output": 0.26,
-              "cache_read": 0.0013
+              "input": 0.036,
+              "output": 0.5,
+              "cache_read": 0.01
             }
           },
           "~deepseek/deepseek-pro-latest": {
@@ -13518,7 +13574,8 @@
                   "low",
                   "high",
                   "max"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -13540,9 +13597,9 @@
               "output": 393216
             },
             "cost": {
-              "input": 0.55,
-              "output": 2,
-              "cache_read": 0.3
+              "input": 0.66,
+              "output": 1.98,
+              "cache_read": 0.022
             }
           },
           "~deepseek/deepseek-v4-flash-latest": {
@@ -13560,7 +13617,8 @@
                   "low",
                   "high",
                   "max"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -13579,12 +13637,12 @@
             "open_weights": false,
             "limit": {
               "context": 1048576,
-              "output": 943718
+              "output": 384000
             },
             "cost": {
-              "input": 0.0458,
-              "output": 0.27,
-              "cache_read": 0.035
+              "input": 0.06,
+              "output": 0.18,
+              "cache_read": 0.015
             }
           },
           "~x-ai/grok-latest": {
@@ -13602,7 +13660,8 @@
                   "medium",
                   "high",
                   "xhigh"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -13629,13 +13688,11 @@
               "input": 2,
               "output": 6,
               "cache_read": 0.5,
-              "cache_write": 0,
               "tiers": [
                 {
                   "input": 4,
                   "output": 12,
                   "cache_read": 1,
-                  "cache_write": 0,
                   "tier": {
                     "type": "context",
                     "size": 200000
@@ -13645,8 +13702,7 @@
               "context_over_200k": {
                 "input": 4,
                 "output": 12,
-                "cache_read": 1,
-                "cache_write": 0
+                "cache_read": 1
               }
             }
           },
@@ -13724,7 +13780,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -13769,7 +13826,8 @@
                   "none",
                   "minimal",
                   "high"
-                ]
+                ],
+                "default": "minimal"
               }
             ],
             "tool_call": false,
@@ -13793,6 +13851,7 @@
               "context": 65536,
               "output": 65536
             },
+            "status": "deprecated",
             "cost": {
               "input": 0.5,
               "output": 3
@@ -13874,7 +13933,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -13933,6 +13993,7 @@
               "context": 32768,
               "output": 8192
             },
+            "status": "deprecated",
             "cost": {
               "input": 0.3,
               "output": 2.5,
@@ -13951,7 +14012,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -14027,7 +14089,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -14053,6 +14116,7 @@
               "context": 1048576,
               "output": 65536
             },
+            "status": "deprecated",
             "cost": {
               "input": 0.75,
               "output": 3.75,
@@ -14072,7 +14136,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -14132,6 +14197,7 @@
               "context": 65536,
               "output": 32768
             },
+            "status": "deprecated",
             "cost": {
               "input": 2,
               "output": 12,
@@ -14157,7 +14223,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "minimal"
               }
             ],
             "tool_call": true,
@@ -14208,7 +14275,8 @@
                   "none",
                   "minimal",
                   "high"
-                ]
+                ],
+                "default": "minimal"
               }
             ],
             "tool_call": false,
@@ -14285,7 +14353,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -14388,7 +14457,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -14587,7 +14657,8 @@
                   "none",
                   "minimal",
                   "high"
-                ]
+                ],
+                "default": "minimal"
               }
             ],
             "tool_call": false,
@@ -14631,7 +14702,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -14657,6 +14729,7 @@
               "context": 1048576,
               "output": 65536
             },
+            "status": "deprecated",
             "cost": {
               "input": 0.75,
               "output": 3.75,
@@ -14681,7 +14754,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -14752,7 +14826,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -14805,7 +14880,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -14882,7 +14958,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -14954,6 +15031,7 @@
               "context": 1048576,
               "output": 65536
             },
+            "status": "deprecated",
             "cost": {
               "input": 1.25,
               "output": 10,
@@ -14996,7 +15074,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "minimal"
               }
             ],
             "tool_call": true,
@@ -15022,6 +15101,7 @@
               "context": 1048576,
               "output": 65536
             },
+            "status": "deprecated",
             "cost": {
               "input": 0.25,
               "output": 1.5,
@@ -15047,7 +15127,8 @@
                   "none",
                   "minimal",
                   "high"
-                ]
+                ],
+                "default": "minimal"
               }
             ],
             "tool_call": true,
@@ -15092,7 +15173,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "minimal"
               }
             ],
             "tool_call": true,
@@ -15204,7 +15286,8 @@
                   "none",
                   "low",
                   "high"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -15247,7 +15330,8 @@
                   "low",
                   "high",
                   "max"
-                ]
+                ],
+                "default": "max"
               }
             ],
             "tool_call": true,
@@ -15455,7 +15539,8 @@
                 "values": [
                   "none",
                   "high"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -15600,7 +15685,8 @@
                 "values": [
                   "none",
                   "high"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -15812,10 +15898,10 @@
               {
                 "type": "effort",
                 "values": [
-                  "low",
-                  "medium",
+                  "none",
                   "high"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -15992,7 +16078,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -16036,7 +16123,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "xhigh"
               }
             ],
             "tool_call": true,
@@ -16097,7 +16185,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "xhigh"
               }
             ],
             "tool_call": true,
@@ -16155,7 +16244,8 @@
                 "values": [
                   "none",
                   "high"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -16230,7 +16320,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "on"
               }
             ],
             "tool_call": true,
@@ -16267,7 +16358,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "on"
               }
             ],
             "tool_call": true,
@@ -16289,9 +16381,9 @@
               "output": 262144
             },
             "cost": {
-              "input": 0.3,
-              "output": 0.9,
-              "cache_read": 0.06
+              "input": 0.075,
+              "output": 0.225,
+              "cache_read": 0.015
             },
             "canonical_model_id": "inclusionai/ling-3.1-flash"
           },
@@ -16333,7 +16425,8 @@
               "output": 0.18,
               "cache_read": 0.012
             },
-            "canonical_model_id": "inclusionai/ling-3.0-flash-vl"
+            "canonical_model_id": "inclusionai/ling-3.0-flash-vl",
+            "unlisted": true
           },
           "inclusionai/ling-3.0-flash-fin": {
             "id": "inclusionai/ling-3.0-flash-fin",
@@ -16387,7 +16480,8 @@
                   "low",
                   "high",
                   "max"
-                ]
+                ],
+                "default": "max"
               }
             ],
             "tool_call": true,
@@ -16411,9 +16505,9 @@
               "output": 1048576
             },
             "cost": {
-              "input": 1.5,
-              "output": 7.5,
-              "cache_read": 0.15
+              "input": 0.192,
+              "output": 15.9,
+              "cache_read": 0.182
             },
             "canonical_model_id": "moonshotai/kimi-k3"
           },
@@ -16426,7 +16520,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "on"
               }
             ],
             "tool_call": true,
@@ -16505,7 +16600,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "on"
               }
             ],
             "tool_call": true,
@@ -16747,7 +16843,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -16823,7 +16920,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -16846,9 +16944,9 @@
               "output": 262144
             },
             "cost": {
-              "input": 0.02,
-              "output": 0.09,
-              "cache_read": 0.005
+              "input": 0.03,
+              "output": 0.15,
+              "cache_read": 0.006
             },
             "canonical_model_id": "nvidia/nemotron-3.5-lightning"
           },
@@ -16861,7 +16959,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "on"
               },
               {
                 "type": "budget_tokens"
@@ -16908,7 +17007,8 @@
                   "none",
                   "low",
                   "medium"
-                ]
+                ],
+                "default": "medium"
               },
               {
                 "type": "budget_tokens"
@@ -16953,7 +17053,8 @@
                   "none",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "high"
               },
               {
                 "type": "budget_tokens"
@@ -16998,7 +17099,8 @@
                   "none",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "high"
               },
               {
                 "type": "budget_tokens"
@@ -17021,12 +17123,12 @@
             "open_weights": true,
             "limit": {
               "context": 262144,
-              "output": 128000
+              "output": 16384
             },
             "cost": {
-              "input": 0.3,
-              "output": 1.2,
-              "cache_read": 0.06
+              "input": 0.5,
+              "output": 2.2,
+              "cache_read": 0.1
             },
             "canonical_model_id": "nvidia/nemotron-3-ultra-550b-a55b"
           },
@@ -17124,7 +17226,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -17161,7 +17264,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -17246,7 +17350,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -17328,7 +17433,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -17601,7 +17707,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -17783,7 +17890,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -17940,22 +18048,11 @@
           "amazon/ergo-1.0": {
             "id": "amazon/ergo-1.0",
             "name": "Ergo 1.0",
-            "description": "Reasoning model for deliberate analysis, multi-step problem solving, and tool use",
+            "description": "Amazon’s open-weight coding and tool-use model always reasons at a fixed effort.",
             "family": "ergo",
             "attachment": false,
             "reasoning": true,
-            "reasoning_options": [
-              {
-                "type": "effort",
-                "values": [
-                  "low",
-                  "medium",
-                  "high",
-                  "xhigh",
-                  "max"
-                ]
-              }
-            ],
+            "reasoning_options": [],
             "tool_call": true,
             "structured_output": true,
             "temperature": true,
@@ -17981,7 +18078,8 @@
               "cache_read": 0.03
             },
             "canonical_model_id": "amazon/ergo-1.0",
-            "weights_url": "https://huggingface.co/Amazon-FMR/Ergo"
+            "weights_url": "https://huggingface.co/Amazon-FMR/Ergo",
+            "description_source_url": "https://openrouter.ai/amazon/ergo-1.0"
           },
           "amazon/nova-lite-v1": {
             "id": "amazon/nova-lite-v1",
@@ -18025,7 +18123,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -18331,7 +18430,8 @@
                   "low",
                   "high",
                   "max"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -18372,7 +18472,8 @@
                   "low",
                   "high",
                   "max"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -18487,12 +18588,12 @@
             "open_weights": true,
             "limit": {
               "context": 262144,
-              "output": 16384
+              "output": 32768
             },
             "cost": {
-              "input": 0.2,
-              "output": 0.88,
-              "cache_read": 0.11
+              "input": 0.21,
+              "output": 1.9,
+              "cache_read": 0.1
             },
             "canonical_model_id": "alibaba/qwen3-vl-235b-a22b-instruct"
           },
@@ -18505,7 +18606,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "on"
               }
             ],
             "tool_call": true,
@@ -18549,7 +18651,8 @@
                   "low",
                   "medium",
                   "xhigh"
-                ]
+                ],
+                "default": "xhigh"
               }
             ],
             "tool_call": true,
@@ -18573,9 +18676,9 @@
               "output": 131072
             },
             "cost": {
-              "input": 0.45,
-              "output": 3,
-              "cache_read": 0.1
+              "input": 0.035,
+              "output": 1.5,
+              "cache_read": 0.0175
             },
             "canonical_model_id": "alibaba/qwen3.8-27b"
           },
@@ -18628,7 +18731,8 @@
                   "low",
                   "medium",
                   "xhigh"
-                ]
+                ],
+                "default": "xhigh"
               }
             ],
             "tool_call": true,
@@ -18665,7 +18769,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -18801,7 +18906,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -18889,7 +18995,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "on"
               },
               {
                 "type": "budget_tokens"
@@ -19043,7 +19150,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "on"
               },
               {
                 "type": "budget_tokens"
@@ -19189,7 +19297,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -19273,7 +19382,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "on"
               }
             ],
             "tool_call": true,
@@ -19326,11 +19436,12 @@
             "open_weights": true,
             "limit": {
               "context": 262144,
-              "output": 16384
+              "output": 32768
             },
             "cost": {
-              "input": 0.09,
-              "output": 1.1
+              "input": 0.1,
+              "output": 1.1,
+              "cache_read": 0.07
             },
             "canonical_model_id": "alibaba/qwen3-next-80b-a3b-instruct"
           },
@@ -19377,7 +19488,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -19518,7 +19630,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -19666,7 +19779,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -19713,7 +19827,8 @@
                   "medium",
                   "high",
                   "xhigh"
-                ]
+                ],
+                "default": "xhigh"
               }
             ],
             "tool_call": true,
@@ -19752,7 +19867,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -19806,7 +19922,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "on"
               },
               {
                 "type": "budget_tokens"
@@ -19849,7 +19966,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -19870,12 +19988,12 @@
             "open_weights": true,
             "limit": {
               "context": 262144,
-              "output": 81920
+              "output": 131072
             },
             "cost": {
-              "input": 0.14,
-              "output": 1,
-              "cache_read": 0.05
+              "input": 0.065,
+              "output": 0.75,
+              "cache_read": 0.0325
             },
             "canonical_model_id": "alibaba/qwen3.5-35b-a3b"
           },
@@ -19938,7 +20056,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "on"
               }
             ],
             "tool_call": true,
@@ -19974,7 +20093,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -20213,7 +20333,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -20328,7 +20449,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "on"
               }
             ],
             "tool_call": true,
@@ -20366,7 +20488,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -20421,7 +20544,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -20490,7 +20614,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "on"
               }
             ],
             "tool_call": true,
@@ -20513,16 +20638,16 @@
               "output": 131072
             },
             "cost": {
-              "input": 0.2208,
-              "output": 0.8808,
-              "cache_read": 0.0448,
-              "cache_write": 0.2752,
+              "input": 0.32,
+              "output": 1.28,
+              "cache_read": 0.064,
+              "cache_write": 0.4,
               "tiers": [
                 {
-                  "input": 0.6608,
-                  "output": 2.6408,
-                  "cache_read": 0.1328,
-                  "cache_write": 0.8256,
+                  "input": 0.96,
+                  "output": 3.84,
+                  "cache_read": 0.192,
+                  "cache_write": 1.2,
                   "tier": {
                     "type": "context",
                     "size": 256000
@@ -20530,10 +20655,10 @@
                 }
               ],
               "context_over_200k": {
-                "input": 0.6608,
-                "output": 2.6408,
-                "cache_read": 0.1328,
-                "cache_write": 0.8256
+                "input": 0.96,
+                "output": 3.84,
+                "cache_read": 0.192,
+                "cache_write": 1.2
               }
             },
             "canonical_model_id": "alibaba/qwen3.7-plus"
@@ -20554,7 +20679,8 @@
                   "medium",
                   "high",
                   "xhigh"
-                ]
+                ],
+                "default": "xhigh"
               }
             ],
             "tool_call": true,
@@ -20663,7 +20789,8 @@
                   "medium",
                   "high",
                   "xhigh"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -20728,7 +20855,8 @@
                   "medium",
                   "high",
                   "xhigh"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": false,
@@ -20773,7 +20901,8 @@
                   "medium",
                   "high",
                   "xhigh"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -20847,6 +20976,7 @@
               "context": 128000,
               "output": 16384
             },
+            "status": "deprecated",
             "cost": {
               "input": 2.5,
               "output": 10,
@@ -20904,7 +21034,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -20969,7 +21100,8 @@
                   "medium",
                   "high",
                   "xhigh"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -21030,7 +21162,8 @@
                   "medium",
                   "high",
                   "xhigh"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -21147,7 +21280,8 @@
                   "medium",
                   "high",
                   "xhigh"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -21192,7 +21326,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -21320,6 +21455,7 @@
               "context": 128000,
               "output": 16384
             },
+            "status": "deprecated",
             "cost": {
               "input": 0.6,
               "output": 2.4,
@@ -21345,7 +21481,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -21411,7 +21548,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -21458,7 +21596,8 @@
                   "medium",
                   "high",
                   "xhigh"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -21619,7 +21758,8 @@
                   "medium",
                   "high",
                   "xhigh"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -21701,7 +21841,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -21868,7 +22009,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -21970,7 +22112,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -22038,7 +22181,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -22104,7 +22248,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -22262,7 +22407,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -22305,7 +22451,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -22459,7 +22606,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -22566,7 +22714,8 @@
                   "medium",
                   "high",
                   "xhigh"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -22615,7 +22764,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -22681,7 +22831,8 @@
                   "medium",
                   "high",
                   "xhigh"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -22728,7 +22879,8 @@
                   "medium",
                   "high",
                   "xhigh"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -22776,7 +22928,8 @@
                   "medium",
                   "high",
                   "xhigh"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -22954,6 +23107,7 @@
               "context": 1047576,
               "output": 32768
             },
+            "status": "deprecated",
             "cost": {
               "input": 0.4,
               "output": 1.6,
@@ -22978,7 +23132,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -23046,7 +23201,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -23113,7 +23269,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -23224,7 +23381,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -23292,7 +23450,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -23391,7 +23550,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -23433,7 +23593,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -23521,7 +23682,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -23571,7 +23733,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -23639,7 +23802,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -23803,7 +23967,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -23842,7 +24007,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -23887,7 +24053,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "max"
               }
             ],
             "tool_call": true,
@@ -23909,7 +24076,7 @@
             "limit": {
               "context": 1048576,
               "input": 1000000,
-              "output": 64000
+              "output": 65536
             },
             "cost": {
               "input": 1,
@@ -23983,7 +24150,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -24030,7 +24198,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -24053,9 +24222,9 @@
               "output": 131072
             },
             "cost": {
-              "input": 0.01,
-              "output": 0.04,
-              "cache_read": 0.001
+              "input": 0.03,
+              "output": 0.12,
+              "cache_read": 0.003
             },
             "canonical_model_id": "upstage/solar-mini-4-5"
           },
@@ -24077,7 +24246,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -24119,7 +24289,8 @@
                   "low",
                   "high",
                   "max"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -24156,11 +24327,12 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
-            "structured_output": false,
+            "structured_output": true,
             "temperature": true,
             "release_date": "2026-09-27",
             "last_updated": "2026-09-27",
@@ -24244,7 +24416,8 @@
                   "low",
                   "high",
                   "max"
-                ]
+                ],
+                "default": "max"
               }
             ],
             "tool_call": true,
@@ -24420,7 +24593,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "max"
               }
             ],
             "tool_call": true,
@@ -24443,9 +24617,9 @@
               "output": 131072
             },
             "cost": {
-              "input": 0.25,
+              "input": 0.3,
               "output": 1,
-              "cache_read": 0.05
+              "cache_read": 0.04
             },
             "canonical_model_id": "reflection/beam-1.0-501b-a23b"
           },
@@ -24457,7 +24631,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -24500,7 +24675,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -24535,7 +24711,7 @@
           "qwen/qwen4-max": {
             "id": "qwen/qwen4-max",
             "name": "Qwen4 Max",
-            "description": "Qwen vision-language model for visual reasoning, documents, and agent tasks",
+            "description": "Qwen’s flagship model for long documents, image and video analysis, coding and tool use.",
             "family": "qwen-max",
             "attachment": true,
             "reasoning": true,
@@ -24547,7 +24723,8 @@
                   "low",
                   "high",
                   "xhigh"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -24577,12 +24754,13 @@
               "cache_write": 1.78125
             },
             "canonical_model_id": "alibaba/qwen4-max",
-            "release_date_source_url": "https://data.alibabagroup.com/ecms-files/1532295521/cecc5998-4c9c-4267-9e18-dafbfe2aa10f/%5BPress%20Release%5D%20Alibaba%20Unveils%20Qwen4-Max.pdf"
+            "release_date_source_url": "https://data.alibabagroup.com/ecms-files/1532295521/cecc5998-4c9c-4267-9e18-dafbfe2aa10f/%5BPress%20Release%5D%20Alibaba%20Unveils%20Qwen4-Max.pdf",
+            "description_source_url": "https://openrouter.ai/qwen/qwen4-max"
           },
           "qwen/qwen4-35b-a3b": {
             "id": "qwen/qwen4-35b-a3b",
             "name": "Qwen4 35B-A3B",
-            "description": "Qwen vision-language model for visual reasoning, documents, and agent tasks",
+            "description": "An open Qwen4 model for coding and long documents. About 3B parameters are active per token.",
             "family": "qwen",
             "attachment": true,
             "reasoning": true,
@@ -24594,7 +24772,8 @@
                   "low",
                   "high",
                   "xhigh"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -24634,7 +24813,8 @@
                 "url": "https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8"
               }
             ],
-            "release_date_source_url": "https://huggingface.co/blog/qwen4"
+            "release_date_source_url": "https://huggingface.co/blog/qwen4",
+            "description_source_url": "https://openrouter.ai/qwen/qwen4-35b-a3b"
           },
           "meta/muse-wonder": {
             "id": "meta/muse-wonder",
@@ -24653,7 +24833,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -24700,7 +24881,8 @@
                   "medium",
                   "high",
                   "xhigh"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -24750,7 +24932,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "max"
               }
             ],
             "tool_call": true,
@@ -24778,8 +24961,7 @@
             "cost": {
               "input": 0.1,
               "output": 0.5,
-              "cache_read": 0.004,
-              "cache_write": 0.125
+              "cache_read": 0.004
             },
             "canonical_model_id": "meta/muse-ember-1.0"
           },
@@ -24798,7 +24980,8 @@
                   "medium",
                   "high",
                   "xhigh"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -24821,7 +25004,7 @@
             "open_weights": false,
             "limit": {
               "context": 1048576,
-              "output": 65536
+              "output": 943718
             },
             "cost": {
               "input": 3,
@@ -24846,7 +25029,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -24895,7 +25079,8 @@
                   "medium",
                   "high",
                   "xhigh"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -25036,7 +25221,7 @@
             "reasoning": true,
             "reasoning_options": [],
             "tool_call": false,
-            "structured_output": false,
+            "structured_output": true,
             "temperature": true,
             "release_date": "2025-07-02",
             "last_updated": "2025-07-02",
@@ -25076,7 +25261,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -25143,7 +25329,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -25210,7 +25397,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -25278,7 +25466,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -25345,7 +25534,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -25412,7 +25602,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -25479,7 +25670,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "max"
               }
             ],
             "tool_call": true,
@@ -25526,7 +25718,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "max"
               }
             ],
             "tool_call": true,
@@ -25571,7 +25764,8 @@
                   "low",
                   "medium",
                   "xhigh"
-                ]
+                ],
+                "default": "xhigh"
               }
             ],
             "tool_call": true,
@@ -25617,7 +25811,8 @@
                   "medium",
                   "high",
                   "max"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -25666,7 +25861,8 @@
                   "medium",
                   "high",
                   "max"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -25693,8 +25889,8 @@
               "output": 262144
             },
             "cost": {
-              "input": 0.3,
-              "output": 1,
+              "input": 0.15,
+              "output": 0.5,
               "cache_read": 0.03
             },
             "canonical_model_id": "thinkingmachines/inkling-2-small"
@@ -25708,7 +25904,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -25753,7 +25950,8 @@
                   "low",
                   "high",
                   "max"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -25774,12 +25972,12 @@
             "open_weights": true,
             "limit": {
               "context": 1048576,
-              "output": 393216
+              "output": 384000
             },
             "cost": {
-              "input": 0.15,
-              "output": 0.6,
-              "cache_read": 0.003
+              "input": 0.045,
+              "output": 0.25,
+              "cache_read": 0.0025
             },
             "canonical_model_id": "deepseek/deepseek-v4.1-flash-1017"
           },
@@ -25798,7 +25996,8 @@
                   "low",
                   "high",
                   "max"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -25837,7 +26036,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "on"
               }
             ],
             "tool_call": true,
@@ -25875,7 +26075,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "on"
               }
             ],
             "tool_call": true,
@@ -25920,7 +26121,8 @@
                   "low",
                   "high",
                   "max"
-                ]
+                ],
+                "default": "max"
               }
             ],
             "tool_call": true,
@@ -25944,7 +26146,7 @@
               "output": 693000
             },
             "cost": {
-              "input": 0.23,
+              "input": 0.21,
               "output": 8.1,
               "cache_read": 0.18
             }
@@ -25958,7 +26160,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "on"
               }
             ],
             "tool_call": true,
@@ -26002,7 +26205,8 @@
                   "none",
                   "low",
                   "high"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -26046,7 +26250,8 @@
                 "values": [
                   "low",
                   "high"
-                ]
+                ],
+                "default": "low"
               }
             ],
             "tool_call": false,
@@ -26091,7 +26296,8 @@
                   "medium",
                   "high",
                   "xhigh"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -26141,7 +26347,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -26191,7 +26398,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -26242,7 +26450,8 @@
                   "medium",
                   "high",
                   "xhigh"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -26292,7 +26501,8 @@
                 "values": [
                   "low",
                   "high"
-                ]
+                ],
+                "default": "low"
               }
             ],
             "tool_call": false,
@@ -26336,7 +26546,8 @@
                   "low",
                   "high",
                   "max"
-                ]
+                ],
+                "default": "max"
               }
             ],
             "tool_call": true,
@@ -26383,7 +26594,8 @@
                   "low",
                   "high",
                   "max"
-                ]
+                ],
+                "default": "max"
               }
             ],
             "tool_call": true,
@@ -26427,7 +26639,8 @@
                   "low",
                   "high",
                   "max"
-                ]
+                ],
+                "default": "max"
               }
             ],
             "tool_call": true,
@@ -26500,7 +26713,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "on"
               }
             ],
             "tool_call": true,
@@ -26537,7 +26751,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -26572,7 +26787,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": false,
@@ -26647,7 +26863,8 @@
                   "low",
                   "high",
                   "max"
-                ]
+                ],
+                "default": "max"
               }
             ],
             "tool_call": true,
@@ -26671,7 +26888,7 @@
               "output": 770000
             },
             "cost": {
-              "input": 0.23,
+              "input": 0.21,
               "output": 8.1,
               "cache_read": 0.18
             },
@@ -26691,7 +26908,8 @@
                   "low",
                   "high",
                   "max"
-                ]
+                ],
+                "default": "max"
               }
             ],
             "tool_call": true,
@@ -26796,7 +27014,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -26836,7 +27055,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -26881,7 +27101,8 @@
                   "none",
                   "minimal",
                   "high"
-                ]
+                ],
+                "default": "minimal"
               }
             ],
             "tool_call": true,
@@ -26919,7 +27140,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "on"
               }
             ],
             "tool_call": true,
@@ -26996,7 +27218,8 @@
               "input": 0,
               "output": 0
             },
-            "canonical_model_id": "meta/muse-ember-1.1"
+            "canonical_model_id": "meta/muse-ember-1.1",
+            "unlisted": true
           },
           "openai/gpt-6.3-astra": {
             "id": "openai/gpt-6.3-astra",
@@ -27014,7 +27237,8 @@
                   "high",
                   "xhigh",
                   "max"
-                ]
+                ],
+                "default": "medium"
               }
             ],
             "tool_call": true,
@@ -27081,7 +27305,8 @@
                   "low",
                   "medium",
                   "xhigh"
-                ]
+                ],
+                "default": "xhigh"
               }
             ],
             "tool_call": true,
@@ -27120,7 +27345,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "none"
               }
             ],
             "tool_call": true,
@@ -27153,7 +27379,7 @@
           "qwen/qwen4-35b-a3b:tee": {
             "id": "qwen/qwen4-35b-a3b:tee",
             "name": "Qwen4 35B A3B (TEE)",
-            "description": "Qwen vision-language model for visual reasoning, documents, and agent tasks",
+            "description": "Qwen4 35B-A3B served in a trusted execution environment. About 3B parameters are active per token.",
             "family": "qwen",
             "attachment": true,
             "reasoning": true,
@@ -27165,7 +27391,8 @@
                   "low",
                   "high",
                   "xhigh"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -27193,7 +27420,8 @@
               "output": 0.175,
               "cache_read": 0.00145
             },
-            "canonical_model_id": "alibaba/qwen4-35b-a3b"
+            "canonical_model_id": "alibaba/qwen4-35b-a3b",
+            "description_source_url": "https://openrouter.ai/qwen/qwen4-35b-a3b:tee"
           },
           "qwen/qwen3.6-27b:tee": {
             "id": "qwen/qwen3.6-27b:tee",
@@ -27204,7 +27432,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "on"
               }
             ],
             "tool_call": true,
@@ -27251,7 +27480,8 @@
                   "medium",
                   "high",
                   "max"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -27296,7 +27526,8 @@
                   "low",
                   "medium",
                   "high"
-                ]
+                ],
+                "default": "high"
               }
             ],
             "tool_call": true,
@@ -27326,22 +27557,11 @@
           "amazon/ergo-1.0:tee": {
             "id": "amazon/ergo-1.0:tee",
             "name": "Amazon Ergo (TEE)",
-            "description": "Reasoning model for deliberate analysis, multi-step problem solving, and tool use",
+            "description": "Amazon Ergo served in a trusted execution environment. Its reasoning effort is fixed.",
             "family": "ergo",
             "attachment": false,
             "reasoning": true,
-            "reasoning_options": [
-              {
-                "type": "effort",
-                "values": [
-                  "low",
-                  "medium",
-                  "high",
-                  "xhigh",
-                  "max"
-                ]
-              }
-            ],
+            "reasoning_options": [],
             "tool_call": true,
             "structured_output": true,
             "temperature": true,
@@ -27366,7 +27586,8 @@
               "output": 1.9875,
               "cache_read": 0.021356
             },
-            "canonical_model_id": "amazon/ergo-1.0"
+            "canonical_model_id": "amazon/ergo-1.0",
+            "description_source_url": "https://openrouter.ai/amazon/ergo-1.0:tee"
           },
           "inclusionai/ling-3.2-flash": {
             "id": "inclusionai/ling-3.2-flash",
@@ -27377,7 +27598,8 @@
             "reasoning": true,
             "reasoning_options": [
               {
-                "type": "toggle"
+                "type": "toggle",
+                "default": "on"
               }
             ],
             "tool_call": true,
@@ -27405,6 +27627,291 @@
               "cache_read": 0.06
             },
             "canonical_model_id": "inclusionai/ling-3.2-flash"
+          },
+          "z-ai/glm-5.3:free": {
+            "id": "z-ai/glm-5.3:free",
+            "name": "GLM 5.3 (free)",
+            "description": "The free route to GLM-5.3 for software engineering and long tasks. Reasoning stays on even at Low.",
+            "family": "glm",
+            "attachment": false,
+            "reasoning": true,
+            "reasoning_options": [
+              {
+                "type": "effort",
+                "values": [
+                  "low",
+                  "high",
+                  "max"
+                ],
+                "default": "max"
+              }
+            ],
+            "tool_call": true,
+            "interleaved": {
+              "field": "reasoning_content"
+            },
+            "structured_output": true,
+            "temperature": true,
+            "release_date": "2026-08-14",
+            "last_updated": "2026-08-14",
+            "modalities": {
+              "input": [
+                "text"
+              ],
+              "output": [
+                "text"
+              ]
+            },
+            "open_weights": true,
+            "limit": {
+              "context": 1048576,
+              "output": 131072
+            },
+            "cost": {
+              "input": 0,
+              "output": 0
+            },
+            "canonical_model_id": "zhipuai/glm-5.3",
+            "description_source_url": "https://openrouter.ai/z-ai/glm-5.3:free"
+          },
+          "meta/muse-ember-1.1": {
+            "id": "meta/muse-ember-1.1",
+            "name": "Muse Ember 1.1",
+            "description": "Meta’s lightweight model for high-volume coding and document tasks. Reasoning is always on.",
+            "family": "muse-ember",
+            "attachment": true,
+            "reasoning": true,
+            "reasoning_options": [
+              {
+                "type": "effort",
+                "values": [
+                  "minimal",
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ],
+                "default": "max"
+              }
+            ],
+            "tool_call": true,
+            "structured_output": true,
+            "temperature": true,
+            "release_date": "2026-12-08",
+            "last_updated": "2026-12-08",
+            "modalities": {
+              "input": [
+                "text",
+                "image",
+                "video",
+                "pdf",
+                "audio"
+              ],
+              "output": [
+                "text"
+              ]
+            },
+            "open_weights": false,
+            "limit": {
+              "context": 1048576,
+              "output": 524288
+            },
+            "cost": {
+              "input": 0.07,
+              "output": 0.35,
+              "cache_read": 0.002
+            },
+            "canonical_model_id": "meta/muse-ember-1.1",
+            "description_source_url": "https://openrouter.ai/meta/muse-ember-1.1"
+          },
+          "deepseek/deepseek-v4.1-flash-1214": {
+            "id": "deepseek/deepseek-v4.1-flash-1214",
+            "name": "DeepSeek V4.1 Flash 1214",
+            "description": "The December 14 update to DeepSeek V4.1 Flash targets coding and computer use. It can request several independent tools in parallel.",
+            "family": "deepseek-flash",
+            "attachment": true,
+            "reasoning": true,
+            "reasoning_options": [
+              {
+                "type": "effort",
+                "values": [
+                  "none",
+                  "low",
+                  "high",
+                  "max"
+                ],
+                "default": "high"
+              }
+            ],
+            "tool_call": true,
+            "structured_output": true,
+            "temperature": true,
+            "knowledge": "2025-05",
+            "release_date": "2026-12-14",
+            "last_updated": "2026-12-14",
+            "modalities": {
+              "input": [
+                "text",
+                "image"
+              ],
+              "output": [
+                "text"
+              ]
+            },
+            "open_weights": true,
+            "limit": {
+              "context": 1048576,
+              "output": 384000
+            },
+            "cost": {
+              "input": 0.036,
+              "output": 0.5,
+              "cache_read": 0.01
+            },
+            "canonical_model_id": "deepseek/deepseek-v4.1-flash-1214",
+            "description_source_url": "https://openrouter.ai/deepseek/deepseek-v4.1-flash-1214"
+          },
+          "google/lyria-4": {
+            "id": "google/lyria-4",
+            "name": "Lyria 4",
+            "description": "Google’s music generator produces songs from 45 seconds to five minutes long.",
+            "family": "lyria",
+            "attachment": true,
+            "reasoning": false,
+            "tool_call": false,
+            "structured_output": false,
+            "temperature": true,
+            "release_date": "2026-12-15",
+            "last_updated": "2026-12-15",
+            "modalities": {
+              "input": [
+                "text",
+                "audio"
+              ],
+              "output": [
+                "text",
+                "audio"
+              ]
+            },
+            "open_weights": false,
+            "limit": {
+              "context": 1048576,
+              "output": 65536
+            },
+            "cost": {
+              "input": 0,
+              "output": 0
+            },
+            "canonical_model_id": "google/lyria-4",
+            "description_source_url": "https://openrouter.ai/google/lyria-4"
+          },
+          "qwen/qwen3.8-flash-next": {
+            "id": "qwen/qwen3.8-flash-next",
+            "name": "Qwen3.8 Flash Next",
+            "description": "The open-weight model behind Qwen3.8 Flash. It can reason across text, images and video.",
+            "family": "qwen-flash",
+            "attachment": true,
+            "reasoning": true,
+            "reasoning_options": [
+              {
+                "type": "toggle",
+                "default": "on"
+              },
+              {
+                "type": "budget_tokens"
+              }
+            ],
+            "tool_call": true,
+            "structured_output": true,
+            "temperature": true,
+            "release_date": "2026-08-27",
+            "last_updated": "2026-08-27",
+            "modalities": {
+              "input": [
+                "text",
+                "image",
+                "video"
+              ],
+              "output": [
+                "text"
+              ]
+            },
+            "open_weights": true,
+            "limit": {
+              "context": 262144,
+              "output": 32768
+            },
+            "cost": {
+              "input": 0.15,
+              "output": 0.5,
+              "cache_read": 0.03
+            },
+            "canonical_model_id": "alibaba/qwen3.8-flash-next",
+            "description_source_url": "https://openrouter.ai/qwen/qwen3.8-flash-next"
+          },
+          "juice/juice-1": {
+            "id": "juice/juice-1",
+            "name": "Juice 1",
+            "description": "MagicPath’s design model turns a brief and up to four reference images into a complete HTML page.",
+            "family": "juice",
+            "attachment": true,
+            "reasoning": false,
+            "tool_call": false,
+            "structured_output": false,
+            "temperature": false,
+            "release_date": "2026-12-04",
+            "last_updated": "2026-12-04",
+            "modalities": {
+              "input": [
+                "text",
+                "image"
+              ],
+              "output": [
+                "text"
+              ]
+            },
+            "open_weights": false,
+            "limit": {
+              "context": 32000,
+              "output": 32000
+            },
+            "cost": {
+              "input": 4,
+              "output": 22
+            },
+            "canonical_model_id": "magicpath/juice-1",
+            "description_source_url": "https://openrouter.ai/juice/juice-1"
+          },
+          "scaledown/toolcall-fast:free": {
+            "id": "scaledown/toolcall-fast:free",
+            "name": "Toolcall Fast (free)",
+            "description": "A low-latency tool selector with a 100K input limit. It generates calls constrained to the supplied tools.",
+            "attachment": false,
+            "reasoning": false,
+            "tool_call": true,
+            "structured_output": false,
+            "temperature": false,
+            "release_date": "2026-12-15",
+            "last_updated": "2026-12-15",
+            "modalities": {
+              "input": [
+                "text"
+              ],
+              "output": [
+                "text"
+              ]
+            },
+            "open_weights": false,
+            "limit": {
+              "context": 100000,
+              "output": 90000
+            },
+            "cost": {
+              "input": 0,
+              "output": 0
+            },
+            "description_source_url": "https://openrouter.ai/scaledown/toolcall-fast:free"
           }
         }
       }
@@ -27412,8 +27919,8 @@
   },
   "reviewed_openai": {
     "schemaVersion": 1,
-    "revision": 2,
-    "reviewedAt": "2026-12-05",
+    "revision": 3,
+    "reviewedAt": "2026-12-16",
     "models": {
       "gpt-6.1-sol": {
         "displayName": "GPT-6.1 Sol",
@@ -27576,6 +28083,7 @@
       "gpt-5": {
         "displayName": "GPT-5",
         "reasoningEfforts": [
+          "minimal",
           "low",
           "medium",
           "high"
@@ -27588,11 +28096,13 @@
         "status": "deprecated",
         "defaultReasoning": "medium",
         "defaultSpeed": "standard",
-        "status_source_url": "https://developers.openai.com/api/docs/deprecations"
+        "status_source_url": "https://developers.openai.com/api/docs/deprecations",
+        "source": "https://developers.openai.com/api/docs/models/gpt-5"
       },
       "gpt-5-mini": {
         "displayName": "GPT-5 Mini",
         "reasoningEfforts": [
+          "minimal",
           "low",
           "medium",
           "high"
@@ -27605,11 +28115,13 @@
         "status": "deprecated",
         "defaultReasoning": "medium",
         "defaultSpeed": "standard",
-        "status_source_url": "https://developers.openai.com/api/docs/deprecations"
+        "status_source_url": "https://developers.openai.com/api/docs/deprecations",
+        "source": "https://developers.openai.com/api/docs/models/gpt-5-mini"
       },
       "gpt-5-nano": {
         "displayName": "GPT-5 Nano",
         "reasoningEfforts": [
+          "minimal",
           "low",
           "medium",
           "high"
@@ -27622,11 +28134,13 @@
         "status": "deprecated",
         "defaultReasoning": "medium",
         "defaultSpeed": "standard",
-        "status_source_url": "https://developers.openai.com/api/docs/deprecations"
+        "status_source_url": "https://developers.openai.com/api/docs/deprecations",
+        "source": "https://developers.openai.com/api/docs/models/gpt-5-nano"
       },
       "gpt-5.1": {
         "displayName": "GPT-5.1",
         "reasoningEfforts": [
+          "none",
           "low",
           "medium",
           "high"
@@ -27637,16 +28151,19 @@
           "flex"
         ],
         "status": "deprecated",
-        "defaultReasoning": "medium",
+        "defaultReasoning": "none",
         "defaultSpeed": "standard",
-        "status_source_url": "https://developers.openai.com/api/docs/deprecations"
+        "status_source_url": "https://developers.openai.com/api/docs/deprecations",
+        "source": "https://developers.openai.com/api/docs/models/gpt-5.1"
       },
       "gpt-5.2": {
         "displayName": "GPT-5.2",
         "reasoningEfforts": [
+          "none",
           "low",
           "medium",
-          "high"
+          "high",
+          "xhigh"
         ],
         "speeds": [
           "standard",
@@ -27654,15 +28171,18 @@
           "flex"
         ],
         "status": "active",
-        "defaultReasoning": "medium",
-        "defaultSpeed": "standard"
+        "defaultReasoning": "none",
+        "defaultSpeed": "standard",
+        "source": "https://developers.openai.com/api/docs/models/gpt-5.2"
       },
       "gpt-5.4": {
         "displayName": "GPT-5.4",
         "reasoningEfforts": [
+          "none",
           "low",
           "medium",
-          "high"
+          "high",
+          "xhigh"
         ],
         "speeds": [
           "standard",
@@ -27670,15 +28190,18 @@
           "flex"
         ],
         "status": "active",
-        "defaultReasoning": "medium",
-        "defaultSpeed": "standard"
+        "defaultReasoning": "none",
+        "defaultSpeed": "standard",
+        "source": "https://developers.openai.com/api/docs/models/gpt-5.4"
       },
       "gpt-5.4-mini": {
         "displayName": "GPT-5.4 Mini",
         "reasoningEfforts": [
+          "none",
           "low",
           "medium",
-          "high"
+          "high",
+          "xhigh"
         ],
         "speeds": [
           "standard",
@@ -27686,15 +28209,18 @@
           "flex"
         ],
         "status": "active",
-        "defaultReasoning": "medium",
-        "defaultSpeed": "standard"
+        "defaultReasoning": "none",
+        "defaultSpeed": "standard",
+        "source": "https://developers.openai.com/api/docs/models/gpt-5.4-mini"
       },
       "gpt-5.4-nano": {
         "displayName": "GPT-5.4 Nano",
         "reasoningEfforts": [
+          "none",
           "low",
           "medium",
-          "high"
+          "high",
+          "xhigh"
         ],
         "speeds": [
           "standard",
@@ -27702,16 +28228,19 @@
           "flex"
         ],
         "status": "deprecated",
-        "defaultReasoning": "medium",
+        "defaultReasoning": "none",
         "defaultSpeed": "standard",
-        "status_source_url": "https://developers.openai.com/api/docs/deprecations"
+        "status_source_url": "https://developers.openai.com/api/docs/deprecations",
+        "source": "https://developers.openai.com/api/docs/models/gpt-5.4-nano"
       },
       "gpt-5.5": {
         "displayName": "GPT-5.5",
         "reasoningEfforts": [
+          "none",
           "low",
           "medium",
-          "high"
+          "high",
+          "xhigh"
         ],
         "speeds": [
           "standard",
@@ -27720,7 +28249,8 @@
         ],
         "status": "active",
         "defaultReasoning": "medium",
-        "defaultSpeed": "standard"
+        "defaultSpeed": "standard",
+        "source": "https://developers.openai.com/api/docs/models/gpt-5.5"
       },
       "o1": {
         "displayName": "o1",
@@ -27772,7 +28302,8 @@
         "status": "deprecated",
         "defaultReasoning": "medium",
         "defaultSpeed": "standard",
-        "status_source_url": "https://developers.openai.com/api/docs/deprecations"
+        "status_source_url": "https://developers.openai.com/api/docs/deprecations",
+        "source": "https://developers.openai.com/api/docs/models/o3"
       },
       "o3-mini": {
         "displayName": "o3-mini",
@@ -27864,44 +28395,62 @@
       },
       "gpt-5-pro": {
         "displayName": "GPT-5 Pro",
-        "reasoningEfforts": [],
+        "reasoningEfforts": [
+          "high"
+        ],
         "speeds": [
           "standard"
         ],
         "status": "deprecated",
-        "defaultReasoning": null,
+        "defaultReasoning": "high",
         "defaultSpeed": "standard",
-        "status_source_url": "https://developers.openai.com/api/docs/deprecations"
+        "status_source_url": "https://developers.openai.com/api/docs/deprecations",
+        "source": "https://developers.openai.com/api/docs/models/gpt-5-pro"
       },
       "gpt-5.2-pro": {
         "displayName": "GPT-5.2 Pro",
-        "reasoningEfforts": [],
+        "reasoningEfforts": [
+          "medium",
+          "high",
+          "xhigh"
+        ],
         "speeds": [
           "standard"
         ],
         "status": "active",
-        "defaultReasoning": null,
-        "defaultSpeed": "standard"
+        "defaultReasoning": "medium",
+        "defaultSpeed": "standard",
+        "source": "https://developers.openai.com/api/docs/models/gpt-5.2-pro"
       },
       "gpt-5.4-pro": {
         "displayName": "GPT-5.4 Pro",
-        "reasoningEfforts": [],
+        "reasoningEfforts": [
+          "medium",
+          "high",
+          "xhigh"
+        ],
         "speeds": [
           "standard"
         ],
         "status": "active",
-        "defaultReasoning": null,
-        "defaultSpeed": "standard"
+        "defaultReasoning": "medium",
+        "defaultSpeed": "standard",
+        "source": "https://developers.openai.com/api/docs/models/gpt-5.4-pro"
       },
       "gpt-5.5-pro": {
         "displayName": "GPT-5.5 Pro",
-        "reasoningEfforts": [],
+        "reasoningEfforts": [
+          "medium",
+          "high",
+          "xhigh"
+        ],
         "speeds": [
           "standard"
         ],
         "status": "active",
-        "defaultReasoning": null,
-        "defaultSpeed": "standard"
+        "defaultReasoning": "high",
+        "defaultSpeed": "standard",
+        "source": "https://developers.openai.com/api/docs/models/gpt-5.5-pro"
       },
       "gpt-5-chat-latest": {
         "displayName": "GPT-5 Chat Latest",
@@ -27918,6 +28467,248 @@
           "source_url": "https://developers.openai.com/api/docs/models/gpt-5-chat-latest"
         },
         "status_source_url": "https://developers.openai.com/api/docs/deprecations"
+      },
+      "gpt-5.3-codex": {
+        "displayName": "GPT-5.3 Codex",
+        "source": "https://developers.openai.com/api/docs/guides/reasoning",
+        "status": "deprecated",
+        "speeds": [
+          "standard"
+        ],
+        "defaultSpeed": "standard",
+        "reasoningEfforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh"
+        ],
+        "defaultReasoning": "medium"
+      },
+      "gpt-daybreak-blue-latest": {
+        "displayName": "Daybreak Blue",
+        "source": "https://developers.openai.com/api/docs/guides/reasoning",
+        "status": "deprecated",
+        "speeds": [
+          "standard"
+        ],
+        "defaultSpeed": "standard",
+        "reasoningEfforts": [
+          "none",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "defaultReasoning": "medium"
+      },
+      "gpt-daybreak-red-latest": {
+        "displayName": "Daybreak Red",
+        "source": "https://developers.openai.com/api/docs/guides/reasoning",
+        "status": "deprecated",
+        "speeds": [
+          "standard"
+        ],
+        "defaultSpeed": "standard",
+        "reasoningEfforts": [
+          "none",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "defaultReasoning": "medium"
+      },
+      "gpt-6.2-astra": {
+        "displayName": "GPT-6.2 Astra",
+        "source": "https://developers.openai.com/api/docs/guides/reasoning",
+        "status": "active",
+        "speeds": [
+          "standard"
+        ],
+        "defaultSpeed": "standard",
+        "reasoningEfforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "defaultReasoning": "medium"
+      },
+      "gpt-6.1-terra": {
+        "displayName": "GPT-6.1 Terra",
+        "source": "https://developers.openai.com/api/docs/guides/reasoning",
+        "status": "active",
+        "speeds": [
+          "standard"
+        ],
+        "defaultSpeed": "standard",
+        "reasoningEfforts": [
+          "none",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "defaultReasoning": "medium"
+      },
+      "gpt-6.2-sol-healthcare": {
+        "displayName": "GPT-6.2 Sol Healthcare",
+        "source": "https://developers.openai.com/api/docs/guides/reasoning",
+        "status": "active",
+        "speeds": [
+          "standard"
+        ],
+        "defaultSpeed": "standard",
+        "reasoningEfforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "defaultReasoning": "medium"
+      },
+      "gpt-6.2-sol": {
+        "displayName": "GPT-6.2 Sol",
+        "source": "https://developers.openai.com/api/docs/guides/reasoning",
+        "status": "active",
+        "speeds": [
+          "standard"
+        ],
+        "defaultSpeed": "standard",
+        "reasoningEfforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "defaultReasoning": "medium"
+      },
+      "gpt-6-astra-healthcare": {
+        "displayName": "GPT-6 Astra Healthcare",
+        "source": "https://developers.openai.com/api/docs/guides/reasoning",
+        "status": "active",
+        "speeds": [
+          "standard"
+        ],
+        "defaultSpeed": "standard",
+        "reasoningEfforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "defaultReasoning": "medium"
+      },
+      "gpt-6.1-sol-healthcare": {
+        "displayName": "GPT-6.1 Sol Healthcare",
+        "source": "https://developers.openai.com/api/docs/guides/reasoning",
+        "status": "active",
+        "speeds": [
+          "standard"
+        ],
+        "defaultSpeed": "standard",
+        "reasoningEfforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "defaultReasoning": "medium"
+      },
+      "gpt-6.2-astra-healthcare": {
+        "displayName": "GPT-6.2 Astra Healthcare",
+        "source": "https://developers.openai.com/api/docs/guides/reasoning",
+        "status": "active",
+        "speeds": [
+          "standard"
+        ],
+        "defaultSpeed": "standard",
+        "reasoningEfforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "defaultReasoning": "medium"
+      },
+      "gpt-6.3-astra": {
+        "displayName": "GPT-6.3 Astra",
+        "source": "https://developers.openai.com/api/docs/guides/reasoning",
+        "status": "active",
+        "speeds": [
+          "standard"
+        ],
+        "defaultSpeed": "standard",
+        "reasoningEfforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "defaultReasoning": "medium"
+      },
+      "gpt-6.1-terra-healthcare": {
+        "displayName": "GPT-6.1 Terra Healthcare",
+        "source": "https://developers.openai.com/api/docs/guides/reasoning",
+        "status": "active",
+        "speeds": [
+          "standard"
+        ],
+        "defaultSpeed": "standard",
+        "reasoningEfforts": [
+          "none",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "defaultReasoning": "medium"
+      },
+      "gpt-6.3-astra-healthcare": {
+        "displayName": "GPT-6.3 Astra Healthcare",
+        "source": "https://developers.openai.com/api/docs/guides/reasoning",
+        "status": "active",
+        "speeds": [
+          "standard"
+        ],
+        "defaultSpeed": "standard",
+        "reasoningEfforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "defaultReasoning": "medium"
+      },
+      "gpt-6-luna-healthcare": {
+        "displayName": "GPT-6 Luna Healthcare",
+        "source": "https://developers.openai.com/api/docs/guides/reasoning",
+        "status": "active",
+        "speeds": [
+          "standard"
+        ],
+        "defaultSpeed": "standard",
+        "reasoningEfforts": [
+          "none",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "defaultReasoning": "medium"
       }
     }
   },
@@ -27971,7 +28762,22 @@
             "lookup",
             "repair"
           ]
-        }
+        },
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "none",
+              "minimal",
+              "low",
+              "medium",
+              "high",
+              "max"
+            ],
+            "default": "high",
+            "off_value": "none"
+          }
+        ]
       },
       {
         "id": "inkling-2-mini-ud-iq3_xxs",
@@ -28013,7 +28819,23 @@
             "lookup",
             "repair"
           ]
-        }
+        },
+        "description": "A sparse model for multi-step reasoning and tool use. About 5.4B of its 26B parameters are active per token.",
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "none",
+              "minimal",
+              "low",
+              "medium",
+              "high",
+              "max"
+            ],
+            "default": "high",
+            "off_value": "none"
+          }
+        ]
       },
       {
         "id": "apodex-1.1-mini-q4_k_m",
@@ -28055,7 +28877,14 @@
             "lookup",
             "repair"
           ]
-        }
+        },
+        "description": "Built for research projects that combine documents, data analysis, code and repeated tool calls.",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "none"
+          }
+        ]
       },
       {
         "id": "apodex-1.1-mini-q3_k_m",
@@ -28097,7 +28926,14 @@
             "lookup",
             "repair"
           ]
-        }
+        },
+        "description": "Built for research projects that combine documents, data analysis, code and repeated tool calls.",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "none"
+          }
+        ]
       },
       {
         "id": "qwopus3.8-27b-flash-q4_k_m",
@@ -28110,7 +28946,7 @@
         "size": 16810714336,
         "sha256": "1b76ad1596d6afc0b6e38a2b45b404462920739bd3087960b7a18a74ca938a74",
         "architecture": "qwen35",
-        "disable_thinking": true,
+        "disable_thinking": false,
         "memory_gb": 32,
         "license_url": "https://huggingface.co/Qwen/Qwen3.8-27B/blob/1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0/LICENSE",
         "repository_created": "2026-09-04",
@@ -28139,7 +28975,20 @@
             "departure",
             "repair"
           ]
-        }
+        },
+        "description": "A faster Qwen3.8 fine-tune designed to spend fewer tokens reasoning during coding and tool use.",
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "none",
+              "low",
+              "medium",
+              "xhigh"
+            ],
+            "default": "xhigh"
+          }
+        ]
       },
       {
         "id": "qwopus3.8-27b-flash-q5_k_m",
@@ -28153,7 +29002,7 @@
         "sha256": "abc97cf74cae75be61667f3c640d9abc76ad87c617a10ee1fa47beb66aec3746",
         "architecture": "qwen35",
         "quantization": "Q5_K_M",
-        "disable_thinking": true,
+        "disable_thinking": false,
         "memory_gb": 48,
         "license_url": "https://huggingface.co/Qwen/Qwen3.8-27B/blob/1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0/LICENSE",
         "repository_created": "2026-09-04",
@@ -28181,7 +29030,20 @@
             "departure",
             "repair"
           ]
-        }
+        },
+        "description": "A faster Qwen3.8 fine-tune designed to spend fewer tokens reasoning during coding and tool use.",
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "none",
+              "low",
+              "medium",
+              "xhigh"
+            ],
+            "default": "xhigh"
+          }
+        ]
       },
       {
         "id": "muse-glimmer-30b-q4_k_m",
@@ -28211,7 +29073,8 @@
           "quantized_bytes": 3712024576
         },
         "capabilities": [
-          "Native tools"
+          "Native tools",
+          "Reasoning"
         ],
         "local_evaluation": {
           "suite": "2026-12-14",
@@ -28222,7 +29085,21 @@
             "lookup",
             "repair"
           ]
-        }
+        },
+        "description": "A reasoning model for planning and calling tools across multiple steps. It always thinks before answering.",
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "low",
+              "medium",
+              "high",
+              "xhigh"
+            ],
+            "default": "high",
+            "parameter": "reasoning_strength"
+          }
+        ]
       },
       {
         "id": "qwen4-35b-a3b-iq3_xxs",
@@ -28265,7 +29142,20 @@
             "lookup",
             "repair"
           ]
-        }
+        },
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "none",
+              "low",
+              "high",
+              "xhigh"
+            ],
+            "default": "high"
+          }
+        ],
+        "description": "Qwen’s open mixture-of-experts model for coding, tool use and long documents. It activates about 3B of its 35B parameters per token."
       },
       {
         "id": "qwen3.8-27b-ud-q4_k_m",
@@ -28283,7 +29173,7 @@
         "size": 16464440224,
         "sha256": "322e194ff79741c7baa497c240f677f54b201b0efab44ca8e50f122b39123482",
         "architecture": "qwen35",
-        "disable_thinking": true,
+        "disable_thinking": false,
         "memory_gb": 32,
         "license_url": "https://huggingface.co/Qwen/Qwen3.8-27B/blob/1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0/LICENSE",
         "repository_created": "2026-08-13",
@@ -28312,7 +29202,20 @@
             "departure",
             "repair"
           ]
-        }
+        },
+        "description": "A dense model for coding, analysis and long tasks. Extra High spends more tokens checking assumptions.",
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "none",
+              "low",
+              "medium",
+              "xhigh"
+            ],
+            "default": "xhigh"
+          }
+        ]
       },
       {
         "id": "qwen3.8-9b-distill-q4_k_m",
@@ -28355,7 +29258,14 @@
             "lookup",
             "repair"
           ]
-        }
+        },
+        "description": "A smaller distillation of Qwen3.8. This build has a simple thinking switch.",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "none"
+          }
+        ]
       },
       {
         "id": "qwen3.6-27b-q4_k_m",
@@ -28397,7 +29307,14 @@
             "lookup",
             "repair"
           ]
-        }
+        },
+        "description": "A dense 27B model for coding, instruction following and multi-step tool use.",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "none"
+          }
+        ]
       },
       {
         "id": "qwen3.5-0.8b-q4_k_m",
@@ -28436,7 +29353,14 @@
             "handoff",
             "revision"
           ]
-        }
+        },
+        "description": "A compact multilingual model for everyday writing, summarization and tool use.",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "none"
+          }
+        ]
       },
       {
         "id": "qwen3.5-2b-q4_k_m",
@@ -28476,7 +29400,14 @@
             "revision",
             "departure"
           ]
-        }
+        },
+        "description": "A compact multilingual model for everyday writing, summarization and tool use.",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "none"
+          }
+        ]
       },
       {
         "id": "qwen3.5-4b-q4_k_m",
@@ -28518,7 +29449,14 @@
             "lookup",
             "repair"
           ]
-        }
+        },
+        "description": "A compact multilingual model for everyday writing, summarization and tool use.",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "none"
+          }
+        ]
       },
       {
         "id": "qwen3.5-9b-q4_k_m",
@@ -28561,7 +29499,14 @@
             "lookup",
             "repair"
           ]
-        }
+        },
+        "description": "A compact multilingual model for everyday writing, summarization and tool use.",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "none"
+          }
+        ]
       },
       {
         "id": "qwen3-0.6b-ollama-q4_k_m",
@@ -28601,7 +29546,13 @@
             "handoff",
             "revision"
           ]
-        }
+        },
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "none"
+          }
+        ]
       },
       {
         "id": "qwen3-0.6b-q4_k_m",
@@ -28646,7 +29597,8 @@
           "passed": [
             "handoff"
           ]
-        }
+        },
+        "description": "A multilingual chat model that can switch between short answers and longer reasoning."
       },
       {
         "id": "qwen3-1.7b-q4_k_m",
@@ -28684,7 +29636,14 @@
           "passed": [
             "revision"
           ]
-        }
+        },
+        "description": "A multilingual chat model that can switch between short answers and longer reasoning.",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "none"
+          }
+        ]
       },
       {
         "id": "qwen3-4b-q4_k_m",
@@ -28725,7 +29684,14 @@
             "departure",
             "repair"
           ]
-        }
+        },
+        "description": "A multilingual chat model that can switch between short answers and longer reasoning.",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "none"
+          }
+        ]
       },
       {
         "id": "qwen3-4b-instruct-2507-abliterated-q4_k_m",
@@ -28768,7 +29734,8 @@
             "lookup",
             "repair"
           ]
-        }
+        },
+        "description": "A community modification of Qwen3 Instruct with reduced refusals. This release answers directly."
       },
       {
         "id": "qwen3-8b-q4_k_m",
@@ -28810,7 +29777,14 @@
             "lookup",
             "repair"
           ]
-        }
+        },
+        "description": "A multilingual chat model that can switch between short answers and longer reasoning.",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "none"
+          }
+        ]
       },
       {
         "id": "qwen3-8b-abliterated-v2-q4_k_m",
@@ -28854,7 +29828,14 @@
             "lookup",
             "repair"
           ]
-        }
+        },
+        "description": "A community variant of Qwen3 8B modified to reduce refusals.",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "none"
+          }
+        ]
       },
       {
         "id": "qwen3-14b-q4_k_m",
@@ -28895,7 +29876,14 @@
             "departure",
             "repair"
           ]
-        }
+        },
+        "description": "A multilingual chat model that can switch between short answers and longer reasoning.",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "none"
+          }
+        ]
       },
       {
         "id": "qwen3-30b-a3b-q4_k_m",
@@ -28937,7 +29925,14 @@
             "lookup",
             "repair"
           ]
-        }
+        },
+        "description": "A mixture-of-experts model for multilingual chat and reasoning. About 3B parameters are active per token.",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "none"
+          }
+        ]
       },
       {
         "id": "qwen2.5-1.5b-instruct-q4_k_m",
@@ -28975,7 +29970,8 @@
             "handoff",
             "revision"
           ]
-        }
+        },
+        "description": "A small instruction-following model for summarization, extraction and short conversations."
       },
       {
         "id": "dolphin3.0-llama3.2-3b-q4_k_m",
@@ -29020,7 +30016,8 @@
           "passed": [
             "revision"
           ]
-        }
+        },
+        "description": "A Llama-based conversational model tuned for following instructions with fewer refusals."
       },
       {
         "id": "dolphin3.0-llama3.2-3b-q3_k_m",
@@ -29058,7 +30055,8 @@
           "passed": [
             "revision"
           ]
-        }
+        },
+        "description": "A Llama-based conversational model tuned for following instructions with fewer refusals."
       },
       {
         "id": "dolphin3.0-llama3.1-8b-q4_k_m",
@@ -29096,7 +30094,8 @@
           "passed": [
             "revision"
           ]
-        }
+        },
+        "description": "A Llama-based conversational model tuned for following instructions with fewer refusals."
       },
       {
         "id": "hermes3-llama3.1-8b-q4_k_m",
@@ -29135,7 +30134,8 @@
             "handoff",
             "revision"
           ]
-        }
+        },
+        "description": "A Llama-based assistant tuned for role-play, structured replies and function calls."
       },
       {
         "id": "hermes3-llama3.2-3b-q4_k_m",
@@ -29174,7 +30174,8 @@
             "revision",
             "departure"
           ]
-        }
+        },
+        "description": "A Llama-based assistant tuned for role-play, structured replies and function calls."
       },
       {
         "id": "mistral-nemo-12b-instruct-q4_k_m",
@@ -29213,7 +30214,8 @@
             "revision",
             "departure"
           ]
-        }
+        },
+        "description": "A multilingual 12B model for conversation, writing and code, developed by Mistral AI and NVIDIA."
       },
       {
         "id": "mistral-small-3.2-24b-instruct-q4_k_m",
@@ -29255,7 +30257,8 @@
             "lookup",
             "repair"
           ]
-        }
+        },
+        "description": "An instruction model tuned for more reliable function calls and fewer repetitive responses."
       },
       {
         "id": "ollama-ripple-preview-latest-a392aaeadf2a",
@@ -29329,7 +30332,13 @@
             "lookup",
             "repair"
           ]
-        }
+        },
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "on"
+          }
+        ]
       },
       {
         "id": "ollama-lfm3-latest-3793e1e6e226",
@@ -29371,7 +30380,13 @@
             "lookup",
             "repair"
           ]
-        }
+        },
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "on"
+          }
+        ]
       },
       {
         "id": "ollama-ornith-latest-af63361d2ac3",
@@ -29413,7 +30428,13 @@
             "lookup",
             "repair"
           ]
-        }
+        },
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "on"
+          }
+        ]
       },
       {
         "id": "ollama-flint-latest-97cc8009ff9b",
@@ -29498,7 +30519,18 @@
             "lookup",
             "repair"
           ]
-        }
+        },
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "none",
+              "low",
+              "high"
+            ],
+            "default": "high"
+          }
+        ]
       },
       {
         "id": "ollama-laguna-s-2.1-latest-948255a146c0",
@@ -29530,6 +30562,12 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
+        ],
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "on"
+          }
         ]
       },
       {
@@ -29573,7 +30611,13 @@
             "lookup",
             "repair"
           ]
-        }
+        },
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "on"
+          }
+        ]
       },
       {
         "id": "ollama-north-mini-code-1.0-latest-2e6b0d32b7ff",
@@ -29617,7 +30661,18 @@
             "lookup",
             "repair"
           ]
-        }
+        },
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "none",
+              "on"
+            ],
+            "default": "on",
+            "off_value": "none"
+          }
+        ]
       },
       {
         "id": "ollama-granite4.1-3b-662b0626cd58",
@@ -29699,7 +30754,13 @@
             "lookup",
             "repair"
           ]
-        }
+        },
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "on"
+          }
+        ]
       },
       {
         "id": "ollama-medgemma-latest-d1d201b9e957",
@@ -29944,7 +31005,13 @@
             "revision",
             "departure"
           ]
-        }
+        },
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "on"
+          }
+        ]
       },
       {
         "id": "ollama-qwen2.5-latest-2bada8a74506",
@@ -30771,7 +31838,13 @@
         "local_evaluation": {
           "suite": "2026-12-14",
           "passed": []
-        }
+        },
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "on"
+          }
+        ]
       },
       {
         "id": "ollama-falcon3-latest-3717a52b7aea",
@@ -32989,6 +34062,12 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
+        ],
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "on"
+          }
         ]
       },
       {
@@ -33904,7 +34983,20 @@
             "lookup",
             "repair"
           ]
-        }
+        },
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "none",
+              "low",
+              "high",
+              "xhigh"
+            ],
+            "default": "high"
+          }
+        ],
+        "description": "Qwen’s open mixture-of-experts model for coding, tool use and long documents. It activates about 3B of its 35B parameters per token."
       },
       {
         "id": "qwen4-35b-a3b-iq1_m",
@@ -33919,7 +35011,7 @@
         "sha256": "0c243c91b96f7c62ec0e8a6ba09934475bdc58155a577ca4f19fbc04f7c503d8",
         "architecture": "qwen4exp",
         "quantization": "IQ1_M",
-        "disable_thinking": true,
+        "disable_thinking": false,
         "memory_gb": 32,
         "license_url": "https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/e45bb9529f2e6c3f4c2c91984926a3e1619f296d/LICENSE",
         "limit": {
@@ -33940,7 +35032,20 @@
         "local_evaluation": {
           "suite": "2026-12-14",
           "passed": []
-        }
+        },
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "none",
+              "low",
+              "high",
+              "xhigh"
+            ],
+            "default": "high"
+          }
+        ],
+        "description": "Qwen’s open mixture-of-experts model for coding, tool use and long documents. It activates about 3B of its 35B parameters per token."
       },
       {
         "id": "gguf-13e6af49c47760a4",
@@ -33981,7 +35086,14 @@
             "revision",
             "lookup"
           ]
-        }
+        },
+        "description": "A small 3B model with optional reasoning. Turn thinking off for faster direct answers.",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "none"
+          }
+        ]
       },
       {
         "id": "gguf-5d89fb9600b8ffa8",
@@ -34023,7 +35135,14 @@
             "lookup",
             "repair"
           ]
-        }
+        },
+        "description": "A small 3B model with optional reasoning. Turn thinking off for faster direct answers.",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "none"
+          }
+        ]
       },
       {
         "id": "gguf-ce7e36fe9782fbe4",
@@ -34064,7 +35183,14 @@
             "revision",
             "lookup"
           ]
-        }
+        },
+        "description": "A small 3B model with optional reasoning. Turn thinking off for faster direct answers.",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "none"
+          }
+        ]
       },
       {
         "id": "gguf-dabbb25b4fb947d9",
@@ -34106,7 +35232,14 @@
             "lookup",
             "repair"
           ]
-        }
+        },
+        "description": "A small 3B model with optional reasoning. Turn thinking off for faster direct answers.",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "none"
+          }
+        ]
       },
       {
         "id": "gguf-2f60415c7d53ee5e",
@@ -34120,7 +35253,7 @@
         "sha256": "2f60415c7d53ee5eac22c9cde2261716d40a862f40b0e1e3a07ca276b014cc1b",
         "architecture": "qwen4exp",
         "quantization": "IQ1_M",
-        "disable_thinking": true,
+        "disable_thinking": false,
         "disk_backed_weight_bytes": 11520258048,
         "memory_gb": 32,
         "license_url": "https://huggingface.co/bartowski/ukisai_Swift-Qwen4-35B-A3B-GGUF#license",
@@ -34151,7 +35284,18 @@
             "lookup",
             "repair"
           ]
-        }
+        },
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "xhigh"
+            ],
+            "default": "xhigh"
+          }
+        ],
+        "guidance_url": "https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B#efficiency-across-reasoning-efforts",
+        "description": "UkisAI tuned Qwen4 for faster answers by reducing the number of thinking tokens. The publisher recommends Extra High."
       },
       {
         "id": "gguf-19692bebd415ee84",
@@ -34195,7 +35339,18 @@
             "departure",
             "lookup"
           ]
-        }
+        },
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "xhigh"
+            ],
+            "default": "xhigh"
+          }
+        ],
+        "guidance_url": "https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B#efficiency-across-reasoning-efforts",
+        "description": "UkisAI tuned Qwen4 for faster answers by reducing the number of thinking tokens. The publisher recommends Extra High."
       },
       {
         "id": "gguf-89cd2a603220a3a5",
@@ -34209,7 +35364,7 @@
         "sha256": "89cd2a603220a3a51cb417c9abf71255660dbf75af98facab92ae8e4e4271c9e",
         "architecture": "qwen4exp",
         "quantization": "IQ1_M",
-        "disable_thinking": true,
+        "disable_thinking": false,
         "disk_backed_weight_bytes": 11520258048,
         "abliterated": true,
         "memory_gb": 32,
@@ -34235,7 +35390,20 @@
         "local_evaluation": {
           "suite": "2026-12-14",
           "passed": []
-        }
+        },
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "none",
+              "low",
+              "high",
+              "xhigh"
+            ],
+            "default": "high"
+          }
+        ],
+        "description": "A community Qwen4 variant modified to reduce refusals while retaining thinking and tool use."
       },
       {
         "id": "gguf-39261ddf8bc20ca7",
@@ -34280,7 +35448,20 @@
             "departure",
             "lookup"
           ]
-        }
+        },
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "none",
+              "low",
+              "high",
+              "xhigh"
+            ],
+            "default": "high"
+          }
+        ],
+        "description": "A community Qwen4 variant modified to reduce refusals while retaining thinking and tool use."
       },
       {
         "id": "gguf-ec9f7bb8f191c4e8",
@@ -34325,7 +35506,18 @@
             "lookup",
             "repair"
           ]
-        }
+        },
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "low",
+              "high"
+            ],
+            "default": "high"
+          }
+        ],
+        "description": "A Qwen4 variant for cybersecurity tasks. Its publisher reports the most consistent results at Low and High."
       },
       {
         "id": "gguf-ecc91950beaff35d",
@@ -34369,7 +35561,14 @@
             "lookup",
             "repair"
           ]
-        }
+        },
+        "description": "A community Gemma 4 fine-tune for character dialogue and consistent writing style. Fritz runs the text model.",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "on"
+          }
+        ]
       },
       {
         "id": "gguf-15de1f950864ffa5",
@@ -34413,7 +35612,20 @@
             "departure",
             "lookup"
           ]
-        }
+        },
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "none",
+              "low",
+              "high",
+              "xhigh"
+            ],
+            "default": "high"
+          }
+        ],
+        "description": "A Qwen4 variant tuned for fewer refusals. It retains the original thinking controls."
       },
       {
         "id": "gguf-a7254fdeb94baa5f",
@@ -34458,7 +35670,20 @@
             "lookup",
             "repair"
           ]
-        }
+        },
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "none",
+              "low",
+              "high",
+              "xhigh"
+            ],
+            "default": "high"
+          }
+        ],
+        "description": "A reduced-refusal Qwen4 build calibrated with examples from 30 programming languages."
       },
       {
         "id": "gguf-d69c3ce95548bfbc",
@@ -34503,7 +35728,20 @@
             "lookup",
             "repair"
           ]
-        }
+        },
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "none",
+              "low",
+              "high",
+              "xhigh"
+            ],
+            "default": "high"
+          }
+        ],
+        "description": "A Qwen4 variant with extra prompt modes for reasoning and creative writing. Complex modes can use long contexts."
       },
       {
         "id": "gguf-412000bbbca3f164",
@@ -34548,7 +35786,20 @@
             "lookup",
             "repair"
           ]
-        }
+        },
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "none",
+              "low",
+              "high",
+              "xhigh"
+            ],
+            "default": "high"
+          }
+        ],
+        "description": "A reduced-refusal Qwen4 variant. Low can help keep longer answers within the output limit."
       },
       {
         "id": "gguf-412efb6176a3fac8",
@@ -34593,7 +35844,20 @@
             "lookup",
             "repair"
           ]
-        }
+        },
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "none",
+              "low",
+              "high",
+              "xhigh"
+            ],
+            "default": "high"
+          }
+        ],
+        "description": "A Qwen4 variant with custom reasoning and writing modes. Its publisher suggests at least 100K context for complex tasks."
       },
       {
         "id": "gguf-1d7422fa4aa77eb1",
@@ -34637,7 +35901,14 @@
             "lookup",
             "repair"
           ]
-        }
+        },
+        "description": "A model for medical text and research. This local build accepts text only.",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "on"
+          }
+        ]
       },
       {
         "id": "gguf-daa7d7c2e4f122df",
@@ -34672,7 +35943,20 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
-        ]
+        ],
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "none",
+              "low",
+              "high",
+              "xhigh"
+            ],
+            "default": "high"
+          }
+        ],
+        "description": "Qwen’s open mixture-of-experts model for coding, tool use and long documents. It activates about 3B of its 35B parameters per token."
       },
       {
         "id": "gguf-9cff2adfa4e32eb2",
@@ -34710,7 +35994,8 @@
         "local_evaluation": {
           "suite": "2026-12-14",
           "passed": []
-        }
+        },
+        "description": "A small language model designed to retrieve facts from separate knowledge packs. Fritz does not bundle those packs."
       },
       {
         "id": "gguf-af08c459099d2cd2",
@@ -34724,7 +36009,7 @@
         "sha256": "af08c459099d2cd27863e2f4596967e513a4142d95341e44329b300513a37546",
         "architecture": "lfm3",
         "quantization": "Q4_K_M",
-        "disable_thinking": true,
+        "disable_thinking": false,
         "memory_gb": 8,
         "license_url": "https://huggingface.co/Mincofficial/Minico-M2-1.7B-GGUF#license",
         "weights_url": "https://huggingface.co/Mincofficial/Minico-M2-1.7B-GGUF/blob/51c2a0fe75ee0923d5a143498454203b9091b1a8/Minico-M2-1.7B-Q4_K_M.gguf",
@@ -34754,7 +36039,19 @@
             "lookup",
             "repair"
           ]
-        }
+        },
+        "description": "A compact LFM3 derivative with three reasoning levels for tasks such as math and coding.",
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "low",
+              "high",
+              "max"
+            ],
+            "default": "high"
+          }
+        ]
       },
       {
         "id": "gguf-bc3200b06c84314d",
@@ -34798,7 +36095,100 @@
             "lookup",
             "repair"
           ]
-        }
+        },
+        "description": "An experimental sparse diffusion model. It uses about 1.3B active parameters per token.",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "on"
+          }
+        ]
+      },
+      {
+        "id": "gguf-73ff46b64535b63c",
+        "name": "HauhauCS Qwen4 35B-A3B Uncensored Balanced (IQ4_XS)",
+        "family": "HauhauCS",
+        "category": "llm",
+        "repository": "HauhauCS/Qwen4-35B-A3B-Uncensored-HauhauCS-Balanced",
+        "revision": "0750406588815b19857082c9c05c7ba4ba05ce21",
+        "file": "Qwen4-35B-A3B-Uncensored-HauhauCS-Balanced-IQ4_XS.gguf",
+        "size": 41236796224,
+        "sha256": "73ff46b64535b63c45c23297c4824b18ad6f92df3f14a0ea248014e01d1f097e",
+        "architecture": "qwen4exp",
+        "quantization": "IQ4_XS",
+        "disable_thinking": false,
+        "disk_backed_weight_bytes": 21760487424,
+        "memory_gb": 23,
+        "license_url": "https://huggingface.co/HauhauCS/Qwen4-35B-A3B-Uncensored-HauhauCS-Balanced#license",
+        "weights_url": "https://huggingface.co/HauhauCS/Qwen4-35B-A3B-Uncensored-HauhauCS-Balanced/blob/0750406588815b19857082c9c05c7ba4ba05ce21/Qwen4-35B-A3B-Uncensored-HauhauCS-Balanced-IQ4_XS.gguf",
+        "limit": {
+          "context": 1048576,
+          "source_url": "https://huggingface.co/HauhauCS/Qwen4-35B-A3B-Uncensored-HauhauCS-Balanced"
+        },
+        "release_date": "2026-12-15",
+        "release_date_source_url": "https://huggingface.co/HauhauCS/Qwen4-35B-A3B-Uncensored-HauhauCS-Balanced/commit/0750406588815b19857082c9c05c7ba4ba05ce21",
+        "release_date_basis": "weight_publication",
+        "runtime_verified": false,
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ],
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "none",
+              "low",
+              "high",
+              "xhigh"
+            ],
+            "default": "high"
+          }
+        ],
+        "description": "HauhauCS’s Balanced variant of Qwen4 reduces refusals while preserving the base reasoning controls."
+      },
+      {
+        "id": "gguf-e7c326f1addc8224",
+        "name": "SelfForge-35B (Q4_K_M)",
+        "family": "joshuaswarren",
+        "category": "llm",
+        "repository": "joshuaswarren/SelfForge-35B",
+        "revision": "ba8192919604dafcb094f5b6d432790595d69ab5",
+        "file": "SelfForge-35B-gen3.2-Q4_K_M.gguf",
+        "size": 36078192000,
+        "sha256": "e7c326f1addc8224636511a25d9f1109a48ee8eee335e473c514b5bb1d080f79",
+        "architecture": "qwen4exp",
+        "quantization": "Q4_K_M",
+        "disable_thinking": false,
+        "disk_backed_weight_bytes": 14080315392,
+        "memory_gb": 48,
+        "license_url": "https://huggingface.co/joshuaswarren/SelfForge-35B#license",
+        "weights_url": "https://huggingface.co/joshuaswarren/SelfForge-35B/blob/ba8192919604dafcb094f5b6d432790595d69ab5/SelfForge-35B-gen3.2-Q4_K_M.gguf",
+        "limit": {
+          "context": 1048576,
+          "source_url": "https://huggingface.co/joshuaswarren/SelfForge-35B"
+        },
+        "release_date": "2026-12-15",
+        "release_date_source_url": "https://huggingface.co/joshuaswarren/SelfForge-35B/commit/1c32b3b8f1e90b0896523cd34656b544dbb1e044",
+        "release_date_basis": "weight_publication",
+        "runtime_verified": false,
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ],
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "none",
+              "low",
+              "high",
+              "xhigh"
+            ],
+            "default": "high"
+          }
+        ],
+        "description": "A Qwen4 coding fine-tune trained on GPU kernel and systems programming patches checked on hardware."
       }
     ]
   },
@@ -34866,7 +36256,8 @@
             "departure",
             "repair"
           ]
-        }
+        },
+        "description": "An experimental English decision model for short prompts of up to 512 tokens."
       },
       {
         "id": "kev-4b",
@@ -34949,7 +36340,8 @@
             "lookup",
             "repair"
           ]
-        }
+        },
+        "description": "An experimental 4B model for judging a fixed set of alternatives locally."
       },
       {
         "id": "bosun-v3.1-0.6b-f16",
@@ -35026,7 +36418,8 @@
             "lookup",
             "repair"
           ]
-        }
+        },
+        "description": "A compact decision model that scores choices in a single pass on Apple silicon."
       },
       {
         "id": "pplx-decider-flash-v1.2-q8_0",
@@ -35067,7 +36460,8 @@
             "lookup",
             "repair"
           ]
-        }
+        },
+        "description": "A local model for selecting among supplied choices and returning probabilities."
       }
     ]
   },
@@ -35086,7 +36480,8 @@
         "output": 0,
         "cache_read": 0.01
       },
-      "cost_source_url": "https://developers.openai.com/api/docs/guides/decisions"
+      "cost_source_url": "https://developers.openai.com/api/docs/guides/decisions",
+      "description": "GPT-6 Luna on the Decisions API scores choices and returns probabilities."
     },
     "jev": {
       "id": "jev-latest",
@@ -35101,7 +36496,8 @@
         "input": 0.042,
         "output": 0
       },
-      "cost_source_url": "https://docs.typesafe.ai/models"
+      "cost_source_url": "https://docs.typesafe.ai/models",
+      "description": "TypeSafe’s hosted model for scoring decisions from a fixed set of choices."
     }
   },
   "ollama_local": {
@@ -35111,7 +36507,7 @@
         "id": "qwen4",
         "name": "Qwen 4",
         "family": "Qwen",
-        "description": "Qwen 4 is Alibaba's newest open model, is fast and efficient, built for long, multi-step work like coding, agents and everyday knowledge tasks.",
+        "description": "Qwen’s open mixture-of-experts model for coding, tool use and long documents. It activates about 3B of its 35B parameters per token.",
         "capabilities": [
           "vision",
           "tools",
@@ -35226,7 +36622,46 @@
             "format": "MLX"
           }
         ],
-        "variants_source_url": "https://ollama.com/library/qwen4/tags"
+        "variants_source_url": "https://ollama.com/library/qwen4/tags",
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "none",
+              "low",
+              "high",
+              "xhigh"
+            ],
+            "default": "high"
+          }
+        ],
+        "effort_tags": [
+          "latest",
+          "35b-a3b",
+          "35b-a3b-q4_K_M",
+          "35b-a3b-bf16",
+          "35b-a3b-gguf-bf16"
+        ]
+      },
+      {
+        "id": "nemotron-3.5-decision",
+        "name": "Nemotron 3.5 Decision",
+        "family": "Nemotron",
+        "description": "NVIDIA's open 8B decision model returns choices, yes/no probabilities, and scores for the questions you supply",
+        "capabilities": [
+          "decision"
+        ],
+        "reference_variant": {
+          "tag": "latest",
+          "download_sizes": [
+            "7.2 GB",
+            "8.9 GB"
+          ],
+          "context_window": "128K",
+          "inputs": [
+            "Text"
+          ]
+        }
       },
       {
         "id": "medgemma2",
@@ -36991,7 +38426,23 @@
           ]
         },
         "release_date": "2025-08-05",
-        "release_date_source_url": "https://openai.com/index/introducing-gpt-oss/"
+        "release_date_source_url": "https://openai.com/index/introducing-gpt-oss/",
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "default": "medium"
+          }
+        ],
+        "effort_tags": [
+          "latest",
+          "20b",
+          "120b"
+        ]
       },
       {
         "id": "gemma2",

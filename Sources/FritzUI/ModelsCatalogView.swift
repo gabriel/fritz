@@ -208,6 +208,7 @@ public struct ModelsCatalogView: View {
                 && matchesDownloadFilter($0) && (query.isEmpty
                     || $0.displayName.localizedStandardContains(query)
                     || $0.modelID.localizedStandardContains(query)
+                    || $0.guidance.details.localizedStandardContains(query)
                     || descriptors[$0.modelID]?.catalogCapabilities.joined(separator: " ").localizedStandardContains(query) == true
                     || descriptors[$0.modelID]?.ollamaListing?.matchesCatalogSearch(query) == true
                     || (descriptors[$0.modelID]?.family ?? $0.displayProvider.displayName)
@@ -433,10 +434,10 @@ public struct ModelsCatalogView: View {
                 case .model(let model):
                     modelName(model.model.displayName, type: model.kind.rawValue,
                               unverified: model.descriptor?.runtimeVerified == false)
-                        .help(model.model.modelID)
+                        .help([model.model.modelID, model.model.guidance.details].joined(separator: "\n"))
                 case .ollama(let listing):
                     modelName(listing.name, type: listing.kind.rawValue)
-                        .help(listing.id)
+                        .help([listing.id, listing.description].compactMap { $0 }.joined(separator: "\n"))
                 }
             }.width(min: 180, max: .infinity)
             TableColumn("Capabilities") { row in
@@ -813,7 +814,7 @@ public struct ModelsCatalogView: View {
         .sheet(item: $providerModels) { row in
             ProviderModelsSheet(
                 models: row.models.map { DiscoveredAIModel(id: $0.modelID, displayName: $0.displayName, context: $0.context) },
-                recentModelIDs: store.recentIDs, connectionID: row.connection?.id, title: row.name,
+                recentModelIDs: store.recentIDs, connectionID: row.connection?.id, title: row.name, provider: row.preset,
                 releaseDate: row.latestRelease == nil ? nil : { store.modelCatalog.releaseDate(provider: row.preset, modelID: $0) },
                 capabilities: { id in row.models.first { $0.modelID == id }.map { remoteTags($0).filter { $0 != "Tools" } } ?? [] }
             )
@@ -938,6 +939,9 @@ private struct OllamaListingDetails: View {
     var body: some View {
         FritzDialog(listing.name, separatesActions: true) {
             VStack(alignment: .leading, spacing: 14) {
+                if let summary = ModelGuidance.lookup(.adapter(.ollama), modelID: listing.id).reasoningSummary {
+                    Text(summary).fixedSize(horizontal: false, vertical: true)
+                }
                 if let description = listing.description {
                     Text(description).fixedSize(horizontal: false, vertical: true)
                 }

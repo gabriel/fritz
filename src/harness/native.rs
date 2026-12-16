@@ -55,7 +55,7 @@ impl Session {
             ProviderKind::Anthropic => base["system"] = json!(system),
             ProviderKind::Gemini => {
                 base["systemInstruction"] = json!({"parts":[{"text":system}]});
-                base["generationConfig"] = json!({"maxOutputTokens":8192});
+                base["generationConfig"]["maxOutputTokens"] = json!(8192);
             }
             _ => history[0]["content"] = json!(system),
         }
@@ -819,6 +819,80 @@ fn required(v: &Value, field: &str) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn effort_survives_native_session_configuration_only_for_supported_levels() {
+        let id = uuid::Uuid::new_v4();
+        for (provider, model, effort, field, expected, invalid) in [
+            (
+                ProviderKind::Gemini,
+                "gemini-3.5-flash-lite",
+                "minimal",
+                "/generationConfig/thinkingConfig/thinkingLevel",
+                json!("MINIMAL"),
+                "max",
+            ),
+            (
+                ProviderKind::Anthropic,
+                "claude-opus-4-6",
+                "max",
+                "/output_config/effort",
+                json!("max"),
+                "xhigh",
+            ),
+            (
+                ProviderKind::Openrouter,
+                "qwen/qwen4-35b-a3b",
+                "low",
+                "/reasoning/effort",
+                json!("low"),
+                "medium",
+            ),
+            (
+                ProviderKind::Openrouter,
+                "z-ai/glm-5",
+                "none",
+                "/reasoning/enabled",
+                json!(false),
+                "high",
+            ),
+            (
+                ProviderKind::Ollama,
+                "gpt-oss:20b",
+                "medium",
+                "/think",
+                json!("medium"),
+                "none",
+            ),
+            (
+                ProviderKind::Ollama,
+                "qwen4:latest",
+                "none",
+                "/think",
+                json!(false),
+                "medium",
+            ),
+        ] {
+            let connection = Connection {
+                id,
+                name: "Fixture".into(),
+                provider,
+                base_url: None,
+                model_id: model.into(),
+            };
+            let mut request: ChatRequest = serde_json::from_value(json!({
+                "connectionId":id,"model":model,"effort":effort,"messages":[{"role":"user","content":"Hi"}]
+            })).unwrap();
+            let mut session = Session::new(&connection, &request, "instructions").unwrap();
+            session.set_output_limit(Some(4096));
+            assert_eq!(session.base.pointer(field), Some(&expected), "{model}");
+            request.effort = Some(invalid.into());
+            assert!(
+                Session::new(&connection, &request, "instructions").is_err(),
+                "{model}"
+            );
+        }
+    }
 
     #[test]
     fn user_photo_reaches_each_provider_as_an_image_input() {
