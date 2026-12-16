@@ -117,7 +117,19 @@ struct FritzSettingsView: View {
         case .workspaces:
             WorkspaceSettingsView()
         case .memory:
-            FritzMemorySettingsView(agent: state.agent)
+            @Bindable var settings = state.settings
+            VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Toggle("Automatically Save Memories", isOn: $settings.automaticMemories)
+                        .toggleStyle(.switch)
+                    Text("When enabled, Fritz sends excerpts from your new messages and saved memories to the model in Settings → Decision. Automatic can use a remote provider.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                    if let error = settings.error { Text(error).foregroundStyle(.orange) }
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 16)
+                FritzMemorySettingsView(agent: state.agent, generation: settings.memoryGeneration)
+            }
         case .whatsapp:
             WhatsAppSettingsView(
                 client: IntegrationClient(transport: state.agent), appName: "Fritz",
@@ -331,6 +343,7 @@ struct FritzMemorySettingsView: View {
     struct Entry: Decodable, Identifiable, Equatable {
         var id = UUID()
         var text: String
+        var automatic: Bool?
 
         var trimmedText: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
     }
@@ -358,6 +371,7 @@ struct FritzMemorySettingsView: View {
     }
 
     let agent: AgentClient
+    let generation: MemoryGeneration?
     var request: MemoryRequest? = nil
     @Environment(\.dismiss) private var dismiss
     @FocusState private var editorFocused: Bool
@@ -401,7 +415,7 @@ struct FritzMemorySettingsView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
         }
-        .task(id: agent.isRunning) {
+        .task(id: agent.isRunning ? generation?.revision : nil) {
             if agent.isRunning { await load() }
             else { list = nil }
         }
@@ -412,7 +426,11 @@ struct FritzMemorySettingsView: View {
             get: { deleting != nil },
             set: { if !$0 { deleting = nil } }
         ), presenting: deleting) { entry in
-            Button("Delete", role: .destructive) { mutation = .delete(entry.id) }
+            Button("Delete", role: .destructive) {
+                // Do not let a queued message from before the deletion recreate this fact.
+                generation?.cancel()
+                mutation = .delete(entry.id)
+            }
             Button("Cancel", role: .cancel) {}
         } message: { entry in
             Text(entry.text)
@@ -432,6 +450,10 @@ struct FritzMemorySettingsView: View {
                     Text("Multiple matches. Choose a memory to delete.").font(.callout)
                 } else if let warning = list.warning(for: draft) {
                     Label(warning, systemImage: "exclamationmark.triangle").font(.callout)
+                } else if let error = generation?.error {
+                    Text(error).foregroundStyle(.orange).textSelection(.enabled)
+                } else if generation?.isRunning == true {
+                    ProgressView("Checking for new memories").controlSize(.small)
                 }
                 if !list.entries.isEmpty {
                     HStack(spacing: 12) {
@@ -514,6 +536,12 @@ struct FritzMemorySettingsView: View {
                     .lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                if entry.automatic == true {
+                    Label("Automatic", systemImage: "sparkles")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .help("Saved automatically from chat")
+                }
                 Menu("Memory Actions", systemImage: "ellipsis") { actions(for: entry) }
                     .labelStyle(.iconOnly)
                     .menuStyle(.borderlessButton)

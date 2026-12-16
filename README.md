@@ -38,6 +38,8 @@ follow-up questions, time calculations, file actions and reminder intent.
 3. Ask a question. Fritz saves the reply and your next draft. Click the info
    button beside the paperclip to open **Chat Context** and review your draft,
    memories, conversation history and instructions before sending.
+   To save facts and preferences from new messages, choose a decision model
+   and enable [automatic memories](docs/chat.md#automatic-memories) in **Settings → Memory**.
 4. Start a **New Chat** with ⌘N. Open [**Previous Chats**](docs/chat.md#previous-chats)
    to resume, archive or delete a conversation. You can also ask Fritz to look
    up a previous discussion.

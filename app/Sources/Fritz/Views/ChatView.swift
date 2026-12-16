@@ -424,6 +424,11 @@ struct ChatView: View {
 }
 
 struct ChatContextView: View {
+    private struct PreviewID: Equatable {
+        let isResponding: Bool
+        let memoryRevision: UUID?
+    }
+
     let chat: ChatStore
     let tabs: BrowserTabs
     @Environment(\.dismiss) private var dismiss
@@ -483,12 +488,13 @@ struct ChatContextView: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
             .navigationDestination(isPresented: $managingMemories) {
-                FritzMemorySettingsView(agent: chat.agent)
+                FritzMemorySettingsView(agent: chat.agent, generation: chat.memoryGeneration)
                     .navigationTitle("Memories")
             }
         }
         .frame(width: 560, height: 420)
-        .task(id: managingMemories ? nil : chat.isResponding) {
+        .task(id: managingMemories ? nil : PreviewID(isResponding: chat.isResponding,
+                                                      memoryRevision: chat.memoryGeneration?.revision)) {
             if !managingMemories { await load() }
         }
     }

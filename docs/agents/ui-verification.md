@@ -32,6 +32,11 @@ the following surfaces, include these behaviors:
   Confirm /remember prefills the field for review, check /memories, and compare
   Chat Context with a mock request after compaction. Verify /forget
   requires confirmation and that deletion removes the entry from the next memory snapshot.
+  Enable Automatically Save Memories in a disposable workspace with a mock
+  decision provider. Check that a new fact appears once with the Automatic label
+  in an open list, that editing clears the label, and that deletion survives
+  relaunch. Check an unavailable decision model, a cancelled chat and disabling
+  generation during a judgment. Verify another workspace still defaults to off.
   Confirm OpenUI renders by default and that a saved opt-out survives restart.
 - **Local model status:** Check the upper-right toolbar at minimum and normal
   widths. Verify the chat extends to the bottom inset with no status bar or View

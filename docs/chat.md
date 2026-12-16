@@ -139,6 +139,27 @@ the current entries in each chat turn sent to the selected model, including
 remote providers. Edits and deletions apply to subsequent turns. Earlier
 messages may still contain information discussed before the edit or deletion.
 
+### Automatic memories
+
+Choose a [decision model](decision-models.md) in **Settings → Decision**, then
+turn on **Settings → Memory → Automatically Save Memories**. This is off by
+default in each workspace. After a successful chat reply, Fritz can save one
+sentence from your latest message as a lasting fact or preference. It never
+scans past chats for memories.
+
+The decision model receives short excerpts of your message and the current
+saved memories so it can skip similar or conflicting facts. **Automatic** can
+choose a remote decision provider even when you chat locally. Select an
+installed local decision model to keep this step on your Mac. Attachment
+contents, assistant replies and tool results stay out of this judgment.
+
+Review entries marked **Automatic** in Memories. Double-click to edit one or
+use its menu to delete it. Saving an edit removes the Automatic label. Turning
+the setting off stops generation and keeps existing entries. Fritz filters
+repeated text directly, but the model can miss paraphrases or misjudge which
+facts are useful. An unavailable model or failed judgment leaves the chat
+reply intact and shows an error in Memories.
+
 ## Context and browsing
 
 Click the info button beside the paperclip to open **Chat Context**. The sheet

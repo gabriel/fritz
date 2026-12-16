@@ -15,6 +15,11 @@ then the first configured remote decision provider. You can also select a specif
 becomes unavailable, choose another model or switch back to Automatic. Remote
 decision providers receive the evidence supplied to the tool.
 
+The same selection applies to [automatic memories](chat.md#automatic-memories)
+when enabled in **Settings → Memory**. Fritz sends candidate sentences and
+saved memories to the decision model after a successful reply. This works
+independently of the chat model's tool support.
+
 Download a decision model from **Local Models** or add a decision provider in
 **Remote Models**. The catalog buttons in **Settings → Decision** open each list
 with its Decision Models filter active. Decision models are

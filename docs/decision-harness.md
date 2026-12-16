@@ -56,6 +56,10 @@ the model artifact and license. See the [publisher's model card](https://hugging
 The first local release is an explicitly invoked backend. See
 [local decision evaluation](agents/local-decision-evaluation.md) for the measured
 scope and limitations. Chat can request a judgment explicitly through its decision tool.
+With [automatic memories](chat.md#automatic-memories) enabled, the app also
+uses the selected model for a separate choice after a successful chat. The
+app owns the candidate text, duplicate checks and storage policy. The model
+can select a sentence or skip it. This workflow has no live quality evaluation.
 
 For a local adapter, pin the weights and their license, verify new downloads before publication,
 keep inference inside the decision harness, and measure answer quality and
