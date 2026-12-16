@@ -25,8 +25,12 @@ the following surfaces, include these behaviors:
   memory, then create another workspace. Verify Fritz reopens without that draft,
   memory or provider. Switch back and verify restoration. Disable the feature and
   confirm the switcher disappears and the other workspace survives re-enabling.
-- **Memory and context:** Save a synthetic fact with /remember, check /memories,
-  and compare Chat Context with a mock request after compaction. Verify /forget
+- **Memory and context:** Open Memories from the toolbar with no saved entries.
+  Check the compact sheet, Liquid Glass controls and sharing notice in both
+  appearances. Add a synthetic fact with Return, then another with Add. Check
+  sheet resizing, search, and the empty state after deleting the last entry.
+  Confirm /remember prefills the field for review, check /memories, and compare
+  Chat Context with a mock request after compaction. Verify /forget
   requires confirmation and that deletion removes the entry from the next memory snapshot.
   Confirm OpenUI renders by default and that a saved opt-out survives restart.
 - **Local model status:** Check the upper-right toolbar at minimum and normal
@@ -107,9 +111,10 @@ the following surfaces, include these behaviors:
   and borderless group fills. General appearance,
   update channel, and CLI install feedback. Click the label, blank space, and
   chevron in General’s Licenses row. Verify the sheet scrolls through the local
-  model licenses and Ollama link and closes with Done. In Memory, verify the
-  native list and toolbar in empty and populated states, and exercise adding,
-  searching, editing by double-click and deleting from the row menu. In long Settings
+  model licenses and Ollama link and closes with Done. In Memory, verify inline
+  entry in both empty and populated states. Check blank and oversized input,
+  search, double-click editing, Cancel, and deletion from the row menu. Confirm
+  an unfinished addition survives editing another memory. In long Settings
   pages, check that overlay and always-visible scrollbars stay on the right
   edge of the detail column.
   In Decision, verify the unboxed catalog links and their diagonal arrows.

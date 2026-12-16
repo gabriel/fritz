@@ -430,16 +430,7 @@ private struct FritzWorkspaceView: View {
                 browserTabs.updateMentionRegistry(items)
             }
             .sheet(item: $memories) { request in
-                NavigationStack {
-                    FritzMemorySettingsView(agent: state.agent, request: request)
-                        .navigationTitle("Memories")
-                        .toolbar {
-                            ToolbarItem(placement: .confirmationAction) {
-                                Button("Done") { memories = nil }
-                            }
-                        }
-                }
-                .frame(width: 560, height: 420)
+                FritzMemorySettingsView(agent: state.agent, request: request)
             }
             .sheet(item: $selectedModelStatus) { model in
                 LocalModelStatusSheet(store: state.providers, runtime: state.localModels,

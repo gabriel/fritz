@@ -91,11 +91,7 @@ struct FritzSettingsView: View {
                 .font(settingsRowFont)
         }
         // Keep a toolbar host so the unified titlebar retains the sidebar outline.
-        .toolbar {
-            if state.settingsTab != .memory {
-                settingsToolbarHost
-            }
-        }
+        .toolbar { settingsToolbarHost }
         .onChange(of: state.providers.modelStorage.settingsRequestID, initial: true) { _, request in
             if request != nil { state.selectSettings(.general) }
         }
@@ -332,144 +328,183 @@ enum MemoryRequest: Identifiable {
 }
 
 struct FritzMemorySettingsView: View {
-    struct Entry: Decodable, Identifiable {
+    struct Entry: Decodable, Identifiable, Equatable {
         var id = UUID()
-        let text: String
+        var text: String
+
+        var trimmedText: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
     }
 
     struct MemoryList: Decodable {
         let entries: [Entry]
+        static let entryLimit = 24
+        static let storageLimit = 4096
+        var usedBytes: Int { entries.reduce(0) { $0 + $1.text.utf8.count } }
+
+        func warning(for draft: Entry) -> String? {
+            let original = entries.first { $0.id == draft.id }
+            if original == nil, entries.count >= Self.entryLimit { return "Delete a memory to add another." }
+            let available = Self.storageLimit - usedBytes + (original?.text.utf8.count ?? 0)
+            if available <= 0 { return "Shorten or delete a memory to make room." }
+            let limit = min(1024, available)
+            let count = draft.trimmedText.utf8.count
+            return count > limit ? "\(count) of \(limit) bytes. Shorten this memory." : nil
+        }
+    }
+
+    private enum Mutation: Equatable {
+        case save(Entry)
+        case delete(UUID)
     }
 
     let agent: AgentClient
     var request: MemoryRequest? = nil
+    @Environment(\.dismiss) private var dismiss
+    @FocusState private var editorFocused: Bool
     @State private var handledRequest = false
-    @State private var pendingAddition = ""
-    @State private var entries: [Entry]?
-    @State private var selection: UUID?
-    @State private var loading = false
-    @State private var deletingEntry = false
+    @State private var addition = Entry(text: "")
     @State private var editing: Entry?
     @State private var deleting: Entry?
+    @State private var mutation: Mutation?
+    @State private var list: MemoryList?
+    @State private var selection: UUID?
+    @State private var search = ""
+    @State private var loading = false
     @State private var error: String?
 
-    private var canEdit: Bool { agent.isRunning && entries != nil && !loading && !deletingEntry }
-
-    @State private var search = ""
+    private var draft: Entry { editing ?? addition }
+    private var canEdit: Bool { agent.isRunning && list != nil && !loading && mutation == nil }
+    private var canSave: Bool { canEdit && !draft.trimmedText.isEmpty && list?.warning(for: draft) == nil }
     private var visibleEntries: [Entry] {
-        (entries ?? []).filter { search.isEmpty || $0.text.localizedCaseInsensitiveContains(search) }
-    }
-    private var selectedEntry: Entry? { visibleEntries.first { $0.id == selection } }
-    private var usedBytes: Int { (entries ?? []).reduce(0) { $0 + $1.text.utf8.count } }
-    private static let entryLimit = 24
-    private static let storageLimit = 4096
-    private static let sharingNotice = "Fritz sends all saved memories with every message, even to remote models."
-
-    private var capacityWarning: String? {
-        if (entries?.count ?? 0) >= Self.entryLimit { return "Delete a memory to add another." }
-        if usedBytes >= Self.storageLimit { return "Shorten or delete a memory to make room." }
-        return nil
+        (list?.entries ?? []).filter { search.isEmpty || $0.text.localizedCaseInsensitiveContains(search) }
     }
 
     var body: some View {
-        VStack(spacing: 12) {
-            if !agent.isRunning {
-                ContentUnavailableView("Memories Unavailable", systemImage: "brain",
-                                       description: Text(agent.startupError ?? "The Fritz agent is stopped."))
-            } else if let entries {
-                if entries.isEmpty {
-                    ContentUnavailableView {
-                        Label {
-                            Text("No Saved Memories")
-                        } icon: {
-                            Image(systemName: "brain").foregroundStyle(.tint)
-                        }
-                    } description: {
-                        Text("Try “Remember that I prefer metric units” in chat.")
-                    } actions: {
-                        addButton.buttonStyle(.borderedProminent)
-                    }
-                } else {
-                    HStack(spacing: 12) {
-                        FritzSearchField("Search memories", text: $search)
-                        if request != nil { addButton }
-                    }
-                    memoryList
-                    usage(count: entries.count)
-                }
-                if let error {
-                    Text(error).foregroundStyle(.red).textSelection(.enabled)
-                } else if case .forget(let text) = request, search == text, visibleEntries.count > 1 {
-                    Text("Multiple matches. Choose a memory to delete.").font(.callout)
-                }
-                Text(Self.sharingNotice)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            } else if let error, !loading {
-                ContentUnavailableView {
-                    Label("Couldn’t Load Memories", systemImage: "exclamationmark.triangle")
-                } description: {
-                    Text(error).textSelection(.enabled)
+        Group {
+            if request != nil {
+                FritzDialog("Memories") {
+                    content.padding(.horizontal, 24)
                 } actions: {
-                    Button("Try Again") { Task { await load() } }
+                    let editingInPlace = editing != nil && list != nil
+                    Button("Done") { dismiss() }
+                        .buttonStyle(FritzButtonStyle(.floating))
+                        .keyboardShortcut(editingInPlace ? nil : .cancelAction)
+                        .disabled(mutation != nil || editingInPlace)
                 }
+                .padding(.vertical, 12)
+                .frame(width: 560)
+                .fritzFittedSheet()
             } else {
-                ProgressView("Loading Memories").controlSize(.small)
-            }
-        }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 16)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .toolbar {
-            if request == nil {
-                if #available(macOS 26.0, *) {
-                    ToolbarSpacer(.flexible, placement: .primaryAction)
-                }
-                ToolbarItem(placement: .primaryAction) { addButton }
+                content
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 16)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
         }
         .task(id: agent.isRunning) {
             if agent.isRunning { await load() }
-            else { entries = nil }
+            else { list = nil }
         }
-        .sheet(item: $editing) { entry in
-            let original = entries?.first { $0.id == entry.id }
-            let available = Self.storageLimit - usedBytes + (original?.text.utf8.count ?? 0)
-            ChatInstructionsSheet(title: original == nil ? "Add Memory" : "Edit Memory",
-                                  instructions: entry.text, resetValue: nil,
-                                  footer: Self.sharingNotice, byteLimit: min(1024, available),
-                                  prompt: "What should Fritz remember?") { text in
-                let saved: MemoryList = try await agent.request("memory.save", params: [
-                    "id": entry.id.uuidString, "text": text,
-                ])
-                entries = saved.entries
-                search = ""
-                selection = entry.id
-                error = nil
-            }
+        .task(id: mutation) {
+            if let mutation { await apply(mutation) }
         }
         .alert("Delete Memory?", isPresented: Binding(
             get: { deleting != nil },
             set: { if !$0 { deleting = nil } }
         ), presenting: deleting) { entry in
-            Button("Delete", role: .destructive) {
-                deletingEntry = true
-                Task { await delete(entry.id) }
-            }
+            Button("Delete", role: .destructive) { mutation = .delete(entry.id) }
             Button("Cancel", role: .cancel) {}
         } message: { entry in
             Text(entry.text)
         }
     }
 
-    private var addButton: some View {
-        Button("Add Memory…", systemImage: "plus") {
-            editing = Entry(text: pendingAddition)
-            pendingAddition = ""
+    @ViewBuilder private var content: some View {
+        if !agent.isRunning {
+            ContentUnavailableView("Memories Unavailable", systemImage: "brain",
+                                   description: Text(agent.startupError ?? "The Fritz agent is stopped."))
+        } else if let list {
+            VStack(alignment: .leading, spacing: 12) {
+                editor
+                if let error {
+                    Text(error).foregroundStyle(.red).textSelection(.enabled)
+                } else if case .forget(let text) = request, search == text, visibleEntries.count > 1 {
+                    Text("Multiple matches. Choose a memory to delete.").font(.callout)
+                } else if let warning = list.warning(for: draft) {
+                    Label(warning, systemImage: "exclamationmark.triangle").font(.callout)
+                }
+                if !list.entries.isEmpty {
+                    HStack(spacing: 12) {
+                        FritzSearchField("Search memories", text: $search)
+                        Text("\(list.entries.count) of \(MemoryList.entryLimit) memories")
+                            .font(.callout).foregroundStyle(.secondary).monospacedDigit()
+                            .accessibilityValue("\(list.usedBytes) of \(MemoryList.storageLimit) bytes")
+                            .help("\(list.usedBytes) of \(MemoryList.storageLimit) bytes")
+                    }
+                    memoryList
+                        .frame(idealHeight: 220)
+                }
+                Text("Fritz sends all saved memories with every message, even to remote models.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        } else if let error, !loading {
+            ContentUnavailableView {
+                Label("Couldn’t Load Memories", systemImage: "exclamationmark.triangle")
+            } description: {
+                Text(error).textSelection(.enabled)
+            } actions: {
+                Button("Try Again") { Task { await load() } }
+                    .buttonStyle(FritzButtonStyle(.floating))
+            }
+        } else {
+            ProgressView("Loading Memories").controlSize(.small)
         }
-        .help(capacityWarning ?? "Add Memory…")
-        .disabled(!canEdit || capacityWarning != nil)
+    }
+
+    private var editor: some View {
+        HStack(spacing: 8) {
+            let field = TextField("What should Fritz remember?", text: Binding(
+                get: { draft.text },
+                set: { text in
+                    if editing != nil { editing?.text = text }
+                    else { addition.text = text }
+                    error = nil
+                }
+            ), axis: .vertical)
+            .textFieldStyle(.plain)
+            .lineLimit(1...4)
+            .fixedSize(horizontal: false, vertical: true)
+            .focused($editorFocused)
+            .onSubmit(save)
+            .onKeyPress(.return, phases: .down) { key in
+                guard key.modifiers.isEmpty else { return .ignored }
+                save()
+                return .handled
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 9)
+            if #available(macOS 26.0, *) {
+                field.glassEffect(.regular, in: .rect(cornerRadius: 18))
+            } else {
+                field.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18))
+            }
+            if editing != nil {
+                Button("Cancel") {
+                    editing = nil
+                    error = nil
+                    editorFocused = true
+                }
+                .buttonStyle(FritzButtonStyle(.floating, size: .large))
+                .keyboardShortcut(.cancelAction)
+            }
+            Button(editing == nil ? "Add" : "Save", action: save)
+                .buttonStyle(FritzButtonStyle(.floatingPrimary, size: .large))
+                .disabled(!canSave)
+        }
+        .modifier(FritzGlassControlGroup())
+        .disabled(!canEdit)
+        .onAppear { editorFocused = search.isEmpty && deleting == nil }
     }
 
     private var memoryList: some View {
@@ -493,65 +528,78 @@ struct FritzMemorySettingsView: View {
         .scrollContentBackground(.hidden)
         .background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 8))
         .accessibilityLabel("Saved Memories")
-        .onDeleteCommand { if canEdit { deleting = selectedEntry } }
-        .disabled(!canEdit)
+        .onDeleteCommand { deleting = visibleEntries.first { $0.id == selection } }
         .contextMenu(forSelectionType: UUID.self) { ids in
-            if let id = ids.first, let entry = entries?.first(where: { $0.id == id }) {
+            if let entry = visibleEntries.first(where: { ids.contains($0.id) }) {
                 actions(for: entry)
             }
         } primaryAction: { ids in
-            if let id = ids.first { editing = entries?.first { $0.id == id } }
+            if let entry = visibleEntries.first(where: { ids.contains($0.id) }) { edit(entry) }
         }
+        .disabled(!canEdit || editing != nil)
         .overlay {
             if visibleEntries.isEmpty { ContentUnavailableView.search(text: search) }
         }
     }
 
     @ViewBuilder private func actions(for entry: Entry) -> some View {
-        Button("Edit…", systemImage: "pencil") { editing = entry }
+        Button("Edit", systemImage: "pencil") { edit(entry) }
         Button("Delete…", systemImage: "trash", role: .destructive) { deleting = entry }
     }
 
-    private func usage(count: Int) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                Text("\(count) of \(Self.entryLimit) memories")
-                Spacer()
-                let fraction = Double(usedBytes) / Double(Self.storageLimit)
-                Text("Storage")
-                    .accessibilityHidden(true)
-                ProgressView(value: fraction)
-                    .frame(width: 80)
-                    .accessibilityLabel("Memory storage")
-                    .accessibilityValue("\(usedBytes) of \(Self.storageLimit) bytes")
-                    .help("\(usedBytes) of \(Self.storageLimit) bytes")
+    private func edit(_ entry: Entry) {
+        editing = entry
+        selection = entry.id
+        error = nil
+        editorFocused = true
+    }
+
+    private func save() {
+        guard canSave else { return }
+        mutation = .save(draft)
+    }
+
+    private func apply(_ change: Mutation) async {
+        defer { mutation = nil }
+        do {
+            switch change {
+            case .save(let entry):
+                list = try await agent.request("memory.save", params: [
+                    "id": entry.id.uuidString, "text": entry.trimmedText,
+                ], as: MemoryList.self)
+                if editing == nil { addition = Entry(text: "") }
+                editing = nil
+                selection = entry.id
+                search = ""
+                editorFocused = true
+            case .delete(let id):
+                list = try await agent.request("memory.delete", params: ["id": id.uuidString], as: MemoryList.self)
+                if selection == id { selection = nil }
+                if list?.entries.isEmpty == true { search = "" }
             }
-            .foregroundStyle(.secondary)
-            .monospacedDigit()
-            if let capacityWarning {
-                Label(capacityWarning, systemImage: "exclamationmark.triangle")
-            }
+            error = nil
+        } catch {
+            guard !Task.isCancelled else { return }
+            self.error = error.localizedDescription
         }
-        .font(.callout)
     }
 
     private func load() async {
         loading = true
         defer { if !Task.isCancelled { loading = false } }
         do {
-            let list: MemoryList = try await agent.request("memory.list")
+            let result: MemoryList = try await agent.request("memory.list")
             guard !Task.isCancelled else { return }
-            entries = list.entries
+            list = result
             error = nil
             guard !handledRequest else { return }
             handledRequest = true
             switch request ?? .list {
             case .list: break
             case .add(let text):
-                if capacityWarning == nil { editing = Entry(text: text) }
-                else { pendingAddition = text }
+                addition.text = text
             case .forget(let text):
-                let matches = list.entries.filter { $0.text.localizedCaseInsensitiveContains(text) }
+                let matches = result.entries.filter { $0.text.localizedCaseInsensitiveContains(text) }
                 if matches.count == 1 {
                     selection = matches[0].id
                     deleting = matches[0]
@@ -561,18 +609,6 @@ struct FritzMemorySettingsView: View {
             }
         } catch {
             guard !Task.isCancelled else { return }
-            self.error = error.localizedDescription
-        }
-    }
-
-    private func delete(_ id: UUID) async {
-        defer { deletingEntry = false }
-        do {
-            let list: MemoryList = try await agent.request("memory.delete", params: ["id": id.uuidString])
-            entries = list.entries
-            if selection == id { selection = nil }
-            error = nil
-        } catch {
             self.error = error.localizedDescription
         }
     }
@@ -934,67 +970,33 @@ struct ChatInstructionsSheet: View {
     @State var instructions: String
     let resetValue: String?
     let footer: String?
-    var byteLimit: Int? = nil
-    var prompt: String? = nil
-    private var byteCount: Int { instructions.trimmingCharacters(in: .whitespacesAndNewlines).utf8.count }
-    private var invalid: Bool { byteLimit.map { byteCount == 0 || byteCount > $0 } ?? false }
     let save: (String) async throws -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @FocusState private var editorFocused: Bool
     @State private var saving = false
     @State private var error: String?
 
     var body: some View {
         FritzDialog(title) {
             VStack(alignment: .leading, spacing: 10) {
-                let editor = TextEditor(text: $instructions)
+                TextEditor(text: $instructions)
                     .font(.body)
                     .accessibilityLabel(title)
-                if let prompt {
-                    editor
-                        .focused($editorFocused)
-                        .scrollContentBackground(.hidden)
-                        .frame(height: 96)
-                        .overlay(alignment: .topLeading) {
-                            if instructions.isEmpty {
-                                Text(prompt)
-                                    .font(.body)
-                                    .foregroundStyle(.secondary)
-                                    .padding(.leading, 5)
-                                    .allowsHitTesting(false)
-                                    .accessibilityHidden(true)
-                            }
-                        }
-                        .padding(10)
-                        .background(.background, in: RoundedRectangle(cornerRadius: 8))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 8)
-                                .strokeBorder(editorFocused ? Color.accentColor : .secondary.opacity(0.3))
-                                .allowsHitTesting(false)
-                        }
-                        .onAppear { editorFocused = true }
-                } else {
-                    editor.frame(height: 160).border(.quaternary)
-                }
+                    .frame(height: 160)
+                    .border(.quaternary)
                 if let footer { Text(footer).font(.callout).foregroundStyle(.secondary) }
                 if let error { Text(error).foregroundStyle(.orange) }
             }
             .padding(.horizontal, 24)
             .disabled(saving)
         } actions: {
-            if let byteLimit {
-                Text("\(byteCount) of \(byteLimit) bytes")
-                    .font(.callout).monospacedDigit()
-                    .foregroundStyle(byteCount > byteLimit ? Color.red : Color.secondary)
-            }
             if let resetValue {
                 Button(resetValue.isEmpty ? "Clear" : "Restore Default") { instructions = resetValue }
                     .disabled(saving || instructions == resetValue)
             }
             Spacer()
             Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).disabled(saving)
-            Button("Save", action: commit).keyboardShortcut(.defaultAction).disabled(saving || invalid)
+            Button("Save", action: commit).keyboardShortcut(.defaultAction).disabled(saving)
         }
         .padding(.vertical, 12)
         .frame(width: 490)

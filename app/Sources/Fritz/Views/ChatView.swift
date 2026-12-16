@@ -483,7 +483,7 @@ struct ChatContextView: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
             .navigationDestination(isPresented: $managingMemories) {
-                FritzMemorySettingsView(agent: chat.agent, request: .list)
+                FritzMemorySettingsView(agent: chat.agent)
                     .navigationTitle("Memories")
             }
         }

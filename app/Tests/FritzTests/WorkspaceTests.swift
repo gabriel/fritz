@@ -70,6 +70,24 @@ import FritzUpdates
         XCTAssertEqual(saved?.draft, "Plan a trip")
     }
 
+    func testMemoryDraftLimitsCreditTheEntryBeingEdited() {
+        typealias Entry = FritzMemorySettingsView.Entry
+        typealias MemoryList = FritzMemorySettingsView.MemoryList
+
+        let full = MemoryList(entries: (0..<24).map { Entry(text: "Fact \($0)") })
+        XCTAssertNotNil(full.warning(for: Entry(text: "One more")))
+        let replacement = Entry(id: full.entries[0].id, text: String(repeating: "é", count: 512))
+        XCTAssertNil(full.warning(for: replacement))
+        XCTAssertNotNil(full.warning(for: Entry(id: replacement.id, text: replacement.text + "x")))
+
+        let large = (0..<3).map { _ in Entry(text: String(repeating: "a", count: 1024)) }
+        let original = Entry(text: String(repeating: "b", count: 1020))
+        let almostFull = MemoryList(entries: large + [original])
+        XCTAssertNil(almostFull.warning(for: Entry(text: "  cafe\n")))
+        XCTAssertNotNil(almostFull.warning(for: Entry(text: "café")))
+        XCTAssertNil(almostFull.warning(for: Entry(id: original.id, text: replacement.text)))
+    }
+
     func testNewChatKeepsDraftPrivateAndRecallsPreviousMessagesOnlyThroughTool() async throws {
         let script = #"""
         import json, sys
