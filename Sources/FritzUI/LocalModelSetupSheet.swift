@@ -27,6 +27,12 @@ struct LocalModelSetupSheet<Feedback: View>: View {
                         Text("Model").foregroundStyle(.secondary)
                         Text(model.name).fixedSize(horizontal: false, vertical: true)
                     }
+                    if let source = model.downloadSource {
+                        GridRow {
+                            Text("Download source").foregroundStyle(.secondary)
+                            Text(source)
+                        }
+                    }
                     if state != .installed {
                         GridRow {
                             Text("Download").foregroundStyle(.secondary)

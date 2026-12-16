@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "catalog_version": 34,
+  "catalog_version": 35,
   "generated_at": "2026-12-06T02:18:03+00:00",
   "minimum_rel_version": "0.1.11",
   "verification_contract": "A verified model completed REL's bounded text generation and synthetic tool-call round trip through the named provider adapter.",
@@ -28565,7 +28565,7 @@
       },
       {
         "id": "qwen3-0.6b-ollama-q4_k_m",
-        "name": "Qwen3 0.6B (Ollama)",
+        "name": "Qwen3 0.6B",
         "family": "Qwen",
         "category": "llm",
         "repository": "library/qwen3",
@@ -29259,7 +29259,7 @@
       },
       {
         "id": "ollama-ripple-preview-latest-a392aaeadf2a",
-        "name": "Ripple Preview (Ollama)",
+        "name": "Ripple Preview",
         "family": "Ripple Preview",
         "category": "llm",
         "repository": "library/ripple-preview",
@@ -29291,7 +29291,7 @@
       },
       {
         "id": "ollama-nemotron-3.5-lightning-latest-5c19f6282f4f",
-        "name": "Nemotron 3.5 Lightning (Ollama)",
+        "name": "Nemotron 3.5 Lightning",
         "family": "Nemotron",
         "category": "llm",
         "repository": "library/nemotron-3.5-lightning",
@@ -29333,7 +29333,7 @@
       },
       {
         "id": "ollama-lfm3-latest-3793e1e6e226",
-        "name": "LFM3 (Ollama)",
+        "name": "LFM3",
         "family": "LFM",
         "category": "llm",
         "repository": "library/lfm3",
@@ -29375,7 +29375,7 @@
       },
       {
         "id": "ollama-ornith-latest-af63361d2ac3",
-        "name": "Ornith (Ollama)",
+        "name": "Ornith",
         "family": "Ornith",
         "category": "llm",
         "repository": "library/ornith",
@@ -29417,7 +29417,7 @@
       },
       {
         "id": "ollama-flint-latest-97cc8009ff9b",
-        "name": "Flint (Ollama)",
+        "name": "Flint",
         "family": "Flint",
         "category": "llm",
         "repository": "library/flint",
@@ -29460,7 +29460,7 @@
       },
       {
         "id": "ollama-granite4.2-latest-16a9369d0805",
-        "name": "Granite 4.2 (Ollama)",
+        "name": "Granite 4.2",
         "family": "Granite",
         "category": "llm",
         "repository": "library/granite4.2",
@@ -29502,7 +29502,7 @@
       },
       {
         "id": "ollama-laguna-s-2.1-latest-948255a146c0",
-        "name": "Laguna S 2.1 (Ollama)",
+        "name": "Laguna S 2.1",
         "family": "Laguna",
         "category": "llm",
         "repository": "library/laguna-s-2.1",
@@ -29534,7 +29534,7 @@
       },
       {
         "id": "ollama-laguna-xs-2.1-latest-1ac7079101fc",
-        "name": "Laguna XS 2.1 (Ollama)",
+        "name": "Laguna XS 2.1",
         "family": "Laguna",
         "category": "llm",
         "repository": "library/laguna-xs-2.1",
@@ -29577,7 +29577,7 @@
       },
       {
         "id": "ollama-north-mini-code-1.0-latest-2e6b0d32b7ff",
-        "name": "North Mini Code 1.0 (Ollama)",
+        "name": "North Mini Code 1.0",
         "family": "North Mini Code 1.0",
         "category": "llm",
         "repository": "library/north-mini-code-1.0",
@@ -29621,7 +29621,7 @@
       },
       {
         "id": "ollama-granite4.1-3b-662b0626cd58",
-        "name": "Granite 4.1 (3b, Ollama)",
+        "name": "Granite 4.1 (3b)",
         "family": "Granite",
         "category": "llm",
         "repository": "library/granite4.1",
@@ -29661,7 +29661,7 @@
       },
       {
         "id": "ollama-nemotron-3-nano-latest-a70437c41b3b",
-        "name": "Nemotron 3 Nano (Ollama)",
+        "name": "Nemotron 3 Nano",
         "family": "Nemotron",
         "category": "llm",
         "repository": "library/nemotron-3-nano",
@@ -29704,7 +29704,7 @@
       {
         "id": "ollama-medgemma-latest-d1d201b9e957",
         "status": "unavailable",
-        "name": "MedGemma (Ollama)",
+        "name": "MedGemma",
         "family": "Gemma",
         "category": "llm",
         "repository": "library/medgemma",
@@ -29731,7 +29731,7 @@
       {
         "id": "ollama-rnj-1-latest-e0785291058c",
         "status": "unavailable",
-        "name": "Rnj 1 (Ollama)",
+        "name": "Rnj 1",
         "family": "Rnj 1",
         "category": "llm",
         "repository": "library/rnj-1",
@@ -29758,7 +29758,7 @@
       },
       {
         "id": "ollama-granite4.1-guardian-8b-0061355a4ef8",
-        "name": "Granite 4.1 Guardian (8b, Ollama)",
+        "name": "Granite 4.1 Guardian (8b)",
         "family": "Granite",
         "category": "llm",
         "repository": "library/granite4.1-guardian",
@@ -29794,7 +29794,7 @@
       },
       {
         "id": "ollama-deepseek-r1-latest-e6a7edc1a4d7",
-        "name": "DeepSeek R1 (Ollama)",
+        "name": "DeepSeek R1",
         "family": "DeepSeek",
         "category": "llm",
         "repository": "library/deepseek-r1",
@@ -29833,7 +29833,7 @@
       },
       {
         "id": "ollama-llama3.1-latest-667b0c1932bc",
-        "name": "Llama 3.1 (Ollama)",
+        "name": "Llama 3.1",
         "family": "Llama",
         "category": "llm",
         "repository": "library/llama3.1",
@@ -29870,7 +29870,7 @@
       },
       {
         "id": "ollama-llama3.2-latest-dde5aa3fc5ff",
-        "name": "Llama 3.2 (Ollama)",
+        "name": "Llama 3.2",
         "family": "Llama",
         "category": "llm",
         "repository": "library/llama3.2",
@@ -29908,7 +29908,7 @@
       },
       {
         "id": "ollama-qwen3-latest-a3de86cd1c13",
-        "name": "Qwen 3 (Ollama)",
+        "name": "Qwen 3",
         "family": "Qwen",
         "category": "llm",
         "repository": "library/qwen3",
@@ -29948,7 +29948,7 @@
       },
       {
         "id": "ollama-qwen2.5-latest-2bada8a74506",
-        "name": "Qwen 2.5 (Ollama)",
+        "name": "Qwen 2.5",
         "family": "Qwen",
         "category": "llm",
         "repository": "library/qwen2.5",
@@ -29987,7 +29987,7 @@
       },
       {
         "id": "ollama-gemma2-latest-ff1d1fc78170",
-        "name": "Gemma 2 (Ollama)",
+        "name": "Gemma 2",
         "family": "Gemma",
         "category": "llm",
         "repository": "library/gemma2",
@@ -30025,7 +30025,7 @@
       },
       {
         "id": "ollama-qwen3-coder-latest-1194192cf2a1",
-        "name": "Qwen 3 Coder (Ollama)",
+        "name": "Qwen 3 Coder",
         "family": "Qwen",
         "category": "llm",
         "repository": "library/qwen3-coder",
@@ -30067,7 +30067,7 @@
       },
       {
         "id": "ollama-qwen2.5-coder-latest-60e05f210007",
-        "name": "Qwen 2.5 Coder (Ollama)",
+        "name": "Qwen 2.5 Coder",
         "family": "Qwen",
         "category": "llm",
         "repository": "library/qwen2.5-coder",
@@ -30107,7 +30107,7 @@
       },
       {
         "id": "ollama-llama3-latest-6a0746a1ec1a",
-        "name": "Llama 3 (Ollama)",
+        "name": "Llama 3",
         "family": "Llama",
         "category": "llm",
         "repository": "library/llama3",
@@ -30144,7 +30144,7 @@
       },
       {
         "id": "ollama-mistral-latest-f5074b1221da",
-        "name": "Mistral (Ollama)",
+        "name": "Mistral",
         "family": "Mistral",
         "category": "llm",
         "repository": "library/mistral",
@@ -30181,7 +30181,7 @@
       },
       {
         "id": "ollama-phi3-latest-633fc5be925f",
-        "name": "Phi 3 (Ollama)",
+        "name": "Phi 3",
         "family": "Phi",
         "category": "llm",
         "repository": "library/phi3",
@@ -30218,7 +30218,7 @@
       },
       {
         "id": "ollama-phi4-latest-fd7b6731c33c",
-        "name": "Phi 4 (Ollama)",
+        "name": "Phi 4",
         "family": "Phi",
         "category": "llm",
         "repository": "library/phi4",
@@ -30258,7 +30258,7 @@
       },
       {
         "id": "ollama-gemma-latest-ef311de6af9d",
-        "name": "Gemma (Ollama)",
+        "name": "Gemma",
         "family": "Gemma",
         "category": "llm",
         "repository": "library/gemma",
@@ -30296,7 +30296,7 @@
       },
       {
         "id": "ollama-qwen-latest-46bb65206e0e",
-        "name": "Qwen (Ollama)",
+        "name": "Qwen",
         "family": "Qwen",
         "category": "llm",
         "repository": "library/qwen",
@@ -30332,7 +30332,7 @@
       },
       {
         "id": "ollama-dolphin3-latest-1eee69535308",
-        "name": "Dolphin 3 (Ollama)",
+        "name": "Dolphin 3",
         "family": "Dolphin",
         "category": "llm",
         "repository": "library/dolphin3",
@@ -30371,7 +30371,7 @@
       },
       {
         "id": "ollama-llama3.3-latest-4824460d29f2",
-        "name": "Llama 3.3 (Ollama)",
+        "name": "Llama 3.3",
         "family": "Llama",
         "category": "llm",
         "repository": "library/llama3.3",
@@ -30402,7 +30402,7 @@
       },
       {
         "id": "ollama-qwen2-latest-43f7a214e532",
-        "name": "Qwen 2 (Ollama)",
+        "name": "Qwen 2",
         "family": "Qwen",
         "category": "llm",
         "repository": "library/qwen2",
@@ -30441,7 +30441,7 @@
       },
       {
         "id": "ollama-mistral-nemo-latest-b559938ab7a0",
-        "name": "Mistral Nemo (Ollama)",
+        "name": "Mistral Nemo",
         "family": "Mistral",
         "category": "llm",
         "repository": "library/mistral-nemo",
@@ -30480,7 +30480,7 @@
       },
       {
         "id": "ollama-deepseek-v3-latest-d83c18fb2a2c",
-        "name": "DeepSeek V3 (Ollama)",
+        "name": "DeepSeek V3",
         "family": "DeepSeek",
         "category": "llm",
         "repository": "library/deepseek-v3",
@@ -30511,7 +30511,7 @@
       },
       {
         "id": "ollama-olmo2-latest-ea89e3927d5e",
-        "name": "OLMo 2 (Ollama)",
+        "name": "OLMo 2",
         "family": "OLMo",
         "category": "llm",
         "repository": "library/olmo2",
@@ -30550,7 +30550,7 @@
       },
       {
         "id": "ollama-smollm2-latest-4d2396b16114",
-        "name": "SmolLM 2 (Ollama)",
+        "name": "SmolLM 2",
         "family": "SmolLM",
         "category": "llm",
         "repository": "library/smollm2",
@@ -30588,7 +30588,7 @@
       },
       {
         "id": "ollama-tinyllama-latest-2af3b81862c6",
-        "name": "Tinyllama (Ollama)",
+        "name": "Tinyllama",
         "family": "Llama",
         "category": "llm",
         "repository": "library/tinyllama",
@@ -30624,7 +30624,7 @@
       },
       {
         "id": "ollama-granite4-latest-5c7ac4aead1b",
-        "name": "Granite 4 (Ollama)",
+        "name": "Granite 4",
         "family": "Granite",
         "category": "llm",
         "repository": "library/granite4",
@@ -30664,7 +30664,7 @@
       },
       {
         "id": "ollama-llama2-latest-8934d96d3f08",
-        "name": "Llama 2 (Ollama)",
+        "name": "Llama 2",
         "family": "Llama",
         "category": "llm",
         "repository": "library/llama2",
@@ -30699,7 +30699,7 @@
       },
       {
         "id": "ollama-granite3.1-moe-latest-4cbc52994d8c",
-        "name": "Granite 3.1 MoE (Ollama)",
+        "name": "Granite 3.1 MoE",
         "family": "Granite",
         "category": "llm",
         "repository": "library/granite3.1-moe",
@@ -30738,7 +30738,7 @@
       },
       {
         "id": "ollama-cogito-latest-75e23a78e375",
-        "name": "Cogito (Ollama)",
+        "name": "Cogito",
         "family": "Cogito",
         "category": "llm",
         "repository": "library/cogito",
@@ -30775,7 +30775,7 @@
       },
       {
         "id": "ollama-falcon3-latest-3717a52b7aea",
-        "name": "Falcon3 (Ollama)",
+        "name": "Falcon3",
         "family": "Falcon",
         "category": "llm",
         "repository": "library/falcon3",
@@ -30814,7 +30814,7 @@
       },
       {
         "id": "ollama-mistral-small-latest-102a747c1376",
-        "name": "Mistral Small (Ollama)",
+        "name": "Mistral Small",
         "family": "Mistral",
         "category": "llm",
         "repository": "library/mistral-small",
@@ -30855,7 +30855,7 @@
       },
       {
         "id": "ollama-deepseek-coder-latest-d040cc185215",
-        "name": "DeepSeek Coder (Ollama)",
+        "name": "DeepSeek Coder",
         "family": "DeepSeek",
         "category": "llm",
         "repository": "library/deepseek-coder",
@@ -30893,7 +30893,7 @@
       {
         "id": "ollama-qwen3-coder-next-latest-30e51a7cb1cf",
         "status": "unavailable",
-        "name": "Qwen 3 Coder Next (Ollama)",
+        "name": "Qwen 3 Coder Next",
         "family": "Qwen",
         "category": "llm",
         "repository": "library/qwen3-coder-next",
@@ -30921,7 +30921,7 @@
       {
         "id": "ollama-llama4-latest-9d507a36062c",
         "status": "unavailable",
-        "name": "Llama 4 (Ollama)",
+        "name": "Llama 4",
         "family": "Llama",
         "category": "llm",
         "repository": "library/llama4",
@@ -30947,7 +30947,7 @@
       },
       {
         "id": "ollama-deepseek-coder-v2-latest-5ff0abeeac1d",
-        "name": "DeepSeek Coder V2 (Ollama)",
+        "name": "DeepSeek Coder V2",
         "family": "DeepSeek",
         "category": "llm",
         "repository": "library/deepseek-coder-v2",
@@ -30989,7 +30989,7 @@
       },
       {
         "id": "ollama-phi4-reasoning-latest-89f38c5f78de",
-        "name": "Phi 4 Reasoning (Ollama)",
+        "name": "Phi 4 Reasoning",
         "family": "Phi",
         "category": "llm",
         "repository": "library/phi4-reasoning",
@@ -31025,7 +31025,7 @@
       },
       {
         "id": "ollama-qwq-latest-7ccc6415b2c7",
-        "name": "QwQ (Ollama)",
+        "name": "QwQ",
         "family": "Qwen",
         "category": "llm",
         "repository": "library/qwq",
@@ -31067,7 +31067,7 @@
       },
       {
         "id": "ollama-phi4-mini-latest-3c168af1dea0",
-        "name": "Phi 4 Mini (Ollama)",
+        "name": "Phi 4 Mini",
         "family": "Phi",
         "category": "llm",
         "repository": "library/phi4-mini",
@@ -31106,7 +31106,7 @@
       },
       {
         "id": "ollama-smollm-latest-6cafb858555d",
-        "name": "SmolLM (Ollama)",
+        "name": "SmolLM",
         "family": "SmolLM",
         "category": "llm",
         "repository": "library/smollm",
@@ -31142,7 +31142,7 @@
       },
       {
         "id": "ollama-devstral-latest-b3a2c9a8fef9",
-        "name": "Devstral (Ollama)",
+        "name": "Devstral",
         "family": "Mistral",
         "category": "llm",
         "repository": "library/devstral",
@@ -31182,7 +31182,7 @@
       },
       {
         "id": "ollama-mixtral-latest-f2dc41fa964b",
-        "name": "Mixtral (Ollama)",
+        "name": "Mixtral",
         "family": "Mistral",
         "category": "llm",
         "repository": "library/mixtral",
@@ -31214,7 +31214,7 @@
       },
       {
         "id": "ollama-granite3.3-latest-77bcee066a76",
-        "name": "Granite 3.3 (Ollama)",
+        "name": "Granite 3.3",
         "family": "Granite",
         "category": "llm",
         "repository": "library/granite3.3",
@@ -31254,7 +31254,7 @@
       },
       {
         "id": "ollama-hermes3-latest-c8985d236593",
-        "name": "Hermes 3 (Ollama)",
+        "name": "Hermes 3",
         "family": "Hermes",
         "category": "llm",
         "repository": "library/hermes3",
@@ -31293,7 +31293,7 @@
       },
       {
         "id": "ollama-dolphin-llama3-latest-ea025c107c1c",
-        "name": "Dolphin Llama 3 (Ollama)",
+        "name": "Dolphin Llama 3",
         "family": "Dolphin",
         "category": "llm",
         "repository": "library/dolphin-llama3",
@@ -31332,7 +31332,7 @@
       },
       {
         "id": "ollama-deepscaler-latest-95ff0bccfe60",
-        "name": "Deepscaler (Ollama)",
+        "name": "Deepscaler",
         "family": "Deepscaler",
         "category": "llm",
         "repository": "library/deepscaler",
@@ -31370,7 +31370,7 @@
       },
       {
         "id": "ollama-deepseek-v3.1-latest-8eeb17099860",
-        "name": "DeepSeek V3.1 (Ollama)",
+        "name": "DeepSeek V3.1",
         "family": "DeepSeek",
         "category": "llm",
         "repository": "library/deepseek-v3.1",
@@ -31402,7 +31402,7 @@
       },
       {
         "id": "ollama-openthinker-latest-8c43c12af507",
-        "name": "Openthinker (Ollama)",
+        "name": "Openthinker",
         "family": "Openthinker",
         "category": "llm",
         "repository": "library/openthinker",
@@ -31438,7 +31438,7 @@
       },
       {
         "id": "ollama-deepcoder-latest-a814bd1f5db7",
-        "name": "Deepcoder (Ollama)",
+        "name": "Deepcoder",
         "family": "Deepcoder",
         "category": "llm",
         "repository": "library/deepcoder",
@@ -31480,7 +31480,7 @@
       },
       {
         "id": "ollama-granite-code-latest-9699e81546fa",
-        "name": "Granite Code (Ollama)",
+        "name": "Granite Code",
         "family": "Granite",
         "category": "llm",
         "repository": "library/granite-code",
@@ -31516,7 +31516,7 @@
       },
       {
         "id": "ollama-qwen3-next-latest-8476acca2ca7",
-        "name": "Qwen 3 Next (Ollama)",
+        "name": "Qwen 3 Next",
         "family": "Qwen",
         "category": "llm",
         "repository": "library/qwen3-next",
@@ -31548,7 +31548,7 @@
       },
       {
         "id": "ollama-openhermes-latest-54ee2a70d129",
-        "name": "OpenHermes (Ollama)",
+        "name": "OpenHermes",
         "family": "Hermes",
         "category": "llm",
         "repository": "library/openhermes",
@@ -31588,7 +31588,7 @@
       },
       {
         "id": "ollama-dolphin-mixtral-latest-5041ba427842",
-        "name": "Dolphin Mixtral (Ollama)",
+        "name": "Dolphin Mixtral",
         "family": "Dolphin",
         "category": "llm",
         "repository": "library/dolphin-mixtral",
@@ -31620,7 +31620,7 @@
       },
       {
         "id": "ollama-granite3.1-dense-latest-44d19d212d76",
-        "name": "Granite 3.1 Dense (Ollama)",
+        "name": "Granite 3.1 Dense",
         "family": "Granite",
         "category": "llm",
         "repository": "library/granite3.1-dense",
@@ -31660,7 +31660,7 @@
       },
       {
         "id": "ollama-dolphin-mistral-latest-11a57a9bd0bc",
-        "name": "Dolphin Mistral (Ollama)",
+        "name": "Dolphin Mistral",
         "family": "Dolphin",
         "category": "llm",
         "repository": "library/dolphin-mistral",
@@ -31698,7 +31698,7 @@
       },
       {
         "id": "ollama-mistral-large-latest-f40bfe11b0b1",
-        "name": "Mistral Large (Ollama)",
+        "name": "Mistral Large",
         "family": "Mistral",
         "category": "llm",
         "repository": "library/mistral-large",
@@ -31730,7 +31730,7 @@
       },
       {
         "id": "ollama-command-r-latest-8e0609b8f0fe",
-        "name": "Command R (Ollama)",
+        "name": "Command R",
         "family": "Command",
         "category": "llm",
         "repository": "library/command-r",
@@ -31769,7 +31769,7 @@
       },
       {
         "id": "ollama-aya-expanse-latest-d1ee5fdcfdb2",
-        "name": "Aya Expanse (Ollama)",
+        "name": "Aya Expanse",
         "family": "Aya Expanse",
         "category": "llm",
         "repository": "library/aya-expanse",
@@ -31807,7 +31807,7 @@
       },
       {
         "id": "ollama-llama-guard3-latest-883f1adfefb2",
-        "name": "Llama Guard3 (Ollama)",
+        "name": "Llama Guard3",
         "family": "Llama",
         "category": "llm",
         "repository": "library/llama-guard3",
@@ -31842,7 +31842,7 @@
       },
       {
         "id": "ollama-qwen2-math-latest-857e2f21d3ff",
-        "name": "Qwen 2 Math (Ollama)",
+        "name": "Qwen 2 Math",
         "family": "Qwen",
         "category": "llm",
         "repository": "library/qwen2-math",
@@ -31881,7 +31881,7 @@
       },
       {
         "id": "ollama-granite3-dense-latest-63dd4fe4571a",
-        "name": "Granite 3 Dense (Ollama)",
+        "name": "Granite 3 Dense",
         "family": "Granite",
         "category": "llm",
         "repository": "library/granite3-dense",
@@ -31920,7 +31920,7 @@
       },
       {
         "id": "ollama-glm4-latest-b506a070d115",
-        "name": "Glm4 (Ollama)",
+        "name": "Glm4",
         "family": "GLM",
         "category": "llm",
         "repository": "library/glm4",
@@ -31960,7 +31960,7 @@
       },
       {
         "id": "ollama-exaone-deep-latest-383cc0823946",
-        "name": "EXAONE Deep (Ollama)",
+        "name": "EXAONE Deep",
         "family": "EXAONE",
         "category": "llm",
         "repository": "library/exaone-deep",
@@ -31996,7 +31996,7 @@
       },
       {
         "id": "ollama-yi-coder-latest-8169bd33ad13",
-        "name": "Yi Coder (Ollama)",
+        "name": "Yi Coder",
         "family": "Yi",
         "category": "llm",
         "repository": "library/yi-coder",
@@ -32036,7 +32036,7 @@
       },
       {
         "id": "ollama-dolphin-phi-latest-4eca7304a07a",
-        "name": "Dolphin Phi (Ollama)",
+        "name": "Dolphin Phi",
         "family": "Dolphin",
         "category": "llm",
         "repository": "library/dolphin-phi",
@@ -32071,7 +32071,7 @@
       },
       {
         "id": "ollama-granite3-moe-latest-6bd48eb2b42c",
-        "name": "Granite 3 MoE (Ollama)",
+        "name": "Granite 3 MoE",
         "family": "Granite",
         "category": "llm",
         "repository": "library/granite3-moe",
@@ -32106,7 +32106,7 @@
       },
       {
         "id": "ollama-deepseek-v2-latest-d8d69f2a1bfa",
-        "name": "DeepSeek V2 (Ollama)",
+        "name": "DeepSeek V2",
         "family": "DeepSeek",
         "category": "llm",
         "repository": "library/deepseek-v2",
@@ -32145,7 +32145,7 @@
       },
       {
         "id": "ollama-shieldgemma-latest-0461c50bb48f",
-        "name": "ShieldGemma (Ollama)",
+        "name": "ShieldGemma",
         "family": "Gemma",
         "category": "llm",
         "repository": "library/shieldgemma",
@@ -32180,7 +32180,7 @@
       },
       {
         "id": "ollama-phi3.5-latest-b5374915da53",
-        "name": "Phi 3.5 (Ollama)",
+        "name": "Phi 3.5",
         "family": "Phi",
         "category": "llm",
         "repository": "library/phi3.5",
@@ -32216,7 +32216,7 @@
       },
       {
         "id": "ollama-yi-latest-3502ee168c97",
-        "name": "Yi (Ollama)",
+        "name": "Yi",
         "family": "Yi",
         "category": "llm",
         "repository": "library/yi",
@@ -32254,7 +32254,7 @@
       },
       {
         "id": "ollama-internlm2-latest-fc9cdb4d5d78",
-        "name": "InternLM 2 (Ollama)",
+        "name": "InternLM 2",
         "family": "InternLM 2",
         "category": "llm",
         "repository": "library/internlm2",
@@ -32292,7 +32292,7 @@
       },
       {
         "id": "ollama-reader-lm-latest-b730ecb20584",
-        "name": "Reader LM (Ollama)",
+        "name": "Reader LM",
         "family": "Reader LM",
         "category": "llm",
         "repository": "library/reader-lm",
@@ -32328,7 +32328,7 @@
       },
       {
         "id": "ollama-aya-latest-495401f864a6",
-        "name": "Aya (Ollama)",
+        "name": "Aya",
         "family": "Aya",
         "category": "llm",
         "repository": "library/aya",
@@ -32366,7 +32366,7 @@
       },
       {
         "id": "ollama-llama3-groq-tool-use-latest-23e78d0ea1ab",
-        "name": "Llama 3 Groq Tool Use (Ollama)",
+        "name": "Llama 3 Groq Tool Use",
         "family": "Llama",
         "category": "llm",
         "repository": "library/llama3-groq-tool-use",
@@ -32406,7 +32406,7 @@
       },
       {
         "id": "ollama-codeqwen-latest-504cedf78c8f",
-        "name": "CodeQwen (Ollama)",
+        "name": "CodeQwen",
         "family": "Qwen",
         "category": "llm",
         "repository": "library/codeqwen",
@@ -32446,7 +32446,7 @@
       },
       {
         "id": "ollama-openchat-latest-1cecc26325a1",
-        "name": "Openchat (Ollama)",
+        "name": "Openchat",
         "family": "Openchat",
         "category": "llm",
         "repository": "library/openchat",
@@ -32485,7 +32485,7 @@
       },
       {
         "id": "ollama-deepseek-llm-latest-60cfdbde0472",
-        "name": "DeepSeek Llm (Ollama)",
+        "name": "DeepSeek Llm",
         "family": "DeepSeek",
         "category": "llm",
         "repository": "library/deepseek-llm",
@@ -32523,7 +32523,7 @@
       },
       {
         "id": "ollama-llama3-gradient-latest-011c3962dbd7",
-        "name": "Llama 3 Gradient (Ollama)",
+        "name": "Llama 3 Gradient",
         "family": "Llama",
         "category": "llm",
         "repository": "library/llama3-gradient",
@@ -32563,7 +32563,7 @@
       },
       {
         "id": "ollama-stablelm2-latest-85fc69561fdc",
-        "name": "Stable LM 2 (Ollama)",
+        "name": "Stable LM 2",
         "family": "Stable LM",
         "category": "llm",
         "repository": "library/stablelm2",
@@ -32599,7 +32599,7 @@
       },
       {
         "id": "ollama-dolphincoder-latest-c7e53d942613",
-        "name": "Dolphincoder (Ollama)",
+        "name": "Dolphincoder",
         "family": "Dolphincoder",
         "category": "llm",
         "repository": "library/dolphincoder",
@@ -32636,7 +32636,7 @@
       },
       {
         "id": "ollama-zephyr-latest-730ebed2578e",
-        "name": "Zephyr (Ollama)",
+        "name": "Zephyr",
         "family": "Zephyr",
         "category": "llm",
         "repository": "library/zephyr",
@@ -32676,7 +32676,7 @@
       },
       {
         "id": "ollama-stable-code-latest-2c0d857fd309",
-        "name": "Stable Code (Ollama)",
+        "name": "Stable Code",
         "family": "Stable LM",
         "category": "llm",
         "repository": "library/stable-code",
@@ -32712,7 +32712,7 @@
       },
       {
         "id": "ollama-opencoder-latest-27d438e34eba",
-        "name": "Opencoder (Ollama)",
+        "name": "Opencoder",
         "family": "Opencoder",
         "category": "llm",
         "repository": "library/opencoder",
@@ -32752,7 +32752,7 @@
       },
       {
         "id": "ollama-nemotron-mini-latest-1dcbd925825b",
-        "name": "Nemotron Mini (Ollama)",
+        "name": "Nemotron Mini",
         "family": "Nemotron",
         "category": "llm",
         "repository": "library/nemotron-mini",
@@ -32790,7 +32790,7 @@
       },
       {
         "id": "ollama-exaone3.5-latest-fffbdeec0c33",
-        "name": "EXAONE 3.5 (Ollama)",
+        "name": "EXAONE 3.5",
         "family": "EXAONE",
         "category": "llm",
         "repository": "library/exaone3.5",
@@ -32830,7 +32830,7 @@
       },
       {
         "id": "ollama-nemotron-latest-c147388e9931",
-        "name": "Nemotron (Ollama)",
+        "name": "Nemotron",
         "family": "Nemotron",
         "category": "llm",
         "repository": "library/nemotron",
@@ -32862,7 +32862,7 @@
       },
       {
         "id": "ollama-athene-v2-latest-e1921ce81aa9",
-        "name": "Athene V2 (Ollama)",
+        "name": "Athene V2",
         "family": "Athene V2",
         "category": "llm",
         "repository": "library/athene-v2",
@@ -32894,7 +32894,7 @@
       },
       {
         "id": "ollama-starling-lm-latest-77bf5506c1e8",
-        "name": "Starling LM (Ollama)",
+        "name": "Starling LM",
         "family": "Starling LM",
         "category": "llm",
         "repository": "library/starling-lm",
@@ -32930,7 +32930,7 @@
       },
       {
         "id": "ollama-command-r-plus-latest-75e800abd059",
-        "name": "Command R Plus (Ollama)",
+        "name": "Command R Plus",
         "family": "Command",
         "category": "llm",
         "repository": "library/command-r-plus",
@@ -32961,7 +32961,7 @@
       },
       {
         "id": "ollama-cogito-2.1-latest-fca0589090b8",
-        "name": "Cogito 2.1 (Ollama)",
+        "name": "Cogito 2.1",
         "family": "Cogito",
         "category": "llm",
         "repository": "library/cogito-2.1",
@@ -32993,7 +32993,7 @@
       },
       {
         "id": "ollama-llama-pro-latest-444d96c83284",
-        "name": "Llama Pro (Ollama)",
+        "name": "Llama Pro",
         "family": "Llama",
         "category": "llm",
         "repository": "library/llama-pro",
@@ -33029,7 +33029,7 @@
       },
       {
         "id": "ollama-granite3.2-latest-59c55d0e7b6a",
-        "name": "Granite 3.2 (Ollama)",
+        "name": "Granite 3.2",
         "family": "Granite",
         "category": "llm",
         "repository": "library/granite3.2",
@@ -33069,7 +33069,7 @@
       },
       {
         "id": "ollama-reflection-latest-7db55972654f",
-        "name": "Reflection (Ollama)",
+        "name": "Reflection",
         "family": "Reflection",
         "category": "llm",
         "repository": "library/reflection",
@@ -33101,7 +33101,7 @@
       },
       {
         "id": "ollama-r1-1776-latest-2991b8dc6964",
-        "name": "R1 1776 (Ollama)",
+        "name": "R1 1776",
         "family": "DeepSeek",
         "category": "llm",
         "repository": "library/r1-1776",
@@ -33132,7 +33132,7 @@
       },
       {
         "id": "ollama-bespoke-minicheck-latest-78b0a71988a5",
-        "name": "Bespoke Minicheck (Ollama)",
+        "name": "Bespoke Minicheck",
         "family": "Bespoke Minicheck",
         "category": "llm",
         "repository": "library/bespoke-minicheck",
@@ -33171,7 +33171,7 @@
       },
       {
         "id": "ollama-nuextract-latest-2fbe5c091143",
-        "name": "Nuextract (Ollama)",
+        "name": "Nuextract",
         "family": "Nuextract",
         "category": "llm",
         "repository": "library/nuextract",
@@ -33207,7 +33207,7 @@
       },
       {
         "id": "ollama-phi4-mini-reasoning-latest-f4dd2368e6c3",
-        "name": "Phi 4 Mini Reasoning (Ollama)",
+        "name": "Phi 4 Mini Reasoning",
         "family": "Phi",
         "category": "llm",
         "repository": "library/phi4-mini-reasoning",
@@ -33243,7 +33243,7 @@
       },
       {
         "id": "ollama-sailor2-latest-617bf8228b8d",
-        "name": "Sailor2 (Ollama)",
+        "name": "Sailor2",
         "family": "Sailor2",
         "category": "llm",
         "repository": "library/sailor2",
@@ -33282,7 +33282,7 @@
       },
       {
         "id": "ollama-firefunction-v2-latest-753c611024aa",
-        "name": "Firefunction V2 (Ollama)",
+        "name": "Firefunction V2",
         "family": "Firefunction V2",
         "category": "llm",
         "repository": "library/firefunction-v2",
@@ -33314,7 +33314,7 @@
       },
       {
         "id": "ollama-tulu3-latest-fc9f6f010f22",
-        "name": "Tulu3 (Ollama)",
+        "name": "Tulu3",
         "family": "Tulu3",
         "category": "llm",
         "repository": "library/tulu3",
@@ -33352,7 +33352,7 @@
       },
       {
         "id": "ollama-falcon2-latest-ad5d403531dd",
-        "name": "Falcon2 (Ollama)",
+        "name": "Falcon2",
         "family": "Falcon",
         "category": "llm",
         "repository": "library/falcon2",
@@ -33388,7 +33388,7 @@
       },
       {
         "id": "ollama-command-r7b-latest-b32d935e114c",
-        "name": "Command R7b (Ollama)",
+        "name": "Command R7b",
         "family": "Command",
         "category": "llm",
         "repository": "library/command-r7b",
@@ -33423,7 +33423,7 @@
       },
       {
         "id": "ollama-nous-hermes2-mixtral-latest-96e6f7d988dd",
-        "name": "Nous Hermes 2 Mixtral (Ollama)",
+        "name": "Nous Hermes 2 Mixtral",
         "family": "Hermes",
         "category": "llm",
         "repository": "library/nous-hermes2-mixtral",
@@ -33455,7 +33455,7 @@
       },
       {
         "id": "ollama-megadolphin-latest-c3fb7b7af35d",
-        "name": "Megadolphin (Ollama)",
+        "name": "Megadolphin",
         "family": "Dolphin",
         "category": "llm",
         "repository": "library/megadolphin",
@@ -33487,7 +33487,7 @@
       },
       {
         "id": "ollama-notus-latest-3da3b49a4fe1",
-        "name": "Notus (Ollama)",
+        "name": "Notus",
         "family": "Notus",
         "category": "llm",
         "repository": "library/notus",
@@ -33526,7 +33526,7 @@
       {
         "id": "ollama-notux-latest-ed9002d88b83",
         "status": "unavailable",
-        "name": "Notux (Ollama)",
+        "name": "Notux",
         "family": "Notux",
         "category": "llm",
         "repository": "library/notux",
@@ -33553,7 +33553,7 @@
       },
       {
         "id": "ollama-granite3-guardian-latest-ded6c5f885f5",
-        "name": "Granite 3 Guardian (Ollama)",
+        "name": "Granite 3 Guardian",
         "family": "Granite",
         "category": "llm",
         "repository": "library/granite3-guardian",
@@ -33589,7 +33589,7 @@
       },
       {
         "id": "ollama-stablelm-zephyr-latest-b6d8c8161765",
-        "name": "Stable LM Zephyr (Ollama)",
+        "name": "Stable LM Zephyr",
         "family": "Stable LM",
         "category": "llm",
         "repository": "library/stablelm-zephyr",
@@ -33623,7 +33623,7 @@
       },
       {
         "id": "ollama-command-a-latest-ffd0081a9718",
-        "name": "Command A (Ollama)",
+        "name": "Command A",
         "family": "Command",
         "category": "llm",
         "repository": "library/command-a",
@@ -33654,7 +33654,7 @@
       },
       {
         "id": "ollama-smallthinker-latest-ad361f123f77",
-        "name": "Smallthinker (Ollama)",
+        "name": "Smallthinker",
         "family": "Smallthinker",
         "category": "llm",
         "repository": "library/smallthinker",
@@ -33690,7 +33690,7 @@
       },
       {
         "id": "ollama-deepseek-v2.5-latest-799587243b19",
-        "name": "DeepSeek V2.5 (Ollama)",
+        "name": "DeepSeek V2.5",
         "family": "DeepSeek",
         "category": "llm",
         "repository": "library/deepseek-v2.5",
@@ -33721,7 +33721,7 @@
       },
       {
         "id": "ollama-dbrx-latest-1d12441f1943",
-        "name": "Dbrx (Ollama)",
+        "name": "Dbrx",
         "family": "Dbrx",
         "category": "llm",
         "repository": "library/dbrx",
@@ -33752,7 +33752,7 @@
       },
       {
         "id": "ollama-command-r7b-arabic-latest-8640927b1bd5",
-        "name": "Command R7b Arabic (Ollama)",
+        "name": "Command R7b Arabic",
         "family": "Command",
         "category": "llm",
         "repository": "library/command-r7b-arabic",
@@ -33787,7 +33787,7 @@
       },
       {
         "id": "ollama-marco-o1-latest-234ea779a388",
-        "name": "Marco O1 (Ollama)",
+        "name": "Marco O1",
         "family": "Marco O1",
         "category": "llm",
         "repository": "library/marco-o1",
@@ -33827,7 +33827,7 @@
       },
       {
         "id": "ollama-flint-1.1-latest-bc381275acbc",
-        "name": "Flint 1.1 (Ollama)",
+        "name": "Flint 1.1",
         "family": "Flint 1.1",
         "category": "llm",
         "repository": "library/flint-1.1",
@@ -33867,7 +33867,7 @@
       },
       {
         "id": "qwen4-35b-a3b-ollama-q4_k_m",
-        "name": "Qwen 4 35B-A3B (Ollama)",
+        "name": "Qwen 4 35B-A3B",
         "family": "Qwen",
         "category": "llm",
         "repository": "library/qwen4",

@@ -166,14 +166,18 @@ final class SharedControlSnapshots: XCTestCase {
     }
 
     func testModelSetupDialogs() throws {
-        for (state, provider) in [("available", AIProviderKind.fritz), ("populated", .fritz), ("empty", .anthropic)] {
+        for (state, provider, modelID) in [
+            ("available", AIProviderKind.fritz, "qwen3-0.6b-ollama-q4_k_m"),
+            ("populated", .fritz, "qwen3-0.6b-q4_k_m"),
+            ("empty", .anthropic, "claude-fixture")
+        ] {
             let store = ModelsFixture(state: state)
-            let model = ChatModelOption(id: "choice", displayName: provider == .fritz ? "Qwen2.5 1.5B" : "Claude",
-                                        provider: provider, modelID: provider == .fritz ? "qwen2.5-1.5b-instruct-q4_k_m" : "claude-fixture")
+            let model = ChatModelOption(id: "choice", displayName: provider == .fritz ? "Qwen3 0.6B" : "Claude",
+                                        provider: provider, modelID: modelID)
             try snapshot(ModelsProviderEditor(store: store, localModels: RuntimeFixture(installed: state != "available"),
                                               existing: nil, initialModel: model),
                          name: "model-setup-\(provider.rawValue)-\(state)",
-                         size: provider == .fritz ? .init(width: 520, height: 240) : .init(width: 600, height: 560), settleDuration: 0.45)
+                         size: provider == .fritz ? .init(width: 520, height: 264) : .init(width: 600, height: 560), settleDuration: 0.45)
         }
     }
 
