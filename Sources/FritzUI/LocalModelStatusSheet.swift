@@ -25,6 +25,7 @@ public struct LocalModelStatusSheet: View {
     }
 
     private var session: ModelsRuntimeSession { runtime.sessions[modelID] ?? .init() }
+    private var model: NativeModelDescriptor? { store.nativeModelCatalog.first { $0.id == modelID } }
     private var transfer: ModelTransfer? { store.modelDownloads[modelID] }
     private var isDecision: Bool { NativeModelDescriptor.decisionCatalog.contains { $0.id == modelID } }
     private var canStopModel: Bool { session.status == .running || session.status == .starting }
@@ -38,6 +39,12 @@ public struct LocalModelStatusSheet: View {
                     GridRow {
                         Text("Model").foregroundStyle(.secondary)
                         Text(name).fixedSize(horizontal: false, vertical: true)
+                    }
+                    if let source = model?.downloadSource {
+                        GridRow {
+                            Text("Download source").foregroundStyle(.secondary)
+                            Text(source)
+                        }
                     }
                     GridRow {
                         Text("Status").foregroundStyle(.secondary)
@@ -92,7 +99,7 @@ public struct LocalModelStatusSheet: View {
         .frame(width: 460)
         .fritzFittedSheet()
         .task {
-            if let model = store.nativeModelCatalog.first(where: { $0.id == modelID }) {
+            if let model {
                 store.modelDownloads.transfer(for: model, store: store).refresh()
             }
             await runtime.refresh()

@@ -321,7 +321,7 @@ def native_pin(listing, artifact, architectures, quantizations):
     model_id = f"ollama-{name}-{re.sub(r'[^a-z0-9._-]', '-', tag.lower())}-{sha256[:12]}"
     gib = 1 << 30
     return {
-        "id": model_id, "name": f'{listing["name"]} ({tag}, Ollama)' if tag != "latest" else f'{listing["name"]} (Ollama)',
+        "id": model_id, "name": listing["name"] if tag == "latest" else f'{listing["name"]} ({tag})',
         "family": listing["family"], "category": "llm", "repository": f"library/{name}", "revision": revision,
         "file": f"{model_id}.gguf", "size": size, "sha256": sha256,
         "architecture": architecture, "quantization": quantization, "disable_thinking": False,

@@ -134,6 +134,7 @@ public struct NativeModelDescriptor: Decodable, Identifiable, Equatable, Sendabl
     private let limit: CatalogLimit?
     private let quantizedKVCacheRecommendedThroughGB: Int?
     private let repository: String?
+    private let files: [DownloadFile]?
     private let ollamaTag: String?
     private let ollamaLibraryID: String?
     private let catalogReleaseDate: String?
@@ -143,6 +144,20 @@ public struct NativeModelDescriptor: Decodable, Identifiable, Equatable, Sendabl
     public var residentWeightBytes: UInt64 { size - min(size, diskBackedWeightBytes ?? 0) }
 
     public var isFromOllama: Bool { ollamaTag != nil }
+
+    private struct DownloadFile: Decodable, Equatable, Sendable {
+        let url: URL
+    }
+
+    public var downloadSource: String? {
+        if isFromOllama { return "Ollama" }
+        if repository != nil || id.hasPrefix("hf-") { return "Hugging Face" }
+        // Decision models can download files from more than one host.
+        guard let files else { return nil }
+        let hosts = Set(files.compactMap { $0.url.host })
+        guard !hosts.isEmpty else { return nil }
+        return hosts.sorted().map { $0 == "huggingface.co" ? "Hugging Face" : $0 }.joined(separator: ", ")
+    }
 
     private var linkedOllamaID: String? {
         if let ollamaLibraryID { return ollamaLibraryID }
@@ -215,6 +230,7 @@ public struct NativeModelDescriptor: Decodable, Identifiable, Equatable, Sendabl
         limit = nil
         quantizedKVCacheRecommendedThroughGB = nil
         repository = nil
+        files = nil
         ollamaTag = nil
         ollamaLibraryID = nil
         catalogReleaseDate = nil
@@ -222,7 +238,7 @@ public struct NativeModelDescriptor: Decodable, Identifiable, Equatable, Sendabl
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, family, category, size, status, abliterated, engine, limit, repository
+        case id, name, family, category, size, status, abliterated, engine, limit, repository, files
         case diskBackedWeightBytes = "disk_backed_weight_bytes"
         case ollamaTag = "ollama_tag"
         case ollamaLibraryID = "ollama_library_id"
