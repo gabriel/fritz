@@ -22,7 +22,8 @@ ROOT = Path(__file__).resolve().parent.parent
 CATALOG = Path("Sources/Fritz/ModelCatalog.json")
 RELEASE_FIELDS = ("release_date", "release_date_source_url", "release_date_basis")
 WEIGHT_FIELDS = ("weights_url", "weight_variants")
-OLLAMA_REVIEWED_FIELDS = (*RELEASE_FIELDS, *WEIGHT_FIELDS, "variants", "variants_source_url")
+OLLAMA_REVIEWED_FIELDS = (*RELEASE_FIELDS, *WEIGHT_FIELDS, "variants", "variants_source_url",
+                          "reasoning_options")
 PROVIDERS = {"openai": "openai", "anthropic": "anthropic", "gemini": "google", "openrouter": "openrouter"}
 OLLAMA_SITE = "https://ollama.com"
 OLLAMA_REGISTRY = "https://registry.ollama.ai/v2/library"
@@ -257,7 +258,8 @@ def chat_format(fields, architectures, quantizations):
     quantization = quantizations.get(fields.get("general.file_type"))
     # Fritz's chat harness needs a causal decoder and a built-in Jinja template.
     if (fields.get("split.count", 1) != 1 or fields.get("general.type", "model") != "model"
-            or architecture not in architectures or fields.get(f"{architecture}.attention.causal") is False
+            or architecture == "dflash" or architecture not in architectures
+            or fields.get(f"{architecture}.attention.causal") is False
             or not fields.get("tokenizer.chat_template") or not isinstance(context, int)
             or not 1 <= context <= 2**31 - 1 or quantization is None):
         raise ValueError("unsupported, split or non-chat GGUF")
@@ -354,7 +356,7 @@ def hub_variant(file, variants):
     name = file["path"]
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,230}\.gguf", name, re.I):
         return None
-    if re.search(r"mmproj|imatrix|adapter|[-_.]of-\d+|(?:^|[-_.])(mtp|patch|ngram|lora|draft)(?:[-_.]|$)", name, re.I):
+    if re.search(r"mmproj|imatrix|adapter|[-_.]of-\d+|(?:^|[-_.])(mtp|patch|ngram|lora|draft|dspark)(?:[-_.]|$)", name, re.I):
         return None
     return next((q for q in variants if name.upper().endswith(("-" + q + ".GGUF", "." + q + ".GGUF"))), None)
 
@@ -559,6 +561,17 @@ def import_info(upstream, previous):
             for field in (*WEIGHT_FIELDS, "catalog_only", "api_method", "source_url", "provider_listed_at", "access"):
                 if field in known:
                     model[field] = known[field]
+            if known.get("description_source_url") or not model.get("description"):
+                for field in ("description", "description_source_url"):
+                    if field in known:
+                        model[field] = known[field]
+            # Only a bundled review can enable request controls. Preserve reviewed
+            # restrictions even when the aggregator advertises additional levels.
+            for option in model.get("reasoning_options", []):
+                option.pop("default", None)
+            reviewed = known.get("reasoning_options")
+            if reviewed == [] or any("default" in option for option in reviewed or []):
+                model["reasoning_options"] = reviewed
             if known.get("release_date_source_url") or not model.get("release_date"):
                 for field in RELEASE_FIELDS:
                     if field in known:

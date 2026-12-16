@@ -70,7 +70,8 @@ fn parse_openai_catalog(data: &str) -> Result<OpenAIModelCatalog> {
         if entry.display_name.is_empty()
             || !entry.speeds.contains(&entry.default_speed)
             || !entry.reasoning_efforts.iter().all(|value| {
-                ["none", "low", "medium", "high", "xhigh", "max"].contains(&value.as_str())
+                ["none", "minimal", "low", "medium", "high", "xhigh", "max"]
+                    .contains(&value.as_str())
             })
             || !entry
                 .speeds

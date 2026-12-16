@@ -306,6 +306,27 @@ pub async fn output_ceiling(
     metadata["max_tokens"].as_u64().filter(|limit| *limit > 0).and_then(|limit| usize::try_from(limit).ok()).context("Anthropic model metadata must advertise a positive max_tokens ceiling; no smaller output cap will be substituted.")
 }
 
+pub(crate) fn checked_effort<'a>(
+    kind: ProviderKind,
+    model: &str,
+    requested: Option<&'a str>,
+) -> Result<Option<(&'a str, &'static Value)>> {
+    let option = model_context::reasoning_option(kind, model);
+    let Some(effort) = requested.or_else(|| option?["default"].as_str()) else {
+        return Ok(None);
+    };
+    let option = option.context("Unsupported reasoning effort for this model.")?;
+    let supported = if option["type"] == "toggle" {
+        matches!(effort, "none" | "on")
+    } else {
+        option["values"]
+            .as_array()
+            .is_some_and(|values| values.iter().any(|value| value == effort))
+    };
+    anyhow::ensure!(supported, "Unsupported reasoning effort for this model.");
+    Ok(Some((effort, option)))
+}
+
 pub(crate) fn payload(
     connection: &Connection,
     request: &ChatRequest,
@@ -392,7 +413,7 @@ pub(crate) fn payload(
         messages.extend(plain_messages.iter().cloned());
         messages
     };
-    Ok(match connection.provider {
+    let (path, mut body) = match connection.provider {
         ProviderKind::Openai => {
             let mut body =
                 fritz_provider::responses_payload(&request.model, SYSTEM, plain_messages);
@@ -439,7 +460,38 @@ pub(crate) fn payload(
             "chat/completions",
             fritz_provider::chat_completions_payload(&request.model, SYSTEM, &plain_messages),
         ),
-    })
+    };
+    // Omitted remote options leave provider defaults intact for API and CLI callers.
+    if let Some(requested) = request.effort.as_deref()
+        && !matches!(
+            connection.provider,
+            ProviderKind::Openai | ProviderKind::OpenaiCompatible
+        )
+        && let Some((effort, option)) =
+            checked_effort(connection.provider, &request.model, Some(requested))?
+    {
+        match connection.provider {
+            ProviderKind::Anthropic => body["output_config"]["effort"] = json!(effort),
+            ProviderKind::Gemini => {
+                body["generationConfig"]["thinkingConfig"]["thinkingLevel"] =
+                    json!(effort.to_ascii_uppercase())
+            }
+            ProviderKind::Openrouter if option["type"] == "toggle" => {
+                body["reasoning"]["enabled"] = json!(effort == "on")
+            }
+            ProviderKind::Openrouter => body["reasoning"]["effort"] = json!(effort),
+            ProviderKind::Ollama => {
+                body["think"] = match effort {
+                    "none" => json!(false),
+                    "on" => json!(true),
+                    value => json!(value),
+                }
+            }
+            // Local sessions render the selected effort in the GGUF template.
+            _ => {}
+        }
+    }
+    Ok((path, body))
 }
 
 pub(crate) async fn stream_body(

@@ -71,6 +71,7 @@ test('browser catalog exposes prices, capabilities, metadata and conditional HTM
   assert.notEqual(qwenStart, -1);
   const qwenRow = html.slice(qwenStart, html.indexOf('</tr>', qwenStart));
   assert.ok(qwenRow.includes('datetime="2026-12-03"'));
+  assert.match(qwenRow, /Reasoning effort · Off, Low, High \(default\), Extra High/);
   assert.match(qwenRow, /<a href="https:\/\/huggingface\.co\/Qwen\/Qwen4-35B-A3B-FP8">FP8 weights/);
   assert.match(qwenRow, /<a href="https:\/\/ollama\.com\/library\/qwen4%3A35b-a3b-nvfp4">35b-a3b-nvfp4<\/a> · 36 GB/);
   assert.ok(html.includes('href="#local"') && html.includes('href="#remote"'));
@@ -85,6 +86,7 @@ test('browser catalog exposes prices, capabilities, metadata and conditional HTM
       assert.match(attributes, /data-model-id="[^"]+"/);
       assert.match(attributes, /data-creator="[^"]+"/);
       assert.ok(cells.includes('<summary>'));
+      assert.match(cells, /<p class="guidance">[^<]+<\/p>/, attributes);
     }
   }
   assert.match(html, /&quot;cache_read&quot;/);

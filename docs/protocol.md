@@ -129,13 +129,21 @@ as llama.cpp loads the model weights. The existing activity event with
 `contextTokens` signals that the chat context is ready. The managed Local
 API includes `progress` on `model` events with `status: "starting"`.
 
-OpenAI chat `effort` and `speed` are validated against the bundled
-`Sources/Fritz/ModelCatalog.json` catalog. Efforts are model-specific subsets of
-`none`, `low`, `medium`, `high`, `xhigh`, and `max`; speeds are `standard`,
-`priority` (Fast), and `flex`. Unknown model IDs work with these optional
-parameters omitted. Unsupported explicit options and retired models return an error. Catalog entries
-use `schemaVersion`, `revision`, lifecycle status, and validated per-model defaults. Display names
-are presentation only; `model` always carries the provider's exact API ID.
+Chat `effort` (CLI `--effort`) uses the bundled model’s allowed subset of
+`none` (Off), `on` (switches only), `minimal`, `low`, `medium`, `high`, `xhigh`
+and `max`. The app sends its selected setting. Omitting it leaves remote API
+defaults intact and uses the local chat model’s catalog default. Unknown IDs
+work with effort omitted. Unsupported efforts return an error on adapters
+with effort controls. Custom OpenAI-compatible endpoints receive no effort
+or speed fields.
+
+Fritz translates effort into OpenAI Responses `reasoning.effort`, Anthropic
+`output_config.effort`, Gemini `generationConfig.thinkingConfig.thinkingLevel`,
+OpenRouter `reasoning.effort` or `reasoning.enabled`, Ollama `think`, or the
+local model’s chat template arguments. OpenAI `speed` accepts the reviewed
+subset of `standard`, `priority` (Fast) and `flex`. Retired OpenAI models
+return an error. Display names are presentation only. The `model` field
+always carries the provider’s exact API ID.
 
 Local-model folder choices are stored per model in the profile's `model_locations.sqlite`.
 Without an explicit directory, inventory, downloads, discovery and inference use
@@ -173,8 +181,9 @@ is 2,048 tokens per turn. The separate Ollama-compatible local service
 retains its existing 8,192-token ceiling.
 
 Fritz local models use the shared harness tool loop when a folder is
-attached. The pinned GGUF runs in process through llama.cpp. Catalog models
-marked to disable thinking use reasoning effort off; tool choice is automatic.
+attached. The pinned GGUF runs in process through llama.cpp. For templates without a reviewed
+effort setting, the manifest’s `disable_thinking` flag controls thinking.
+Tool choice is automatic.
 The harness retains canonical calls, IDs and results for history and compaction.
 Fritz uses emulation for GGUF templates without a tools variable and for
 Mistral templates whose nine-character tool ID check rejects the bundled

@@ -352,6 +352,7 @@ private struct ChatModelPickerListRow<Value>: View {
       )
     }
     .buttonStyle(FritzButtonStyle(.inline))
+    .help(model.details ?? model.modelID)
     .accessibilityAddTraits(model.id == selectedModelID ? .isSelected : [])
   }
 

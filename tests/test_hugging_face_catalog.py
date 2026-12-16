@@ -34,6 +34,19 @@ def gguf(split_count, architecture=b"llama"):
 
 
 class HubRefreshTests(unittest.TestCase):
+    def test_feed_updates_do_not_expand_reviewed_effort_choices(self):
+        refresh = runpy.run_path(str(SCRIPT))["import_info"]
+        choices = [{"type": "effort", "values": ["high"], "default": "high"}]
+        previous = {"openrouter": {"models": {"known": {"reasoning_options": choices}}}}
+        feeds = {key: {"models": {"example": {}}} for key in ("google", "anthropic", "openai")}
+        feeds["openrouter"] = {"models": {
+            model: {"reasoning_options": [{"type": "effort", "values": ["low", "high"], "default": "low"}]}
+            for model in ("known", "new")
+        }}
+        models = refresh(feeds, previous)["openrouter"]["models"]
+        self.assertEqual(models["known"]["reasoning_options"], choices)
+        self.assertNotIn("default", models["new"]["reasoning_options"][0])
+
     def test_nine_character_tool_id_templates_use_structured_emulation(self):
         capabilities = runpy.run_path(str(SCRIPT))["chat_capabilities"]
         template = "{% if tools %}{% if tool_call.id|length != 9 %}error{% endif %}{% endif %}"
@@ -75,7 +88,7 @@ class HubRefreshTests(unittest.TestCase):
         revision = "a" * 40
         today = datetime.date.today().isoformat()
         models = [{"id": "publisher/" + name, "createdAt": today, "pipeline_tag": "text-generation"}
-                  for name in ("missing", "large", "split", "gated", "projector", "duplicate")]
+                  for name in ("missing", "large", "split", "gated", "projector", "duplicate", "draft")]
         origins = {key: {"models": {"example": {}}} for key in ("google", "anthropic", "openai", "openrouter")}
 
         def response(request, timeout):
@@ -88,9 +101,12 @@ class HubRefreshTests(unittest.TestCase):
                 result = models
             elif "/tree/" in url:
                 name = "mmproj-Q4_K_M.gguf" if "/projector/" in url else "large-Q4_K_M.gguf"
+                if "/draft/" in url:
+                    name = "dspark-Example-Q8_0.gguf"
                 result = [{"path": name, "size": 90 << 30, "lfs": {"oid": "b" * 64, "size": 90 << 30},
                            "lastCommit": {"date": today, "id": revision}}]
             elif "/resolve/" in url:
+                self.assertNotIn("/draft/", url)
                 self.assertIn("/resolve/" + revision + "/", url)
                 self.assertTrue(request.get_header("Range").startswith("bytes=0-"))
                 return io.BytesIO(gguf(2 if "/split/" in url else 1))

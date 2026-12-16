@@ -27,6 +27,18 @@ struct LocalModelSetupSheet<Feedback: View>: View {
                         Text("Model").foregroundStyle(.secondary)
                         Text(model.name).fixedSize(horizontal: false, vertical: true)
                     }
+                    let guidance = ModelGuidance.lookup(.adapter(model.category == .llm ? .fritz : .ollaya), modelID: model.id)
+                    if let description = guidance.description {
+                        GridRow(alignment: .top) {
+                            Text("About").foregroundStyle(.secondary)
+                            Text(description).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    if let summary = guidance.reasoningSummary {
+                        GridRow {
+                            Text(summary).gridCellColumns(2).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                     if let source = model.downloadSource {
                         GridRow {
                             Text("Download source").foregroundStyle(.secondary)

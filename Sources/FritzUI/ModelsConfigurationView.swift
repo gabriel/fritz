@@ -472,7 +472,7 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
                         Button("Show Models") { showsModels = true }
                             .disabled(models.isEmpty)
                             .sheet(isPresented: $showsModels) {
-                                ProviderModelsSheet(models: models, recentModelIDs: store.recentIDs, connectionID: id)
+                                ProviderModelsSheet(models: models, recentModelIDs: store.recentIDs, connectionID: id, provider: preset)
                             }
                         Button("Refresh Models", systemImage: "arrow.clockwise") { refreshID += 1 }
                             .labelStyle(.iconOnly).frame(width: 24, height: 20).help("Refresh Models")
@@ -732,6 +732,7 @@ struct ProviderModelsSheet: View {
     let recentModelIDs: [String]
     let connectionID: UUID?
     var title = "Models"
+    var provider: AIProviderPreset?
     var releaseDate: ((String) -> String?)?
     var capabilities: ((String) -> [String])?
     @State private var searchText = ""
@@ -799,6 +800,7 @@ struct ProviderModelsSheet: View {
         guard !query.isEmpty else { return models }
         return models.filter {
             $0.displayName.localizedCaseInsensitiveContains(query) || $0.id.localizedCaseInsensitiveContains(query)
+                || guidance(for: $0)?.details.localizedCaseInsensitiveContains(query) == true
         }
     }
 
@@ -820,6 +822,10 @@ struct ProviderModelsSheet: View {
             .padding(.vertical, 4)
     }
 
+    private func guidance(for model: DiscoveredAIModel) -> ModelGuidance? {
+        provider.map { .lookup($0, modelID: model.id) }
+    }
+
     private func rows(_ models: [DiscoveredAIModel]) -> some View {
         ForEach(models) { model in
             if model.id != models.first?.id { Divider() }
@@ -833,6 +839,10 @@ struct ProviderModelsSheet: View {
                 }
                 if model.id != model.displayName {
                     Text(model.id).fontDesign(.monospaced).foregroundStyle(.secondary)
+                }
+                if let guidance = guidance(for: model) {
+                    if let description = guidance.description { Text(description) }
+                    if let summary = guidance.reasoningSummary { Text(summary).foregroundStyle(.secondary) }
                 }
                 if let context = model.context, context.windowTokens != nil || context.effectiveWindowTokens != nil
                     || context.inputTokens != nil || context.outputTokens != nil {

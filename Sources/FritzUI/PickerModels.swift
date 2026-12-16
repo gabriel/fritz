@@ -45,10 +45,11 @@ public struct ModelPickerItem<Value>: Identifiable {
   public let badge: PickerBadge?
   public let isLocal: Bool
   public let isInstalled: Bool
+  public let details: String?
   public init(
     id: String, value: Value, displayName: String, modelID: String,
     provider: PickerProvider, sourceName: String? = nil,
-    isRecommended: Bool = true, badge: PickerBadge? = nil, isInstalled: Bool = false
+    isRecommended: Bool = true, badge: PickerBadge? = nil, isInstalled: Bool = false, details: String? = nil
   ) {
     self.id = id
     self.value = value
@@ -60,6 +61,7 @@ public struct ModelPickerItem<Value>: Identifiable {
     self.badge = badge
     self.isLocal = ["fritz", "ollaya"].contains(provider.groupID)
     self.isInstalled = isInstalled
+    self.details = details
   }
 }
 

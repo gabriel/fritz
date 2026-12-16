@@ -19,6 +19,16 @@ tool use. In the Mac app, choose **Models → Local Models…** and click **Runn
 to filter by your Mac’s memory and Metal support. With **Context Budget** set to
 **Automatic**, Fritz [fits the chat window](docs/local-models.md#context-and-memory)
 to available memory each time it loads a local model.
+
+Open a local model or choose **Show Models** on a remote provider to read
+descriptions, supported reasoning settings and defaults. In chat, open the
+model picker to change **Thinking**. Switching models selects the new model’s
+default. Reopening a thread keeps its supported selection. For example,
+[Qwen4](https://huggingface.co/Qwen/Qwen4-35B-A3B) defaults to High.
+[Swift Qwen4](https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B) uses fewer
+thinking tokens and Fritz fixes it at the publisher’s recommended Extra High.
+Higher effort can take longer and consume more output tokens.
+
 [Compare local test results](evals/results/2026-12-14-local-models.md) for
 follow-up questions, time calculations, file actions and reminder intent.
 

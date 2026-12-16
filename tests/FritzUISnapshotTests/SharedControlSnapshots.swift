@@ -177,7 +177,7 @@ final class SharedControlSnapshots: XCTestCase {
             try snapshot(ModelsProviderEditor(store: store, localModels: RuntimeFixture(installed: state != "available"),
                                               existing: nil, initialModel: model),
                          name: "model-setup-\(provider.rawValue)-\(state)",
-                         size: provider == .fritz ? .init(width: 520, height: 264) : .init(width: 600, height: 560), settleDuration: 0.45)
+                         size: provider == .fritz ? .init(width: 520, height: 368) : .init(width: 600, height: 560), settleDuration: 0.45)
         }
     }
 

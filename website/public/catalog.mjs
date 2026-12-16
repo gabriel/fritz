@@ -110,6 +110,7 @@ function enableCatalog(section) {
     const [name, , provider, memory] = values;
     const source = local ? values.at(-1) : provider;
     const searchable = [name, modelId, creator, source, type, capabilities,
+      ...Array.from(element.querySelectorAll('.guidance'), node => node.textContent),
       element.hasAttribute('data-abliterated') ? 'abliterated' : ''].join(' ').toLowerCase();
     return { element, values, creator, type, source, memory, searchable, capabilities: capabilities.split(', ') };
   });

@@ -18,6 +18,44 @@ fn catalog() -> &'static Value {
     })
 }
 
+/// Only options with a reviewed default are enabled in the bundled client.
+pub(crate) fn reasoning_option(kind: ProviderKind, model: &str) -> Option<&'static Value> {
+    let catalog = catalog();
+    let providers = &catalog["model_info"]["providers"];
+    let entry = match kind {
+        ProviderKind::Fritz => catalog["local_chat"]["models"]
+            .as_array()?
+            .iter()
+            .find(|m| m["id"] == model)?,
+        ProviderKind::Ollama => {
+            let (name, tag) = model.split_once(':').unwrap_or((model, "latest"));
+            let entry = catalog["ollama_local"]["models"]
+                .as_array()?
+                .iter()
+                .find(|m| {
+                    m["id"]
+                        .as_str()
+                        .is_some_and(|id| id.eq_ignore_ascii_case(name))
+                })?;
+            return entry["reasoning_options"].as_array()?.iter().find(|o| {
+                o["default"].is_string()
+                    && o["tags"].as_array().is_some_and(|tags| {
+                        tags.iter()
+                            .any(|t| t.as_str().is_some_and(|t| t.eq_ignore_ascii_case(tag)))
+                    })
+            });
+        }
+        ProviderKind::Anthropic => &providers["anthropic"]["models"][model],
+        ProviderKind::Gemini => &providers["gemini"]["models"][model],
+        ProviderKind::Openrouter => &providers["openrouter"]["models"][model],
+        _ => return None,
+    };
+    entry["reasoning_options"]
+        .as_array()?
+        .iter()
+        .find(|o| o["default"].is_string())
+}
+
 pub(crate) fn emulates_tools(connection: &Connection, model: &str) -> bool {
     if connection.provider != ProviderKind::Openrouter
         || connection.base_url() != connection.provider.default_url()
