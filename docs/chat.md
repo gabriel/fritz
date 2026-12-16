@@ -123,9 +123,13 @@ Saved memories stay available even after Fritz summarizes older messages.
 
 - **Save** a fact with **Remember…** on a message, or type
   `Remember that I prefer tea` or `/remember I prefer tea`. Review it before saving.
-- **Search** with the brain button in the toolbar or `/memories`. Use an entry’s
-  menu to edit or delete it. You can also manage entries in **Settings → Memory**.
+- **Manage** memories with the brain button in the toolbar, `/memories`, or
+  **Settings → Memory**. Search the list, choose **Add Memory**, or double-click
+  an entry to edit it. Each entry’s menu also offers **Edit** and **Delete**.
 - **Remove** an entry with `/forget tea`. Confirm a single match or choose among several.
+
+Fritz can store up to 24 memories, with a limit of 1 KB each and 4 KB total.
+Hover over the storage bar to see the exact byte count.
 
 These commands open local controls without sending the command to the model.
 FritzClaw stores memories on your Mac. The app includes
