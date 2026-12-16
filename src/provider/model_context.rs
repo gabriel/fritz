@@ -29,18 +29,21 @@ pub(crate) fn reasoning_option(kind: ProviderKind, model: &str) -> Option<&'stat
             .find(|m| m["id"] == model)?,
         ProviderKind::Ollama => {
             let (name, tag) = model.split_once(':').unwrap_or((model, "latest"));
-            catalog["ollama_local"]["models"]
+            let entry = catalog["ollama_local"]["models"]
                 .as_array()?
                 .iter()
                 .find(|m| {
                     m["id"]
                         .as_str()
                         .is_some_and(|id| id.eq_ignore_ascii_case(name))
-                        && m["effort_tags"].as_array().is_some_and(|tags| {
-                            tags.iter()
-                                .any(|t| t.as_str().is_some_and(|t| t.eq_ignore_ascii_case(tag)))
-                        })
-                })?
+                })?;
+            return entry["reasoning_options"].as_array()?.iter().find(|o| {
+                o["default"].is_string()
+                    && o["tags"].as_array().is_some_and(|tags| {
+                        tags.iter()
+                            .any(|t| t.as_str().is_some_and(|t| t.eq_ignore_ascii_case(tag)))
+                    })
+            });
         }
         ProviderKind::Anthropic => &providers["anthropic"]["models"][model],
         ProviderKind::Gemini => &providers["gemini"]["models"][model],

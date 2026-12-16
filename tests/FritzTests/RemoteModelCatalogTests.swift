@@ -17,6 +17,9 @@ final class RemoteModelCatalogTests: XCTestCase {
         XCTAssertEqual(ModelGuidance.lookup(.adapter(.gemini), modelID: "gemini-3.5-flash-lite").defaultEffort, .minimal)
         XCTAssertEqual(ModelGuidance.lookup(.adapter(.anthropic), modelID: "claude-sonnet-5-5").defaultEffort, .high)
         XCTAssertEqual(ModelGuidance.lookup(.adapter(.openRouter), modelID: "z-ai/glm-5.3:free").defaultEffort, .max)
+        XCTAssertEqual(ModelGuidance.lookup(.adapter(.ollama), modelID: "bonsai-2:9b").efforts, [.none, .on])
+        XCTAssertEqual(ModelGuidance.lookup(.adapter(.ollama), modelID: "bonsai-2:27b").defaultEffort, .xhigh)
+        XCTAssertTrue(ModelGuidance.lookup(.adapter(.ollama), modelID: "bonsai-2:custom").efforts.isEmpty)
         XCTAssertTrue(ModelGuidance.lookup(.adapter(.openAICompatible), modelID: "claude-sonnet-5-5").efforts.isEmpty)
     }
 

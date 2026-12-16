@@ -20,10 +20,15 @@ public struct ModelGuidance: Sendable {
     }
 
     public static func lookup(_ provider: AIProviderPreset, modelID: String) -> Self {
-        let key = provider == .adapter(.openAI) || provider == .adapter(.ollama) ? modelID.lowercased() : modelID
-        let entry = entries[provider.id]?[key]
+        let ollama = provider == .adapter(.ollama)
+        let key = provider == .adapter(.openAI) || ollama ? modelID.lowercased() : modelID
+        let parts = ollama ? key.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false) : []
+        let entry = entries[provider.id]?[parts.first.map(String.init) ?? key]
+        let tag = parts.count == 2 ? String(parts[1]) : "latest"
         let reviewed = provider == .adapter(.openAI) ? OpenAIModelCatalog.entry(for: modelID) : nil
-        let option = entry?.reasoning_options?.first { $0.default != nil }
+        let option = entry?.reasoning_options?.first { option in
+            option.default != nil && (!ollama || option.tags?.contains { $0.lowercased() == tag } == true)
+        }
         let choices: [ChatReasoningEffort] = option?.type == "toggle" ? [.none, .on] : option?.values ?? []
         return Self(description: entry?.description, efforts: reviewed?.reasoningEfforts ?? choices,
                     defaultEffort: reviewed?.defaultReasoning ?? option?.default,
@@ -33,6 +38,7 @@ public struct ModelGuidance: Sendable {
 
     private struct Option: Decodable, Sendable {
         let type: String
+        let tags: [String]?
         let values: [ChatReasoningEffort]?
         let `default`: ChatReasoningEffort?
     }
@@ -43,7 +49,6 @@ public struct ModelGuidance: Sendable {
         let reasoning: Bool?
         let capabilities: [String]?
         let reasoning_options: [Option]?
-        let effort_tags: [String]?
         let ollama_tag: String?
         let repository: String?
     }
@@ -64,9 +69,6 @@ public struct ModelGuidance: Sendable {
         var result = catalog.model_info.providers.mapValues(\.models)
         for entry in catalog.ollama_local.models {
             result["ollama", default: [:]][entry.id] = entry
-            for tag in entry.effort_tags ?? [] {
-                result["ollama", default: [:]]["\(entry.id):\(tag.lowercased())"] = entry
-            }
         }
         for var entry in catalog.local_chat.models {
             if entry.description == nil, entry.ollama_tag != nil, let name = entry.repository?.split(separator: "/").last {

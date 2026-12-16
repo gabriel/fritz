@@ -858,6 +858,22 @@ mod tests {
             ),
             (
                 ProviderKind::Ollama,
+                "bonsai-2:9b",
+                "on",
+                "/think",
+                json!(true),
+                "medium",
+            ),
+            (
+                ProviderKind::Ollama,
+                "bonsai-2:27b",
+                "medium",
+                "/think",
+                json!("medium"),
+                "on",
+            ),
+            (
+                ProviderKind::Ollama,
                 "gpt-oss:20b",
                 "medium",
                 "/think",

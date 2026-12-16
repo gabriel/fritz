@@ -939,7 +939,8 @@ private struct OllamaListingDetails: View {
     var body: some View {
         FritzDialog(listing.name, separatesActions: true) {
             VStack(alignment: .leading, spacing: 14) {
-                if let summary = ModelGuidance.lookup(.adapter(.ollama), modelID: listing.id).reasoningSummary {
+                let tag = listing.referenceVariant?.tag ?? "latest"
+                if let summary = ModelGuidance.lookup(.adapter(.ollama), modelID: "\(listing.id):\(tag)").reasoningSummary {
                     Text(summary).fixedSize(horizontal: false, vertical: true)
                 }
                 if let description = listing.description {

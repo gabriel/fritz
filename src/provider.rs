@@ -481,10 +481,10 @@ pub(crate) fn payload(
             }
             ProviderKind::Openrouter => body["reasoning"]["effort"] = json!(effort),
             ProviderKind::Ollama => {
-                body["think"] = if effort == "none" {
-                    json!(false)
-                } else {
-                    json!(effort)
+                body["think"] = match effort {
+                    "none" => json!(false),
+                    "on" => json!(true),
+                    value => json!(value),
                 }
             }
             // Local sessions render the selected effort in the GGUF template.

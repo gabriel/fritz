@@ -25,7 +25,10 @@ For providers other than OpenAI and for local pins, mark one entry in
 A single level is fixed. Without a reviewed default Fritz sends no override.
 The importer preserves reviewed options and strips unreviewed defaults.
 Compare the preserved choices with provider changes at each refresh.
-For Ollama, `effort_tags` lists reviewed tags, including `latest` for bare IDs.
+For Ollama, each reviewed option lists its `tags`, including `latest` for bare IDs.
+Check the registry manifest’s renderer against [Ollama’s thinking controls](https://github.com/ollama/ollama/tree/main/model/renderers)
+for each tag. Tags in one family can use different templates. Map `on` and
+`none` to booleans, and avoid aliases for the same level.
 
 * Check [Claude effort](https://platform.claude.com/docs/en/build-with-claude/effort),
   [Gemini thinking](https://ai.google.dev/gemini-api/docs/thinking) and

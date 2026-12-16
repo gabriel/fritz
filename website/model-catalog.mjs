@@ -77,7 +77,8 @@ function localEvaluation(model) {
 
 function reasoningSummary(model) {
   const reviewed = model.reviewed_request_capabilities;
-  const option = model.reasoning_options?.find(item => item.default);
+  const option = model.reasoning_options?.find(item => item.default &&
+    (!item.tags || item.tags.includes(model.reference_variant?.tag ?? 'latest')));
   const selected = reviewed?.defaultReasoning ?? option?.default;
   if (!selected) {
     return model.reasoning || model.capabilities?.some(tag => tag === 'Reasoning' || tag === 'thinking')

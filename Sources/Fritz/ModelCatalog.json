@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "catalog_version": 35,
+  "catalog_version": 36,
   "generated_at": "2026-12-16T20:48:00+00:00",
   "minimum_rel_version": "0.1.11",
   "verification_contract": "A verified model completed REL's bounded text generation and synthetic tool-call round trip through the named provider adapter.",
@@ -36565,6 +36565,18 @@
             ]
           },
           {
+            "tag": "35b-a3b-dflash2-nvfp4",
+            "download_sizes": [
+              "37 GB"
+            ],
+            "context_window": "1M",
+            "inputs": [
+              "Text",
+              "Image"
+            ],
+            "format": "MLX"
+          },
+          {
             "tag": "35b-a3b-q4_K_M",
             "download_sizes": [
               "37 GB"
@@ -36632,15 +36644,18 @@
               "high",
               "xhigh"
             ],
-            "default": "high"
+            "default": "high",
+            "tags": [
+              "latest",
+              "35b-a3b",
+              "35b-a3b-dflash2-nvfp4",
+              "35b-a3b-q4_K_M",
+              "35b-a3b-bf16",
+              "35b-a3b-gguf-bf16",
+              "35b-a3b-mlx-bf16",
+              "35b-a3b-nvfp4"
+            ]
           }
-        ],
-        "effort_tags": [
-          "latest",
-          "35b-a3b",
-          "35b-a3b-q4_K_M",
-          "35b-a3b-bf16",
-          "35b-a3b-gguf-bf16"
         ]
       },
       {
@@ -36687,7 +36702,18 @@
           ]
         },
         "release_date": "2026-12-01",
-        "release_date_source_url": "https://blog.google/innovation-and-ai/technology/health/medgemma-2/"
+        "release_date_source_url": "https://blog.google/innovation-and-ai/technology/health/medgemma-2/",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "none",
+            "tags": [
+              "latest",
+              "e4b",
+              "26b"
+            ]
+          }
+        ]
       },
       {
         "id": "flint-1.1",
@@ -36757,7 +36783,28 @@
           ]
         },
         "release_date": "2026-11-20",
-        "release_date_source_url": "https://thinkingmachines.ai/news/inkling-2-mini/"
+        "release_date_source_url": "https://thinkingmachines.ai/news/inkling-2-mini/",
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "none",
+              "minimal",
+              "low",
+              "medium",
+              "high",
+              "max"
+            ],
+            "default": "high",
+            "tags": [
+              "latest",
+              "26b-a5b",
+              "26b-a5b-dflash2-nvfp4",
+              "26b-a5b-nvfp4",
+              "26b-a5b-iq4_NL"
+            ]
+          }
+        ]
       },
       {
         "id": "ripple-preview",
@@ -36804,7 +36851,24 @@
           ]
         },
         "release_date": "2026-08-14",
-        "release_date_source_url": "https://github.com/QwenLM/Qwen3.8"
+        "release_date_source_url": "https://github.com/QwenLM/Qwen3.8",
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "none",
+              "low",
+              "medium",
+              "xhigh"
+            ],
+            "default": "xhigh",
+            "tags": [
+              "latest",
+              "27b",
+              "27b-mlx"
+            ]
+          }
+        ]
       },
       {
         "id": "mimo-v2.6",
@@ -36830,7 +36894,17 @@
         },
         "release_date": "2026-09-21",
         "release_date_source_url": "https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B/commit/0e9bbdb30f75f8bb50ca6d1033b83ef7633b948c",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "on",
+            "tags": [
+              "latest",
+              "9b"
+            ]
+          }
+        ]
       },
       {
         "id": "nemotron-3.5-lightning",
@@ -36853,7 +36927,23 @@
           ]
         },
         "release_date": "2026-08-11",
-        "release_date_source_url": "https://models.dev/?search=nvidia/nemotron-3.5-lightning"
+        "release_date_source_url": "https://models.dev/?search=nvidia/nemotron-3.5-lightning",
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "none",
+              "medium",
+              "on"
+            ],
+            "default": "on",
+            "tags": [
+              "latest",
+              "30b",
+              "30b-mlx"
+            ]
+          }
+        ]
       },
       {
         "id": "bonsai-2",
@@ -36877,7 +36967,32 @@
           ]
         },
         "release_date": "2026-09-17",
-        "release_date_source_url": "https://prismml.com/news/prismml-launches-bonsai-2-27b"
+        "release_date_source_url": "https://prismml.com/news/prismml-launches-bonsai-2-27b",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "on",
+            "tags": [
+              "latest",
+              "2b",
+              "4b",
+              "9b"
+            ]
+          },
+          {
+            "type": "effort",
+            "values": [
+              "none",
+              "low",
+              "medium",
+              "xhigh"
+            ],
+            "default": "xhigh",
+            "tags": [
+              "27b"
+            ]
+          }
+        ]
       },
       {
         "id": "ornith-1.5",
@@ -36944,7 +37059,17 @@
           ]
         },
         "release_date": "2026-10",
-        "release_date_source_url": "https://www.liquid.ai/blog/lfm3"
+        "release_date_source_url": "https://www.liquid.ai/blog/lfm3",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "on",
+            "tags": [
+              "latest",
+              "1.7b"
+            ]
+          }
+        ]
       },
       {
         "id": "d3",
@@ -36991,7 +37116,18 @@
           ]
         },
         "release_date": "2026-06",
-        "release_date_source_url": "https://ornith.ai/ornith_1_0.html"
+        "release_date_source_url": "https://ornith.ai/ornith_1_0.html",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "on",
+            "tags": [
+              "latest",
+              "9b",
+              "35b"
+            ]
+          }
+        ]
       },
       {
         "id": "embeddinggemma-2",
@@ -37062,7 +37198,24 @@
           ]
         },
         "release_date": "2026-10-19",
-        "release_date_source_url": "https://ai.meta.com/research/publications/muse-glimmer-30b-an-on-device-agentic-model/"
+        "release_date_source_url": "https://ai.meta.com/research/publications/muse-glimmer-30b-an-on-device-agentic-model/",
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "low",
+              "medium",
+              "high",
+              "xhigh"
+            ],
+            "default": "high",
+            "tags": [
+              "latest",
+              "30b",
+              "30b-mlx"
+            ]
+          }
+        ]
       },
       {
         "id": "tev1",
@@ -37179,7 +37332,22 @@
         },
         "release_date": "2026-08-26",
         "release_date_source_url": "https://huggingface.co/Qwen/Qwen3.8-Flash-Next/commit/34567a4712bc9766c4449e2e98e4468bfa24d915",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "none",
+              "low",
+              "medium",
+              "xhigh"
+            ],
+            "default": "xhigh",
+            "tags": [
+              "125b-mlx"
+            ]
+          }
+        ]
       },
       {
         "id": "pplx-decider-flash",
@@ -37251,7 +37419,17 @@
           ]
         },
         "release_date": "2026-10",
-        "release_date_source_url": "https://www.liquid.ai/blog/lfm3"
+        "release_date_source_url": "https://www.liquid.ai/blog/lfm3",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "on",
+            "tags": [
+              "latest",
+              "2b"
+            ]
+          }
+        ]
       },
       {
         "id": "strands-decider",
@@ -37371,7 +37549,29 @@
         },
         "release_date": "2026-12-04",
         "release_date_source_url": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16/commit/45cdd367821cb229f1484dfa665954f738f710dc",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "none",
+              "medium",
+              "on"
+            ],
+            "default": "on",
+            "tags": [
+              "latest"
+            ]
+          },
+          {
+            "type": "toggle",
+            "default": "none",
+            "tags": [
+              "e2b",
+              "e4b"
+            ]
+          }
+        ]
       },
       {
         "id": "nimble",
@@ -37466,7 +37666,23 @@
           ]
         },
         "release_date": "2026-07-21",
-        "release_date_source_url": "https://poolside.ai/blog/introducing-laguna-s-2-1"
+        "release_date_source_url": "https://poolside.ai/blog/introducing-laguna-s-2-1",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "none",
+            "tags": [
+              "latest",
+              "mxfp8",
+              "nvfp4",
+              "q4_K_M",
+              "q8_0",
+              "f16",
+              "dflash-nvfp4",
+              "mlx-bf16"
+            ]
+          }
+        ]
       },
       {
         "id": "kev",
@@ -37511,7 +37727,22 @@
         },
         "release_date": "2026-07-02",
         "release_date_source_url": "https://huggingface.co/poolside/Laguna-XS-2.1/commit/c0a69d7d6cc11e551559a841fc20bf9998760e94",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "none",
+            "tags": [
+              "latest",
+              "mxfp8",
+              "nvfp4",
+              "q4_K_M",
+              "q8_0",
+              "bf16",
+              "mlx-bf16"
+            ]
+          }
+        ]
       },
       {
         "id": "nimble-v3",
@@ -37562,7 +37793,22 @@
         },
         "release_date": "2026-10-13",
         "release_date_source_url": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16/commit/29dc69da86089034c9e6e89d547af1be8f69b94a",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "none",
+              "medium",
+              "on"
+            ],
+            "default": "on",
+            "tags": [
+              "latest",
+              "120b"
+            ]
+          }
+        ]
       },
       {
         "id": "laya",
@@ -37609,7 +37855,22 @@
         },
         "release_date": "2026-06-05",
         "release_date_source_url": "https://huggingface.co/CohereLabs/North-Mini-Code-1.0/commit/82a8417c95310f0d8504b61df910f48082573001",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "on",
+            "tags": [
+              "latest",
+              "q4_K_M",
+              "q8_0",
+              "bf16",
+              "mlx-mxfp8",
+              "mlx-nvfp4",
+              "mlx-bf16"
+            ]
+          }
+        ]
       },
       {
         "id": "gemma4",
@@ -37635,7 +37896,26 @@
           ]
         },
         "release_date": "2026-04-02",
-        "release_date_source_url": "https://models.dev/?search=google/gemma-4-31b-it"
+        "release_date_source_url": "https://models.dev/?search=google/gemma-4-31b-it",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "none",
+            "tags": [
+              "latest",
+              "e2b",
+              "e4b",
+              "12b",
+              "26b",
+              "31b",
+              "e2b-mlx",
+              "e4b-mlx",
+              "12b-mlx",
+              "26b-mlx",
+              "31b-mlx"
+            ]
+          }
+        ]
       },
       {
         "id": "qwen3.5",
@@ -37660,7 +37940,29 @@
           ]
         },
         "release_date": "2026-03-02",
-        "release_date_source_url": "https://github.com/QwenLM/Qwen3.8"
+        "release_date_source_url": "https://github.com/QwenLM/Qwen3.8",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "on",
+            "tags": [
+              "latest",
+              "0.8b",
+              "2b",
+              "4b",
+              "9b",
+              "27b",
+              "35b",
+              "122b",
+              "0.8b-mlx",
+              "2b-mlx",
+              "4b-mlx",
+              "9b-mlx",
+              "27b-mlx",
+              "35b-mlx"
+            ]
+          }
+        ]
       },
       {
         "id": "qwen3.6",
@@ -37684,7 +37986,20 @@
           ]
         },
         "release_date": "2026-04-22",
-        "release_date_source_url": "https://github.com/QwenLM/Qwen3.8"
+        "release_date_source_url": "https://github.com/QwenLM/Qwen3.8",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "on",
+            "tags": [
+              "latest",
+              "27b",
+              "35b",
+              "27b-mlx",
+              "35b-mlx"
+            ]
+          }
+        ]
       },
       {
         "id": "glm-ocr",
@@ -37730,7 +38045,17 @@
           ]
         },
         "release_date": "2026-03-11",
-        "release_date_source_url": "https://models.dev/?search=nvidia/nemotron-3-super-120b-a12b"
+        "release_date_source_url": "https://models.dev/?search=nvidia/nemotron-3-super-120b-a12b",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "on",
+            "tags": [
+              "latest",
+              "120b"
+            ]
+          }
+        ]
       },
       {
         "id": "translategemma",
@@ -37798,7 +38123,19 @@
           ]
         },
         "release_date": "2026-01-19",
-        "release_date_source_url": "https://models.dev/?search=z-ai/glm-4.7-flash"
+        "release_date_source_url": "https://models.dev/?search=z-ai/glm-4.7-flash",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "on",
+            "tags": [
+              "latest",
+              "q4_K_M",
+              "q8_0",
+              "bf16"
+            ]
+          }
+        ]
       },
       {
         "id": "lfm2",
@@ -37869,7 +38206,18 @@
           ]
         },
         "release_date": "2025-12-15",
-        "release_date_source_url": "https://nvidianews.nvidia.com/news/nvidia-debuts-nemotron-3-family-of-open-models"
+        "release_date_source_url": "https://nvidianews.nvidia.com/news/nvidia-debuts-nemotron-3-family-of-open-models",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "on",
+            "tags": [
+              "latest",
+              "33b",
+              "33b-mlx"
+            ]
+          }
+        ]
       },
       {
         "id": "nomic-embed-text-v2-moe",
@@ -37936,7 +38284,20 @@
           ]
         },
         "release_date": "2025-12-15",
-        "release_date_source_url": "https://models.dev/?search=nvidia/nemotron-3-nano-30b-a3b"
+        "release_date_source_url": "https://models.dev/?search=nvidia/nemotron-3-nano-30b-a3b",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "on",
+            "tags": [
+              "latest",
+              "4b",
+              "30b",
+              "4b-mlx",
+              "30b-mlx"
+            ]
+          }
+        ]
       },
       {
         "id": "lfm2.5",
@@ -38140,7 +38501,18 @@
         },
         "release_date": "2026-03-18",
         "release_date_source_url": "https://huggingface.co/nvidia/Nemotron-Cascade-2-30B-A3B/commit/4a7a2dc1dfb1e28b8708f9ae87aee804863eee0e",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "on",
+            "tags": [
+              "latest",
+              "30b",
+              "30b-mlx"
+            ]
+          }
+        ]
       },
       {
         "id": "minicpm-v4.6",
@@ -38253,7 +38625,22 @@
         },
         "release_date": "2026-04-28",
         "release_date_source_url": "https://huggingface.co/poolside/Laguna-XS.2/commit/7b8e693607ac6653fdcc32a14d53b199332dd9d7",
-        "release_date_basis": "weight_publication"
+        "release_date_basis": "weight_publication",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "none",
+            "tags": [
+              "latest",
+              "mxfp8",
+              "nvfp4",
+              "q4_K_M",
+              "q8_0",
+              "bf16",
+              "mlx-bf16"
+            ]
+          }
+        ]
       },
       {
         "id": "deepseek-r1",
@@ -38339,7 +38726,24 @@
           ]
         },
         "release_date": "2025-04-29",
-        "release_date_source_url": "https://qwenlm.github.io/blog/qwen3/"
+        "release_date_source_url": "https://qwenlm.github.io/blog/qwen3/",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "on",
+            "tags": [
+              "latest",
+              "0.6b",
+              "1.7b",
+              "4b",
+              "8b",
+              "14b",
+              "30b",
+              "32b",
+              "235b"
+            ]
+          }
+        ]
       },
       {
         "id": "nomic-embed-text",
@@ -38435,13 +38839,13 @@
               "medium",
               "high"
             ],
-            "default": "medium"
+            "default": "medium",
+            "tags": [
+              "latest",
+              "20b",
+              "120b"
+            ]
           }
-        ],
-        "effort_tags": [
-          "latest",
-          "20b",
-          "120b"
         ]
       },
       {
@@ -38527,7 +38931,22 @@
           ]
         },
         "release_date": "2025-10-06",
-        "release_date_source_url": "https://models.dev/?search=qwen/qwen3-vl-30b-a3b-instruct"
+        "release_date_source_url": "https://models.dev/?search=qwen/qwen3-vl-30b-a3b-instruct",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "on",
+            "tags": [
+              "latest",
+              "2b",
+              "4b",
+              "8b",
+              "30b",
+              "32b",
+              "235b"
+            ]
+          }
+        ]
       },
       {
         "id": "llama3",
@@ -39712,7 +40131,17 @@
           ]
         },
         "release_date": "2025-08-21",
-        "release_date_source_url": "https://models.dev/?search=deepseek/deepseek-chat-v3.1"
+        "release_date_source_url": "https://models.dev/?search=deepseek/deepseek-chat-v3.1",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "none",
+            "tags": [
+              "latest",
+              "671b"
+            ]
+          }
+        ]
       },
       {
         "id": "mistral-small3.1",
@@ -41629,7 +42058,23 @@
           ]
         },
         "release_date": "2025-10-29",
-        "release_date_source_url": "https://openai.com/index/introducing-gpt-oss-safeguard/"
+        "release_date_source_url": "https://openai.com/index/introducing-gpt-oss-safeguard/",
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "default": "medium",
+            "tags": [
+              "latest",
+              "20b",
+              "120b"
+            ]
+          }
+        ]
       },
       {
         "id": "medllama2",
