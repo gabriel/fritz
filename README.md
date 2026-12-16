@@ -5,7 +5,7 @@
   <img src="design/branding/FritzLogo.svg" alt="Fritz" width="360">
 </picture>
 
-Fritz is a native AI assistant for Mac. Keep one conversation going per workspace,
+Fritz is a native AI assistant for Mac. Keep chats together in one window,
 choose what Fritz remembers, and switch between models on your Mac and remote providers.
 
 **[Browse the model catalog](https://getfritz.app/catalog)** · [Download for Mac](https://getfritz.app/download) · [Fritz for iPhone](docs/iphone.md)
@@ -38,6 +38,9 @@ follow-up questions, time calculations, file actions and reminder intent.
 3. Ask a question. Fritz saves the reply and your next draft. Click the info
    button beside the paperclip to open **Chat Context** and review your draft,
    memories, conversation history and instructions before sending.
+4. Start a **New Chat** with ⌘N. Open [**Previous Chats**](docs/chat.md#previous-chats)
+   to resume, archive or delete a conversation. You can also ask Fritz to look
+   up a previous discussion.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/chat-dark.png">

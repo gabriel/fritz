@@ -2,10 +2,26 @@
 
 [Back to README](../README.md)
 
-Fritz opens one conversation per workspace and restores its transcript, model,
-settings and draft. Earlier project and standalone threads stay on disk, separate
-from this conversation. The chat has no attached folder. Use the paperclip to
-share individual files.
+Fritz restores the last chat you opened in each workspace. Each chat keeps its
+own transcript, model settings, draft and attachments. Use the paperclip to
+share individual files. Older project and standalone threads remain separate.
+
+## Previous chats
+
+Choose **New Chat** (⌘N) to start with an empty transcript and the same model
+settings. Open **Previous Chats** in the toolbar to search titles and resume a
+chat in the same window. Finish or stop a response before switching.
+
+- **Archive** moves a chat to **Archived** and excludes it from agent lookups.
+  **Restore** returns it to Previous Chats.
+- **Delete** asks for confirmation, then removes the saved chat, including its
+  draft and attachments. Saved memories and text already quoted elsewhere remain.
+
+Ask a model with tool support a question like “What ferry did we pick in our trip
+chat?” Fritz can search message previews and read earlier messages in this
+workspace on demand. The selected model, including a remote provider, receives
+the retrieved text. The tool skips drafts, attachments and tool records. Starting
+a new chat keeps earlier transcripts out of the initial conversation context.
 
 ## Workspaces
 
@@ -14,7 +30,7 @@ enter a name and choose **Create & Switch**. Use the Workspaces menu or toolbar 
 to return to a saved workspace. Switching saves the draft, stops running tasks and
 reopens Fritz. Turning Workspaces off returns to Default and preserves the other workspaces.
 
-Each workspace keeps its own conversation, compacted context, memories, settings, providers,
+Each workspace keeps its own chats, compacted context, memories, settings, providers,
 credentials, browser data, integrations and default model storage. macOS permissions,
 installed software and external accounts or folders you explicitly connect in both are shared.
 The standalone CLI continues to use its own configured paths, independent of the app’s selection.
@@ -48,7 +64,7 @@ exclude known specialty and legacy completion models. This ordering is a display
 heuristic, not a measured popularity or quality ranking.
 
 Its text-only model selector shows friendly model names, the reasoning level, and any
-nonstandard speed (Fast or Flex) beside the model name. New chats default to Medium
+nonstandard speed (Fast or Flex) beside the model name. The first chat defaults to Medium
 reasoning and Standard speed. None reasoning is offered only for models with confirmed
 support.
 
@@ -58,10 +74,11 @@ defaults per model. Deprecated models remain selectable but are omitted from
 recommendations; retired models are unavailable for chat. Unknown model IDs remain
 selectable without extra controls until their capabilities are reviewed and added.
 
-Provider filters fill at most two rows across the available width, with OpenAI,
-Anthropic, Google, Ollama, and OpenRouter first. An ellipsis opens Models for providers
-that do not fit; the Models button also opens provider management. The selected model’s
-provider appears first in the model sections; search still includes all configured
+Beside the model search field, the chip icon opens **Local Models** and the cloud
+icon opens **Remote Models**. The **Local** and **Remote** filters below narrow the list.
+Provider filters fill up to two rows, with OpenAI, Anthropic, Google, Ollama, and
+OpenRouter first. The ellipsis shows additional providers. The selected model’s
+provider appears first in the model sections. Search includes all configured
 providers. Recent stays above the provider sections and shows up to five available
 models, excluding the current selection. Completing setup for a downloaded Fritz chat
 model adds it to Recent before you send a message. Fritz remembers the last eight
@@ -107,9 +124,13 @@ Saved memories stay available even after Fritz summarizes older messages.
 
 - **Save** a fact with **Remember…** on a message, or type
   `Remember that I prefer tea` or `/remember I prefer tea`. Review it before saving.
-- **Search** with the brain button in the toolbar or `/memories`. Use an entry’s
-  menu to edit or delete it. You can also manage entries in **Settings → Memory**.
+- **Manage** memories with the brain button in the toolbar, `/memories`, or
+  **Settings → Memory**. Search the list, choose **Add Memory**, or double-click
+  an entry to edit it. Each entry’s menu also offers **Edit** and **Delete**.
 - **Remove** an entry with `/forget tea`. Confirm a single match or choose among several.
+
+Fritz can store up to 24 memories, with a limit of 1 KB each and 4 KB total.
+Hover over the storage bar to see the exact byte count.
 
 These commands open local controls without sending the command to the model.
 FritzClaw stores memories on your Mac. The app includes

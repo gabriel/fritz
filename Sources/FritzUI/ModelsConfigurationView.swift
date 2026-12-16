@@ -749,7 +749,7 @@ struct ProviderModelsSheet: View {
                     .lineLimit(1)
                     .help(title)
                 Spacer(minLength: 0)
-                ModelSearchField(text: $searchText)
+                FritzSearchField("Search Models", text: $searchText)
                     .frame(width: 200)
                 if releaseDate != nil {
                     ModelReleaseSortMenu(sort: $sort, defaultTitle: "Provider Order")
@@ -846,35 +846,6 @@ struct ProviderModelsSheet: View {
             .textSelection(.enabled)
             .padding(.vertical, 9)
         }
-    }
-}
-
-/// Keep the native search field inline with the provider name in a sheet.
-private struct ModelSearchField: NSViewRepresentable {
-    @Binding var text: String
-
-    func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
-
-    func makeNSView(context: Context) -> NSSearchField {
-        let field = NSSearchField()
-        field.placeholderString = "Search Models"
-        field.setAccessibilityLabel("Search Models")
-        field.sendsSearchStringImmediately = true
-        field.target = context.coordinator
-        field.action = #selector(Coordinator.search(_:))
-        return field
-    }
-
-    func updateNSView(_ field: NSSearchField, context: Context) {
-        if field.stringValue != text { field.stringValue = text }
-    }
-
-    @MainActor final class Coordinator: NSObject {
-        @Binding var text: String
-
-        init(text: Binding<String>) { _text = text }
-
-        @objc func search(_ sender: NSSearchField) { text = sender.stringValue }
     }
 }
 

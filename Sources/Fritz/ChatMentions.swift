@@ -103,6 +103,10 @@ public struct ChatMentionDraft: Codable, Equatable, Sendable {
     /// Edits inside a mention turn it back into ordinary text; edits before it move its range.
     public mutating func updateText(_ newText: String) {
         guard text != newText else { return }
+        guard !references.isEmpty else {
+            text = newText
+            return
+        }
         let old = Array(text.utf16), new = Array(newText.utf16)
         var prefix = 0
         while prefix < min(old.count, new.count), old[prefix] == new[prefix] { prefix += 1 }
@@ -134,13 +138,13 @@ public struct ChatMentionDraft: Codable, Equatable, Sendable {
         guard selection.length == 0, selection.location <= value.length,
               let caret = Range(selection, in: text)?.lowerBound else { return nil }
         let prefix = text[..<caret]
-        guard let start = prefix.lastIndex(of: "@"),
+        guard let start = prefix.lastIndex(where: { $0 == "@" || $0.isWhitespace }),
+              text[start] == "@",
               start == text.startIndex || text[text.index(before: start)].isWhitespace,
               !references.contains(where: {
                   selection.location > $0.range.location && selection.location <= NSMaxRange($0.range)
               }) else { return nil }
         let query = text[text.index(after: start)..<caret]
-        guard !query.contains(where: \.isWhitespace) else { return nil }
         return (NSRange(start..<caret, in: text), String(query))
     }
 

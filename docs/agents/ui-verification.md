@@ -11,9 +11,13 @@ relevant light/dark, empty, populated, loading, and error states. For changes to
 the following surfaces, include these behaviors:
 
 - **Window and toolbar:** traffic lights, drag regions, resize/minimum width,
-  and Settings opening with Command-comma. Verify one conversation with no sidebar,
-  project or inbox actions. Switch models and relaunch with a draft and history.
-  Confirm the toolbar order is Browser, Local Models, Remote Models, Memories.
+  and Settings opening with Command-comma. Verify one visible chat with no sidebar.
+  Start a new chat with ⌘N, switch models, then reopen the first chat from
+  Previous Chats. Check each draft and transcript after relaunch. Verify title
+  search, archive, restore, delete cancellation and confirmed deletion. Check
+  that a mock history lookup excludes archived and deleted messages.
+  Confirm the toolbar starts with New Chat, Previous Chats, Browser, Local Models,
+  Remote Models and Memories, with the optional workspace picker before Memories.
   Open Chat Context with the info button next to Attach Files in the composer.
   With a draft and a long conversation, scroll through the messages, tool
   arguments and results, and instructions without expanding any sections.
@@ -214,10 +218,10 @@ the following surfaces, include these behaviors:
   verify that Local shows Fritz-managed models and Ollama remains a separate
   provider filter. In mixed Recent results, check that installed Fritz models
   show the drive icon alone and Ollama models show the provider name once.
-  When provider chips overflow,
-  verify the ellipsis menu opens with Local Models and Remote Models first.
-  Check that both shortcuts open their list windows and that an overflow
-  provider can be selected and cleared while the picker stays open.
+  Verify the chip and cloud buttons beside search match the window toolbar.
+  Each should dismiss the picker and open Local Models or Remote Models directly.
+  When provider chips overflow, verify the ellipsis menu only lists provider
+  filters and that selecting and clearing a filter keeps the picker open.
   Verify ready selections, remote
   credential setup, local download confirmation, cancellation/draft retention,
   native setup/edit/download/import/export titles, forms, pickers, disclosure

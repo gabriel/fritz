@@ -120,7 +120,49 @@ private struct CompactionReceipt: Decodable {
 }
 
 @MainActor @Observable final class ChatStore {
-    var mentionDraft = ChatMentionDraft() { didSet { schedulePreferences() } }
+    // The field already owns a typed edit. Only echo programmatic replacements
+    // and edits involving @ back to it for mention selection and highlighting.
+    // Save every edit, but let the menu and Send button observe just readiness.
+    private enum DraftKind { case empty, whitespace, message, memory }
+    private var draftKind = DraftKind.empty
+    @ObservationIgnored private var draftValue = ChatMentionDraft() {
+        didSet {
+            let kind: DraftKind
+            if draftValue.text.isEmpty {
+                kind = .empty
+            } else if draftValue.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                kind = .whitespace
+            } else if draftValue.references.isEmpty, MemoryRequest.parse(draftValue.text) != nil {
+                kind = .memory
+            } else {
+                kind = .message
+            }
+            if draftKind != kind { draftKind = kind }
+            schedulePreferences()
+        }
+    }
+
+    var mentionDraft: ChatMentionDraft {
+        get {
+            access(keyPath: \.mentionDraft)
+            return draftValue
+        }
+        set { withMutation(keyPath: \.mentionDraft) { draftValue = newValue } }
+    }
+
+    func editDraft(_ value: ChatMentionDraft) {
+        if value.text.utf8.contains(UInt8(ascii: "@")) || draftValue.text.utf8.contains(UInt8(ascii: "@")) {
+            mentionDraft = value
+        } else {
+            draftValue = value
+        }
+    }
+
+    var hasDraftText: Bool { draftKind != .empty }
+    var canSubmitMemoryRequest: Bool {
+        draftKind == .memory && !isResponding && !isImportingAttachments && attachments.isEmpty
+    }
+
     private(set) var attachments: [ChatAttachment] = [] { didSet { schedulePreferences() } }
     private(set) var isImportingAttachments = false
     var draft: String {
@@ -255,7 +297,7 @@ private struct CompactionReceipt: Decodable {
 
     var canSend: Bool {
         isReady && !storageFailure && !isImportingAttachments
-            && (!draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !attachments.isEmpty)
+            && (draftKind == .message || draftKind == .memory || !attachments.isEmpty)
             && selectedModel?.connectionID != nil && agent.isRunning && !isResponding
     }
 
@@ -529,7 +571,7 @@ private struct CompactionReceipt: Decodable {
                     guard !stopRequested else { throw CancellationError() }
                     var desktopTools = integrationScope?.tools.map(\.rawValue) ?? []
                     desktopTools += WebResearch.Tool.allCases.map(\.rawValue)
-                    desktopTools.append("ask_user")
+                    desktopTools += ["ask_user", "search_past_chats"]
                     if !desktopTools.isEmpty { params["desktopTools"] = desktopTools.sorted() }
                     if let integrationScope {
                         params["desktopChannels"] = integrationScope.destinations.keys.map(\.rawValue).sorted()
@@ -543,6 +585,8 @@ private struct CompactionReceipt: Decodable {
                                 let result: [String: Any]
                                 if event.name == "ask_user" {
                                     result = await askUser(event.details, entryID: turn)
+                                } else if event.name == "search_past_chats" {
+                                    result = await repository.searchPastChats(event.details, excluding: threadID)
                                 } else if event.name == "read_calendar_events" {
                                     if usedCalendar {
                                         result = ["error": "Calendar already returned the events for this message."]
@@ -881,6 +925,11 @@ private struct CompactionReceipt: Decodable {
         if let activeMessage, let index = messages.lastIndex(where: { $0.id == activeMessage.id }) {
             messages[index] = activeMessage
         }
+    }
+
+    var newChatPreferences: ChatPreferences {
+        ChatPreferences(connectionID: loadedPreferences.connectionID, modelID: loadedPreferences.modelID,
+                        effort: effort, speed: speed)
     }
 
     private var preferences: ChatPreferences {

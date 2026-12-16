@@ -452,6 +452,19 @@ and opening a mail draft wait for approval in the desktop chat. Integration
 tool activity omits the arguments and returned data. Channel chat requests
 consume only the `text` parameter and do not advertise desktop tools.
 
+Desktop chat advertises the read-only `search_past_chats` tool. An empty
+object lists recent chats. An optional `query` (up to 120 characters) matches
+literal text in the first 5 KiB of each message. Up to ten results in `chats`
+include a `chatId`, `updatedUTC`, `excerpt` and a cursor for the first match.
+Send `chatId` without a query to read from the beginning or include the match
+`cursor` to start there. Each read returns up to 16 message parts totaling
+at most 8 KiB of text in `messages`. Join parts by `sequence` in response order.
+For either operation, repeat the request with `nextCursor` as `cursor` to page.
+The app checks each call against the current workspace's unarchived previous
+sessions. Only completed message text is available. Drafts, attachment payloads,
+tool records and legacy threads are excluded. Activity omits arguments and
+results, and subsequent turns do not replay these tool exchanges.
+
 macOS Chat may advertise the `ask_user` desktop tool with a required
 `question` string. The host shows the question inline in Chat. An explicit
 reply returns `{"answer":"…"}` for the same call. Declining, stopping the turn,

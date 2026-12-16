@@ -35,19 +35,49 @@ import ToastUI
         modelCatalog = RemoteModelCatalog(cacheURL: dataDirectory.appendingPathComponent("model-catalog-cache.json"))
     }
 
-    // A stable, folderless conversation keeps legacy threads and their permissions separate.
+    var canSwitchChat: Bool {
+        guard let selectedChat else { return false }
+        return canSave && !isEditing && selectedChat.isReady && !selectedChat.hasPendingWork
+    }
+
+    var canStartChat: Bool {
+        guard let selectedChat else { return false }
+        return canSwitchChat && (!selectedChat.messages.isEmpty || selectedChat.hasDraftText || !selectedChat.attachments.isEmpty)
+    }
+
+    private func loadChat(_ id: UUID) async throws -> ChatStore {
+        let chat = ChatStore(agent: agent, repository: repository, threadID: id,
+                             modelCatalog: modelCatalog, appSettings: appSettings, localChat: localChat)
+        await chat.restore()
+        guard chat.isReady else { throw AgentFailure(message: chat.error ?? "Could not restore chat.") }
+        return chat
+    }
+
     func restoreConversation() async {
         guard isLoading, !isEditing else { return }
         isEditing = true
         defer { isEditing = false; isLoading = false }
         do {
-            let threadID = try await repository.conversation()
-            let chat = ChatStore(agent: agent, repository: repository, threadID: threadID,
-                                 modelCatalog: modelCatalog, appSettings: appSettings, localChat: localChat)
-            await chat.restore()
-            selectedChat = chat
+            selectedChat = try await loadChat(repository.conversation())
             canSave = true
         } catch { self.error = "Could not open chat: \(error.localizedDescription)" }
+    }
+
+    func switchChat(to id: UUID? = nil) async {
+        guard let current = selectedChat, id == nil ? canStartChat : canSwitchChat else { return }
+        isEditing = true
+        defer { isEditing = false }
+        guard await current.savePreferences(), canSave, !current.hasPendingWork else { return }
+        do {
+            if let id {
+                let chat = try await loadChat(id)
+                try await repository.selectSession(id)
+                selectedChat = chat
+            } else {
+                let id = try await repository.newSession(preferences: current.newChatPreferences)
+                selectedChat = try await loadChat(id)
+            }
+        } catch { self.error = "Could not switch chats: \(error.localizedDescription)" }
     }
 
     func shutdown() async {

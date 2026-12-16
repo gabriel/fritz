@@ -3,7 +3,7 @@ import Fritz
 import SwiftUI
 
 struct ChatView: View {
-    @Bindable var store: ChatStore
+    let store: ChatStore
     let providers: ProviderStore
     let localModels: LocalModelRuntimeStore
     let openModels: (ModelsLocation) -> Void
@@ -151,18 +151,12 @@ struct ChatView: View {
                               calendar: calendar, integrations: integrations)
     }
 
-    private var memoryRequest: MemoryRequest? {
-        guard !store.isResponding, store.attachments.isEmpty, !store.isImportingAttachments,
-              store.mentionDraft.references.isEmpty else { return nil }
-        return MemoryRequest.parse(store.draft)
-    }
-
     private var composer: ChatComposer {
         ChatComposer(
-            draft: $store.mentionDraft,
+            draft: Binding(get: { store.mentionDraft }, set: store.editDraft),
             mentionRegistry: browserTabs.mentionRegistry,
             placeholder: store.messages.isEmpty ? "Ask Fritz anything" : "Ask for follow-up changes",
-            canSend: (store.canSend || memoryRequest != nil) && !isPreparingModel,
+            canSend: (store.canSend || store.canSubmitMemoryRequest) && !isPreparingModel,
             isPreparingModel: isPreparingModel,
             localModelStatus: localModelControlStatus,
             controlsLocalAPI: localAPIControlStatus != nil,
@@ -182,7 +176,7 @@ struct ChatView: View {
             contextUsage: store.contextUsage,
             showContext: { showsContext = true },
             send: {
-                if let request = memoryRequest {
+                if store.canSubmitMemoryRequest, let request = MemoryRequest.parse(store.draft) {
                     showMemories(request)
                     store.draft = ""
                     return

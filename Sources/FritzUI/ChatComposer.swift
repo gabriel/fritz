@@ -122,21 +122,21 @@ public struct ChatComposer<Models: View>: View {
                       let editor = note.object as? NSTextView,
                       editor === nativeEditor,
                       editor.string == draft else { return }
-                mentionSelection = editor.selectedRange()
-                editorWindow.anchor?.needsDisplay = true
+                updateSelection(editor)
             }
             .onReceive(NotificationCenter.default.publisher(for: NSView.boundsDidChangeNotification)) { note in
-                guard let clip = note.object as? NSClipView, let editor = nativeEditor,
+                guard mentionDraft?.wrappedValue.references.isEmpty == false,
+                      let clip = note.object as? NSClipView, let editor = nativeEditor,
                       editor.superview === clip else { return }
                 editorWindow.anchor?.needsDisplay = true
             }
             .onChange(of: draft) {
-                dismissedQuery = nil
-                selectedMentionID = nil
+                if dismissedQuery != nil { dismissedQuery = nil }
+                if selectedMentionID != nil { selectedMentionID = nil }
                 if isFocused.wrappedValue,
                    let editor = nativeEditor,
                    editor.string == draft {
-                    mentionSelection = editor.selectedRange()
+                    updateSelection(editor)
                 }
             }
             .frame(minHeight: 44, alignment: .topLeading)
@@ -204,6 +204,16 @@ public struct ChatComposer<Models: View>: View {
                     .frame(height: 0, alignment: .bottom)
                     .offset(y: -8)
             }
+        }
+    }
+
+    private func updateSelection(_ editor: NSTextView) {
+        // Moving the caret through plain text doesn't change the mention picker.
+        guard let value = mentionDraft?.wrappedValue, value.text.utf8.contains(UInt8(ascii: "@")) else { return }
+        let selection = editor.selectedRange()
+        if mentionSelection != selection { mentionSelection = selection }
+        if !value.references.isEmpty {
+            editorWindow.anchor?.needsDisplay = true
         }
     }
 
@@ -388,7 +398,8 @@ private struct ComposerWindowAnchor: NSViewRepresentable {
 
     func updateNSView(_ nsView: MentionCapsuleBackground, context: Context) {
         reference.anchor = nsView
-        nsView.draft = mentionDraft
+        guard nsView.draft != nil || mentionDraft?.references.isEmpty == false else { return }
+        nsView.draft = mentionDraft?.references.isEmpty == false ? mentionDraft : nil
         nsView.needsDisplay = true
     }
 }
