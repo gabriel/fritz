@@ -216,6 +216,7 @@ public struct ModelPickerField<Value>: View {
           configureLocalModels: dismissingAction(configureLocalModels),
           defaultModel: defaultModel, showsFilters: showsFilters
         )
+        .multilineTextAlignment(.leading)
       }
     }
   }

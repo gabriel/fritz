@@ -12,7 +12,7 @@ enum BundledModelCatalog {
         try JSONDecoder().decode(type, from: data.get())
     }
 
-    private struct Decision: Decodable { let id: String }
+    private struct Decision: Decodable { let id: String; let name: String }
     private struct Decisions: Decodable { let remote_decision: [String: Decision] }
 
     private static let decisions: [String: Decision] = {
@@ -22,10 +22,10 @@ enum BundledModelCatalog {
         return catalog.remote_decision
     }()
 
-    static func decisionModelID(for provider: AIProviderKind) -> String {
+    static func decisionModel(for provider: AIProviderKind) -> DiscoveredAIModel {
         guard let decision = decisions[provider.rawValue], !decision.id.isEmpty else {
             preconditionFailure("Missing bundled decision model for \(provider.rawValue)")
         }
-        return decision.id
+        return DiscoveredAIModel(id: decision.id, displayName: decision.name)
     }
 }

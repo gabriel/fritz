@@ -49,6 +49,18 @@ import Security
         }
         return recorded + earlierSetups
     }
+    public static let decisionCatalog: [ChatModelOption] = {
+        let local = NativeModelDescriptor.decisionCatalog.map {
+            ChatModelOption(id: "catalog:\($0.id)", displayName: $0.name, provider: .ollaya, modelID: $0.id)
+        }
+        let remote = AIProviderKind.allCases.compactMap { provider -> ChatModelOption? in
+            guard let model = provider.decisionModel else { return nil }
+            return ChatModelOption(id: "catalog:\(provider.id)", displayName: model.displayName,
+                                   provider: provider, modelID: model.id)
+        }
+        return local + remote
+    }()
+
     public var availableModels: [ChatModelOption] {
         let discovered = models + connections.filter { $0.category == .decision }.flatMap { connection in
             (catalog[connection.id] ?? [DiscoveredAIModel(id: connection.modelID, displayName: connection.modelID)])
@@ -66,16 +78,11 @@ import Security
                 configured.append(model)
             }
         }
-        let local = nativeModelCatalog.map {
-            ChatModelOption(id: "catalog:\($0.id)", displayName: $0.name,
-                            provider: $0.category == .llm ? .fritz : .ollaya, modelID: $0.id)
-        }
-        let decisions = AIProviderPreset.allCases.filter { $0.category == .decision && AIProviderCategory.remote.contains($0) }.map {
-            ChatModelOption(id: "catalog:\($0.id)", displayName: $0.name, provider: $0.provider,
-                            modelID: $0.provider.decisionModelID, baseURL: $0.baseURL)
+        let local = nativeModelCatalog.filter { $0.category == .llm }.map {
+            ChatModelOption(id: "catalog:\($0.id)", displayName: $0.name, provider: .fritz, modelID: $0.id)
         }
         let configuredKeys = Set(configured.map { "\($0.displayProvider.id):\($0.modelID)" })
-        return configured + (local + modelCatalog.chatModels + decisions).filter {
+        return configured + (local + modelCatalog.chatModels + Self.decisionCatalog).filter {
             !configuredKeys.contains("\($0.displayProvider.id):\($0.modelID)")
         }
     }

@@ -129,9 +129,12 @@ the following surfaces, include these behaviors:
   pages, check that overlay and always-visible scrollbars stay on the right
   edge of the detail column.
   In Decision, verify the unboxed catalog links and their diagonal arrows.
-  Check Automatic, setup guidance when empty, local and remote
-  choices, persistence after relaunch, and
-  feedback when a selected model is removed. Open both catalogs and check the
+  Check Automatic and setup guidance with no ready models. With only Laya
+  installed, verify that the other local downloads and remote decision providers
+  remain searchable and filterable. Cancel each setup and check the previous
+  choice, then complete setup and verify selection after relaunch. Check distinct
+  connections for one remote model and feedback when a selected model is removed.
+  Open both catalogs and check the
   Decision Models filter on first open and when each window is already open.
   In Local Models, start an installed
   decision model while a local chat model is running. Verify both statuses, reject
