@@ -10,6 +10,16 @@ Trace shared style/layout components to their consuming views. Check the
 relevant light/dark, empty, populated, loading, and error states. For changes to
 the following surfaces, include these behaviors:
 
+- **First launch:** With a fresh data directory, check the Fritz welcome screen
+  at the default and minimum window sizes in both appearances. Skip and relaunch
+  to confirm it opens directly to chat. Check that adding another workspace
+  also opens chat. With another fresh profile, switch chat providers and verify
+  recommendations and manual IDs. Cancel setup and try again with a mock provider.
+  Check Back, Escape and Quit, including during setup. Skip decisions and verify
+  the chat selection survives restart with the decision tool off. Repeat with
+  a mock decision connection and confirm only successful setup enables the tool
+  and selects that connection in Settings. Check local download cancellation,
+  progress, errors and retry without changing chat models.
 - **Window and toolbar:** traffic lights, drag regions, resize/minimum width,
   and Settings opening with Command-comma. Verify one visible chat with no sidebar.
   Start a new chat with ⌘N, switch models, then reopen the first chat from
