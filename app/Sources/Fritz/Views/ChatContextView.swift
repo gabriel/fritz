@@ -14,7 +14,7 @@ struct ChatContextView: View {
     @Environment(\.controlActiveState) private var activeState
 
     private enum Pane: String {
-        case overview, system, compaction, memory, openUI
+        case overview, system, compaction, memory, skills, openUI
         case definitions, desktop, web, browser, calendar, decision, folder
         case conversation, draft
     }
@@ -127,6 +127,7 @@ struct ChatContextView: View {
             row(.system, "System Instructions", "text.alignleft")
             row(.compaction, "Compaction", "arrow.down.right.and.arrow.up.left")
             row(.memory, "Memories", "bookmark")
+            row(.skills, "Skills", "books.vertical")
             row(.openUI, "OpenUI", "rectangle.3.group")
         }
         Section("Tools") {
@@ -147,6 +148,7 @@ struct ChatContextView: View {
     @ViewBuilder private var detail: some View {
         switch pane {
         case .overview: overview
+        case .skills: ContextSkills(settings: settings, enabled: enabled(.skills))
         case .conversation: conversation
         case .draft: draftPage
         default: SettingsForm { controls }
@@ -217,7 +219,7 @@ struct ChatContextView: View {
         case .decision:
             template("decision", "Decision Model Instructions")
         case .folder: folder
-        case .overview, .conversation, .draft: EmptyView()
+        case .overview, .skills, .conversation, .draft: EmptyView()
         }
     }
 
@@ -454,6 +456,84 @@ struct ChatContextView: View {
             draft = nil
             self.error = error.localizedDescription
         }
+    }
+}
+
+private struct ContextSkills: View {
+    let settings: AppSettings
+    @Binding var enabled: Bool
+    @State private var choosing = false
+    @State private var selection: URL?
+    @State private var removal: ChatSkill?
+    @State private var error: String?
+
+    var body: some View {
+        SettingsForm {
+            Section {
+                Toggle("Skills", isOn: $enabled)
+                HStack {
+                    Button("Import Skills…") { choosing = true }
+                        .disabled(selection != nil)
+                    if selection != nil {
+                        ProgressView().controlSize(.small).accessibilityLabel("Importing skills")
+                    }
+                }
+            } footer: {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Choose a SKILL.md file or a folder of skills. Review each copy before enabling it. The selected model receives enabled names and descriptions, then instructions on request.")
+                    if let error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
+                }
+            }
+            ForEach(settings.skills) { skill in
+                Section {
+                    Toggle(skill.name, isOn: Binding(get: { skill.enabled }, set: { value in
+                        save(settings.skills.map { item in
+                            var copy = item
+                            if copy.id == skill.id { copy.enabled = value }
+                            return copy
+                        })
+                    }))
+                    .disabled(!enabled)
+                    DisclosureGroup("Instructions") {
+                        Text(verbatim: skill.instructions)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .textSelection(.enabled)
+                    }
+                    Button("Remove…", role: .destructive) { removal = skill }
+                        .accessibilityLabel("Remove \(skill.name)")
+                } footer: {
+                    Text(verbatim: skill.description).textSelection(.enabled)
+                }
+            }
+        }
+        .fileImporter(isPresented: $choosing, allowedContentTypes: [.text, .folder]) { result in
+            do { selection = try result.get() }
+            catch { self.error = error.localizedDescription }
+        }
+        .task(id: selection) {
+            guard let selection else { return }
+            error = nil
+            defer { self.selection = nil }
+            do {
+                let additions = try await ChatSkill.discover(in: selection)
+                try Task.checkCancellation()
+                save(settings.skills + additions)
+            } catch {
+                if !Task.isCancelled { self.error = error.localizedDescription }
+            }
+        }
+        .confirmationDialog("Remove \(removal?.name ?? "") from this workspace?",
+                            isPresented: Binding(get: { removal != nil }, set: { if !$0 { removal = nil } }),
+                            titleVisibility: .visible, presenting: removal) { skill in
+            Button("Remove", role: .destructive) { save(settings.skills.filter { $0.id != skill.id }) }
+        }
+    }
+
+    private func save(_ skills: [ChatSkill]) {
+        do {
+            try settings.setSkills(skills)
+            error = nil
+        } catch { self.error = error.localizedDescription }
     }
 }
 

@@ -47,8 +47,8 @@ follow-up questions, time calculations, file actions and reminder intent.
    Gemini, OpenRouter or Ollama. Fritz stores keys in macOS Keychain.
 3. Ask a question. Fritz saves the reply and your next draft. Open
    [**Context**](docs/chat.md#context-and-browsing) with the brain in the toolbar
-   and choose a section in the sidebar to edit prompts, manage memories or
-   configure tools. **Overview** shows the assembled prompt and token estimate.
+   and choose a section in the sidebar to edit prompts, manage memories,
+   [import skills](docs/chat.md#skills) or configure tools. **Overview** shows the assembled prompt and token estimate.
    To let chat consult a [decision model](docs/decision-models.md), turn on
    **Enable Decision Tool** in **Settings → Decision** and choose a model.
    You can enable [automatic memories](docs/chat.md#automatic-memories) separately in **Settings → Memory**.

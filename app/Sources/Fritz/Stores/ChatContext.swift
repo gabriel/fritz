@@ -3,10 +3,11 @@ import Fritz
 import FritzUI
 
 enum ChatToolGroup: String, Codable, CaseIterable {
-    case questions, history, web, browser, calendar, integrations, decision
+    case skills, questions, history, web, browser, calendar, integrations, decision
 
     var unavailableReason: String? {
         switch self {
+        case .skills: "No skills enabled"
         case .browser: "No live tab mentioned"
         case .calendar: "No calendars available"
         case .integrations: "No connected tools available"
@@ -17,6 +18,7 @@ enum ChatToolGroup: String, Codable, CaseIterable {
 
     var title: String {
         switch self {
+        case .skills: "Skills"
         case .questions: "Ask Questions"
         case .history: "Search Previous Chats"
         case .web: "Web Search"
@@ -93,11 +95,22 @@ struct ChatContextOptions: Equatable {
     let openUI: String?
     let decisionModel: String
     let disabled: Set<ChatToolGroup>
+    let skills: [ChatSkill]
     let folder: URL?
     let folderInstructions: String?
     let promptSections: [String: String]
     let toolDescriptions: [String: String]
     let historyEdits: ContextHistoryEdits
+
+    func loadSkill(_ details: String?) -> [String: Any] {
+        guard !disabled.contains(.skills), let details,
+              let arguments = try? JSONDecoder().decode([String: String].self, from: Data(details.utf8)),
+              arguments.count == 1, let name = arguments["name"],
+              let skill = skills.first(where: { $0.enabled && $0.name == name }) else {
+            return ["error": "Choose an enabled skill by its exact name."]
+        }
+        return ["name": name, "instructions": skill.instructions]
+    }
 
     @MainActor
     func parameters(model: ChatModelOption?, messages: [ContextMessage], browser: BrowserToolScope?,
@@ -126,6 +139,14 @@ struct ChatContextOptions: Equatable {
         }
         if !disabled.contains(.calendar), calendar != nil { params["includeCalendar"] = true }
         var tools: [String] = []
+        if !disabled.contains(.skills) {
+            var catalog = [String: String]()
+            for skill in skills where skill.enabled { catalog[skill.name] = skill.description }
+            if !catalog.isEmpty {
+                params["skills"] = catalog
+                tools.append("load_skill")
+            }
+        }
         if !disabled.contains(.questions) { tools.append("ask_user") }
         if !disabled.contains(.history) { tools.append("search_past_chats") }
         if !disabled.contains(.web) { tools += WebResearch.Tool.allCases.map(\.rawValue) }
@@ -147,6 +168,7 @@ struct ChatContextPreview: Decodable {
 
         var group: ChatToolGroup? {
             switch name {
+            case "load_skill": .skills
             case "ask_user": .questions
             case "search_past_chats": .history
             case "read_calendar_events": .calendar

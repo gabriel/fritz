@@ -511,6 +511,17 @@ and opening a mail draft wait for approval in the desktop chat. Integration
 tool activity omits the arguments and returned data. Channel chat requests
 consume only the `text` parameter and do not advertise desktop tools.
 
+For `chat` and `chat.preview`, the Mac app pairs `load_skill` in `desktopTools`
+with a nonempty `skills` object mapping up to 32 enabled names to descriptions.
+Omit both when no skills are active. Names match `[a-z0-9]+(-[a-z0-9]+)*` up
+to 64 bytes. Descriptions are nonblank and at most 1 KiB each. The harness
+includes that catalog in the system prompt and restricts the tool's required
+`name` argument to its keys. On a live call the app looks up the exact name in
+the turn's workspace snapshot and replies with `{"name":"…","instructions":"…"}`
+or an error. No paths are accepted. Activity may show the enabled name, omits
+the body and is excluded from later tool history. A skill cannot register
+tools or change approval requirements.
+
 By default, desktop chat advertises the read-only `search_past_chats` tool. An empty
 object lists recent chats. An optional `query` (up to 120 characters) matches
 literal text in the first 5 KiB of each message. Up to ten results in `chats`

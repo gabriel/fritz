@@ -38,6 +38,7 @@ struct HarnessSettings: Codable, Equatable, Sendable {
         }
     }
     var includeMemories = true { didSet { save(includeMemories, key: "includeMemories") } }
+    private(set) var skills: [ChatSkill] = []
     private(set) var promptSections: [String: String] = [:]
     private(set) var toolDescriptions: [String: String] = [:]
     private(set) var compactionInstructions: String?
@@ -85,6 +86,7 @@ struct HarnessSettings: Codable, Equatable, Sendable {
             harness = try database.setting("harness") ?? HarnessSettings()
             disabledToolGroups = try database.setting("disabledToolGroups") ?? Self.defaultDisabledToolGroups
             includeMemories = try database.setting("includeMemories") ?? true
+            skills = try database.setting("skills") ?? [.morningBriefing]
             promptSections = try database.setting("promptSections") ?? [:]
             toolDescriptions = try database.setting("toolDescriptions") ?? [:]
             compactionInstructions = try database.setting("compactionInstructions")
@@ -96,6 +98,20 @@ struct HarnessSettings: Codable, Equatable, Sendable {
             canSave = false
             self.error = "Could not restore settings: \(error.localizedDescription)"
         }
+    }
+
+    func setSkills(_ updated: [ChatSkill]) throws {
+        guard canSave else { throw AgentFailure(message: "Settings could not be loaded.") }
+        guard updated.count <= ChatSkill.maximumCount else {
+            throw AgentFailure(message: "Keep up to \(ChatSkill.maximumCount) skills in this workspace.")
+        }
+        var names = Set<String>()
+        for skill in updated where !names.insert(skill.name).inserted {
+            throw AgentFailure(message: "Duplicate skill “\(skill.name)”. Remove the existing copy or choose a unique name.")
+        }
+        let sorted = updated.sorted { $0.name < $1.name }
+        try database.set(sorted, for: "skills")
+        skills = sorted
     }
 
     func setPromptSection(_ key: String, text: String?, tool: Bool = false) throws {

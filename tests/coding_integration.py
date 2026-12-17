@@ -353,7 +353,8 @@ def main():
         # The host's decline is returned to the model and message text is absent from activity.
         service.send({"id": "integrations", "method": "chat", "params": request(
             model="integration-tools", folderPath=None, includeCalendar=True,
-            desktopTools=["channel_send", "search_past_chats"], desktopChannels=["whatsapp"], messages=[
+            desktopTools=["channel_send", "search_past_chats", "load_skill"], desktopChannels=["whatsapp"],
+            skills={"daily-plan": "Review the daily itinerary."}, messages=[
                 {"role": "user", "content": "Check our previous plans and send tomorrow's calendar summary to WhatsApp."}
             ],
         )})
@@ -365,7 +366,10 @@ def main():
                 continue
             if event["type"] == "host_tool_call":
                 calls.append(event["name"])
-                if event["name"] == "search_past_chats":
+                if event["name"] == "load_skill":
+                    assert json.loads(event["details"]) == {"name": "daily-plan"}
+                    result = {"name": "daily-plan", "instructions": "Check the previous discussion first."}
+                elif event["name"] == "search_past_chats":
                     assert json.loads(event["details"]) == {"query": "Private plans"}
                     result = {"chats": [{"excerpt": "Synthetic Private Appointment"}]}
                 elif event["name"] == "read_calendar_events":
@@ -380,10 +384,11 @@ def main():
             elif event["type"] in ("tool_start", "tool_end"):
                 assert "Synthetic Private Appointment" not in json.dumps(event), event
                 assert "Private plans" not in json.dumps(event), event
+                assert "Check the previous discussion first." not in json.dumps(event), event
             elif event["type"] in ("result", "error"):
                 assert event["type"] == "result", event
                 break
-        assert calls == ["search_past_chats", "read_calendar_events", "channel_send"], calls
+        assert calls == ["load_skill", "search_past_chats", "read_calendar_events", "channel_send"], calls
         print("PASS: desktop integration admission, proposed send relay and redacted tool activity")
         service.finish()
         print("PASS: Calendar read is per-message, with a source link and redacted tool activity")
