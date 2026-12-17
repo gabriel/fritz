@@ -9,8 +9,13 @@ flowchart LR
     Harness --> Tools[Attached folder]
 ```
 
-The desktop chat has no folder access. For a single CLI request, attach a
-folder with `--folder` and choose the allowed actions with `--folder-access`.
+Desktop chat starts without folder access. In **Context → Filesystem**, choose
+a folder to allow listing and reading while the chat is open. Its path, root
+`AGENTS.md` and requested content can reach the selected model, including a
+remote provider. Remove the folder above the composer or switch chats to
+end access. Earlier results can remain in conversation history.
+
+For a single CLI request, attach a folder with `--folder` and choose the allowed actions with `--folder-access`.
 
 | Folder access | Allowed actions |
 | --- | --- |

@@ -466,7 +466,7 @@ struct FritzMemorySettingsView: View {
                     memoryList
                         .frame(idealHeight: 220)
                 }
-                Text("Fritz sends all saved memories with every message, even to remote models.")
+                Text("When Memories is on in Context, Fritz includes saved memories in chat requests, even to remote models.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

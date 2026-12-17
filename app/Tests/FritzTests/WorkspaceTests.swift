@@ -790,6 +790,59 @@ import FritzUpdates
         XCTAssertEqual(changed.context.first?.content, history)
     }
 
+    func testContextPreferencesApplyToPreviewAndSendAfterReopeningWorkspace() async throws {
+        let root = try directory()
+        let settings = AppSettings(database: AppDatabase(directory: root))
+        settings.includeMemories = false
+        settings.disabledToolGroups = [.web, .history, .decision, .integrations]
+        try settings.setDefaultInstructions("Use metric units.")
+        try settings.setCompactionInstructions("Keep measurements.")
+        let script = #"""
+        import json, sys
+        for line in sys.stdin:
+            request = json.loads(line)
+            params = request["params"]
+            if request["method"] not in ("chat", "chat.preview"):
+                raise AssertionError(request["method"])
+            assert params["desktopTools"] == ["ask_user"] and "decisionToolModel" not in params
+            assert not params["includePersonalMemory"]
+            assert params["instructions"] == "Use metric units."
+            assert params["compactionInstructions"] == "Keep measurements."
+            assert params["folderAccess"] == "readOnly"
+            if request["method"] == "chat.preview":
+                assert params["messages"][-1]["content"] == ""
+                events = [dict(type="result", result=dict(system=params["instructions"], tools=[], memories=[],
+                    defaultCompactionInstructions="Default", estimatedTokens=5, historyTokens=0, systemTokens=5, toolTokens=0))]
+            else:
+                assert params["messages"][-1]["content"] == "Convert ten miles"
+                events = [dict(type="delta", text="16.1 km"), dict(type="result", result={})]
+            for event in events:
+                print(json.dumps(dict(event, id=request["id"])), flush=True)
+        """#
+        let agent = AgentClient(executableURL: URL(fileURLWithPath: "/usr/bin/python3"),
+                                arguments: ["-u", "-c", script], environment: ["PATH": "/usr/bin:/bin"])
+        agent.start()
+        defer { agent.stop() }
+        let workspace = WorkspaceStore(agent: agent, dataDirectory: root)
+        await workspace.restoreConversation()
+        let chat = try XCTUnwrap(workspace.selectedChat)
+        chat.select(ChatModelOption(connection: ProviderConnection(name: "Fixture",
+                                                                   provider: .openAICompatible, modelID: "fixture")))
+        chat.contextFolder = root
+        chat.draft = "Convert ten miles"
+        let database = workspace.database
+        let (_, _, draft) = try await chat.previewContext(tabs: BrowserTabs(database: database),
+            calendar: CalendarAccess(database: database), integrations: DesktopIntegrations(database: database, agent: agent))
+        XCTAssertEqual(draft, chat.draft)
+        let completed = expectation(description: "Chat completes")
+        chat.onIdle = { completed.fulfill() }
+        chat.send()
+        await fulfillment(of: [completed], timeout: 3)
+        XCTAssertEqual(chat.messages.last?.content, "16.1 km")
+        await workspace.switchChat()
+        XCTAssertNil(workspace.selectedChat?.contextFolder)
+    }
+
     func testOpenUIPromptDefaultsOnAndAppliesToExistingChats() async throws {
         let root = try directory()
         let script = #"""

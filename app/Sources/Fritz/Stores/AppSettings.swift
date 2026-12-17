@@ -26,6 +26,11 @@ struct HarnessSettings: Codable, Equatable, Sendable {
     nonisolated static let builtInOpenUIInstructions = OpenUILibrary.modelInstructions
         + "\nIn Fritz, follow-up buttons and forms add editable text to the chat draft. The user sends it separately."
 
+    var disabledToolGroups: Set<ChatToolGroup> = [] {
+        didSet { save(disabledToolGroups, key: "disabledToolGroups") }
+    }
+    var includeMemories = true { didSet { save(includeMemories, key: "includeMemories") } }
+    private(set) var compactionInstructions: String?
     private(set) var defaultInstructions = AppSettings.builtInInstructions
     private(set) var openUIInstructions = AppSettings.builtInOpenUIInstructions
     var isOpenUIEnabled = true { didSet { save(isOpenUIEnabled, key: "openUIEnabled") } }
@@ -68,6 +73,9 @@ struct HarnessSettings: Codable, Equatable, Sendable {
             decisionModel = try database.setting("decisionModel") ?? Self.automaticDecisionModel
             automaticMemories = try database.setting("automaticMemories") ?? false
             harness = try database.setting("harness") ?? HarnessSettings()
+            disabledToolGroups = try database.setting("disabledToolGroups") ?? []
+            includeMemories = try database.setting("includeMemories") ?? true
+            compactionInstructions = try database.setting("compactionInstructions")
             defaultInstructions = try database.setting("defaultInstructions") ?? Self.builtInInstructions
             openUIInstructions = try database.setting("openUIInstructions") ?? Self.builtInOpenUIInstructions
             isOpenUIEnabled = try database.setting("openUIEnabled") ?? true
@@ -76,6 +84,13 @@ struct HarnessSettings: Codable, Equatable, Sendable {
             canSave = false
             self.error = "Could not restore settings: \(error.localizedDescription)"
         }
+    }
+
+    func setCompactionInstructions(_ input: String) throws {
+        guard canSave else { throw AgentFailure(message: "Settings could not be loaded.") }
+        let instructions = try Self.validatedInstructions(input)
+        try database.set(instructions, for: "compactionInstructions")
+        compactionInstructions = instructions
     }
 
     func setDefaultInstructions(_ input: String) throws {

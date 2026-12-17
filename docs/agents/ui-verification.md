@@ -16,16 +16,22 @@ the following surfaces, include these behaviors:
   Previous Chats. Check each draft and transcript after relaunch. Verify title
   search, archive, restore, delete cancellation and confirmed deletion. Check
   that a mock history lookup excludes archived and deleted messages.
-  Confirm the toolbar starts with New Chat, Previous Chats, Browser, Local Models,
-  Remote Models and Memories, with the optional workspace picker before Memories.
-  Open Chat Context with the info button next to Attach Files in the composer.
+  Confirm New Chat, Previous Chats, Context and Browser are grouped on the left,
+  Local Models and Remote Models in the middle, and status on the right with
+  the optional workspace picker. Open Chat Context with the brain button.
+  Confirm the composer no longer shows a separate info button.
   With a draft and a long conversation, scroll through the messages, tool
   arguments and results, and instructions without expanding any sections.
 - **Workspaces:** In a disposable profile, enable Workspaces, save a draft and a
   memory, then create another workspace. Verify Fritz reopens without that draft,
   memory or provider. Switch back and verify restoration. Disable the feature and
   confirm the switcher disappears and the other workspace survives re-enabling.
-- **Memory and context:** Open Memories from the toolbar with no saved entries.
+- **Memory and context:** In Context, change and restore system, compaction and
+  OpenUI prompts. Check the estimate against the mock request, then vary only
+  the draft. Verify tool schemas and toggle groups with and without a tab
+  mention, a connected app and a read-only test folder. Remove the folder and
+  confirm it stays detached on chat switch. Disable memory sharing, check the
+  next request, then re-enable it. Open Manage with no saved entries.
   Check the compact sheet, Liquid Glass controls and sharing notice in both
   appearances. Add a synthetic fact with Return, then another with Add. Check
   sheet resizing, search, and the empty state after deleting the last entry.
@@ -46,7 +52,7 @@ the following surfaces, include these behaviors:
   Check the green indicator for a loaded or running model and the orange clock
   during startup and shutdown.
   Open the popover and verify live phases and model weight estimates. Check
-  the composer’s Chat Context tooltip and sheet for matching token usage. Switch chat models and check that resident models remain listed.
+  the toolbar’s Context tooltip and sheet for matching token usage. Switch chat models and check that resident models remain listed.
   Click each model's status to open its Model Status sheet. Check live startup
   progress as a whole percentage, Local API details, and the installed
   file action. In Edit Models, start the Local API and check that its status row

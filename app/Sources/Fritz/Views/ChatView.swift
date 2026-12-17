@@ -11,7 +11,6 @@ struct ChatView: View {
     let calendar: CalendarAccess
     let integrations: DesktopIntegrations
     let showMemories: (MemoryRequest) -> Void
-    @State private var showsContext = false
     @State private var calendarLink: CalendarLink?
 
     private struct CalendarLink: Identifiable { let id: UUID }
@@ -77,6 +76,17 @@ struct ChatView: View {
                     }) { store.resolveIntegration(approval.id, approved: $0) }
                     .id(approval.id)
                 }
+                if let folder = store.contextFolder {
+                    HStack {
+                        Label(folder.lastPathComponent, systemImage: "folder")
+                            .lineLimit(1).help(folder.path)
+                        Button("Remove Folder", systemImage: "xmark.circle.fill") { store.contextFolder = nil }
+                            .labelStyle(.iconOnly).buttonStyle(FritzButtonStyle(.inline))
+                            .disabled(store.isResponding)
+                    }
+                    .font(.callout)
+                    .padding(.horizontal, 8)
+                }
                 composer.disabled(!store.isReady)
             }
             .frame(maxWidth: .infinity)
@@ -116,7 +126,6 @@ struct ChatView: View {
             guard !Task.isCancelled, store.isReady else { return }
             isFocused = true
         }
-        .sheet(isPresented: $showsContext) { ChatContextView(chat: store, tabs: browserTabs) }
         .sheet(item: $calendarLink) { link in
             CalendarSourceView(calendar: calendar, source: link.id)
         }
@@ -173,8 +182,6 @@ struct ChatView: View {
             selectSpeed: { store.speed = $0 },
             configureModels: { openModels(.remote) },
             configureLocalModels: { openModels(.local) },
-            contextUsage: store.contextUsage,
-            showContext: { showsContext = true },
             send: {
                 if store.canSubmitMemoryRequest, let request = MemoryRequest.parse(store.draft) {
                     showMemories(request)
@@ -420,163 +427,5 @@ struct ChatView: View {
     private func synchronizeModel() {
         guard store.isReady, providers.hasLoadedModels, !store.isResponding, !isPreparingModel else { return }
         store.synchronizeModel(models: providers.models)
-    }
-}
-
-struct ChatContextView: View {
-    private struct PreviewID: Equatable {
-        let isResponding: Bool
-        let memoryRevision: UUID?
-    }
-
-    let chat: ChatStore
-    let tabs: BrowserTabs
-    @Environment(\.dismiss) private var dismiss
-    @State private var memories: [FritzMemorySettingsView.Entry] = []
-    @State private var managingMemories = false
-    @State private var history: [ContextMessage] = []
-    @State private var draft: String?
-    @State private var error: String?
-    @State private var loading = true
-
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    if let usage = chat.contextUsage {
-                        VStack(spacing: 6) {
-                            HStack {
-                                heading("Context usage")
-                                Spacer()
-                                Text(usage.tokenDescription).monospacedDigit().foregroundStyle(.secondary)
-                            }
-                            ProgressView(value: min(Double(usage.used) / Double(usage.total), 1))
-                                .accessibilityHidden(true)
-                        }
-                        Divider()
-                    }
-                    if loading {
-                        ProgressView().controlSize(.small).accessibilityLabel("Loading context")
-                    } else {
-                        memorySection
-                        if let error {
-                            Text(error).foregroundStyle(.orange)
-                        } else if chat.selectedModel == nil {
-                            Text("Select a model to preview history.").foregroundStyle(.secondary)
-                        }
-                        if let draft {
-                            contextSection("Draft") { Text(draft) }
-                        }
-                        if !history.isEmpty {
-                            contextSection("Conversation") { conversation }
-                        }
-                    }
-                    if let instructions = chat.chatInstructions, !instructions.isEmpty {
-                        contextSection("Chat instructions") { Text(instructions) }
-                    }
-                    if let prompt = chat.openUIInstructions, !prompt.isEmpty {
-                        contextSection("OpenUI prompt") { Text(prompt) }
-                    }
-                    Text("Fritz may summarize the conversation and add tool instructions before sending.")
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(20)
-            }
-            .navigationTitle("Chat Context")
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
-            }
-            .navigationDestination(isPresented: $managingMemories) {
-                FritzMemorySettingsView(agent: chat.agent, generation: chat.memoryGeneration)
-                    .navigationTitle("Memories")
-            }
-        }
-        .frame(width: 560, height: 420)
-        .task(id: managingMemories ? nil : PreviewID(isResponding: chat.isResponding,
-                                                      memoryRevision: chat.memoryGeneration?.revision)) {
-            if !managingMemories { await load() }
-        }
-    }
-
-    private func heading(_ title: LocalizedStringKey) -> some View {
-        Text(title).font(.headline).accessibilityAddTraits(.isHeader)
-    }
-
-    @ViewBuilder
-    private func contextSection(_ title: LocalizedStringKey, @ViewBuilder content: () -> some View) -> some View {
-        Divider()
-        VStack(alignment: .leading, spacing: 8) {
-            heading(title)
-            content().textSelection(.enabled)
-        }
-    }
-
-    private var memorySection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                heading("Memories")
-                Spacer()
-                Button("Manage") { managingMemories = true }
-                    .buttonStyle(.link)
-                    .accessibilityLabel("Manage Memories")
-            }
-            ForEach(memories) { entry in
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text("•").foregroundStyle(.secondary).accessibilityHidden(true)
-                    Text(entry.text).textSelection(.enabled)
-                }
-            }
-        }
-    }
-
-    private var conversation: some View {
-        LazyVStack(alignment: .leading, spacing: 16) {
-            ForEach(history.indices, id: \.self) { index in
-                let message = history[index]
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(message.contextTitle).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-                    if !message.content.isEmpty { Text(message.content) }
-                    ForEach(message.tools, id: \.id) { tool in
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(tool.name).font(.subheadline.weight(.semibold))
-                            if !tool.arguments.isEmpty {
-                                Text("Arguments").font(.caption).foregroundStyle(.secondary)
-                                Text(tool.arguments).monospaced()
-                            }
-                            if !tool.result.isEmpty {
-                                Text("Result").font(.caption).foregroundStyle(.secondary)
-                                Text(tool.result).monospaced()
-                            }
-                        }
-                        .padding(.leading, 12)
-                        .padding(.top, 4)
-                    }
-                }
-            }
-        }
-    }
-
-    private func load() async {
-        loading = true
-        memories = []
-        defer { if !Task.isCancelled { loading = false } }
-        do {
-            let list: FritzMemorySettingsView.MemoryList = try await chat.agent.request("memory.list")
-            guard !Task.isCancelled else { return }
-            memories = list.entries
-            let prompt = tabs.chatScope(chat.mentionDraft).prompt.trimmingCharacters(in: .whitespacesAndNewlines)
-            let hasDraft = !prompt.isEmpty || !chat.attachments.isEmpty
-            var messages = try await chat.previewContext(prompt: prompt)
-            guard !Task.isCancelled else { return }
-            draft = hasDraft ? messages.popLast()?.content : nil
-            history = messages
-            error = nil
-        } catch {
-            guard !Task.isCancelled else { return }
-            draft = nil
-            history = []
-            self.error = error.localizedDescription
-        }
     }
 }

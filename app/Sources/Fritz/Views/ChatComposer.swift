@@ -25,8 +25,6 @@ struct ChatComposer: View {
     let selectSpeed: (ChatSpeed) -> Void
     let configureModels: () -> Void
     let configureLocalModels: () -> Void
-    let contextUsage: ChatContextUsage?
-    let showContext: () -> Void
     let send: () -> Void
     let stop: () -> Void
     let attachments: [ChatAttachment]
@@ -105,18 +103,7 @@ struct ChatComposer: View {
             background: FritzWindowStyle.chatInputBackground,
             cornerRadius: ChatVisualStyle.composerCornerRadius,
             send: send, stop: stop, attach: chooseAttachments,
-            canAttach: !isResponding && !isImportingAttachments,
-            leadingAccessory: AnyView(
-                Button(action: showContext) {
-                    Image(systemName: "info.circle")
-                        .frame(width: 28, height: 28)
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Chat Context")
-                .accessibilityValue(contextUsage?.tokenDescription ?? "")
-                .help(contextUsage.map { "Chat Context · " + $0.tokenDescription } ?? "Chat Context")
-            )
+            canAttach: !isResponding && !isImportingAttachments
         ) {
             HStack(spacing: 6) {
                 if isPreparingModel { ProgressView().controlSize(.small).accessibilityLabel("Setting up model") }

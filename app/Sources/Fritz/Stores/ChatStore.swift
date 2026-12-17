@@ -205,7 +205,16 @@ private struct CompactionReceipt: Decodable {
     private(set) var referencedPage: BrowserPage?
     private let instructions: String?
     var chatInstructions: String? { instructions ?? appSettings?.defaultInstructions }
-    var openUIInstructions: String? { isOpenUIEnabled ? appSettings?.openUIInstructions : nil }
+    // Folder access lasts only while this chat is open.
+    var contextFolder: URL?
+    var contextOptions: ChatContextOptions {
+        ChatContextOptions(instructions: chatInstructions, compactionInstructions: appSettings?.compactionInstructions,
+                           harness: appSettings?.harness ?? HarnessSettings(),
+                           includeMemories: appSettings?.includeMemories ?? true,
+                           openUI: isOpenUIEnabled ? appSettings?.openUIInstructions : nil,
+                           decisionModel: appSettings?.decisionModel ?? AppSettings.automaticDecisionModel,
+                           disabled: appSettings?.disabledToolGroups ?? [], folder: contextFolder)
+    }
 
     private func contextKey(_ model: ChatModelOption, harness: HarnessSettings) -> String? {
         guard harness.automaticCompaction, let id = model.connectionID else { return nil }
@@ -468,7 +477,8 @@ private struct CompactionReceipt: Decodable {
 
     private func sendTurn(resolveMentions: ((ChatMentionDraft) -> BrowserToolScope)?,
                           calendar: CalendarAccess?, integrations: DesktopIntegrations?, allowMemoryOvercommit: Bool) {
-        let calendarScope = calendar?.scope()
+        let options = contextOptions
+        let calendarScope = options.disabled.contains(.calendar) ? nil : calendar?.scope()
         guard canSend, let model = selectedModel, let connectionID = model.connectionID,
               validateAttachments() else { return }
         error = nil
@@ -479,11 +489,9 @@ private struct CompactionReceipt: Decodable {
         activeTools = []
         pendingText = ""
         stopReason = nil
-        let harness = appSettings?.harness ?? HarnessSettings()
-        let decisionModel = appSettings?.decisionModel ?? AppSettings.automaticDecisionModel
+        let harness = options.harness
+        let decisionModel = options.decisionModel
         let memorySession = appSettings?.automaticMemories == true ? memoryGeneration?.session : nil
-        let openUIInstructions = self.openUIInstructions
-        let instructions = chatInstructions
         let originalDraft = mentionDraft
         let originalAttachments = attachments
         let browserScope = resolveMentions?(originalDraft)
@@ -545,39 +553,22 @@ private struct CompactionReceipt: Decodable {
                 }
                 onFirstPrompt?()
                 if !stopRequested {
-                    let history = try JSONEncoder().encode(prepared.context)
+                    let integrationScope = options.disabled.contains(.integrations) ? nil : await integrations?.scope()
+                    try Task.checkCancellation()
+                    guard !stopRequested else { throw CancellationError() }
+                    var params = try options.parameters(model: model, messages: prepared.context, browser: browserScope,
+                                                        calendar: calendarScope, integrations: integrationScope)
                     var contextParams = harness.requestParameters
                     contextParams["hasPreviousSummary"] = prepared.hasPreviousSummary
                     if let context = model.context, context.source == .provider {
                         contextParams["reportedContext"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(context))
                     }
-                    var params: [String: Any] = [
-                        "connectionId": connectionID.uuidString, "model": model.modelID,
-                        "messages": try JSONSerialization.jsonObject(with: history),
-                        "context": contextParams, "decisionToolModel": decisionModel,
-                    ]
-                    if let openUIInstructions, !openUIInstructions.isEmpty {
-                        params["openUIInstructions"] = openUIInstructions
-                    }
-                    if let browserScope, !browserScope.tabs.isEmpty { params["browserTabs"] = browserScope.descriptors }
-                    if calendarScope != nil { params["includeCalendar"] = true }
-                    if let instructions { params["instructions"] = instructions }
-                    params["includePersonalMemory"] = true
+                    params["context"] = contextParams
                     if model.capabilities.supportsReasoningEffort { params["effort"] = effort.rawValue }
                     if model.capabilities.supportsSpeed { params["speed"] = speed.rawValue }
                     if let run {
                         try run.beginTurn(turn)
                         params["localSessionId"] = run.id.uuidString
-                    }
-                    let integrationScope = await integrations?.scope()
-                    try Task.checkCancellation()
-                    guard !stopRequested else { throw CancellationError() }
-                    var desktopTools = integrationScope?.tools.map(\.rawValue) ?? []
-                    desktopTools += WebResearch.Tool.allCases.map(\.rawValue)
-                    desktopTools += ["ask_user", "search_past_chats"]
-                    if !desktopTools.isEmpty { params["desktopTools"] = desktopTools.sorted() }
-                    if let integrationScope {
-                        params["desktopChannels"] = integrationScope.destinations.keys.map(\.rawValue).sorted()
                     }
                     var usedCalendar = false
                     for try await data in agent.stream(method: "chat", params: params, id: turn.uuidString) {
@@ -586,9 +577,9 @@ private struct CompactionReceipt: Decodable {
                         if event.type == "host_tool_call", let callID = event.toolCallId {
                             let task = Task {
                                 let result: [String: Any]
-                                if event.name == "ask_user" {
+                                if event.name == "ask_user", !options.disabled.contains(.questions) {
                                     result = await askUser(event.details, entryID: turn)
-                                } else if event.name == "search_past_chats" {
+                                } else if event.name == "search_past_chats", !options.disabled.contains(.history) {
                                     result = await repository.searchPastChats(event.details, excluding: threadID)
                                 } else if event.name == "read_calendar_events" {
                                     if usedCalendar {
@@ -599,7 +590,7 @@ private struct CompactionReceipt: Decodable {
                                     } else {
                                         result = ["error": "Calendar is disabled for this message."]
                                     }
-                                } else if let name = event.name, let tool = WebResearch.Tool(rawValue: name) {
+                                } else if !options.disabled.contains(.web), let name = event.name, let tool = WebResearch.Tool(rawValue: name) {
                                     referencedPage = nil
                                     research = webResearch
                                     result = await webResearch.execute(tool, details: event.details)
@@ -608,11 +599,13 @@ private struct CompactionReceipt: Decodable {
                                     result = await integrations.execute(tool, details: event.details, scope: integrationScope) { approval in
                                         return await self.requestInput(approval, entryID: turn) != nil
                                     }
-                                } else {
+                                } else if !options.disabled.contains(.browser) {
                                     result = await browserScope?.execute(event) { page in
                                         research = nil
                                         referencedPage = page
                                     } ?? ["error": "Mention a live browser tab to use browser tools."]
+                                } else {
+                                    result = ["error": "The tool is disabled for this message."]
                                 }
                                 try Task.checkCancellation()
                                 try agent.replyToHostTool(requestID: turn.uuidString, callID: callID, result: result)

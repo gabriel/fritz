@@ -413,6 +413,7 @@ private struct FritzWorkspaceView: View {
     @Environment(\.openWindow) private var openWindow
     private var browserTabs: BrowserTabs { state.browserTabs }
     @State private var showsHistory = false
+    @State private var showsContext = false
     @State private var memories: MemoryRequest?
     @State private var selectedModelStatus: LocalModelStatus?
 
@@ -428,6 +429,12 @@ private struct FritzWorkspaceView: View {
             }
             .onChange(of: browserTabs.mentionItems, initial: true) { _, items in
                 browserTabs.updateMentionRegistry(items)
+            }
+            .sheet(isPresented: $showsContext) {
+                if let chat = state.workspace.selectedChat {
+                    ChatContextView(chat: chat, settings: state.settings, tabs: browserTabs,
+                                    calendar: state.calendar, integrations: state.integrations)
+                }
             }
             .sheet(item: $memories) { request in
                 FritzMemorySettingsView(agent: state.agent, generation: state.settings.memoryGeneration, request: request)
@@ -475,25 +482,25 @@ private struct FritzWorkspaceView: View {
                     .help("Previous Chats")
                     .disabled(!state.workspace.canSwitchChat)
                     .popover(isPresented: $showsHistory) { ChatHistory(workspace: state.workspace) }
+                let usage = state.workspace.selectedChat?.contextUsage?.tokenDescription
+                Button("Context", systemImage: "brain") { showsContext = true }
+                    .help(usage.map { "Context · " + $0 } ?? "Context")
+                    .accessibilityValue(usage ?? "")
+                    .disabled(state.workspace.selectedChat?.isReady != true || state.workspace.isEditing)
                 Button("Browser", systemImage: "safari") { openWindow(id: "browser") }
                     .help("Browser")
+            }
+            ToolbarItemGroup(placement: .principal) {
                 Button("Local Models", systemImage: "cpu") { openWindow(id: "local-models") }
-                    .help("Local Models")
+                    .labelStyle(.iconOnly).help("Local Models")
                 Button("Remote Models", systemImage: "cloud") { openWindow(id: "remote-models") }
-                    .help("Remote Models")
+                    .labelStyle(.iconOnly).help("Remote Models")
+            }
+            ToolbarItemGroup(placement: .primaryAction) {
                 if Workspaces.shared.enabled {
                     Menu("Workspaces", systemImage: "square.stack.3d.up") { WorkspaceChoices() }
                         .help("Workspace · " + Workspaces.shared.current.name)
                 }
-                Button("Memories", systemImage: "brain") { memories = .list }
-                    .help("Memories")
-            }
-            if #available(macOS 26.0, *) {
-                ToolbarSpacer(.flexible, placement: .primaryAction)
-            } else {
-                ToolbarItem(placement: .automatic) { Spacer() }
-            }
-            ToolbarItem(placement: .primaryAction) {
                 let instances = localModelInstances
                 ModelStatusButton(models: activeLocalModels(instances), chatModel: state.localChat.current?.status,
                                   modelWeights: modelWeightBytes(instances)) {

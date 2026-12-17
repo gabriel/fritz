@@ -195,7 +195,7 @@ async fn dispatch(
     match request.method.as_str() {
         "health" => Ok(json!({"name":"fritz","version":env!("CARGO_PKG_VERSION")})),
         "tools.list" => Ok(fritz::tools::catalog()),
-        "chat" => {
+        "chat" | "chat.preview" => {
             for retired in [
                 "projectPath",
                 "projectAccess",
@@ -218,6 +218,9 @@ async fn dispatch(
                 options.decision_tool_model = None;
             }
             let chat = serde_json::from_value(params.clone())?;
+            if request.method == "chat.preview" {
+                return fritz::harness::preview_chat(chat, options);
+            }
             if let Some(id) = params["localSessionId"].as_str() {
                 sessions.send(id, chat, options, host, emit).await?;
             } else {

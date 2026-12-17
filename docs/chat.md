@@ -100,8 +100,10 @@ responses after another request or a model change.
 
 ## Chat instructions
 
-Edit “You are Fritz, a helpful assistant.” in **Settings → Harness → Default Chat Instructions**.
-Changes apply to the next message.
+Edit “You are Fritz, a helpful assistant.” in **Context → System Instructions** or
+**Settings → Harness → Default Chat Instructions**. Changes apply to the next
+message in every chat in this workspace. Choose **Restore Default** in the editor
+to bring back the original prompt.
 
 ## Attachments
 
@@ -124,7 +126,7 @@ Saved memories stay available even after Fritz summarizes older messages.
 
 - **Save** a fact with **Remember…** on a message, or type
   `Remember that I prefer tea` or `/remember I prefer tea`. Review it before saving.
-- **Manage** memories with the brain button in the toolbar, `/memories`, or
+- **Manage** memories with **Context → Manage**, `/memories`, or
   **Settings → Memory**. Type a memory above the list and press Return or choose
   **Add**. Double-click a memory to edit it in the same field, then choose
   **Save** or **Cancel**. Each entry’s menu also offers **Edit** and **Delete**.
@@ -134,9 +136,10 @@ Fritz can store up to 24 memories, with a limit of 1 KB each and 4 KB total.
 Hover over the memory count to see the exact byte count.
 
 These commands open local controls without sending the command to the model.
-FritzClaw stores memories on your Mac. The app includes
-the current entries in each chat turn sent to the selected model, including
-remote providers. Edits and deletions apply to subsequent turns. Earlier
+FritzClaw stores memories on your Mac. By default, the app includes the
+current entries in each chat turn sent to the selected model, including
+remote providers. Turn off **Memories** in Context to omit the saved list.
+Automatic saving is a separate preference. Edits and deletions apply to subsequent turns. Earlier
 messages may still contain information discussed before the edit or deletion.
 
 ### Automatic memories
@@ -162,12 +165,24 @@ reply intact and shows an error in Memories.
 
 ## Context and browsing
 
-Click the info button beside the paperclip to open **Chat Context**. The sheet
-lists the memories Fritz will send with your next message. Choose **Manage**
-to add, edit or delete memories. Scroll through your draft, compacted history,
-recent messages, tool arguments and results, chat instructions and the OpenUI
-prompt. Each section appears in full when available. Fritz may add tool rules
-and summarize history again before generation.
+Click **Context** (the brain) between **Previous Chats** and **Browser**.
+The sheet shows the next request before provider formatting or further
+compaction. Its estimate counts the system prompt (including enabled OpenUI
+instructions and memories), tool definitions, and history. It excludes the
+current message and its attachments. The last turn’s usage is shown separately.
+
+- Expand **Full system prompt** to inspect the assembled text, including tool rules.
+  Edit **Compaction Instructions** to guide future summaries. The current
+  summary stays visible under **Compacted History** when one applies.
+- Turn tool groups on or off for the workspace. Asking questions, searching
+  previous chats and web research start enabled. Browser tools need a live
+  tab mention. Calendar, connected apps and decision tools also require setup.
+  Expand a tool name to inspect its argument schema. Turning a tool off does
+  not remove earlier results from history.
+- **Filesystem** starts off. Choose a [read-only folder](folder-actions.md)
+  for this open chat. Remove it above the composer or switch chats to end access.
+- Edit or disable **OpenUI** here or in Settings. Scroll down to review prior
+  messages, tool arguments and results, and your draft.
 
 Switching models can change which summary applies. In **Settings → Harness**,
 chat uses the selected model’s limits by default. Automatic compaction summarizes
