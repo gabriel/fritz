@@ -456,7 +456,8 @@ actor ChatRepository {
                 }
             }
             if !answer.isEmpty || !exchanges.isEmpty {
-                messages.append(ContextMessage(role: "assistant", content: answer, tools: exchanges))
+                messages.append(ContextMessage(role: "assistant", content: answer, tools: exchanges,
+                                               sequence: try reply.number("sequence")))
             }
             let cost = Self.wireBytes(messages)
             guard cost <= remaining else {

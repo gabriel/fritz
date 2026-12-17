@@ -648,6 +648,7 @@ private struct CompactionReceipt: Decodable {
                             // A summary derived from temporary edits must not become permanent history.
                             if options.historyEdits.isEmpty, receipt.prefixMessages > 0,
                                receipt.prefixMessages < prepared.context.count,
+                               prepared.context[receipt.prefixMessages].role == "user",
                                let through = prepared.context[receipt.prefixMessages].sequence {
                                 try await repository.saveContextSummary(thread: threadID, key: contextKey,
                                                                         through: through - 1, summary: summary)
