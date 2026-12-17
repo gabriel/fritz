@@ -75,7 +75,7 @@ selectable without extra controls until their capabilities are reviewed and adde
 
 Beside the model search field, the chip icon opens **Local Models** and the cloud
 icon opens **Remote Models**. The branching arrow opens the
-[**Orchestration** window](decision-models.md) with the same controls as
+[**Orchestration** window](#orchestration-skill) with the same controls as
 **Settings → Orchestration**. All three buttons also appear in the center of the
 chat toolbar. Use the **Local** and **Remote** filters to narrow the list.
 Provider filters fill up to two rows, with OpenAI, Anthropic, Google, Ollama, and
@@ -118,8 +118,32 @@ this workspace. It can request instructions with `load_skill` when you name a
 skill or the task matches. A slash name is a hint to the model. Check the
 reply’s activity to see which skills it actually loaded. Remote models
 receive the same enabled catalog and any instructions they load. Changes
-apply from the next message. Turning off **Skills** pauses all skills while
-preserving individual selections.
+apply from the next message. Turning off **Skills** pauses the skills listed in
+Context while preserving individual selections.
+
+### Orchestration skill
+
+On Mac, open **Settings → Orchestration**, review **Instructions**, then
+turn on **Orchestration Skill**. It starts off and works independently of
+**Context → Skills** in each workspace. If you previously imported a skill
+named `orchestration`, Fritz keeps it. Remove that copy before enabling
+the built-in skill.
+
+The skill guides the chat model through planning and reviewing delegated
+work. To run workers, choose a **Default Worker Model** and turn on
+**Worker Agents** in **Settings → Orchestration**. The skill grants no
+access to sources and leaves [worker routing](decision-models.md#worker-routing)
+under your control.
+
+With [Calendar and Reminders](connected-apps.md) enabled, try
+“/orchestration Check tomorrow’s calendar and reminders separately. Compare
+the results for conflicts and give me one plan with links to the events.”
+
+The chat model can request one plan of up to four read-only tasks. It can
+ask a worker to compare earlier reports and should flag missing evidence
+when a check fails. Expand activity to see which skills and workers ran.
+For a plan without delegation, ask “/orchestration Show me how you would
+split this task. Don’t run any workers.”
 
 ### Import a skill
 
@@ -142,7 +166,7 @@ Review the imported copies before turning them on. To update one, remove
 its workspace copy and import again. Removing a copy leaves the source file
 and previous conversations intact.
 
-- A workspace holds up to 32 skills. Each file can be up to 32 KiB.
+- Context holds up to 32 skills in addition to the orchestration skill. Each file can be up to 32 KiB.
 - Use a unique name of 1–64 lowercase ASCII letters or digits with optional
   single hyphens between words. Include a description up to 1 KiB and a
   nonempty Markdown body. Use simple single-line header values or indented

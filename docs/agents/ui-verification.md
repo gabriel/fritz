@@ -62,6 +62,10 @@ the following surfaces, include these behaviors:
   in an open list, that editing clears the label, and that deletion survives
   relaunch. Check an unavailable decision model, a cancelled chat and disabling
   generation during a judgment. Verify another workspace still defaults to off.
+  In Settings → Orchestration, review Instructions and enable Orchestration
+  Skill. Verify Worker Agents remains off. In Context → Skills verify only
+  ordinary skills are listed. Pause Skills and reopen the workspace. Check
+  the preview still offers orchestration until its own toggle is off.
   Confirm OpenUI renders by default and that a saved opt-out survives restart.
 - **Local model status:** Check the upper-right toolbar at minimum and normal
   widths. Verify the chat extends to the bottom inset with no status bar or View
@@ -275,7 +279,7 @@ the following surfaces, include these behaviors:
   Each should dismiss the picker and open Local Models, Remote Models or
   Orchestration directly. Open Orchestration from both buttons and verify
   the same window comes forward without changing the active Settings pane.
-  Check that the Decision Tool and worker controls stay
+  Check that the Decision Tool, Orchestration Skill and worker controls stay
   in sync with Settings → Orchestration. Verify that selecting a worker model
   does not change the chat model and that setup sheets belong to their window.
   Repeat the Decision setup, cancellation and catalog checks in that window.

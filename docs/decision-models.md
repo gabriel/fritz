@@ -6,7 +6,7 @@
 
 Click the branching arrow beside **Remote Models** in the chat toolbar or
 model picker to open **Orchestration**. This window and **Settings → Orchestration**
-share the same decision model and worker settings.
+share the same decision model, skill and worker settings.
 
 Turn on **Enable Decision Tool** to show the model picker. The tool starts
 off in new workspaces. Turning it off keeps your

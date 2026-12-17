@@ -35,6 +35,10 @@ targets:
     platform: macOS
     sources:
       - path: Sources/Fritz
+        excludes: [Skills]
+      - path: Sources/Fritz/Skills
+        type: folder
+        buildPhase: resources
       - path: ../design/branding/FritzMark.svg
         buildPhase: resources
       - path: Resources/FritzRaven.icns

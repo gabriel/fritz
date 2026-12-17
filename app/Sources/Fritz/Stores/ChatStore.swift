@@ -223,7 +223,7 @@ private struct CompactionReceipt: Decodable {
                            disabled: appSettings?.disabledToolGroups ?? AppSettings.defaultDisabledToolGroups,
                            workerAgentsEnabled: appSettings?.workerAgentsEnabled ?? false,
                            workerRouting: appSettings?.workerRouting ?? WorkerRouting(),
-                           skills: appSettings?.skills ?? [], folder: contextFolder,
+                           skills: appSettings?.activeSkills ?? [], folder: contextFolder,
                            folderInstructions: folderInstructions, promptSections: appSettings?.promptSections ?? [:],
                            toolDescriptions: appSettings?.toolDescriptions ?? [:], historyEdits: historyEdits)
     }

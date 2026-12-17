@@ -479,7 +479,7 @@ fn prepare_chat(
     );
     if !options.skills.is_empty() {
         anyhow::ensure!(
-            options.skills.len() <= 32
+            options.skills.len() <= 32 + usize::from(options.skills.contains_key("orchestration"))
                 && options.skills.iter().all(|(name, description)| {
                     (1..=64).contains(&name.len())
                         && name.split('-').all(|part| {

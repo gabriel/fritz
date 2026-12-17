@@ -60,6 +60,7 @@
 		A119187DC9710AD1F7984FB6 /* Workspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = B34C3C261EFEADF89CB437D3 /* Workspace.swift */; };
 		A4D6B2FD2B5C2FF3BE409AEF /* IntegrationSettingsViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF105703E3167511E632E8D4 /* IntegrationSettingsViews.swift */; };
 		A8BDF4E8FA544859D0934804 /* Textual in Frameworks */ = {isa = PBXBuildFile; productRef = F8FC8A9558DA38A6831276EC /* Textual */; };
+		A9DC89871E2233A53A80AC96 /* Skills in Resources */ = {isa = PBXBuildFile; fileRef = 37AAB8110563296A36A7DA54 /* Skills */; };
 		ADA324D42A95BD9DE5734FEB /* ToastUI in Frameworks */ = {isa = PBXBuildFile; productRef = C590B302447652898A88764A /* ToastUI */; };
 		BCAAD1194A2B092EF0D33F7A /* BrowserWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B14486279C5BFB5215EA2CF /* BrowserWindow.swift */; };
 		C6844D12C15024684446D17B /* ProvidersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF39ADA66DA5656596D52643 /* ProvidersView.swift */; };
@@ -110,6 +111,7 @@
 		329298D258E63B932683DBD6 /* ChatHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatHistory.swift; sourceTree = "<group>"; };
 		368E954ED0C803B0A5BCCA8B /* FritzApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FritzApp.swift; sourceTree = "<group>"; };
 		37A70DD8998C4DB53EEA1333 /* ChatCompletedWorkDisclosure.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatCompletedWorkDisclosure.swift; sourceTree = "<group>"; };
+		37AAB8110563296A36A7DA54 /* Skills */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Skills; path = Sources/Fritz/Skills; sourceTree = SOURCE_ROOT; };
 		3896E015CA7398B17BDA81E9 /* GettingStartedView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GettingStartedView.swift; sourceTree = "<group>"; };
 		4A721DA543AEE01311130E2D /* ChatMessageRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatMessageRow.swift; sourceTree = "<group>"; };
 		4B07E94B391896D246239ED0 /* ChatStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatStore.swift; sourceTree = "<group>"; };
@@ -283,6 +285,7 @@
 		3E6F5AFD4838A58E2A7EB54F = {
 			isa = PBXGroup;
 			children = (
+				37AAB8110563296A36A7DA54 /* Skills */,
 				2526937BD5236BD8D3949686 /* branding */,
 				DD6012D7AC08391419DD54FA /* docs */,
 				05B50DCEBCD7B7A7414B8686 /* Fritz */,
@@ -536,6 +539,7 @@
 			files = (
 				60E07256B9980E2A9AAAF5C7 /* FritzMark.svg in Resources */,
 				1318D52072F2F1637DA25D1D /* FritzRaven.icns in Resources */,
+				A9DC89871E2233A53A80AC96 /* Skills in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -26,7 +26,7 @@ let package = Package(
             .product(name: "Textual", package: "textual"),
             .product(name: "OpenUI", package: "swift-openui"),
             .product(name: "Inferno", package: "Inferno"),
-        ], path: "Sources/Fritz"),
+        ], path: "Sources/Fritz", resources: [.copy("Skills")]),
         .testTarget(name: "FritzTests", dependencies: ["FritzApp"]),
         .testTarget(name: "FritzDialogSnapshotTests", dependencies: [
             "FritzApp",

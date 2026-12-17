@@ -105,10 +105,10 @@ struct ChatContextOptions: Equatable {
     let historyEdits: ContextHistoryEdits
 
     func loadSkill(_ details: String?) -> [String: Any] {
-        guard !disabled.contains(.skills), let details,
+        guard let details,
               let arguments = try? JSONDecoder().decode([String: String].self, from: Data(details.utf8)),
               arguments.count == 1, let name = arguments["name"],
-              let skill = skills.first(where: { $0.enabled && $0.name == name }) else {
+              let skill = skills.first(where: { $0.name == name }) else {
             return ["error": "Choose an enabled skill by its exact name."]
         }
         return ["name": name, "instructions": skill.instructions]
@@ -145,13 +145,9 @@ struct ChatContextOptions: Equatable {
         }
         if !disabled.contains(.calendar), calendar != nil { params["includeCalendar"] = true }
         var tools: [String] = []
-        if !disabled.contains(.skills) {
-            var catalog = [String: String]()
-            for skill in skills where skill.enabled { catalog[skill.name] = skill.description }
-            if !catalog.isEmpty {
-                params["skills"] = catalog
-                tools.append("load_skill")
-            }
+        if !skills.isEmpty {
+            params["skills"] = Dictionary(skills.map { ($0.name, $0.description) }, uniquingKeysWith: { first, _ in first })
+            tools.append("load_skill")
         }
         if !disabled.contains(.questions) { tools.append("ask_user") }
         if !disabled.contains(.history) { tools.append("search_past_chats") }
