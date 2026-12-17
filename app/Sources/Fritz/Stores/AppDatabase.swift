@@ -4,13 +4,16 @@ import FritzUI
 
 /// The app owns this schema. FritzState owns SQLite connections and migrations.
 @MainActor final class AppDatabase: ModelsPreferences {
+    let isNew: Bool
     private let storage: Result<StateDatabase, Error>
 
     init(directory: URL) {
+        let url = directory.appendingPathComponent("workspace.sqlite")
+        isNew = !FileManager.default.fileExists(atPath: url.path)
         storage = Result {
             // The previous workspace also used version 1 for its settings table.
             // Read only that table and leave any old projects and transcripts in place.
-            try StateDatabase(url: directory.appendingPathComponent("workspace.sqlite"), migrations: ["""
+            try StateDatabase(url: url, migrations: ["""
                 CREATE TABLE settings (key TEXT PRIMARY KEY NOT NULL, payload TEXT NOT NULL CHECK(json_valid(payload)));
                 """, """
                 CREATE TABLE calendar_sources (id TEXT PRIMARY KEY NOT NULL, payload TEXT NOT NULL CHECK(json_valid(payload)));

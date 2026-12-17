@@ -35,3 +35,7 @@ Monitor PR #349's updated head after the Orchestration Settings rename through c
 ## Delegated prompt
 
 Monitor PR #349 on GitHub for the latest head after integrating the Orchestration window and updated worker branch. Use Mac mini PR CI, follow AGENTS.md, and report checks, final head and blockers. The shared checkout is moving through the stack, so report any failures to me before editing or switching branches. Do not merge.
+
+## Delegated prompt
+
+The preceding PR was squash-merged into main to comply with linear history. Monitor the newly retargeted PR #349 at its latest head through Mac mini CI, report checks and any failures, and do not switch branches or merge.

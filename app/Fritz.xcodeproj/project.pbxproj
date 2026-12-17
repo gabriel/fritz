@@ -82,6 +82,7 @@
 		F78BC92288BA8B0CD254308C /* ChatHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 329298D258E63B932683DBD6 /* ChatHistory.swift */; };
 		F8D09A84A2E5A9D0FEA96DE8 /* ios-privacy.md in Resources */ = {isa = PBXBuildFile; fileRef = F8155BB5CD8E320415E939AD /* ios-privacy.md */; };
 		F91798FA22D9742E3FE02131 /* ChatStartScreenLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C2B1E9029E8D6CA09B8B42B /* ChatStartScreenLayout.swift */; };
+		FA6AF98F8E3AB2BFBE703B66 /* GettingStartedView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3896E015CA7398B17BDA81E9 /* GettingStartedView.swift */; };
 		FB2702D68C41763A32649373 /* FritzManagementHeader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9406C5DE14DA60290BE5DE92 /* FritzManagementHeader.swift */; };
 		FC235D1B9D0AC95700F84A25 /* BrowserDataSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = C232494A41369FA47798164A /* BrowserDataSheet.swift */; };
 /* End PBXBuildFile section */
@@ -113,6 +114,7 @@
 		368E954ED0C803B0A5BCCA8B /* FritzApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FritzApp.swift; sourceTree = "<group>"; };
 		37A70DD8998C4DB53EEA1333 /* ChatCompletedWorkDisclosure.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatCompletedWorkDisclosure.swift; sourceTree = "<group>"; };
 		37AAB8110563296A36A7DA54 /* Skills */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Skills; path = Sources/Fritz/Skills; sourceTree = SOURCE_ROOT; };
+		3896E015CA7398B17BDA81E9 /* GettingStartedView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GettingStartedView.swift; sourceTree = "<group>"; };
 		4A721DA543AEE01311130E2D /* ChatMessageRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatMessageRow.swift; sourceTree = "<group>"; };
 		4B07E94B391896D246239ED0 /* ChatStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatStore.swift; sourceTree = "<group>"; };
 		50410FFF06500B44E0F9CF17 /* FritzButtonStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FritzButtonStyle.swift; sourceTree = "<group>"; };
@@ -276,6 +278,7 @@
 				9406C5DE14DA60290BE5DE92 /* FritzManagementHeader.swift */,
 				31B41D0524C0C81414318C5F /* FritzSettingsView.swift */,
 				847BDB4BC6DFD2AB3E48A209 /* FritzWindowStyle.swift */,
+				3896E015CA7398B17BDA81E9 /* GettingStartedView.swift */,
 				CF105703E3167511E632E8D4 /* IntegrationSettingsViews.swift */,
 				78D7DBE3E7DAFEF77840DCA3 /* LocalModelDownloadSheet.swift */,
 				18739264547CAB0D6256B2E5 /* ProvidersView.swift */,
@@ -624,6 +627,7 @@
 				FB2702D68C41763A32649373 /* FritzManagementHeader.swift in Sources */,
 				16E20FCEA82F6A7848E6929B /* FritzSettingsView.swift in Sources */,
 				63B5F03EEED5EB17667FD289 /* FritzWindowStyle.swift in Sources */,
+				FA6AF98F8E3AB2BFBE703B66 /* GettingStartedView.swift in Sources */,
 				A4D6B2FD2B5C2FF3BE409AEF /* IntegrationSettingsViews.swift in Sources */,
 				7168C2B2CF92A715B4B2061B /* LocalModelDownloadSheet.swift in Sources */,
 				36F4A560A30974915C4101A1 /* LocalModelRuntimeStore.swift in Sources */,
