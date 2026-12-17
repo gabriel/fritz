@@ -28,7 +28,7 @@ struct ChatOrchestrationView<Details: View>: View {
             }
             .padding(.top, 6)
         } label: {
-            let heading = Label("Orchestration", systemImage: "arrow.triangle.branch").fontWeight(.medium)
+            let heading = Label("Orchestration", systemImage: OrchestrationButton.systemImage).fontWeight(.medium)
             let counts = Text(progress).foregroundStyle(.secondary).monospacedDigit()
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) { heading; counts }

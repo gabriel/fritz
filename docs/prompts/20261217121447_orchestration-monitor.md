@@ -15,3 +15,13 @@ The Settings change is in #351. This change adds the monitor.
 Monitor the native orchestration and worker monitor PR on the current branch through completion. Use Mac mini PR CI for tests. Diagnose and fix failures, commit and push fixes, and monitor each updated head. Follow AGENTS.md, preserve unrelated changes, and report checks, final head and blockers.
 
 > Monitor the new head of #352 after the activity metadata fix. The older run may be cancelled. Continue through final CI and handle failures as before.
+
+## Follow-up request
+
+> merge this PR into here and close it.. [https://github.com/gabriel/fritz/pull/346](https://github.com/gabriel/fritz/pull/346)
+>
+> Instead of "Decision" icon, it should be Orchestration icon.
+
+## Delegated prompt
+
+Monitor PR #352 through completion after integrating #346 and the Orchestration shortcuts. Use Mac mini PR CI for tests, including picker snapshots. Diagnose and fix failures, commit and push fixes, and monitor each updated head. Follow AGENTS.md, preserve unrelated changes, and report checks, final head and blockers. Do not merge.

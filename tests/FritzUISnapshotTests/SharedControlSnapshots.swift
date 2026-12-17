@@ -88,8 +88,13 @@ final class SharedControlSnapshots: XCTestCase {
     }
 
     func testModelPickerPopulated() throws {
-        try snapshot(modelPicker(models: Array(models.prefix(3)), recent: [models[0], models[1]]),
-                     name: "model-populated", size: .init(width: 440, height: 380))
+        let picker = ModelPickerPopover(
+            models: Array(models.prefix(3)), recentModels: [models[0], models[1]],
+            modelProviders: providers.map(\.groupID), selectedModelID: "fritz",
+            selectModel: { _ in }, configureModels: {}, supportedProviders: PickerProvider.chatProviders,
+            configureLocalModels: {}, configureOrchestration: {}
+        )
+        try snapshot(picker, name: "model-populated", size: .init(width: 440, height: 380))
     }
 
     func testModelPickerWrappedProviders() throws {
@@ -222,9 +227,8 @@ final class SharedControlSnapshots: XCTestCase {
         }
     }
 
-    private func modelPicker(models: [ModelPickerItem<String>], recent: [ModelPickerItem<String>] = [],
-                             query: String = "") -> some View {
-        ModelPickerPopover(models: models, recentModels: recent,
+    private func modelPicker(models: [ModelPickerItem<String>], query: String = "") -> some View {
+        ModelPickerPopover(models: models, recentModels: [],
                            modelProviders: providers.map(\.groupID), selectedModelID: "fritz",
                            selectModel: { _ in }, configureModels: {}, initialSearchText: query,
                            supportedProviders: PickerProvider.chatProviders)

@@ -57,13 +57,10 @@ Use **Read Full Message** to open the paged text of an unusually large message.
 ## Model selection and keyboard shortcuts
 
 The composer includes model search, provider filtering, recent selections, and
-reasoning/speed options for recognized OpenAI models. While a local chat model is
-loaded, it appears first under **Recent**, even if you select another model.
-Stopping it restores the usual recent order. Provider sections show up to five
-recommended models, ordered by current model family and tier rather than alphabetically.
-Selecting a provider shows its full catalog without a result limit; OpenAI chat choices
-exclude known specialty and legacy completion models. This ordering is a display
-heuristic, not a measured popularity or quality ranking.
+reasoning/speed options for recognized OpenAI models. The selected model appears
+first under **Recent**, even before you send a message. If another local chat
+model is loaded, it appears second until you stop it. You can scroll through
+the rest of the list or select a provider to see its full catalog.
 
 Its text-only model selector shows friendly model names, the reasoning level, and any
 nonstandard speed (Fast or Flex) beside the model name. The first chat defaults to Medium
@@ -77,15 +74,17 @@ recommendations; retired models are unavailable for chat. Unknown model IDs rema
 selectable without extra controls until their capabilities are reviewed and added.
 
 Beside the model search field, the chip icon opens **Local Models** and the cloud
-icon opens **Remote Models**. The **Local** and **Remote** filters below narrow the list.
+icon opens **Remote Models**. The branching arrow opens the
+[**Orchestration** window](#orchestration-skill) with the same controls as
+**Settings → Orchestration**. All three buttons also appear in the center of the
+chat toolbar. Use the **Local** and **Remote** filters to narrow the list.
 Provider filters fill up to two rows, with OpenAI, Anthropic, Google, Ollama, and
 OpenRouter first. The ellipsis shows additional providers. The selected model’s
 provider appears first in the model sections. Search includes all configured
-providers. Recent stays above the provider sections and shows up to five available
-models, excluding the current selection. Completing setup for a downloaded Fritz chat
-model adds it to Recent before you send a message. Fritz remembers the last eight
-distinct selections and setups, and can fill remaining slots with previously set up
-local models.
+providers. Recent shows up to five available models, including the current
+selection. Completing setup for a downloaded Fritz chat model adds it to Recent
+before you send a message. Fritz remembers the last eight distinct selections
+and setups, and can fill remaining slots with previously set up local models.
 
 Return sends, Shift-Return inserts a newline, and Escape stops generation.
 Use ⌘1 for chat, ⌘2 for the browser and ⌘, for Settings. Open Local Models and
