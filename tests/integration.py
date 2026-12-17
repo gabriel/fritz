@@ -116,8 +116,11 @@ def personal_memory(send, receive, connection_id):
         params = dict(connectionId=connection_id, model="fritz-test", instructions="Reply briefly.",
                       includePersonalMemory=include_memory,
                       messages=[dict(role="user", content="When should I schedule an appointment?")])
+        preview = request("chat.preview", params)
+        assert preview["memories"] == expected and not preview["tools"]
         request("chat", params)
         system, user = Provider.requests[-1]["messages"]
+        assert preview["system"] == system["content"]
         assert system["role"] == "system" and system["content"].startswith(params["instructions"])
         assert user == params["messages"][0]
         if expected:
@@ -131,6 +134,29 @@ def personal_memory(send, receive, connection_id):
     request("memory.save", dict(id=str(uuid.uuid4()), text="I prefer   MORNING appointments"), success=False)
     chat(False, [])
     chat(True, [entry["text"]])
+    with tempfile.TemporaryDirectory() as folder:
+        Path(folder, "AGENTS.md").write_text("Keep filenames intact.")
+        history = [dict(role="user", content="Last week"), dict(role="assistant", content="Monday")]
+        params = dict(connectionId=connection_id, model="fritz-test", instructions="Be brief.",
+                      openUIInstructions="Use forms.", includePersonalMemory=True, desktopTools=["ask_user"],
+                      folderPath=folder, folderAccess="readOnly",
+                      browserTabs=[dict(id="a", title="A", url="https://example.org", nativeObservation=True)],
+                      messages=history + [dict(role="user", content="Which day?")])
+        before = len(Provider.requests)
+        preview = request("chat.preview", params)
+        changed = request("chat.preview", dict(params, messages=history + [dict(role="user", content="x" * 5000)]))
+        assert changed["estimatedTokens"] == preview["estimatedTokens"]
+        assert preview["estimatedTokens"] > preview["toolTokens"] > 0
+        assert preview["historyTokens"] > 0
+        assert len(Provider.requests) == before
+        request("chat", params)
+        actual = Provider.requests[-1]
+        assert preview["system"] == actual["messages"][0]["content"]
+        assert all(text in preview["system"] for text in ("Be brief.", "Use forms.", entry["text"], "Keep filenames intact."))
+        expected = {item["function"]["name"]: item["function"] for item in actual["tools"]}
+        assert {"ask_user", "read_file", "read_page"} <= expected.keys() and "edit_file" not in expected
+        assert {tool["name"]: dict(tool, parameters=json.loads(tool["parameters"])) for tool in preview["tools"]} == expected
+
     updated = dict(entry, text="I prefer afternoon appointments.")
     assert request("memory.save", updated)["entries"] == [updated]
     added = dict(id=str(uuid.uuid4()), text="Use metric units.")
@@ -168,9 +194,9 @@ def context_discovery(send, receive, endpoint):
 
 
 def context_management(send, receive, connection_id):
-    def chat(model, messages, context, success=True):
+    def chat(model, messages, context, success=True, **options):
         params = dict(connectionId=connection_id, model=model, messages=messages,
-                      context=context)
+                      context=context, **options)
         request_id = send("chat", params)
         events = []
         while True:
@@ -197,10 +223,12 @@ def context_management(send, receive, connection_id):
     assert Provider.requests[-1]["max_tokens"] == 768
 
     index = len(Provider.requests)
-    events = chat("compact-test", messages, options)
+    events = chat("compact-test", messages, options, compactionInstructions="Retain flight numbers.")
     calls = Provider.requests[index:]
     assert len(calls) == 2, calls
     assert "tools" not in calls[0] and "<conversation>" in calls[0]["messages"][-1]["content"]
+    assert "Retain flight numbers." in calls[0]["messages"][-1]["content"]
+    assert "Retain flight numbers." not in calls[1]["messages"][0]["content"]
     receipt, = (event for event in events if event["type"] == "context_compacted")
     assert receipt["prefixMessages"] == 2, receipt
     assert calls[1]["messages"][1]["content"] == receipt["summary"]

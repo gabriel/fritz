@@ -22,6 +22,7 @@ The app launches the bundled `fritz --agent`. Each stdin line is a JSON request 
 | `localModels.huggingFaceLookup` | `repository` model URL or `owner/model` | Public repository, pinned commit, and checksummed single-file GGUF choices |
 | `localModels.huggingFaceImport` | `repository`, `revision`, `file` from lookup | Download progress, then `modelId` and `installed: true`; registers GGUF context metadata after verification |
 | `chat.startLocal` | `connectionId`, `model`, optional `context`, `quantizeKVCache`, and `allowMemoryOvercommit` | Loading progress and an allocation activity event. The request ID identifies the live session until cancellation or error. |
+| `chat.preview` | Chat messages and context options, including a final user slot | Assembled system text, active tool definitions, memories, default compaction instructions and token estimates |
 | `chat` | `connectionId`, `model`, `messages`, optional `effort`, `speed`, `context`, `localSessionId` | Stream, then empty result |
 | `decisionModels.list` | Optional `modelId`; optional absolute `directory` requires `modelId` | Pinned local decision catalog, download `directory`, file-presence installation status, and `path` (installed ONNX graph path or null) |
 | `decisionModels.install` | `modelId`, optional absolute `directory` | Explicit verified download, progress events, and installed result; saves the selected folder after success |
@@ -110,6 +111,20 @@ Compaction summarizes older complete turns with the selected model in a bounded,
 tool-free request. When that request cannot complete, Fritz emits an activity
 event and uses bounded transcript excerpts. A recognized context rejection
 before any text is streamed can trigger one compaction retry.
+
+The optional top-level `compactionInstructions` string (up to 16 KiB) sets
+the focus for future summary requests. Omission uses the harness default.
+It does not change an existing summary or the chat system prompt.
+
+`chat.preview` uses the same prompt and tool registry as `chat` without
+contacting a chat provider, loading a model, executing tools or compacting
+history. It accepts empty model and connection strings before model selection.
+The result includes `system`, `memories`, `defaultCompactionInstructions`
+and `tools` with name, description and a pretty-printed JSON schema string
+in `parameters`. Rig estimates `systemTokens`, `toolTokens`, `historyTokens`
+and their sum `estimatedTokens` before provider formatting. The final user
+message is excluded, including attachments and tab labels. The app supplies an
+empty user message in its place. Tab references still affect tool availability.
 
 Clients sending `context` receive `context_usage` events with `usedContextTokens`,
 the effective window in `contextTokens`, and an `estimated` flag. Each model call
@@ -283,7 +298,7 @@ version and includes Fritz's draft behavior.
 The harness adds these component and formatting instructions to the system
 prompt. Generated programs arrive as ordinary text deltas and are stored
 as assistant text. The macOS app renders the `openui-lang` fences when OpenUI is enabled. Other chat
-clients can omit this field. The app sets
+clients can omit this field. When Memories is enabled, the app sets
 `includePersonalMemory: true` to load the current saved facts and
 preferences from the agent's FritzClaw-backed store. The agent passes the
 entries to the private harness over stdin. The harness includes them as
@@ -310,7 +325,8 @@ has a majority of the probability mass and the stored snapshot is unchanged
 when the agent reacquires the profile lock. This conservative rule has no
 per-model quality guarantee. Errors fail this separate request only.
 
-Desktop chat never supplies a directory. Standalone clients can attach a folder
+Desktop chat supplies `folderPath` and `folderAccess: "readOnly"` only for a
+folder explicitly selected for the open chat. Standalone clients can attach a folder
 per request. The CLI resolves `--folder` to an absolute path. The optional
 `folderAccess` value controls the available tools.
 `readOnly` (the default) enables listing and reading. `readWrite` adds file
@@ -325,7 +341,9 @@ array enables `inspect_page(tab)`, `click_element(tab, element)`, and
 scoped to a current inspection and document. The app rejects actions outside
 the referenced origin and treats page text as untrusted tool output.
 
-Desktop chat also advertises `search_web(query)` and `read_web_result(id)`
+The desktop app omits disabled tool groups from the request, including the
+corresponding tab, channel, calendar and decision options. By default it
+advertises `search_web(query)` and `read_web_result(id)`
 through `desktopTools`, independently of tab mentions. The app host searches
 the engine selected in General Settings (DuckDuckGo by default) using a nonpersistent WebKit session and returns up to eight result
 IDs and titles. A read accepts an ID issued within that chat turn and returns
@@ -477,7 +495,7 @@ and opening a mail draft wait for approval in the desktop chat. Integration
 tool activity omits the arguments and returned data. Channel chat requests
 consume only the `text` parameter and do not advertise desktop tools.
 
-Desktop chat advertises the read-only `search_past_chats` tool. An empty
+By default, desktop chat advertises the read-only `search_past_chats` tool. An empty
 object lists recent chats. An optional `query` (up to 120 characters) matches
 literal text in the first 5 KiB of each message. Up to ten results in `chats`
 include a `chatId`, `updatedUTC`, `excerpt` and a cursor for the first match.
