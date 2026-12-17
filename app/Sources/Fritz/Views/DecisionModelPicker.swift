@@ -89,7 +89,7 @@ struct DecisionModelReader<Content: View>: View {
 }
 
 struct DecisionModelPicker: View {
-    enum Placement { case composer, settings }
+    enum Placement { case composer, settings(Binding<ChatModelOption?>) }
     let placement: Placement
     let state: FritzState
     let inventory: DecisionModelInventory?
@@ -125,8 +125,14 @@ struct DecisionModelPicker: View {
             }
         } else if let inventory {
             switch placement {
-            case .settings:
-                FritzDecisionSettingsView(settings: state.settings, inventory: inventory, openModels: openModels)
+            case .settings(let setup):
+                @Bindable var settings = state.settings
+                FritzDecisionSettingsView(settings: settings, inventory: inventory, setup: setup, openModels: openModels)
+                    .sheet(item: setup, onDismiss: refresh) { model in
+                        ModelsProviderEditor(store: state.providers, localModels: state.localModels,
+                                             existing: state.providers.setupConnection(for: model), initialModel: model,
+                                             decisionSelection: $settings.decisionModel)
+                    }
             case .composer:
                 picker(inventory)
             }
@@ -157,7 +163,7 @@ struct DecisionModelPicker: View {
     }
 
     private func openModels(_ location: ModelsLocation) {
-        if placement == .composer { dismiss() }
+        if case .composer = placement { dismiss() }
         switch location {
         case .local: state.localDecisionCatalogRequest = UUID()
         case .remote: state.remoteDecisionCatalogRequest = UUID()

@@ -119,6 +119,7 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
     let existing: ProviderConnection?
     let exportSelection: Binding<ProviderConnection?>?
     let initialModel: ChatModelOption?
+    let decisionSelection: Binding<String>?
     let onSaved: ((ProviderConnection) -> Void)?
     let remoteOnly: Bool
     let providerOptions: [AIProviderPreset]?
@@ -152,9 +153,11 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
     public init(store: Store, localModels: Runtime, existing: ProviderConnection?, initialPreset: AIProviderPreset? = nil, initialModel: ChatModelOption? = nil,
                 remoteOnly: Bool = false, providerOptions: [AIProviderPreset]? = nil,
                 quantizedKVCacheModelIDs: Binding<Set<String>>? = nil, exportSelection: Binding<ProviderConnection?>? = nil,
+                decisionSelection: Binding<String>? = nil,
                 onSaved: ((ProviderConnection) -> Void)? = nil) {
         self.store = store; self.localModels = localModels; self.existing = existing
         self.exportSelection = exportSelection
+        self.decisionSelection = decisionSelection
         self.initialModel = initialModel; self.remoteOnly = remoteOnly; self.onSaved = onSaved; self.providerOptions = providerOptions
         self.quantizedKVCacheModelIDs = quantizedKVCacheModelIDs
         let addedPresets = Set(store.connections.map {
@@ -237,7 +240,7 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
         .onChange(of: nativeModel.completedDownloadID) { _, completedID in
             if let completedID, completedID == useAfterInstall {
                 useAfterInstall = nil
-                save()
+                useModel()
             }
         }
         .task(id: preset.provider) {
@@ -367,7 +370,7 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
     }
 
     private var showsDecisionControls: Bool {
-        initialModel != nil && preset.provider == .ollaya && nativeModel.state == .installed
+        initialModel != nil && preset.provider == .ollaya && decisionSelection == nil && nativeModel.state == .installed
     }
 
     private var canStopDecision: Bool {
@@ -459,8 +462,8 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
                     .help(isAPIKeyVisible ? "Hide API Key" : "Show API Key")
                 }
             }
-            if category == .decision {
-                LabeledContent("Model", value: preset.provider == .openAIDecisions ? "GPT-6 Luna · gpt-6-luna" : "Jev · jev-latest")
+            if let model = preset.provider.decisionModel {
+                LabeledContent("Model", value: "\(model.displayName) · \(model.id)")
                 TextField("Connection name", text: $name)
             } else if initialModel == nil {
                 if usesBedrockProfile {
@@ -581,7 +584,14 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
             else if localSession.status != .stopping { localModels.start(nativeModel.selectedModelID) }
         } else if initialModel != nil && managesLocalModels && nativeModel.state != .installed {
             let download = nativeModel.install()
-            if category == .llm { useAfterInstall = download }
+            if category == .llm || decisionSelection != nil { useAfterInstall = download }
+        } else { useModel() }
+    }
+    private func useModel() {
+        if preset.provider == .ollaya, let decisionSelection {
+            // Installed decision weights are usable without a provider connection.
+            decisionSelection.wrappedValue = "local:\(nativeModel.selectedModelID)"
+            dismiss()
         } else { save() }
     }
     private var requiresAPIKey: Bool { preset.requiresAPIKey || usesBedrockProfile }
@@ -592,6 +602,8 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
         return preset.baseURL.isEmpty ? preset.provider.endpoint : preset.baseURL
     }
     private var keepsSavedKey: Bool {
+        // Decision picker setup is only offered when the agent found no usable key.
+        if decisionSelection != nil { return false }
         guard let existing, existing.provider == preset.provider else { return false }
         let old = existing.baseURL?.isEmpty == false ? existing.baseURL! : existing.provider.endpoint
         let current = resolvedEndpoint.isEmpty ? preset.provider.endpoint : resolvedEndpoint
@@ -685,6 +697,9 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
                 if let quantize, let modelIDs = quantizedKVCacheModelIDs {
                     if quantize { modelIDs.wrappedValue.insert(saved.modelID) }
                     else { modelIDs.wrappedValue.remove(saved.modelID) }
+                }
+                if saved.category == .decision, !saved.provider.isNative {
+                    decisionSelection?.wrappedValue = "remote:\(saved.id.uuidString.lowercased())"
                 }
                 apiKey = ""; onSaved?(saved); dismiss()
             } catch is CancellationError {

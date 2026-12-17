@@ -67,6 +67,8 @@ struct FritzSettingsView: View {
     @ObservedObject var updater: AppUpdater
     @Environment(\.colorScheme) private var colorScheme
     @State private var toasts = ToastCenter()
+    // Keep the setup choice when Change opens General → Model Storage.
+    @State private var decisionSetup: ChatModelOption?
 
     var body: some View {
         SettingsSplitView(
@@ -145,7 +147,7 @@ struct FritzSettingsView: View {
         case .harness:
             FritzHarnessSettingsView(settings: state.settings)
         case .decision:
-            DecisionModelReader(placement: .settings) { picker in picker }
+            DecisionModelReader(placement: .settings($decisionSetup)) { picker in picker }
                 .environment(state)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .calendar:
@@ -199,20 +201,58 @@ struct FritzSettingsView: View {
     }
 }
 
+extension DecisionModelInventory {
+    enum Choice: Equatable {
+        case select(String)
+        case setup(ChatModelOption)
+    }
+
+    // Only the agent can confirm installation or a saved key. Catalog IDs must
+    // never become preferences, even if a previously selected model disappears.
+    @MainActor var pickerItems: [ModelPickerItem<Choice>] {
+        ProviderStore.decisionCatalog.flatMap { option -> [ModelPickerItem<Choice>] in
+            let local = option.provider.isNative
+            let provider = PickerProvider(option.provider)
+            let ready = models.filter { $0.modelId == option.modelID && $0.id.hasPrefix("local:") == local }
+            if ready.isEmpty {
+                let action = local ? "Download model" : "Set up provider"
+                return [.init(id: option.id, value: .setup(option), displayName: option.displayName,
+                              modelID: option.modelID, provider: provider, shortName: option.shortName,
+                              badge: .init(systemImage: local ? "arrow.down.circle" : "plus.circle",
+                                           help: action, accessibilityLabel: action))]
+            }
+            return ready.map { model in
+                let name = local || model.name == option.displayName
+                    ? option.displayName : "\(option.displayName) · \(model.name)"
+                return .init(id: model.id, value: .select(model.id), displayName: name,
+                             modelID: model.modelId, provider: provider, shortName: option.shortName, isInstalled: local)
+            }
+        }
+    }
+}
+
 struct FritzDecisionSettingsView: View {
     let settings: AppSettings
     let inventory: DecisionModelInventory
+    @Binding var setup: ChatModelOption?
     let openModels: (ModelsLocation) -> Void
 
     var body: some View {
         SettingsForm {
             Section {
                 ModelPickerField(
-                    "Decision Model", models: inventory.models.map(\.pickerItem),
+                    "Decision Model", models: inventory.pickerItems,
                     selectedModelID: settings.decisionModel, placeholder: "Unavailable Model",
-                    defaultModel: inventory.automatic,
+                    defaultModel: .init(id: AppSettings.automaticDecisionModel,
+                                        value: .select(AppSettings.automaticDecisionModel), displayName: "Automatic",
+                                        modelID: AppSettings.automaticDecisionModel, provider: .init(.ollaya)),
                     configureModels: { openModels(.remote) }, configureLocalModels: { openModels(.local) }
-                ) { settings.decisionModel = $0 }
+                ) { choice in
+                    switch choice {
+                    case .select(let id): settings.decisionModel = id
+                    case .setup(let model): setup = model
+                    }
+                }
             } footer: {
                 Text("Automatic uses the running local decision model first, then the smallest installed local model, then the first configured remote decision provider. Remote models receive the evidence used for each judgment.")
                 if let error = settings.error {

@@ -20,9 +20,15 @@ Your choice applies to all chats in this workspace and stays in sync with
 **Settings → Decision**. It leaves the chat model unchanged.
 Leave **Automatic** selected to use the running
 local decision model first, then the smallest installed local decision model,
-then the first configured remote decision provider. You can also select a specific model. If that model
-becomes unavailable, choose another model or switch back to Automatic. Remote
-decision providers receive the evidence supplied to the tool.
+then the first configured remote decision provider. Remote decision providers
+receive the evidence supplied to the tool.
+
+The picker in **Settings → Decision** lists all supported decision models. Choose an installed local model
+or a configured remote connection to use it immediately. A download icon opens
+local setup, and a plus icon opens remote setup. Completing setup selects the
+model. Canceling leaves your previous choice in place. If a selected model
+becomes unavailable, set it up again, choose another model, or switch back to
+Automatic.
 
 The same selection applies to [automatic memories](chat.md#automatic-memories)
 when enabled in **Settings → Memory**. Fritz sends candidate sentences and

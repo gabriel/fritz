@@ -5,6 +5,37 @@ import FritzUI
 @testable import FritzApp
 
 final class ModelTests: XCTestCase {
+    @MainActor func testDecisionPickerOffersSetupAlongsideInstalledModelsAndDistinctConnections() throws {
+        let inventory = try JSONDecoder().decode(DecisionModelInventory.self, from: Data(#"""
+        {"models":[
+            {"id":"local:laya-en","name":"Laya English","modelId":"laya-en"},
+            {"id":"remote:first","name":"Personal","modelId":"gpt-6-luna"},
+            {"id":"remote:second","name":"Work","modelId":"gpt-6-luna"}
+        ],"installGuidance":"Set up a model"}
+        """#.utf8))
+        let choices = inventory.pickerItems
+        let installed = choices.filter(\.isInstalled)
+        XCTAssertEqual(installed.map(\.value), [.select("local:laya-en")])
+        let luna = choices.filter { $0.modelID == "gpt-6-luna" }
+        XCTAssertEqual(luna.map(\.value), [.select("remote:first"), .select("remote:second")])
+        XCTAssertEqual(luna.map(\.displayName), ["GPT-6 Luna · Personal", "GPT-6 Luna · Work"])
+
+        for (id, provider) in [("kev-4b", AIProviderKind.ollaya), ("jev-latest", .jev)] {
+            let item = try XCTUnwrap(choices.first { $0.modelID == id })
+            guard case .setup(let model) = item.value else { return XCTFail("Expected setup for \(id)") }
+            XCTAssertEqual(model.provider, provider)
+            XCTAssertEqual(model.modelID, id)
+            XCTAssertEqual(item.isLocal, provider.isNative)
+            XCTAssertNotNil(item.badge)
+        }
+        let empty = DecisionModelInventory(models: [], automaticModelId: nil, installGuidance: "").pickerItems
+        XCTAssertEqual(Set(empty.map(\.modelID)), Set(choices.map(\.modelID)))
+        XCTAssertTrue(empty.allSatisfy {
+            guard case .setup(let option) = $0.value else { return false }
+            return option.category == .decision
+        })
+    }
+
     @MainActor func testUnconfiguredCatalogChoicesRemainSeparateFromReadyModels() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
