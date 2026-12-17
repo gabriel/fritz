@@ -52,7 +52,9 @@ follow-up questions, time calculations, file actions and reminder intent.
    the assembled prompt and token estimate. In **Settings → Orchestration**, choose a
    **Default Worker Model** before enabling [worker agents](docs/chat.md#worker-agents)
    for read-only tasks. Optionally [route those tasks](docs/decision-models.md#worker-routing)
-   to selected fast and reasoning models.
+   to selected fast and reasoning models. Enable the built-in
+   [orchestration skill](docs/chat.md#orchestration-skill) in **Context → Skills**
+   to guide the chat model through planning, delegation and review.
    To let chat consult a [decision model](docs/decision-models.md), turn on
    **Enable Decision Tool** in **Settings → Orchestration** and choose a model.
    You can enable [automatic memories](docs/chat.md#automatic-memories) separately in **Settings → Memory**.

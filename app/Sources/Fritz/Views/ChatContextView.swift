@@ -483,6 +483,12 @@ private struct ContextSkills: View {
         SettingsForm {
             Section {
                 Toggle("Skills", isOn: $enabled)
+                if !settings.skills.contains(where: { $0.name == ChatSkill.orchestrationName }) {
+                    Button("Add Orchestration") {
+                        do { save(settings.skills + [try ChatSkill.orchestration.get()]) }
+                        catch { self.error = error.localizedDescription }
+                    }
+                }
                 HStack {
                     Button("Import Skills…") { choosing = true }
                         .disabled(selection != nil)

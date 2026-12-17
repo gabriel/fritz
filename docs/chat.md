@@ -122,6 +122,29 @@ receive the same enabled catalog and any instructions they load. Changes
 apply from the next message. Turning off **Skills** pauses all skills while
 preserving individual selections.
 
+### Orchestration skill
+
+On Mac, open **Context → Skills**, review the instructions for
+**orchestration**, then turn it on. If you already saved a custom skill list
+or removed the bundled copy, choose **Add Orchestration** first. Fritz keeps
+your existing skills and leaves new copies off until you enable them.
+
+The skill guides the chat model through planning and reviewing delegated
+work. To run workers, choose a **Default Worker Model** and turn on
+**Worker Agents** in **Settings → Orchestration**. The skill grants no
+access to sources and leaves [worker routing](decision-models.md#worker-routing)
+under your control.
+
+With [Calendar and Reminders](connected-apps.md) enabled, try
+“/orchestration Check tomorrow’s calendar and reminders separately. Compare
+the results for conflicts and give me one plan with links to the events.”
+
+The chat model can request one plan of up to four read-only tasks. It can
+ask a worker to compare earlier reports and should flag missing evidence
+when a check fails. Expand activity to see which skills and workers ran.
+For a plan without delegation, ask “/orchestration Show me how you would
+split this task. Don’t run any workers.”
+
 ### Import a skill
 
 Save a UTF-8 file named `SKILL.md`. For example, put this in

@@ -13,6 +13,30 @@ class CodingProvider(Provider):
         tools = {t["function"]["name"]: t["function"] for t in payload.get("tools", [])}
         prompt = next(m["content"] for m in history if m["role"] == "user")
         n = len(results)
+        if model == "workers-orchestration":
+            if "run_workers" in tools:
+                if not n:
+                    return ("load_skill", {"name": "orchestration"}), ""
+                if n == 1:
+                    # Execute the actual bundled example through the native tool schema.
+                    instructions = json.loads(results[0]["content"])["instructions"]
+                    plan = json.loads(instructions.split("```json", 1)[1].split("```", 1)[0])
+                    return ("run_workers", plan), ""
+                workers = json.loads(results[-1]["content"])["workers"]
+                assert all(worker["status"] == "completed" for worker in workers.values())
+                return None, workers["conflicts"]["report"].strip()
+            reports = json.loads(prompt)["reports"]
+            if tools:
+                assert not reports
+                if set(tools) == {"read_calendar_events"}:
+                    if not n:
+                        return ("read_calendar_events", {"startDate": "2027-01-12", "endDate": "2027-01-13"}), ""
+                    return None, json.loads(results[0]["content"])["events"][0]["title"]
+                assert set(tools) == {"list_reminders"}
+                if not n:
+                    return ("list_reminders", {}), ""
+                return None, json.loads(results[0]["content"])["reminders"][0]["title"]
+            return None, " / ".join(reports[key]["report"].strip() for key in ("events", "deadlines"))
         if "run_workers" in tools:
             task = {"id": "notes", "task": "Read notes", "source": "folder", "depends_on": []}
             if model == "workers-stop":

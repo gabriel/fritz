@@ -1,7 +1,8 @@
 import Foundation
 import Fritz
 
-/// An imported copy. A skill name is a catalog key, never a path supplied by a model.
+/// A workspace copy of a bundled or imported skill.
+/// A skill name is a catalog key, never a path supplied by a model.
 struct ChatSkill: Codable, Equatable, Identifiable, Sendable {
     let name: String
     let description: String
@@ -16,6 +17,26 @@ struct ChatSkill: Codable, Equatable, Identifiable, Sendable {
         instructions: """
         Check today's events and incomplete reminders using available tools. Start with the next commitment, then list conflicts and time-sensitive reminders. Cite calendar events and distinguish suggestions from scheduled commitments. Mention any unavailable sources. Keep the briefing short and read-only.
         """)
+
+    static let orchestrationName = "orchestration"
+
+    /// Use the same format, review flow and limits as an imported skill.
+    static let orchestration = Result<ChatSkill, Error> {
+        #if SWIFT_PACKAGE
+        let bundle = Bundle.module
+        #else
+        let bundle = Bundle.main
+        #endif
+        guard let url = bundle.url(forResource: "SKILL", withExtension: "md",
+                                   subdirectory: "Skills/\(orchestrationName)") else {
+            throw AgentFailure(message: "The orchestration skill is missing from Fritz. Reinstall the app.")
+        }
+        let skill = try read(url)
+        guard skill.name == orchestrationName else {
+            throw AgentFailure(message: "The bundled orchestration skill has the wrong name.")
+        }
+        return skill
+    }
 
     /// Import a SKILL.md, a single skill folder or a collection of immediate child folders.
     @concurrent static func discover(in url: URL) async throws -> [Self] {

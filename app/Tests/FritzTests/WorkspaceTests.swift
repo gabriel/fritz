@@ -156,6 +156,37 @@ import FritzUpdates
         await workspace.shutdown()
     }
 
+    func testBundledOrchestrationIsOptInAndIndependentOfWorkerAccess() async throws {
+        let root = try directory()
+        let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
+        await workspace.restoreConversation()
+        let settings = workspace.appSettings
+        let chat = try XCTUnwrap(workspace.selectedChat)
+        let model = ChatModelOption(connection: ProviderConnection(name: "Chat", provider: .openAICompatible, modelID: "test"))
+        func parameters() throws -> [String: Any] {
+            try chat.contextOptions.parameters(model: model, messages: [], browser: nil, calendar: nil, integrations: nil)
+        }
+        let request = #"{"name":"orchestration"}"#
+        var skill = try XCTUnwrap(settings.skills.first { $0.name == "orchestration" })
+        XCTAssertNil(try parameters()["skills"])
+        XCTAssertNotNil(chat.contextOptions.loadSkill(request)["error"])
+
+        skill.enabled = true
+        try settings.setSkills([skill])
+        let enabled = try parameters()
+        XCTAssertEqual(enabled["skills"] as? [String: String], ["orchestration": skill.description])
+        XCTAssertNil(enabled["workerAgents"])
+        XCTAssertNil(enabled["workerRouting"])
+        XCTAssertFalse(enabled.values.compactMap { $0 as? String }.contains { $0.contains(skill.instructions) })
+        XCTAssertEqual(chat.contextOptions.loadSkill(request)["instructions"] as? String, skill.instructions)
+        XCTAssertEqual(AppSettings(database: AppDatabase(directory: root)).skills, [skill])
+
+        try settings.setSkills([])
+        XCTAssertTrue(AppSettings(database: AppDatabase(directory: root)).skills.isEmpty)
+        XCTAssertNotNil(chat.contextOptions.loadSkill(request)["error"])
+        await workspace.shutdown()
+    }
+
     func testWorkspaceSkillsAdvertiseMetadataAndServeOnlyEnabledCopiesForThisTurn() async throws {
         let folder = try directory()
         let skillFolder = folder.appendingPathComponent("trip-plan")

@@ -63,6 +63,47 @@ def assert_gone(pid):
     raise AssertionError(f"Command process {pid} survived cancellation")
 
 
+def orchestration_skill(service, params):
+    skill = ROOT / "app/Sources/Fritz/Skills/orchestration/SKILL.md"
+    _, header, instructions = skill.read_text(encoding="utf-8").split("---\n", 2)
+    fields = dict(line.split(": ", 1) for line in header.splitlines())
+    service.send({"id": "orchestrate", "method": "chat", "params": dict(
+        params, messages=[{"role": "user", "content": "/orchestration Check for conflicts tomorrow."}],
+        skills={fields["name"]: fields["description"]}, desktopTools=["load_skill", "list_reminders"],
+        includeCalendar=True, workerAgents=True,
+        workerRouting={"defaultModel": {"connectionId": params["connectionId"], "model": params["model"]}},
+    )})
+    calls, answer = [], ""
+    while True:
+        event = service.receive()
+        if event["id"] != "orchestrate":
+            assert event["id"] == "orchestration-reply" and event["type"] == "result", event
+            continue
+        if event["type"] == "host_tool_call":
+            calls.append(event["name"])
+            if event["name"] == "load_skill":
+                assert json.loads(event["details"]) == {"name": fields["name"]}
+                result = {"name": fields["name"], "instructions": instructions.strip()}
+            elif event["name"] == "read_calendar_events":
+                result = {"events": [{"title": "Private meeting"}]}
+            else:
+                assert event["name"] == "list_reminders"
+                result = {"reminders": [{"title": "Private deadline"}]}
+            service.send({"id": "orchestration-reply", "method": "chat.toolResult", "params": {
+                "requestId": "orchestrate", "toolCallId": event["toolCallId"], "result": result,
+            }})
+        elif event["type"] == "delta":
+            answer += event["text"]
+        elif event["type"] in ("tool_start", "tool_end"):
+            assert "Private" not in json.dumps(event) and "```json" not in json.dumps(event)
+        elif event["type"] in ("result", "error", "cancelled"):
+            assert event["type"] == "result", event
+            break
+    assert calls[0] == "load_skill" and sorted(calls[1:]) == ["list_reminders", "read_calendar_events"]
+    assert answer.strip() == "Private meeting / Private deadline", answer
+    print("PASS: bundled orchestration example, scoped reads and dependent report synthesis")
+
+
 def main():
     server = ThreadingHTTPServer(("127.0.0.1", 0), CodingProvider)
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -412,6 +453,7 @@ def main():
                     break
             assert invoked == enabled
             assert (f"[Event source]({event_url})" in reply) == enabled, reply
+        orchestration_skill(service, request(model="workers-orchestration", folderPath=None))
         # A desktop turn can look up an earlier discussion and check Calendar before a proposal.
         # The host's decline is returned to the model and message text is absent from activity.
         service.send({"id": "integrations", "method": "chat", "params": request(

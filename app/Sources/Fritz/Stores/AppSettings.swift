@@ -146,7 +146,13 @@ struct HarnessSettings: Codable, Equatable, Sendable {
             let requested: Bool = try database.setting("workerAgentsEnabled") ?? false
             workersRequested = requested && workerRouting.configured
             includeMemories = try database.setting("includeMemories") ?? true
-            skills = try database.setting("skills") ?? [.morningBriefing]
+            if let saved = try database.setting("skills", as: [ChatSkill].self) {
+                skills = saved
+            } else {
+                skills = [.morningBriefing]
+                do { skills.append(try ChatSkill.orchestration.get()) }
+                catch { self.error = error.localizedDescription }
+            }
             promptSections = try database.setting("promptSections") ?? [:]
             toolDescriptions = try database.setting("toolDescriptions") ?? [:]
             compactionInstructions = try database.setting("compactionInstructions")
