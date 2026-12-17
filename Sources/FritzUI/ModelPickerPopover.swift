@@ -13,6 +13,7 @@ public struct ModelPickerPopover<Value>: View {
   let configureLocalModels: (() -> Void)?
   let defaultModel: ModelPickerItem<Value>?
   let showsFilters: Bool
+  let showsRecents: Bool
   @State private var searchText = ""
   @State private var selectedProvider: PickerProvider?
   @State private var selectedLocal: Bool?
@@ -30,7 +31,8 @@ public struct ModelPickerPopover<Value>: View {
     supportedProviders: [PickerProvider] = [],
     configureLocalModels: (() -> Void)? = nil,
     defaultModel: ModelPickerItem<Value>? = nil,
-    showsFilters: Bool = true
+    showsFilters: Bool = true,
+    showsRecents: Bool = true
   ) {
     self.supportedProviders = supportedProviders
     self.models = models
@@ -43,6 +45,7 @@ public struct ModelPickerPopover<Value>: View {
     self.configureLocalModels = configureLocalModels
     self.defaultModel = defaultModel
     self.showsFilters = showsFilters
+    self.showsRecents = showsRecents
     _searchText = State(initialValue: initialSearchText)
   }
 
@@ -278,7 +281,8 @@ public struct ModelPickerPopover<Value>: View {
       recentModels: recentModels,
       providerOrder: modelProviders,
       selectedModelID: selectedModelID,
-      runningModelID: runningModelID
+      runningModelID: runningModelID,
+      recentLimit: showsRecents ? 5 : 0
     )
   }
 

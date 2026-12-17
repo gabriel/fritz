@@ -250,9 +250,12 @@ the following surfaces, include these behaviors:
   The composer always offers Choose Model; Local and Remote filters precede
   providers and filter without opening setup. In the chat picker,
   verify that Local shows Fritz-managed models and Ollama remains a separate
-  provider filter. Load a local chat model and verify it appears first and only
-  once in Recent, both while selected and after choosing a remote model.
-  Stop it and check that Recent returns to its saved order. In mixed Recent
+  provider filter. Select an installed model before loading it. Verify it appears
+  first in Recent with a checkmark and does not repeat in Installed. Load it,
+  then choose a remote model. Verify the selection stays first and the loaded
+  model appears second in Recent. Stop it and check that the remaining rows
+  follow saved order. With scroll bars set to Always, verify the picker scrolls
+  to the last model without a visible scroll bar. In mixed Recent
   results, check that installed Fritz models
   show the drive icon alone and Ollama models show the provider name once.
   Verify the chip and cloud buttons beside search match the window toolbar.

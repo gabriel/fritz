@@ -89,6 +89,15 @@ final class PickerTests: XCTestCase {
     XCTAssertEqual(recentIDs(selected: "older", recents: []), ["older", "running"])
   }
 
+  func testPickerWithoutRecentKeepsSelectionInProviderSection() {
+    let sections = ModelPickerData.sections(
+      from: [model("other"), model("selected")], recentModels: [], providerOrder: ["rel"],
+      selectedModelID: "selected", recentLimit: 0)
+
+    XCTAssertEqual(sections.map(\.id), [.provider("rel")])
+    XCTAssertEqual(sections.first?.models.map(\.id), ["other", "selected"])
+  }
+
   func testRecommendationsPreserveSelectionAndBalanceHostGroups() {
     let models = [
       model("local"), model("jev", group: "jev"), model("cloud", group: "openai"),

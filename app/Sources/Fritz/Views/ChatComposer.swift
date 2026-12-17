@@ -334,6 +334,7 @@ struct ChatModelPickerPopover: View {
             supportedProviders: PickerProvider.chatProviders,
             configureLocalModels: configureLocalModels
         )
+        .scrollIndicators(.never)
         .fritzPickerStyle(PickerStyle(background: Color(nsColor: .textBackgroundColor)))
     }
 
