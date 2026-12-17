@@ -908,6 +908,9 @@ import FritzUpdates
         settings.includeMemories = false
         XCTAssertFalse(settings.decisionToolEnabled)
         XCTAssertFalse(settings.workerAgentsEnabled)
+        XCTAssertFalse(settings.workerRouting.enabled)
+        settings.workerRouting = WorkerRouting(enabled: true, decisionModel: "remote:fixture",
+                                               fast: .init(connectionId: UUID(), model: "quick"))
         settings.workerAgentsEnabled = true
         settings.disabledToolGroups = [.web, .history, .integrations]
         settings.decisionModel = "local:laya-en"
@@ -925,6 +928,9 @@ import FritzUpdates
             if request["method"] not in ("chat", "chat.preview"):
                 raise AssertionError(request["method"])
             assert params["workerAgents"] is True
+            routing = params["workerRouting"]
+            assert routing["decisionModel"] == "remote:fixture" and routing["fast"]["model"] == "quick"
+            assert "enabled" not in routing and not routing["includeLocalChats"]
             assert params["desktopTools"] == ["ask_user"] and "decisionToolModel" not in params
             assert not params["includePersonalMemory"]
             assert params["instructions"] == "Use metric units."
@@ -965,7 +971,7 @@ import FritzUpdates
                                                            preferences: .init(), model: model)
         let exchange = ChatToolActivity(id: "example", name: "read_file", summary: "Read file",
                                         arguments: "{}", result: "1", success: true)
-        for name in ["run_workers", "worker_read"] {
+        for name in ["route_workers", "run_workers", "worker_read"] {
             let activity = ChatToolActivity(id: name, name: name, summary: "Worker", arguments: "{}", result: "{}", success: true)
             try await chat.repository.checkpoint(turn: turn, text: "", tool: activity)
         }
@@ -991,13 +997,18 @@ import FritzUpdates
         await fulfillment(of: [completed], timeout: 3)
         XCTAssertEqual(chat.messages.last?.content, "16.1 km")
         let activities = try await chat.repository.tools(turn)
-        XCTAssertEqual(activities.map(\.name), ["run_workers", "worker_read", "read_file"])
+        XCTAssertEqual(activities.map(\.name), ["route_workers", "run_workers", "worker_read", "read_file"])
+        let local = ChatModelOption(connection: ProviderConnection(name: "Local", provider: .fritz, modelID: "local"))
+        XCTAssertNil(chat.contextOptions.workerRouting.parameters(for: local))
+        workspace.appSettings.workerRouting.includeLocalChats = true
+        XCTAssertNotNil(chat.contextOptions.workerRouting.parameters(for: local))
         workspace.appSettings.workerAgentsEnabled = false
         workspace.appSettings.decisionToolEnabled = true
         XCTAssertTrue(AppSettings(database: database).decisionToolEnabled)
         let parameters = try chat.contextOptions.parameters(model: model, messages: [], browser: nil,
                                                             calendar: nil, integrations: nil)
         XCTAssertNil(parameters["workerAgents"])
+        XCTAssertNil(parameters["workerRouting"])
         XCTAssertEqual(parameters["decisionToolModel"] as? String, "local:laya-en")
         XCTAssertEqual(parameters["desktopTools"] as? [String], ["ask_user"])
         let stored = try await chat.previewContext(prompt: "")

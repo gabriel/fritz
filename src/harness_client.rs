@@ -132,7 +132,18 @@ fn chat_input(
         connection,
         api_key,
     };
-    Ok(harness::ContextInput { input, options })
+    let worker_models = match &options.worker_routing {
+        Some(settings) if options.worker_agents => {
+            Some(settings.prepare(input.connection.provider))
+        }
+        Some(_) => bail!("Enable Worker Agents before routing tasks."),
+        None => None,
+    };
+    Ok(harness::ContextInput {
+        input,
+        options,
+        worker_models,
+    })
 }
 
 fn harness_executable() -> Result<std::path::PathBuf> {
@@ -154,6 +165,7 @@ pub async fn chat_with_input(
         harness::ContextInput {
             input,
             options: harness::ChatOptions::default(),
+            worker_models: None,
         },
         None,
         &DecisionSessions::default(),
@@ -230,7 +242,7 @@ async fn supervise_harness(
             Some(ToolChannel {
                 stdin: &mut stdin,
                 app_relay: host.as_deref(),
-                decision_model: input.options.decision_tool_model.as_deref(),
+                options: &input.options,
                 decisions,
             }),
             emit,
@@ -262,7 +274,7 @@ async fn supervise_harness(
 struct ToolChannel<'a> {
     stdin: &'a mut tokio::process::ChildStdin,
     app_relay: Option<&'a harness::ToolRelay>,
-    decision_model: Option<&'a str>,
+    options: &'a harness::ChatOptions,
     decisions: &'a DecisionSessions,
 }
 
@@ -301,7 +313,7 @@ async fn read_events(
                 let result = resolve_host_tool(
                     event,
                     channel.app_relay,
-                    channel.decision_model,
+                    channel.options,
                     channel.decisions,
                     &emit,
                 )
@@ -325,14 +337,27 @@ async fn read_events(
 async fn resolve_host_tool(
     event: Value,
     relay: Option<&harness::ToolRelay>,
-    decision_model: Option<&str>,
+    options: &harness::ChatOptions,
     decisions: &DecisionSessions,
     emit: impl FnOnce(Value),
 ) -> Value {
     let result = async {
-        if event["name"].as_str() == Some(decision_client::TOOL_NAME) {
-            let preference =
-                decision_model.context("Decision tools are unavailable for this chat.")?;
+        if event["name"].as_str() == Some(harness::routing::ROUTE) {
+            let policy = options
+                .worker_routing
+                .as_ref()
+                .context("Worker routing is off.")?;
+            tokio::time::timeout(
+                Duration::from_secs(125),
+                policy.classify(event["assignments"].clone()),
+            )
+            .await
+            .context("Worker routing timed out.")?
+        } else if event["name"].as_str() == Some(decision_client::TOOL_NAME) {
+            let preference = options
+                .decision_tool_model
+                .as_deref()
+                .context("Decision tools are unavailable for this chat.")?;
             let details = event["details"]
                 .as_str()
                 .context("Missing decision tool arguments.")?;

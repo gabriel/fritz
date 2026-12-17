@@ -222,6 +222,7 @@ private struct CompactionReceipt: Decodable {
                            decisionModel: appSettings?.decisionModel ?? AppSettings.automaticDecisionModel,
                            disabled: appSettings?.disabledToolGroups ?? AppSettings.defaultDisabledToolGroups,
                            workerAgentsEnabled: appSettings?.workerAgentsEnabled ?? false,
+                           workerRouting: appSettings?.workerRouting ?? WorkerRouting(),
                            skills: appSettings?.skills ?? [], folder: contextFolder,
                            folderInstructions: folderInstructions, promptSections: appSettings?.promptSections ?? [:],
                            toolDescriptions: appSettings?.toolDescriptions ?? [:], historyEdits: historyEdits)
@@ -938,7 +939,9 @@ private struct CompactionReceipt: Decodable {
         case "usage":
             if let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
                let usage = object["usage"] as? [String: Any] {
-                responseUsage.append(ChatUsageCall(provider: model.provider, rawUsage: usage))
+                let provider = (object["provider"] as? String).flatMap(AIProviderKind.init(rawValue:))
+                responseUsage.append(ChatUsageCall(provider: provider ?? model.provider, rawUsage: usage,
+                                                   routedModelID: object["modelId"] as? String))
                 responseTokens = Int(clamping: responseUsage.knownTokens)
             }
         default:

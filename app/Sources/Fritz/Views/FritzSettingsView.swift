@@ -292,6 +292,7 @@ private struct FritzDecisionSettingsView: View {
                     }
                 }
             }
+            workerRoutingSection
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
@@ -304,8 +305,8 @@ private struct FritzDecisionSettingsView: View {
                                  decisionSelection: $settings.decisionModel)
         }
         .onChange(of: providers.agent.isRunning) { refresh = UUID() }
-        .task(id: settings.decisionToolEnabled ? refresh : nil) {
-            guard settings.decisionToolEnabled else {
+        .task(id: needsInventory ? refresh : nil) {
+            guard needsInventory else {
                 inventory = nil
                 error = nil
                 return
@@ -321,6 +322,72 @@ private struct FritzDecisionSettingsView: View {
                 self.error = error.localizedDescription
             }
         }
+    }
+
+    private var routingEnabled: Bool { settings.workerAgentsEnabled && settings.workerRouting.enabled }
+    private var needsInventory: Bool { settings.decisionToolEnabled || routingEnabled }
+
+    private var workerRoutingSection: some View {
+        Section {
+            Toggle("Worker Agents", isOn: $settings.workerAgentsEnabled)
+            if settings.workerAgentsEnabled {
+                Toggle("Route Workers by Task", isOn: $settings.workerRouting.enabled)
+            }
+            if routingEnabled {
+                if let inventory, error == nil {
+                    ModelPickerField(
+                        "Routing Decision Model", models: inventory.pickerItems.filter { $0.id.hasPrefix("remote:") },
+                        selectedModelID: settings.workerRouting.decisionModel,
+                        placeholder: settings.workerRouting.decisionModel == nil ? "Choose Model…" : "Unavailable Model",
+                        configureModels: { openModels(.remote) }
+                    ) { choice in
+                        if case .select(let id) = choice { settings.workerRouting.decisionModel = id }
+                    }
+                }
+                workerPicker("Fast Model", selection: $settings.workerRouting.fast)
+                workerPicker("Reasoning Model", selection: $settings.workerRouting.reasoning)
+                Toggle("Include Local Chats", isOn: $settings.workerRouting.includeLocalChats)
+            }
+        } header: {
+            Text("Worker Routing")
+        } footer: {
+            if routingEnabled {
+                if !settings.decisionToolEnabled {
+                    if let error {
+                        Text(error).foregroundStyle(.red)
+                        Button("Retry") { refresh = UUID() }
+                    } else if inventory == nil {
+                        ProgressView("Loading Decision Models")
+                    }
+                }
+                if !settings.workerRouting.configured {
+                    Text("Choose a remote Decision Model and at least one worker model to start routing.")
+                }
+                if inventory?.models.contains(where: { $0.id.hasPrefix("remote:") }) == false {
+                    modelWindowLink("Open Remote Models", location: .remote)
+                }
+                Text("The Decision Model receives short excerpts of worker assignments. Fast handles routine tasks and Reasoning handles complex analysis. Uncertain tasks stay on the chat model.")
+                Text("Worker providers can receive assignments, dependency reports and data from enabled sources. Additional charges may apply.")
+            } else {
+                Text("Workers use the chat model by default. Up to four read-only tasks can run per message.")
+            }
+        }
+    }
+
+    private func workerPicker(_ label: LocalizedStringKey, selection: Binding<WorkerRouting.Target?>) -> some View {
+        let models = providers.pickerModels.compactMap { model -> ModelPickerItem<WorkerRouting.Target?>? in
+            guard let id = model.connectionID, !model.provider.isNative, model.status != .retired else { return nil }
+            let target = WorkerRouting.Target(connectionId: id, model: model.modelID)
+            let name = model.connectionName.map { "\(model.displayName) · \($0)" } ?? model.displayName
+            return .init(id: target.id, value: target, displayName: name, modelID: model.modelID,
+                         provider: .init(model.provider), sourceName: model.connectionName)
+        }
+        return ModelPickerField(
+            label, models: models, selectedModelID: selection.wrappedValue?.id ?? "chat",
+            placeholder: "Unavailable Model",
+            defaultModel: .init(id: "chat", value: nil, displayName: "Chat Model", modelID: "chat", provider: .init(.fritz)),
+            configureModels: { openWindow(id: "remote-models") }
+        ) { selection.wrappedValue = $0 }
     }
 
     private func modelWindowLink(_ title: LocalizedStringKey, location: ModelsLocation) -> some View {

@@ -166,7 +166,8 @@ can run at once with a remote provider. Local workers take turns on the loaded
 model. Workers can use the results of earlier tasks, and Fritz skips a task if
 one of its dependencies fails. The original chat combines the findings.
 
-- Workers use the same model and provider as the chat. Additional calls can
+- Workers use the chat model by default. [Worker routing](decision-models.md#worker-routing)
+  lets a Decision Model classify each task for a different LLM. Additional calls can
   increase cost and response time. A remote provider receives assignments,
   dependency reports and results from tools used by workers.
 - A worker gets one enabled read-only source or none. Available sources include

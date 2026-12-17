@@ -5,6 +5,7 @@ pub(crate) mod emulation;
 mod host_tools;
 pub(crate) use host_tools::{desktop_tool_catalog, desktop_tool_timeout};
 mod native;
+pub(crate) mod routing;
 mod workers;
 pub use browser::BrowserTab;
 pub(crate) use browser::browser_tool_definitions;
@@ -46,6 +47,8 @@ pub struct ContextInput {
     pub input: Input,
     #[serde(flatten)]
     pub options: ChatOptions,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) worker_models: Option<routing::Prepared>,
 }
 
 #[doc(hidden)]
@@ -104,6 +107,8 @@ pub struct ChatOptions {
         skip_serializing_if = "std::ops::Not::not"
     )]
     pub worker_agents: bool,
+    #[serde(rename = "workerRouting", skip_serializing_if = "Option::is_none")]
+    pub worker_routing: Option<routing::Settings>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub skills: BTreeMap<String, String>,
     #[serde(
@@ -126,6 +131,7 @@ impl ChatOptions {
             || !self.desktop_tools.is_empty()
             || !self.browser_tabs.is_empty()
             || self.decision_tool_model.is_some()
+            || self.worker_routing.is_some()
     }
 }
 
@@ -136,10 +142,20 @@ pub async fn run_live_chat(
     relay: Arc<ToolRelay>,
     emit: fn(Value),
 ) -> Result<()> {
-    let ContextInput { mut input, options } = wire;
-    let (system, mut host, _) = prepare_chat(&mut input.request, &options, relay, emit)?;
+    let ContextInput {
+        mut input,
+        options,
+        worker_models,
+    } = wire;
+    let (system, mut host, _) = prepare_chat(&mut input.request, &options, relay.clone(), emit)?;
     if options.worker_agents {
-        host.workers = Some(workers::Pool::new(&input, options.context, engine.clone())?);
+        host.workers = Some(workers::Pool::new(
+            &input,
+            options.context,
+            engine.clone(),
+            relay,
+            worker_models,
+        )?);
     }
     run_with_policy(
         input,
@@ -500,6 +516,9 @@ fn prepare_chat(
     let worker_tool = if options.worker_agents {
         system.push_str("\n\n");
         system.push_str(workers::GUIDANCE);
+        if options.worker_routing.is_some() {
+            system.push_str(" Fritz uses a remote Decision Model to classify assignments and may send workers to other configured providers. Minimize personal details in assignments.");
+        }
         Some(workers::definition(&registry)?)
     } else {
         None

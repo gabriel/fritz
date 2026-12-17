@@ -26,8 +26,41 @@ class DecisionEndpoint(CodingProvider):
     def log_message(self, *_):
         pass
 
+    def worker_reply(self, model, payload, history, results):
+        tools = {tool["function"]["name"] for tool in payload.get("tools", [])}
+        prompt = next(m["content"] for m in history if m["role"] == "user")
+        if "run_workers" in tools:
+            assert model == "workers-route-chat" and "route_workers" not in tools
+            assert "evaluate_decision" not in tools
+            if prompt == "direct":
+                return None, "No workers needed."
+            if not results:
+                task = dict(id="lookup", task="Extract dates", source="none", depends_on=[])
+                return ("run_workers", {"tasks": [
+                    task, dict(task, id="compare", task="Compare dates", depends_on=["lookup"]),
+                    dict(task, id="unsure", task="Ambiguous"),
+                    dict(task, id="weak", task="Uncertain"),
+                ]}), ""
+            result = json.loads(results[-1]["content"])
+            if "error" in result:
+                return None, result["error"]
+            assert {key: worker["report"].strip() for key, worker in result["workers"].items()} == {
+                "lookup": "workers-route-fast", "compare": "workers-route-deep",
+                "unsure": "workers-route-chat", "weak": "workers-route-chat",
+            }
+            return None, "Original chat synthesis."
+        assert not tools and "private chat" not in json.dumps(payload)
+        task = json.loads(prompt)
+        if task["assignment"] == "Compare dates":
+            assert task["reports"]["lookup"]["report"].strip() == "workers-route-fast"
+        else:
+            assert not task["reports"]
+        endpoint = {"workers-route-fast": "fast", "workers-route-deep": "deep"}.get(model, "v1")
+        assert self.path == f"/{endpoint}/chat/completions"
+        return None, model
+
     def do_POST(self):
-        if self.path == "/v1/chat/completions":
+        if self.path in ("/v1/chat/completions", "/fast/chat/completions", "/deep/chat/completions"):
             return super().do_POST()
         if self.path in ("/v1/decisions", "/second/decisions"):
             return self.openai_decision()
@@ -63,6 +96,29 @@ class DecisionEndpoint(CodingProvider):
         request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         type(self).requests.append(request)
         assert request["model"] == "gpt-6-luna"
+        if request["questions"][0]["name"] == "task0":
+            assert self.path == "/second/decisions"
+            assert json.loads(request["input"]) == {
+                f"task{i}": dict(assignment=task, source="none", dependencyCount=int(i == 1))
+                for i, task in enumerate(["Extract dates", "Compare dates", "Ambiguous", "Uncertain"])
+            }
+            answers = []
+            for i, question in enumerate(request["questions"]):
+                assert question["name"] == f"task{i}" and question["type"] == "choice"
+                labels = ["chat", "fast", "reasoning"]
+                assert [item["value"] for item in question["choices"]] == labels
+                choice = "reasoning" if i == 1 else "fast"
+                probability = 0.6 if i == 2 else 0.9
+                answers.append(dict(type="choice", name=question["name"], choice=choice,
+                                    confidence=0.6 if i == 3 else 0.9,
+                                    probabilities=[dict(value=key, probability=probability if key == choice
+                                                        else (1 - probability) / 2) for key in labels]))
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(json.dumps(dict(model="gpt-6-luna", answers=answers,
+                                             usage=dict(input_tokens=80, output_tokens=8))).encode())
+            return
         if request["questions"][0]["name"] == "memory":
             question, = request["questions"]
             assert question["type"] == "choice" and self.path == "/second/decisions"
@@ -268,8 +324,43 @@ def chat_decision_tool(url):
                 assert finished["success"] and "Probability: 0.9" in text, (finished, text)
             assert DecisionEndpoint.decision_paths[-2:] == ["/v1/decisions", "/second/decisions"]
 
+            fast = save("Fast", "openai-compatible", f"{url}/fast", "workers-route-fast")
+            deep = save("Reasoning", "openai-compatible", f"{url}/deep", "workers-route-deep")
+            routing = dict(decisionModel=options[1]["id"],
+                           fast=dict(connectionId=fast, model="workers-route-fast"),
+                           reasoning=dict(connectionId=deep, model="workers-route-deep"))
+            params = dict(connectionId=chat_id, model="workers-route-chat", workerAgents=True,
+                          workerRouting=routing, messages=[dict(role="user", content="private chat")])
+            first = len(DecisionEndpoint.requests)
+            events = request("chat", params)
+            calls = DecisionEndpoint.requests[first:]
+            assert len(calls) == 7 and calls[1]["model"] == "gpt-6-luna", calls
+            assert calls[0]["model"] == calls[-1]["model"] == "workers-route-chat"
+            assert "Original chat synthesis." in "".join(e.get("text", "") for e in events), events
+            assert "test-key" not in json.dumps(events) and "Extract dates" not in json.dumps(events)
+            assert not any(e["type"] == "host_tool_call" for e in events)
+            usage = [e for e in events if e["type"] == "usage"]
+            assert sorted(e["model_call"] for e in usage) == list(range(1, 8)), usage
+            assert usage[1]["provider"] == "openai-decisions" and usage[1]["usage"]["input_tokens"] == 80
+            assert {e["workerId"]: e.get("modelId") for e in usage if "workerId" in e} == {
+                "lookup": "workers-route-fast", "compare": "workers-route-deep", "unsure": None, "weak": None,
+            }
+            assert any("reasoning · workers-route-deep" in e.get("summary", "") for e in events)
             memory_generation(agent, request, options[1]["id"])
             request("providers.remove", {"id": decision_ids.pop()})
+            first = len(DecisionEndpoint.requests)
+            events = request("chat", params)
+            assert len(DecisionEndpoint.requests) == first + 2  # No alternate decision or worker calls.
+            assert any(e["type"] == "tool_end" and e["name"] == "route_workers" and not e["success"]
+                       and "Settings → Decision" in e["details"] for e in events), events
+            request("providers.remove", {"id": fast})
+            first = len(DecisionEndpoint.requests)
+            events = request("chat", dict(params, messages=[dict(role="user", content="direct")]))
+            assert "No workers needed." in "".join(e.get("text", "") for e in events)
+            assert len(DecisionEndpoint.requests) == first + 1
+            events = request("chat", params)
+            assert any(e["type"] == "tool_end" and "new fast model" in e["details"] for e in events), events
+            print("PASS: worker routing, confidence policy, provider isolation, usage and unavailable router")
             finished, text = chat(options[1]["id"])
             assert not finished["success"] and "Settings → Decision" in text, text
             assert DecisionEndpoint.decision_paths[-2:] == ["/v1/decisions", "/second/decisions"]

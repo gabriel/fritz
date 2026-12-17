@@ -100,7 +100,7 @@ async fn read_turn_events(
     stdout: &mut (impl AsyncBufRead + Unpin),
     stdin: &mut (impl AsyncWrite + Unpin),
     host: Option<&harness::ToolRelay>,
-    decision_model: Option<&str>,
+    options: &harness::ChatOptions,
     decisions: &DecisionSessions,
     output: &mpsc::UnboundedSender<Result<Value>>,
 ) -> Result<Option<Result<()>>> {
@@ -170,7 +170,7 @@ async fn read_turn_events(
                         cancel_deadline = Some(tokio::time::Instant::now() + Duration::from_secs(3));
                         continue;
                     }
-                    result = resolve_host_tool(event, host, decision_model, decisions, |event| {
+                    result = resolve_host_tool(event, host, options, decisions, |event| {
                         let _ = output.send(Ok(event));
                     }) => result,
                 };
@@ -355,7 +355,7 @@ impl LocalSessions {
                     &mut stdout,
                     &mut stdin,
                     turn.host.as_deref(),
-                    turn.input.options.decision_tool_model.as_deref(),
+                    &turn.input.options,
                     &self.decisions,
                     &turn.output,
                 )

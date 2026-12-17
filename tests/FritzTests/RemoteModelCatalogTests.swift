@@ -96,6 +96,15 @@ final class RemoteModelCatalogTests: XCTestCase {
         let catalog = RemoteModelCatalog(cacheURL: cacheURL, session: session)
         await catalog.refresh()
         XCTAssertNil(catalog.error)
+        let routed = ChatUsageCall(provider: .openAI, rawUsage: ["input_tokens": 100_000, "output_tokens": 10_000],
+                                   routedModelID: "fixture")
+        let local = usage(input: 20, output: 10)
+        let mixed = catalog.summary(usage: ChatUsage(calls: [local, routed]), provider: .fritz,
+                                    modelID: "local", modelName: "Local")
+        XCTAssertEqual(try XCTUnwrap(mixed.costUSD), 0.3, accuracy: 0.000001)
+        let unknown = ChatUsageCall(provider: .openAICompatible, rawUsage: ["input_tokens": 1, "output_tokens": 2],
+                                    routedModelID: "fixture")
+        XCTAssertNil(summary(catalog, calls: [routed, unknown]).costUSD)
         let short = usage(input: 100_000, output: 10_000, cached: 25_000, writes: 5_000)
         XCTAssertEqual(try XCTUnwrap(summary(catalog, calls: [short]).costUSD), 0.2575, accuracy: 0.000001)
 

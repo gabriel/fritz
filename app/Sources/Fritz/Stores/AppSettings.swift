@@ -4,6 +4,34 @@ import Fritz
 import FritzUpdates
 import OpenUI
 
+struct WorkerRouting: Codable, Equatable, Sendable {
+    struct Target: Codable, Equatable, Sendable {
+        let connectionId: UUID
+        let model: String
+        var parameters: [String: String] { ["connectionId": connectionId.uuidString, "model": model] }
+        var id: String { "connection:\(connectionId.uuidString):\(model)" }
+    }
+
+    var enabled = false
+    var decisionModel: String?
+    var fast: Target?
+    var reasoning: Target?
+    var includeLocalChats = false
+
+    var configured: Bool {
+        decisionModel?.hasPrefix("remote:") == true && (fast != nil || reasoning != nil)
+    }
+
+    func parameters(for model: ChatModelOption?) -> [String: Any]? {
+        guard enabled, configured, let decisionModel, let model,
+              !model.provider.isNative || includeLocalChats else { return nil }
+        var parameters: [String: Any] = ["decisionModel": decisionModel, "includeLocalChats": includeLocalChats]
+        parameters["fast"] = fast?.parameters
+        parameters["reasoning"] = reasoning?.parameters
+        return parameters
+    }
+}
+
 struct HarnessSettings: Codable, Equatable, Sendable {
     var automaticCompaction = true
     var contextTokens = 0
@@ -37,6 +65,7 @@ struct HarnessSettings: Codable, Equatable, Sendable {
             else { disabledToolGroups.insert(.decision) }
         }
     }
+    var workerRouting = WorkerRouting() { didSet { save(workerRouting, key: "workerRouting") } }
     var workerAgentsEnabled = false { didSet { save(workerAgentsEnabled, key: "workerAgentsEnabled") } }
     var includeMemories = true { didSet { save(includeMemories, key: "includeMemories") } }
     private(set) var skills: [ChatSkill] = []
@@ -86,6 +115,7 @@ struct HarnessSettings: Codable, Equatable, Sendable {
             automaticMemories = try database.setting("automaticMemories") ?? false
             harness = try database.setting("harness") ?? HarnessSettings()
             disabledToolGroups = try database.setting("disabledToolGroups") ?? Self.defaultDisabledToolGroups
+            workerRouting = try database.setting("workerRouting") ?? WorkerRouting()
             workerAgentsEnabled = try database.setting("workerAgentsEnabled") ?? false
             includeMemories = try database.setting("includeMemories") ?? true
             skills = try database.setting("skills") ?? [.morningBriefing]

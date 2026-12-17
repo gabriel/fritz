@@ -194,6 +194,9 @@ struct ChatContextView: View {
             Section {
                 Toggle("Worker Agents", isOn: $settings.workerAgentsEnabled)
             } footer: {
+                if settings.workerRouting.enabled && settings.workerRouting.configured {
+                    Text("Worker routing is enabled in Settings → Decision. Assignments and source data may go to other providers.")
+                }
                 Text("The selected model can delegate up to four read-only tasks per message. Workers can use enabled sources and incur additional model usage in this workspace.")
             }
             Section("Workspace Tools") {
