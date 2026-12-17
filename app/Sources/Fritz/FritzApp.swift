@@ -385,6 +385,17 @@ struct FritzApp: App {
         .windowStyle(.titleBar)
         .windowToolbarStyle(.unified(showsTitle: true))
 
+        Window("Decision Model", id: FritzDecisionWindow.id) {
+            FritzDecisionWindow(state: state)
+                .frame(minWidth: 440, minHeight: 160)
+                .fritzWindowBackground(resizable: true)
+        }
+        .defaultAppStorage(preferences)
+        .defaultSize(width: 540, height: 320)
+        .defaultLaunchBehavior(.suppressed)
+        .windowResizability(.contentMinSize)
+        .fritzWindowStyle()
+
         Settings {
             FritzSettingsView(state: state, updater: updater)
         }
@@ -513,6 +524,8 @@ private struct FritzWorkspaceView: View {
                     .labelStyle(.iconOnly).help("Local Models")
                 Button("Remote Models", systemImage: "cloud") { openWindow(id: "remote-models") }
                     .labelStyle(.iconOnly).help("Remote Models")
+                Button("Decision Model", systemImage: "arrow.triangle.branch") { openWindow(id: FritzDecisionWindow.id) }
+                    .labelStyle(.iconOnly).help("Decision Model")
             }
             ToolbarItemGroup(placement: .primaryAction) {
                 if Workspaces.shared.enabled {
