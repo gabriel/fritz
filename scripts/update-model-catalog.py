@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CATALOG = Path("Sources/Fritz/ModelCatalog.json")
 RELEASE_FIELDS = ("release_date", "release_date_source_url", "release_date_basis")
 WEIGHT_FIELDS = ("weights_url", "weight_variants")
-OLLAMA_REVIEWED_FIELDS = (*RELEASE_FIELDS, *WEIGHT_FIELDS, "short_name", "variants", "variants_source_url",
+OLLAMA_REVIEWED_FIELDS = (*RELEASE_FIELDS, *WEIGHT_FIELDS, "variants", "variants_source_url",
                           "reasoning_options")
 PROVIDERS = {"openai": "openai", "anthropic": "anthropic", "gemini": "google", "openrouter": "openrouter"}
 OLLAMA_SITE = "https://ollama.com"
@@ -558,7 +558,7 @@ def import_info(upstream, previous):
         old_models = previous.get(catalog_id, {}).get("models", {})
         for model_id, model in models.items():
             known = old_models.get(model_id, {})
-            for field in (*WEIGHT_FIELDS, "short_name", "catalog_only", "api_method", "source_url", "provider_listed_at", "access"):
+            for field in (*WEIGHT_FIELDS, "catalog_only", "api_method", "source_url", "provider_listed_at", "access"):
                 if field in known:
                     model[field] = known[field]
             if known.get("description_source_url") or not model.get("description"):
@@ -587,31 +587,9 @@ def import_info(upstream, previous):
     return previous | providers
 
 
-def check_short_names(catalog):
-    def check(group, models):
-        seen = {}
-        for model in models:
-            key = model.get("id", model.get("tag"))
-            name = model.get("short_name")
-            if not isinstance(name, str) or not name.strip() or name != name.strip():
-                raise SystemExit(f"Set a short_name for {group}/{key}")
-            if name.casefold() in seen:
-                raise SystemExit(f"Duplicate short_name {name!r} for {group}/{key} and {seen[name.casefold()]}")
-            seen[name.casefold()] = key
-
-    for provider, data in catalog["model_info"]["providers"].items():
-        check(provider, data["models"].values())
-    for group in ("local_chat", "local_decision", "ollama_local"):
-        check(group, catalog[group]["models"])
-    check("remote_decision", catalog["remote_decision"].values())
-    for model in catalog["ollama_local"]["models"]:
-        check(model["id"], model.get("variants", []))
-
-
 def check_version(base):
     before = json.loads(subprocess.check_output(["git", "show", f"{base}:{CATALOG}"], cwd=ROOT))
     after = json.loads((ROOT / CATALOG).read_text())
-    check_short_names(after)
     previous = before.pop("catalog_version")
     current = after.pop("catalog_version")
     if type(current) is not int or current < 1:

@@ -184,7 +184,7 @@ pub async fn discover(connection: &Connection, supplied_key: Option<&str>) -> Re
 #[derive(Deserialize)]
 pub(crate) struct RemoteDecisionModel {
     pub id: String,
-    pub name: String,
+    name: String,
 }
 
 pub(crate) fn remote_decision_model(

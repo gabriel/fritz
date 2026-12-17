@@ -26,7 +26,7 @@ The app launches the bundled `fritz --agent`. Each stdin line is a JSON request 
 | `chat` | `connectionId`, `model`, `messages`, optional `effort`, `speed`, `context`, `localSessionId` | Stream, then empty result |
 | `decisionModels.list` | Optional `modelId`; optional absolute `directory` requires `modelId` | Pinned local decision catalog, download `directory`, file-presence installation status, and `path` (installed ONNX graph path or null) |
 | `decisionModels.install` | `modelId`, optional absolute `directory` | Explicit verified download, progress events, and installed result; saves the selected folder after success |
-| `decisions.models` | None | Available decision models as `{models:[{id,name,modelId,modelName?}],automaticModelId,installGuidance}` ordered by installed local size, then configured remote provider order. Remote entries include the connection `name` and catalog `modelName`. `automaticModelId` is the option ID Automatic currently resolves to, or null if none is available. |
+| `decisions.models` | None | Available decision models as `{models:[{id,name,modelId}],installGuidance}` ordered by installed local size, then configured remote provider order |
 | `decisions.startLocal` | `modelId` | Start one local decision model, emit `decision_ready` with `processId` after loading, and keep this request active until cancelled or the worker exits |
 | `decisions.evaluate` | `connectionId` and `request` (`state`, `model`, `questions`); or explicit `backend`, `apiKey`, and `request` for host integrations | One typed decision result from the separate harness |
 | `whatsapp.request` | `method`, relative WhatsApp `path`, optional JSON `body` | [WhatsApp operation result](integrations.md#local-control-contract) |

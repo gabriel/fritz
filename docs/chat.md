@@ -56,14 +56,19 @@ Use **Read Full Message** to open the paged text of an unusually large message.
 
 ## Model selection and keyboard shortcuts
 
-The model button shows **LLM + Decision**, for example **Astra 6.3 + Kev 1.0**.
-Hover for both full names, the reasoning level, and any nonstandard speed.
-Symbols distinguish related models. For example, **Qwen 4 ↯** is Swift Qwen4.
-You can search by short name, full name or model ID.
+The composer includes model search, provider filtering, recent selections, and
+reasoning/speed options for recognized OpenAI models. While a local chat model is
+loaded, it appears first under **Recent**, even if you select another model.
+Stopping it restores the usual recent order. Provider sections show up to five
+recommended models, ordered by current model family and tier rather than alphabetically.
+Selecting a provider shows its full catalog without a result limit; OpenAI chat choices
+exclude known specialty and legacy completion models. This ordering is a display
+heuristic, not a measured popularity or quality ranking.
 
-Click the button and choose **LLM** for the chat model, thinking level and speed.
-Choose **Decision** for the workspace’s [decision model](decision-models.md).
-Each selection leaves the other model unchanged.
+Its text-only model selector shows friendly model names, the reasoning level, and any
+nonstandard speed (Fast or Flex) beside the model name. The first chat defaults to Medium
+reasoning and Standard speed. None reasoning is offered only for models with confirmed
+support.
 
 Reasoning and speed choices come from the bundled `Sources/Fritz/ModelCatalog.json`
 catalog shared by Swift and Rust. The catalog declares lifecycle status and supported
@@ -76,14 +81,11 @@ icon opens **Remote Models**. The **Local** and **Remote** filters below narrow 
 Provider filters fill up to two rows, with OpenAI, Anthropic, Google, Ollama, and
 OpenRouter first. The ellipsis shows additional providers. The selected model’s
 provider appears first in the model sections. Search includes all configured
-providers.
-
-In **LLM**, **Recent** shows up to five available models above the provider
-sections. A loaded local chat model appears first, even if you select another
-model. Stopping it restores the usual order. Other entries exclude the current
-selection. Completing setup for a downloaded Fritz chat model adds it to Recent
-before you send a message. Fritz remembers the last eight distinct selections
-and setups, and can fill remaining slots with previously set up local models.
+providers. Recent stays above the provider sections and shows up to five available
+models, excluding the current selection. Completing setup for a downloaded Fritz chat
+model adds it to Recent before you send a message. Fritz remembers the last eight
+distinct selections and setups, and can fill remaining slots with previously set up
+local models.
 
 Return sends, Shift-Return inserts a newline, and Escape stops generation.
 Use ⌘1 for chat, ⌘2 for the browser and ⌘, for Settings. Open Local Models and
@@ -144,9 +146,8 @@ messages may still contain information discussed before the edit or deletion.
 
 ### Automatic memories
 
-Choose a [decision model](decision-models.md) under **Decision** in the model
-picker or in **Settings → Decision**, then turn on
-**Settings → Memory → Automatically Save Memories**. This is off by
+Choose a [decision model](decision-models.md) in **Settings → Decision**, then
+turn on **Settings → Memory → Automatically Save Memories**. This is off by
 default in each workspace. After a successful chat reply, Fritz can save one
 sentence from your latest message as a lasting fact or preference. It never
 scans past chats for memories.
