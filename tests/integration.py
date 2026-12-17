@@ -157,6 +157,29 @@ def personal_memory(send, receive, connection_id):
         assert {"ask_user", "read_file", "read_page"} <= expected.keys() and "edit_file" not in expected
         assert {tool["name"]: dict(tool, parameters=json.loads(tool["parameters"])) for tool in preview["tools"]} == expected
 
+        custom = dict(params, promptSections={
+            "folder": "In {folder} for {maxTurns} turns. {access}", "folderHeader": "Local rules",
+            "browser": "Inspect that tab.", "desktop": "Clarify dates.", "chatHeader": "Preferences",
+            "memory": "Background facts", "calendar": "Disabled calendar",
+        }, toolDescriptions={"ask_user": "Ask which day.", "edit_file": "Not enabled."},
+            folderInstructions="Check dates.")
+        edited = request("chat.preview", custom)
+        request("chat", custom)
+        sent = Provider.requests[-1]
+        assert sent["messages"][0]["content"] == edited["system"]
+        assert edited["system"].splitlines() == [
+            f"In {Path(folder).resolve()} for 24 turns. You can list and read files.", "",
+            "Local rules", "Check dates.", "", "Inspect that tab.", "", "Clarify dates.", "",
+            "Preferences", "Be brief.", "", "Use forms.", "", "Background facts", json.dumps([entry["text"]]),
+        ]
+        assert edited["defaultFolderInstructions"] == "Keep filenames intact."
+        assert edited["defaultPromptSections"]["browser"] in preview["system"]
+        assert edited["defaultToolDescriptions"]["ask_user"] == expected["ask_user"]["description"]
+        expected["ask_user"]["description"] = "Ask which day."
+        assert {item["function"]["name"]: item["function"] for item in sent["tools"]} == expected
+        assert request("chat.preview", params)["system"] == preview["system"]
+        request("chat.preview", dict(params, promptSections={"browser": "é" * 8193}), success=False)
+
     updated = dict(entry, text="I prefer afternoon appointments.")
     assert request("memory.save", updated)["entries"] == [updated]
     added = dict(id=str(uuid.uuid4()), text="Use metric units.")

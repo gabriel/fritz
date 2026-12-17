@@ -69,14 +69,14 @@ struct TurnMetadata: Codable, Sendable {
 struct ContextToolExchange: Codable, Sendable {
     let id: String
     let name: String
-    let arguments: String
-    let result: String
+    var arguments: String
+    var result: String
     let failed: Bool
 }
 
 struct ContextMessage: Encodable, Sendable {
     let role: String
-    let content: String
+    var content: String
     var tools: [ContextToolExchange] = []
     var sequence: Int64?
     var images: [ChatInputImage] = []
@@ -125,8 +125,11 @@ private struct CompactionReceipt: Decodable {
     // Save every edit, but let the menu and Send button observe just readiness.
     private enum DraftKind { case empty, whitespace, message, memory }
     private var draftKind = DraftKind.empty
+    // The separate Context window also observes ordinary typing in the composer.
+    private(set) var draftRevision = 0
     @ObservationIgnored private var draftValue = ChatMentionDraft() {
         didSet {
+            draftRevision += 1
             let kind: DraftKind
             if draftValue.text.isEmpty {
                 kind = .empty
@@ -206,14 +209,20 @@ private struct CompactionReceipt: Decodable {
     private let instructions: String?
     var chatInstructions: String? { instructions ?? appSettings?.defaultInstructions }
     // Folder access lasts only while this chat is open.
-    var contextFolder: URL?
+    var contextFolder: URL? {
+        didSet { if contextFolder != oldValue { folderInstructions = nil } }
+    }
+    var folderInstructions: String?
+    var historyEdits = ContextHistoryEdits()
     var contextOptions: ChatContextOptions {
         ChatContextOptions(instructions: chatInstructions, compactionInstructions: appSettings?.compactionInstructions,
                            harness: appSettings?.harness ?? HarnessSettings(),
                            includeMemories: appSettings?.includeMemories ?? true,
                            openUI: isOpenUIEnabled ? appSettings?.openUIInstructions : nil,
                            decisionModel: appSettings?.decisionModel ?? AppSettings.automaticDecisionModel,
-                           disabled: appSettings?.disabledToolGroups ?? [], folder: contextFolder)
+                           disabled: appSettings?.disabledToolGroups ?? [], folder: contextFolder,
+                           folderInstructions: folderInstructions, promptSections: appSettings?.promptSections ?? [:],
+                           toolDescriptions: appSettings?.toolDescriptions ?? [:], historyEdits: historyEdits)
     }
 
     private func contextKey(_ model: ChatModelOption, harness: HarnessSettings) -> String? {
@@ -341,11 +350,7 @@ private struct CompactionReceipt: Decodable {
                     let file = try await ChatAttachment.read(url)
                     try Task.checkCancellation()
                     let candidate = attachments + [file]
-                    let message = try ContextMessage.user("", attachments: candidate)
-                    guard try JSONEncoder().encode(message).count <= ChatAttachment.maximumWireBytes else {
-                        throw AgentFailure(message: "The combined attachments are too large. Remove a file and try again.")
-                    }
-                    attachments = candidate
+                    try setAttachments(candidate)
                 } catch is CancellationError {
                     return
                 } catch {
@@ -358,6 +363,26 @@ private struct CompactionReceipt: Decodable {
                 _ = await savePreferences()
             }
         }
+    }
+
+    private func setAttachments(_ candidate: [ChatAttachment]) throws {
+        let message = try ContextMessage.user("", attachments: candidate)
+        guard try JSONEncoder().encode(message).count <= ChatAttachment.maximumWireBytes else {
+            throw AgentFailure(message: "The combined attachments are too large. Remove a file and try again.")
+        }
+        attachments = candidate
+    }
+
+    func editAttachment(_ file: ChatAttachment, text: String) throws {
+        guard !hasPendingWork, let index = attachments.firstIndex(of: file), case .text = file.payload else {
+            throw AgentFailure(message: "The attachment is no longer available to edit.")
+        }
+        guard text.utf8.count <= ChatAttachment.maximumTextBytes else {
+            throw AgentFailure(message: "Shorten the attachment to 128 KiB or less.")
+        }
+        var candidate = attachments
+        candidate[index] = ChatAttachment(id: file.id, name: file.name, payload: .text(text))
+        try setAttachments(candidate)
     }
 
     func removeAttachment(_ id: UUID) {
@@ -536,7 +561,7 @@ private struct CompactionReceipt: Decodable {
                 let contextKey = contextKey(model, harness: harness)
                 let prepared = try await repository.beginTurn(thread: threadID, turn: turn, prompt: prompt,
                     preferences: committedPreferences, model: model, contextKey: contextKey,
-                    attachments: originalAttachments)
+                    attachments: originalAttachments, historyEdits: options.historyEdits)
                 persisted = true
                 savedPreferences = committedPreferences
                 if mentionDraft == originalDraft { mentionDraft = ChatMentionDraft() }
@@ -620,7 +645,9 @@ private struct CompactionReceipt: Decodable {
                             try await task.value
                         } else if event.type == "context_compacted", let contextKey, let summary = event.summary {
                             let receipt = try JSONDecoder().decode(CompactionReceipt.self, from: data)
-                            if receipt.prefixMessages > 0, receipt.prefixMessages < prepared.context.count,
+                            // A summary derived from temporary edits must not become permanent history.
+                            if options.historyEdits.isEmpty, receipt.prefixMessages > 0,
+                               receipt.prefixMessages < prepared.context.count,
                                let through = prepared.context[receipt.prefixMessages].sequence {
                                 try await repository.saveContextSummary(thread: threadID, key: contextKey,
                                                                         through: through - 1, summary: summary)
@@ -774,6 +801,7 @@ private struct CompactionReceipt: Decodable {
         do {
             try await repository.clear(threadID)
             loadGeneration += 1
+            historyEdits = ContextHistoryEdits()
             setLatest([])
             storageFailure = false
             error = nil

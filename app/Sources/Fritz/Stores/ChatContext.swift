@@ -28,6 +28,62 @@ enum ChatToolGroup: String, Codable, CaseIterable {
     }
 }
 
+/// Match the original text as well as its identity. A new summary or a different
+/// provider's rendering of a tool exchange must never inherit an older edit.
+struct ContextHistoryEdits: Equatable, Sendable {
+    enum Field: Hashable, Sendable {
+        case message(Int64?, String)
+        case arguments(String, String)
+        case result(String, String)
+
+        var original: String {
+            switch self {
+            case .message(_, let text), .arguments(_, let text), .result(_, let text): text
+            }
+        }
+    }
+
+    private var changes: [Field: String] = [:]
+    var isEmpty: Bool { changes.isEmpty }
+
+    subscript(field: Field) -> String { changes[field] ?? field.original }
+
+    mutating func set(_ text: String, for field: Field) throws {
+        if text == field.original {
+            changes[field] = nil
+            return
+        }
+        guard text.utf8.count <= ChatRepository.contextByteLimit else {
+            throw AgentFailure(message: "Shorten this entry to fit the conversation size limit.")
+        }
+        switch field {
+        case .message(nil, _) where text.utf8.count > 17_000:
+            throw AgentFailure(message: "Shorten the summary to 17,000 bytes or less.")
+        case .arguments:
+            guard (try? JSONSerialization.jsonObject(with: Data(text.utf8))) is [String: Any] else {
+                throw AgentFailure(message: "Enter a JSON object for the tool arguments.")
+            }
+        case .result:
+            _ = try JSONSerialization.jsonObject(with: Data(text.utf8), options: .fragmentsAllowed)
+        default: break
+        }
+        changes[field] = text
+    }
+
+    func applying(to history: [ContextMessage]) -> [ContextMessage] {
+        guard !isEmpty else { return history }
+        return history.map { original in
+            var message = original
+            message.content = self[.message(original.sequence, original.content)]
+            for (index, tool) in original.tools.enumerated() {
+                message.tools[index].arguments = self[.arguments(tool.id, tool.arguments)]
+                message.tools[index].result = self[.result(tool.id, tool.result)]
+            }
+            return message
+        }
+    }
+}
+
 /// Capture preferences before suspending so an edit applies to the next turn.
 struct ChatContextOptions: Equatable {
     let instructions: String?
@@ -38,6 +94,10 @@ struct ChatContextOptions: Equatable {
     let decisionModel: String
     let disabled: Set<ChatToolGroup>
     let folder: URL?
+    let folderInstructions: String?
+    let promptSections: [String: String]
+    let toolDescriptions: [String: String]
+    let historyEdits: ContextHistoryEdits
 
     @MainActor
     func parameters(model: ChatModelOption?, messages: [ContextMessage], browser: BrowserToolScope?,
@@ -53,7 +113,10 @@ struct ChatContextOptions: Equatable {
             params["compactionInstructions"] = compactionInstructions
         }
         if let openUI, !openUI.isEmpty { params["openUIInstructions"] = openUI }
+        if !promptSections.isEmpty { params["promptSections"] = promptSections }
+        if !toolDescriptions.isEmpty { params["toolDescriptions"] = toolDescriptions }
         if let folder {
+            if let folderInstructions { params["folderInstructions"] = folderInstructions }
             params["folderPath"] = folder.path
             params["folderAccess"] = "readOnly"
         }
@@ -98,6 +161,9 @@ struct ChatContextPreview: Decodable {
 
     let system: String
     let defaultCompactionInstructions: String
+    let defaultPromptSections: [String: String]
+    let defaultToolDescriptions: [String: String]
+    let defaultFolderInstructions: String?
     let memories: [String]
     let tools: [Tool]
     let systemTokens: Int
@@ -115,6 +181,7 @@ extension ChatStore {
         let prompt = browser.prompt.trimmingCharacters(in: .whitespacesAndNewlines)
         let hasDraft = !prompt.isEmpty || !attachments.isEmpty
         var history = try await previewContext(prompt: prompt)
+        try Task.checkCancellation()
         let draft: String?
         if hasDraft, model == nil {
             draft = try ContextMessage.user(prompt, attachments: attachments).content
@@ -124,7 +191,8 @@ extension ChatStore {
         let scope = options.disabled.contains(.integrations) ? nil : await integrations.scope()
         try Task.checkCancellation()
         // Keep the draft local. The harness needs a current user slot for tab references.
-        let params = try options.parameters(model: model, messages: history + [.init(role: "user", content: "")],
+        let messages = options.historyEdits.applying(to: history) + [ContextMessage(role: "user", content: "")]
+        let params = try options.parameters(model: model, messages: messages,
                                             browser: browser, calendar: calendar.scope(), integrations: scope)
         let preview: ChatContextPreview = try await agent.request("chat.preview", params: params)
         return (preview, history, draft)

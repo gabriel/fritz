@@ -360,9 +360,16 @@ import FritzUpdates
         let repository = ChatRepository(directory: root)
         let thread = try await repository.conversation()
         let file = root.appendingPathComponent("project-notes.md")
-        try Data("Use the Tuesday schedule.".utf8).write(to: file)
+        try Data("Use the Monday schedule.".utf8).write(to: file)
         let attachment = try await ChatAttachment.read(file)
         try await repository.save(preferences: ChatPreferences(attachments: [attachment]), for: thread)
+        let chat = ChatStore(agent: AgentClient(), repository: repository, threadID: thread)
+        await chat.restore()
+        XCTAssertThrowsError(try chat.editAttachment(attachment, text: String(repeating: "é", count: 65_537)))
+        try chat.editAttachment(attachment, text: "Use the Tuesday schedule.")
+        let saved = await chat.savePreferences()
+        XCTAssertTrue(saved)
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "Use the Monday schedule.")
         try FileManager.default.removeItem(at: file)
 
         let reopened = ChatRepository(directory: root)
@@ -803,6 +810,9 @@ import FritzUpdates
         settings.disabledToolGroups = [.web, .history, .decision, .integrations]
         try settings.setDefaultInstructions("Use metric units.")
         try settings.setCompactionInstructions("Keep measurements.")
+        try settings.setPromptSection("desktop", text: "Ask for units.")
+        try settings.setPromptSection("ask_user", text: "Choose units.", tool: true)
+        XCTAssertThrowsError(try settings.setPromptSection("desktop", text: String(repeating: "é", count: 8193)))
         let script = #"""
         import json, sys
         for line in sys.stdin:
@@ -815,13 +825,22 @@ import FritzUpdates
             assert params["instructions"] == "Use metric units."
             assert params["compactionInstructions"] == "Keep measurements."
             assert params["folderAccess"] == "readOnly"
+            assert params["folderInstructions"] == "Check measurements."
+            assert params["promptSections"] == {"desktop": "Ask for units."}
+            assert params["toolDescriptions"] == {"ask_user": "Choose units."}
+            assert [m["content"] for m in params["messages"][:-1]] == ["Edited question", "Edited answer"]
+            tool = params["messages"][1]["tools"][0]
+            assert tool["id"] == "call_example" and tool["name"] == "read_file"
+            assert json.loads(tool["arguments"]) == {"path": "edited"} and json.loads(tool["result"]) == 2
             if request["method"] == "chat.preview":
                 assert params["messages"][-1]["content"] == ""
                 events = [dict(type="result", result=dict(system=params["instructions"], tools=[], memories=[],
-                    defaultCompactionInstructions="Default", estimatedTokens=5, historyTokens=0, systemTokens=5, toolTokens=0))]
+                    defaultCompactionInstructions="Default", defaultPromptSections={}, defaultToolDescriptions={},
+                    estimatedTokens=5, historyTokens=0, systemTokens=5, toolTokens=0))]
             else:
                 assert params["messages"][-1]["content"] == "Convert ten miles"
-                events = [dict(type="delta", text="16.1 km"), dict(type="result", result={})]
+                events = [dict(type="context_compacted", prefixMessages=2, summary="Edited summary"),
+                          dict(type="delta", text="16.1 km"), dict(type="result", result={})]
             for event in events:
                 print(json.dumps(dict(event, id=request["id"])), flush=True)
         """#
@@ -834,7 +853,22 @@ import FritzUpdates
         let chat = try XCTUnwrap(workspace.selectedChat)
         chat.select(ChatModelOption(connection: ProviderConnection(name: "Fixture",
                                                                    provider: .openAICompatible, modelID: "fixture")))
+        let model = try XCTUnwrap(chat.selectedModel)
+        let turn = UUID()
+        let previous = try await chat.repository.beginTurn(thread: chat.threadID, turn: turn, prompt: "Original question",
+                                                           preferences: .init(), model: model)
+        let exchange = ChatToolActivity(id: "example", name: "read_file", summary: "Read file",
+                                        arguments: "{}", result: "1", success: true)
+        try await chat.repository.checkpoint(turn: turn, text: "Original answer", tool: exchange,
+            terminal: TurnMetadata(complete: true, provider: model.provider, modelID: model.modelID))
+        try chat.historyEdits.set("Edited question", for: .message(previous.sequence, "Original question"))
+        try chat.historyEdits.set("Edited answer", for: .message(previous.sequence + 1, "Original answer"))
+        let arguments = ContextHistoryEdits.Field.arguments("call_example", "{}")
+        XCTAssertThrowsError(try chat.historyEdits.set("[]", for: arguments))
+        try chat.historyEdits.set(#"{"path":"edited"}"#, for: arguments)
+        try chat.historyEdits.set("2", for: .result("call_example", "1"))
         chat.contextFolder = root
+        chat.folderInstructions = "Check measurements."
         chat.draft = "Convert ten miles"
         let database = workspace.database
         let (_, _, draft) = try await chat.previewContext(tabs: BrowserTabs(database: database),
@@ -845,8 +879,16 @@ import FritzUpdates
         chat.send()
         await fulfillment(of: [completed], timeout: 3)
         XCTAssertEqual(chat.messages.last?.content, "16.1 km")
+        let stored = try await chat.previewContext(prompt: "")
+        XCTAssertEqual(stored.prefix(2).map(\.content), ["Original question", "Original answer"])
+        XCTAssertEqual(try XCTUnwrap(stored.dropFirst().first).tools.first?.result, "1")
+        chat.contextFolder = root.appendingPathComponent("different")
+        XCTAssertNil(chat.folderInstructions)
+        try workspace.appSettings.setPromptSection("desktop", text: nil)
+        XCTAssertTrue(AppSettings(database: database).promptSections.isEmpty)
         await workspace.switchChat()
         XCTAssertNil(workspace.selectedChat?.contextFolder)
+        XCTAssertTrue(try XCTUnwrap(workspace.selectedChat).historyEdits.isEmpty)
     }
 
     func testOpenUIPromptDefaultsOnAndAppliesToExistingChats() async throws {

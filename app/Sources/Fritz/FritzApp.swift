@@ -323,6 +323,29 @@ struct FritzApp: App {
         .defaultLaunchBehavior(.suppressed)
         .fritzWindowStyle()
 
+        Window("Chat Context", id: "chat-context") {
+            Group {
+                if let chat = state.workspace.selectedChat {
+                    ChatContextView(chat: chat, settings: state.settings, tabs: state.browserTabs,
+                                    calendar: state.calendar, integrations: state.integrations)
+                        .id(chat.threadID)
+                        .disabled(state.workspace.isEditing)
+                } else if state.workspace.isLoading {
+                    ProgressView("Opening Chat")
+                } else {
+                    ContentUnavailableView("Chat Unavailable", systemImage: "exclamationmark.triangle",
+                                           description: Text(state.workspace.error ?? "Open a chat to see its context."))
+                }
+            }
+            .frame(minWidth: 780, minHeight: 500)
+            .fritzWindowBackground(resizable: true)
+        }
+        .defaultAppStorage(preferences)
+        .defaultSize(width: 900, height: 640)
+        .defaultLaunchBehavior(.suppressed)
+        .windowResizability(.contentMinSize)
+        .fritzWindowStyle()
+
         Window("Web Research", id: "research") {
             ResearchWindow(workspace: state.workspace)
                 .fritzWindowBackground()
@@ -413,7 +436,6 @@ private struct FritzWorkspaceView: View {
     @Environment(\.openWindow) private var openWindow
     private var browserTabs: BrowserTabs { state.browserTabs }
     @State private var showsHistory = false
-    @State private var showsContext = false
     @State private var memories: MemoryRequest?
     @State private var selectedModelStatus: LocalModelStatus?
 
@@ -429,12 +451,6 @@ private struct FritzWorkspaceView: View {
             }
             .onChange(of: browserTabs.mentionItems, initial: true) { _, items in
                 browserTabs.updateMentionRegistry(items)
-            }
-            .sheet(isPresented: $showsContext) {
-                if let chat = state.workspace.selectedChat {
-                    ChatContextView(chat: chat, settings: state.settings, tabs: browserTabs,
-                                    calendar: state.calendar, integrations: state.integrations)
-                }
             }
             .sheet(item: $memories) { request in
                 FritzMemorySettingsView(agent: state.agent, generation: state.settings.memoryGeneration, request: request)
@@ -483,7 +499,7 @@ private struct FritzWorkspaceView: View {
                     .disabled(!state.workspace.canSwitchChat)
                     .popover(isPresented: $showsHistory) { ChatHistory(workspace: state.workspace) }
                 let usage = state.workspace.selectedChat?.contextUsage?.tokenDescription
-                Button("Context", systemImage: "brain") { showsContext = true }
+                Button("Context", systemImage: "brain") { openWindow(id: "chat-context") }
                     .help(usage.map { "Context · " + $0 } ?? "Context")
                     .accessibilityValue(usage ?? "")
                     .disabled(state.workspace.selectedChat?.isReady != true || state.workspace.isEditing)
