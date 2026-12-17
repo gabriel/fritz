@@ -20,6 +20,7 @@ import ToastUI
     var settingsTab: FritzSettingsTab {
         FritzSettingsTab(rawValue: settings.selectedTab) ?? .general
     }
+    var showsGettingStarted = false
     var localDecisionCatalogRequest: UUID?
     var remoteDecisionCatalogRequest: UUID?
     init() {
@@ -62,6 +63,7 @@ import ToastUI
             stop: runtime.stop
         ))
         runtime.sharedChatStopped = { [weak localModels] id in localModels?.sharedChatStopped(id) }
+        showsGettingStarted = Workspaces.shared.current.isPrimary && workspace.database.isNew && settings.error == nil
     }
 
     private static func confirmModelSwitch(from current: String, to next: String, reply: @escaping (Bool) -> Void) {
@@ -293,10 +295,17 @@ struct FritzApp: App {
                     Task { await state.workspace.switchChat() }
                 }
                 .keyboardShortcut("n")
-                .disabled(!state.workspace.canStartChat)
+                .disabled(state.showsGettingStarted || !state.workspace.canStartChat)
                 Divider()
                 Button("New Local Model") { openWindow(id: "local-models") }
                 Button("New Remote Model") { openWindow(id: "remote-models") }
+            }
+            CommandGroup(after: .help) {
+                Button("Get Started with Fritz") {
+                    state.showsGettingStarted = true
+                    openWindow(id: "main")
+                }
+                .disabled(!state.workspace.canSwitchChat)
             }
             CommandMenu("Chat") {
                 Button("Show Chat") { openWindow(id: "main") }.keyboardShortcut("1")
@@ -459,7 +468,7 @@ private struct FritzWorkspaceView: View {
     @State private var evaluatingDecisionID: String?
 
     var body: some View {
-        workspace
+        content
             .fritzWindowBackground()
             .frame(minWidth: ChatVisualStyle.minimumWindowWidth, minHeight: 440)
             .toastHost(state.workspace.errorToasts)
@@ -486,6 +495,17 @@ private struct FritzWorkspaceView: View {
                     state.localChat.stop(model.id)
                 })
             }
+    }
+
+    @ViewBuilder private var content: some View {
+        if state.showsGettingStarted, let chat = state.workspace.selectedChat {
+            GettingStartedView(chat: chat, providers: state.providers, localModels: state.localModels,
+                               settings: state.settings) { state.showsGettingStarted = false }
+                .background(FritzWindowStyle.contentBackground, in: .rect(cornerRadius: FritzWindowStyle.cornerRadius))
+                .padding(8)
+        } else {
+            workspace
+        }
     }
 
     private var workspace: some View {

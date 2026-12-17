@@ -19,6 +19,7 @@ import Fritz
         XCTAssertThrowsError(try original.create("Work"))
         XCTAssertEqual(original.current.directory(in: root), root)
         let first = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
+        XCTAssertTrue(first.database.isNew)
         await first.restoreConversation()
         first.selectedChat?.draft = "Private draft"
         try first.appSettings.setDefaultInstructions("Personal instructions")
@@ -58,6 +59,7 @@ import Fritz
         XCTAssertFalse(disabled.enabled)
         XCTAssertEqual(disabled.current, .primary)
         let personal = WorkspaceStore(agent: AgentClient(), dataDirectory: disabled.current.directory(in: root))
+        XCTAssertFalse(personal.database.isNew)
         await personal.restoreConversation()
         XCTAssertEqual(personal.selectedChat?.draft, "Private draft")
         XCTAssertEqual(personal.appSettings.defaultInstructions, "Personal instructions")
