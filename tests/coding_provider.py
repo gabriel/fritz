@@ -1,10 +1,70 @@
 """Provider-native tool streams for deterministic harness verification."""
 import json
 import time
+import threading
 from mock_provider import Provider
 
 
 class CodingProvider(Provider):
+    # Both independent workers must reach the provider before either receives an answer.
+    parallel_workers = threading.Barrier(2, timeout=8)
+
+    def worker_reply(self, model, payload, history, results):
+        tools = {t["function"]["name"]: t["function"] for t in payload.get("tools", [])}
+        prompt = next(m["content"] for m in history if m["role"] == "user")
+        n = len(results)
+        if "run_workers" in tools:
+            task = {"id": "notes", "task": "Read notes", "source": "folder", "depends_on": []}
+            if model == "workers-stop":
+                task.update(source="calendar", task="Check calendar")
+                return ("run_workers", {"tasks": [task]}), ""
+            if model == "workers-budget":
+                if not n:
+                    return ("run_workers", {"tasks": [task]}), ""
+                status = json.loads(results[-1]["content"])["workers"]["notes"]
+                assert status["status"] == "failed" and "limit" in status["error"], status
+                return None, "Budget reached."
+            blocked = dict(task, id="blocked", task="Must never run", depends_on=["bad"])
+            if n == 0:
+                # Reject an invalid later dependency before executing even the first task.
+                return ("run_workers", {"tasks": [task, blocked]}), ""
+            receipt = json.loads(results[-1]["content"])
+            if n == 1:
+                assert "error" in receipt
+                return ("run_workers", {"tasks": [
+                    task, dict(task, id="bad", task="Attempt a write"), blocked,
+                    dict(task, id="brief", source="none", task="Summarize notes", depends_on=["notes"])
+                ]}), ""
+            if n == 2:
+                workers = receipt["workers"]
+                assert workers["brief"]["report"].strip() == "Private synthesis"
+                assert workers["bad"]["status"] == "failed" and workers["blocked"]["status"] == "blocked"
+                return ("run_workers", {"tasks": [task]}), ""
+            assert n == 3 and "already ran" in receipt["error"]
+            return None, "Coordinator answer."
+
+        assert "parent secret" not in json.dumps(payload)
+        assert "Preserve unrelated files" not in json.dumps(payload)
+        message = json.loads(prompt)
+        task = message["assignment"]
+        if task == "Check calendar":
+            assert set(tools) == {"read_calendar_events"}
+            return ("read_calendar_events", {"startDate": "2027-01-12", "endDate": "2027-01-13"}), ""
+        if task == "Summarize notes":
+            assert not tools and list(message["reports"]) == ["notes"]
+            assert message["reports"]["notes"]["report"].strip() == "Private note report"
+            return None, "Private synthesis"
+        assert set(tools) == {"read_file", "list_files"} and not message["reports"]
+        if n == 0 and model == "workers-test":
+            self.parallel_workers.wait()
+        if task == "Attempt a write":
+            return ("edit_file", {"path": "worker.txt", "old_text": "secret", "new_text": "wrong"}), ""
+        assert task == "Read notes"
+        if not n:
+            return ("read_file", {"path": "worker.txt"}), ""
+        assert "secret" in results[-1]["content"]
+        return None, "Private note report"
+
     def do_GET(self):
         if self.path == "/browser-fixture":
             self.send_response(200)
@@ -59,7 +119,9 @@ class CodingProvider(Provider):
             if kind in ("anthropic", "gemini"):
                 assert "opaque-signature" in encoded
         call = None
-        if "cancel-command" in model:
+        if model.startswith("workers-"):
+            call, worker_text = self.worker_reply(model, payload, history, results)
+        elif "cancel-command" in model:
             if n == 0:
                 call = ("run_command", {"command": "echo $$ > running.pid; sleep 30 & echo $! > descendant.pid; wait", "timeout_seconds": 120})
         elif model.startswith("folder-access"):
@@ -192,6 +254,8 @@ class CodingProvider(Provider):
             elif n == 3:
                 assert "verified" in json.dumps(results)
         text = "Updated hello.txt and verified the result." if n else "Hello from Fritz."
+        if model.startswith("workers-"):
+            text = worker_text
         if model == "read-only-tab" and n:
             page = json.loads(results[-1]["content"])
             matched = "Pickup ready" in page["text"]

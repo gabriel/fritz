@@ -221,6 +221,7 @@ private struct CompactionReceipt: Decodable {
                            openUI: isOpenUIEnabled ? appSettings?.openUIInstructions : nil,
                            decisionModel: appSettings?.decisionModel ?? AppSettings.automaticDecisionModel,
                            disabled: appSettings?.disabledToolGroups ?? AppSettings.defaultDisabledToolGroups,
+                           workerAgentsEnabled: appSettings?.workerAgentsEnabled ?? false,
                            skills: appSettings?.skills ?? [], folder: contextFolder,
                            folderInstructions: folderInstructions, promptSections: appSettings?.promptSections ?? [:],
                            toolDescriptions: appSettings?.toolDescriptions ?? [:], historyEdits: historyEdits)
@@ -928,7 +929,10 @@ private struct CompactionReceipt: Decodable {
             activeTools.removeAll { $0.id == id }
             activeTools.append(ChatToolActivity(id: id, name: tool.name, summary: tool.summary, success: tool.success))
             if event.type == "tool_start" { activity = nil }
-            if activeTools.count > 6 { activeTools.removeFirst() }
+            if activeTools.count > 6 {
+                // Keep concurrent workers visible while their reads finish.
+                activeTools.remove(at: activeTools.firstIndex { $0.success != nil } ?? 0)
+            }
             activeMessage?.toolCount += event.type == "tool_start" ? 1 : 0
             publishActive()
         case "usage":

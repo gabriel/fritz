@@ -10,6 +10,12 @@ Cargo workspace builds them from source alongside Fritz.
   ranking. It opens the existing `personal-memory/memory/brain.db` store in
   place. The app supplies saved memories separately from the transcript.
 
+The optional [worker tool](protocol.md#worker-orchestration) runs fresh
+FritzClaw sessions inside the turn's existing harness. Each worker keeps its
+own provider history. Only its final answer returns to the coordinator.
+The host reserves model rounds and tool batches against shared limits and
+filters the worker's tools before dispatch.
+
 Fritz adapts [ZeroClaw's autonomy levels](https://docs.zeroclaw.com/stable/en/security/autonomy.html)
 to its attached-folder tools. The desktop app resolves a chat's saved permission
 with the Settings default, then passes it to the harness per request. The Rust

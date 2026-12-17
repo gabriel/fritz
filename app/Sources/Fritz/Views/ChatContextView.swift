@@ -191,6 +191,11 @@ struct ChatContextView: View {
             editor("openUI", "OpenUI Prompt", settings.openUIInstructions,
                    AppSettings.builtInOpenUIInstructions, height: 340, save: settings.setOpenUIInstructions)
         case .definitions:
+            Section {
+                Toggle("Worker Agents", isOn: $settings.workerAgentsEnabled)
+            } footer: {
+                Text("The selected model can delegate up to four read-only tasks per message. Workers can use enabled sources and incur additional model usage in this workspace.")
+            }
             Section("Workspace Tools") {
                 ForEach(ChatToolGroup.allCases, id: \.self) { group in
                     Toggle(isOn: enabled(group)) {

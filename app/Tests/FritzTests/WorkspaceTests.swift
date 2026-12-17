@@ -907,6 +907,8 @@ import FritzUpdates
         let settings = AppSettings(database: AppDatabase(directory: root))
         settings.includeMemories = false
         XCTAssertFalse(settings.decisionToolEnabled)
+        XCTAssertFalse(settings.workerAgentsEnabled)
+        settings.workerAgentsEnabled = true
         settings.disabledToolGroups = [.web, .history, .integrations]
         settings.decisionModel = "local:laya-en"
         settings.decisionToolEnabled = false
@@ -922,6 +924,7 @@ import FritzUpdates
             params = request["params"]
             if request["method"] not in ("chat", "chat.preview"):
                 raise AssertionError(request["method"])
+            assert params["workerAgents"] is True
             assert params["desktopTools"] == ["ask_user"] and "decisionToolModel" not in params
             assert not params["includePersonalMemory"]
             assert params["instructions"] == "Use metric units."
@@ -931,6 +934,7 @@ import FritzUpdates
             assert params["promptSections"] == {"desktop": "Ask for units."}
             assert params["toolDescriptions"] == {"ask_user": "Choose units."}
             assert [m["content"] for m in params["messages"][:-1]] == ["Edited question", "Edited answer"]
+            assert len(params["messages"][1]["tools"]) == 1
             tool = params["messages"][1]["tools"][0]
             assert tool["id"] == "call_example" and tool["name"] == "read_file"
             assert json.loads(tool["arguments"]) == {"path": "edited"} and json.loads(tool["result"]) == 2
@@ -961,6 +965,10 @@ import FritzUpdates
                                                            preferences: .init(), model: model)
         let exchange = ChatToolActivity(id: "example", name: "read_file", summary: "Read file",
                                         arguments: "{}", result: "1", success: true)
+        for name in ["run_workers", "worker_read"] {
+            let activity = ChatToolActivity(id: name, name: name, summary: "Worker", arguments: "{}", result: "{}", success: true)
+            try await chat.repository.checkpoint(turn: turn, text: "", tool: activity)
+        }
         try await chat.repository.checkpoint(turn: turn, text: "Original answer", tool: exchange,
             terminal: TurnMetadata(complete: true, provider: model.provider, modelID: model.modelID))
         try chat.historyEdits.set("Edited question", for: .message(previous.sequence, "Original question"))
@@ -982,10 +990,14 @@ import FritzUpdates
         chat.send()
         await fulfillment(of: [completed], timeout: 3)
         XCTAssertEqual(chat.messages.last?.content, "16.1 km")
+        let activities = try await chat.repository.tools(turn)
+        XCTAssertEqual(activities.map(\.name), ["run_workers", "worker_read", "read_file"])
+        workspace.appSettings.workerAgentsEnabled = false
         workspace.appSettings.decisionToolEnabled = true
         XCTAssertTrue(AppSettings(database: database).decisionToolEnabled)
         let parameters = try chat.contextOptions.parameters(model: model, messages: [], browser: nil,
                                                             calendar: nil, integrations: nil)
+        XCTAssertNil(parameters["workerAgents"])
         XCTAssertEqual(parameters["decisionToolModel"] as? String, "local:laya-en")
         XCTAssertEqual(parameters["desktopTools"] as? [String], ["ask_user"])
         let stored = try await chat.previewContext(prompt: "")

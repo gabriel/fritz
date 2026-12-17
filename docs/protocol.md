@@ -500,6 +500,49 @@ without truncating state. Confidence formulas remain engine-specific; see the
 including objects. All decision requests have a 120-second harness deadline;
 closing stdin or sending SIGTERM/SIGINT cancels native loading/inference too.
 
+### Worker orchestration
+
+Mac chat and preview accept `workerAgents: true` to advertise `run_workers`
+and include coordination instructions. The default is off. The harness runs
+one validated plan per chat request in-process. The tool accepts, for example,
+
+```json
+{"tasks":[
+  {"id":"events","task":"Check tomorrow's calendar","source":"calendar","depends_on":[]},
+  {"id":"priorities","task":"Identify conflicts","source":"none","depends_on":["events"]}
+]}
+```
+
+A plan contains 1–4 tasks with distinct IDs (1–40 ASCII letters, digits or
+hyphens), nonblank assignments up to 4096 UTF-8 bytes and a list of distinct
+earlier IDs. The source enum includes `none` plus sources supported by the
+turn's registered tools. Workers can use only the named source's reads.
+
+| Source | Eligible tools |
+| --- | --- |
+| `calendar` | `read_calendar_events` |
+| `reminders` | `list_reminders` |
+| `mail` | `search_mail` |
+| `history` | `search_past_chats` |
+| `web` | `search_web`, `read_web_result` |
+| `folder` | `list_files`, `read_file` |
+
+The coordinator receives `workers` keyed by ID. A `completed` entry has a
+`report` bounded to 4096 bytes plus a truncation marker. A `failed` entry has
+an error. A `blocked` task skips inference after dependency failure. Only
+direct dependencies supply reports. Provider requests overlap up to two
+at a time, or one on the resident Fritz engine. Reads share the parent's
+registry and run serially, preserving single-call host relay and Calendar limits.
+Each worker has up to four model rounds and four tool calls within the parent's
+`maxTurns`, 64 tool calls and ten-minute deadline. One round remains reserved
+for the coordinator. Closing or cancelling the turn drops all worker futures.
+
+Worker `usage` events include `workerId` and share the turn's `model_call`
+sequence. Worker deltas and context updates stay private to the worker.
+Activity pairs named `run_workers` and `worker_read` carry task labels, source,
+dependencies or tool names and status. They omit assignments, read contents
+and reports. The app excludes these records from future model history.
+
 ### Desktop integration tools
 
 The macOS app passes `desktopTools` with the permitted tool names for this turn.

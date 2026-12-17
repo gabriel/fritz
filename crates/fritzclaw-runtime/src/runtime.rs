@@ -12,6 +12,15 @@ use std::collections::HashSet;
 /// Drive the host and provider in the same task. Dropping a run also drops the
 /// active provider request or tool future.
 pub async fn run(model: &mut impl Model, host: &impl Host, limits: Limits) -> Result<()> {
+    run_for_answer(model, host, limits).await.map(drop)
+}
+
+/// Return only the final tool-free answer, excluding text emitted alongside earlier calls.
+pub async fn run_for_answer(
+    model: &mut impl Model,
+    host: &impl Host,
+    limits: Limits,
+) -> Result<String> {
     ensure!(
         limits.model_turns > 0 && !limits.deadline.is_zero(),
         "Model-turn limit and deadline must be positive."
@@ -24,7 +33,7 @@ pub async fn run(model: &mut impl Model, host: &impl Host, limits: Limits) -> Re
     }
 }
 
-async fn run_turn(model: &mut impl Model, host: &impl Host, limits: Limits) -> Result<()> {
+async fn run_turn(model: &mut impl Model, host: &impl Host, limits: Limits) -> Result<String> {
     let mut history = model.conversation();
     let mut prompt = history
         .pop()
@@ -43,6 +52,7 @@ async fn run_turn(model: &mut impl Model, host: &impl Host, limits: Limits) -> R
         model.prepare(&history, &prompt, turn_number)?;
         let definitions = host.tools()?;
         let names = tool_names(&definitions)?;
+        host.reserve_turn()?;
         let turn = model.turn(&definitions).await?;
 
         if turn.calls.is_empty() {
@@ -50,7 +60,7 @@ async fn run_turn(model: &mut impl Model, host: &impl Host, limits: Limits) -> R
                 !turn.text.trim().is_empty(),
                 "The model returned no text or tool calls."
             );
-            return Ok(());
+            return Ok(turn.text);
         }
 
         ensure!(
@@ -63,6 +73,7 @@ async fn run_turn(model: &mut impl Model, host: &impl Host, limits: Limits) -> R
             "The run reached its model-turn limit. Pending tool calls were not executed. Review the activity and send a follow-up to continue."
         );
         let assistant = assistant_message(&turn.text, &turn.calls)?;
+        host.reserve_calls(turn.calls.len())?;
         remaining_tools -= turn.calls.len();
         history.push(prompt);
         history.push(assistant);

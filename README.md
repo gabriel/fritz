@@ -48,7 +48,9 @@ follow-up questions, time calculations, file actions and reminder intent.
 3. Ask a question. Fritz saves the reply and your next draft. Open
    [**Context**](docs/chat.md#context-and-browsing) with the brain in the toolbar
    and choose a section in the sidebar to edit prompts, manage memories,
-   [import skills](docs/chat.md#skills) or configure tools. **Overview** shows the assembled prompt and token estimate.
+   [import skills](docs/chat.md#skills) or configure tools. **Overview** shows
+   the assembled prompt and token estimate. Enable [worker agents](docs/chat.md#worker-agents)
+   in **Tool Definitions** to let the chat model delegate read-only tasks.
    To let chat consult a [decision model](docs/decision-models.md), turn on
    **Enable Decision Tool** in **Settings → Decision** and choose a model.
    You can enable [automatic memories](docs/chat.md#automatic-memories) separately in **Settings → Memory**.
