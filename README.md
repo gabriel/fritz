@@ -41,11 +41,17 @@ follow-up questions, time calculations, file actions and reminder intent.
 
 1. On macOS 15 or later, open the downloaded DMG, drag Fritz to Applications,
    eject the disk image and open Fritz.
-2. Click **Choose Model…** in the composer. Select **Local** to
+2. On first launch, **Get Started with Fritz** offers a remote chat model
+   and an optional [decision model](docs/decision-models.md). Choose a provider
+   to see Fritz’s recommendation where available. You can change either model
+   or **Skip for now**. Remote providers receive the content you send them.
+   The decision tool stays off until you enable it. To run setup again in
+   your current workspace, choose **Help → Get Started with Fritz**.
+3. To choose a model later, click **Choose Model…** in the composer. Select **Local** to
    [download a model](docs/local-models.md) without an API key, or **Remote**
    to [connect a provider](docs/providers.md) such as OpenAI, Anthropic,
    Gemini, OpenRouter or Ollama. Fritz stores keys in macOS Keychain.
-3. Ask a question. Fritz saves the reply and your next draft. Open
+4. Ask a question. Fritz saves the reply and your next draft. Open
    [**Context**](docs/chat.md#context-and-browsing) with the brain in the toolbar
    and choose a section in the sidebar to edit prompts, manage memories,
    [import skills](docs/chat.md#skills) or configure tools. **Overview** shows
@@ -60,7 +66,7 @@ follow-up questions, time calculations, file actions and reminder intent.
    To let chat consult a [decision model](docs/decision-models.md), turn on
    **Enable Decision Tool** in **Settings → Orchestration** and choose a model.
    You can enable [automatic memories](docs/chat.md#automatic-memories) separately in **Settings → Memory**.
-4. Start a **New Chat** with ⌘N. Open [**Previous Chats**](docs/chat.md#previous-chats)
+5. Start a **New Chat** with ⌘N. Open [**Previous Chats**](docs/chat.md#previous-chats)
    to resume, archive or delete a conversation. You can also ask Fritz to look
    up a previous discussion.
 

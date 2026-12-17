@@ -4,6 +4,39 @@ import FritzUpdates
 @testable import FritzApp
 
 final class ModelTests: XCTestCase {
+    @MainActor func testGettingStartedRecommendsCatalogChatModelsWithToolSupport() throws {
+        let catalog = RemoteModelCatalog()
+        let models = catalog.chatModels
+        for preset in Set(models.map(\.displayProvider)) {
+            let recommended = try XCTUnwrap(GettingStartedRecommendations.chat(for: preset, in: models), preset.name)
+            XCTAssertEqual(recommended.displayProvider, preset)
+            if preset != .amazonBedrockRuntime {
+                let metadata = catalog.metadata(provider: preset.provider, modelID: recommended.modelID)
+                XCTAssertEqual(metadata?["tool_call"], .bool(true), recommended.displayName)
+            }
+        }
+        let bedrock = try XCTUnwrap(models.first { $0.displayProvider == .amazonBedrockRuntime })
+        XCTAssertNil(GettingStartedRecommendations.chat(for: .adapter(.openAICompatible), in: [bedrock]))
+        XCTAssertNil(GettingStartedRecommendations.chat(for: .adapter(.openAI), in: []))
+    }
+
+    @MainActor func testGettingStartedMatchesDecisionSetupToProviderAndHardware() throws {
+        let inventory = DecisionModelInventory(models: [], installGuidance: "")
+        func suggestion(_ provider: AIProviderKind, memory: Int, metal: Bool = true) throws -> ChatModelOption {
+            let id = GettingStartedRecommendations.decision(for: provider, hardware: .init(
+                memoryGB: memory, appleSilicon: true, metalAvailable: metal))
+            let item = try XCTUnwrap(inventory.pickerItems.first { $0.modelID == id })
+            guard case .setup(let model) = item.value else {
+                throw AgentFailure(message: "Expected setup for an unconfigured decision model.")
+            }
+            return model
+        }
+        XCTAssertEqual(try suggestion(.openAI, memory: 32).provider, .openAIDecisions)
+        XCTAssertEqual(try suggestion(.anthropic, memory: 32).provider, .ollaya)
+        XCTAssertEqual(try suggestion(.anthropic, memory: 8).provider, .jev)
+        XCTAssertEqual(try suggestion(.gemini, memory: 32, metal: false).provider, .jev)
+    }
+
     @MainActor func testDecisionPickerOffersSetupAlongsideInstalledModelsAndDistinctConnections() throws {
         let inventory = try JSONDecoder().decode(DecisionModelInventory.self, from: Data(#"""
         {"models":[

@@ -29,3 +29,7 @@ Also monitor PR #351 on GitHub for the updated head with #349 integrated. Use Ma
 ## Delegated prompt
 
 The preceding PR was squash-merged into main to comply with linear history. Monitor the newly retargeted PR #351 at its latest head through Mac mini CI, report checks and any failures, and do not switch branches or merge.
+
+## Delegated prompt
+
+Monitor the updated #351 head after integrating onboarding from #350. Check the Mac mini run through completion and report any issues. Do not merge.
