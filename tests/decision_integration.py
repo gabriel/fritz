@@ -251,8 +251,7 @@ def chat_decision_tool(url):
                 assert not any(event["type"] == "host_tool_call" for event in events), events
                 return finished, "".join(event.get("text", "") for event in events)
 
-            inventory = request("decisions.models")[-1]["result"]
-            assert inventory["models"] == [] and inventory["automaticModelId"] is None
+            assert request("decisions.models")[-1]["result"]["models"] == []
             chat("automatic", available=False)
 
             request("providers.import", {"providers": [{"connection": {
@@ -262,10 +261,7 @@ def chat_decision_tool(url):
             chat("automatic", available=False)
             for name, path in [("First Decision", "/v1"), ("Second Decision", "/second")]:
                 decision_ids.append(save(name, "openai-decisions", f"{url}{path}", "gpt-6-luna", "test-key"))
-            inventory = request("decisions.models")[-1]["result"]
-            options = inventory["models"]
-            assert inventory["automaticModelId"] == f"remote:{decision_ids[0]}"
-            assert options[0]["modelName"] == "GPT-6 Luna" and options[0]["name"] == "First Decision"
+            options = request("decisions.models")[-1]["result"]["models"]
             assert [option["id"] for option in options] == [f"remote:{id}" for id in decision_ids]
             for selection in ("automatic", options[1]["id"]):
                 finished, text = chat(selection)
@@ -320,17 +316,13 @@ def resident_slot_lifecycle():
     with tempfile.TemporaryDirectory(prefix="fritz-resident-slot-") as data:
         root = Path(data)
         shutil.copy2(BIN.with_name("fritz"), root / "fritz")
-        # The fixture workers need only file presence for the agent's installed-model inventory.
-        catalog = json.loads((Path(__file__).resolve().parents[1] / "Sources/Fritz/ModelCatalog.json").read_text())
-        models = root / "Models"
-        models.mkdir()
-        for model in catalog["local_decision"]["models"]:
-            if model["id"] in ("laya-en", "kev-4b"):
-                for file in model["files"]:
-                    (models / file["file"]).touch()
         # Stand-in native engines exercise the real agent process controls without model weights.
         (root / "fritz-decision-harness").write_text(f"""#!{sys.executable}
 import json, sys
+if sys.argv[1:] == ["evaluate"]:
+    # Keep the one-shot worker alive until the agent cancels its private pipe.
+    sys.stdin.read()
+    sys.exit(0)
 assert sys.argv[1:] == ["resident", "--managed"]
 opened = json.loads(sys.stdin.readline())
 session = opened["id"]
@@ -381,29 +373,35 @@ if sys.stdin.readline():
 
         try:
             chat = setup("chat", "fritz", "qwen3-0.6b-q4_k_m")
-            decision = setup("decision", "ollaya", "kev-4b")
+            decision = setup("decision", "ollaya", "laya-en")
             send("llm", "chat.startLocal", model="qwen3-0.6b-q4_k_m", connectionId=chat)
             receive("llm", "activity")
-            send("first", "decisions.startLocal", modelId="kev-4b")
+            send("watch", "decisions.watchLocal")
+            assert receive("watch", "decision_activity")["modelId"] is None
+            send("temporary", "decisions.evaluate", connectionId=decision, request={
+                "model": "laya-en", "state": {"probability": 0.8},
+                "questions": {"judgment": {"type": "noul", "instructions": "Is this likely?"}},
+            })
+            assert receive("watch", "decision_activity")["modelId"] == "laya-en"
+            send("interrupt", "cancel", requestId="temporary")
+            events = {event["id"]: event for event in (agent.receive(), agent.receive(), agent.receive())}
+            assert events["temporary"]["type"] == "cancelled" and events["interrupt"]["type"] == "result"
+            assert events["watch"]["type"] == "decision_activity" and events["watch"]["modelId"] is None
+            stop("watch")
+            send("first", "decisions.startLocal", modelId="laya-en")
             first = receive("first", "decision_ready")["processId"]
-            send("blocked", "decisions.startLocal", modelId="laya-en")
+            send("blocked", "decisions.startLocal", modelId="kev-4b")
             assert "Another local decision model" in receive("blocked", "error")["message"]
             for index, probability in enumerate((0.8, 0.2)):
                 id = f"turn-{index}"
                 send(id, "decisions.evaluate", connectionId=decision, request={
-                    "model": "kev-4b", "state": {"probability": probability},
+                    "model": "laya-en", "state": {"probability": probability},
                     "questions": {"judgment": {"type": "noul", "instructions": "Is this likely?"}},
                 })
                 assert receive(id, "result")["result"]["answers"]["judgment"]["noul"] == probability
-            send("choices", "decisions.models")
-            choices = receive("choices", "result")["result"]
-            assert choices["models"][0]["id"] == "local:laya-en"
-            assert choices["automaticModelId"] == "local:kev-4b"
             stop("first")
             assert_gone(first)
-            send("stopped", "decisions.models")
-            assert receive("stopped", "result")["result"]["automaticModelId"] == "local:laya-en"
-            send("second", "decisions.startLocal", modelId="laya-en")
+            send("second", "decisions.startLocal", modelId="kev-4b")
             second = receive("second", "decision_ready")["processId"]
             assert second != first
             stop("llm")

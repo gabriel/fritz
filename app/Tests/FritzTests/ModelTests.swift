@@ -1,7 +1,6 @@
 import XCTest
 import Fritz
 import FritzUpdates
-import FritzUI
 @testable import FritzApp
 
 final class ModelTests: XCTestCase {
@@ -28,7 +27,7 @@ final class ModelTests: XCTestCase {
             XCTAssertEqual(item.isLocal, provider.isNative)
             XCTAssertNotNil(item.badge)
         }
-        let empty = DecisionModelInventory(models: [], automaticModelId: nil, installGuidance: "").pickerItems
+        let empty = DecisionModelInventory(models: [], installGuidance: "").pickerItems
         XCTAssertEqual(Set(empty.map(\.modelID)), Set(choices.map(\.modelID)))
         XCTAssertTrue(empty.allSatisfy {
             guard case .setup(let option) = $0.value else { return false }
@@ -51,44 +50,6 @@ final class ModelTests: XCTestCase {
         XCTAssertTrue(providers.models.isEmpty)
         XCTAssertTrue(providers.availableModels.contains { $0.category == .decision })
         XCTAssertTrue(providers.pickerModels.allSatisfy { $0.category == .llm })
-    }
-
-    @MainActor func testComposerSearchFindsShortNamesAndKeepsDistinctForks() throws {
-        let models = [
-            ChatModelOption(id: "direct", displayName: "GPT-6.3 Astra", provider: .openAI, modelID: "gpt-6.3-astra"),
-            ChatModelOption(id: "router", displayName: "DeepSeek V4.1 Flash", provider: .openRouter,
-                            modelID: "deepseek/deepseek-v4.1-flash"),
-            ChatModelOption(id: "custom", displayName: "Private", provider: .openAICompatible, modelID: "gpt-6.3-astra"),
-        ]
-        XCTAssertEqual(models.map(\.shortName), ["Astra 6.3", "DeepSeek 4.1", "Private"])
-        let items = models.map { ChatModelPickerPopover.item($0, installedLocalIDs: []) }
-        XCTAssertEqual(ModelPickerData.search(items, query: "astra 6.3").map(\.value.modelID), ["gpt-6.3-astra"])
-
-        let swift = try XCTUnwrap(NativeModelDescriptor.catalog.first { $0.name == "Swift Qwen4 35B-A3B (Q4_K_M)" })
-        let fork = ChatModelOption(id: swift.id, displayName: swift.name, provider: .fritz, modelID: swift.id)
-        XCTAssertEqual(fork.shortName, "Qwen 4 ↯")
-        XCTAssertEqual(ModelGuidance.lookup(.adapter(.ollama), modelID: "qwen4:35b-a3b-q4_K_M").shortName, "Qwen 4 ④")
-    }
-
-    func testDecisionPickerDistinguishesAutomaticExplicitAndRemovedChoices() throws {
-        let response = #"""
-        {"models":[
-            {"id":"local:small","name":"Small","modelId":"small"},
-            {"id":"local:kev-4b","name":"Kev 1.0 4B (Experimental)","modelId":"kev-4b"},
-            {"id":"remote:team","name":"Team","modelId":"jev-latest","modelName":"Jev"}
-        ],"automaticModelId":"local:kev-4b","installGuidance":"Set up a model."}
-        """#
-        let inventory = try JSONDecoder().decode(DecisionModelInventory.self, from: Data(response.utf8))
-        XCTAssertEqual(inventory.buttonTitle(for: "automatic"), "Kev 1.0")
-        XCTAssertEqual(inventory.buttonTitle(for: "local:small"), "Small")
-        XCTAssertEqual(inventory.buttonTitle(for: "remote:team"), "Jev")
-        XCTAssertEqual(inventory.buttonTitle(for: "remote:removed"), "Unavailable")
-        let remote = try XCTUnwrap(inventory.models.last?.pickerItem)
-        XCTAssertEqual(remote.displayName, "Jev · Team")
-        XCTAssertEqual(remote.value, "remote:team")
-
-        let empty = DecisionModelInventory(models: [], automaticModelId: nil, installGuidance: "Set up a model.")
-        XCTAssertEqual(empty.buttonTitle(for: "automatic"), "Decision")
     }
 
     @MainActor func testNativeCatalogUsesOneRowPerInstalledModelAndItsOwnConnection() async throws {

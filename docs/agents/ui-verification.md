@@ -134,7 +134,10 @@ the following surfaces, include these behaviors:
   an unfinished addition survives editing another memory. In long Settings
   pages, check that overlay and always-visible scrollbars stay on the right
   edge of the detail column.
-  In Decision, verify the unboxed catalog links and their diagonal arrows.
+  In Decision, check that Enable Decision Tool starts off in a new workspace.
+  Confirm the picker appears when enabled and retains the selection after toggling.
+  Verify Chat Context reflects the switch and omits the tool and its instructions
+  when disabled. With the tool enabled, verify the unboxed catalog links and their diagonal arrows.
   Check Automatic and setup guidance with no ready models. With only Laya
   installed, verify that the other local downloads and remote decision providers
   remain searchable and filterable. Cancel each setup and check the previous
@@ -145,6 +148,9 @@ the following surfaces, include these behaviors:
   In Local Models, start an installed
   decision model while a local chat model is running. Verify both statuses, reject
   a second decision start, and verify that Stop and Quit release the decision worker.
+  Check Model Status during a local judgment. A resident decision model should
+  appear once and return to Loaded. A temporary model should disappear after
+  completion or cancellation. A remote judgment should add no local row.
 - **Model windows and picker:** New Local Model/New Remote Model commands and
   toolbar routes open the separate lists, including unconfigured catalog choices.
   Local Models and Remote Models use visible native window titles, toolbar search
@@ -258,16 +264,7 @@ the following surfaces, include these behaviors:
   native setup/edit/download/import/export titles, forms, pickers, disclosure
   controls and buttons in light/dark appearance,
   successful setup selecting the chosen model, and decision-model exclusion from
-  the LLM list. Check the combined LLM + Decision button at minimum width.
-  Verify the short names, fork symbols and full names in help. Search by short
-  name, then switch segments and check that only the LLM segment has thinking
-  and speed options. Verify that Decision shows only decision models and
-  Automatic, the setup buttons open filtered catalogs,
-  and the selection matches Settings → Decision across chats and relaunch.
-  Check that Automatic shows the running local decision model and updates after
-  stopping it. Remove a selected provider and check the unavailable label. Verify
-  that changing the decision model preserves the chat model, effort and draft.
-  Open setup from Local Models and choose Use Model. Verify the
+  chat. Open setup from Local Models and choose Use Model. Verify the
   composer’s model selection updates and survives a relaunch. Check blank/populated lists
   and model process controls (manual startup, weight load/unload, installed path
   and Finder reveal, PID, address, HTTP 503 while unloaded, errors, and quit

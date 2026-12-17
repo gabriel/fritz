@@ -356,14 +356,8 @@ private struct ChatModelPickerListRow<Value>: View {
       )
     }
     .buttonStyle(FritzButtonStyle(.inline))
-    .help(helpText)
+    .help(model.details ?? model.modelID)
     .accessibilityAddTraits(model.id == selectedModelID ? .isSelected : [])
-  }
-
-  private var helpText: String {
-    let details = model.details ?? model.modelID
-    guard let shortName = model.shortName, shortName != model.displayName else { return details }
-    return details.isEmpty ? shortName : "\(shortName)\n\(details)"
   }
 
   private func select() {

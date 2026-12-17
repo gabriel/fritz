@@ -807,7 +807,10 @@ import FritzUpdates
         let root = try directory()
         let settings = AppSettings(database: AppDatabase(directory: root))
         settings.includeMemories = false
-        settings.disabledToolGroups = [.web, .history, .decision, .integrations]
+        XCTAssertFalse(settings.decisionToolEnabled)
+        settings.disabledToolGroups = [.web, .history, .integrations]
+        settings.decisionModel = "local:laya-en"
+        settings.decisionToolEnabled = false
         try settings.setDefaultInstructions("Use metric units.")
         try settings.setCompactionInstructions("Keep measurements.")
         try settings.setPromptSection("desktop", text: "Ask for units.")
@@ -871,6 +874,7 @@ import FritzUpdates
         chat.folderInstructions = "Check measurements."
         chat.draft = "Convert ten miles"
         let database = workspace.database
+        XCTAssertFalse(workspace.appSettings.decisionToolEnabled)
         let (_, _, draft) = try await chat.previewContext(tabs: BrowserTabs(database: database),
             calendar: CalendarAccess(database: database), integrations: DesktopIntegrations(database: database, agent: agent))
         XCTAssertEqual(draft, chat.draft)
@@ -879,6 +883,12 @@ import FritzUpdates
         chat.send()
         await fulfillment(of: [completed], timeout: 3)
         XCTAssertEqual(chat.messages.last?.content, "16.1 km")
+        workspace.appSettings.decisionToolEnabled = true
+        XCTAssertTrue(AppSettings(database: database).decisionToolEnabled)
+        let parameters = try chat.contextOptions.parameters(model: model, messages: [], browser: nil,
+                                                            calendar: nil, integrations: nil)
+        XCTAssertEqual(parameters["decisionToolModel"] as? String, "local:laya-en")
+        XCTAssertEqual(parameters["desktopTools"] as? [String], ["ask_user"])
         let stored = try await chat.previewContext(prompt: "")
         XCTAssertEqual(stored.prefix(2).map(\.content), ["Original question", "Original answer"])
         XCTAssertEqual(try XCTUnwrap(stored.dropFirst().first).tools.first?.result, "1")

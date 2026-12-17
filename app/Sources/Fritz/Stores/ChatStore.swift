@@ -220,7 +220,7 @@ private struct CompactionReceipt: Decodable {
                            includeMemories: appSettings?.includeMemories ?? true,
                            openUI: isOpenUIEnabled ? appSettings?.openUIInstructions : nil,
                            decisionModel: appSettings?.decisionModel ?? AppSettings.automaticDecisionModel,
-                           disabled: appSettings?.disabledToolGroups ?? [], folder: contextFolder,
+                           disabled: appSettings?.disabledToolGroups ?? AppSettings.defaultDisabledToolGroups, folder: contextFolder,
                            folderInstructions: folderInstructions, promptSections: appSettings?.promptSections ?? [:],
                            toolDescriptions: appSettings?.toolDescriptions ?? [:], historyEdits: historyEdits)
     }

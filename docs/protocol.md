@@ -26,7 +26,8 @@ The app launches the bundled `fritz --agent`. Each stdin line is a JSON request 
 | `chat` | `connectionId`, `model`, `messages`, optional `effort`, `speed`, `context`, `localSessionId` | Stream, then empty result |
 | `decisionModels.list` | Optional `modelId`; optional absolute `directory` requires `modelId` | Pinned local decision catalog, download `directory`, file-presence installation status, and `path` (installed ONNX graph path or null) |
 | `decisionModels.install` | `modelId`, optional absolute `directory` | Explicit verified download, progress events, and installed result; saves the selected folder after success |
-| `decisions.models` | None | Available decision models as `{models:[{id,name,modelId,modelName?}],automaticModelId,installGuidance}` ordered by installed local size, then configured remote provider order. Remote entries include the connection `name` and catalog `modelName`. `automaticModelId` is the option ID Automatic currently resolves to, or null if none is available. |
+| `decisions.models` | None | Available decision models as `{models:[{id,name,modelId}],installGuidance}` ordered by installed local size, then configured remote provider order |
+| `decisions.watchLocal` | None | Stream `decision_activity` with the current local evaluation's `modelId` or null when idle, initially and on changes until cancelled |
 | `decisions.startLocal` | `modelId` | Start one local decision model, emit `decision_ready` with `processId` after loading, and keep this request active until cancelled or the worker exits |
 | `decisions.evaluate` | `connectionId` and `request` (`state`, `model`, `questions`); or explicit `backend`, `apiKey`, and `request` for host integrations | One typed decision result from the separate harness |
 | `whatsapp.request` | `method`, relative WhatsApp `path`, optional JSON `body` | [WhatsApp operation result](integrations.md#local-control-contract) |
@@ -381,7 +382,9 @@ A client can limit a referenced tab to `read_page` by setting both
 `tools.list` returns `{browser,decision,integrations}`, with each group containing
 `{name,description}` records derived from the harness tool definitions.
 
-The app sends `decisionToolModel` as `automatic` or an ID from
+With **Enable Decision Tool** off, the app omits `decisionToolModel` from both
+chat previews and sends. Automatic memory generation is independent.
+With the tool enabled, the app sends `decisionToolModel` as `automatic` or an ID from
 `decisions.models`. The agent exposes `evaluate_decision` when at least one
 local decision model is installed or a remote decision provider has a key.
 In Automatic mode the agent uses the resident decision model first, then the

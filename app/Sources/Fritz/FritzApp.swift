@@ -438,6 +438,7 @@ private struct FritzWorkspaceView: View {
     @State private var showsHistory = false
     @State private var memories: MemoryRequest?
     @State private var selectedModelStatus: LocalModelStatus?
+    @State private var evaluatingDecisionID: String?
 
     var body: some View {
         workspace
@@ -445,6 +446,7 @@ private struct FritzWorkspaceView: View {
             .frame(minWidth: ChatVisualStyle.minimumWindowWidth, minHeight: 440)
             .toastHost(state.workspace.errorToasts)
             .task { await state.workspace.restoreConversation() }
+            .task(id: state.agent.isRunning) { await watchLocalDecisions() }
             .task { await state.calendar.refresh() }
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
                 Task { await state.calendar.refresh() }
@@ -475,7 +477,6 @@ private struct FritzWorkspaceView: View {
                          openModels: { openWindow(id: $0 == .local ? "local-models" : "remote-models") },
                          browserTabs: browserTabs, calendar: state.calendar, integrations: state.integrations,
                          showMemories: { memories = $0 })
-                    .environment(state)
                     .id(chat.threadID)
                     .disabled(state.workspace.isEditing)
             } else if state.workspace.isLoading {
@@ -527,15 +528,46 @@ private struct FritzWorkspaceView: View {
         }
     }
 
+    private func watchLocalDecisions() async {
+        let agent = state.agent
+        evaluatingDecisionID = nil
+        guard agent.isRunning else { return }
+        let id = UUID().uuidString
+        defer {
+            if agent.hasPendingRequest(id) { agent.cancel(id) }
+        }
+        struct Activity: Decodable { let modelId: String? }
+        do {
+            for try await data in agent.stream(method: "decisions.watchLocal", id: id) {
+                try Task.checkCancellation()
+                evaluatingDecisionID = try JSONDecoder().decode(Activity.self, from: data).modelId
+            }
+        } catch {
+            guard !Task.isCancelled else { return }
+            evaluatingDecisionID = nil
+            if agent.isRunning {
+                state.workspace.errorToasts.show("Local decision status unavailable: \(error.localizedDescription)", severity: .error)
+            }
+        }
+    }
+
     private var localModelInstances: [LocalModelStatus] {
         let chatModel = state.localChat.current?.status
-        let resident = state.localModels.sessions.compactMap { id, session in
+        var models = state.localModels.sessions.compactMap { id, session in
             guard id != chatModel?.id else { return nil as LocalModelStatus? }
             return LocalModelStatus(id: id, session: session,
                                     name: state.providers.nativeModelCatalog.first { $0.id == id }?.name)
         }
-        if let chatModel { return resident + [chatModel] }
-        return resident
+        if let chatModel { models.append(chatModel) }
+        if let id = evaluatingDecisionID {
+            if let index = models.firstIndex(where: { $0.id == id }) {
+                if models[index].phase == .loaded { models[index].phase = .running }
+            } else {
+                let name = NativeModelDescriptor.decisionCatalog.first { $0.id == id }?.name ?? id
+                models.append(LocalModelStatus(id: id, name: name, phase: .running))
+            }
+        }
+        return models
     }
 
     private func modelWeightBytes(_ instances: [LocalModelStatus]) -> UInt64? {
@@ -595,9 +627,11 @@ struct LocalModelStatus: Identifiable {
     }
 
     var toolbarName: String {
-        ModelGuidance.lookup(.adapter(.fritz), modelID: id).shortName
-            ?? ModelGuidance.lookup(.adapter(.ollaya), modelID: id).shortName
-            ?? name.prefix { $0 != "(" }.split(whereSeparator: \.isWhitespace).prefix(2).joined(separator: " ")
+        name.prefix { $0 != "(" }.split(whereSeparator: \.isWhitespace).prefix(2).joined(separator: " ")
+    }
+
+    var statusName: String {
+        NativeModelDescriptor.decisionCatalog.contains { $0.id == id } ? "\(name) (Decision)" : name
     }
 
     init?(id: String, session: ModelsRuntimeSession, name: String?) {
@@ -636,7 +670,7 @@ private struct ModelStatusButton: View {
         }
         let spokenMemory = "\(spokenFree), \(total) GiB total" + (weights.map { ", \($0) GiB estimated model weights" } ?? "")
         let active = models.contains { $0.phase == .loaded || $0.phase == .running }
-        let status = models.map { "\($0.name) · \($0.title)" }.joined(separator: "\n")
+        let status = models.map { "\($0.statusName) · \($0.title)" }.joined(separator: "\n")
         let summary = models.isEmpty ? "No local model running" : status
 
         Button {
@@ -650,6 +684,7 @@ private struct ModelStatusButton: View {
                     Text(model.toolbarName)
                         .lineLimit(1)
                         .frame(maxWidth: 110)
+                    if models.count > 1 { Text("+\(models.count - 1)") }
                     Text("·")
                 } else {
                     Image(systemName: "memorychip")
@@ -675,7 +710,7 @@ private struct ModelStatusButton: View {
                             selectModel(model)
                         } label: {
                             HStack {
-                                Text(model.name)
+                                Text(model.statusName)
                                 Spacer()
                                 Text(model.title).foregroundStyle(.secondary)
                                 Image(systemName: "chevron.right").font(.caption)

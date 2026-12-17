@@ -86,8 +86,6 @@ struct ModelOption {
     id: String,
     name: String,
     model_id: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    model_name: Option<&'static str>,
     #[serde(skip)]
     connection: Option<Connection>,
 }
@@ -102,7 +100,6 @@ async fn available_models(store: &local::ModelStore) -> Result<Vec<ModelOption>>
                 id: format!("local:{}", model.id),
                 name: model.name.clone(),
                 model_id: model.id.clone(),
-                model_name: None,
                 connection: None,
             });
         }
@@ -117,7 +114,6 @@ async fn available_models(store: &local::ModelStore) -> Result<Vec<ModelOption>>
                 id: format!("remote:{}", connection.id),
                 name: connection.name.clone(),
                 model_id: model.id.clone(),
-                model_name: Some(&model.name),
                 connection: Some(connection),
             });
         }
@@ -131,26 +127,9 @@ pub async fn has_models() -> Result<bool> {
         .is_empty())
 }
 
-fn automatic_model<'a>(
-    sessions: &DecisionSessions,
-    models: &'a [ModelOption],
-) -> Option<&'a ModelOption> {
-    let running = sessions
-        .running_model()
-        .map(|model| format!("local:{model}"));
-    models
-        .iter()
-        .find(|model| running.as_ref() == Some(&model.id))
-        .or_else(|| models.first())
-}
-
-pub async fn list_models(sessions: &DecisionSessions) -> Result<Value> {
+pub async fn list_models() -> Result<Value> {
     let models = available_models(&local::ModelStore::configured()?).await?;
-    Ok(json!({
-        "models": models,
-        "automaticModelId": automatic_model(sessions, &models).map(|model| &model.id),
-        "installGuidance": INSTALL_GUIDANCE,
-    }))
+    Ok(json!({"models":models,"installGuidance":INSTALL_GUIDANCE}))
 }
 
 #[derive(Deserialize)]
@@ -241,7 +220,9 @@ pub async fn evaluate_selected(
         "No decision models are available. {INSTALL_GUIDANCE}"
     );
     let model = if preference == "automatic" {
-        automatic_model(sessions, &models)
+        let running = sessions.running_model().map(|model| format!("local:{model}"));
+        models.iter().find(|model| running.as_ref() == Some(&model.id))
+            .or_else(|| models.first())
     } else {
         models.iter().find(|model| model.id == preference)
     }.context("The selected decision model is unavailable. Choose another model or Automatic in Settings → Decision.")?;
@@ -278,7 +259,7 @@ pub async fn evaluate_with_input(
 async fn evaluate_in_slot(
     executable: &Path,
     input: HarnessInput,
-    slot: Option<tokio::sync::OwnedMutexGuard<()>>,
+    slot: Option<(resident::LocalActivity, tokio::sync::OwnedMutexGuard<()>)>,
 ) -> Result<DecisionResponse> {
     input.validate()?;
     let request = input.request.clone();
@@ -291,6 +272,7 @@ async fn evaluate_in_slot(
         .context("Could not start fritz-decision-harness.")?;
     let mut stdin = child.stdin.take().unwrap();
     let stdout = child.stdout.take().unwrap();
+    // Keep the status and slot until the child exits, even on request cancellation.
     let reaper = tokio::spawn(async move {
         let _slot = slot;
         child.wait().await
