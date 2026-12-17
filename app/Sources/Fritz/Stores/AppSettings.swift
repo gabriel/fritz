@@ -30,6 +30,8 @@ struct HarnessSettings: Codable, Equatable, Sendable {
         didSet { save(disabledToolGroups, key: "disabledToolGroups") }
     }
     var includeMemories = true { didSet { save(includeMemories, key: "includeMemories") } }
+    private(set) var promptSections: [String: String] = [:]
+    private(set) var toolDescriptions: [String: String] = [:]
     private(set) var compactionInstructions: String?
     private(set) var defaultInstructions = AppSettings.builtInInstructions
     private(set) var openUIInstructions = AppSettings.builtInOpenUIInstructions
@@ -75,6 +77,8 @@ struct HarnessSettings: Codable, Equatable, Sendable {
             harness = try database.setting("harness") ?? HarnessSettings()
             disabledToolGroups = try database.setting("disabledToolGroups") ?? []
             includeMemories = try database.setting("includeMemories") ?? true
+            promptSections = try database.setting("promptSections") ?? [:]
+            toolDescriptions = try database.setting("toolDescriptions") ?? [:]
             compactionInstructions = try database.setting("compactionInstructions")
             defaultInstructions = try database.setting("defaultInstructions") ?? Self.builtInInstructions
             openUIInstructions = try database.setting("openUIInstructions") ?? Self.builtInOpenUIInstructions
@@ -84,6 +88,14 @@ struct HarnessSettings: Codable, Equatable, Sendable {
             canSave = false
             self.error = "Could not restore settings: \(error.localizedDescription)"
         }
+    }
+
+    func setPromptSection(_ key: String, text: String?, tool: Bool = false) throws {
+        guard canSave else { throw AgentFailure(message: "Settings could not be loaded.") }
+        var values = tool ? toolDescriptions : promptSections
+        values[key] = try text.map(Self.validatedInstructions)
+        try database.set(values, for: tool ? "toolDescriptions" : "promptSections")
+        if tool { toolDescriptions = values } else { promptSections = values }
     }
 
     func setCompactionInstructions(_ input: String) throws {

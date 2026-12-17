@@ -116,11 +116,24 @@ The optional top-level `compactionInstructions` string (up to 16 KiB) sets
 the focus for future summary requests. Omission uses the harness default.
 It does not change an existing summary or the chat system prompt.
 
+Both `chat` and `chat.preview` accept optional workspace overrides in
+`promptSections` and `toolDescriptions`. Each maps a name to text up to
+16 KiB. Omit a key to use its default. Prompt keys are `folder`, `folderHeader`,
+`browser`, `calendar`, `web`, `desktop`, `decision`, `chatHeader` and `memory`.
+Only applicable sections are included. The harness expands `{date}` in
+`calendar` and `web`, and `{folder}`, `{access}` and `{maxTurns}` in `folder`.
+Tool names, parameter schemas, registration and permissions remain host-owned.
+The separate optional `folderInstructions` string replaces the attached root
+`AGENTS.md` text for this turn only (32 KiB maximum, empty to omit).
+The app applies temporary history edits to the outgoing message copies
+before preview and send. It skips saving derived summaries while edits are active.
+
 `chat.preview` uses the same prompt and tool registry as `chat` without
 contacting a chat provider, loading a model, executing tools or compacting
 history. It accepts empty model and connection strings before model selection.
-The result includes `system`, `memories`, `defaultCompactionInstructions`
-and `tools` with name, description and a pretty-printed JSON schema string
+The result includes `system`, `memories`, `defaultCompactionInstructions`,
+`defaultPromptSections`, `defaultToolDescriptions` for active tools,
+`defaultFolderInstructions` (null without root guidance) and `tools` with name, description and a pretty-printed JSON schema string
 in `parameters`. Rig estimates `systemTokens`, `toolTokens`, `historyTokens`
 and their sum `estimatedTokens` before provider formatting. The final user
 message is excluded, including attachments and tab labels. The app supplies an

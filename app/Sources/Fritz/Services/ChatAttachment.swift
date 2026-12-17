@@ -37,7 +37,7 @@ struct ChatAttachment: Codable, Equatable, Identifiable, Sendable {
     static let maximumCount = 8
     static let maximumWireBytes = 700_000
     private static let maximumFileBytes = 16 * 1024 * 1024
-    private static let maximumTextBytes = 128 * 1024
+    static let maximumTextBytes = 128 * 1024
     private static let maximumImageBytes = 240 * 1024
 
     @concurrent static func read(_ url: URL) async throws -> Self {

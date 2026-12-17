@@ -102,7 +102,7 @@ responses after another request or a model change.
 
 Edit “You are Fritz, a helpful assistant.” in **Context → System Instructions** or
 **Settings → Harness → Default Chat Instructions**. Changes apply to the next
-message in every chat in this workspace. Choose **Restore Default** in the editor
+message in every chat in this workspace. Choose **Restore Default**, then **Save**
 to bring back the original prompt.
 
 ## Attachments
@@ -126,7 +126,7 @@ Saved memories stay available even after Fritz summarizes older messages.
 
 - **Save** a fact with **Remember…** on a message, or type
   `Remember that I prefer tea` or `/remember I prefer tea`. Review it before saving.
-- **Manage** memories with **Context → Manage**, `/memories`, or
+- **Manage** memories with **Context → Memories → Manage Memories**, `/memories`, or
   **Settings → Memory**. Type a memory above the list and press Return or choose
   **Add**. Double-click a memory to edit it in the same field, then choose
   **Save** or **Cancel**. Each entry’s menu also offers **Edit** and **Delete**.
@@ -167,23 +167,44 @@ reply intact and shows an error in Memories.
 ## Context and browsing
 
 Click **Context** (the brain) between **Previous Chats** and **Browser**.
-The sheet shows the next request before provider formatting or further
-compaction. Its estimate counts the system prompt (including enabled OpenUI
-instructions and memories), tool definitions, and history. It excludes the
-current message and its attachments. The last turn’s usage is shown separately.
+The resizable Chat Context window follows the selected chat. Pick a section
+in its sidebar. **Overview** shows the full system prompt and estimates the
+next input before provider formatting or further compaction. The estimate
+includes the system prompt, tools and history. It excludes the draft and its
+attachments. The last turn’s usage appears separately.
 
-- Expand **Full system prompt** to inspect the assembled text, including tool rules.
-  Edit **Compaction Instructions** to guide future summaries. The current
-  summary stays visible under **Compacted History** when one applies.
-- Turn tool groups on or off for the workspace. Asking questions, searching
-  previous chats and web research start enabled. Browser tools need a live
-  tab mention. Calendar, connected apps and decision tools also require setup.
-  Expand a tool name to inspect its argument schema. Turning a tool off does
-  not remove earlier results from history.
-- **Filesystem** starts off. Choose a [read-only folder](folder-actions.md)
-  for this open chat. Remove it above the composer or switch chats to end access.
-- Edit or disable **OpenUI** here or in Settings. Scroll down to review prior
-  messages, tool arguments and results, and your draft.
+### Workspace prompts and tools
+
+Choose **Save** in an editor to apply the prompt to future messages across
+the workspace. **Cancel** discards that edit. **Restore Default** followed
+by **Save** resets just that section.
+
+- **System Instructions** includes the introduction used after tool rules.
+  **Compaction** controls automatic summaries and their instructions.
+  **Memories** and **OpenUI** each have their own instructions and switch.
+- **Tool Definitions** lets you enable groups, edit active tool descriptions
+  and inspect their argument schemas. Asking questions, searching previous
+  chats and web research start enabled. Browser tools need a live tab mention.
+  Calendar, connected apps and decision tools also require setup.
+- The other **Tools** pages contain the instructions for each capability.
+  Desktop Tools covers questions, chat search, web research and connected
+  apps. Web Search and Calendar expand `{date}` when sending. Filesystem
+  expands `{folder}`, `{access}` and `{maxTurns}` for the attached folder.
+  Editing instructions or descriptions cannot enable tools or grant access.
+
+### This chat
+
+- In **Filesystem**, choose a [read-only folder](folder-actions.md). You can
+  edit the copy of its root `AGENTS.md` sent to the model. The file stays
+  unchanged. Removing or replacing the folder clears this edit.
+- In **Conversation**, edit earlier messages, tool arguments and results.
+  Edit an existing summary under **Compaction**. These changes affect the
+  context sent while the chat is open. **Restore Original History** clears
+  them. Switching chats also clears them and detaches the folder. Fritz
+  keeps the original transcript. New replies can reflect the edited context.
+- **Draft** edits the same message as the composer. You can remove attachments
+  or edit the text extracted from a file or PDF. Only the draft copy changes.
+  The expanded preview includes references and attachments.
 
 Switching models can change which summary applies. In **Settings → Harness**,
 chat uses the selected model’s limits by default. Automatic compaction summarizes

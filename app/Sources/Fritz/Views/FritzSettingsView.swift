@@ -75,7 +75,7 @@ struct FritzSettingsView: View {
             selection: selection,
             sidebarWidth: (min: 180, ideal: 190, max: 245),
             sidebarBackground: FritzWindowStyle.workspaceBackground,
-            detailBackground: detailBackground
+            detailBackground: FritzWindowStyle.settingsBackground(colorScheme)
         ) {
             settingsRows([.general, .workspaces])
 
@@ -100,11 +100,6 @@ struct FritzSettingsView: View {
         .fritzWindowBackground(resizable: true)
         .frame(minWidth: 800, minHeight: 500)
         .toastHost(toasts)
-    }
-
-    private var detailBackground: Color {
-        let background = FritzWindowStyle.contentBackground
-        return colorScheme == .dark ? background.mix(with: .indigo, by: 0.08, in: .device) : background
     }
 
     private func settingsRows(_ tabs: [FritzSettingsTab]) -> some View {
