@@ -96,6 +96,21 @@ struct HarnessSettings: Codable, Equatable, Sendable {
     }
     var includeMemories = true { didSet { save(includeMemories, key: "includeMemories") } }
     private(set) var skills: [ChatSkill] = []
+    var orchestrationSkillEnabled = false {
+        didSet { save(orchestrationSkillEnabled, key: "orchestrationSkillEnabled") }
+    }
+    var hasOrchestrationConflict: Bool {
+        skills.contains { $0.name == ChatSkill.orchestrationName }
+    }
+    var activeSkills: [ChatSkill] {
+        var catalog = disabledToolGroups.contains(.skills) ? [] : skills.filter(\.enabled)
+        if orchestrationSkillEnabled, !hasOrchestrationConflict,
+           case .success(var skill) = ChatSkill.orchestration {
+            skill.enabled = true
+            catalog.append(skill)
+        }
+        return catalog
+    }
     private(set) var promptSections: [String: String] = [:]
     private(set) var toolDescriptions: [String: String] = [:]
     private(set) var compactionInstructions: String?
@@ -146,12 +161,20 @@ struct HarnessSettings: Codable, Equatable, Sendable {
             let requested: Bool = try database.setting("workerAgentsEnabled") ?? false
             workersRequested = requested && workerRouting.configured
             includeMemories = try database.setting("includeMemories") ?? true
-            if let saved = try database.setting("skills", as: [ChatSkill].self) {
-                skills = saved
-            } else {
-                skills = [.morningBriefing]
-                do { skills.append(try ChatSkill.orchestration.get()) }
-                catch { self.error = error.localizedDescription }
+            skills = try database.setting("skills") ?? [.morningBriefing]
+            let saved: Bool? = try database.setting("orchestrationSkillEnabled")
+            orchestrationSkillEnabled = saved ?? false
+            // Move only an exact copy of the previously bundled skill. Never replace an import.
+            if case .success(let bundled) = ChatSkill.orchestration,
+               let index = skills.firstIndex(where: {
+                   $0.name == bundled.name && $0.description == bundled.description && $0.instructions == bundled.instructions
+               }) {
+                let old = skills.remove(at: index)
+                if saved == nil {
+                    orchestrationSkillEnabled = old.enabled && !disabledToolGroups.contains(.skills)
+                    try database.set(orchestrationSkillEnabled, for: "orchestrationSkillEnabled")
+                }
+                try database.set(skills, for: "skills")
             }
             promptSections = try database.setting("promptSections") ?? [:]
             toolDescriptions = try database.setting("toolDescriptions") ?? [:]
@@ -170,6 +193,9 @@ struct HarnessSettings: Codable, Equatable, Sendable {
         guard canSave else { throw AgentFailure(message: "Settings could not be loaded.") }
         guard updated.count <= ChatSkill.maximumCount else {
             throw AgentFailure(message: "Keep up to \(ChatSkill.maximumCount) skills in this workspace.")
+        }
+        if !hasOrchestrationConflict && updated.contains(where: { $0.name == ChatSkill.orchestrationName }) {
+            throw AgentFailure(message: "The name “orchestration” is reserved for Settings → Orchestration. Rename the imported skill.")
         }
         var names = Set<String>()
         for skill in updated where !names.insert(skill.name).inserted {

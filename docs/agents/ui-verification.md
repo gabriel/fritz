@@ -49,10 +49,10 @@ the following surfaces, include these behaviors:
   in an open list, that editing clears the label, and that deletion survives
   relaunch. Check an unavailable decision model, a cancelled chat and disabling
   generation during a judgment. Verify another workspace still defaults to off.
-  In Context → Skills, review the bundled orchestration instructions. Enable
-  the skill and verify Worker Agents remains off. Remove it, reopen the
-  workspace and use Add Orchestration. Check that the restored copy starts
-  off and other skills keep their selections.
+  In Settings → Orchestration, review Instructions and enable Orchestration
+  Skill. Verify Worker Agents remains off. In Context → Skills verify only
+  ordinary skills are listed. Pause Skills and reopen the workspace. Check
+  the preview still offers orchestration until its own toggle is off.
   Confirm OpenUI renders by default and that a saved opt-out survives restart.
 - **Local model status:** Check the upper-right toolbar at minimum and normal
   widths. Verify the chat extends to the bottom inset with no status bar or View

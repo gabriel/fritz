@@ -167,24 +167,54 @@ import FritzUpdates
             try chat.contextOptions.parameters(model: model, messages: [], browser: nil, calendar: nil, integrations: nil)
         }
         let request = #"{"name":"orchestration"}"#
-        var skill = try XCTUnwrap(settings.skills.first { $0.name == "orchestration" })
+        let skill = try ChatSkill.orchestration.get()
+        XCTAssertEqual(settings.skills, [.morningBriefing])
+        XCTAssertThrowsError(try settings.setSkills([skill]))
         XCTAssertNil(try parameters()["skills"])
         XCTAssertNotNil(chat.contextOptions.loadSkill(request)["error"])
 
-        skill.enabled = true
-        try settings.setSkills([skill])
+        var morning = ChatSkill.morningBriefing
+        morning.enabled = true
+        try settings.setSkills([morning])
+        settings.disabledToolGroups.insert(.skills)
+        settings.orchestrationSkillEnabled = true
+        let snapshot = chat.contextOptions
         let enabled = try parameters()
         XCTAssertEqual(enabled["skills"] as? [String: String], ["orchestration": skill.description])
         XCTAssertNil(enabled["workerAgents"])
         XCTAssertNil(enabled["workerRouting"])
         XCTAssertFalse(enabled.values.compactMap { $0 as? String }.contains { $0.contains(skill.instructions) })
         XCTAssertEqual(chat.contextOptions.loadSkill(request)["instructions"] as? String, skill.instructions)
-        XCTAssertEqual(AppSettings(database: AppDatabase(directory: root)).skills, [skill])
+        let restored = AppSettings(database: AppDatabase(directory: root))
+        XCTAssertTrue(restored.orchestrationSkillEnabled)
+        XCTAssertEqual(restored.skills, [morning])
 
-        try settings.setSkills([])
-        XCTAssertTrue(AppSettings(database: AppDatabase(directory: root)).skills.isEmpty)
+        settings.disabledToolGroups.remove(.skills)
+        XCTAssertEqual(chat.contextOptions.skills.map(\.name), [morning.name, skill.name])
+        settings.orchestrationSkillEnabled = false
+        XCTAssertEqual(chat.contextOptions.skills, [morning])
         XCTAssertNotNil(chat.contextOptions.loadSkill(request)["error"])
+        XCTAssertEqual(snapshot.loadSkill(request)["instructions"] as? String, skill.instructions)
         await workspace.shutdown()
+    }
+
+    func testOrchestrationMovesOnlyBundledCopiesAndPreservesImports() throws {
+        var bundled = try ChatSkill.orchestration.get()
+        bundled.enabled = true
+        let database = AppDatabase(directory: try directory())
+        try database.set([bundled], for: "skills")
+        let migrated = AppSettings(database: database)
+        XCTAssertTrue(migrated.skills.isEmpty)
+        XCTAssertEqual(migrated.activeSkills, [bundled])
+        XCTAssertTrue(AppSettings(database: database).orchestrationSkillEnabled)
+
+        let custom = ChatSkill(name: bundled.name, description: "Custom", instructions: "Plan only.")
+        let other = AppDatabase(directory: try directory())
+        try other.set([custom], for: "skills")
+        let existing = AppSettings(database: other)
+        XCTAssertTrue(existing.hasOrchestrationConflict)
+        XCTAssertEqual(existing.skills, [custom])
+        XCTAssertTrue(existing.activeSkills.isEmpty)
     }
 
     func testWorkspaceSkillsAdvertiseMetadataAndServeOnlyEnabledCopiesForThisTurn() async throws {

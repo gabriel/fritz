@@ -292,6 +292,7 @@ private struct FritzOrchestrationSettingsView: View {
                     }
                 }
             }
+            orchestrationSkillSection
             workerRoutingSection
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -320,6 +321,31 @@ private struct FritzOrchestrationSettingsView: View {
             } catch {
                 guard !Task.isCancelled else { return }
                 self.error = error.localizedDescription
+            }
+        }
+    }
+
+    private var orchestrationSkillSection: some View {
+        Section {
+            switch ChatSkill.orchestration {
+            case .success(let skill):
+                Toggle("Orchestration Skill", isOn: $settings.orchestrationSkillEnabled)
+                    .disabled(settings.hasOrchestrationConflict)
+                DisclosureGroup("Instructions") {
+                    Text(verbatim: skill.instructions)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .textSelection(.enabled)
+                }
+            case .failure:
+                Toggle("Orchestration Skill", isOn: .constant(false)).disabled(true)
+            }
+        } footer: {
+            if case .failure(let error) = ChatSkill.orchestration {
+                Text(error.localizedDescription).foregroundStyle(.red)
+            } else if settings.hasOrchestrationConflict {
+                Text("An imported skill already uses “orchestration”. Remove it in Context → Skills to use the built-in skill.")
+            } else {
+                Text("The chat model can load /orchestration to plan and review delegated tasks. Running workers requires a selected worker model and Worker Agents.")
             }
         }
     }

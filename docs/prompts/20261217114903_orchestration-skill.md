@@ -7,3 +7,13 @@
 ## Delegated prompt
 
 Monitor the native orchestration skill PR through completion on GitHub. Use Mac mini PR CI for tests. Diagnose and fix failures on this branch, commit and push fixes, and monitor each updated head. Follow AGENTS.md, preserve unrelated changes, and report checks, final head and blockers.
+
+## Follow-up request
+
+> Can we put this in Orchestration UI... lets have the orchestration skill there instead of in Skills. Leave skills for other skills.
+>
+> And then after let's do the fifth PR.. add a native UI to monitor orchestration and worker agents in Fritz.
+
+## Delegated prompt
+
+Monitor PR #351 after moving the skill to Orchestration. Use Mac mini PR CI for tests. Diagnose and fix failures, commit and push fixes, and monitor each updated head. Follow AGENTS.md, preserve unrelated changes, and report checks, final head and blockers. Stay on the current branch.

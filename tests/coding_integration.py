@@ -69,7 +69,8 @@ def orchestration_skill(service, params):
     fields = dict(line.split(": ", 1) for line in header.splitlines())
     service.send({"id": "orchestrate", "method": "chat", "params": dict(
         params, messages=[{"role": "user", "content": "/orchestration Check for conflicts tomorrow."}],
-        skills={fields["name"]: fields["description"]}, desktopTools=["load_skill", "list_reminders"],
+        skills={fields["name"]: fields["description"], **{f"extra-{i}": "Other" for i in range(32)}},
+        desktopTools=["load_skill", "list_reminders"],
         includeCalendar=True, workerAgents=True,
         workerRouting={"defaultModel": {"connectionId": params["connectionId"], "model": params["model"]}},
     )})

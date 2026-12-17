@@ -119,15 +119,16 @@ this workspace. It can request instructions with `load_skill` when you name a
 skill or the task matches. A slash name is a hint to the model. Check the
 reply’s activity to see which skills it actually loaded. Remote models
 receive the same enabled catalog and any instructions they load. Changes
-apply from the next message. Turning off **Skills** pauses all skills while
-preserving individual selections.
+apply from the next message. Turning off **Skills** pauses the skills listed in
+Context while preserving individual selections.
 
 ### Orchestration skill
 
-On Mac, open **Context → Skills**, review the instructions for
-**orchestration**, then turn it on. If you already saved a custom skill list
-or removed the bundled copy, choose **Add Orchestration** first. Fritz keeps
-your existing skills and leaves new copies off until you enable them.
+On Mac, open **Settings → Orchestration**, review **Instructions**, then
+turn on **Orchestration Skill**. It starts off and works independently of
+**Context → Skills** in each workspace. If you previously imported a skill
+named `orchestration`, Fritz keeps it. Remove that copy before enabling
+the built-in skill.
 
 The skill guides the chat model through planning and reviewing delegated
 work. To run workers, choose a **Default Worker Model** and turn on
@@ -166,7 +167,7 @@ Review the imported copies before turning them on. To update one, remove
 its workspace copy and import again. Removing a copy leaves the source file
 and previous conversations intact.
 
-- A workspace holds up to 32 skills. Each file can be up to 32 KiB.
+- Context holds up to 32 skills in addition to the orchestration skill. Each file can be up to 32 KiB.
 - Use a unique name of 1–64 lowercase ASCII letters or digits with optional
   single hyphens between words. Include a description up to 1 KiB and a
   nonempty Markdown body. Use simple single-line header values or indented

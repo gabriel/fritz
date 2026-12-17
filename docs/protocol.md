@@ -600,7 +600,9 @@ tool activity omits the arguments and returned data. Channel chat requests
 consume only the `text` parameter and do not advertise desktop tools.
 
 For `chat` and `chat.preview`, the Mac app pairs `load_skill` in `desktopTools`
-with a nonempty `skills` object mapping up to 32 enabled names to descriptions.
+with a nonempty `skills` object mapping enabled names to descriptions.
+The catalog accepts up to 32 workspace skills plus the separately enabled
+`orchestration` skill.
 Omit both when no skills are active. Names match `[a-z0-9]+(-[a-z0-9]+)*` up
 to 64 bytes. Descriptions are nonblank and at most 1 KiB each. The harness
 includes that catalog in the system prompt and restricts the tool's required
