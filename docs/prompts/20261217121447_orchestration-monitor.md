@@ -13,3 +13,5 @@ The Settings change is in #351. This change adds the monitor.
 > Please let me know as soon as Mac mini tests on #351 finish so I can switch branches.
 
 Monitor the native orchestration and worker monitor PR on the current branch through completion. Use Mac mini PR CI for tests. Diagnose and fix failures, commit and push fixes, and monitor each updated head. Follow AGENTS.md, preserve unrelated changes, and report checks, final head and blockers.
+
+> Monitor the new head of #352 after the activity metadata fix. The older run may be cancelled. Continue through final CI and handle failures as before.

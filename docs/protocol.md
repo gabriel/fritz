@@ -550,7 +550,8 @@ A `worker_read` start includes `workerId` and `tool`. Match each end by
 `toolCallId` and use `success` for its outcome. When a turn ends without a
 matching end, the app marks unfinished work stopped or interrupted. A failed
 route leaves the plan unstarted. Invalid plans and older activities without
-structured metadata remain ordinary tool entries. Activity omits assignments,
+structured metadata remain ordinary tool entries. Rejected calls to these
+reserved names omit model-supplied arguments. Activity omits assignments,
 read contents and reports. The app excludes these records from future model history.
 
 ### Decision Model routing

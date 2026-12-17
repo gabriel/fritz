@@ -55,7 +55,7 @@ the following surfaces, include these behaviors:
   the preview still offers orchestration until its own toggle is off.
   Confirm OpenUI renders by default and that a saved opt-out survives restart.
 - **Orchestration monitor:** In a disposable chat use a mock worker plan
-  with overlapping reads and a dependent task. In both appearances at narrow
+  with parallel workers, serial reads and a dependent task. In both appearances at narrow
   and normal widths, verify routing, queue order, roles, models, read details
   and blocked tasks. Collapse and expand with the keyboard. Stop during a read,
   reopen the reply’s work summary and check no worker appears to be running.

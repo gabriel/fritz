@@ -160,6 +160,11 @@ def main():
             assert events[-1]["type"] == "result", (kind, events)
             assert not any(e["type"].startswith("tool_") for e in events), kind
             assert "tools" not in CodingProvider.requests[-1], kind
+        events = run(config(model="invalid-monitor", maxTurns=3))
+        starts = [e for e in events if e["type"] == "tool_start"]
+        assert [e["name"] for e in starts] == ["route_workers", "worker_read"]
+        assert all(e["details"] == "{}" and "fake" not in json.dumps(e) for e in starts)
+        assert events[-1]["type"] == "result", events
         (folder / "worker.txt").write_text("secret")
         for model in ["workers-test", "workers-budget"]:
             worker_config = config(model=model, maxTurns=3 if model == "workers-budget" else 12)
