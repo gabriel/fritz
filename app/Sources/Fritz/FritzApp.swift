@@ -38,6 +38,13 @@ import ToastUI
         let runtime = localChat
         let settings = settings
         let providers = providers
+        settings.workerModels = {
+            let installed = providers.installedLocalModelIDs
+            return providers.pickerModels.filter {
+                $0.connectionID != nil && $0.status != .retired
+                    && (!$0.provider.isNative || installed.contains($0.modelID))
+            }
+        }
         runtime.confirmSwitch = Self.confirmModelSwitch
         localModels = LocalModelRuntimeStore(agent: agent, executableURL: executable, environment: environment,
                                              modelSlot: modelSlot, sharedChat: .init(

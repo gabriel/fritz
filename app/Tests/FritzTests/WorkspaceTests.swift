@@ -902,6 +902,25 @@ import FritzUpdates
         XCTAssertEqual(changed.context.first?.content, history)
     }
 
+    func testWorkerAgentsRequireExplicitSelectionEvenAfterUpgrade() throws {
+        let database = AppDatabase(directory: try directory())
+        try database.set(true, for: "workerAgentsEnabled")
+        let settings = AppSettings(database: database)
+        let local = ProviderConnection(name: "Local", provider: .fritz, modelID: "fixture")
+        let model = ChatModelOption(connection: local)
+        settings.workerModels = { [model] }
+        XCTAssertFalse(settings.workerAgentsEnabled)
+        settings.workerRouting.defaultModel = .init(connectionId: local.id, model: local.modelID, local: true)
+        XCTAssertFalse(settings.workerAgentsEnabled)
+        settings.workerAgentsEnabled = true
+        XCTAssertTrue(settings.workerAgentsEnabled)
+        XCTAssertNotNil(settings.workerRouting.parameters(for: model))
+        let other = ProviderConnection(name: "Other", provider: .openAICompatible, modelID: local.modelID)
+        XCTAssertNil(settings.workerRouting.parameters(for: ChatModelOption(connection: other)))
+        settings.workerRouting.defaultModel = nil
+        XCTAssertFalse(settings.workerAgentsEnabled)
+    }
+
     func testContextPreferencesApplyToPreviewAndSendAfterReopeningWorkspace() async throws {
         let root = try directory()
         let settings = AppSettings(database: AppDatabase(directory: root))
@@ -909,8 +928,16 @@ import FritzUpdates
         XCTAssertFalse(settings.decisionToolEnabled)
         XCTAssertFalse(settings.workerAgentsEnabled)
         XCTAssertFalse(settings.workerRouting.enabled)
-        settings.workerRouting = WorkerRouting(enabled: true, decisionModel: "remote:fixture",
-                                               fast: .init(connectionId: UUID(), model: "quick"))
+        settings.workerAgentsEnabled = true
+        XCTAssertFalse(settings.workerAgentsEnabled)
+        let worker = ProviderConnection(name: "Worker", provider: .openAICompatible, modelID: "general")
+        let fast = ProviderConnection(name: "Fast", provider: .openAICompatible, modelID: "quick")
+        let choices = [ChatModelOption(connection: worker), ChatModelOption(connection: fast)]
+        settings.workerModels = { choices }
+        settings.workerRouting = WorkerRouting(defaultModel: .init(connectionId: worker.id, model: worker.modelID),
+                                               enabled: true, decisionModel: "remote:fixture",
+                                               fast: .init(connectionId: fast.id, model: fast.modelID))
+        XCTAssertFalse(settings.workerAgentsEnabled)
         settings.workerAgentsEnabled = true
         settings.disabledToolGroups = [.web, .history, .integrations]
         settings.decisionModel = "local:laya-en"
@@ -929,6 +956,7 @@ import FritzUpdates
                 raise AssertionError(request["method"])
             assert params["workerAgents"] is True
             routing = params["workerRouting"]
+            assert routing["defaultModel"]["model"] == "general"
             assert routing["decisionModel"] == "remote:fixture" and routing["fast"]["model"] == "quick"
             assert "enabled" not in routing and not routing["includeLocalChats"]
             assert params["desktopTools"] == ["ask_user"] and "decisionToolModel" not in params
@@ -961,6 +989,8 @@ import FritzUpdates
         agent.start()
         defer { agent.stop() }
         let workspace = WorkspaceStore(agent: agent, dataDirectory: root)
+        workspace.appSettings.workerModels = { choices }
+        XCTAssertTrue(workspace.appSettings.workerAgentsEnabled)
         await workspace.restoreConversation()
         let chat = try XCTUnwrap(workspace.selectedChat)
         chat.select(ChatModelOption(connection: ProviderConnection(name: "Fixture",
@@ -1002,6 +1032,16 @@ import FritzUpdates
         XCTAssertNil(chat.contextOptions.workerRouting.parameters(for: local))
         workspace.appSettings.workerRouting.includeLocalChats = true
         XCTAssertNotNil(chat.contextOptions.workerRouting.parameters(for: local))
+        workspace.appSettings.workerModels = { [choices[0]] }
+        XCTAssertFalse(chat.contextOptions.workerAgentsEnabled)
+        workspace.appSettings.workerRouting.enabled = false
+        let fixed = try XCTUnwrap(chat.contextOptions.workerRouting.parameters(for: model))
+        XCTAssertNil(fixed["decisionModel"])
+        XCTAssertNil(fixed["fast"])
+        workspace.appSettings.workerRouting.defaultModel = nil
+        XCTAssertFalse(workspace.appSettings.workerAgentsEnabled)
+        workspace.appSettings.workerRouting.defaultModel = settings.workerRouting.defaultModel
+        XCTAssertFalse(workspace.appSettings.workerAgentsEnabled)
         workspace.appSettings.workerAgentsEnabled = false
         workspace.appSettings.decisionToolEnabled = true
         XCTAssertTrue(AppSettings(database: database).decisionToolEnabled)

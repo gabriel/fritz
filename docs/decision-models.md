@@ -47,23 +47,25 @@ loaded for one judgment disappears when its process exits.
 
 ## Worker routing
 
-In **Settings → Decision**, enable **Worker Agents** and **Route Workers by Task**.
-Choose a configured remote Decision Model and at least one LLM from Remote
-Models. Both switches start off. The Decision Tool can stay off. Each workspace
-saves these choices for subsequent messages.
+In **Settings → Decision**, choose a **Default Worker Model**. For one fixed
+worker model, leave **Route Workers by Task** off. For automatic routing,
+turn it on and choose a configured remote Decision Model and at least one
+Fast or Reasoning model from Remote Models. Then enable **Worker Agents**.
+The Decision Tool can stay off. Each workspace saves its own choices.
+Only the worker models you select can receive delegated work.
 
 | Selection | When Fritz uses it |
 | --- | --- |
 | Fast Model | Lookups, extraction, formatting and short summaries |
 | Reasoning Model | Complex analysis, verification and synthesis |
-| Chat Model | General or uncertain tasks and roles left on Chat Model |
+| Default Worker Model | General or uncertain tasks, unassigned roles and all tasks when routing is off |
 
 For example, ask Fritz to delegate extracting dates from notes and comparing
 the dates for conflicts. The original chat model plans the tasks and writes
 the answer. Expand activity to see which model handled each worker. A direct
 reply skips the routing call.
 
-One remote judgment per plan receives the first 768 UTF-8 bytes of each
+With routing on, one remote judgment per plan receives the first 768 UTF-8 bytes of each
 assignment, a truncation marker if needed, its source category and its
 dependency count. Assignments can contain private details. The selected worker
 providers receive the full assignments, declared dependency reports and data
@@ -71,11 +73,11 @@ from each worker’s enabled source. Extra requests can increase latency and cos
 Leave **Include Local Chats** off to keep Fritz-managed local chats out of
 remote worker routing.
 
-Fritz uses a different LLM only when both the chosen class probability and
+Fritz uses a Fast or Reasoning model only when both the chosen class probability and
 the Decision Model’s confidence reach 75%. The threshold is a policy choice.
-Actual classification accuracy can vary. A missing connection or a failed judgment stops delegation
-and surfaces an error. Choose another model or turn routing off to use the
-chat model for every worker.
+Actual classification accuracy can vary. A missing connection or a failed
+judgment stops delegation. Choose another available model or turn routing off
+to use the default worker model for every task.
 
 ## OpenAI Decisions
 

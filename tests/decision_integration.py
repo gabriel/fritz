@@ -29,11 +29,16 @@ class DecisionEndpoint(CodingProvider):
     def worker_reply(self, model, payload, history, results):
         tools = {tool["function"]["name"] for tool in payload.get("tools", [])}
         prompt = next(m["content"] for m in history if m["role"] == "user")
+        if prompt == "direct":
+            assert "run_workers" not in tools
+            return None, "No workers needed."
         if "run_workers" in tools:
             assert model == "workers-route-chat" and "route_workers" not in tools
             assert "evaluate_decision" not in tools
-            if prompt == "direct":
-                return None, "No workers needed."
+            if not results and prompt == "fixed":
+                return ("run_workers", {"tasks": [
+                    dict(id="fixed", task="Fixed task", source="none", depends_on=[]),
+                ]}), ""
             if not results:
                 task = dict(id="lookup", task="Extract dates", source="none", depends_on=[])
                 return ("run_workers", {"tasks": [
@@ -44,9 +49,12 @@ class DecisionEndpoint(CodingProvider):
             result = json.loads(results[-1]["content"])
             if "error" in result:
                 return None, result["error"]
+            if prompt == "fixed":
+                assert result["workers"]["fixed"]["report"].strip() == "workers-route-default"
+                return None, "Fixed selection."
             assert {key: worker["report"].strip() for key, worker in result["workers"].items()} == {
                 "lookup": "workers-route-fast", "compare": "workers-route-deep",
-                "unsure": "workers-route-chat", "weak": "workers-route-chat",
+                "unsure": "workers-route-default", "weak": "workers-route-default",
             }
             return None, "Original chat synthesis."
         assert not tools and "private chat" not in json.dumps(payload)
@@ -55,12 +63,13 @@ class DecisionEndpoint(CodingProvider):
             assert task["reports"]["lookup"]["report"].strip() == "workers-route-fast"
         else:
             assert not task["reports"]
-        endpoint = {"workers-route-fast": "fast", "workers-route-deep": "deep"}.get(model, "v1")
+        endpoint = {"workers-route-fast": "fast", "workers-route-deep": "deep",
+                    "workers-route-default": "default"}[model]
         assert self.path == f"/{endpoint}/chat/completions"
         return None, model
 
     def do_POST(self):
-        if self.path in ("/v1/chat/completions", "/fast/chat/completions", "/deep/chat/completions"):
+        if self.path in ("/v1/chat/completions", "/default/chat/completions", "/fast/chat/completions", "/deep/chat/completions"):
             return super().do_POST()
         if self.path in ("/v1/decisions", "/second/decisions"):
             return self.openai_decision()
@@ -105,7 +114,7 @@ class DecisionEndpoint(CodingProvider):
             answers = []
             for i, question in enumerate(request["questions"]):
                 assert question["name"] == f"task{i}" and question["type"] == "choice"
-                labels = ["chat", "fast", "reasoning"]
+                labels = ["default", "fast", "reasoning"]
                 assert [item["value"] for item in question["choices"]] == labels
                 choice = "reasoning" if i == 1 else "fast"
                 probability = 0.6 if i == 2 else 0.9
@@ -326,11 +335,24 @@ def chat_decision_tool(url):
 
             fast = save("Fast", "openai-compatible", f"{url}/fast", "workers-route-fast")
             deep = save("Reasoning", "openai-compatible", f"{url}/deep", "workers-route-deep")
-            routing = dict(decisionModel=options[1]["id"],
+            general = save("General", "openai-compatible", f"{url}/default", "workers-route-default")
+            default = dict(connectionId=general, model="workers-route-default")
+            routing = dict(defaultModel=default, decisionModel=options[1]["id"],
                            fast=dict(connectionId=fast, model="workers-route-fast"),
                            reasoning=dict(connectionId=deep, model="workers-route-deep"))
             params = dict(connectionId=chat_id, model="workers-route-chat", workerAgents=True,
                           workerRouting=routing, messages=[dict(role="user", content="private chat")])
+            first = len(DecisionEndpoint.requests)
+            for policy in (None, {"fast": routing["fast"], "decisionModel": options[1]["id"]}):
+                request("chat", dict(params, workerRouting=policy, messages=[dict(role="user", content="direct")]))
+            assert len(DecisionEndpoint.requests) == first + 2
+            first = len(DecisionEndpoint.requests)
+            events = request("chat", dict(params, workerRouting=dict(defaultModel=default),
+                                          messages=[dict(role="user", content="fixed")]))
+            assert [call["model"] for call in DecisionEndpoint.requests[first:]] == [
+                "workers-route-chat", "workers-route-default", "workers-route-chat",
+            ]
+            assert "Fixed selection." in "".join(e.get("text", "") for e in events)
             first = len(DecisionEndpoint.requests)
             events = request("chat", params)
             calls = DecisionEndpoint.requests[first:]
@@ -343,7 +365,7 @@ def chat_decision_tool(url):
             assert sorted(e["model_call"] for e in usage) == list(range(1, 8)), usage
             assert usage[1]["provider"] == "openai-decisions" and usage[1]["usage"]["input_tokens"] == 80
             assert {e["workerId"]: e.get("modelId") for e in usage if "workerId" in e} == {
-                "lookup": "workers-route-fast", "compare": "workers-route-deep", "unsure": None, "weak": None,
+                "lookup": "workers-route-fast", "compare": "workers-route-deep", "unsure": "workers-route-default", "weak": "workers-route-default",
             }
             assert any("reasoning · workers-route-deep" in e.get("summary", "") for e in events)
             memory_generation(agent, request, options[1]["id"])
@@ -358,8 +380,11 @@ def chat_decision_tool(url):
             events = request("chat", dict(params, messages=[dict(role="user", content="direct")]))
             assert "No workers needed." in "".join(e.get("text", "") for e in events)
             assert len(DecisionEndpoint.requests) == first + 1
-            events = request("chat", params)
-            assert any(e["type"] == "tool_end" and "new fast model" in e["details"] for e in events), events
+            assert any(e["type"] == "activity" and "new fast model" in e["message"] for e in events), events
+            request("providers.remove", {"id": general})
+            events = request("chat", dict(params, workerRouting=dict(defaultModel=default),
+                                          messages=[dict(role="user", content="direct")]))
+            assert any(e["type"] == "activity" and "new default model" in e["message"] for e in events), events
             print("PASS: worker routing, confidence policy, provider isolation, usage and unavailable router")
             finished, text = chat(options[1]["id"])
             assert not finished["success"] and "Settings → Decision" in text, text

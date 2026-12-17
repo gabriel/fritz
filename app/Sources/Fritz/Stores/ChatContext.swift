@@ -123,9 +123,9 @@ struct ChatContextOptions: Equatable {
             "messages": try JSONSerialization.jsonObject(with: JSONEncoder().encode(messages)),
             "includePersonalMemory": includeMemories,
         ]
-        if workerAgentsEnabled {
+        if workerAgentsEnabled, let policy = workerRouting.parameters(for: model) {
             params["workerAgents"] = true
-            params["workerRouting"] = workerRouting.parameters(for: model)
+            params["workerRouting"] = policy
         }
         if let instructions { params["instructions"] = instructions }
         if harness.automaticCompaction, let compactionInstructions {

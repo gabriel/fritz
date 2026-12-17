@@ -16,7 +16,8 @@ pub(crate) const ROUTE: &str = "route_workers";
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Settings {
-    decision_model: String,
+    default_model: Option<Target>,
+    decision_model: Option<String>,
     fast: Option<Target>,
     reasoning: Option<Target>,
     #[serde(default)]
@@ -46,17 +47,38 @@ pub(crate) enum Prepared {
     Unavailable(String),
 }
 
-impl Prepared {
-    pub(super) fn models(&self) -> Result<&BTreeMap<String, WorkerModel>> {
-        match self {
-            Self::Ready(models) => Ok(models),
-            Self::Unavailable(message) => anyhow::bail!("{message}"),
-        }
-    }
-}
-
 impl Settings {
-    pub(crate) fn prepare(&self, parent: ProviderKind) -> Prepared {
+    fn targets(&self) -> impl Iterator<Item = (&'static str, &Target)> {
+        [
+            ("default", &self.default_model),
+            ("fast", &self.fast),
+            ("reasoning", &self.reasoning),
+        ]
+        .into_iter()
+        .filter_map(|(role, target)| target.as_ref().map(|t| (role, t)))
+    }
+
+    pub(super) fn matches(&self, models: &BTreeMap<String, WorkerModel>) -> bool {
+        self.targets().count() == models.len()
+            && self.targets().all(|(role, target)| {
+                models.get(role).is_some_and(|m| {
+                    m.connection.id == target.connection_id && m.model == target.model
+                })
+            })
+    }
+
+    pub(super) fn configured(&self) -> bool {
+        self.default_model
+            .as_ref()
+            .is_some_and(|m| !m.model.trim().is_empty())
+            && self.routed() == (self.fast.is_some() || self.reasoning.is_some())
+    }
+
+    pub(super) fn routed(&self) -> bool {
+        self.decision_model.is_some()
+    }
+
+    pub(crate) fn prepare(&self, parent: &super::Input) -> Prepared {
         match self.resolve(parent) {
             Ok(models) => Prepared::Ready(models),
             Err(error) => Prepared::Unavailable(error.to_string()),
@@ -65,21 +87,31 @@ impl Settings {
 
     fn decision_id(&self) -> Result<Uuid> {
         self.decision_model
-            .strip_prefix("remote:")
+            .as_deref()
+            .and_then(|id| id.strip_prefix("remote:"))
             .and_then(|id| id.parse().ok())
             .context("Choose a remote routing model in Settings → Decision.")
     }
 
-    fn resolve(&self, parent: ProviderKind) -> Result<BTreeMap<String, WorkerModel>> {
+    fn resolve(&self, parent: &super::Input) -> Result<BTreeMap<String, WorkerModel>> {
         ensure!(
-            parent != ProviderKind::Fritz || self.include_local_chats,
-            "Enable routing for local chats in Settings → Decision."
+            self.configured(),
+            "Choose worker models in Settings → Decision."
         );
-        self.decision_id()?;
+        if self.routed() {
+            self.decision_id()?;
+        }
         let registry = config::load()?;
         let mut models = BTreeMap::new();
-        for (role, target) in [("fast", &self.fast), ("reasoning", &self.reasoning)] {
-            let Some(target) = target else { continue };
+        for (role, target) in self.targets() {
+            let same = parent.connection.id == target.connection_id
+                && parent.request.model == target.model;
+            ensure!(
+                parent.connection.provider != ProviderKind::Fritz
+                    || self.include_local_chats
+                    || (same && !self.routed()),
+                "Enable workers for local chats in Settings → Decision."
+            );
             let connection = registry
                 .connections
                 .iter()
@@ -87,24 +119,24 @@ impl Settings {
                 .with_context(|| format!("Choose a new {role} model in Settings → Decision."))?;
             ensure!(
                 connection.provider.category() == ModelCategory::Llm
-                    && !connection.provider.is_native()
+                    && (!connection.provider.is_native() || (role == "default" && same))
                     && !target.model.trim().is_empty()
                     && target.model.len() <= 512,
-                "Choose a remote {role} LLM in Settings → Decision."
+                "Choose an available {role} worker model in Settings → Decision."
             );
             models.insert(
                 role.into(),
                 WorkerModel {
                     connection: connection.clone(),
                     model: target.model.clone(),
-                    api_key: provider::credential(connection, None)?,
+                    api_key: if same {
+                        parent.api_key.clone()
+                    } else {
+                        provider::credential(connection, None)?
+                    },
                 },
             );
         }
-        ensure!(
-            !models.is_empty(),
-            "Choose at least one worker model in Settings → Decision."
-        );
         Ok(models)
     }
 
@@ -124,7 +156,7 @@ impl Settings {
             criteria: BTreeMap::from([
                 ("fast".into(), json!("Straightforward lookup, extraction, formatting or short summary.")),
                 ("reasoning".into(), json!("Complex reasoning, multi-step analysis, verification or synthesis.")),
-                ("chat".into(), json!("General-purpose work or insufficient information to classify.")),
+                ("default".into(), json!("General-purpose work or insufficient information to classify.")),
             ]),
         })).collect();
         let request = DecisionRequest {
@@ -153,7 +185,7 @@ impl Settings {
             let role = if configured && confidence >= 0.75 && probabilities[&choice] >= 0.75 {
                 choice
             } else {
-                "chat".into()
+                "default".into()
             };
             roles.insert(key, role);
         }

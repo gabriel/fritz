@@ -49,10 +49,10 @@ follow-up questions, time calculations, file actions and reminder intent.
    [**Context**](docs/chat.md#context-and-browsing) with the brain in the toolbar
    and choose a section in the sidebar to edit prompts, manage memories,
    [import skills](docs/chat.md#skills) or configure tools. **Overview** shows
-   the assembled prompt and token estimate. Enable [worker agents](docs/chat.md#worker-agents)
-   in **Tool Definitions** to let the chat model delegate read-only tasks.
-   Optionally [route those tasks](docs/decision-models.md#worker-routing) to fast
-   and reasoning models in **Settings → Decision**.
+   the assembled prompt and token estimate. In **Settings → Decision**, choose a
+   **Default Worker Model** before enabling [worker agents](docs/chat.md#worker-agents)
+   for read-only tasks. Optionally [route those tasks](docs/decision-models.md#worker-routing)
+   to selected fast and reasoning models.
    To let chat consult a [decision model](docs/decision-models.md), turn on
    **Enable Decision Tool** in **Settings → Decision** and choose a model.
    You can enable [automatic memories](docs/chat.md#automatic-memories) separately in **Settings → Memory**.

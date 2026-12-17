@@ -8,10 +8,12 @@ struct WorkerRouting: Codable, Equatable, Sendable {
     struct Target: Codable, Equatable, Sendable {
         let connectionId: UUID
         let model: String
+        var local: Bool?
         var parameters: [String: String] { ["connectionId": connectionId.uuidString, "model": model] }
         var id: String { "connection:\(connectionId.uuidString):\(model)" }
     }
 
+    var defaultModel: Target?
     var enabled = false
     var decisionModel: String?
     var fast: Target?
@@ -19,15 +21,20 @@ struct WorkerRouting: Codable, Equatable, Sendable {
     var includeLocalChats = false
 
     var configured: Bool {
-        decisionModel?.hasPrefix("remote:") == true && (fast != nil || reasoning != nil)
+        guard defaultModel != nil else { return false }
+        return !enabled || (decisionModel?.hasPrefix("remote:") == true && (fast != nil || reasoning != nil))
     }
 
     func parameters(for model: ChatModelOption?) -> [String: Any]? {
-        guard enabled, configured, let decisionModel, let model,
-              !model.provider.isNative || includeLocalChats else { return nil }
-        var parameters: [String: Any] = ["decisionModel": decisionModel, "includeLocalChats": includeLocalChats]
-        parameters["fast"] = fast?.parameters
-        parameters["reasoning"] = reasoning?.parameters
+        guard configured, let defaultModel, let model else { return nil }
+        if defaultModel.local == true && defaultModel.id != model.id { return nil }
+        if model.provider.isNative && (enabled || defaultModel.id != model.id) && !includeLocalChats { return nil }
+        var parameters: [String: Any] = ["defaultModel": defaultModel.parameters, "includeLocalChats": includeLocalChats]
+        if enabled {
+            parameters["decisionModel"] = decisionModel
+            parameters["fast"] = fast?.parameters
+            parameters["reasoning"] = reasoning?.parameters
+        }
         return parameters
     }
 }
@@ -65,8 +72,28 @@ struct HarnessSettings: Codable, Equatable, Sendable {
             else { disabledToolGroups.insert(.decision) }
         }
     }
-    var workerRouting = WorkerRouting() { didSet { save(workerRouting, key: "workerRouting") } }
-    var workerAgentsEnabled = false { didSet { save(workerAgentsEnabled, key: "workerAgentsEnabled") } }
+    var workerModels: () -> [ChatModelOption] = { [] }
+    var workerRouting = WorkerRouting() {
+        didSet {
+            if !workerRouting.configured { workerAgentsEnabled = false }
+            save(workerRouting, key: "workerRouting")
+        }
+    }
+    var canEnableWorkers: Bool {
+        guard workerRouting.configured else { return false }
+        let available = Set(workerModels().map(\.id))
+        let targets = workerRouting.enabled
+            ? [workerRouting.defaultModel, workerRouting.fast, workerRouting.reasoning] : [workerRouting.defaultModel]
+        return targets.compactMap { $0 }.allSatisfy { available.contains($0.id) }
+    }
+    private var workersRequested = false
+    var workerAgentsEnabled: Bool {
+        get { workersRequested && canEnableWorkers }
+        set {
+            workersRequested = newValue && canEnableWorkers
+            save(workersRequested, key: "workerAgentsEnabled")
+        }
+    }
     var includeMemories = true { didSet { save(includeMemories, key: "includeMemories") } }
     private(set) var skills: [ChatSkill] = []
     private(set) var promptSections: [String: String] = [:]
@@ -116,7 +143,8 @@ struct HarnessSettings: Codable, Equatable, Sendable {
             harness = try database.setting("harness") ?? HarnessSettings()
             disabledToolGroups = try database.setting("disabledToolGroups") ?? Self.defaultDisabledToolGroups
             workerRouting = try database.setting("workerRouting") ?? WorkerRouting()
-            workerAgentsEnabled = try database.setting("workerAgentsEnabled") ?? false
+            let requested: Bool = try database.setting("workerAgentsEnabled") ?? false
+            workersRequested = requested && workerRouting.configured
             includeMemories = try database.setting("includeMemories") ?? true
             skills = try database.setting("skills") ?? [.morningBriefing]
             promptSections = try database.setting("promptSections") ?? [:]

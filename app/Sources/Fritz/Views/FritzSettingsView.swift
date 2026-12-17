@@ -324,15 +324,16 @@ private struct FritzDecisionSettingsView: View {
         }
     }
 
-    private var routingEnabled: Bool { settings.workerAgentsEnabled && settings.workerRouting.enabled }
+    private var routingEnabled: Bool { settings.workerRouting.enabled }
     private var needsInventory: Bool { settings.decisionToolEnabled || routingEnabled }
 
     private var workerRoutingSection: some View {
         Section {
+            workerPicker("Default Worker Model", selection: $settings.workerRouting.defaultModel, required: true)
             Toggle("Worker Agents", isOn: $settings.workerAgentsEnabled)
-            if settings.workerAgentsEnabled {
-                Toggle("Route Workers by Task", isOn: $settings.workerRouting.enabled)
-            }
+                .disabled(!settings.canEnableWorkers)
+            Toggle("Route Workers by Task", isOn: $settings.workerRouting.enabled)
+                .disabled(settings.workerRouting.defaultModel == nil && !routingEnabled)
             if routingEnabled {
                 if let inventory, error == nil {
                     ModelPickerField(
@@ -346,11 +347,21 @@ private struct FritzDecisionSettingsView: View {
                 }
                 workerPicker("Fast Model", selection: $settings.workerRouting.fast)
                 workerPicker("Reasoning Model", selection: $settings.workerRouting.reasoning)
+            }
+            if settings.workerRouting.defaultModel?.local == false || routingEnabled {
                 Toggle("Include Local Chats", isOn: $settings.workerRouting.includeLocalChats)
             }
         } header: {
-            Text("Worker Routing")
+            Text("Worker Models")
         } footer: {
+            if settings.workerRouting.defaultModel == nil {
+                Text("Choose a default worker model before enabling Worker Agents.")
+            } else if settings.workerRouting.configured && !settings.canEnableWorkers {
+                Text("A selected worker model is unavailable. Choose another model.")
+            }
+            if settings.workerRouting.defaultModel?.local == true {
+                Text("Local workers are available only in chats using that same local model.")
+            }
             if routingEnabled {
                 if !settings.decisionToolEnabled {
                     if let error {
@@ -360,33 +371,35 @@ private struct FritzDecisionSettingsView: View {
                         ProgressView("Loading Decision Models")
                     }
                 }
-                if !settings.workerRouting.configured {
-                    Text("Choose a remote Decision Model and at least one worker model to start routing.")
+                if settings.workerRouting.decisionModel == nil
+                    || (settings.workerRouting.fast == nil && settings.workerRouting.reasoning == nil) {
+                    Text("Routing requires a remote Decision Model and a Fast or Reasoning model.")
                 }
                 if inventory?.models.contains(where: { $0.id.hasPrefix("remote:") }) == false {
                     modelWindowLink("Open Remote Models", location: .remote)
                 }
-                Text("The Decision Model receives short excerpts of worker assignments. Fast handles routine tasks and Reasoning handles complex analysis. Uncertain tasks stay on the chat model.")
-                Text("Worker providers can receive assignments, dependency reports and data from enabled sources. Additional charges may apply.")
-            } else {
-                Text("Workers use the chat model by default. Up to four read-only tasks can run per message.")
+                Text("The Decision Model receives short excerpts of worker assignments. Fast handles routine tasks and Reasoning handles complex analysis. Uncertain tasks use the default worker model.")
             }
+            Text("Selected worker providers can receive assignments, dependency reports and data from enabled sources. Additional charges may apply.")
         }
     }
 
-    private func workerPicker(_ label: LocalizedStringKey, selection: Binding<WorkerRouting.Target?>) -> some View {
-        let models = providers.pickerModels.compactMap { model -> ModelPickerItem<WorkerRouting.Target?>? in
-            guard let id = model.connectionID, !model.provider.isNative, model.status != .retired else { return nil }
-            let target = WorkerRouting.Target(connectionId: id, model: model.modelID)
+    private func workerPicker(_ label: LocalizedStringKey, selection: Binding<WorkerRouting.Target?>,
+                              required: Bool = false) -> some View {
+        let models = settings.workerModels().compactMap { model -> ModelPickerItem<WorkerRouting.Target?>? in
+            guard let id = model.connectionID, required || !model.provider.isNative else { return nil }
+            let target = WorkerRouting.Target(connectionId: id, model: model.modelID, local: model.provider.isNative)
             let name = model.connectionName.map { "\(model.displayName) · \($0)" } ?? model.displayName
             return .init(id: target.id, value: target, displayName: name, modelID: model.modelID,
                          provider: .init(model.provider), sourceName: model.connectionName)
         }
         return ModelPickerField(
-            label, models: models, selectedModelID: selection.wrappedValue?.id ?? "chat",
+            label, models: models, selectedModelID: selection.wrappedValue?.id ?? "none",
             placeholder: "Unavailable Model",
-            defaultModel: .init(id: "chat", value: nil, displayName: "Chat Model", modelID: "chat", provider: .init(.fritz)),
-            configureModels: { openWindow(id: "remote-models") }
+            defaultModel: .init(id: "none", value: nil, displayName: required ? "None" : "Default Worker Model",
+                                modelID: "none", provider: .init(.fritz)),
+            configureModels: { openWindow(id: "remote-models") },
+            configureLocalModels: required ? { openWindow(id: "local-models") } : nil
         ) { selection.wrappedValue = $0 }
     }
 

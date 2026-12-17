@@ -132,13 +132,11 @@ fn chat_input(
         connection,
         api_key,
     };
-    let worker_models = match &options.worker_routing {
-        Some(settings) if options.worker_agents => {
-            Some(settings.prepare(input.connection.provider))
-        }
-        Some(_) => bail!("Enable Worker Agents before routing tasks."),
-        None => None,
-    };
+    let worker_models = options
+        .worker_routing
+        .as_ref()
+        .filter(|_| options.worker_agents)
+        .map(|settings| settings.prepare(&input));
     Ok(harness::ContextInput {
         input,
         options,

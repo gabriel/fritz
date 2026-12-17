@@ -2,7 +2,7 @@
 use super::{
     Call, ContextSettings, Engine, Host, Input, ToolDefinition, ToolRelay, ToolResult,
     WorkspaceHost,
-    routing::{Prepared, ROUTE, WorkerModel},
+    routing::{ROUTE, WorkerModel},
 };
 use crate::{config::ProviderKind, provider, tools};
 use anyhow::{Context, Result, ensure};
@@ -113,26 +113,13 @@ impl Plan {
     }
 }
 
-#[derive(Clone, Copy)]
-struct Selection<'a> {
-    role: &'a str,
-    target: Option<&'a WorkerModel>,
-}
-
-impl Selection<'_> {
-    const CHAT: Self = Self {
-        role: "chat",
-        target: None,
-    };
-}
-
 pub(super) struct Pool {
     // No parent transcript, attachments, memories or folder path in the worker template.
     template: Input,
     context: ContextSettings,
     engine: Option<Arc<Engine>>,
     relay: Arc<ToolRelay>,
-    routing: Option<Prepared>,
+    models: BTreeMap<String, WorkerModel>,
     started: AtomicBool,
     usage: AtomicUsize,
     turns: AtomicUsize,
@@ -147,11 +134,15 @@ impl Pool {
         context: Option<ContextSettings>,
         engine: Option<Arc<Engine>>,
         relay: Arc<ToolRelay>,
-        routing: Option<Prepared>,
+        models: BTreeMap<String, WorkerModel>,
     ) -> Result<Self> {
         ensure!(
             parent.connection.provider != ProviderKind::Fritz || engine.is_some(),
             "Start the resident local model before using workers."
+        );
+        ensure!(
+            models.contains_key("default"),
+            "Choose a default worker model in Settings → Decision."
         );
         let req = &parent.request;
         let template = Input {
@@ -176,7 +167,7 @@ impl Pool {
             context,
             engine,
             relay,
-            routing,
+            models,
             started: AtomicBool::new(false),
             usage: AtomicUsize::new(0),
             turns: AtomicUsize::new(req.max_turns),
@@ -217,13 +208,7 @@ impl Pool {
         Ok(())
     }
 
-    async fn route<'a>(
-        &self,
-        host: &WorkspaceHost,
-        plan: &Plan,
-        routing: &'a Prepared,
-    ) -> Result<BTreeMap<String, Selection<'a>>> {
-        let models = routing.models()?;
+    async fn route(&self, host: &WorkspaceHost, plan: &Plan) -> Result<BTreeMap<String, String>> {
         let assignments: BTreeMap<_, _> = plan
             .tasks
             .iter()
@@ -259,18 +244,8 @@ impl Pool {
             let role = reply["roles"][format!("task{index}")]
                 .as_str()
                 .context("Missing worker classification.")?;
-            let selected = if role == "chat" {
-                Selection::CHAT
-            } else {
-                let (role, model) = models
-                    .get_key_value(role)
-                    .context("Unconfigured worker role.")?;
-                Selection {
-                    role,
-                    target: Some(model),
-                }
-            };
-            roles.insert(task.id.clone(), selected);
+            ensure!(self.models.contains_key(role), "Unconfigured worker role.");
+            roles.insert(task.id.clone(), role.to_owned());
         }
         Ok(roles)
     }
@@ -293,14 +268,14 @@ impl Pool {
                 return Ok(ToolResult::json(json!({"error":error}), true));
             }
         };
-        let roles = if let Some(routing) = &self.routing {
+        let roles = if self.models.len() > 1 {
             let activity = Activity::start(
                 host,
                 ROUTE,
                 "Choosing worker models",
                 json!({"tasks":plan.tasks.len()}),
             );
-            match self.route(host, &plan, routing).await {
+            match self.route(host, &plan).await {
                 Ok(roles) => {
                     activity.finish(true, "Worker models selected.");
                     roles
@@ -332,8 +307,8 @@ impl Pool {
                     .iter()
                     .map(|id| (id, results[id].clone()))
                     .collect();
-                let selection = roles.get(&task.id).copied().unwrap_or(Selection::CHAT);
-                running.push(self.run_task(host, task, dependencies, &available, selection));
+                let role = roles.get(&task.id).map_or("default", String::as_str);
+                running.push(self.run_task(host, task, dependencies, &available, role));
             }
             let (id, outcome) = running
                 .next()
@@ -350,13 +325,13 @@ impl Pool {
         task: &Task,
         dependencies: BTreeMap<&String, Value>,
         available: &[ToolDefinition],
-        Selection { role, target }: Selection<'_>,
+        role: &str,
     ) -> (String, Value) {
-        let model = target.map_or(&self.template.request.model, |t| &t.model);
-        let mut title = format!("Worker · {}", task.id);
-        if self.routing.is_some() {
-            title.push_str(&format!(" · {role} · {model}"));
-        }
+        let selected = &self.models[role];
+        let same = selected.connection.id == self.template.connection.id
+            && selected.model == self.template.request.model;
+        let target = (!same).then_some(selected);
+        let title = format!("Worker · {} · {role} · {}", task.id, selected.model);
         let activity = Activity::start(
             host,
             TOOL,

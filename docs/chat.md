@@ -155,8 +155,13 @@ and previous conversations intact.
 
 ## Worker agents
 
-On Mac, open **Context → Tool Definitions** and turn on **Worker Agents**.
-It starts off in every workspace. With a model that supports tools, try asking
+On Mac, open **Settings → Decision → Worker Models**, choose a **Default Worker
+Model**, then turn on **Worker Agents**. The switch starts off. You can also
+toggle it in **Context → Tool Definitions** after choosing a model. Selecting
+**None** clears the default and turns workers off. If a selected worker model
+becomes unavailable, Fritz keeps ordinary chat available without delegation.
+
+With a chat model that supports tools, try asking
 “Use one worker to check tomorrow’s calendar and another to review my reminders.
 Give me one plan for the day.” [Connect those sources](connected-apps.md) first.
 
@@ -166,8 +171,13 @@ can run at once with a remote provider. Local workers take turns on the loaded
 model. Workers can use the results of earlier tasks, and Fritz skips a task if
 one of its dependencies fails. The original chat combines the findings.
 
-- Workers use the chat model by default. [Worker routing](decision-models.md#worker-routing)
-  lets a Decision Model classify each task for a different LLM. Additional calls can
+- Only explicitly selected models can run workers. Switching the chat model
+  leaves those choices unchanged. [Worker routing](decision-models.md#worker-routing)
+  can choose between the default and selected Fast and Reasoning models.
+- A Fritz-managed local default can run workers only in chats using that same
+  local model. Using remote workers or remote routing in a local chat requires
+  **Include Local Chats**.
+- Additional calls can
   increase cost and response time. A remote provider receives assignments,
   dependency reports and results from tools used by workers.
 - A worker gets one enabled read-only source or none. Available sources include
