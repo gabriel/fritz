@@ -13,3 +13,5 @@
 ## Delegated prompt
 
 Monitor the local worker routing and shared OpenAI PR on the current branch through completion. Use Mac mini PR CI. Diagnose and fix failures, commit and push fixes, and monitor every new head. Follow AGENTS.md, preserve unrelated changes, and report checks, final head and any blockers. Do not merge or run live evaluations.
+
+I am pushing a small provider editor fix for shared setup and legacy presets. Please monitor the latest head and handle any CI failures there.

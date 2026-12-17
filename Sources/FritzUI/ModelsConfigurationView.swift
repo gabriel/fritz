@@ -119,6 +119,7 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
     let existing: ProviderConnection?
     let exportSelection: Binding<ProviderConnection?>?
     let initialModel: ChatModelOption?
+    private let sharedDecisionSetup: Bool
     let decisionSelection: Binding<String>?
     let onSaved: ((ProviderConnection) -> Void)?
     let remoteOnly: Bool
@@ -165,6 +166,7 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
         })
         // A Decisions setup binds to OpenAI without changing its chat model.
         let sharedSetup = initialModel?.provider == .openAIDecisions && existing?.provider != .openAIDecisions
+        self.sharedDecisionSetup = sharedSetup
         let modelPreset: AIProviderPreset? = sharedSetup ? .adapter(.openAI) : initialModel?.displayProvider
         let initialPreset = modelPreset ?? existing.map { AIProviderPreset.matching(provider: $0.provider, baseURL: $0.baseURL) }
             ?? initialPreset
@@ -282,7 +284,8 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
                 Picker("Provider", selection: $preset) {
                     ForEach((providerOptions ?? AIProviderPreset.allCases).filter {
                         (!remoteOnly || AIProviderCategory.remote.contains($0))
-                            && ($0.provider != .openAIDecisions || existing?.provider == .openAIDecisions)
+                            && ($0.provider != .openAIDecisions || preset.provider == .openAIDecisions
+                                || existing?.provider == .openAIDecisions)
                     }) { provider in
                         Text(provider.name).tag(provider)
                     }
@@ -519,7 +522,7 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
             .accessibilityValue(showsAdvanced ? "Expanded" : "Collapsed")
 
             if showsAdvanced {
-                if !requiresEndpoint { endpointField }
+                if !requiresEndpoint && !sharedDecisionSetup { endpointField }
                 if category == .llm {
                     TextField("Connection name", text: $name)
                     if showsManualModelID {
@@ -621,6 +624,7 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
             && !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && (!requiresAPIKey || !apiKey.isEmpty || keepsSavedKey)
             && (!requiresEndpoint || !resolvedEndpoint.isEmpty)
+            && (!sharedDecisionSetup || connection.sharesOpenAIDecisions)
             && (!usesBedrockProfile || !connection.modelID.isEmpty)
     }
     private var discoveryKey: DiscoveryKey { DiscoveryKey(provider: preset, endpoint: endpoint, apiKey: apiKey, refresh: refreshID) }
@@ -703,8 +707,7 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
                     if quantize { modelIDs.wrappedValue.insert(saved.modelID) }
                     else { modelIDs.wrappedValue.remove(saved.modelID) }
                 }
-                if !saved.provider.isNative, saved.category == .decision
-                    || (initialModel?.provider == .openAIDecisions && saved.sharesOpenAIDecisions) {
+                if !saved.provider.isNative, saved.category == .decision || sharedDecisionSetup {
                     decisionSelection?.wrappedValue = "remote:\(saved.id.uuidString.lowercased())"
                 }
                 apiKey = ""; onSaved?(saved); dismiss()
