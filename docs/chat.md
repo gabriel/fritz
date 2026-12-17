@@ -155,7 +155,7 @@ and previous conversations intact.
 
 ## Worker agents
 
-On Mac, open **Settings → Decision → Worker Models**, choose a **Default Worker
+On Mac, open **Settings → Orchestration → Worker Models**, choose a **Default Worker
 Model**, then turn on **Worker Agents**. The switch starts off. You can also
 toggle it in **Context → Tool Definitions** after choosing a model. Selecting
 **None** clears the default and turns workers off. If a selected worker model
@@ -234,7 +234,7 @@ default in each workspace. After a successful chat reply, Fritz can save one
 sentence from your latest message as a lasting fact or preference. It never
 scans past chats for memories.
 
-Fritz uses the [decision model](decision-models.md) selected in **Settings → Decision**
+Fritz uses the [decision model](decision-models.md) selected in **Settings → Orchestration**
 even when **Enable Decision Tool** is off. Turn on the tool to change the selection.
 The decision model receives short excerpts of your message and the current
 saved memories so it can skip similar or conflicting facts. **Automatic** can

@@ -196,11 +196,11 @@ struct ChatContextView: View {
                     .disabled(!settings.canEnableWorkers)
             } footer: {
                 if !settings.canEnableWorkers {
-                    Text("Choose available worker models in Settings → Decision.")
+                    Text("Choose available worker models in Settings → Orchestration.")
                 } else if settings.workerRouting.parameters(for: chat.selectedModel) == nil {
                     Text("The worker model settings exclude this chat.")
                 } else if let target = settings.workerRouting.defaultModel {
-                    Text("Workers use \(target.model) by default. Only models selected in Settings → Decision can receive worker assignments and source data. Additional charges may apply.")
+                    Text("Workers use \(target.model) by default. Only models selected in Settings → Orchestration can receive worker assignments and source data. Additional charges may apply.")
                 }
             }
             Section("Workspace Tools") {

@@ -90,13 +90,13 @@ impl Settings {
             .as_deref()
             .and_then(|id| id.strip_prefix("remote:"))
             .and_then(|id| id.parse().ok())
-            .context("Choose a remote routing model in Settings → Decision.")
+            .context("Choose a remote routing model in Settings → Orchestration.")
     }
 
     fn resolve(&self, parent: &super::Input) -> Result<BTreeMap<String, WorkerModel>> {
         ensure!(
             self.configured(),
-            "Choose worker models in Settings → Decision."
+            "Choose worker models in Settings → Orchestration."
         );
         if self.routed() {
             self.decision_id()?;
@@ -110,19 +110,21 @@ impl Settings {
                 parent.connection.provider != ProviderKind::Fritz
                     || self.include_local_chats
                     || (same && !self.routed()),
-                "Enable workers for local chats in Settings → Decision."
+                "Enable workers for local chats in Settings → Orchestration."
             );
             let connection = registry
                 .connections
                 .iter()
                 .find(|c| c.id == target.connection_id)
-                .with_context(|| format!("Choose a new {role} model in Settings → Decision."))?;
+                .with_context(|| {
+                    format!("Choose a new {role} model in Settings → Orchestration.")
+                })?;
             ensure!(
                 connection.provider.category() == ModelCategory::Llm
                     && (!connection.provider.is_native() || (role == "default" && same))
                     && !target.model.trim().is_empty()
                     && target.model.len() <= 512,
-                "Choose an available {role} worker model in Settings → Decision."
+                "Choose an available {role} worker model in Settings → Orchestration."
             );
             models.insert(
                 role.into(),
@@ -146,7 +148,7 @@ impl Settings {
             .connections
             .into_iter()
             .find(|c| c.id == id)
-            .context("Choose a new routing model in Settings → Decision.")?;
+            .context("Choose a new routing model in Settings → Orchestration.")?;
         let provider = connection.provider;
         let model = provider::remote_decision_model(provider)
             .context("Choose a remote Decision Model for routing.")?;

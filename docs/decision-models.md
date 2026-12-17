@@ -4,7 +4,7 @@
 
 ## Decisions in chat
 
-In **Settings → Decision**, turn on **Enable Decision Tool** to show the
+In **Settings → Orchestration**, turn on **Enable Decision Tool** to show the
 model picker. The tool starts off in new workspaces. Turning it off keeps your
 model choice and removes the tool from subsequent chat requests. The Decision
 Model switch in Chat Context controls the same setting.
@@ -14,7 +14,7 @@ decision provider with a key, tool-capable chat models can call
 `evaluate_decision` for a probability, a choice among named options, or a score
 over ordered levels.
 
-In **Settings → Decision**, leave **Automatic** selected to use the running
+In **Settings → Orchestration**, leave **Automatic** selected to use the running
 local decision model first, then the smallest installed local decision model,
 then the first configured remote decision provider. Remote decision providers
 receive the evidence supplied to the tool.
@@ -32,7 +32,7 @@ saved memories to the decision model after a successful reply. This works
 even when the chat tool is off.
 
 Download a decision model from **Local Models** or add a decision provider in
-**Remote Models**. The catalog buttons in **Settings → Decision** open each list
+**Remote Models**. The catalog buttons in **Settings → Orchestration** open each list
 with its Decision Models filter active. Decision models are
 available to the decision tool after setup.
 
@@ -47,7 +47,7 @@ loaded for one judgment disappears when its process exits.
 
 ## Worker routing
 
-In **Settings → Decision**, choose a **Default Worker Model**. For one fixed
+In **Settings → Orchestration**, choose a **Default Worker Model**. For one fixed
 worker model, leave **Route Workers by Task** off. For automatic routing,
 turn it on and choose a configured remote Decision Model and at least one
 Fast or Reasoning model from Remote Models. Then enable **Worker Agents**.
@@ -119,7 +119,7 @@ exceeding the model context.
 **PPLX Decider Flash v1.2 (Q8_0)** is a 5.16 GB download from Perplexity's pinned
 GGUF release. Fritz uses Metal for local text-only Noul, Choice, and Score
 judgments with a 4,096-token combined state and question budget. Install it in
-**Local Models**, then choose it in **Settings → Decision**. **Start** keeps it
+**Local Models**, then choose it in **Settings → Orchestration**. **Start** keeps it
 loaded for successive judgments. The catalog recommends 12 GiB of system RAM.
 
 ## CLI

@@ -374,7 +374,7 @@ def chat_decision_tool(url):
             events = request("chat", params)
             assert len(DecisionEndpoint.requests) == first + 2  # No alternate decision or worker calls.
             assert any(e["type"] == "tool_end" and e["name"] == "route_workers" and not e["success"]
-                       and "Settings → Decision" in e["details"] for e in events), events
+                       and "Settings → Orchestration" in e["details"] for e in events), events
             request("providers.remove", {"id": fast})
             first = len(DecisionEndpoint.requests)
             events = request("chat", dict(params, messages=[dict(role="user", content="direct")]))
@@ -387,7 +387,7 @@ def chat_decision_tool(url):
             assert any(e["type"] == "activity" and "new default model" in e["message"] for e in events), events
             print("PASS: worker routing, confidence policy, provider isolation, usage and unavailable router")
             finished, text = chat(options[1]["id"])
-            assert not finished["success"] and "Settings → Decision" in text, text
+            assert not finished["success"] and "Settings → Orchestration" in text, text
             assert DecisionEndpoint.decision_paths[-2:] == ["/v1/decisions", "/second/decisions"]
             request("providers.remove", {"id": decision_ids.pop()})
             chat("automatic", available=False)

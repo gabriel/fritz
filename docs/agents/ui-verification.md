@@ -134,7 +134,7 @@ the following surfaces, include these behaviors:
   an unfinished addition survives editing another memory. In long Settings
   pages, check that overlay and always-visible scrollbars stay on the right
   edge of the detail column.
-  In Decision, check that Enable Decision Tool starts off in a new workspace.
+  In Orchestration, check that Enable Decision Tool starts off in a new workspace.
   Confirm the picker appears when enabled and retains the selection after toggling.
   Verify Chat Context reflects the switch and omits the tool and its instructions
   when disabled. With the tool enabled, verify the unboxed catalog links and their diagonal arrows.

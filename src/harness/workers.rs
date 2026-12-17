@@ -142,7 +142,7 @@ impl Pool {
         );
         ensure!(
             models.contains_key("default"),
-            "Choose a default worker model in Settings → Decision."
+            "Choose a default worker model in Settings → Orchestration."
         );
         let req = &parent.request;
         let template = Input {

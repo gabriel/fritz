@@ -12,7 +12,7 @@ enum FritzSettingsTab: String, Identifiable {
     case general
     case workspaces
     case harness
-    case decision
+    case orchestration = "decision" // Preserve the saved Settings page across the rename.
     case memory
     case calendar
     case whatsapp
@@ -31,7 +31,7 @@ enum FritzSettingsTab: String, Identifiable {
         case .workspaces: "Workspaces"
         case .openUI: "OpenUI"
         case .harness: "Harness"
-        case .decision: "Decision"
+        case .orchestration: "Orchestration"
         case .memory: "Memory"
         case .calendar: "Calendar"
         case .whatsapp: "WhatsApp"
@@ -49,7 +49,7 @@ enum FritzSettingsTab: String, Identifiable {
         case .workspaces: "square.stack.3d.up"
         case .openUI: "rectangle.3.group"
         case .harness: "slider.horizontal.3"
-        case .decision: "checkmark.circle"
+        case .orchestration: "checkmark.circle"
         case .memory: "brain"
         case .calendar: "calendar"
         case .whatsapp: "phone.bubble"
@@ -80,7 +80,7 @@ struct FritzSettingsView: View {
             settingsRows([.general, .workspaces])
 
             Section("Chat") {
-                settingsRows([.harness, .decision, .memory, .tools])
+                settingsRows([.harness, .orchestration, .memory, .tools])
             }
             Section("Integrations") {
                 settingsRows([.integrations, .calendar, .whatsapp, .telegram])
@@ -119,7 +119,7 @@ struct FritzSettingsView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Toggle("Automatically Save Memories", isOn: $settings.automaticMemories)
                         .toggleStyle(.switch)
-                    Text("When enabled, Fritz sends excerpts from your new messages and saved memories to the model in Settings → Decision. Automatic can use a remote provider.")
+                    Text("When enabled, Fritz sends excerpts from your new messages and saved memories to the model in Settings → Orchestration. Automatic can use a remote provider.")
                         .font(.footnote).foregroundStyle(.secondary)
                     if let error = settings.error { Text(error).foregroundStyle(.orange) }
                 }
@@ -141,9 +141,9 @@ struct FritzSettingsView: View {
             FritzOpenUISettingsView(settings: state.settings)
         case .harness:
             FritzHarnessSettingsView(settings: state.settings)
-        case .decision:
-            FritzDecisionSettingsView(providers: state.providers, localModels: state.localModels,
-                                      settings: state.settings, setup: $decisionSetup) { location in
+        case .orchestration:
+            FritzOrchestrationSettingsView(providers: state.providers, localModels: state.localModels,
+                                           settings: state.settings, setup: $decisionSetup) { location in
                 switch location {
                 case .local: state.localDecisionCatalogRequest = UUID()
                 case .remote: state.remoteDecisionCatalogRequest = UUID()
@@ -239,7 +239,7 @@ struct DecisionModelInventory: Decodable {
     }
 }
 
-private struct FritzDecisionSettingsView: View {
+private struct FritzOrchestrationSettingsView: View {
     let providers: ProviderStore
     let localModels: LocalModelRuntimeStore
     @Bindable var settings: AppSettings

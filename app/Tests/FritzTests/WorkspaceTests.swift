@@ -1112,6 +1112,13 @@ import FritzUpdates
         await sendAndExpect("No OpenUI prompt")
     }
 
+    func testOrchestrationRestoresPreviousDecisionSettingsPage() throws {
+        let database = AppDatabase(directory: try directory())
+        try database.set("decision", for: "settingsTab")
+        let restored = AppSettings(database: database)
+        XCTAssertEqual(FritzSettingsTab(rawValue: restored.selectedTab), .orchestration)
+    }
+
     func testSettingsAndRecentsAreIsolatedAndSurviveRestart() throws {
         let root = try directory()
         let database = AppDatabase(directory: root)
