@@ -57,6 +57,7 @@ public struct ChatModelOption: Codable, Equatable, Identifiable, Sendable {
         provider == .openAI ? OpenAIModelCatalog.entry(for: modelID)?.status : nil
     }
     public var guidance: ModelGuidance { .lookup(displayProvider, modelID: modelID) }
+    public var shortName: String { guidance.shortName ?? displayName }
     public var defaultReasoning: ChatReasoningEffort? { guidance.defaultEffort }
     public var defaultSpeed: ChatSpeed {
         (provider == .openAI ? OpenAIModelCatalog.entry(for: modelID)?.defaultSpeed : nil) ?? .standard

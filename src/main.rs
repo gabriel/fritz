@@ -228,7 +228,7 @@ async fn dispatch(
             }
             Ok(json!({}))
         }
-        "decisions.models" => decision_client::list_models().await,
+        "decisions.models" => decision_client::list_models(&sessions.decisions).await,
         "decisions.evaluate" => {
             let connection_id = params["connectionId"].as_str();
             let input: decision::HarnessInput = if let Some(id) = connection_id {

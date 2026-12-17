@@ -9,12 +9,21 @@ decision provider is configured with a key, tool-capable chat models can call
 `evaluate_decision` for a probability, a choice among named options, or a score
 over ordered levels.
 
-In **Settings → Decision**, leave **Automatic** selected to use the running
+The composer shows the decision model after the **+** in the model button.
+When you use **Automatic**, it shows the model Fritz would choose now.
+Click the button and select **Decision** at the top of the picker to see
+installed local decision models and configured remote decision
+providers. Use the chip or cloud button to open the corresponding catalog
+filtered to Decision Models.
+
+Your choice applies to all chats in this workspace and stays in sync with
+**Settings → Decision**. It leaves the chat model unchanged.
+Leave **Automatic** selected to use the running
 local decision model first, then the smallest installed local decision model,
 then the first configured remote decision provider. Remote decision providers
 receive the evidence supplied to the tool.
 
-The picker lists all supported decision models. Choose an installed local model
+The picker in **Settings → Decision** lists all supported decision models. Choose an installed local model
 or a configured remote connection to use it immediately. A download icon opens
 local setup, and a plus icon opens remote setup. Completing setup selects the
 model. Canceling leaves your previous choice in place. If a selected model
@@ -25,11 +34,6 @@ The same selection applies to [automatic memories](chat.md#automatic-memories)
 when enabled in **Settings → Memory**. Fritz sends candidate sentences and
 saved memories to the decision model after a successful reply. This works
 independently of the chat model's tool support.
-
-Download a decision model from **Local Models** or add a decision provider in
-**Remote Models**. The catalog buttons in **Settings → Decision** open each list
-with its Decision Models filter active. Decision models are
-available to the decision tool after setup.
 
 To keep local weights loaded, open the installed decision model in **Local
 Models** and click **Start**. A local chat model and one local decision model can
@@ -55,8 +59,8 @@ mappings and limits.
 
 In **Remote Models**, click **+**, filter **Provider** by **System1**, and add
 **TypeSafe** with a TypeSafe API key. **Jev** (`jev-latest`) is its decision model.
-Fritz stores the key in Keychain and shows TypeSafe alongside LLM providers; Jev never
-appears in the chat model picker or becomes the default chat provider. Its separate
+Fritz stores the key in Keychain. Jev appears under **Decision** and cannot
+become the default chat provider. Its separate
 private-pipe harness accepts Choice, Score, and Noul questions and returns validated
 answers with probabilities. The agent exposes this runtime through `decisions.evaluate`.
 

@@ -258,7 +258,16 @@ the following surfaces, include these behaviors:
   native setup/edit/download/import/export titles, forms, pickers, disclosure
   controls and buttons in light/dark appearance,
   successful setup selecting the chosen model, and decision-model exclusion from
-  chat. Open setup from Local Models and choose Use Model. Verify the
+  the LLM list. Check the combined LLM + Decision button at minimum width.
+  Verify the short names, fork symbols and full names in help. Search by short
+  name, then switch segments and check that only the LLM segment has thinking
+  and speed options. Verify that Decision shows only decision models and
+  Automatic, the setup buttons open filtered catalogs,
+  and the selection matches Settings → Decision across chats and relaunch.
+  Check that Automatic shows the running local decision model and updates after
+  stopping it. Remove a selected provider and check the unavailable label. Verify
+  that changing the decision model preserves the chat model, effort and draft.
+  Open setup from Local Models and choose Use Model. Verify the
   composer’s model selection updates and survives a relaunch. Check blank/populated lists
   and model process controls (manual startup, weight load/unload, installed path
   and Finder reveal, PID, address, HTTP 503 while unloaded, errors, and quit

@@ -142,13 +142,9 @@ struct FritzSettingsView: View {
         case .harness:
             FritzHarnessSettingsView(settings: state.settings)
         case .decision:
-            FritzDecisionSettingsView(providers: state.providers, localModels: state.localModels,
-                                      settings: state.settings, setup: $decisionSetup) { location in
-                switch location {
-                case .local: state.localDecisionCatalogRequest = UUID()
-                case .remote: state.remoteDecisionCatalogRequest = UUID()
-                }
-            }
+            DecisionModelReader(placement: .settings($decisionSetup)) { picker in picker }
+                .environment(state)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .calendar:
             CalendarSettingsView(calendar: state.calendar)
         case .telegram:
@@ -200,20 +196,11 @@ struct FritzSettingsView: View {
     }
 }
 
-struct DecisionModelInventory: Decodable {
-    struct Model: Decodable {
-        let id: String
-        let name: String
-        let modelId: String
-    }
-
+extension DecisionModelInventory {
     enum Choice: Equatable {
         case select(String)
         case setup(ChatModelOption)
     }
-
-    let models: [Model]
-    let installGuidance: String
 
     // Only the agent can confirm installation or a saved key. Catalog IDs must
     // never become preferences, even if a previously selected model disappears.
@@ -225,7 +212,7 @@ struct DecisionModelInventory: Decodable {
             if ready.isEmpty {
                 let action = local ? "Download model" : "Set up provider"
                 return [.init(id: option.id, value: .setup(option), displayName: option.displayName,
-                              modelID: option.modelID, provider: provider,
+                              modelID: option.modelID, provider: provider, shortName: option.shortName,
                               badge: .init(systemImage: local ? "arrow.down.circle" : "plus.circle",
                                            help: action, accessibilityLabel: action))]
             }
@@ -233,88 +220,47 @@ struct DecisionModelInventory: Decodable {
                 let name = local || model.name == option.displayName
                     ? option.displayName : "\(option.displayName) · \(model.name)"
                 return .init(id: model.id, value: .select(model.id), displayName: name,
-                             modelID: model.modelId, provider: provider, isInstalled: local)
+                             modelID: model.modelId, provider: provider, shortName: option.shortName, isInstalled: local)
             }
         }
     }
 }
 
-private struct FritzDecisionSettingsView: View {
-    let providers: ProviderStore
-    let localModels: LocalModelRuntimeStore
-    @Bindable var settings: AppSettings
+struct FritzDecisionSettingsView: View {
+    let settings: AppSettings
+    let inventory: DecisionModelInventory
     @Binding var setup: ChatModelOption?
-    let requestDecisionFilter: (ModelsLocation) -> Void
-    @Environment(\.openWindow) private var openWindow
-    @State private var inventory: DecisionModelInventory?
-    @State private var error: String?
-    @State private var refresh = UUID()
+    let openModels: (ModelsLocation) -> Void
 
     var body: some View {
-        Group {
-            if let error {
-                ContentUnavailableView {
-                    Label("Decision Models Unavailable", systemImage: "exclamationmark.triangle")
-                } description: {
-                    Text(error)
-                } actions: {
-                    Button("Retry") { refresh = UUID() }
-                }
-            } else if let inventory {
-                SettingsForm {
-                    Section {
-                        ModelPickerField(
-                            "Decision Model", models: inventory.pickerItems,
-                            selectedModelID: settings.decisionModel, placeholder: "Unavailable Model",
-                            defaultModel: .init(id: AppSettings.automaticDecisionModel,
-                                                value: .select(AppSettings.automaticDecisionModel), displayName: "Automatic",
-                                                modelID: AppSettings.automaticDecisionModel, provider: .init(.ollaya)),
-                            configureModels: { openModels(.remote) }, configureLocalModels: { openModels(.local) }
-                        ) { choice in
-                            switch choice {
-                            case .select(let id): settings.decisionModel = id
-                            case .setup(let model): setup = model
-                            }
-                        }
-                    } footer: {
-                        Text("Automatic uses the running local decision model first, then the smallest installed local model, then the first configured remote decision provider. Remote models receive the evidence used for each judgment.")
-                        if let error = settings.error {
-                            Text(error).foregroundStyle(.red)
-                        }
-                        if inventory.models.isEmpty {
-                            Text(inventory.installGuidance)
-                        }
-                        VStack(alignment: .leading, spacing: 8) {
-                            modelWindowLink("Open Local Models", location: .local)
-                            modelWindowLink("Open Remote Models", location: .remote)
-                        }
-                        .padding(.top, 4)
+        SettingsForm {
+            Section {
+                ModelPickerField(
+                    "Decision Model", models: inventory.pickerItems,
+                    selectedModelID: settings.decisionModel, placeholder: "Unavailable Model",
+                    defaultModel: .init(id: AppSettings.automaticDecisionModel,
+                                        value: .select(AppSettings.automaticDecisionModel), displayName: "Automatic",
+                                        modelID: AppSettings.automaticDecisionModel, provider: .init(.ollaya)),
+                    configureModels: { openModels(.remote) }, configureLocalModels: { openModels(.local) }
+                ) { choice in
+                    switch choice {
+                    case .select(let id): settings.decisionModel = id
+                    case .setup(let model): setup = model
                     }
                 }
-            } else {
-                ProgressView("Loading Decision Models")
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
-            refresh = UUID()
-        }
-        .onChange(of: providers.modelDownloads.completedDownloads) { refresh = UUID() }
-        .sheet(item: $setup, onDismiss: { refresh = UUID() }) { model in
-            ModelsProviderEditor(store: providers, localModels: localModels,
-                                 existing: providers.setupConnection(for: model), initialModel: model,
-                                 decisionSelection: $settings.decisionModel)
-        }
-        .task(id: providers.agent.isRunning ? refresh : nil) {
-            do {
-                let result: DecisionModelInventory = try await providers.agent.request("decisions.models")
-                try Task.checkCancellation()
-                inventory = result
-                error = nil
-            } catch is CancellationError {
-            } catch {
-                guard !Task.isCancelled else { return }
-                self.error = error.localizedDescription
+            } footer: {
+                Text("Automatic uses the running local decision model first, then the smallest installed local model, then the first configured remote decision provider. Remote models receive the evidence used for each judgment.")
+                if let error = settings.error {
+                    Text(error).foregroundStyle(.red)
+                }
+                if inventory.models.isEmpty {
+                    Text(inventory.installGuidance)
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    modelWindowLink("Open Local Models", location: .local)
+                    modelWindowLink("Open Remote Models", location: .remote)
+                }
+                .padding(.top, 4)
             }
         }
     }
@@ -334,11 +280,6 @@ private struct FritzDecisionSettingsView: View {
         .buttonStyle(.link)
         .accessibilityRemoveTraits(.isButton)
         .accessibilityAddTraits(.isLink)
-    }
-
-    private func openModels(_ location: ModelsLocation) {
-        requestDecisionFilter(location)
-        openWindow(id: location == .local ? "local-models" : "remote-models")
     }
 }
 

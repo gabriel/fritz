@@ -186,22 +186,47 @@ private struct ChatModelPicker: View {
     let configureModels: () -> Void
     let configureLocalModels: () -> Void
     @State private var isChoosingModel = false
+    @State private var category = AIModelCategory.llm
 
     var body: some View {
-        Button {
-            isChoosingModel = true
-        } label: {
-            FritzUI.ModelPickerLabel(
-                title: selectedModel?.displayName ?? "Choose Model…",
-                details: (selectedModel?.capabilities.supportsReasoningEffort == true
-                    ? [selectedEffort.displayName] : []) + (speedTitle.map { [$0] } ?? [])
-            )
+        DecisionModelReader(placement: .composer) { decision in
+            let summary = "LLM · \(configurationSummary)\nDecision · \(decision.summary)"
+            Button {
+                category = .llm
+                decision.refresh()
+                isChoosingModel = true
+            } label: {
+                HStack(spacing: 6) {
+                    Text(selectedModel?.shortName ?? "Choose Model…").truncationMode(.middle)
+                    Text("+").foregroundStyle(.secondary).fixedSize()
+                    Text(decision.title).layoutPriority(1)
+                    Image(systemName: "chevron.down").font(.caption).foregroundStyle(.secondary)
+                }
+                .lineLimit(1)
+            }
+            .buttonStyle(FritzButtonStyle(.floating, size: .small))
+            .accessibilityLabel("Choose Models")
+            .accessibilityValue(summary)
+            .help(summary)
+            .popover(isPresented: $isChoosingModel, arrowEdge: .bottom) {
+                VStack(spacing: 0) {
+                    Picker("Model Type", selection: $category) {
+                        Text("LLM").tag(AIModelCategory.llm)
+                        Text("Decision").tag(AIModelCategory.decision)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .padding([.horizontal, .top], 12)
+
+                    switch category {
+                    case .llm: languageModels
+                    case .decision: decision.frame(minHeight: 380)
+                    }
+                }
+                .frame(width: 440)
+                .background(Color(nsColor: .textBackgroundColor))
+            }
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Choose Model…")
-        .accessibilityValue(configurationSummary)
-        .help("Choose Model…")
-        .popover(isPresented: $isChoosingModel, arrowEdge: .bottom) { configurationPopover }
     }
 
     private var speedTitle: String? {
@@ -236,7 +261,7 @@ private struct ChatModelPicker: View {
         }
     }
 
-    private var configurationPopover: some View {
+    private var languageModels: some View {
         VStack(spacing: 0) {
             ChatModelPickerPopover(
                 models: providers.pickerModels,
@@ -280,10 +305,7 @@ private struct ChatModelPicker: View {
                 .padding(12)
             }
         }
-        .frame(width: 440)
-        .background(Color(nsColor: .textBackgroundColor))
     }
-
 }
 
 struct ChatModelPickerPopover: View {
@@ -360,10 +382,12 @@ struct ChatModelPickerPopover: View {
         } else {
             displayName = model.displayName
         }
+        let guidance = model.guidance
         return .init(id: model.id, value: model, displayName: displayName, modelID: model.modelID,
               provider: .init(id: model.displayProvider.id, displayName: model.displayProvider.displayName,
                               groupID: model.provider.rawValue),
-              sourceName: model.connectionName, isRecommended: model.capabilities.isRecommendedInChatPicker,
-              badge: badge, isInstalled: isInstalled, details: model.guidance.details)
+              shortName: guidance.shortName, sourceName: model.connectionName,
+              isRecommended: model.capabilities.isRecommendedInChatPicker,
+              badge: badge, isInstalled: isInstalled, details: guidance.details)
     }
 }
