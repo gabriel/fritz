@@ -1,5 +1,21 @@
 import SwiftUI
 
+/// Shared by the chat toolbar and the model picker.
+public struct OrchestrationButton: View {
+  public nonisolated static let systemImage = "arrow.triangle.branch"
+  private let action: () -> Void
+
+  public init(action: @escaping () -> Void) {
+    self.action = action
+  }
+
+  public var body: some View {
+    Button("Orchestration", systemImage: Self.systemImage, action: action)
+      .labelStyle(.iconOnly)
+      .help("Orchestration")
+  }
+}
+
 public struct ModelPickerPopover<Value>: View {
   @Environment(\.fritzPickerStyle) private var style
   let supportedProviders: [PickerProvider]
@@ -11,8 +27,10 @@ public struct ModelPickerPopover<Value>: View {
   let selectModel: (ModelPickerItem<Value>) -> Void
   let configureModels: (() -> Void)?
   let configureLocalModels: (() -> Void)?
+  let configureOrchestration: (() -> Void)?
   let defaultModel: ModelPickerItem<Value>?
   let showsFilters: Bool
+  let showsRecents: Bool
   @State private var searchText = ""
   @State private var selectedProvider: PickerProvider?
   @State private var selectedLocal: Bool?
@@ -29,8 +47,10 @@ public struct ModelPickerPopover<Value>: View {
     initialSearchText: String = "",
     supportedProviders: [PickerProvider] = [],
     configureLocalModels: (() -> Void)? = nil,
+    configureOrchestration: (() -> Void)? = nil,
     defaultModel: ModelPickerItem<Value>? = nil,
-    showsFilters: Bool = true
+    showsFilters: Bool = true,
+    showsRecents: Bool = true
   ) {
     self.supportedProviders = supportedProviders
     self.models = models
@@ -41,8 +61,10 @@ public struct ModelPickerPopover<Value>: View {
     self.selectModel = selectModel
     self.configureModels = configureModels
     self.configureLocalModels = configureLocalModels
+    self.configureOrchestration = configureOrchestration
     self.defaultModel = defaultModel
     self.showsFilters = showsFilters
+    self.showsRecents = showsRecents
     _searchText = State(initialValue: initialSearchText)
   }
 
@@ -93,6 +115,10 @@ public struct ModelPickerPopover<Value>: View {
             .buttonStyle(FritzButtonStyle(.inline))
             .accessibilityLabel("Open Models")
             .help("Open Models")
+        }
+        if let configureOrchestration {
+          OrchestrationButton(action: configureOrchestration)
+            .modifier(FritzPanelIconControl(isEmphasized: true))
         }
       }
       .padding(12)
@@ -278,7 +304,8 @@ public struct ModelPickerPopover<Value>: View {
       recentModels: recentModels,
       providerOrder: modelProviders,
       selectedModelID: selectedModelID,
-      runningModelID: runningModelID
+      runningModelID: runningModelID,
+      recentLimit: showsRecents ? 5 : 0
     )
   }
 

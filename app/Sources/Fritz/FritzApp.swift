@@ -392,6 +392,17 @@ struct FritzApp: App {
         .windowStyle(.titleBar)
         .windowToolbarStyle(.unified(showsTitle: true))
 
+        Window("Orchestration", id: FritzOrchestrationWindow.id) {
+            FritzOrchestrationWindow(state: state)
+                .frame(minWidth: 480, minHeight: 320)
+                .fritzWindowBackground(resizable: true)
+        }
+        .defaultAppStorage(preferences)
+        .defaultSize(width: 600, height: 560)
+        .defaultLaunchBehavior(.suppressed)
+        .windowResizability(.contentMinSize)
+        .fritzWindowStyle()
+
         Settings {
             FritzSettingsView(state: state, updater: updater)
         }
@@ -520,6 +531,7 @@ private struct FritzWorkspaceView: View {
                     .labelStyle(.iconOnly).help("Local Models")
                 Button("Remote Models", systemImage: "cloud") { openWindow(id: "remote-models") }
                     .labelStyle(.iconOnly).help("Remote Models")
+                OrchestrationButton { openWindow(id: FritzOrchestrationWindow.id) }
             }
             ToolbarItemGroup(placement: .primaryAction) {
                 if Workspaces.shared.enabled {

@@ -175,6 +175,7 @@ private struct ChatLocalModelButtonSurface: ViewModifier {
 }
 
 private struct ChatModelPicker: View {
+    @Environment(\.openWindow) private var openWindow
     let providers: ProviderStore
     let runningLocalModelID: String?
     let selectedModel: ChatModelOption?
@@ -252,6 +253,9 @@ private struct ChatModelPicker: View {
                 }, configureLocalModels: {
                     isChoosingModel = false
                     configureLocalModels()
+                }, configureOrchestration: {
+                    isChoosingModel = false
+                    openWindow(id: FritzOrchestrationWindow.id)
                 }
             )
 
@@ -296,6 +300,7 @@ struct ChatModelPickerPopover: View {
     let selectModel: (ChatModelOption) -> Void
     let configureModels: () -> Void
     let configureLocalModels: () -> Void
+    let configureOrchestration: () -> Void
     let initialSearchText: String
 
     init(
@@ -308,6 +313,7 @@ struct ChatModelPickerPopover: View {
         selectModel: @escaping (ChatModelOption) -> Void,
         configureModels: @escaping () -> Void,
         configureLocalModels: @escaping () -> Void,
+        configureOrchestration: @escaping () -> Void,
         initialSearchText: String = ""
     ) {
         self.models = models
@@ -319,6 +325,7 @@ struct ChatModelPickerPopover: View {
         self.selectModel = selectModel
         self.configureModels = configureModels
         self.configureLocalModels = configureLocalModels
+        self.configureOrchestration = configureOrchestration
         self.initialSearchText = initialSearchText
     }
 
@@ -332,8 +339,10 @@ struct ChatModelPickerPopover: View {
             selectModel: { selectModel($0.value) }, configureModels: configureModels,
             initialSearchText: initialSearchText,
             supportedProviders: PickerProvider.chatProviders,
-            configureLocalModels: configureLocalModels
+            configureLocalModels: configureLocalModels,
+            configureOrchestration: configureOrchestration
         )
+        .scrollIndicators(.never)
         .fritzPickerStyle(PickerStyle(background: Color(nsColor: .textBackgroundColor)))
     }
 

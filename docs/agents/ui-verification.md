@@ -17,7 +17,7 @@ the following surfaces, include these behaviors:
   search, archive, restore, delete cancellation and confirmed deletion. Check
   that a mock history lookup excludes archived and deleted messages.
   Confirm New Chat, Previous Chats, Context and Browser are grouped on the left,
-  Local Models and Remote Models in the middle, and status on the right with
+  Local Models, Remote Models and Orchestration in the middle, and status on the right with
   the optional workspace picker. Open Chat Context with the brain button.
   Confirm the composer no longer shows a separate info button.
   Check the resizable Settings sidebar and keyboard selection in both
@@ -254,13 +254,22 @@ the following surfaces, include these behaviors:
   The composer always offers Choose Model; Local and Remote filters precede
   providers and filter without opening setup. In the chat picker,
   verify that Local shows Fritz-managed models and Ollama remains a separate
-  provider filter. Load a local chat model and verify it appears first and only
-  once in Recent, both while selected and after choosing a remote model.
-  Stop it and check that Recent returns to its saved order. In mixed Recent
+  provider filter. Select an installed model before loading it. Verify it appears
+  first in Recent with a checkmark and does not repeat in Installed. Load it,
+  then choose a remote model. Verify the selection stays first and the loaded
+  model appears second in Recent. Stop it and check that the remaining rows
+  follow saved order. With scroll bars set to Always, verify the picker scrolls
+  to the last model without a visible scroll bar. In mixed Recent
   results, check that installed Fritz models
   show the drive icon alone and Ollama models show the provider name once.
-  Verify the chip and cloud buttons beside search match the window toolbar.
-  Each should dismiss the picker and open Local Models or Remote Models directly.
+  Verify the chip, cloud and branching arrow beside search match the toolbar.
+  Each should dismiss the picker and open Local Models, Remote Models or
+  Orchestration directly. Open Orchestration from both buttons and verify
+  the same window comes forward without changing the active Settings pane.
+  Check that the Decision Tool, Orchestration Skill and worker controls stay
+  in sync with Settings → Orchestration. Verify that selecting a worker model
+  does not change the chat model and that setup sheets belong to their window.
+  Repeat the Decision setup, cancellation and catalog checks in that window.
   When provider chips overflow, verify the ellipsis menu only lists provider
   filters and that selecting and clearing a filter keeps the picker open.
   Verify ready selections, remote

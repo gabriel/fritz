@@ -17,3 +17,11 @@ Monitor the native orchestration skill PR through completion on GitHub. Use Mac 
 ## Delegated prompt
 
 Monitor PR #351 after moving the skill to Orchestration. Use Mac mini PR CI for tests. Diagnose and fix failures, commit and push fixes, and monitor each updated head. Follow AGENTS.md, preserve unrelated changes, and report checks, final head and blockers. Stay on the current branch.
+
+## Follow-up request
+
+> Let's merge all five PRs into main in order. Then use the new orchestration layer... let's use OpenAI provider and a modern capable local decision model.
+
+## Delegated prompt
+
+Also monitor PR #351 on GitHub for the updated head with #349 integrated. Use Mac mini PR CI, report each PR as it finishes and flag failures before editing. Do not switch branches or merge.
