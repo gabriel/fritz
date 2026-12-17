@@ -603,7 +603,7 @@ thresholds. Complete provider-reported costs take precedence; local inference is
 free. Missing counters/rates and unsupported service tiers show unavailable cost.
 Total-only usage can still show tokens without inventing input/output costs.
 
-`ModelPickerPopover` accepts `supportedProviders` and optional `configureLocalModels` routing. Local and Remote filters precede provider filters; filters only narrow choices and never open setup. `selectModel` returns the chosen value so the host can select a ready connection or present setup. All supplied chat choices remain browsable beyond the recommendation list. `PickerProvider.chatProviders` supplies language-model presets. `ModelsProviderEditor(initialModel:onSaved:)` fixes setup to a selected model and reports its saved connection. `ModelPickerLabel` shares the compact composer display.
+`ModelPickerPopover` accepts `supportedProviders` and optional `configureLocalModels` and `configureOrchestration` actions. Local and Remote filters precede provider filters. Filters narrow choices without opening setup. `selectModel` returns the chosen value so the host can select a ready connection or present setup. All supplied chat choices remain browsable beyond the recommendation list. `PickerProvider.chatProviders` supplies language-model presets. `ModelsProviderEditor(initialModel:onSaved:)` fixes setup to a selected model and reports its saved connection. `ModelPickerLabel` shares the compact composer display.
 
 ### Registered @ references
 

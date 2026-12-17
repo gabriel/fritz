@@ -49,7 +49,9 @@ follow-up questions, time calculations, file actions and reminder intent.
    [**Context**](docs/chat.md#context-and-browsing) with the brain in the toolbar
    and choose a section in the sidebar to edit prompts, manage memories,
    [import skills](docs/chat.md#skills) or configure tools. **Overview** shows
-   the assembled prompt and token estimate. In **Settings → Orchestration**, choose a
+   the assembled prompt and token estimate. Open **Orchestration** with the
+   branching arrow beside **Remote Models** in the toolbar or model picker.
+   It shares the controls in **Settings → Orchestration**. Choose a
    **Default Worker Model** before enabling [worker agents](docs/chat.md#worker-agents)
    for read-only tasks. Optionally [route those tasks](docs/decision-models.md#worker-routing)
    to selected fast and reasoning models.
