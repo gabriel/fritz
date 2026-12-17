@@ -14,12 +14,16 @@ struct DecisionModelInventory: Decodable {
             modelName.map { "\($0) · \(name)" } ?? name
         }
 
+        var shortName: String {
+            ModelGuidance.decisionShortName(modelID: modelId) ?? modelName ?? name
+        }
+
         var pickerItem: ModelPickerItem<String> {
             let isLocal = id.hasPrefix("local:")
             let provider = isLocal ? PickerProvider(.ollaya)
                 : PickerProvider(id: "remote-decision", displayName: "Remote Decision Models", groupID: "remote-decision")
             return .init(id: id, value: id, displayName: displayName,
-                         modelID: modelId, provider: provider, isInstalled: isLocal)
+                         modelID: modelId, provider: provider, shortName: shortName, isInstalled: isLocal)
         }
     }
 
@@ -32,35 +36,26 @@ struct DecisionModelInventory: Decodable {
         return .init(id: id, value: id, displayName: "Automatic", modelID: id, provider: .init(.ollaya))
     }
 
+    func selectedModel(for preference: String) -> Model? {
+        let id = preference == AppSettings.automaticDecisionModel ? automaticModelId : preference
+        return models.first { $0.id == id }
+    }
+
     func buttonTitle(for preference: String) -> String {
-        let automatic = preference == AppSettings.automaticDecisionModel
-        let id = automatic ? automaticModelId : preference
-        return models.first { $0.id == id }?.displayName ?? (automatic ? "Decision Model…" : "Unavailable Model")
+        selectedModel(for: preference)?.shortName
+            ?? (preference == AppSettings.automaticDecisionModel ? "Decision" : "Unavailable")
     }
 }
 
-struct DecisionModelPicker: View {
-    enum Placement { case composer, settings }
-    let placement: Placement
+/// Keep the decision label current even while the popover is closed or showing LLMs.
+struct DecisionModelReader<Content: View>: View {
+    let placement: DecisionModelPicker.Placement
+    @ViewBuilder let content: (DecisionModelPicker) -> Content
     @Environment(FritzState.self) private var state
-    @Environment(\.openWindow) private var openWindow
     @Environment(\.appearsActive) private var appearsActive
     @State private var inventory: DecisionModelInventory?
     @State private var error: String?
     @State private var refresh = UUID()
-    @State private var isPresented = false
-
-    private var selection: String { state.settings.decisionModel }
-
-    private var title: String {
-        if error != nil { return "Unavailable" }
-        return inventory?.buttonTitle(for: selection) ?? "Loading…"
-    }
-
-    private var summary: String {
-        guard selection == AppSettings.automaticDecisionModel, error == nil, let inventory else { return title }
-        return inventory.automaticModelId == nil ? "No decision model available" : "Automatic · \(title)"
-    }
 
     private var runningDecisionModel: String? {
         // Stop retains the session until the agent confirms that the worker has exited.
@@ -71,57 +66,62 @@ struct DecisionModelPicker: View {
     }
 
     var body: some View {
-        Group {
-            switch placement {
-            case .composer: button
-            case .settings: content
+        content(DecisionModelPicker(placement: placement, state: state, inventory: inventory, error: error,
+                                    refresh: { refresh = UUID() }))
+            .onChange(of: appearsActive) { if appearsActive { refresh = UUID() } }
+            .onChange(of: runningDecisionModel) { refresh = UUID() }
+            .onChange(of: state.providers.modelDownloads.completedDownloads) { refresh = UUID() }
+            .onChange(of: state.providers.connections) { refresh = UUID() }
+            .onChange(of: state.agent.isRunning) { refresh = UUID() }
+            .task(id: refresh) {
+                do {
+                    let result: DecisionModelInventory = try await state.agent.request("decisions.models")
+                    try Task.checkCancellation()
+                    inventory = result
+                    error = nil
+                } catch is CancellationError {
+                } catch {
+                    guard !Task.isCancelled else { return }
+                    self.error = error.localizedDescription
+                }
             }
-        }
-        .onChange(of: appearsActive) { if appearsActive { refresh = UUID() } }
-        .onChange(of: runningDecisionModel) { refresh = UUID() }
-        .onChange(of: state.providers.modelDownloads.completedDownloads) { refresh = UUID() }
-        .onChange(of: state.providers.connections) { refresh = UUID() }
-        .onChange(of: state.agent.isRunning) { refresh = UUID() }
-        .task(id: refresh) {
-            do {
-                let result: DecisionModelInventory = try await state.agent.request("decisions.models")
-                try Task.checkCancellation()
-                inventory = result
-                error = nil
-            } catch is CancellationError {
-            } catch {
-                guard !Task.isCancelled else { return }
-                self.error = error.localizedDescription
-            }
-        }
+    }
+}
+
+struct DecisionModelPicker: View {
+    enum Placement { case composer, settings }
+    let placement: Placement
+    let state: FritzState
+    let inventory: DecisionModelInventory?
+    let error: String?
+    let refresh: () -> Void
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.dismiss) private var dismiss
+
+    private var selection: String { state.settings.decisionModel }
+
+    var title: String {
+        if error != nil { return "Unavailable" }
+        return inventory?.buttonTitle(for: selection) ?? "Loading…"
     }
 
-    private var button: some View {
-        Button {
-            refresh = UUID()
-            isPresented = true
-        } label: {
-            HStack(spacing: 4) {
-                Image(systemName: "checkmark.circle")
-                Text(title).lineLimit(1).truncationMode(.tail)
-                Image(systemName: "chevron.down").font(.caption).foregroundStyle(.secondary)
-            }
+    var summary: String {
+        guard error == nil, let inventory else { return title }
+        let automatic = selection == AppSettings.automaticDecisionModel
+        guard let model = inventory.selectedModel(for: selection) else {
+            return automatic ? "No decision model available" : "Unavailable model"
         }
-        .buttonStyle(FritzButtonStyle(.floating, size: .small))
-        .accessibilityLabel("Choose Decision Model")
-        .accessibilityValue(summary)
-        .help("Decision Model · \(summary)")
-        .popover(isPresented: $isPresented, arrowEdge: .bottom) { content.frame(width: 440).frame(minHeight: 260) }
+        return automatic ? "Automatic · \(model.displayName)" : model.displayName
     }
 
-    @ViewBuilder private var content: some View {
+    @ViewBuilder var body: some View {
         if let error {
             ContentUnavailableView {
                 Label("Decision Models Unavailable", systemImage: "exclamationmark.triangle")
             } description: {
                 Text(error)
             } actions: {
-                Button("Retry") { refresh = UUID() }
+                Button("Retry", action: refresh)
             }
         } else if let inventory {
             switch placement {
@@ -143,7 +143,6 @@ struct DecisionModelPicker: View {
                 selectModel: { model in
                     state.settings.decisionModel = model.value
                     if let error = state.settings.error { state.workspace.errorToasts.show(error, severity: .error) }
-                    isPresented = false
                 },
                 configureModels: { openModels(.remote) },
                 configureLocalModels: { openModels(.local) },
@@ -158,7 +157,7 @@ struct DecisionModelPicker: View {
     }
 
     private func openModels(_ location: ModelsLocation) {
-        isPresented = false
+        if placement == .composer { dismiss() }
         switch location {
         case .local: state.localDecisionCatalogRequest = UUID()
         case .remote: state.remoteDecisionCatalogRequest = UUID()

@@ -40,6 +40,7 @@ public struct ModelPickerItem<Value>: Identifiable {
   public let displayName: String
   public let modelID: String
   public let displayProvider: PickerProvider
+  public let shortName: String?
   public let sourceName: String?
   public let isRecommended: Bool
   public let badge: PickerBadge?
@@ -48,7 +49,7 @@ public struct ModelPickerItem<Value>: Identifiable {
   public let details: String?
   public init(
     id: String, value: Value, displayName: String, modelID: String,
-    provider: PickerProvider, sourceName: String? = nil,
+    provider: PickerProvider, shortName: String? = nil, sourceName: String? = nil,
     isRecommended: Bool = true, badge: PickerBadge? = nil, isInstalled: Bool = false, details: String? = nil
   ) {
     self.id = id
@@ -56,6 +57,7 @@ public struct ModelPickerItem<Value>: Identifiable {
     self.displayName = displayName
     self.modelID = modelID
     self.displayProvider = provider
+    self.shortName = shortName
     self.sourceName = sourceName
     self.isRecommended = isRecommended
     self.badge = badge

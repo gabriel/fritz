@@ -246,8 +246,11 @@ the following surfaces, include these behaviors:
   native setup/edit/download/import/export titles, forms, pickers, disclosure
   controls and buttons in light/dark appearance,
   successful setup selecting the chosen model, and decision-model exclusion from
-  chat. Open the composer's checkmark button at minimum width. Verify that only
-  decision models and Automatic appear, the setup buttons open filtered catalogs,
+  the LLM list. Check the combined LLM + Decision button at minimum width.
+  Verify the short names, fork symbols and full names in help. Search by short
+  name, then switch segments and check that only the LLM segment has thinking
+  and speed options. Verify that Decision shows only decision models and
+  Automatic, the setup buttons open filtered catalogs,
   and the selection matches Settings → Decision across chats and relaunch.
   Check that Automatic shows the running local decision model and updates after
   stopping it. Remove a selected provider and check the unavailable label. Verify

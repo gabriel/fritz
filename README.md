@@ -22,8 +22,8 @@ to available memory each time it loads a local model.
 
 Open a local model or choose **Show Models** on a remote provider to read
 descriptions, supported reasoning settings and defaults. In chat, open the
-model picker to change **Thinking**. Switching models selects the new model’s
-default. Reopening a thread keeps its supported selection. For example,
+model picker and select **LLM** to change **Thinking**. Switching models
+selects the new model’s default. Reopening a thread keeps its supported selection. For example,
 [Qwen4](https://huggingface.co/Qwen/Qwen4-35B-A3B) defaults to High.
 [Swift Qwen4](https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B) uses fewer
 thinking tokens and Fritz fixes it at the publisher’s recommended Extra High.
@@ -41,7 +41,7 @@ follow-up questions, time calculations, file actions and reminder intent.
 
 1. On macOS 15 or later, open the downloaded DMG, drag Fritz to Applications,
    eject the disk image and open Fritz.
-2. Click **Choose Model…** in the composer. Select **Local** to
+2. Click **Choose Model…** in the composer. Under **LLM**, select **Local** to
    [download a model](docs/local-models.md) without an API key, or **Remote**
    to [connect a provider](docs/providers.md) such as OpenAI, Anthropic,
    Gemini, OpenRouter or Ollama. Fritz stores keys in macOS Keychain.
@@ -49,8 +49,9 @@ follow-up questions, time calculations, file actions and reminder intent.
    [**Context**](docs/chat.md#context-and-browsing) with the brain in the toolbar
    to edit prompts, manage memories, choose tools and review the estimated
    input size before sending.
-   Use the checkmark button beside the chat model to choose a
-   [decision model](docs/decision-models.md) for this workspace.
+   The composer shows both models together, for example **Astra 6.3 + Kev 1.0**.
+   Open the picker and select **Decision** to change the workspace’s
+   [decision model](docs/decision-models.md).
    To save facts and preferences from new messages, enable
    [automatic memories](docs/chat.md#automatic-memories) in **Settings → Memory**.
 4. Start a **New Chat** with ⌘N. Open [**Previous Chats**](docs/chat.md#previous-chats)

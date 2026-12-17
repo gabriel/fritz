@@ -579,7 +579,9 @@ struct LocalModelStatus: Identifiable {
     }
 
     var toolbarName: String {
-        name.prefix { $0 != "(" }.split(whereSeparator: \.isWhitespace).prefix(2).joined(separator: " ")
+        ModelGuidance.lookup(.adapter(.fritz), modelID: id).shortName
+            ?? ModelGuidance.lookup(.adapter(.ollaya), modelID: id).shortName
+            ?? name.prefix { $0 != "(" }.split(whereSeparator: \.isWhitespace).prefix(2).joined(separator: " ")
     }
 
     init?(id: String, session: ModelsRuntimeSession, name: String?) {

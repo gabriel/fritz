@@ -34,16 +34,17 @@ def gguf(split_count, architecture=b"llama"):
 
 
 class HubRefreshTests(unittest.TestCase):
-    def test_feed_updates_do_not_expand_reviewed_effort_choices(self):
+    def test_feed_updates_preserve_short_names_and_reviewed_effort_choices(self):
         refresh = runpy.run_path(str(SCRIPT))["import_info"]
         choices = [{"type": "effort", "values": ["high"], "default": "high"}]
-        previous = {"openrouter": {"models": {"known": {"reasoning_options": choices}}}}
+        previous = {"openrouter": {"models": {"known": {"reasoning_options": choices, "short_name": "Swift ↯"}}}}
         feeds = {key: {"models": {"example": {}}} for key in ("google", "anthropic", "openai")}
         feeds["openrouter"] = {"models": {
             model: {"reasoning_options": [{"type": "effort", "values": ["low", "high"], "default": "low"}]}
             for model in ("known", "new")
         }}
         models = refresh(feeds, previous)["openrouter"]["models"]
+        self.assertEqual(models["known"]["short_name"], "Swift ↯")
         self.assertEqual(models["known"]["reasoning_options"], choices)
         self.assertNotIn("default", models["new"]["reasoning_options"][0])
 

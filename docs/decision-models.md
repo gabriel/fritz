@@ -9,9 +9,10 @@ decision provider is configured with a key, tool-capable chat models can call
 `evaluate_decision` for a probability, a choice among named options, or a score
 over ordered levels.
 
-Click the checkmark button next to the chat model in the composer. It shows
-the current decision model, including the model **Automatic** would use.
-The picker lists installed local decision models and configured remote decision
+The composer shows the decision model after the **+** in the model button.
+When you use **Automatic**, it shows the model Fritz would choose now.
+Click the button and select **Decision** at the top of the picker to see
+installed local decision models and configured remote decision
 providers. Use the chip or cloud button to open the corresponding catalog
 filtered to Decision Models.
 
@@ -52,8 +53,8 @@ mappings and limits.
 
 In **Remote Models**, click **+**, filter **Provider** by **System1**, and add
 **TypeSafe** with a TypeSafe API key. **Jev** (`jev-latest`) is its decision model.
-Fritz stores the key in Keychain and shows TypeSafe alongside LLM providers; Jev never
-appears in the chat model picker or becomes the default chat provider. Its separate
+Fritz stores the key in Keychain. Jev appears under **Decision** and cannot
+become the default chat provider. Its separate
 private-pipe harness accepts Choice, Score, and Noul questions and returns validated
 answers with probabilities. The agent exposes this runtime through `decisions.evaluate`.
 

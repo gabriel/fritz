@@ -145,7 +145,7 @@ struct FritzSettingsView: View {
         case .harness:
             FritzHarnessSettingsView(settings: state.settings)
         case .decision:
-            DecisionModelPicker(placement: .settings)
+            DecisionModelReader(placement: .settings) { picker in picker }
                 .environment(state)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .calendar:

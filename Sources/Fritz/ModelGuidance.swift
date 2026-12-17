@@ -3,6 +3,7 @@ import Foundation
 /// Request options stay pinned to the same catalog as the bundled harness.
 /// A reasoning capability alone does not establish that effort can be set.
 public struct ModelGuidance: Sendable {
+    public let shortName: String?
     public let description: String?
     public let efforts: [ChatReasoningEffort]
     public let defaultEffort: ChatReasoningEffort?
@@ -30,10 +31,19 @@ public struct ModelGuidance: Sendable {
             option.default != nil && (!ollama || option.tags?.contains { $0.lowercased() == tag } == true)
         }
         let choices: [ChatReasoningEffort] = option?.type == "toggle" ? [.none, .on] : option?.values ?? []
-        return Self(description: entry?.description, efforts: reviewed?.reasoningEfforts ?? choices,
+        let variant = entry?.variants?.first { $0.tag.lowercased() == tag }
+        return Self(shortName: variant?.short_name ?? entry?.short_name,
+                    description: entry?.description, efforts: reviewed?.reasoningEfforts ?? choices,
                     defaultEffort: reviewed?.defaultReasoning ?? option?.default,
                     reasons: entry?.reasoning == true || entry?.capabilities?.contains("Reasoning") == true
                         || entry?.capabilities?.contains("thinking") == true)
+    }
+
+    public static func decisionShortName(modelID: String) -> String? {
+        for provider in AIProviderKind.allCases where provider.category == .decision {
+            if let name = entries[provider.rawValue]?[modelID]?.short_name { return name }
+        }
+        return nil
     }
 
     private struct Option: Decodable, Sendable {
@@ -44,7 +54,13 @@ public struct ModelGuidance: Sendable {
     }
 
     private struct Entry: Decodable, Sendable {
+        struct Variant: Decodable, Sendable {
+            let tag: String
+            let short_name: String
+        }
         let id: String
+        let short_name: String?
+        let variants: [Variant]?
         var description: String?
         let reasoning: Bool?
         let capabilities: [String]?

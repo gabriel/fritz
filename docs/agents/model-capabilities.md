@@ -10,6 +10,20 @@ Increase the top-level integer `catalog_version` on every content change.
 CI compares catalog content and version with the PR base. The import script
 bumps the version when it changes provider metadata.
 
+## Composer names
+
+Set `short_name` on each entry in `model_info.providers`, `local_chat`,
+`local_decision`, `remote_decision`, and `ollama_local`, including explicit
+Ollama variants. Verified and reviewed API IDs use their provider metadata.
+The importer preserves these labels. Review new entries after a refresh.
+The catalog check flags missing names or duplicates within a provider or inventory.
+
+Keep the family and version recognizable, as in **Astra 6.3** or **Kev 1.0**.
+Use the same label across providers for the same model. Add a distinct symbol
+for each fork of a family, such as **Qwen 4 ↯** for Swift or **Qwen 4 ◇** for
+Huihui. Circled digits distinguish alternate quantizations. Keep the full
+name, model ID, and request settings independent of the composer label.
+
 ## Descriptions and reasoning
 
 Each model needs a short description covering what distinguishes it. Local

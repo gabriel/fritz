@@ -71,6 +71,7 @@ public enum ModelPickerData<Value> {
     guard !query.isEmpty else { return models }
     return models.filter {
       $0.displayName.localizedStandardContains(query) || $0.modelID.localizedStandardContains(query)
+        || $0.shortName?.localizedStandardContains(query) == true
         || $0.displayProvider.displayName.localizedStandardContains(query)
         || $0.displayProvider.modelSectionName.localizedStandardContains(query)
         || $0.sourceName?.localizedStandardContains(query) == true
