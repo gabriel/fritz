@@ -12,7 +12,7 @@ enum FritzSettingsTab: String, Identifiable {
     case general
     case workspaces
     case harness
-    case decision
+    case orchestration = "decision" // Preserve the saved Settings page across the rename.
     case memory
     case calendar
     case whatsapp
@@ -31,7 +31,7 @@ enum FritzSettingsTab: String, Identifiable {
         case .workspaces: "Workspaces"
         case .openUI: "OpenUI"
         case .harness: "Harness"
-        case .decision: "Decision"
+        case .orchestration: "Orchestration"
         case .memory: "Memory"
         case .calendar: "Calendar"
         case .whatsapp: "WhatsApp"
@@ -49,7 +49,7 @@ enum FritzSettingsTab: String, Identifiable {
         case .workspaces: "square.stack.3d.up"
         case .openUI: "rectangle.3.group"
         case .harness: "slider.horizontal.3"
-        case .decision: "checkmark.circle"
+        case .orchestration: OrchestrationButton.systemImage
         case .memory: "brain"
         case .calendar: "calendar"
         case .whatsapp: "phone.bubble"
@@ -80,7 +80,7 @@ struct FritzSettingsView: View {
             settingsRows([.general, .workspaces])
 
             Section("Chat") {
-                settingsRows([.harness, .decision, .memory, .tools])
+                settingsRows([.harness, .orchestration, .memory, .tools])
             }
             Section("Integrations") {
                 settingsRows([.integrations, .calendar, .whatsapp, .telegram])
@@ -119,7 +119,7 @@ struct FritzSettingsView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Toggle("Automatically Save Memories", isOn: $settings.automaticMemories)
                         .toggleStyle(.switch)
-                    Text("When enabled, Fritz sends excerpts from your new messages and saved memories to the model in Settings → Decision. Automatic can use a remote provider.")
+                    Text("When enabled, Fritz sends excerpts from your new messages and saved memories to the model in Settings → Orchestration. Automatic can use a remote provider.")
                         .font(.footnote).foregroundStyle(.secondary)
                     if let error = settings.error { Text(error).foregroundStyle(.orange) }
                 }
@@ -141,8 +141,8 @@ struct FritzSettingsView: View {
             FritzOpenUISettingsView(settings: state.settings)
         case .harness:
             FritzHarnessSettingsView(settings: state.settings)
-        case .decision:
-            FritzDecisionSettingsView(state: state, setup: $decisionSetup)
+        case .orchestration:
+            FritzOrchestrationSettingsView(state: state, setup: $decisionSetup)
         case .calendar:
             CalendarSettingsView(calendar: state.calendar)
         case .telegram:
@@ -233,14 +233,14 @@ struct DecisionModelInventory: Decodable {
     }
 }
 
-struct FritzDecisionWindow: View {
-    static let id = "decision-model"
+struct FritzOrchestrationWindow: View {
+    static let id = "orchestration"
     let state: FritzState
     @Environment(\.colorScheme) private var colorScheme
     @State private var setup: ChatModelOption?
 
     var body: some View {
-        FritzDecisionSettingsView(state: state, setup: $setup)
+        FritzOrchestrationSettingsView(state: state, setup: $setup)
             .font(settingsRowFont)
             .background(FritzWindowStyle.settingsBackground(colorScheme))
             .clipShape(.rect(cornerRadius: FritzWindowStyle.cornerRadius))
@@ -248,16 +248,22 @@ struct FritzDecisionWindow: View {
     }
 }
 
-private struct FritzDecisionSettingsView: View {
+private struct FritzOrchestrationSettingsView: View {
     let state: FritzState
-    @Binding var setup: ChatModelOption?
+    @Bindable private var settings: AppSettings
+    @Binding private var setup: ChatModelOption?
     @Environment(\.openWindow) private var openWindow
     @State private var inventory: DecisionModelInventory?
     @State private var error: String?
     @State private var refresh = UUID()
 
+    init(state: FritzState, setup: Binding<ChatModelOption?>) {
+        self.state = state
+        self.settings = state.settings
+        self._setup = setup
+    }
+
     var body: some View {
-        @Bindable var settings = state.settings
         let providers = state.providers
         SettingsForm {
             Section {
@@ -300,6 +306,7 @@ private struct FritzDecisionSettingsView: View {
                     }
                 }
             }
+            workerRoutingSection
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
@@ -312,8 +319,8 @@ private struct FritzDecisionSettingsView: View {
                                  decisionSelection: $settings.decisionModel)
         }
         .onChange(of: providers.agent.isRunning) { refresh = UUID() }
-        .task(id: settings.decisionToolEnabled ? refresh : nil) {
-            guard settings.decisionToolEnabled else {
+        .task(id: needsInventory ? refresh : nil) {
+            guard needsInventory else {
                 inventory = nil
                 error = nil
                 return
@@ -329,6 +336,85 @@ private struct FritzDecisionSettingsView: View {
                 self.error = error.localizedDescription
             }
         }
+    }
+
+    private var routingEnabled: Bool { settings.workerRouting.enabled }
+    private var needsInventory: Bool { settings.decisionToolEnabled || routingEnabled }
+
+    private var workerRoutingSection: some View {
+        Section {
+            workerPicker("Default Worker Model", selection: $settings.workerRouting.defaultModel, required: true)
+            Toggle("Worker Agents", isOn: $settings.workerAgentsEnabled)
+                .disabled(!settings.canEnableWorkers)
+            Toggle("Route Workers by Task", isOn: $settings.workerRouting.enabled)
+                .disabled(settings.workerRouting.defaultModel == nil && !routingEnabled)
+            if routingEnabled {
+                if let inventory, error == nil {
+                    ModelPickerField(
+                        "Routing Decision Model", models: inventory.pickerItems.filter { $0.id.hasPrefix("remote:") },
+                        selectedModelID: settings.workerRouting.decisionModel,
+                        placeholder: settings.workerRouting.decisionModel == nil ? "Choose Model…" : "Unavailable Model",
+                        configureModels: { openModels(.remote) }
+                    ) { choice in
+                        if case .select(let id) = choice { settings.workerRouting.decisionModel = id }
+                    }
+                }
+                workerPicker("Fast Model", selection: $settings.workerRouting.fast)
+                workerPicker("Reasoning Model", selection: $settings.workerRouting.reasoning)
+            }
+            if settings.workerRouting.defaultModel?.local == false || routingEnabled {
+                Toggle("Include Local Chats", isOn: $settings.workerRouting.includeLocalChats)
+            }
+        } header: {
+            Text("Worker Models")
+        } footer: {
+            if settings.workerRouting.defaultModel == nil {
+                Text("Choose a default worker model before enabling Worker Agents.")
+            } else if settings.workerRouting.configured && !settings.canEnableWorkers {
+                Text("A selected worker model is unavailable. Choose another model.")
+            }
+            if settings.workerRouting.defaultModel?.local == true {
+                Text("Local workers are available only in chats using that same local model.")
+            }
+            if routingEnabled {
+                if !settings.decisionToolEnabled {
+                    if let error {
+                        Text(error).foregroundStyle(.red)
+                        Button("Retry") { refresh = UUID() }
+                    } else if inventory == nil {
+                        ProgressView("Loading Decision Models")
+                    }
+                }
+                if settings.workerRouting.decisionModel == nil
+                    || (settings.workerRouting.fast == nil && settings.workerRouting.reasoning == nil) {
+                    Text("Routing requires a remote Decision Model and a Fast or Reasoning model.")
+                }
+                if inventory?.models.contains(where: { $0.id.hasPrefix("remote:") }) == false {
+                    modelWindowLink("Open Remote Models", location: .remote)
+                }
+                Text("The Decision Model receives short excerpts of worker assignments. Fast handles routine tasks and Reasoning handles complex analysis. Uncertain tasks use the default worker model.")
+            }
+            Text("Selected worker providers can receive assignments, dependency reports and data from enabled sources. Additional charges may apply.")
+        }
+    }
+
+    private func workerPicker(_ label: LocalizedStringKey, selection: Binding<WorkerRouting.Target?>,
+                              required: Bool = false) -> some View {
+        let models = settings.workerModels().compactMap { model -> ModelPickerItem<WorkerRouting.Target?>? in
+            guard let id = model.connectionID, required || !model.provider.isNative else { return nil }
+            let target = WorkerRouting.Target(connectionId: id, model: model.modelID, local: model.provider.isNative)
+            let name = model.connectionName.map { "\(model.displayName) · \($0)" } ?? model.displayName
+            return .init(id: target.id, value: target, displayName: name, modelID: model.modelID,
+                         provider: .init(model.provider), sourceName: model.connectionName)
+        }
+        return ModelPickerField(
+            label, models: models, selectedModelID: selection.wrappedValue?.id ?? "none",
+            placeholder: "Unavailable Model",
+            defaultModel: .init(id: "none", value: nil, displayName: required ? "None" : "Default Worker Model",
+                                modelID: "none", provider: .init(.fritz)),
+            configureModels: { openWindow(id: "remote-models") },
+            configureLocalModels: required ? { openWindow(id: "local-models") } : nil
+        ) { selection.wrappedValue = $0 }
     }
 
     private func modelWindowLink(_ title: LocalizedStringKey, location: ModelsLocation) -> some View {

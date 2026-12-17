@@ -5,8 +5,8 @@
 ## Decisions in chat
 
 Click the branching arrow beside **Remote Models** in the chat toolbar or
-model picker to open **Decision Model**. This window and **Settings → Decision**
-share the same controls and saved model choice.
+model picker to open **Orchestration**. This window and **Settings → Orchestration**
+share the same decision model and worker settings.
 
 Turn on **Enable Decision Tool** to show the model picker. The tool starts
 off in new workspaces. Turning it off keeps your
@@ -18,7 +18,7 @@ decision provider with a key, tool-capable chat models can call
 `evaluate_decision` for a probability, a choice among named options, or a score
 over ordered levels.
 
-In **Settings → Decision**, leave **Automatic** selected to use the running
+In **Settings → Orchestration**, leave **Automatic** selected to use the running
 local decision model first, then the smallest installed local decision model,
 then the first configured remote decision provider. Remote decision providers
 receive the evidence supplied to the tool.
@@ -36,7 +36,7 @@ saved memories to the decision model after a successful reply. This works
 even when the chat tool is off.
 
 Download a decision model from **Local Models** or add a decision provider in
-**Remote Models**. The catalog buttons in **Settings → Decision** open each list
+**Remote Models**. The catalog buttons in **Settings → Orchestration** open each list
 with its Decision Models filter active. Decision models are
 available to the decision tool after setup.
 
@@ -48,6 +48,40 @@ weights are loaded. With no local decision model running, a selected local
 model loads for the duration of each judgment. Open **Model Status** at the
 top right to see local decision models alongside local chat models. A model
 loaded for one judgment disappears when its process exits.
+
+## Worker routing
+
+In **Settings → Orchestration**, choose a **Default Worker Model**. For one fixed
+worker model, leave **Route Workers by Task** off. For automatic routing,
+turn it on and choose a configured remote Decision Model and at least one
+Fast or Reasoning model from Remote Models. Then enable **Worker Agents**.
+The Decision Tool can stay off. Each workspace saves its own choices.
+Only the worker models you select can receive delegated work.
+
+| Selection | When Fritz uses it |
+| --- | --- |
+| Fast Model | Lookups, extraction, formatting and short summaries |
+| Reasoning Model | Complex analysis, verification and synthesis |
+| Default Worker Model | General or uncertain tasks, unassigned roles and all tasks when routing is off |
+
+For example, ask Fritz to delegate extracting dates from notes and comparing
+the dates for conflicts. The original chat model plans the tasks and writes
+the answer. Expand activity to see which model handled each worker. A direct
+reply skips the routing call.
+
+With routing on, one remote judgment per plan receives the first 768 UTF-8 bytes of each
+assignment, a truncation marker if needed, its source category and its
+dependency count. Assignments can contain private details. The selected worker
+providers receive the full assignments, declared dependency reports and data
+from each worker’s enabled source. Extra requests can increase latency and cost.
+Leave **Include Local Chats** off to keep Fritz-managed local chats out of
+remote worker routing.
+
+Fritz uses a Fast or Reasoning model only when both the chosen class probability and
+the Decision Model’s confidence reach 75%. The threshold is a policy choice.
+Actual classification accuracy can vary. A missing connection or a failed
+judgment stops delegation. Choose another available model or turn routing off
+to use the default worker model for every task.
 
 ## OpenAI Decisions
 
@@ -89,7 +123,7 @@ exceeding the model context.
 **PPLX Decider Flash v1.2 (Q8_0)** is a 5.16 GB download from Perplexity's pinned
 GGUF release. Fritz uses Metal for local text-only Noul, Choice, and Score
 judgments with a 4,096-token combined state and question budget. Install it in
-**Local Models**, then choose it in **Settings → Decision**. **Start** keeps it
+**Local Models**, then choose it in **Settings → Orchestration**. **Start** keeps it
 loaded for successive judgments. The catalog recommends 12 GiB of system RAM.
 
 ## CLI

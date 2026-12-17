@@ -1,6 +1,8 @@
 //! Turn-scoped workers. All futures are owned by the coordinator's tool call.
 use super::{
-    Call, ContextSettings, Engine, Host, Input, ToolDefinition, ToolResult, WorkspaceHost,
+    Call, ContextSettings, Engine, Host, Input, ToolDefinition, ToolRelay, ToolResult,
+    WorkspaceHost,
+    routing::{ROUTE, WorkerModel},
 };
 use crate::{config::ProviderKind, provider, tools};
 use anyhow::{Context, Result, ensure};
@@ -41,7 +43,7 @@ pub(super) fn definition(registry: &fritz_harness::tools::ToolSet) -> Result<Too
         .collect();
     Ok(serde_json::from_value(json!({
         "name": TOOL,
-        "description":"Run one plan of up to four read-only workers using this model. Independent tasks can overlap. Results return together. List dependencies first.",
+        "description":"Run one plan of up to four read-only workers on the models configured by the user. Independent tasks can overlap. Results return together. List dependencies first.",
         "parameters":{"type":"object","additionalProperties":false,"required":["tasks"],"properties":{
             "tasks":{"type":"array","minItems":1,"maxItems":MAX_TASKS,"items":{
                 "type":"object","additionalProperties":false,"required":["id","task","source","depends_on"],
@@ -116,6 +118,8 @@ pub(super) struct Pool {
     template: Input,
     context: ContextSettings,
     engine: Option<Arc<Engine>>,
+    relay: Arc<ToolRelay>,
+    models: BTreeMap<String, WorkerModel>,
     started: AtomicBool,
     usage: AtomicUsize,
     turns: AtomicUsize,
@@ -129,10 +133,16 @@ impl Pool {
         parent: &Input,
         context: Option<ContextSettings>,
         engine: Option<Arc<Engine>>,
+        relay: Arc<ToolRelay>,
+        models: BTreeMap<String, WorkerModel>,
     ) -> Result<Self> {
         ensure!(
             parent.connection.provider != ProviderKind::Fritz || engine.is_some(),
             "Start the resident local model before using workers."
+        );
+        ensure!(
+            models.contains_key("default"),
+            "Choose a default worker model in Settings → Orchestration."
         );
         let req = &parent.request;
         let template = Input {
@@ -156,6 +166,8 @@ impl Pool {
             template,
             context,
             engine,
+            relay,
+            models,
             started: AtomicBool::new(false),
             usage: AtomicUsize::new(0),
             turns: AtomicUsize::new(req.max_turns),
@@ -196,6 +208,48 @@ impl Pool {
         Ok(())
     }
 
+    async fn route(&self, host: &WorkspaceHost, plan: &Plan) -> Result<BTreeMap<String, String>> {
+        let assignments: BTreeMap<_, _> = plan
+            .tasks
+            .iter()
+            .enumerate()
+            .map(|(index, task)| {
+                (
+                    format!("task{index}"),
+                    json!({
+                        "assignment":tools::bounded(&task.task, 768),
+                        "source":task.source,
+                        "dependencyCount":task.depends_on.len(),
+                    }),
+                )
+            })
+            .collect();
+        let reply = self
+            .relay
+            .request(
+                json!({"type":"host_tool_call","name":ROUTE,"assignments":assignments}),
+                crate::decision_client::TOOL_RELAY_TIMEOUT,
+                host.emit,
+            )
+            .await?;
+        if let Some(message) = reply["error"].as_str() {
+            anyhow::bail!("Worker routing failed: {message}");
+        }
+        host.emit_model_event(json!({
+            "type":"usage","provider":reply["provider"],"modelId":reply["modelId"],
+            "usage":reply["usage"].as_object().cloned().unwrap_or_default()
+        }));
+        let mut roles = BTreeMap::new();
+        for (index, task) in plan.tasks.iter().enumerate() {
+            let role = reply["roles"][format!("task{index}")]
+                .as_str()
+                .context("Missing worker classification.")?;
+            ensure!(self.models.contains_key(role), "Unconfigured worker role.");
+            roles.insert(task.id.clone(), role.to_owned());
+        }
+        Ok(roles)
+    }
+
     pub(super) async fn execute(&self, host: &WorkspaceHost, call: &Call) -> Result<ToolResult> {
         let available = host.tools()?;
         let plan = Plan::parse(&call.arguments, &available).and_then(|plan| {
@@ -213,6 +267,27 @@ impl Pool {
                 activity.finish(false, &error);
                 return Ok(ToolResult::json(json!({"error":error}), true));
             }
+        };
+        let roles = if self.models.len() > 1 {
+            let activity = Activity::start(
+                host,
+                ROUTE,
+                "Choosing worker models",
+                json!({"tasks":plan.tasks.len()}),
+            );
+            match self.route(host, &plan).await {
+                Ok(roles) => {
+                    activity.finish(true, "Worker models selected.");
+                    roles
+                }
+                Err(error) => {
+                    let error = error.to_string();
+                    activity.finish(false, &error);
+                    return Ok(ToolResult::json(json!({"error":error}), true));
+                }
+            }
+        } else {
+            BTreeMap::new()
         };
         let limit = if self.engine.is_some() { 1 } else { 2 };
         let mut pending: Vec<_> = plan.tasks.iter().collect();
@@ -232,7 +307,8 @@ impl Pool {
                     .iter()
                     .map(|id| (id, results[id].clone()))
                     .collect();
-                running.push(self.run_task(host, task, dependencies, &available));
+                let role = roles.get(&task.id).map_or("default", String::as_str);
+                running.push(self.run_task(host, task, dependencies, &available, role));
             }
             let (id, outcome) = running
                 .next()
@@ -249,11 +325,17 @@ impl Pool {
         task: &Task,
         dependencies: BTreeMap<&String, Value>,
         available: &[ToolDefinition],
+        role: &str,
     ) -> (String, Value) {
+        let selected = &self.models[role];
+        let same = selected.connection.id == self.template.connection.id
+            && selected.model == self.template.request.model;
+        let target = (!same).then_some(selected);
+        let title = format!("Worker · {} · {role} · {}", task.id, selected.model);
         let activity = Activity::start(
             host,
             TOOL,
-            &format!("Worker · {}", task.id),
+            &title,
             json!({"source":task.source,"depends_on":task.depends_on}),
         );
         let outcome = if dependencies.values().any(|v| v["status"] != "completed") {
@@ -267,10 +349,25 @@ impl Pool {
                 tools: vec![],
                 images: vec![],
             });
+            let mut context = self.context;
+            let (connection, api_key, engine) = if let Some(target) = target {
+                request.connection_id = target.connection.id.to_string();
+                request.model = target.model.clone();
+                request.effort = None;
+                request.speed = None;
+                context.reported_context = None;
+                (target.connection.clone(), target.api_key.clone(), None)
+            } else {
+                (
+                    self.template.connection.clone(),
+                    self.template.api_key.clone(),
+                    self.engine.clone(),
+                )
+            };
             let input = Input {
                 request,
-                connection: self.template.connection.clone(),
-                api_key: self.template.api_key.clone(),
+                connection,
+                api_key,
             };
             let worker = WorkerHost {
                 host,
@@ -289,14 +386,18 @@ impl Pool {
             );
             let result = super::run_with_policy(
                 input,
-                Some(self.context),
+                Some(context),
                 None,
-                self.engine.clone(),
+                engine,
                 &system,
                 &worker,
                 &|mut event| {
                     if event["type"] == "usage" {
                         event["workerId"] = json!(task.id);
+                        if let Some(target) = target {
+                            event["provider"] = json!(target.connection.provider);
+                            event["modelId"] = json!(target.model);
+                        }
                         host.emit_model_event(event);
                     }
                 },

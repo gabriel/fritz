@@ -141,6 +141,19 @@ public final class RemoteModelCatalog {
         var source: String?
         if !calls.isEmpty, calls.allSatisfy({ $0.providerCostUSD.map { $0.isFinite && $0 >= 0 } == true }) {
             cost = calls.reduce(0) { $0 + $1.providerCostUSD! }; source = "provider"
+        } else if calls.contains(where: { $0.routedModel != nil }) {
+            let costs = calls.compactMap { call -> Double? in
+                if let cost = call.providerCostUSD, cost.isFinite, cost >= 0 { return cost }
+                let kind = call.routedModel?.provider ?? provider
+                let id = call.routedModel?.modelID ?? modelID
+                if kind == .fritz || kind == .ollama { return 0 }
+                guard call.hasPricingTokens, call.routedModel != nil || speed == .standard else { return nil }
+                if let decision = decisionModels[kind.id], decision.information["id"] == .string(id) {
+                    return decision.cost?.breakdown(call)?.totalUSD
+                }
+                return pricing(provider: kind, modelID: id)?.breakdown(call)?.totalUSD
+            }
+            if costs.count == calls.count { cost = costs.reduce(0, +); source = "mixed" }
         } else if provider == .fritz || provider == .ollama {
             cost = 0; source = "local"
         } else if speed == .standard, !calls.isEmpty, calls.allSatisfy(\.hasPricingTokens),

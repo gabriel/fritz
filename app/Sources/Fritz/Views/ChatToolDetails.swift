@@ -70,6 +70,7 @@ extension ChatToolActivity {
         case "read_page", "inspect_page", "search_web", "read_web_result": "globe"
         case "click_element": "cursorarrow"
         case "fill_field": "keyboard"
+        case "route_workers": OrchestrationButton.systemImage
         case "run_workers": "person.2"
         case "worker_read": "doc.text.magnifyingglass"
         case "load_skill": "books.vertical"

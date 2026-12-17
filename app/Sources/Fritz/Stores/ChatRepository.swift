@@ -400,7 +400,7 @@ actor ChatRepository {
                 CASE WHEN role = 'assistant' THEN metadata END AS metadata,
                 role = 'user' AND metadata IS NOT NULL AS has_attachments,
                 CASE WHEN tool_count = 0 THEN 0 ELSE
-                    (SELECT count(*) FROM tools WHERE entry_id = entries.id AND name NOT IN ('search_past_chats', 'read_calendar_events', 'load_skill', 'run_workers', 'worker_read'))
+                    (SELECT count(*) FROM tools WHERE entry_id = entries.id AND name NOT IN ('search_past_chats', 'read_calendar_events', 'load_skill', 'run_workers', 'worker_read', 'route_workers'))
                 END AS replayable_tools
             FROM entries WHERE thread_id = ? AND sequence > ? ORDER BY sequence DESC LIMIT ?
             """, [.id(thread), .integer(covered), .integer(Int64(Self.contextTurns * 2))])
@@ -435,7 +435,7 @@ actor ChatRepository {
                 let toolRows = try db().query("""
                     SELECT call_id, name, summary, length(CAST(arguments AS BLOB)) AS args_bytes,
                     length(CAST(result AS BLOB)) AS result_bytes FROM tools
-                    WHERE entry_id = ? AND name NOT IN ('search_past_chats', 'read_calendar_events', 'load_skill', 'run_workers', 'worker_read') ORDER BY position LIMIT 64
+                    WHERE entry_id = ? AND name NOT IN ('search_past_chats', 'read_calendar_events', 'load_skill', 'run_workers', 'worker_read', 'route_workers') ORDER BY position LIMIT 64
                     """, [.id(replyID)])
                 let payloadBytes = toolRows.reduce(0) { $0 + Int(($1["args_bytes"]?.integer ?? 0) + ($1["result_bytes"]?.integer ?? 0)) + 128 }
                 guard toolRows.count == Int(count), bytes + payloadBytes + 128 <= remaining else {

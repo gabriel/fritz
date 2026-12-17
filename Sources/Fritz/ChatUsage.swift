@@ -2,6 +2,11 @@ import Foundation
 
 /// One model call, after all of its provider usage fragments have been combined.
 public struct ChatUsageCall: Codable, Equatable, Sendable {
+    public struct RoutedModel: Codable, Equatable, Sendable {
+        public let provider: AIProviderKind
+        public let modelID: String
+    }
+    public let routedModel: RoutedModel?
     public let reported: Bool
     public let hasPricingTokens: Bool
     public let inputTokens: UInt64
@@ -14,7 +19,9 @@ public struct ChatUsageCall: Codable, Equatable, Sendable {
 
     public init(reported: Bool, inputTokens: UInt64, outputTokens: UInt64, totalTokens: UInt64,
                 cachedInputTokens: UInt64 = 0, cacheCreationInputTokens: UInt64 = 0,
-                providerCostUSD: Double? = nil, localDecision: Bool = false, hasPricingTokens: Bool? = nil) {
+                providerCostUSD: Double? = nil, localDecision: Bool = false, hasPricingTokens: Bool? = nil,
+                routedModel: RoutedModel? = nil) {
+        self.routedModel = routedModel
         self.hasPricingTokens = hasPricingTokens ?? reported
         self.reported = reported; self.inputTokens = inputTokens; self.outputTokens = outputTokens
         self.totalTokens = totalTokens; self.cachedInputTokens = cachedInputTokens
@@ -24,7 +31,7 @@ public struct ChatUsageCall: Codable, Equatable, Sendable {
 
     /// Provider APIs use different counters; Anthropic cache reads/writes are additional input,
     /// while Gemini's thought tokens are additional output. Other adapters include them.
-    public init(provider: AIProviderKind, rawUsage: [String: Any]) {
+    public init(provider: AIProviderKind, rawUsage: [String: Any], routedModelID: String? = nil) {
         func count(_ names: [String], in values: [String: Any]? = nil) -> UInt64? {
             for name in names {
                 if let number = (values ?? rawUsage)[name] as? NSNumber,
@@ -50,7 +57,8 @@ public struct ChatUsageCall: Codable, Equatable, Sendable {
                   cachedInputTokens: read, cacheCreationInputTokens: write,
                   providerCostUSD: cost.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil },
                   localDecision: rawUsage["local_decision"] as? Bool == true,
-                  hasPricingTokens: input != nil && output != nil && rawUsage["reported"] as? Bool != false)
+                  hasPricingTokens: input != nil && output != nil && rawUsage["reported"] as? Bool != false,
+                  routedModel: routedModelID.map { RoutedModel(provider: provider, modelID: $0) })
     }
 }
 

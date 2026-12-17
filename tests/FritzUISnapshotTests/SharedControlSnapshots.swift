@@ -92,7 +92,7 @@ final class SharedControlSnapshots: XCTestCase {
             models: Array(models.prefix(3)), recentModels: [models[0], models[1]],
             modelProviders: providers.map(\.groupID), selectedModelID: "fritz",
             selectModel: { _ in }, configureModels: {}, supportedProviders: PickerProvider.chatProviders,
-            configureLocalModels: {}, configureDecisionModel: {}
+            configureLocalModels: {}, configureOrchestration: {}
         )
         try snapshot(picker, name: "model-populated", size: .init(width: 440, height: 380))
     }

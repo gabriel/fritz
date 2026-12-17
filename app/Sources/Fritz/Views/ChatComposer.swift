@@ -253,9 +253,9 @@ private struct ChatModelPicker: View {
                 }, configureLocalModels: {
                     isChoosingModel = false
                     configureLocalModels()
-                }, configureDecisionModel: {
+                }, configureOrchestration: {
                     isChoosingModel = false
-                    openWindow(id: FritzDecisionWindow.id)
+                    openWindow(id: FritzOrchestrationWindow.id)
                 }
             )
 
@@ -300,7 +300,7 @@ struct ChatModelPickerPopover: View {
     let selectModel: (ChatModelOption) -> Void
     let configureModels: () -> Void
     let configureLocalModels: () -> Void
-    let configureDecisionModel: () -> Void
+    let configureOrchestration: () -> Void
     let initialSearchText: String
 
     init(
@@ -313,7 +313,7 @@ struct ChatModelPickerPopover: View {
         selectModel: @escaping (ChatModelOption) -> Void,
         configureModels: @escaping () -> Void,
         configureLocalModels: @escaping () -> Void,
-        configureDecisionModel: @escaping () -> Void,
+        configureOrchestration: @escaping () -> Void,
         initialSearchText: String = ""
     ) {
         self.models = models
@@ -325,7 +325,7 @@ struct ChatModelPickerPopover: View {
         self.selectModel = selectModel
         self.configureModels = configureModels
         self.configureLocalModels = configureLocalModels
-        self.configureDecisionModel = configureDecisionModel
+        self.configureOrchestration = configureOrchestration
         self.initialSearchText = initialSearchText
     }
 
@@ -340,7 +340,7 @@ struct ChatModelPickerPopover: View {
             initialSearchText: initialSearchText,
             supportedProviders: PickerProvider.chatProviders,
             configureLocalModels: configureLocalModels,
-            configureDecisionModel: configureDecisionModel
+            configureOrchestration: configureOrchestration
         )
         .scrollIndicators(.never)
         .fritzPickerStyle(PickerStyle(background: Color(nsColor: .textBackgroundColor)))

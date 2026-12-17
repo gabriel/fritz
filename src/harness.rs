@@ -5,6 +5,7 @@ pub(crate) mod emulation;
 mod host_tools;
 pub(crate) use host_tools::{desktop_tool_catalog, desktop_tool_timeout};
 mod native;
+pub(crate) mod routing;
 mod workers;
 pub use browser::BrowserTab;
 pub(crate) use browser::browser_tool_definitions;
@@ -46,6 +47,8 @@ pub struct ContextInput {
     pub input: Input,
     #[serde(flatten)]
     pub options: ChatOptions,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) worker_models: Option<routing::Prepared>,
 }
 
 #[doc(hidden)]
@@ -104,6 +107,8 @@ pub struct ChatOptions {
         skip_serializing_if = "std::ops::Not::not"
     )]
     pub worker_agents: bool,
+    #[serde(rename = "workerRouting", skip_serializing_if = "Option::is_none")]
+    pub worker_routing: Option<routing::Settings>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub skills: BTreeMap<String, String>,
     #[serde(
@@ -121,11 +126,28 @@ pub struct ChatOptions {
 }
 
 impl ChatOptions {
+    fn workers_enabled(&self) -> bool {
+        self.worker_agents
+            && self
+                .worker_routing
+                .as_ref()
+                .is_some_and(routing::Settings::configured)
+    }
+
+    fn routes_workers(&self) -> bool {
+        self.workers_enabled()
+            && self
+                .worker_routing
+                .as_ref()
+                .is_some_and(routing::Settings::routed)
+    }
+
     pub fn uses_host_tools(&self) -> bool {
         self.include_calendar
             || !self.desktop_tools.is_empty()
             || !self.browser_tabs.is_empty()
             || self.decision_tool_model.is_some()
+            || self.routes_workers()
     }
 }
 
@@ -136,10 +158,41 @@ pub async fn run_live_chat(
     relay: Arc<ToolRelay>,
     emit: fn(Value),
 ) -> Result<()> {
-    let ContextInput { mut input, options } = wire;
-    let (system, mut host, _) = prepare_chat(&mut input.request, &options, relay, emit)?;
-    if options.worker_agents {
-        host.workers = Some(workers::Pool::new(&input, options.context, engine.clone())?);
+    let ContextInput {
+        mut input,
+        mut options,
+        worker_models,
+    } = wire;
+    let models = match worker_models {
+        Some(routing::Prepared::Ready(models)) if options.workers_enabled() => {
+            anyhow::ensure!(
+                options
+                    .worker_routing
+                    .as_ref()
+                    .is_some_and(|settings| settings.matches(&models)),
+                "Worker models do not match the workspace selection."
+            );
+            Some(models)
+        }
+        unavailable => {
+            if let Some(routing::Prepared::Unavailable(reason)) = unavailable {
+                emit(
+                    json!({"type":"activity", "message":format!("Worker agents unavailable. {reason}")}),
+                );
+            }
+            options.worker_agents = false;
+            None
+        }
+    };
+    let (system, mut host, _) = prepare_chat(&mut input.request, &options, relay.clone(), emit)?;
+    if let Some(models) = models {
+        host.workers = Some(workers::Pool::new(
+            &input,
+            options.context,
+            engine.clone(),
+            relay,
+            models,
+        )?);
     }
     run_with_policy(
         input,
@@ -497,9 +550,13 @@ fn prepare_chat(
         system.push('\n');
         system.push_str(&serde_json::to_string(personal_memory)?);
     }
-    let worker_tool = if options.worker_agents {
+    let worker_tool = if options.workers_enabled() {
         system.push_str("\n\n");
         system.push_str(workers::GUIDANCE);
+        if options.routes_workers() {
+            system.push_str(" Fritz uses a remote Decision Model to classify assignments.");
+        }
+        system.push_str(" Workers may run on other configured providers. Minimize personal details in assignments.");
         Some(workers::definition(&registry)?)
     } else {
         None

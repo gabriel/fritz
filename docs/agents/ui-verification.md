@@ -17,7 +17,7 @@ the following surfaces, include these behaviors:
   search, archive, restore, delete cancellation and confirmed deletion. Check
   that a mock history lookup excludes archived and deleted messages.
   Confirm New Chat, Previous Chats, Context and Browser are grouped on the left,
-  Local Models, Remote Models and Decision Model in the middle, and status on the right with
+  Local Models, Remote Models and Orchestration in the middle, and status on the right with
   the optional workspace picker. Open Chat Context with the brain button.
   Confirm the composer no longer shows a separate info button.
   Check the resizable Settings sidebar and keyboard selection in both
@@ -134,7 +134,7 @@ the following surfaces, include these behaviors:
   an unfinished addition survives editing another memory. In long Settings
   pages, check that overlay and always-visible scrollbars stay on the right
   edge of the detail column.
-  In Decision, check that Enable Decision Tool starts off in a new workspace.
+  In Orchestration, check that Enable Decision Tool starts off in a new workspace.
   Confirm the picker appears when enabled and retains the selection after toggling.
   Verify Chat Context reflects the switch and omits the tool and its instructions
   when disabled. With the tool enabled, verify the unboxed catalog links and their diagonal arrows.
@@ -260,9 +260,11 @@ the following surfaces, include these behaviors:
   show the drive icon alone and Ollama models show the provider name once.
   Verify the chip, cloud and branching arrow beside search match the toolbar.
   Each should dismiss the picker and open Local Models, Remote Models or
-  Decision Model directly. Open Decision Model from both buttons and verify
+  Orchestration directly. Open Orchestration from both buttons and verify
   the same window comes forward without changing the active Settings pane.
-  Check the switch and model choice stay in sync with Settings → Decision.
+  Check that the Decision Tool and worker controls stay
+  in sync with Settings → Orchestration. Verify that selecting a worker model
+  does not change the chat model and that setup sheets belong to their window.
   Repeat the Decision setup, cancellation and catalog checks in that window.
   When provider chips overflow, verify the ellipsis menu only lists provider
   filters and that selecting and clearing a filter keeps the picker open.

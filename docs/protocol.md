@@ -502,8 +502,9 @@ closing stdin or sending SIGTERM/SIGINT cancels native loading/inference too.
 
 ### Worker orchestration
 
-Mac chat and preview accept `workerAgents: true` to advertise `run_workers`
-and include coordination instructions. The default is off. The harness runs
+Mac chat and preview require both `workerAgents: true` and an explicit
+`workerRouting.defaultModel` to advertise `run_workers` and include
+coordination instructions. The flag alone leaves workers off. The harness runs
 one validated plan per chat request in-process. The tool accepts, for example,
 
 ```json
@@ -542,6 +543,50 @@ sequence. Worker deltas and context updates stay private to the worker.
 Activity pairs named `run_workers` and `worker_read` carry task labels, source,
 dependencies or tool names and status. They omit assignments, read contents
 and reports. The app excludes these records from future model history.
+
+### Decision Model routing
+
+For fixed-model workers, include just `defaultModel` in `workerRouting`
+and optionally `includeLocalChats`. Automatic routing adds `decisionModel`
+and one or both of `fast` and `reasoning`. A full workspace snapshot follows.
+Routing is independent of `decisionToolModel`.
+
+```json
+{"workerAgents":true,"workerRouting":{
+  "defaultModel":{"connectionId":"44444444-4444-4444-8444-444444444444","model":"general"},
+  "decisionModel":"remote:11111111-1111-4111-8111-111111111111",
+  "fast":{"connectionId":"22222222-2222-4222-8222-222222222222","model":"quick"},
+  "reasoning":{"connectionId":"33333333-3333-4333-8333-333333333333","model":"deep"},
+  "includeLocalChats":false
+}}
+```
+
+The app omits workers when selected models are unavailable. A native default
+must match the resident chat connection and model. Remote workers or routing
+on a native chat require `includeLocalChats: true`. Fast and Reasoning require
+saved remote LLMs. The agent resolves connections by UUID and supplies
+credentials only through private harness input. The harness verifies each
+role against the configured connection and model. An unavailable worker
+connection disables delegation for the turn. Changing chats never implicitly
+adds a model. Preview performs no judgments.
+
+With automatic routing, the chat harness validates the plan and requests one private `route_workers`
+judgment from the agent. This is never an advertised tool. The agent runs
+the selected remote Decision Model through the decision harness. Its state is
+keyed by position (`task0` through `task3`), each with `assignment` bounded to
+768 UTF-8 bytes plus a truncation marker, `source` and `dependencyCount`.
+No chat transcript, reports, tool output or model configuration is appended.
+Each Choice asks for `fast`, `reasoning` or `default`. Fritz requires both
+confidence and selected probability ≥ 0.75 for a configured alternate.
+Other valid judgments use the default worker model. Invalid responses and unavailable connections
+fail the plan before workers run. The judgment has a 125-second timeout within
+the turn deadline and is separate from the LLM round budget.
+
+Alternate workers use the selected model's context limits and default speed
+and effort. Worker activity includes the role and model. The `route_workers`
+activity pair is excluded from history along with the other worker records.
+The judgment and alternate LLM calls add `provider` and `modelId` to `usage`
+events in the same sequence. Missing prices leave the combined cost unavailable.
 
 ### Desktop integration tools
 

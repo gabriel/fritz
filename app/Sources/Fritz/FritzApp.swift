@@ -38,6 +38,13 @@ import ToastUI
         let runtime = localChat
         let settings = settings
         let providers = providers
+        settings.workerModels = {
+            let installed = providers.installedLocalModelIDs
+            return providers.pickerModels.filter {
+                $0.connectionID != nil && $0.status != .retired
+                    && (!$0.provider.isNative || installed.contains($0.modelID))
+            }
+        }
         runtime.confirmSwitch = Self.confirmModelSwitch
         localModels = LocalModelRuntimeStore(agent: agent, executableURL: executable, environment: environment,
                                              modelSlot: modelSlot, sharedChat: .init(
@@ -385,13 +392,13 @@ struct FritzApp: App {
         .windowStyle(.titleBar)
         .windowToolbarStyle(.unified(showsTitle: true))
 
-        Window("Decision Model", id: FritzDecisionWindow.id) {
-            FritzDecisionWindow(state: state)
-                .frame(minWidth: 440, minHeight: 160)
+        Window("Orchestration", id: FritzOrchestrationWindow.id) {
+            FritzOrchestrationWindow(state: state)
+                .frame(minWidth: 480, minHeight: 320)
                 .fritzWindowBackground(resizable: true)
         }
         .defaultAppStorage(preferences)
-        .defaultSize(width: 540, height: 320)
+        .defaultSize(width: 600, height: 560)
         .defaultLaunchBehavior(.suppressed)
         .windowResizability(.contentMinSize)
         .fritzWindowStyle()
@@ -524,8 +531,7 @@ private struct FritzWorkspaceView: View {
                     .labelStyle(.iconOnly).help("Local Models")
                 Button("Remote Models", systemImage: "cloud") { openWindow(id: "remote-models") }
                     .labelStyle(.iconOnly).help("Remote Models")
-                Button("Decision Model", systemImage: "arrow.triangle.branch") { openWindow(id: FritzDecisionWindow.id) }
-                    .labelStyle(.iconOnly).help("Decision Model")
+                OrchestrationButton { openWindow(id: FritzOrchestrationWindow.id) }
             }
             ToolbarItemGroup(placement: .primaryAction) {
                 if Workspaces.shared.enabled {

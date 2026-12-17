@@ -96,6 +96,7 @@ struct ChatContextOptions: Equatable {
     let decisionModel: String
     let disabled: Set<ChatToolGroup>
     let workerAgentsEnabled: Bool
+    let workerRouting: WorkerRouting
     let skills: [ChatSkill]
     let folder: URL?
     let folderInstructions: String?
@@ -122,7 +123,10 @@ struct ChatContextOptions: Equatable {
             "messages": try JSONSerialization.jsonObject(with: JSONEncoder().encode(messages)),
             "includePersonalMemory": includeMemories,
         ]
-        if workerAgentsEnabled { params["workerAgents"] = true }
+        if workerAgentsEnabled, let policy = workerRouting.parameters(for: model) {
+            params["workerAgents"] = true
+            params["workerRouting"] = policy
+        }
         if let instructions { params["instructions"] = instructions }
         if harness.automaticCompaction, let compactionInstructions {
             params["compactionInstructions"] = compactionInstructions

@@ -193,8 +193,15 @@ struct ChatContextView: View {
         case .definitions:
             Section {
                 Toggle("Worker Agents", isOn: $settings.workerAgentsEnabled)
+                    .disabled(!settings.canEnableWorkers)
             } footer: {
-                Text("The selected model can delegate up to four read-only tasks per message. Workers can use enabled sources and incur additional model usage in this workspace.")
+                if !settings.canEnableWorkers {
+                    Text("Choose available worker models in Settings → Orchestration.")
+                } else if settings.workerRouting.parameters(for: chat.selectedModel) == nil {
+                    Text("The worker model settings exclude this chat.")
+                } else if let target = settings.workerRouting.defaultModel {
+                    Text("Workers use \(target.model) by default. Only models selected in Settings → Orchestration can receive worker assignments and source data. Additional charges may apply.")
+                }
             }
             Section("Workspace Tools") {
                 ForEach(ChatToolGroup.allCases, id: \.self) { group in

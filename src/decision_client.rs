@@ -225,7 +225,7 @@ pub async fn evaluate_selected(
             .or_else(|| models.first())
     } else {
         models.iter().find(|model| model.id == preference)
-    }.context("The selected decision model is unavailable. Choose another model or Automatic in Settings → Decision.")?;
+    }.context("The selected decision model is unavailable. Choose another model or Automatic in Settings → Orchestration.")?;
     let request = DecisionRequest {
         state,
         model: model.model_id.clone(),

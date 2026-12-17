@@ -74,7 +74,7 @@ its key in the existing Keychain namespace and keeps its Jev (`jev-latest`)
 model out of chat selection. The agent's `decisions.evaluate` method can resolve
 that saved connection by `connectionId`, fetch its key, and run the decision
 harness. The chat tool can use this connection or an installed local model, depending
-on Settings → Decision. Ollaya uses the same typed contract.
+on Settings → Orchestration. Ollaya uses the same typed contract.
 
 ## OpenAI Decisions mapping
 

@@ -121,7 +121,16 @@ def main():
         (folder / "worker.txt").write_text("secret")
         for model in ["workers-test", "workers-budget"]:
             worker_config = config(model=model, maxTurns=3 if model == "workers-budget" else 12)
-            worker_config.update(workerAgents=True, instructions="parent secret")
+            worker_config.update(
+                workerAgents=True, instructions="parent secret",
+                workerRouting={"defaultModel": {"connectionId": connection_id, "model": model}},
+                workerModels={"Ready": {"default": {
+                    "connection": worker_config["connection"], "model": model, "api_key": None,
+                }}},
+            )
+            wrong = {"defaultModel": {"connectionId": connection_id, "model": "unapproved"}}
+            rejected = run(dict(worker_config, workerRouting=wrong))
+            assert rejected[-1]["type"] == "error" and "workspace selection" in rejected[-1]["message"], rejected
             events = run(worker_config)
             assert events[-1]["type"] == "result", events
             answer = "".join(e["text"] for e in events if e["type"] == "delta").strip()
@@ -187,18 +196,22 @@ def main():
             assert event["type"] == "error" and event["id"] == "retired", event
             if method == "chat":
                 assert "Unsupported chat parameter" in event["message"], event
-        for enabled in (False, True):
+        default = {"connectionId": connection_id, "model": "coding-test"}
+        for enabled, policy, expected in [(False, None, False), (True, None, False),
+                                          (True, {"fast": default}, False),
+                                          (True, {"defaultModel": default}, True)]:
             service.send({"id": "preview-workers", "method": "chat.preview", "params": request(
-                workerAgents=enabled, folderPath=None, desktopTools=["create_reminder", "search_mail"],
+                workerAgents=enabled, workerRouting=policy, folderPath=None, desktopTools=["create_reminder", "search_mail"],
             )})
             preview = service.receive()["result"]
             plans = [tool for tool in preview["tools"] if tool["name"] == "run_workers"]
-            assert len(plans) == int(enabled)
-            if enabled:
+            assert len(plans) == int(expected)
+            if expected:
                 task = json.loads(plans[0]["parameters"])["properties"]["tasks"]["items"]
                 assert set(task["properties"]["source"]["enum"]) == {"none", "mail"}
         service.send({"id": "workers", "method": "chat", "params": request(
             model="workers-stop", workerAgents=True, includeCalendar=True, folderPath=None,
+            workerRouting={"defaultModel": {"connectionId": connection_id, "model": "workers-stop"}},
             desktopTools=["list_reminders", "create_reminder"],
         )})
         while True:
