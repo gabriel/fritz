@@ -4,8 +4,12 @@
 
 ## Decisions in chat
 
-In **Settings → Decision**, turn on **Enable Decision Tool** to show the
-model picker. The tool starts off in new workspaces. Turning it off keeps your
+Click the branching arrow beside **Remote Models** in the chat toolbar or
+model picker to open **Decision Model**. This window and **Settings → Decision**
+share the same controls and saved model choice.
+
+Turn on **Enable Decision Tool** to show the model picker. The tool starts
+off in new workspaces. Turning it off keeps your
 model choice and removes the tool from subsequent chat requests. The Decision
 Model switch in Chat Context controls the same setting.
 

@@ -214,7 +214,7 @@ public struct ModelPickerField<Value>: View {
           },
           configureModels: dismissingAction(configureModels),
           configureLocalModels: dismissingAction(configureLocalModels),
-          defaultModel: defaultModel, showsFilters: showsFilters
+          defaultModel: defaultModel, showsFilters: showsFilters, showsRecents: !recentModels.isEmpty
         )
         .multilineTextAlignment(.leading)
       }
