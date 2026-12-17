@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "catalog_version": 36,
+  "catalog_version": 38,
   "generated_at": "2026-12-16T20:48:00+00:00",
   "minimum_rel_version": "0.1.11",
   "verification_contract": "A verified model completed REL's bounded text generation and synthetic tool-call round trip through the named provider adapter.",
