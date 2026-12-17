@@ -11,6 +11,7 @@ public struct ModelPickerPopover<Value>: View {
   let selectModel: (ModelPickerItem<Value>) -> Void
   let configureModels: (() -> Void)?
   let configureLocalModels: (() -> Void)?
+  let configureDecisionModel: (() -> Void)?
   let defaultModel: ModelPickerItem<Value>?
   let showsFilters: Bool
   let showsRecents: Bool
@@ -30,6 +31,7 @@ public struct ModelPickerPopover<Value>: View {
     initialSearchText: String = "",
     supportedProviders: [PickerProvider] = [],
     configureLocalModels: (() -> Void)? = nil,
+    configureDecisionModel: (() -> Void)? = nil,
     defaultModel: ModelPickerItem<Value>? = nil,
     showsFilters: Bool = true,
     showsRecents: Bool = true
@@ -43,6 +45,7 @@ public struct ModelPickerPopover<Value>: View {
     self.selectModel = selectModel
     self.configureModels = configureModels
     self.configureLocalModels = configureLocalModels
+    self.configureDecisionModel = configureDecisionModel
     self.defaultModel = defaultModel
     self.showsFilters = showsFilters
     self.showsRecents = showsRecents
@@ -96,6 +99,11 @@ public struct ModelPickerPopover<Value>: View {
             .buttonStyle(FritzButtonStyle(.inline))
             .accessibilityLabel("Open Models")
             .help("Open Models")
+        }
+        if let configureDecisionModel {
+          Button("Decision Model", systemImage: "arrow.triangle.branch", action: configureDecisionModel)
+            .modifier(FritzPanelIconControl(isEmphasized: true))
+            .help("Decision Model")
         }
       }
       .padding(12)

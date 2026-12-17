@@ -17,7 +17,7 @@ the following surfaces, include these behaviors:
   search, archive, restore, delete cancellation and confirmed deletion. Check
   that a mock history lookup excludes archived and deleted messages.
   Confirm New Chat, Previous Chats, Context and Browser are grouped on the left,
-  Local Models and Remote Models in the middle, and status on the right with
+  Local Models, Remote Models and Decision Model in the middle, and status on the right with
   the optional workspace picker. Open Chat Context with the brain button.
   Confirm the composer no longer shows a separate info button.
   Check the resizable Settings sidebar and keyboard selection in both
@@ -258,8 +258,12 @@ the following surfaces, include these behaviors:
   to the last model without a visible scroll bar. In mixed Recent
   results, check that installed Fritz models
   show the drive icon alone and Ollama models show the provider name once.
-  Verify the chip and cloud buttons beside search match the window toolbar.
-  Each should dismiss the picker and open Local Models or Remote Models directly.
+  Verify the chip, cloud and branching arrow beside search match the toolbar.
+  Each should dismiss the picker and open Local Models, Remote Models or
+  Decision Model directly. Open Decision Model from both buttons and verify
+  the same window comes forward without changing the active Settings pane.
+  Check the switch and model choice stay in sync with Settings → Decision.
+  Repeat the Decision setup, cancellation and catalog checks in that window.
   When provider chips overflow, verify the ellipsis menu only lists provider
   filters and that selecting and clearing a filter keeps the picker open.
   Verify ready selections, remote

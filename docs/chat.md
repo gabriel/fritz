@@ -74,7 +74,10 @@ recommendations; retired models are unavailable for chat. Unknown model IDs rema
 selectable without extra controls until their capabilities are reviewed and added.
 
 Beside the model search field, the chip icon opens **Local Models** and the cloud
-icon opens **Remote Models**. The **Local** and **Remote** filters below narrow the list.
+icon opens **Remote Models**. The branching arrow opens the
+[**Decision Model** window](decision-models.md) with the same controls as
+**Settings → Decision**. All three buttons also appear in the center of the
+chat toolbar. Use the **Local** and **Remote** filters to narrow the list.
 Provider filters fill up to two rows, with OpenAI, Anthropic, Google, Ollama, and
 OpenRouter first. The ellipsis shows additional providers. The selected model’s
 provider appears first in the model sections. Search includes all configured

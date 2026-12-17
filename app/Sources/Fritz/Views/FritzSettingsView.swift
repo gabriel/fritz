@@ -142,13 +142,7 @@ struct FritzSettingsView: View {
         case .harness:
             FritzHarnessSettingsView(settings: state.settings)
         case .decision:
-            FritzDecisionSettingsView(providers: state.providers, localModels: state.localModels,
-                                      settings: state.settings, setup: $decisionSetup) { location in
-                switch location {
-                case .local: state.localDecisionCatalogRequest = UUID()
-                case .remote: state.remoteDecisionCatalogRequest = UUID()
-                }
-            }
+            FritzDecisionSettingsView(state: state, setup: $decisionSetup)
         case .calendar:
             CalendarSettingsView(calendar: state.calendar)
         case .telegram:
@@ -239,18 +233,32 @@ struct DecisionModelInventory: Decodable {
     }
 }
 
+struct FritzDecisionWindow: View {
+    static let id = "decision-model"
+    let state: FritzState
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var setup: ChatModelOption?
+
+    var body: some View {
+        FritzDecisionSettingsView(state: state, setup: $setup)
+            .font(settingsRowFont)
+            .background(FritzWindowStyle.settingsBackground(colorScheme))
+            .clipShape(.rect(cornerRadius: FritzWindowStyle.cornerRadius))
+            .padding(8)
+    }
+}
+
 private struct FritzDecisionSettingsView: View {
-    let providers: ProviderStore
-    let localModels: LocalModelRuntimeStore
-    @Bindable var settings: AppSettings
+    let state: FritzState
     @Binding var setup: ChatModelOption?
-    let requestDecisionFilter: (ModelsLocation) -> Void
     @Environment(\.openWindow) private var openWindow
     @State private var inventory: DecisionModelInventory?
     @State private var error: String?
     @State private var refresh = UUID()
 
     var body: some View {
+        @Bindable var settings = state.settings
+        let providers = state.providers
         SettingsForm {
             Section {
                 Toggle("Enable Decision Tool", isOn: $settings.decisionToolEnabled)
@@ -299,7 +307,7 @@ private struct FritzDecisionSettingsView: View {
         }
         .onChange(of: providers.modelDownloads.completedDownloads) { refresh = UUID() }
         .sheet(item: $setup, onDismiss: { refresh = UUID() }) { model in
-            ModelsProviderEditor(store: providers, localModels: localModels,
+            ModelsProviderEditor(store: providers, localModels: state.localModels,
                                  existing: providers.setupConnection(for: model), initialModel: model,
                                  decisionSelection: $settings.decisionModel)
         }
@@ -341,7 +349,10 @@ private struct FritzDecisionSettingsView: View {
     }
 
     private func openModels(_ location: ModelsLocation) {
-        requestDecisionFilter(location)
+        switch location {
+        case .local: state.localDecisionCatalogRequest = UUID()
+        case .remote: state.remoteDecisionCatalogRequest = UUID()
+        }
         openWindow(id: location == .local ? "local-models" : "remote-models")
     }
 }
