@@ -36,15 +36,18 @@ public enum ModelPickerData<Value> {
 
   public static func sections(
     from models: [ModelPickerItem<Value>], recentModels: [ModelPickerItem<Value>],
-    providerOrder: [String], selectedModelID: String? = nil,
+    providerOrder: [String], selectedModelID: String? = nil, runningModelID: String? = nil,
     recentLimit: Int = 5, providerLimit: Int = .max
   ) -> [ModelPickerSection<Value>] {
     var sections: [ModelPickerSection<Value>] = []
     let available = Set(models.map(\.id))
-    let recent = Array(
-      recentModels.filter {
-        available.contains($0.id) && $0.id != selectedModelID
-      }.prefix(max(0, recentLimit)))
+    var candidates = recentModels.filter {
+      available.contains($0.id) && $0.id != selectedModelID && $0.id != runningModelID
+    }
+    if let runningModelID, let running = models.first(where: { $0.id == runningModelID }) {
+      candidates.insert(running, at: 0)
+    }
+    let recent = Array(candidates.prefix(max(0, recentLimit)))
     if !recent.isEmpty { sections.append(.init(id: .recent, title: "Recent", models: recent)) }
     let installed = models.filter(\.isInstalled)
     if !installed.isEmpty {

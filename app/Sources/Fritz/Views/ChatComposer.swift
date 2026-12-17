@@ -11,6 +11,7 @@ struct ChatComposer: View {
     let canSend: Bool
     let isPreparingModel: Bool
     let localModelStatus: ModelsRuntimeSession.Status?
+    let runningLocalModelID: String?
     let controlsLocalAPI: Bool
     let canToggleLocalModel: Bool
     let toggleLocalModel: () -> Void
@@ -115,6 +116,7 @@ struct ChatComposer: View {
                 }
                 ChatModelPicker(
                     providers: providers,
+                    runningLocalModelID: runningLocalModelID,
                     selectedModel: selectedModel,
                     selectedEffort: selectedEffort,
                     selectedSpeed: selectedSpeed,
@@ -174,6 +176,7 @@ private struct ChatLocalModelButtonSurface: ViewModifier {
 
 private struct ChatModelPicker: View {
     let providers: ProviderStore
+    let runningLocalModelID: String?
     let selectedModel: ChatModelOption?
     let selectedEffort: ChatReasoningEffort
     let selectedSpeed: ChatSpeed
@@ -238,6 +241,7 @@ private struct ChatModelPicker: View {
             ChatModelPickerPopover(
                 models: providers.pickerModels,
                 recentModels: providers.recentModels,
+                runningLocalModelID: runningLocalModelID,
                 installedLocalIDs: providers.installedLocalModelIDs,
                 modelProviders: providers.providerOrder,
                 selectedModelID: selectedModel?.id,
@@ -285,6 +289,7 @@ private struct ChatModelPicker: View {
 struct ChatModelPickerPopover: View {
     let models: [ChatModelOption]
     let recentModels: [ChatModelOption]
+    let runningLocalModelID: String?
     let installedLocalIDs: Set<String>
     let modelProviders: [AIProviderKind]
     let selectedModelID: String?
@@ -296,6 +301,7 @@ struct ChatModelPickerPopover: View {
     init(
         models: [ChatModelOption],
         recentModels: [ChatModelOption],
+        runningLocalModelID: String?,
         installedLocalIDs: Set<String>,
         modelProviders: [AIProviderKind],
         selectedModelID: String?,
@@ -306,6 +312,7 @@ struct ChatModelPickerPopover: View {
     ) {
         self.models = models
         self.recentModels = recentModels
+        self.runningLocalModelID = runningLocalModelID
         self.installedLocalIDs = installedLocalIDs
         self.modelProviders = modelProviders
         self.selectedModelID = selectedModelID
@@ -321,6 +328,7 @@ struct ChatModelPickerPopover: View {
             recentModels: recentModels.map { Self.item($0, installedLocalIDs: installedLocalIDs) },
             modelProviders: (modelProviders + AIProviderKind.allCases).map(\.rawValue),
             selectedModelID: selectedModelID,
+            runningModelID: models.first { $0.provider == .fritz && $0.modelID == runningLocalModelID }?.id,
             selectModel: { selectModel($0.value) }, configureModels: configureModels,
             initialSearchText: initialSearchText,
             supportedProviders: PickerProvider.chatProviders,
