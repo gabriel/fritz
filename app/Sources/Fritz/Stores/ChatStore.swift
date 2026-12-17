@@ -220,7 +220,8 @@ private struct CompactionReceipt: Decodable {
                            includeMemories: appSettings?.includeMemories ?? true,
                            openUI: isOpenUIEnabled ? appSettings?.openUIInstructions : nil,
                            decisionModel: appSettings?.decisionModel ?? AppSettings.automaticDecisionModel,
-                           disabled: appSettings?.disabledToolGroups ?? AppSettings.defaultDisabledToolGroups, folder: contextFolder,
+                           disabled: appSettings?.disabledToolGroups ?? AppSettings.defaultDisabledToolGroups,
+                           skills: appSettings?.skills ?? [], folder: contextFolder,
                            folderInstructions: folderInstructions, promptSections: appSettings?.promptSections ?? [:],
                            toolDescriptions: appSettings?.toolDescriptions ?? [:], historyEdits: historyEdits)
     }
@@ -607,7 +608,9 @@ private struct CompactionReceipt: Decodable {
                         if event.type == "host_tool_call", let callID = event.toolCallId {
                             let task = Task {
                                 let result: [String: Any]
-                                if event.name == "ask_user", !options.disabled.contains(.questions) {
+                                if event.name == "load_skill" {
+                                    result = options.loadSkill(event.details)
+                                } else if event.name == "ask_user", !options.disabled.contains(.questions) {
                                     result = await askUser(event.details, entryID: turn)
                                 } else if event.name == "search_past_chats", !options.disabled.contains(.history) {
                                     result = await repository.searchPastChats(event.details, excluding: threadID)

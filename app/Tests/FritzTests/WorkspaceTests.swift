@@ -156,6 +156,105 @@ import FritzUpdates
         await workspace.shutdown()
     }
 
+    func testWorkspaceSkillsAdvertiseMetadataAndServeOnlyEnabledCopiesForThisTurn() async throws {
+        let folder = try directory()
+        let skillFolder = folder.appendingPathComponent("trip-plan")
+        try FileManager.default.createDirectory(at: skillFolder, withIntermediateDirectories: false)
+        let file = skillFolder.appendingPathComponent("SKILL.md")
+        try """
+        ---
+        name: trip-plan
+        description: >-
+          Plan a
+          short trip.
+        ---
+        Ask for the ferry route.
+        """.write(to: file, atomically: true, encoding: .utf8)
+        var skills = try await ChatSkill.discover(in: folder)
+        let root = try directory()
+        let settings = AppSettings(database: AppDatabase(directory: root))
+        try settings.setSkills(skills)
+        XCTAssertFalse(try XCTUnwrap(settings.skills.first).enabled)
+        skills[0].enabled = true
+        try settings.setSkills(skills + [.morningBriefing])
+        XCTAssertThrowsError(try settings.setSkills(skills + skills))
+        try FileManager.default.removeItem(at: file)
+
+        let script = #"""
+        import json, sys
+        def emit(request, **event):
+            print(json.dumps(dict(event, id=request)), flush=True)
+        for line in sys.stdin:
+            request = json.loads(line)
+            params = request["params"]
+            if request["method"] == "chat":
+                assert params["skills"] == {"trip-plan": "Plan a short trip."}
+                assert "load_skill" in params["desktopTools"]
+                assert "ferry route" not in json.dumps(params)
+                emit(request["id"], type="host_tool_call", toolCallId="disabled", name="load_skill",
+                     details=json.dumps({"name": "morning-briefing"}))
+            elif request["method"] == "chat.toolResult":
+                turn = params["requestId"]
+                if params["toolCallId"] == "disabled":
+                    assert "error" in params["result"]
+                    emit(turn, type="tool_start", toolCallId="load", name="load_skill", details="{}")
+                    emit(turn, type="host_tool_call", toolCallId="copy", name="load_skill",
+                         details=json.dumps({"name": "trip-plan"}))
+                else:
+                    emit(turn, type="tool_end", toolCallId="load", name="load_skill", success=True, details="Completed.")
+                    emit(turn, type="delta", text=params["result"]["instructions"])
+                    emit(turn, type="result", result={})
+        """#
+        let agent = AgentClient(executableURL: URL(fileURLWithPath: "/usr/bin/python3"),
+                                arguments: ["-u", "-c", script], environment: ["PATH": "/usr/bin:/bin"])
+        agent.start()
+        defer { agent.stop() }
+        let workspace = WorkspaceStore(agent: agent, dataDirectory: root)
+        await workspace.restoreConversation()
+        let chat = try XCTUnwrap(workspace.selectedChat)
+        chat.select(ChatModelOption(connection: ProviderConnection(name: "Test", provider: .openAICompatible, modelID: "fixture")))
+        chat.draft = "/trip-plan"
+        let completed = expectation(description: "Chat completes")
+        chat.onIdle = { completed.fulfill() }
+        chat.send()
+        workspace.appSettings.disabledToolGroups.insert(.skills)
+        await fulfillment(of: [completed], timeout: 3)
+        XCTAssertEqual(chat.messages.last?.content, "Ask for the ferry route.")
+        let history = try await chat.previewContext(prompt: "Continue")
+        XCTAssertEqual(history.map(\.content), ["/trip-plan", "Ask for the ferry route.", "Continue"])
+        XCTAssertTrue(history.flatMap(\.tools).isEmpty)
+        let options = chat.contextOptions
+        let params = try options.parameters(model: chat.selectedModel, messages: history, browser: nil,
+                                            calendar: nil, integrations: nil)
+        XCTAssertNil(params["skills"])
+        XCTAssertFalse(try XCTUnwrap(params["desktopTools"] as? [String]).contains("load_skill"))
+        XCTAssertNotNil(options.loadSkill(#"{"name":"trip-plan"}"#)["error"])
+        await workspace.shutdown()
+    }
+
+    func testSkillDiscoveryRejectsLinkedFilesInvalidHeadersAndOversizedInstructions() async throws {
+        let folder = try directory()
+        let file = folder.appendingPathComponent("SKILL.md")
+        let header = "---\nname: sample\ndescription: Example\n---\n"
+        let other = try directory().appendingPathComponent("source.md")
+        try (header + "Private").write(to: other, atomically: true, encoding: .utf8)
+        try FileManager.default.createSymbolicLink(at: file, withDestinationURL: other)
+        func assertRejected() async {
+            do {
+                _ = try await ChatSkill.discover(in: folder)
+                XCTFail("Expected the import to fail.")
+            } catch {}
+        }
+        await assertRejected()
+        try FileManager.default.removeItem(at: file)
+        for text in [header, header + String(repeating: "é", count: 16384),
+                     "---\nname: ../other\ndescription: Example\n---\nBody",
+                     "---\nname: sample\nname: another\ndescription: Example\n---\nBody"] {
+            try text.write(to: file, atomically: true, encoding: .utf8)
+            await assertRejected()
+        }
+    }
+
     func testNewChatKeepsDraftPrivateAndRecallsPreviousMessagesOnlyThroughTool() async throws {
         let script = #"""
         import json, sys

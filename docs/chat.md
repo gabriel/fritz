@@ -106,6 +106,51 @@ Edit “You are Fritz, a helpful assistant.” in **Context → System Instructi
 message in every chat in this workspace. Choose **Restore Default**, then **Save**
 to bring back the original prompt.
 
+## Skills
+
+A skill gives Fritz reusable instructions for a task. On Mac, choose
+**Context → Skills**, expand **Instructions** under **morning-briefing** and
+enable it. Try “Give me my morning briefing” or “/morning-briefing”. Select
+your [calendars and reminders](connected-apps.md) first to include those sources.
+
+The selected chat model sees the names and descriptions of enabled skills in
+this workspace. It can request instructions with `load_skill` when you name a
+skill or the task matches. A slash name is a hint to the model. Check the
+reply’s activity to see which skills it actually loaded. Remote models
+receive the same enabled catalog and any instructions they load. Changes
+apply from the next message. Turning off **Skills** pauses all skills while
+preserving individual selections.
+
+### Import a skill
+
+Save a UTF-8 file named `SKILL.md`. For example, put this in
+`skills/meeting-prep/SKILL.md`.
+
+```markdown
+---
+name: meeting-prep
+description: Prepare questions for a meeting from an agenda or notes.
+---
+Summarize the goal in one sentence. List open decisions and three questions
+to ask. Identify missing context and avoid guessing who owns each decision.
+```
+
+Choose **Import Skills…** and select the file, its folder, or a collection
+such as `skills` with one folder per skill. Fritz checks the selected folder
+first, then its immediate visible subfolders if it has no `SKILL.md`.
+Review the imported copies before turning them on. To update one, remove
+its workspace copy and import again. Removing a copy leaves the source file
+and previous conversations intact.
+
+- A workspace holds up to 32 skills. Each file can be up to 32 KiB.
+- Use a unique name of 1–64 lowercase ASCII letters or digits with optional
+  single hyphens between words. Include a description up to 1 KiB and a
+  nonempty Markdown body. Use simple single-line header values or indented
+  description lines after `description: >-`. Fritz reads only these two fields.
+- Import only trusted instructions. Keep secrets out of both the header and
+  body. A skill grants no access to folders or apps. Scripts, companion files,
+  external runtimes and worker agents are outside the skill format Fritz supports.
+
 ## Attachments
 
 Use the composer’s paperclip button to attach up to eight files. You can send files with a

@@ -147,19 +147,25 @@ class CodingProvider(Provider):
         elif model == "integration-tools":
             assert kind == "compatible"
             advertised = {tool["function"]["name"] for tool in payload.get("tools", [])}
-            assert advertised == {"read_calendar_events", "channel_send", "search_past_chats"}, advertised
+            assert advertised == {"read_calendar_events", "channel_send", "search_past_chats", "load_skill"}, advertised
             send_tool = next(tool["function"] for tool in payload["tools"] if tool["function"]["name"] == "channel_send")
             assert send_tool["parameters"]["properties"]["channel"]["enum"] == ["whatsapp"]
             if n == 0:
-                call = ("search_past_chats", {"query": "Private plans"})
+                skill = next(tool["function"] for tool in payload["tools"] if tool["function"]["name"] == "load_skill")
+                assert skill["parameters"]["properties"]["name"]["enum"] == ["daily-plan"]
+                assert "Review the daily itinerary." in json.dumps(history)
+                call = ("load_skill", {"name": "daily-plan"})
             elif n == 1:
+                assert json.loads(results[-1]["content"])["instructions"] == "Check the previous discussion first."
+                call = ("search_past_chats", {"query": "Private plans"})
+            elif n == 2:
                 match, = json.loads(results[-1]["content"])["chats"]
                 assert match["excerpt"] == "Synthetic Private Appointment"
                 call = ("read_calendar_events", {"startDate": "2027-01-12", "endDate": "2027-01-13"})
-            elif n == 2:
+            elif n == 3:
                 event, = json.loads(results[-1]["content"])["events"]
                 call = ("channel_send", {"channel": "whatsapp", "text": f'Tomorrow: {event["title"]}'})
-            elif n == 3:
+            elif n == 4:
                 assert "not approved" in json.loads(results[-1]["content"])["error"]
         elif "loop-test" in model:
             call = ("list_files", {"path": "."})
