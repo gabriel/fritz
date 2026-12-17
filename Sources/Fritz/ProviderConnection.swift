@@ -37,12 +37,13 @@ public enum AIProviderKind: String, CaseIterable, Codable, Hashable, Identifiabl
     public var requiresAPIKey: Bool { self != .openAICompatible && self != .ollama && !isNative }
     public var isNative: Bool { self == .fritz || self == .ollaya }
     public var category: AIModelCategory { self == .jev || self == .ollaya || self == .openAIDecisions ? .decision : .llm }
-    public var decisionModelID: String {
+    public var decisionModel: DiscoveredAIModel? {
         switch self {
-        case .openAIDecisions, .jev: BundledModelCatalog.decisionModelID(for: self)
-        default: ""
+        case .openAIDecisions, .jev: BundledModelCatalog.decisionModel(for: self)
+        default: nil
         }
     }
+    public var decisionModelID: String { decisionModel?.id ?? "" }
     public var systemImage: String {
         switch self {
         case .openAI: "sparkles"

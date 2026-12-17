@@ -67,6 +67,8 @@ struct FritzSettingsView: View {
     @ObservedObject var updater: AppUpdater
     @Environment(\.colorScheme) private var colorScheme
     @State private var toasts = ToastCenter()
+    // Keep the setup choice when Change opens General → Model Storage.
+    @State private var decisionSetup: ChatModelOption?
 
     var body: some View {
         SettingsSplitView(
@@ -145,7 +147,8 @@ struct FritzSettingsView: View {
         case .harness:
             FritzHarnessSettingsView(settings: state.settings)
         case .decision:
-            FritzDecisionSettingsView(agent: state.agent, settings: state.settings) { location in
+            FritzDecisionSettingsView(providers: state.providers, localModels: state.localModels,
+                                      settings: state.settings, setup: $decisionSetup) { location in
                 switch location {
                 case .local: state.localDecisionCatalogRequest = UUID()
                 case .remote: state.remoteDecisionCatalogRequest = UUID()
@@ -202,31 +205,53 @@ struct FritzSettingsView: View {
     }
 }
 
-private struct FritzDecisionSettingsView: View {
-    private struct Inventory: Decodable {
-        struct Model: Decodable, Identifiable {
-            let id: String
-            let name: String
-            let modelId: String
-
-            var pickerItem: ModelPickerItem<String> {
-                let isLocal = id.hasPrefix("local:")
-                let provider = isLocal ? PickerProvider(.ollaya)
-                    : PickerProvider(id: "remote-decision", displayName: "Remote Decision Models", groupID: "remote-decision")
-                return .init(id: id, value: id, displayName: isLocal ? name : "\(name) (\(modelId))",
-                             modelID: modelId, provider: provider, isInstalled: isLocal)
-            }
-        }
-
-        let models: [Model]
-        let installGuidance: String
+struct DecisionModelInventory: Decodable {
+    struct Model: Decodable {
+        let id: String
+        let name: String
+        let modelId: String
     }
 
-    let agent: AgentClient
+    enum Choice: Equatable {
+        case select(String)
+        case setup(ChatModelOption)
+    }
+
+    let models: [Model]
+    let installGuidance: String
+
+    // Only the agent can confirm installation or a saved key. Catalog IDs must
+    // never become preferences, even if a previously selected model disappears.
+    @MainActor var pickerItems: [ModelPickerItem<Choice>] {
+        ProviderStore.decisionCatalog.flatMap { option -> [ModelPickerItem<Choice>] in
+            let local = option.provider.isNative
+            let provider = PickerProvider(option.provider)
+            let ready = models.filter { $0.modelId == option.modelID && $0.id.hasPrefix("local:") == local }
+            if ready.isEmpty {
+                let action = local ? "Download model" : "Set up provider"
+                return [.init(id: option.id, value: .setup(option), displayName: option.displayName,
+                              modelID: option.modelID, provider: provider,
+                              badge: .init(systemImage: local ? "arrow.down.circle" : "plus.circle",
+                                           help: action, accessibilityLabel: action))]
+            }
+            return ready.map { model in
+                let name = local || model.name == option.displayName
+                    ? option.displayName : "\(option.displayName) · \(model.name)"
+                return .init(id: model.id, value: .select(model.id), displayName: name,
+                             modelID: model.modelId, provider: provider, isInstalled: local)
+            }
+        }
+    }
+}
+
+private struct FritzDecisionSettingsView: View {
+    let providers: ProviderStore
+    let localModels: LocalModelRuntimeStore
     @Bindable var settings: AppSettings
+    @Binding var setup: ChatModelOption?
     let requestDecisionFilter: (ModelsLocation) -> Void
     @Environment(\.openWindow) private var openWindow
-    @State private var inventory: Inventory?
+    @State private var inventory: DecisionModelInventory?
     @State private var error: String?
     @State private var refresh = UUID()
 
@@ -244,13 +269,18 @@ private struct FritzDecisionSettingsView: View {
                 SettingsForm {
                     Section {
                         ModelPickerField(
-                            "Decision Model", models: inventory.models.map(\.pickerItem),
+                            "Decision Model", models: inventory.pickerItems,
                             selectedModelID: settings.decisionModel, placeholder: "Unavailable Model",
                             defaultModel: .init(id: AppSettings.automaticDecisionModel,
-                                                value: AppSettings.automaticDecisionModel, displayName: "Automatic",
+                                                value: .select(AppSettings.automaticDecisionModel), displayName: "Automatic",
                                                 modelID: AppSettings.automaticDecisionModel, provider: .init(.ollaya)),
                             configureModels: { openModels(.remote) }, configureLocalModels: { openModels(.local) }
-                        ) { settings.decisionModel = $0 }
+                        ) { choice in
+                            switch choice {
+                            case .select(let id): settings.decisionModel = id
+                            case .setup(let model): setup = model
+                            }
+                        }
                     } footer: {
                         Text("Automatic uses the running local decision model first, then the smallest installed local model, then the first configured remote decision provider. Remote models receive the evidence used for each judgment.")
                         if let error = settings.error {
@@ -274,9 +304,15 @@ private struct FritzDecisionSettingsView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
             refresh = UUID()
         }
-        .task(id: agent.isRunning ? refresh : nil) {
+        .onChange(of: providers.modelDownloads.completedDownloads) { refresh = UUID() }
+        .sheet(item: $setup, onDismiss: { refresh = UUID() }) { model in
+            ModelsProviderEditor(store: providers, localModels: localModels,
+                                 existing: providers.setupConnection(for: model), initialModel: model,
+                                 decisionSelection: $settings.decisionModel)
+        }
+        .task(id: providers.agent.isRunning ? refresh : nil) {
             do {
-                let result: Inventory = try await agent.request("decisions.models")
+                let result: DecisionModelInventory = try await providers.agent.request("decisions.models")
                 try Task.checkCancellation()
                 inventory = result
                 error = nil

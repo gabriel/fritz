@@ -5,7 +5,7 @@ import Observation
 /// App-owned transfers are shared by every view of the model.
 @MainActor @Observable public final class ModelDownloads {
     private var transfers: [String: ModelTransfer] = [:]
-    private(set) var completedDownloads = 0
+    public private(set) var completedDownloads = 0
 
     public init() {}
 
