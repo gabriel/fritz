@@ -259,7 +259,7 @@ pub async fn evaluate_with_input(
 async fn evaluate_in_slot(
     executable: &Path,
     input: HarnessInput,
-    slot: Option<tokio::sync::OwnedMutexGuard<()>>,
+    slot: Option<(resident::LocalActivity, tokio::sync::OwnedMutexGuard<()>)>,
 ) -> Result<DecisionResponse> {
     input.validate()?;
     let request = input.request.clone();
@@ -272,6 +272,7 @@ async fn evaluate_in_slot(
         .context("Could not start fritz-decision-harness.")?;
     let mut stdin = child.stdin.take().unwrap();
     let stdout = child.stdout.take().unwrap();
+    // Keep the status and slot until the child exits, even on request cancellation.
     let reaper = tokio::spawn(async move {
         let _slot = slot;
         child.wait().await

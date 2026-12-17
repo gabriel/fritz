@@ -134,7 +134,10 @@ the following surfaces, include these behaviors:
   an unfinished addition survives editing another memory. In long Settings
   pages, check that overlay and always-visible scrollbars stay on the right
   edge of the detail column.
-  In Decision, verify the unboxed catalog links and their diagonal arrows.
+  In Decision, check that Enable Decision Tool starts off in a new workspace.
+  Confirm the picker appears when enabled and retains the selection after toggling.
+  Verify Chat Context reflects the switch and omits the tool and its instructions
+  when disabled. With the tool enabled, verify the unboxed catalog links and their diagonal arrows.
   Check Automatic and setup guidance with no ready models. With only Laya
   installed, verify that the other local downloads and remote decision providers
   remain searchable and filterable. Cancel each setup and check the previous
@@ -145,6 +148,9 @@ the following surfaces, include these behaviors:
   In Local Models, start an installed
   decision model while a local chat model is running. Verify both statuses, reject
   a second decision start, and verify that Stop and Quit release the decision worker.
+  Check Model Status during a local judgment. A resident decision model should
+  appear once and return to Loaded. A temporary model should disappear after
+  completion or cancellation. A remote judgment should add no local row.
 - **Model windows and picker:** New Local Model/New Remote Model commands and
   toolbar routes open the separate lists, including unconfigured catalog choices.
   Local Models and Remote Models use visible native window titles, toolbar search

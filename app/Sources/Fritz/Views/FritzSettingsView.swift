@@ -156,7 +156,7 @@ struct FritzSettingsView: View {
         case .integrations:
             PersonalIntegrationsSettingsView(integrations: state.integrations)
         case .tools:
-            FritzToolsSettingsView(agent: state.agent)
+            FritzToolsSettingsView(agent: state.agent, decisionToolEnabled: state.settings.decisionToolEnabled)
         case .service:
             FritzServiceSettingsView(agent: state.agent, localModels: state.localModels)
         case .debug:
@@ -251,36 +251,34 @@ private struct FritzDecisionSettingsView: View {
     @State private var refresh = UUID()
 
     var body: some View {
-        Group {
-            if let error {
-                ContentUnavailableView {
-                    Label("Decision Models Unavailable", systemImage: "exclamationmark.triangle")
-                } description: {
-                    Text(error)
-                } actions: {
-                    Button("Retry") { refresh = UUID() }
+        SettingsForm {
+            Section {
+                Toggle("Enable Decision Tool", isOn: $settings.decisionToolEnabled)
+                if settings.decisionToolEnabled, let inventory, error == nil {
+                    ModelPickerField(
+                        "Decision Model", models: inventory.pickerItems,
+                        selectedModelID: settings.decisionModel, placeholder: "Unavailable Model",
+                        defaultModel: .init(id: AppSettings.automaticDecisionModel,
+                                            value: .select(AppSettings.automaticDecisionModel), displayName: "Automatic",
+                                            modelID: AppSettings.automaticDecisionModel, provider: .init(.ollaya)),
+                        configureModels: { openModels(.remote) }, configureLocalModels: { openModels(.local) }
+                    ) { choice in
+                        switch choice {
+                        case .select(let id): settings.decisionModel = id
+                        case .setup(let model): setup = model
+                        }
+                    }
                 }
-            } else if let inventory {
-                SettingsForm {
-                    Section {
-                        ModelPickerField(
-                            "Decision Model", models: inventory.pickerItems,
-                            selectedModelID: settings.decisionModel, placeholder: "Unavailable Model",
-                            defaultModel: .init(id: AppSettings.automaticDecisionModel,
-                                                value: .select(AppSettings.automaticDecisionModel), displayName: "Automatic",
-                                                modelID: AppSettings.automaticDecisionModel, provider: .init(.ollaya)),
-                            configureModels: { openModels(.remote) }, configureLocalModels: { openModels(.local) }
-                        ) { choice in
-                            switch choice {
-                            case .select(let id): settings.decisionModel = id
-                            case .setup(let model): setup = model
-                            }
-                        }
-                    } footer: {
+            } footer: {
+                if let error = settings.error {
+                    Text(error).foregroundStyle(.red)
+                }
+                if settings.decisionToolEnabled {
+                    if let error {
+                        Text(error).foregroundStyle(.red)
+                        Button("Retry") { refresh = UUID() }
+                    } else if let inventory {
                         Text("Automatic uses the running local decision model first, then the smallest installed local model, then the first configured remote decision provider. Remote models receive the evidence used for each judgment.")
-                        if let error = settings.error {
-                            Text(error).foregroundStyle(.red)
-                        }
                         if inventory.models.isEmpty {
                             Text(inventory.installGuidance)
                         }
@@ -289,10 +287,10 @@ private struct FritzDecisionSettingsView: View {
                             modelWindowLink("Open Remote Models", location: .remote)
                         }
                         .padding(.top, 4)
+                    } else {
+                        ProgressView("Loading Decision Models")
                     }
                 }
-            } else {
-                ProgressView("Loading Decision Models")
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -305,7 +303,13 @@ private struct FritzDecisionSettingsView: View {
                                  existing: providers.setupConnection(for: model), initialModel: model,
                                  decisionSelection: $settings.decisionModel)
         }
-        .task(id: providers.agent.isRunning ? refresh : nil) {
+        .onChange(of: providers.agent.isRunning) { refresh = UUID() }
+        .task(id: settings.decisionToolEnabled ? refresh : nil) {
+            guard settings.decisionToolEnabled else {
+                inventory = nil
+                error = nil
+                return
+            }
             do {
                 let result: DecisionModelInventory = try await providers.agent.request("decisions.models")
                 try Task.checkCancellation()
@@ -897,6 +901,7 @@ private struct FritzToolsSettingsView: View {
     }
 
     let agent: AgentClient
+    let decisionToolEnabled: Bool
     @State private var catalog: Catalog?
     @State private var catalogError: String?
 
@@ -904,7 +909,9 @@ private struct FritzToolsSettingsView: View {
         Group {
             if let catalog {
                 SettingsForm {
-                    toolSection("Decision", tools: catalog.decision, availability: "Available to tool-capable chat models when a decision model is installed or configured.")
+                    if decisionToolEnabled {
+                        toolSection("Decision", tools: catalog.decision, availability: "Available to tool-capable chat models when a decision model is installed or configured.")
+                    }
                     toolSection("Integrations", tools: catalog.integrations, availability: "Chat history and web search are available in desktop chat. Connected apps and channels require setup in Settings.")
                     toolSection("Browser", tools: catalog.browser, availability: "Available when the sent message references an open tab with @.")
                 }

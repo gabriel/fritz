@@ -49,8 +49,9 @@ follow-up questions, time calculations, file actions and reminder intent.
    [**Context**](docs/chat.md#context-and-browsing) with the brain in the toolbar
    and choose a section in the sidebar to edit prompts, manage memories or
    configure tools. **Overview** shows the assembled prompt and token estimate.
-   To save facts and preferences from new messages, choose a decision model
-   and enable [automatic memories](docs/chat.md#automatic-memories) in **Settings → Memory**.
+   To let chat consult a [decision model](docs/decision-models.md), turn on
+   **Enable Decision Tool** in **Settings → Decision** and choose a model.
+   You can enable [automatic memories](docs/chat.md#automatic-memories) separately in **Settings → Memory**.
 4. Start a **New Chat** with ⌘N. Open [**Previous Chats**](docs/chat.md#previous-chats)
    to resume, archive or delete a conversation. You can also ask Fritz to look
    up a previous discussion.

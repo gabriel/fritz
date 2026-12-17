@@ -4,8 +4,13 @@
 
 ## Decisions in chat
 
-Chat uses an LLM to reply. When a decision model is installed or a remote
-decision provider is configured with a key, tool-capable chat models can call
+In **Settings → Decision**, turn on **Enable Decision Tool** to show the
+model picker. The tool starts off in new workspaces. Turning it off keeps your
+model choice and removes the tool from subsequent chat requests. The Decision
+Model switch in Chat Context controls the same setting.
+
+Once you enable the tool and install a local model or configure a remote
+decision provider with a key, tool-capable chat models can call
 `evaluate_decision` for a probability, a choice among named options, or a score
 over ordered levels.
 
@@ -24,7 +29,7 @@ Automatic.
 The same selection applies to [automatic memories](chat.md#automatic-memories)
 when enabled in **Settings → Memory**. Fritz sends candidate sentences and
 saved memories to the decision model after a successful reply. This works
-independently of the chat model's tool support.
+even when the chat tool is off.
 
 Download a decision model from **Local Models** or add a decision provider in
 **Remote Models**. The catalog buttons in **Settings → Decision** open each list
@@ -36,7 +41,9 @@ Models** and click **Start**. A local chat model and one local decision model ca
 run side by side. Stop the decision model before starting another one. A
 different explicit remote selection can still be used while local decision
 weights are loaded. With no local decision model running, a selected local
-model loads for the duration of each judgment.
+model loads for the duration of each judgment. Open **Model Status** at the
+top right to see local decision models alongside local chat models. A model
+loaded for one judgment disappears when its process exits.
 
 ## OpenAI Decisions
 

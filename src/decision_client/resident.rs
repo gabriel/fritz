@@ -13,7 +13,7 @@ use std::{
 };
 use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
-    sync::{OwnedMutexGuard, mpsc, oneshot},
+    sync::{OwnedMutexGuard, mpsc, oneshot, watch},
 };
 
 #[doc(hidden)]
@@ -21,6 +21,15 @@ use tokio::{
 pub struct DecisionSessions {
     slot: Arc<tokio::sync::Mutex<()>>,
     active: Mutex<Option<Active>>,
+    evaluating: watch::Sender<Option<String>>,
+}
+
+pub(super) struct LocalActivity(watch::Sender<Option<String>>);
+
+impl Drop for LocalActivity {
+    fn drop(&mut self) {
+        self.0.send_replace(None);
+    }
 }
 
 #[derive(Clone)]
@@ -43,6 +52,15 @@ impl Drop for Registration<'_> {
 }
 
 impl DecisionSessions {
+    pub fn watch_local(&self) -> watch::Receiver<Option<String>> {
+        self.evaluating.subscribe()
+    }
+
+    fn begin_evaluation(&self, model: &str) -> LocalActivity {
+        self.evaluating.send_replace(Some(model.to_owned()));
+        LocalActivity(self.evaluating.clone())
+    }
+
     pub(super) fn running_model(&self) -> Option<String> {
         self.active
             .lock()
@@ -85,7 +103,9 @@ impl DecisionSessions {
                 .await
                 .context("The local decision model stopped before answering.")?;
         }
-        evaluate_in_slot(&decision_executable()?, input, Some(self.acquire()?)).await
+        let slot = self.acquire()?;
+        let activity = self.begin_evaluation(&input.request.model);
+        evaluate_in_slot(&decision_executable()?, input, Some((activity, slot))).await
     }
 
     pub async fn start(
@@ -139,6 +159,7 @@ impl DecisionSessions {
                 if job.reply.is_closed() {
                     continue;
                 }
+                let _activity = self.begin_evaluation(&job.request.model);
                 generation += 1;
                 let job_id = generation.to_string();
                 let result = tokio::select! {

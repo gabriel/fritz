@@ -319,6 +319,10 @@ def resident_slot_lifecycle():
         # Stand-in native engines exercise the real agent process controls without model weights.
         (root / "fritz-decision-harness").write_text(f"""#!{sys.executable}
 import json, sys
+if sys.argv[1:] == ["evaluate"]:
+    # Keep the one-shot worker alive until the agent cancels its private pipe.
+    sys.stdin.read()
+    sys.exit(0)
 assert sys.argv[1:] == ["resident", "--managed"]
 opened = json.loads(sys.stdin.readline())
 session = opened["id"]
@@ -372,6 +376,18 @@ if sys.stdin.readline():
             decision = setup("decision", "ollaya", "laya-en")
             send("llm", "chat.startLocal", model="qwen3-0.6b-q4_k_m", connectionId=chat)
             receive("llm", "activity")
+            send("watch", "decisions.watchLocal")
+            assert receive("watch", "decision_activity")["modelId"] is None
+            send("temporary", "decisions.evaluate", connectionId=decision, request={
+                "model": "laya-en", "state": {"probability": 0.8},
+                "questions": {"judgment": {"type": "noul", "instructions": "Is this likely?"}},
+            })
+            assert receive("watch", "decision_activity")["modelId"] == "laya-en"
+            send("interrupt", "cancel", requestId="temporary")
+            events = {event["id"]: event for event in (agent.receive(), agent.receive(), agent.receive())}
+            assert events["temporary"]["type"] == "cancelled" and events["interrupt"]["type"] == "result"
+            assert events["watch"]["type"] == "decision_activity" and events["watch"]["modelId"] is None
+            stop("watch")
             send("first", "decisions.startLocal", modelId="laya-en")
             first = receive("first", "decision_ready")["processId"]
             send("blocked", "decisions.startLocal", modelId="kev-4b")

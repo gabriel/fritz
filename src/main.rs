@@ -229,6 +229,13 @@ async fn dispatch(
             Ok(json!({}))
         }
         "decisions.models" => decision_client::list_models().await,
+        "decisions.watchLocal" => {
+            let mut activity = sessions.decisions.watch_local();
+            loop {
+                emit(json!({"type":"decision_activity","modelId":*activity.borrow_and_update()}));
+                activity.changed().await?;
+            }
+        }
         "decisions.evaluate" => {
             let connection_id = params["connectionId"].as_str();
             let input: decision::HarnessInput = if let Some(id) = connection_id {

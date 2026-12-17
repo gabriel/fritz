@@ -26,8 +26,16 @@ struct HarnessSettings: Codable, Equatable, Sendable {
     nonisolated static let builtInOpenUIInstructions = OpenUILibrary.modelInstructions
         + "\nIn Fritz, follow-up buttons and forms add editable text to the chat draft. The user sends it separately."
 
-    var disabledToolGroups: Set<ChatToolGroup> = [] {
+    static let defaultDisabledToolGroups: Set<ChatToolGroup> = [.decision]
+    var disabledToolGroups = AppSettings.defaultDisabledToolGroups {
         didSet { save(disabledToolGroups, key: "disabledToolGroups") }
+    }
+    var decisionToolEnabled: Bool {
+        get { !disabledToolGroups.contains(.decision) }
+        set {
+            if newValue { disabledToolGroups.remove(.decision) }
+            else { disabledToolGroups.insert(.decision) }
+        }
     }
     var includeMemories = true { didSet { save(includeMemories, key: "includeMemories") } }
     private(set) var promptSections: [String: String] = [:]
@@ -75,7 +83,7 @@ struct HarnessSettings: Codable, Equatable, Sendable {
             decisionModel = try database.setting("decisionModel") ?? Self.automaticDecisionModel
             automaticMemories = try database.setting("automaticMemories") ?? false
             harness = try database.setting("harness") ?? HarnessSettings()
-            disabledToolGroups = try database.setting("disabledToolGroups") ?? []
+            disabledToolGroups = try database.setting("disabledToolGroups") ?? Self.defaultDisabledToolGroups
             includeMemories = try database.setting("includeMemories") ?? true
             promptSections = try database.setting("promptSections") ?? [:]
             toolDescriptions = try database.setting("toolDescriptions") ?? [:]
