@@ -37,6 +37,7 @@ struct HarnessSettings: Codable, Equatable, Sendable {
             else { disabledToolGroups.insert(.decision) }
         }
     }
+    var workerAgentsEnabled = false { didSet { save(workerAgentsEnabled, key: "workerAgentsEnabled") } }
     var includeMemories = true { didSet { save(includeMemories, key: "includeMemories") } }
     private(set) var skills: [ChatSkill] = []
     private(set) var promptSections: [String: String] = [:]
@@ -85,6 +86,7 @@ struct HarnessSettings: Codable, Equatable, Sendable {
             automaticMemories = try database.setting("automaticMemories") ?? false
             harness = try database.setting("harness") ?? HarnessSettings()
             disabledToolGroups = try database.setting("disabledToolGroups") ?? Self.defaultDisabledToolGroups
+            workerAgentsEnabled = try database.setting("workerAgentsEnabled") ?? false
             includeMemories = try database.setting("includeMemories") ?? true
             skills = try database.setting("skills") ?? [.morningBriefing]
             promptSections = try database.setting("promptSections") ?? [:]

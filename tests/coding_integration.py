@@ -118,6 +118,27 @@ def main():
             assert events[-1]["type"] == "result", (kind, events)
             assert not any(e["type"].startswith("tool_") for e in events), kind
             assert "tools" not in CodingProvider.requests[-1], kind
+        (folder / "worker.txt").write_text("secret")
+        for model in ["workers-test", "workers-budget"]:
+            worker_config = config(model=model, maxTurns=3 if model == "workers-budget" else 12)
+            worker_config.update(workerAgents=True, instructions="parent secret")
+            events = run(worker_config)
+            assert events[-1]["type"] == "result", events
+            answer = "".join(e["text"] for e in events if e["type"] == "delta").strip()
+            assert answer == ("Budget reached." if model == "workers-budget" else "Coordinator answer."), events
+            assert "secret" not in json.dumps(events) and "Private" not in json.dumps(events), events
+            starts = [e for e in events if e["type"] == "tool_start"]
+            ends = [e for e in events if e["type"] == "tool_end"]
+            assert {e["toolCallId"] for e in starts} == {e["toolCallId"] for e in ends}
+            assert [e["name"] for e in starts].count("worker_read") == (1 if model == "workers-test" else 0)
+            assert (folder / "worker.txt").read_text() == "secret"
+            if model == "workers-test":
+                assert sum(e["success"] for e in ends) == 3  # read, report and synthesis
+                usage = [e["model_call"] for e in events if e["type"] == "usage"]
+                assert usage == list(range(1, 9)), events
+                workers = [e["workerId"] for e in events if e["type"] == "usage" and "workerId" in e]
+                assert sorted(workers) == ["bad", "brief", "notes", "notes"], events
+        print("PASS: concurrent isolated workers, dependency validation, read scope, failures and shared budget")
         # A provider cannot execute unadvertised tools without an attached workspace.
         events = run(config(model="cancel-command", folderPath=None))
         assert events[-1]["type"] == "error" and "without an attached folder" in events[-1]["message"]
@@ -166,6 +187,35 @@ def main():
             assert event["type"] == "error" and event["id"] == "retired", event
             if method == "chat":
                 assert "Unsupported chat parameter" in event["message"], event
+        for enabled in (False, True):
+            service.send({"id": "preview-workers", "method": "chat.preview", "params": request(
+                workerAgents=enabled, folderPath=None, desktopTools=["create_reminder", "search_mail"],
+            )})
+            preview = service.receive()["result"]
+            plans = [tool for tool in preview["tools"] if tool["name"] == "run_workers"]
+            assert len(plans) == int(enabled)
+            if enabled:
+                task = json.loads(plans[0]["parameters"])["properties"]["tasks"]["items"]
+                assert set(task["properties"]["source"]["enum"]) == {"none", "mail"}
+        service.send({"id": "workers", "method": "chat", "params": request(
+            model="workers-stop", workerAgents=True, includeCalendar=True, folderPath=None,
+            desktopTools=["list_reminders", "create_reminder"],
+        )})
+        while True:
+            event = service.receive()
+            if event["type"] == "host_tool_call":
+                assert event["name"] == "read_calendar_events"
+                pending = event["toolCallId"]
+                break
+            assert event["type"] not in ("result", "error"), event
+        service.send({"id": "stop-workers", "method": "cancel", "params": {"requestId": "workers"}})
+        assert service.receive()["type"] == "cancelled"
+        assert service.receive()["id"] == "stop-workers"
+        service.send({"id": "late", "method": "chat.toolResult", "params": {
+            "requestId": "workers", "toolCallId": pending, "result": {"events": []},
+        }})
+        assert service.receive()["type"] == "error"
+        print("PASS: cancelling a worker read closes its host relay")
         # Exercise current request permissions through the agent and its child.
         # The provider deliberately requests the same tools even when omitted.
         reads = {"list_files", "read_file"}

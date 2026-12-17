@@ -149,7 +149,34 @@ and previous conversations intact.
   description lines after `description: >-`. Fritz reads only these two fields.
 - Import only trusted instructions. Keep secrets out of both the header and
   body. A skill grants no access to folders or apps. Scripts, companion files,
-  external runtimes and worker agents are outside the skill format Fritz supports.
+  and external runtimes are outside the skill format Fritz supports. Skills can
+  request workers only if you enable them separately.
+
+## Worker agents
+
+On Mac, open **Context → Tool Definitions** and turn on **Worker Agents**.
+It starts off in every workspace. With a model that supports tools, try asking
+“Use one worker to check tomorrow’s calendar and another to review my reminders.
+Give me one plan for the day.” [Connect those sources](connected-apps.md) first.
+
+The chat model decides when to delegate. It can plan up to four tasks for a
+message and give each worker a separate assignment. Two independent requests
+can run at once with a remote provider. Local workers take turns on the loaded
+model. Workers can use the results of earlier tasks, and Fritz skips a task if
+one of its dependencies fails. The original chat combines the findings.
+
+- Workers use the same model and provider as the chat. Additional calls can
+  increase cost and response time. A remote provider receives assignments,
+  dependency reports and results from tools used by workers.
+- A worker gets one enabled read-only source or none. Available sources include
+  web search, selected calendars, reminders, Mail, previous chats and the
+  attached folder. Workers receive no automatic copy of the conversation or
+  memories. The chat model can include relevant details in an assignment.
+- Workers cannot write files, run commands, send messages, delegate again or
+  approve actions. The usual approvals still apply in the main chat.
+- Expand the reply’s activity to review workers, their reads and outcomes.
+  **Stop** cancels the chat and all its workers. Changing the switch takes
+  effect on the next message. Work ends with the turn.
 
 ## Attachments
 

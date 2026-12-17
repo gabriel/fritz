@@ -273,6 +273,21 @@ impl Session {
     }
 
     pub fn set_tools(&mut self, definitions: &[ToolDefinition]) -> Result<()> {
+        fn gemini_schema(schema: &mut Value) {
+            if let Some(object) = schema.as_object_mut() {
+                object.remove("additionalProperties");
+                if let Some(items) = object.get_mut("items") {
+                    gemini_schema(items);
+                }
+                if let Some(properties) =
+                    object.get_mut("properties").and_then(Value::as_object_mut)
+                {
+                    for nested in properties.values_mut() {
+                        gemini_schema(nested);
+                    }
+                }
+            }
+        }
         self.base.as_object_mut().unwrap().remove("tools");
         if !definitions.is_empty() {
             let defs = definitions
@@ -287,7 +302,7 @@ impl Session {
             ProviderKind::Anthropic => json!(defs.iter().map(|d| json!({"name":d["name"],"description":d["description"],"input_schema":d["parameters"]})).collect::<Vec<_>>()),
             ProviderKind::Gemini => json!([{"functionDeclarations":defs.iter().map(|d| {
                 let mut d = d.clone();
-                d["parameters"].as_object_mut().unwrap().remove("additionalProperties");
+                gemini_schema(&mut d["parameters"]);
                 d
             }).collect::<Vec<_>>()}]),
             _ => json!(defs.iter().map(|d| json!({"type":"function","function":d})).collect::<Vec<_>>()),

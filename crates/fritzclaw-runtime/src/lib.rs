@@ -10,7 +10,7 @@ use message::Message;
 pub use rig_core::{completion::ToolDefinition, message};
 
 mod runtime;
-pub use runtime::run;
+pub use runtime::{run, run_for_answer};
 
 #[derive(Clone, Debug)]
 pub struct ToolCall {
@@ -72,6 +72,15 @@ pub trait Model {
 /// The harness validates the entire returned batch against that turn's set
 /// before executing anything. Tool-specific policy remains in `execute`.
 pub trait Host {
+    /// Shared limits for hosts that coordinate multiple runs. Reserve each batch
+    /// before the first call so a budget failure cannot partially execute it.
+    fn reserve_turn(&self) -> Result<()> {
+        Ok(())
+    }
+    fn reserve_calls(&self, _count: usize) -> Result<()> {
+        Ok(())
+    }
+
     fn tools(&self) -> Result<Vec<ToolDefinition>>;
     fn execute(&self, call: &ToolCall) -> impl Future<Output = Result<ToolResult>>;
 
