@@ -21,6 +21,25 @@ final class ModelTests: XCTestCase {
         XCTAssertTrue(providers.pickerModels.allSatisfy { $0.category == .llm })
     }
 
+    func testDecisionPickerDistinguishesAutomaticExplicitAndRemovedChoices() throws {
+        let response = #"""
+        {"models":[
+            {"id":"local:small","name":"Small","modelId":"small"},
+            {"id":"local:running","name":"Running","modelId":"running"},
+            {"id":"remote:team","name":"Team","modelId":"jev-latest","modelName":"Jev"}
+        ],"automaticModelId":"local:running","installGuidance":"Set up a model."}
+        """#
+        let inventory = try JSONDecoder().decode(DecisionModelInventory.self, from: Data(response.utf8))
+        XCTAssertEqual(inventory.buttonTitle(for: "automatic"), "Running")
+        XCTAssertEqual(inventory.buttonTitle(for: "local:small"), "Small")
+        XCTAssertEqual(inventory.buttonTitle(for: "remote:team"), "Jev · Team")
+        XCTAssertEqual(inventory.buttonTitle(for: "remote:removed"), "Unavailable Model")
+        XCTAssertEqual(inventory.models.last?.pickerItem.value, "remote:team")
+
+        let empty = DecisionModelInventory(models: [], automaticModelId: nil, installGuidance: "Set up a model.")
+        XCTAssertEqual(empty.buttonTitle(for: "automatic"), "Decision Model…")
+    }
+
     @MainActor func testNativeCatalogUsesOneRowPerInstalledModelAndItsOwnConnection() async throws {
         let script = #"""
         import json, sys

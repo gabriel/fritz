@@ -125,6 +125,8 @@ struct ChatComposer: View {
                     configureLocalModels: configureLocalModels
                 )
                 .disabled(isResponding || isPreparingModel)
+                DecisionModelPicker(placement: .composer)
+                    .disabled(isResponding || isPreparingModel)
             }
         }
     }

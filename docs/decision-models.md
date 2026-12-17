@@ -9,7 +9,15 @@ decision provider is configured with a key, tool-capable chat models can call
 `evaluate_decision` for a probability, a choice among named options, or a score
 over ordered levels.
 
-In **Settings → Decision**, leave **Automatic** selected to use the running
+Click the checkmark button next to the chat model in the composer. It shows
+the current decision model, including the model **Automatic** would use.
+The picker lists installed local decision models and configured remote decision
+providers. Use the chip or cloud button to open the corresponding catalog
+filtered to Decision Models.
+
+Your choice applies to all chats in this workspace and stays in sync with
+**Settings → Decision**. It leaves the chat model unchanged.
+Leave **Automatic** selected to use the running
 local decision model first, then the smallest installed local decision model,
 then the first configured remote decision provider. You can also select a specific model. If that model
 becomes unavailable, choose another model or switch back to Automatic. Remote
@@ -19,11 +27,6 @@ The same selection applies to [automatic memories](chat.md#automatic-memories)
 when enabled in **Settings → Memory**. Fritz sends candidate sentences and
 saved memories to the decision model after a successful reply. This works
 independently of the chat model's tool support.
-
-Download a decision model from **Local Models** or add a decision provider in
-**Remote Models**. The catalog buttons in **Settings → Decision** open each list
-with its Decision Models filter active. Decision models are
-available to the decision tool after setup.
 
 To keep local weights loaded, open the installed decision model in **Local
 Models** and click **Start**. A local chat model and one local decision model can

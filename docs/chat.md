@@ -144,8 +144,9 @@ messages may still contain information discussed before the edit or deletion.
 
 ### Automatic memories
 
-Choose a [decision model](decision-models.md) in **Settings → Decision**, then
-turn on **Settings → Memory → Automatically Save Memories**. This is off by
+Choose a [decision model](decision-models.md) with the checkmark button in the
+composer or in **Settings → Decision**, then turn on
+**Settings → Memory → Automatically Save Memories**. This is off by
 default in each workspace. After a successful chat reply, Fritz can save one
 sentence from your latest message as a lasting fact or preference. It never
 scans past chats for memories.
