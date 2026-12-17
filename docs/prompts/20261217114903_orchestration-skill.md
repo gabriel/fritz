@@ -25,3 +25,7 @@ Monitor PR #351 after moving the skill to Orchestration. Use Mac mini PR CI for 
 ## Delegated prompt
 
 Also monitor PR #351 on GitHub for the updated head with #349 integrated. Use Mac mini PR CI, report each PR as it finishes and flag failures before editing. Do not switch branches or merge.
+
+## Delegated prompt
+
+The preceding PR was squash-merged into main to comply with linear history. Monitor the newly retargeted PR #351 at its latest head through Mac mini CI, report checks and any failures, and do not switch branches or merge.
