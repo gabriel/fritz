@@ -60,29 +60,42 @@ final class PickerTests: XCTestCase {
     XCTAssertEqual(sections[0].models.map(\.id), choices.map(\.id))
   }
 
-  func testSectionsExcludeSelectedModelFromRecents() {
-    let models = [model("selected"), model("other")]
+  func testSelectedInstalledModelLeadsRecentWithoutRepeatingInInstalled() {
+    let selected = model("selected", group: "fritz", installed: true)
+    let other = model("other", group: "fritz", installed: true)
+    let recent = model("remote")
     let sections = ModelPickerData.sections(
-      from: models, recentModels: models, providerOrder: ["rel"],
-      selectedModelID: "selected")
+      from: [other, selected, recent], recentModels: [recent], providerOrder: ["rel"],
+      selectedModelID: selected.id)
 
     XCTAssertEqual(sections.first?.id, .recent)
-    XCTAssertEqual(sections.first?.models.map(\.id), ["other"])
+    XCTAssertEqual(sections.first?.models.map(\.id), ["selected", "remote"])
+    XCTAssertEqual(sections.first { $0.id == .installed }?.models.map(\.id), ["other"])
   }
 
-  func testRunningModelLeadsRecentsRegardlessOfSelectionOrHistory() {
+  func testRunningModelFollowsSelectionInRecentWithoutDuplicates() {
     let running = model("running", group: "fritz", installed: true)
     let history = [model("newer"), running, model("older")]
-    func recentIDs(selected: String, recents: [ModelPickerItem<String>]) -> [String] {
+    func recentIDs(selected: String?, recents: [ModelPickerItem<String>]) -> [String] {
       let sections = ModelPickerData.sections(
         from: history, recentModels: recents, providerOrder: ["rel"],
         selectedModelID: selected, runningModelID: running.id, recentLimit: 2)
       return sections.first { $0.id == .recent }?.models.map(\.id) ?? []
     }
 
+    XCTAssertEqual(recentIDs(selected: nil, recents: history), ["running", "newer"])
     XCTAssertEqual(recentIDs(selected: running.id, recents: history), ["running", "newer"])
-    XCTAssertEqual(recentIDs(selected: "newer", recents: history), ["running", "older"])
-    XCTAssertEqual(recentIDs(selected: "older", recents: []), ["running"])
+    XCTAssertEqual(recentIDs(selected: "newer", recents: history), ["newer", "running"])
+    XCTAssertEqual(recentIDs(selected: "older", recents: []), ["older", "running"])
+  }
+
+  func testPickerWithoutRecentKeepsSelectionInProviderSection() {
+    let sections = ModelPickerData.sections(
+      from: [model("other"), model("selected")], recentModels: [], providerOrder: ["rel"],
+      selectedModelID: "selected", recentLimit: 0)
+
+    XCTAssertEqual(sections.map(\.id), [.provider("rel")])
+    XCTAssertEqual(sections.first?.models.map(\.id), ["other", "selected"])
   }
 
   func testRecommendationsPreserveSelectionAndBalanceHostGroups() {

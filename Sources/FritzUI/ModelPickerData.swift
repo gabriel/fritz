@@ -40,16 +40,23 @@ public enum ModelPickerData<Value> {
     recentLimit: Int = 5, providerLimit: Int = .max
   ) -> [ModelPickerSection<Value>] {
     var sections: [ModelPickerSection<Value>] = []
-    let available = Set(models.map(\.id))
-    var candidates = recentModels.filter {
-      available.contains($0.id) && $0.id != selectedModelID && $0.id != runningModelID
+    var remaining = models
+    var candidates: [ModelPickerItem<Value>] = []
+    if recentLimit > 0, let selectedModelID,
+      let index = remaining.firstIndex(where: { $0.id == selectedModelID })
+    {
+      candidates.append(remaining.remove(at: index))
     }
-    if let runningModelID, let running = models.first(where: { $0.id == runningModelID }) {
-      candidates.insert(running, at: 0)
+    if let runningModelID, let running = remaining.first(where: { $0.id == runningModelID }) {
+      candidates.append(running)
+    }
+    let available = Set(remaining.map(\.id))
+    for model in recentModels where available.contains(model.id) && model.id != runningModelID {
+      candidates.append(model)
     }
     let recent = Array(candidates.prefix(max(0, recentLimit)))
     if !recent.isEmpty { sections.append(.init(id: .recent, title: "Recent", models: recent)) }
-    let installed = models.filter(\.isInstalled)
+    let installed = remaining.filter(\.isInstalled)
     if !installed.isEmpty {
       sections.append(.init(id: .installed, title: "Installed", models: installed))
     }
@@ -57,7 +64,7 @@ public enum ModelPickerData<Value> {
       from: models, providerOrder: providerOrder, selectedModelID: selectedModelID
     ) {
       let visible = Array(
-        models.filter { !$0.isInstalled && $0.displayProvider.id == provider.id }.prefix(
+        remaining.filter { !$0.isInstalled && $0.displayProvider.id == provider.id }.prefix(
           max(0, providerLimit)))
       if !visible.isEmpty {
         sections.append(

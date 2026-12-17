@@ -51,8 +51,9 @@ follow-up questions, time calculations, file actions and reminder intent.
    [import skills](docs/chat.md#skills) or configure tools. **Overview** shows
    the assembled prompt and token estimate. Enable [worker agents](docs/chat.md#worker-agents)
    in **Tool Definitions** to let the chat model delegate read-only tasks.
-   To let chat consult a [decision model](docs/decision-models.md), turn on
-   **Enable Decision Tool** in **Settings → Decision** and choose a model.
+   To let chat consult a [decision model](docs/decision-models.md), click the
+   branching arrow next to **Remote Models**, turn on **Enable Decision Tool**
+   and choose a model.
    You can enable [automatic memories](docs/chat.md#automatic-memories) separately in **Settings → Memory**.
 4. Start a **New Chat** with ⌘N. Open [**Previous Chats**](docs/chat.md#previous-chats)
    to resume, archive or delete a conversation. You can also ask Fritz to look
