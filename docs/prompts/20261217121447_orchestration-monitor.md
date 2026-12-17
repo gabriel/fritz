@@ -25,3 +25,11 @@ Monitor the native orchestration and worker monitor PR on the current branch thr
 ## Delegated prompt
 
 Monitor PR #352 through completion after integrating #346 and the Orchestration shortcuts. Use Mac mini PR CI for tests, including picker snapshots. Diagnose and fix failures, commit and push fixes, and monitor each updated head. Follow AGENTS.md, preserve unrelated changes, and report checks, final head and blockers. Do not merge.
+
+## Follow-up request
+
+> Let's merge all five PRs into main in order. Then use the new orchestration layer... let's use OpenAI provider and a modern capable local decision model.
+
+## Delegated prompt
+
+Also monitor PR #352 on GitHub for the updated head with #351 integrated. Use Mac mini PR CI, report each PR as it finishes and flag failures before editing. Do not switch branches or merge.
