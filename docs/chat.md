@@ -57,7 +57,9 @@ Use **Read Full Message** to open the paged text of an unusually large message.
 ## Model selection and keyboard shortcuts
 
 The composer includes model search, provider filtering, recent selections, and
-reasoning/speed options for recognized OpenAI models. Provider sections show up to five
+reasoning/speed options for recognized OpenAI models. While a local chat model is
+loaded, it appears first under **Recent**, even if you select another model.
+Stopping it restores the usual recent order. Provider sections show up to five
 recommended models, ordered by current model family and tier rather than alphabetically.
 Selecting a provider shows its full catalog without a result limit; OpenAI chat choices
 exclude known specialty and legacy completion models. This ordering is a display

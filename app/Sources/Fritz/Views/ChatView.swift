@@ -168,6 +168,7 @@ struct ChatView: View {
             canSend: (store.canSend || store.canSubmitMemoryRequest) && !isPreparingModel,
             isPreparingModel: isPreparingModel,
             localModelStatus: localModelControlStatus,
+            runningLocalModelID: store.runningLocalModelID,
             controlsLocalAPI: localAPIControlStatus != nil,
             canToggleLocalModel: canToggleLocalModel,
             toggleLocalModel: toggleLocalModel,
