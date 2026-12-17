@@ -268,12 +268,23 @@ impl Pool {
                 return Ok(ToolResult::json(json!({"error":error}), true));
             }
         };
+        // Send the validated queue once, with the first activity. Keep assignments private.
+        let mut overview = Some(
+            plan.tasks
+                .iter()
+                .map(|task| {
+                    json!({
+                        "id": task.id, "source": task.source, "depends_on": task.depends_on
+                    })
+                })
+                .collect::<Vec<_>>(),
+        );
         let roles = if self.models.len() > 1 {
             let activity = Activity::start(
                 host,
                 ROUTE,
                 "Choosing worker models",
-                json!({"tasks":plan.tasks.len()}),
+                json!({"tasks":plan.tasks.len(), "plan":overview.take()}),
             );
             match self.route(host, &plan).await {
                 Ok(roles) => {
@@ -308,7 +319,14 @@ impl Pool {
                     .map(|id| (id, results[id].clone()))
                     .collect();
                 let role = roles.get(&task.id).map_or("default", String::as_str);
-                running.push(self.run_task(host, task, dependencies, &available, role));
+                running.push(self.run_task(
+                    host,
+                    task,
+                    dependencies,
+                    &available,
+                    role,
+                    overview.take(),
+                ));
             }
             let (id, outcome) = running
                 .next()
@@ -326,19 +344,24 @@ impl Pool {
         dependencies: BTreeMap<&String, Value>,
         available: &[ToolDefinition],
         role: &str,
+        overview: Option<Vec<Value>>,
     ) -> (String, Value) {
         let selected = &self.models[role];
         let same = selected.connection.id == self.template.connection.id
             && selected.model == self.template.request.model;
         let target = (!same).then_some(selected);
         let title = format!("Worker · {} · {role} · {}", task.id, selected.model);
-        let activity = Activity::start(
-            host,
-            TOOL,
-            &title,
-            json!({"source":task.source,"depends_on":task.depends_on}),
-        );
-        let outcome = if dependencies.values().any(|v| v["status"] != "completed") {
+        let blocked = dependencies.values().any(|v| v["status"] != "completed");
+        let mut details = json!({
+            "workerId":task.id, "source":task.source, "depends_on":task.depends_on,
+            "role":role, "modelId":selected.model, "provider":selected.connection.provider,
+            "blocked":blocked
+        });
+        if let Some(plan) = overview {
+            details["plan"] = Value::Array(plan);
+        }
+        let activity = Activity::start(host, TOOL, &title, details);
+        let outcome = if blocked {
             activity.finish(false, "Blocked by a failed dependency.");
             json!({"status":"blocked"})
         } else {
@@ -456,7 +479,7 @@ impl Host for WorkerHost<'_> {
             self.host,
             "worker_read",
             &format!("{} · {}", self.id, call.name),
-            json!({}),
+            json!({"workerId":self.id, "tool":call.name}),
         );
         let result = self.host.invoke(call).await;
         let success = result.as_ref().is_ok_and(|r| !r.failed);

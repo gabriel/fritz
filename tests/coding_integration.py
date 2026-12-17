@@ -185,6 +185,15 @@ def main():
             assert (folder / "worker.txt").read_text() == "secret"
             if model == "workers-test":
                 assert sum(e["success"] for e in ends) == 3  # read, report and synthesis
+                records = [json.loads(e["details"]) for e in starts if e["name"] == "run_workers"]
+                plans = [r["plan"] for r in records if "plan" in r]
+                assert len(plans) == 1 and [t["id"] for t in plans[0]] == ["notes", "bad", "blocked", "brief"]
+                assert all(set(t) == {"id", "source", "depends_on"} for t in plans[0])
+                assert plans[0][-1]["depends_on"] == ["notes"]
+                assert "Read notes" not in json.dumps(starts)
+                assert [r["workerId"] for r in records if r.get("blocked")] == ["blocked"]
+                reads = [json.loads(e["details"]) for e in starts if e["name"] == "worker_read"]
+                assert reads == [{"workerId": "notes", "tool": "read_file"}]
                 usage = [e["model_call"] for e in events if e["type"] == "usage"]
                 assert usage == list(range(1, 9)), events
                 workers = [e["workerId"] for e in events if e["type"] == "usage" and "workerId" in e]

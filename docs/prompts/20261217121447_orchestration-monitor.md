@@ -1,0 +1,15 @@
+# Native orchestration monitor
+
+## User request
+
+> Can we put this in Orchestration UI... lets have the orchestration skill there instead of in Skills. Leave skills for other skills.
+>
+> And then after let's do the fifth PR.. add a native UI to monitor orchestration and worker agents in Fritz.
+
+The Settings change is in #351. This change adds the monitor.
+
+## Delegated prompts
+
+> Please let me know as soon as Mac mini tests on #351 finish so I can switch branches.
+
+Monitor the native orchestration and worker monitor PR on the current branch through completion. Use Mac mini PR CI for tests. Diagnose and fix failures, commit and push fixes, and monitor each updated head. Follow AGENTS.md, preserve unrelated changes, and report checks, final head and blockers.

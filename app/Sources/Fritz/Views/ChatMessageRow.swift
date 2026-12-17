@@ -83,6 +83,7 @@ struct ChatActivityRow: View {
     let activities: [ChatToolActivity]
     let maximumActivityCount: Int?
     let isActive: Bool
+    let wasStopped: Bool
     let entryID: UUID
     let repository: ChatRepository
 
@@ -90,17 +91,29 @@ struct ChatActivityRow: View {
         activities: [ChatToolActivity],
         maximumActivityCount: Int? = 6,
         isActive: Bool = true,
+        wasStopped: Bool = false,
         entryID: UUID,
         repository: ChatRepository
     ) {
         self.activities = activities
         self.maximumActivityCount = maximumActivityCount
         self.isActive = isActive
+        self.wasStopped = wasStopped
         self.entryID = entryID
         self.repository = repository
     }
 
     var body: some View {
+        let work = ChatOrchestration(activities: activities, isActive: isActive, wasStopped: wasStopped)
+        if !work.workers.isEmpty {
+            ChatOrchestrationView(work: work) { tool in
+                ChatStoredToolDetails(activity: tool, isActive: isActive, entryID: entryID, repository: repository)
+            }
+        }
+        if !work.other.isEmpty { ordinaryActivities(work.other) }
+    }
+
+    private func ordinaryActivities(_ activities: [ChatToolActivity]) -> some View {
         FritzUI.ChatActivityRow(
             activities: activities.map {
                 FritzUI.ChatActivity(id: $0.id,
