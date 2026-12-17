@@ -540,9 +540,19 @@ for the coordinator. Closing or cancelling the turn drops all worker futures.
 
 Worker `usage` events include `workerId` and share the turn's `model_call`
 sequence. Worker deltas and context updates stay private to the worker.
-Activity pairs named `run_workers` and `worker_read` carry task labels, source,
-dependencies or tool names and status. They omit assignments, read contents
-and reports. The app excludes these records from future model history.
+The monitor uses the existing `tool_start` and `tool_end` pairs. For an
+accepted plan, the first start (either `route_workers` or the first
+`run_workers`) includes a `plan` array in its JSON-encoded `details` string.
+Each item contains only `id`, `source` and `depends_on`, in plan order.
+Worker starts include `workerId`, `role`, `provider`, `modelId`, `source`,
+`depends_on` and `blocked`. A blocked task never invokes its model.
+A `worker_read` start includes `workerId` and `tool`. Match each end by
+`toolCallId` and use `success` for its outcome. When a turn ends without a
+matching end, the app marks unfinished work stopped or interrupted. A failed
+route leaves the plan unstarted. Invalid plans and older activities without
+structured metadata remain ordinary tool entries. Rejected calls to these
+reserved names omit model-supplied arguments. Activity omits assignments,
+read contents and reports. The app excludes these records from future model history.
 
 ### Decision Model routing
 

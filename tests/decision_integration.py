@@ -368,6 +368,13 @@ def chat_decision_tool(url):
                 "lookup": "workers-route-fast", "compare": "workers-route-deep", "unsure": "workers-route-default", "weak": "workers-route-default",
             }
             assert any("reasoning · workers-route-deep" in e.get("summary", "") for e in events)
+            starts = [e for e in events if e["type"] == "tool_start"]
+            route = next(json.loads(e["details"]) for e in starts if e["name"] == "route_workers")
+            assert [t["id"] for t in route["plan"]] == ["lookup", "compare", "unsure", "weak"]
+            workers = [json.loads(e["details"]) for e in starts if e["name"] == "run_workers"]
+            assert all("plan" not in w for w in workers)
+            routed = next(w for w in workers if w["workerId"] == "compare")
+            assert (routed["role"], routed["modelId"], routed["provider"]) == ("reasoning", "workers-route-deep", "openai-compatible")
             memory_generation(agent, request, options[1]["id"])
             request("providers.remove", {"id": decision_ids.pop()})
             first = len(DecisionEndpoint.requests)

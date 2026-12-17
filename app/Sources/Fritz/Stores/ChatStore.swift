@@ -26,6 +26,29 @@ struct ChatToolActivity: Identifiable, Sendable {
     var arguments = ""
     var result: String?
     var success: Bool?
+    var workerEvent: WorkerEvent?
+
+    // Keep full arguments and results on disk. Decode only the worker metadata for display.
+    var displaySummary: Self {
+        Self(id: id, name: name, summary: summary, success: success,
+             workerEvent: WorkerEvent(name: name, arguments: arguments))
+    }
+}
+
+extension Array where Element == ChatToolActivity {
+    mutating func updateLiveActivity(_ tool: ChatToolActivity) {
+        let item = tool.displaySummary
+        if let index = firstIndex(where: { $0.id == item.id }) {
+            self[index] = item
+        } else {
+            append(item)
+        }
+        // A single bounded worker plan stays together, independently of recent tool activity.
+        let recent = indices.filter { self[$0].workerEvent == nil }
+        if recent.count > 6, let first = recent.first {
+            remove(at: recent.first { self[$0].success != nil } ?? first)
+        }
+    }
 }
 
 enum ChatTurnActivity: Equatable {
@@ -927,13 +950,8 @@ private struct CompactionReceipt: Decodable {
                 tool = record
             }
             try await drainScheduledFlush(turn: turn, tool: tool)
-            activeTools.removeAll { $0.id == id }
-            activeTools.append(ChatToolActivity(id: id, name: tool.name, summary: tool.summary, success: tool.success))
+            activeTools.updateLiveActivity(tool)
             if event.type == "tool_start" { activity = nil }
-            if activeTools.count > 6 {
-                // Keep concurrent workers visible while their reads finish.
-                activeTools.remove(at: activeTools.firstIndex { $0.success != nil } ?? 0)
-            }
             activeMessage?.toolCount += event.type == "tool_start" ? 1 : 0
             publishActive()
         case "usage":

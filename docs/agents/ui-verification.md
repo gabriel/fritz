@@ -67,6 +67,13 @@ the following surfaces, include these behaviors:
   ordinary skills are listed. Pause Skills and reopen the workspace. Check
   the preview still offers orchestration until its own toggle is off.
   Confirm OpenUI renders by default and that a saved opt-out survives restart.
+- **Orchestration monitor:** In a disposable chat use a mock worker plan
+  with parallel workers, serial reads and a dependent task. In both appearances at narrow
+  and normal widths, verify routing, queue order, roles, models, read details
+  and blocked tasks. Collapse and expand with the keyboard. Stop during a read,
+  reopen the reply’s work summary and check no worker appears to be running.
+  Check routing failure and an ordinary reply without a plan. Verify no
+  assignment, read contents or report appears in activity details.
 - **Local model status:** Check the upper-right toolbar at minimum and normal
   widths. Verify the chat extends to the bottom inset with no status bar or View
   toggle. Check the free memory percentage with no model loaded and during remote chat.

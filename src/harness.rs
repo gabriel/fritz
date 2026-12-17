@@ -1388,7 +1388,11 @@ impl Host for WorkspaceHost {
             format!("Unknown tool: {}", call.name)
         };
         let value = json!({"error":message});
-        let arguments = if call.name == workers::TOOL {
+        // Only the worker pool can supply metadata for the orchestration monitor.
+        let arguments = if matches!(
+            call.name.as_str(),
+            workers::TOOL | workers::READ | routing::ROUTE
+        ) {
             "{}"
         } else {
             &call.arguments

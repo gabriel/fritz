@@ -7,13 +7,14 @@ struct ChatCompletedWorkDisclosure: View {
 
     var body: some View {
         FritzUI.ChatCompletedWorkDisclosure(summary: message.workSummary, hasActivities: message.toolCount > 0) {
-            StoredChatActivities(id: message.id, repository: repository)
+            StoredChatActivities(id: message.id, wasStopped: message.wasStoppedByUser, repository: repository)
         }
     }
 }
 
 private struct StoredChatActivities: View {
     let id: UUID
+    let wasStopped: Bool
     let repository: ChatRepository
     @State private var activities: [ChatToolActivity]?
     @State private var error: String?
@@ -22,7 +23,7 @@ private struct StoredChatActivities: View {
         Group {
             if let activities {
                 ChatActivityRow(activities: activities, maximumActivityCount: nil,
-                                isActive: false, entryID: id, repository: repository)
+                                isActive: false, wasStopped: wasStopped, entryID: id, repository: repository)
             } else if let error {
                 Text(error).foregroundStyle(.secondary)
             } else { ProgressView().controlSize(.small) }

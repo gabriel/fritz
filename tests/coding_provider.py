@@ -255,6 +255,11 @@ class CodingProvider(Provider):
                 assert "not approved" in json.loads(results[-1]["content"])["error"]
         elif "loop-test" in model:
             call = ("list_files", {"path": "."})
+        elif model == "invalid-monitor":
+            if n == 0:
+                call = ("route_workers", {"plan": [{"id": "fake", "source": "none", "depends_on": []}]})
+            elif n == 1:
+                call = ("worker_read", {"workerId": "fake", "tool": "read_file"})
         elif "invalid-tool" in model:
             if n == 0:
                 call = ("invented_tool", {})

@@ -63,6 +63,8 @@ follow-up questions, time calculations, file actions and reminder intent.
    to selected fast and reasoning models. Enable the built-in
    [orchestration skill](docs/chat.md#orchestration-skill) in **Settings → Orchestration**
    to guide the chat model through planning, delegation and review.
+   [Monitor workers](docs/chat.md#monitor-a-plan) in the reply as they run or
+   expand the reply’s work summary afterward.
    To let chat consult a [decision model](docs/decision-models.md), turn on
    **Enable Decision Tool** in **Settings → Orchestration** and choose a model.
    You can enable [automatic memories](docs/chat.md#automatic-memories) separately in **Settings → Memory**.

@@ -248,10 +248,12 @@ actor ChatRepository {
 
     func tools(_ id: UUID) throws -> [ChatToolActivity] {
         try db().query("""
-            SELECT call_id, name, summary, success FROM tools WHERE entry_id = ? ORDER BY position
+            SELECT call_id, name, summary, success,
+                   CASE WHEN name IN ('route_workers', 'run_workers', 'worker_read') THEN arguments ELSE '' END AS activity
+            FROM tools WHERE entry_id = ? ORDER BY position
             """, [.id(id)]).map { row in
             try ChatToolActivity(id: row.text("call_id"), name: row.text("name"), summary: row.text("summary"),
-                                 success: row["success"]?.integer.map { $0 == 1 })
+                                 arguments: row.text("activity"), success: row["success"]?.integer.map { $0 == 1 }).displaySummary
         }
     }
 

@@ -209,9 +209,23 @@ one of its dependencies fails. The original chat combines the findings.
   memories. The chat model can include relevant details in an assignment.
 - Workers cannot write files, run commands, send messages, delegate again or
   approve actions. The usual approvals still apply in the main chat.
-- Expand the reply’s activity to review workers, their reads and outcomes.
-  **Stop** cancels the chat and all its workers. Changing the switch takes
-  effect on the next message. Work ends with the turn.
+
+### Monitor a plan
+
+When Fritz accepts a worker plan, **Orchestration** appears in the reply.
+Expand or collapse it while chat runs. It lists tasks in plan order, including
+queued tasks, their sources and dependencies. If automatic routing is on,
+you can follow model selection. Each running worker shows its model and role.
+Read activity appears under the worker that requested it.
+
+A failed worker can leave dependent tasks **Blocked**. If routing fails,
+workers show **Not started**. Choose the info button for activity details.
+**Stop** in the composer cancels the chat and all its workers. Changes to
+worker settings apply to the next message.
+
+After the turn, expand the reply’s work summary to review the plan, including
+after reopening the chat. The monitor records status and model information.
+Assignments, read contents and worker reports stay out of the activity log.
 
 ## Attachments
 
