@@ -7,6 +7,7 @@ public struct ModelPickerPopover<Value>: View {
   let recentModels: [ModelPickerItem<Value>]
   let modelProviders: [String]
   let selectedModelID: String?
+  let runningModelID: String?
   let selectModel: (ModelPickerItem<Value>) -> Void
   let configureModels: (() -> Void)?
   let configureLocalModels: (() -> Void)?
@@ -22,6 +23,7 @@ public struct ModelPickerPopover<Value>: View {
     recentModels: [ModelPickerItem<Value>],
     modelProviders: [String],
     selectedModelID: String?,
+    runningModelID: String? = nil,
     selectModel: @escaping (ModelPickerItem<Value>) -> Void,
     configureModels: (() -> Void)? = nil,
     initialSearchText: String = "",
@@ -35,6 +37,7 @@ public struct ModelPickerPopover<Value>: View {
     self.recentModels = recentModels
     self.modelProviders = modelProviders
     self.selectedModelID = selectedModelID
+    self.runningModelID = runningModelID
     self.selectModel = selectModel
     self.configureModels = configureModels
     self.configureLocalModels = configureLocalModels
@@ -274,7 +277,8 @@ public struct ModelPickerPopover<Value>: View {
       from: models,
       recentModels: recentModels,
       providerOrder: modelProviders,
-      selectedModelID: selectedModelID
+      selectedModelID: selectedModelID,
+      runningModelID: runningModelID
     )
   }
 

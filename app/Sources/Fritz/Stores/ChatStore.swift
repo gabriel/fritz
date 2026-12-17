@@ -296,6 +296,11 @@ private struct CompactionReceipt: Decodable {
 
     var localModelStatus: LocalModelStatus? { residentModel?.status }
 
+    var runningLocalModelID: String? {
+        guard let run = localChat.current, run.isLoaded else { return nil }
+        return run.status.id
+    }
+
     var contextUsage: ChatContextUsage? {
         guard let selectedModel else { return nil }
         let usage = lastContextUsage?.modelID == selectedModel.id ? lastContextUsage : nil

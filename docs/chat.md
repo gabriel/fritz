@@ -76,11 +76,14 @@ icon opens **Remote Models**. The **Local** and **Remote** filters below narrow 
 Provider filters fill up to two rows, with OpenAI, Anthropic, Google, Ollama, and
 OpenRouter first. The ellipsis shows additional providers. The selected model’s
 provider appears first in the model sections. Search includes all configured
-providers. Recent stays above the provider sections and shows up to five available
-models, excluding the current selection. Completing setup for a downloaded Fritz chat
-model adds it to Recent before you send a message. Fritz remembers the last eight
-distinct selections and setups, and can fill remaining slots with previously set up
-local models.
+providers.
+
+In **LLM**, **Recent** shows up to five available models above the provider
+sections. A loaded local chat model appears first, even if you select another
+model. Stopping it restores the usual order. Other entries exclude the current
+selection. Completing setup for a downloaded Fritz chat model adds it to Recent
+before you send a message. Fritz remembers the last eight distinct selections
+and setups, and can fill remaining slots with previously set up local models.
 
 Return sends, Shift-Return inserts a newline, and Escape stops generation.
 Use ⌘1 for chat, ⌘2 for the browser and ⌘, for Settings. Open Local Models and

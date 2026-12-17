@@ -474,6 +474,9 @@ import FritzUpdates
                 assert not {"projectPath", "projectAccess", "recallPastChats", "folderPath"} & params.keys()
                 assert params["messages"][-1]["content"] == "First message"
                 events = [{"type": "delta", "text": "Ready"}, {"type": "result", "result": {}}]
+            elif request["method"] == "cancel" and params["requestId"] == session:
+                print(json.dumps({"id": session, "type": "cancelled"}), flush=True)
+                continue
             else:
                 raise AssertionError(request)
             for event in events:
@@ -505,6 +508,7 @@ import FritzUpdates
         second.select(secondModel)
         XCTAssertEqual(second.localModelStatus?.phase, .loaded)
         second.select(otherModel)
+        XCTAssertEqual(second.runningLocalModelID, modelID)
         second.select(secondModel)
         XCTAssertEqual(second.localModelStatus?.phase, .loaded)
         second.draft = "First message"
@@ -514,6 +518,8 @@ import FritzUpdates
         await fulfillment(of: [secondCompleted], timeout: 3)
         XCTAssertNil(second.error)
         XCTAssertEqual(second.messages.last?.content, "Ready")
+        second.stopLocalModel()
+        XCTAssertNil(second.runningLocalModelID)
     }
 
     func testAutomaticLocalContextFitTracksCacheModeAndIgnoresFixedBudgets() async throws {
