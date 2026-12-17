@@ -288,10 +288,17 @@ struct FritzApp: App {
                     Task { await state.workspace.switchChat() }
                 }
                 .keyboardShortcut("n")
-                .disabled(!state.workspace.canStartChat)
+                .disabled(state.showsGettingStarted || !state.workspace.canStartChat)
                 Divider()
                 Button("New Local Model") { openWindow(id: "local-models") }
                 Button("New Remote Model") { openWindow(id: "remote-models") }
+            }
+            CommandGroup(after: .help) {
+                Button("Get Started with Fritz") {
+                    state.showsGettingStarted = true
+                    openWindow(id: "main")
+                }
+                .disabled(!state.workspace.canSwitchChat)
             }
             CommandMenu("Chat") {
                 Button("Show Chat") { openWindow(id: "main") }.keyboardShortcut("1")

@@ -46,6 +46,22 @@ struct GettingStartedView: View {
     @State private var decisionID: String?
     @State private var savedDecision = ""
 
+    init(chat: ChatStore, providers: ProviderStore, localModels: LocalModelRuntimeStore,
+         settings: AppSettings, finish: @escaping () -> Void) {
+        self.chat = chat
+        self.providers = providers
+        self.localModels = localModels
+        self.settings = settings
+        self.finish = finish
+        if let model = chat.selectedModel, !model.provider.isNative {
+            _provider = State(initialValue: model.displayProvider)
+            _chatID = State(initialValue: model.id)
+        }
+        if settings.decisionModel != AppSettings.automaticDecisionModel {
+            _decisionID = State(initialValue: settings.decisionModel)
+        }
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 24) {
@@ -235,7 +251,7 @@ struct GettingStartedView: View {
                 .multilineTextAlignment(.center)
             }
             if let error = settings.error { Text(error).foregroundStyle(.red) }
-            actions("Enable Decision Tool", enabled: selected != nil) {
+            actions(settings.decisionToolEnabled ? "Use Decision Model" : "Enable Decision Tool", enabled: selected != nil) {
                 switch selected?.value {
                 case .select(let id): enableDecision(id)
                 case .setup(let model): setup = model

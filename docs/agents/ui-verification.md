@@ -12,7 +12,10 @@ the following surfaces, include these behaviors:
 
 - **First launch:** With a fresh data directory, check the Fritz welcome screen
   at the default and minimum window sizes in both appearances. Skip and relaunch
-  to confirm it opens directly to chat. Check that adding another workspace
+  to confirm it opens directly to chat. With a draft in the composer, choose
+  Help → Get Started with Fritz, skip setup and confirm the draft is intact.
+  Repeat with the chat window closed and confirm the same window reopens.
+  Check that adding another workspace
   also opens chat. With another fresh profile, switch chat providers and verify
   recommendations and manual IDs. Cancel setup and try again with a mock provider.
   Check Back, Escape and Quit, including during setup. Skip decisions and verify
