@@ -22,7 +22,10 @@ struct WorkerRouting: Codable, Equatable, Sendable {
 
     var configured: Bool {
         guard defaultModel != nil else { return false }
-        return !enabled || (decisionModel?.hasPrefix("remote:") == true && (fast != nil || reasoning != nil))
+        guard enabled else { return true }
+        guard let decisionModel, fast != nil || reasoning != nil else { return false }
+        if decisionModel.hasPrefix("remote:") { return decisionModel.count > "remote:".count }
+        return NativeModelDescriptor.decisionCatalog.contains { decisionModel == "local:\($0.id)" }
     }
 
     func parameters(for model: ChatModelOption?) -> [String: Any]? {

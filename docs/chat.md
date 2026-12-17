@@ -198,7 +198,7 @@ one of its dependencies fails. The original chat combines the findings.
   leaves those choices unchanged. [Worker routing](decision-models.md#worker-routing)
   can choose between the default and selected Fast and Reasoning models.
 - A Fritz-managed local default can run workers only in chats using that same
-  local model. Using remote workers or remote routing in a local chat requires
+  local model. Using remote workers or automatic routing in a local chat requires
   **Include Local Chats**.
 - Additional calls can
   increase cost and response time. A remote provider receives assignments,

@@ -211,10 +211,17 @@ struct DecisionModelInventory: Decodable {
 
     // Only the agent can confirm installation or a saved key. Catalog IDs must
     // never become preferences, even if a previously selected model disappears.
+    @MainActor var routingItems: [ModelPickerItem<Choice>] {
+        pickerItems.filter {
+            if case .select = $0.value { return true }
+            return false
+        }
+    }
+
     @MainActor var pickerItems: [ModelPickerItem<Choice>] {
         ProviderStore.decisionCatalog.flatMap { option -> [ModelPickerItem<Choice>] in
             let local = option.provider.isNative
-            let provider = PickerProvider(option.provider)
+            let provider = PickerProvider(option.provider == .openAIDecisions ? .openAI : option.provider)
             let ready = models.filter { $0.modelId == option.modelID && $0.id.hasPrefix("local:") == local }
             if ready.isEmpty {
                 let action = local ? "Download model" : "Set up provider"
@@ -292,7 +299,7 @@ private struct FritzOrchestrationSettingsView: View {
                         Text(error).foregroundStyle(.red)
                         Button("Retry") { refresh = UUID() }
                     } else if let inventory {
-                        Text("Automatic uses the running local decision model first, then the smallest installed local model, then the first configured remote decision provider. Remote models receive the evidence used for each judgment.")
+                        Text("Automatic uses the running local decision model first, then the smallest installed local model, then the first dedicated remote decision connection. Select OpenAI explicitly to share its chat key. Remote models receive the evidence for each judgment.")
                         if inventory.models.isEmpty {
                             Text(inventory.installGuidance)
                         }
@@ -377,10 +384,10 @@ private struct FritzOrchestrationSettingsView: View {
             if routingEnabled {
                 if let inventory, error == nil {
                     ModelPickerField(
-                        "Routing Decision Model", models: inventory.pickerItems.filter { $0.id.hasPrefix("remote:") },
+                        "Routing Decision Model", models: inventory.routingItems,
                         selectedModelID: settings.workerRouting.decisionModel,
                         placeholder: settings.workerRouting.decisionModel == nil ? "Choose Model…" : "Unavailable Model",
-                        configureModels: { openModels(.remote) }
+                        configureModels: { openModels(.remote) }, configureLocalModels: { openModels(.local) }
                     ) { choice in
                         if case .select(let id) = choice { settings.workerRouting.decisionModel = id }
                     }
@@ -413,9 +420,14 @@ private struct FritzOrchestrationSettingsView: View {
                 }
                 if settings.workerRouting.decisionModel == nil
                     || (settings.workerRouting.fast == nil && settings.workerRouting.reasoning == nil) {
-                    Text("Routing requires a remote Decision Model and a Fast or Reasoning model.")
+                    Text("Choose an installed local or configured remote Decision Model and a Fast or Reasoning model.")
                 }
-                if inventory?.models.contains(where: { $0.id.hasPrefix("remote:") }) == false {
+                if let inventory, let id = settings.workerRouting.decisionModel,
+                   !inventory.routingItems.contains(where: { $0.id == id }) {
+                    Text("The routing Decision Model is unavailable. Choose another model.")
+                }
+                if inventory?.routingItems.isEmpty == true {
+                    modelWindowLink("Open Local Models", location: .local)
                     modelWindowLink("Open Remote Models", location: .remote)
                 }
                 Text("The Decision Model receives short excerpts of worker assignments. Fast handles routine tasks and Reasoning handles complex analysis. Uncertain tasks use the default worker model.")

@@ -267,7 +267,11 @@ the following surfaces, include these behaviors:
   Paste each format into Import with both Command-V and the Paste button.
   Verify the detected format changes when replacing text, malformed input can
   be corrected, and no provider is saved until Import is confirmed.
-  In New Remote Model, switch between OpenAI Decisions and Amazon Bedrock.
+  In New Remote Model, switch between OpenAI and Amazon Bedrock. Verify a
+  standard OpenAI connection appears under both LLMs and Decision Models.
+  Select GPT-6 Luna for routing without re-entering a key or changing chat.
+  Check installed and removed local routers with the Decision Tool off.
+  Verify an existing standalone OpenAI Decisions connection still opens for editing.
   Expand and collapse Advanced. Verify the form fits without scrolling, including
   the last field, and that the sheet shrinks again. Check that long errors can
   still scroll while the action buttons remain visible.

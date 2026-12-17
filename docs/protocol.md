@@ -389,7 +389,10 @@ With the tool enabled, the app sends `decisionToolModel` as `automatic` or an ID
 local decision model is installed or a remote decision provider has a key.
 In Automatic mode the agent uses the resident decision model first, then the
 smallest installed local model, then the first configured remote decision
-provider. An unavailable explicit selection returns an actionable tool error
+provider with a dedicated decision connection. A standard OpenAI connection
+with a saved key also appears in `decisions.models` as `remote:<connection UUID>`
+for explicit selection only. Automatic skips shared chat keys, including
+during memory generation. An unavailable explicit selection returns an actionable tool error
 when the tool is available. The chat harness receives the typed result or
 error over the private pipe. The CLI and embedded chat hosts may omit
 `decisionToolModel` to preserve their existing tool policies.
@@ -559,7 +562,9 @@ read contents and reports. The app excludes these records from future model hist
 For fixed-model workers, include just `defaultModel` in `workerRouting`
 and optionally `includeLocalChats`. Automatic routing adds `decisionModel`
 and one or both of `fast` and `reasoning`. A full workspace snapshot follows.
-Routing is independent of `decisionToolModel`.
+Routing is independent of `decisionToolModel`. Set `decisionModel` to a
+`local:<installed catalog ID>` or `remote:<connection UUID>` from `decisions.models`.
+Routing does not accept `automatic`.
 
 ```json
 {"workerAgents":true,"workerRouting":{
@@ -582,7 +587,10 @@ adds a model. Preview performs no judgments.
 
 With automatic routing, the chat harness validates the plan and requests one private `route_workers`
 judgment from the agent. This is never an advertised tool. The agent runs
-the selected remote Decision Model through the decision harness. Its state is
+the selected Decision Model through the decision harness. Local routing uses
+the matching resident session or loads the selected model for one judgment.
+A different resident model or missing weights fail the plan without contacting
+another router. The judgment state is
 keyed by position (`task0` through `task3`), each with `assignment` bounded to
 768 UTF-8 bytes plus a truncation marker, `source` and `dependencyCount`.
 No chat transcript, reports, tool output or model configuration is appended.
@@ -675,7 +683,7 @@ Shared `ModelsStore` requires an explicit Keychain service for key-inclusive exp
 `local::ollama::serve_in` receives host-owned download-location storage, and
 `local::generate_with_engine` uses a host-created engine without default cache access.
 
-Local decision private inputs require `modelStore: {"directory": "/absolute/host/Models", "modelDirectories": {}}` and no API key. An optional per-model absolute directory overrides the default. Saved Fritz connections resolve their configured paths in the supervising CLI before spawning; hosts supply their own paths. Remote private inputs reject modelStore. OpenAI Decisions uses backend `{"kind":"openai"}` with an optional full Decisions endpoint, model `gpt-6-luna`, and a private API key. Saved `openai-decisions` connections resolve the endpoint and Keychain credential in the supervising CLI. Its Noul/Choice/Score mappings and refusal behavior are documented in [decision-harness](decision-harness.md#openai-decisions-mapping). The shared `decision::harness::run_stdio` runner is used only in owned child processes because native cancellation can exit that child.
+Local decision private inputs require `modelStore: {"directory": "/absolute/host/Models", "modelDirectories": {}}` and no API key. An optional per-model absolute directory overrides the default. Saved Fritz connections resolve their configured paths in the supervising CLI before spawning; hosts supply their own paths. Remote private inputs reject modelStore. OpenAI Decisions uses backend `{"kind":"openai"}` with an optional full Decisions endpoint, model `gpt-6-luna`, and a private API key. The supervising CLI resolves the endpoint and Keychain credential for standalone `openai-decisions` connections and standard `openai` connections at `https://api.openai.com/v1`. Shared connections use the Decisions adapter and model for judgments while preserving the chat provider and model. Its Noul/Choice/Score mappings and refusal behavior are documented in [decision-harness](decision-harness.md#openai-decisions-mapping). The shared `decision::harness::run_stdio` runner is used only in owned child processes because native cancellation can exit that child.
 
 ### Resident decision child
 

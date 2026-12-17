@@ -102,6 +102,9 @@ import Security
     public func setupConnection(for model: ChatModelOption) -> ProviderConnection? {
         if model.provider.isNative { return connections.first { $0.provider == model.provider && $0.modelID == model.modelID } }
         if let id = model.connectionID { return connections.first { $0.id == id } }
+        if model.provider == .openAIDecisions {
+            return connections.first(where: \.sharesOpenAIDecisions)
+        }
         let endpoint = model.displayProvider.baseURL.isEmpty ? model.provider.endpoint : model.displayProvider.baseURL
         return connections.first {
             AIProviderPreset.matching(provider: $0.provider, baseURL: $0.baseURL) == model.displayProvider

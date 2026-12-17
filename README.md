@@ -60,7 +60,9 @@ follow-up questions, time calculations, file actions and reminder intent.
    It shares the controls in **Settings → Orchestration**. Choose a
    **Default Worker Model** before enabling [worker agents](docs/chat.md#worker-agents)
    for read-only tasks. Optionally [route those tasks](docs/decision-models.md#worker-routing)
-   to selected fast and reasoning models. Enable the built-in
+   with an installed local or configured remote Decision Model. Select the
+   worker models explicitly. [OpenAI Decisions](docs/decision-models.md#openai-decisions)
+   can use the same OpenAI connection as chat. Enable the built-in
    [orchestration skill](docs/chat.md#orchestration-skill) in **Settings → Orchestration**
    to guide the chat model through planning, delegation and review.
    [Monitor workers](docs/chat.md#monitor-a-plan) in the reply as they run or

@@ -163,7 +163,10 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
         let addedPresets = Set(store.connections.map {
             AIProviderPreset.matching(provider: $0.provider, baseURL: $0.baseURL)
         })
-        let initialPreset = initialModel?.displayProvider ?? existing.map { AIProviderPreset.matching(provider: $0.provider, baseURL: $0.baseURL) }
+        // A Decisions setup binds to OpenAI without changing its chat model.
+        let sharedSetup = initialModel?.provider == .openAIDecisions && existing?.provider != .openAIDecisions
+        let modelPreset: AIProviderPreset? = sharedSetup ? .adapter(.openAI) : initialModel?.displayProvider
+        let initialPreset = modelPreset ?? existing.map { AIProviderPreset.matching(provider: $0.provider, baseURL: $0.baseURL) }
             ?? initialPreset
             ?? (providerOptions ?? AIProviderPreset.allCases).first { $0.category == .llm && (!remoteOnly || AIProviderCategory.remote.contains($0)) && !addedPresets.contains($0) }
             ?? .adapter(.openAI)
@@ -171,7 +174,7 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
         _id = State(initialValue: existing?.id ?? UUID())
         let initialNativeModel = ConfigurationNativeModel(store: store, modelID: initialModel?.modelID ?? existing?.modelID, category: category)
         _nativeModel = State(initialValue: initialNativeModel)
-        let baseName = initialModel?.displayName ?? initialPreset.name
+        let baseName = sharedSetup ? initialPreset.name : initialModel?.displayName ?? initialPreset.name
         var initialName = baseName, suffix = 2
         while store.connections.contains(where: { $0.name.caseInsensitiveCompare(initialName) == .orderedSame }) {
             initialName = "\(baseName) \(suffix)"; suffix += 1
@@ -179,7 +182,8 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
         _name = State(initialValue: existing?.name ?? initialName)
         _preset = State(initialValue: initialPreset)
         _endpoint = State(initialValue: existing?.baseURL ?? initialPreset.baseURL)
-        _modelID = State(initialValue: initialModel?.modelID ?? existing?.modelID ?? initialPreset.defaultModelID)
+        let selectedModelID = sharedSetup ? nil : initialModel?.modelID
+        _modelID = State(initialValue: selectedModelID ?? existing?.modelID ?? initialPreset.defaultModelID)
     }
 
     private var quantizedKVCache: Binding<Bool>? {
@@ -277,7 +281,8 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
             if initialModel == nil && providerOptions?.count != 1 { Section {
                 Picker("Provider", selection: $preset) {
                     ForEach((providerOptions ?? AIProviderPreset.allCases).filter {
-                        !remoteOnly || AIProviderCategory.remote.contains($0)
+                        (!remoteOnly || AIProviderCategory.remote.contains($0))
+                            && ($0.provider != .openAIDecisions || existing?.provider == .openAIDecisions)
                     }) { provider in
                         Text(provider.name).tag(provider)
                     }
@@ -287,7 +292,7 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
             if let initialModel, !managesLocalModels {
                 Section {
                     if !AIProviderCategory.local.contains(preset) {
-                        LabeledContent("Provider", value: initialModel.displayProvider.displayName)
+                        LabeledContent("Provider", value: preset.displayName)
                     }
                     if category == .llm { LabeledContent("Model", value: initialModel.modelID) }
                 }
@@ -698,7 +703,8 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
                     if quantize { modelIDs.wrappedValue.insert(saved.modelID) }
                     else { modelIDs.wrappedValue.remove(saved.modelID) }
                 }
-                if saved.category == .decision, !saved.provider.isNative {
+                if !saved.provider.isNative, saved.category == .decision
+                    || (initialModel?.provider == .openAIDecisions && saved.sharesOpenAIDecisions) {
                     decisionSelection?.wrappedValue = "remote:\(saved.id.uuidString.lowercased())"
                 }
                 apiKey = ""; onSaved?(saved); dismiss()

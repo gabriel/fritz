@@ -214,7 +214,9 @@ async fn dispatch(
             } else {
                 Vec::new()
             };
-            if options.decision_tool_model.is_some() && !decision_client::has_models().await? {
+            if let Some(preference) = options.decision_tool_model.as_deref()
+                && !decision_client::has_models_for(preference).await?
+            {
                 options.decision_tool_model = None;
             }
             let chat = serde_json::from_value(params.clone())?;

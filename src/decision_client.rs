@@ -45,11 +45,22 @@ pub async fn evaluate(input: HarnessInput) -> Result<DecisionResponse> {
     evaluate_with_input(&decision_executable()?, input).await
 }
 
+// A standard OpenAI connection can also serve the Decisions API. Never
+// repurpose a custom chat endpoint or change its saved model or provider.
+fn decision_adapter(connection: &Connection) -> ProviderKind {
+    if connection.provider == ProviderKind::Openai
+        && connection.base_url() == ProviderKind::Openai.default_url()
+    {
+        ProviderKind::OpenaiDecisions
+    } else {
+        connection.provider
+    }
+}
+
 pub fn connection_input(connection: Connection, request: DecisionRequest) -> Result<HarnessInput> {
-    connection
-        .provider
-        .validate_decision_model(&request.model)?;
-    let (backend, api_key, model_store) = match connection.provider {
+    let adapter = decision_adapter(&connection);
+    adapter.validate_decision_model(&request.model)?;
+    let (backend, api_key, model_store) = match adapter {
         ProviderKind::Jev => (
             HarnessBackend::Jev { endpoint: None },
             config::key(connection.id)?,
@@ -90,7 +101,10 @@ struct ModelOption {
     connection: Option<Connection>,
 }
 
-async fn available_models(store: &local::ModelStore) -> Result<Vec<ModelOption>> {
+async fn available_models(
+    store: &local::ModelStore,
+    include_shared: bool,
+) -> Result<Vec<ModelOption>> {
     let mut local_models = local::catalog().iter().collect::<Vec<_>>();
     local_models.sort_by_key(|model| model.size);
     let mut options = Vec::new();
@@ -106,7 +120,12 @@ async fn available_models(store: &local::ModelStore) -> Result<Vec<ModelOption>>
     }
     let credentials = CredentialStore::new(config::keychain_service())?;
     for connection in config::load()?.connections {
-        let Some(model) = crate::provider::remote_decision_model(connection.provider) else {
+        // A chat key alone must not opt automatic memories into remote judgments.
+        if !include_shared && connection.provider == ProviderKind::Openai {
+            continue;
+        }
+        let Some(model) = crate::provider::remote_decision_model(decision_adapter(&connection))
+        else {
             continue;
         };
         if credentials.has_key(connection.id)? {
@@ -121,14 +140,16 @@ async fn available_models(store: &local::ModelStore) -> Result<Vec<ModelOption>>
     Ok(options)
 }
 
-pub async fn has_models() -> Result<bool> {
-    Ok(!available_models(&local::ModelStore::configured()?)
-        .await?
-        .is_empty())
+pub async fn has_models_for(preference: &str) -> Result<bool> {
+    Ok(
+        !available_models(&local::ModelStore::configured()?, preference != "automatic")
+            .await?
+            .is_empty(),
+    )
 }
 
 pub async fn list_models() -> Result<Value> {
-    let models = available_models(&local::ModelStore::configured()?).await?;
+    let models = available_models(&local::ModelStore::configured()?, true).await?;
     Ok(json!({"models":models,"installGuidance":INSTALL_GUIDANCE}))
 }
 
@@ -213,19 +234,32 @@ pub async fn evaluate_selected(
     state: Value,
     questions: BTreeMap<String, Question>,
 ) -> Result<DecisionResponse> {
+    Ok(
+        evaluate_with_provider(sessions, preference, state, questions)
+            .await?
+            .1,
+    )
+}
+
+pub(crate) async fn evaluate_with_provider(
+    sessions: &DecisionSessions,
+    preference: &str,
+    state: Value,
+    questions: BTreeMap<String, Question>,
+) -> Result<(ProviderKind, DecisionResponse)> {
     let store = local::ModelStore::configured()?;
-    let models = available_models(&store).await?;
-    anyhow::ensure!(
-        !models.is_empty(),
-        "No decision models are available. {INSTALL_GUIDANCE}"
-    );
+    let models = available_models(&store, preference != "automatic").await?;
     let model = if preference == "automatic" {
+        anyhow::ensure!(
+            !models.is_empty(),
+            "No decision models are available for Automatic. {INSTALL_GUIDANCE}"
+        );
         let running = sessions.running_model().map(|model| format!("local:{model}"));
         models.iter().find(|model| running.as_ref() == Some(&model.id))
             .or_else(|| models.first())
     } else {
         models.iter().find(|model| model.id == preference)
-    }.context("The selected decision model is unavailable. Choose another model or Automatic in Settings → Orchestration.")?;
+    }.context("The selected decision model is unavailable. Choose another model in Settings → Orchestration.")?;
     let request = DecisionRequest {
         state,
         model: model.model_id.clone(),
@@ -233,20 +267,19 @@ pub async fn evaluate_selected(
     };
     request.validate()?;
     if let Some(connection) = &model.connection {
-        evaluate(connection_input(connection.clone(), request)?).await
-    } else {
-        sessions
-            .evaluate_local(
-                HarnessInput {
-                    request,
-                    backend: HarnessBackend::Ollaya,
-                    api_key: None,
-                    model_store: Some(store.configuration()),
-                },
-                true,
-            )
-            .await
+        let response = evaluate(connection_input(connection.clone(), request)?).await?;
+        return Ok((decision_adapter(connection), response));
     }
+    let input = HarnessInput {
+        request,
+        backend: HarnessBackend::Ollaya,
+        api_key: None,
+        model_store: Some(store.configuration()),
+    };
+    Ok((
+        ProviderKind::Ollaya,
+        sessions.evaluate_local(input, true).await?,
+    ))
 }
 
 pub async fn evaluate_with_input(
