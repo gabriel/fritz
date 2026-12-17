@@ -4,6 +4,12 @@ import SwiftUI
 
 typealias FritzWindowStyle = ModelsConfigurationStyle
 
+extension FritzWindowStyle {
+    static func settingsBackground(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? contentBackground.mix(with: .indigo, by: 0.08, in: .device) : contentBackground
+    }
+}
+
 /// Match the native fullscreen toolbar while retaining Fritz's windowed palette.
 /// AppKit owns the window mode; this background redraws without publishing view state.
 struct FritzWorkspaceBackground: NSViewRepresentable {

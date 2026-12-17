@@ -1,34 +1,49 @@
 import Fritz
 import FritzUI
+import SettingsUI
 import SwiftUI
 import UniformTypeIdentifiers
 
 struct ChatContextView: View {
-    let chat: ChatStore
+    @Bindable var chat: ChatStore
     @Bindable var settings: AppSettings
     let tabs: BrowserTabs
     let calendar: CalendarAccess
     let integrations: DesktopIntegrations
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.controlActiveState) private var activeState
+
+    private enum Pane: String {
+        case overview, system, compaction, memory, openUI
+        case definitions, desktop, web, browser, calendar, decision, folder
+        case conversation, draft
+    }
 
     private struct PreviewID: Equatable {
         let options: ChatContextOptions
         let model: String?
         let isResponding: Bool
-        let isImportingAttachments: Bool
+        let draftRevision: Int
+        let attachments: [ChatAttachment]
+        let tabs: [ChatMentionItem]
+        let calendar: CalendarAccess.Scope?
         let memoryRevision: UUID?
         let agentRunning: Bool
         let revision: UUID
     }
 
-    private enum Editor: String, Identifiable {
-        case system = "System Instructions"
-        case compaction = "Compaction Instructions"
-        case openUI = "OpenUI Prompt"
-        var id: String { rawValue }
+    private struct Edit: Identifiable {
+        let id = UUID()
+        let title: String
+        let text: String
+        let original: String
+        let scope: String
+        let save: (String) throws -> Void
     }
 
-    @State private var editor: Editor?
+    @State private var pane = Pane.overview
+    @State private var edits: [String: String] = [:]
+    @State private var edit: Edit?
     @State private var choosingFolder = false
     @State private var managingMemories = false
     @State private var preview: ChatContextPreview?
@@ -38,76 +53,63 @@ struct ChatContextView: View {
     @State private var loading = true
     @State private var revision = UUID()
 
-    private var previewID: PreviewID? {
-        guard !managingMemories else { return nil }
-        return PreviewID(options: chat.contextOptions, model: chat.selectedModel?.id,
-                         isResponding: chat.isResponding, isImportingAttachments: chat.isImportingAttachments,
-                         memoryRevision: chat.memoryGeneration?.revision,
-                         agentRunning: chat.agent.isRunning, revision: revision)
+    private var previewID: PreviewID {
+        PreviewID(options: chat.contextOptions, model: chat.selectedModel?.id,
+                  isResponding: chat.isResponding, draftRevision: chat.draftRevision,
+                  attachments: chat.attachments,
+                  tabs: chat.mentionDraft.references.isEmpty ? [] : tabs.mentionItems,
+                  calendar: calendar.scope(),
+                  memoryRevision: chat.memoryGeneration?.revision, agentRunning: chat.agent.isRunning, revision: revision)
     }
 
     var body: some View {
-        NavigationStack {
+        SettingsSplitView(
+            selection: Binding<Pane?>(get: { pane }, set: { if let value = $0 { pane = value } }),
+            sidebarWidth: (min: 196, ideal: 215, max: 270),
+            sidebarBackground: FritzWindowStyle.workspaceBackground,
+            detailBackground: FritzWindowStyle.settingsBackground(colorScheme)
+        ) {
+            sidebar
+        } detail: {
             VStack(spacing: 0) {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 14) {
-                        Text("Changes apply to future messages across this workspace. Folder access is specific to this chat.")
-                            .font(.callout).foregroundStyle(.secondary)
-                        instructions
-                        Divider()
-                        memorySection
-                        Divider()
-                        tools
-                        Divider()
-                        extras
-                        if history.contains(where: { $0.sequence != nil }) {
-                            Divider()
-                            heading("Conversation")
-                            conversation.textSelection(.enabled)
-                        }
-                        if let draft {
-                            Divider()
-                            heading("Draft")
-                            Text(draft).textSelection(.enabled)
-                        }
+                if let issue = settings.error ?? error {
+                    HStack {
+                        Text(issue).foregroundStyle(.red).textSelection(.enabled)
+                        Spacer()
+                        if error != nil { Button("Retry") { revision = UUID() } }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(20)
+                    .padding()
                 }
-                Divider()
-                summary
+                detail.id(pane)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
-            .navigationTitle("Chat Context")
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
-            }
-            .navigationDestination(isPresented: $managingMemories) {
-                FritzMemorySettingsView(agent: chat.agent, generation: chat.memoryGeneration)
-                    .navigationTitle("Memories")
+            .font(.system(size: 14))
+        }
+        .toolbar {
+            ToolbarItemGroup {
+                if loading {
+                    ProgressView().controlSize(.small).accessibilityLabel("Loading context")
+                } else if let preview {
+                    Text("≈\(preview.estimatedTokens.formatted()) tokens").monospacedDigit()
+                        .help("Estimated input before compaction, excluding the draft and attachments")
+                }
+                Button("Refresh Context", systemImage: "arrow.clockwise") { revision = UUID() }
             }
         }
-        .frame(minWidth: 500, idealWidth: 590, minHeight: 360, idealHeight: 580)
-        .task(id: previewID) {
-            if !managingMemories { await load() }
+        .task(id: previewID) { await load() }
+        .onChange(of: chat.contextFolder) { _, _ in
+            // The last preview may contain text from a different attached folder.
+            preview = nil
         }
-        .sheet(item: $editor) { editor in
-            switch editor {
-            case .system:
-                ChatInstructionsSheet(title: editor.rawValue, instructions: settings.defaultInstructions,
-                                      resetValue: AppSettings.builtInInstructions,
-                                      footer: "Applies to the next message in every chat in this workspace.",
-                                      save: settings.setDefaultInstructions)
-            case .compaction:
-                if let original = preview?.defaultCompactionInstructions {
-                    ChatInstructionsSheet(title: editor.rawValue, instructions: settings.compactionInstructions ?? original,
-                                          resetValue: original, footer: "Applies to future summaries in this workspace.",
-                                          save: settings.setCompactionInstructions)
-                }
-            case .openUI:
-                ChatInstructionsSheet(title: editor.rawValue, instructions: settings.openUIInstructions,
-                                      resetValue: AppSettings.builtInOpenUIInstructions, footer: nil,
-                                      save: settings.setOpenUIInstructions)
-            }
+        .onChange(of: activeState) { _, state in
+            if state == .key { revision = UUID() }
+        }
+        .sheet(isPresented: $managingMemories, onDismiss: { revision = UUID() }) {
+            FritzMemorySettingsView(agent: chat.agent, generation: chat.memoryGeneration, request: .list)
+        }
+        .sheet(item: $edit) { edit in
+            ChatInstructionsSheet(title: edit.title, instructions: edit.text, resetValue: edit.original,
+                                  footer: edit.scope, save: edit.save)
         }
         .fileImporter(isPresented: $choosingFolder, allowedContentTypes: [.folder]) { result in
             do { chat.contextFolder = try result.get() }
@@ -115,69 +117,132 @@ struct ChatContextView: View {
         }
     }
 
-    private func heading(_ title: LocalizedStringKey) -> some View {
-        Text(title).font(.headline).accessibilityAddTraits(.isHeader)
+    private func row(_ pane: Pane, _ title: LocalizedStringKey, _ icon: String) -> some View {
+        SettingsSidebarRow(title, systemImage: icon, value: pane)
     }
 
-    private func edit(_ target: Editor) -> some View {
-        Button("Edit…") { editor = target }
-            .buttonStyle(FritzButtonStyle(.inline))
-            .accessibilityLabel("Edit \(target.rawValue)")
-    }
-
-    @ViewBuilder private var instructions: some View {
-        HStack {
-            heading("System Instructions")
-            Spacer()
-            edit(.system)
+    @ViewBuilder private var sidebar: some View {
+        row(.overview, "Overview", "brain")
+        Section("Prompts") {
+            row(.system, "System Instructions", "text.alignleft")
+            row(.compaction, "Compaction", "arrow.down.right.and.arrow.up.left")
+            row(.memory, "Memories", "bookmark")
+            row(.openUI, "OpenUI", "rectangle.3.group")
         }
-        if let text = chat.chatInstructions, !text.isEmpty {
-            Text(text).textSelection(.enabled)
+        Section("Tools") {
+            row(.definitions, "Tool Definitions", "wrench.and.screwdriver")
+            row(.desktop, "Desktop Tools", "desktopcomputer")
+            row(.web, "Web Search", "magnifyingglass")
+            row(.browser, "Browser", "safari")
+            row(.calendar, "Calendar", "calendar")
+            row(.decision, "Decision Model", "checkmark.circle")
+            row(.folder, "Filesystem", "folder")
         }
-        if let preview, preview.system != chat.chatInstructions, !preview.system.isEmpty {
-            DisclosureGroup("Full system prompt") {
-                Text(preview.system).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
-        Divider()
-        HStack {
-            heading("Compaction Instructions")
-            Spacer()
-            edit(.compaction).disabled(preview == nil || !settings.harness.automaticCompaction)
-        }
-        Toggle("Automatically Compact History", isOn: $settings.harness.automaticCompaction)
-            .toggleStyle(.switch)
-        if settings.harness.automaticCompaction {
-            if let text = settings.compactionInstructions ?? preview?.defaultCompactionInstructions, !text.isEmpty {
-                Text(text).textSelection(.enabled)
-            }
-            Text("Used only when the model summarizes older messages.")
-                .font(.footnote).foregroundStyle(.secondary)
-        }
-        ForEach(history.indices.filter { history[$0].sequence == nil }, id: \.self) { index in
-            heading("Compacted History")
-            Text(history[index].content).textSelection(.enabled)
+        Section("This Chat") {
+            row(.conversation, "Conversation", "bubble.left.and.bubble.right")
+            row(.draft, "Draft", "square.and.pencil")
         }
     }
 
-    private var memorySection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Toggle("Memories", isOn: $settings.includeMemories).toggleStyle(.switch).font(.headline)
-                Spacer()
-                Button("Manage…") { managingMemories = true }
-                    .buttonStyle(FritzButtonStyle(.inline))
-                    .accessibilityLabel("Manage Memories")
+    @ViewBuilder private var detail: some View {
+        switch pane {
+        case .overview: overview
+        case .conversation: conversation
+        case .draft: draftPage
+        default: SettingsForm { controls }
+        }
+    }
+
+    @ViewBuilder private var controls: some View {
+        switch pane {
+        case .system:
+            editor("system", "System Instructions", settings.defaultInstructions,
+                   AppSettings.builtInInstructions, save: settings.setDefaultInstructions)
+            template("chatHeader", "Introduction after tool instructions", height: 65)
+        case .compaction:
+            Section { Toggle("Automatically Compact History", isOn: $settings.harness.automaticCompaction) }
+            if let original = preview?.defaultCompactionInstructions {
+                editor("compaction", "Compaction Instructions", settings.compactionInstructions ?? original,
+                       original, footer: "Applies to future summaries in this workspace.",
+                       save: settings.setCompactionInstructions)
             }
-            if settings.automaticMemories && !settings.includeMemories {
-                Text("Automatically Save Memories is still on in Settings.")
-                    .font(.footnote).foregroundStyle(.secondary)
+            ForEach(history.indices.filter { history[$0].sequence == nil }, id: \.self) { index in
+                historyField("Compacted History", .message(nil, history[index].content))
             }
-            if settings.includeMemories {
-                ForEach(preview?.memories ?? [], id: \.self) { text in
-                    Text("• \(text)").textSelection(.enabled)
+        case .memory:
+            Section {
+                Toggle("Memories", isOn: $settings.includeMemories)
+                Button("Manage Memories…") { managingMemories = true }
+            } footer: {
+                if settings.automaticMemories && !settings.includeMemories {
+                    Text("Automatically Save Memories is still on in Settings.")
                 }
             }
+            template("memory", "Memory Instructions", height: 120)
+            if let memories = preview?.memories, !memories.isEmpty {
+                Section("Included Memories") {
+                    ForEach(memories, id: \.self) { Text($0).textSelection(.enabled) }
+                }
+            }
+        case .openUI:
+            Section { Toggle("OpenUI", isOn: $settings.isOpenUIEnabled) }
+            editor("openUI", "OpenUI Prompt", settings.openUIInstructions,
+                   AppSettings.builtInOpenUIInstructions, height: 340, save: settings.setOpenUIInstructions)
+        case .definitions:
+            Section("Workspace Tools") {
+                ForEach(ChatToolGroup.allCases, id: \.self) { group in
+                    Toggle(isOn: enabled(group)) {
+                        Text(group.title)
+                        if let preview, !settings.disabledToolGroups.contains(group),
+                           !preview.tools.contains(where: { $0.group == group }), let reason = group.unavailableReason {
+                            Text(reason)
+                        }
+                    }
+                }
+            }
+            if let preview {
+                ForEach(preview.tools.sorted { $0.name < $1.name }) { tool in
+                    toolDefinition(tool, original: preview.defaultToolDescriptions[tool.name] ?? tool.description)
+                }
+            }
+        case .desktop:
+            template("desktop", "Desktop Tool Instructions",
+                     footer: "Applies to questions, chat search, web research and connected apps in this workspace.")
+        case .web:
+            template("web", "Web Search Instructions", footer: datedPromptFooter)
+        case .browser:
+            template("browser", "Browser Instructions", footer: "Applies to live tabs mentioned in this workspace.")
+        case .calendar:
+            template("calendar", "Calendar Instructions", footer: datedPromptFooter)
+        case .decision:
+            template("decision", "Decision Model Instructions")
+        case .folder: folder
+        case .overview, .conversation, .draft: EmptyView()
+        }
+    }
+
+    private var datedPromptFooter: String {
+        "Applies to this workspace. {date} is the local date when the message is sent."
+    }
+
+    @ViewBuilder private func template(_ key: String, _ title: String, height: CGFloat = 240, footer: String? = nil) -> some View {
+        if let original = preview?.defaultPromptSections[key] {
+            editor(key, title, settings.promptSections[key] ?? original, original, height: height, footer: footer) {
+                try settings.setPromptSection(key, text: $0 == original ? nil : $0)
+            }
+        }
+    }
+
+    private func editor(_ key: String, _ title: String, _ saved: String, _ original: String,
+                        height: CGFloat = 185, footer: String? = nil,
+                        save: @escaping (String) throws -> Void) -> some View {
+        Section {
+            ContextPromptEditor(title: title, saved: saved, original: original, height: height,
+                                draft: $edits[key], save: save)
+        } header: {
+            Text(title)
+        } footer: {
+            Text(footer ?? "Applies to future messages in every chat in this workspace.")
         }
     }
 
@@ -188,125 +253,187 @@ struct ChatContextView: View {
         })
     }
 
-    private var tools: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            heading("Tool Definitions")
-            ForEach(ChatToolGroup.allCases, id: \.self) { group in
-                HStack {
-                    Toggle(group.title, isOn: enabled(group)).toggleStyle(.switch)
-                    if let preview, !settings.disabledToolGroups.contains(group),
-                       !preview.tools.contains(where: { $0.group == group }), let reason = group.unavailableReason {
-                        Spacer()
-                        Text(reason).foregroundStyle(.secondary).font(.callout)
+    private func toolDefinition(_ tool: ChatContextPreview.Tool, original: String) -> some View {
+        Section {
+            HStack(alignment: .top) {
+                Text(tool.description).textSelection(.enabled)
+                Spacer()
+                Button("Edit…") {
+                    edit = Edit(title: tool.name, text: tool.description, original: original,
+                                scope: "Applies to this tool in every chat in this workspace.") {
+                        try settings.setPromptSection(tool.name, text: $0 == original ? nil : $0, tool: true)
                     }
                 }
-                definitions(for: group)
+                .accessibilityLabel("Edit \(tool.name) description")
             }
-            HStack {
-                Toggle("Filesystem", isOn: Binding(get: { chat.contextFolder != nil }, set: { enabled in
-                    if enabled { choosingFolder = true } else { chat.contextFolder = nil }
-                })).toggleStyle(.switch)
-                if let folder = chat.contextFolder {
-                    Text(folder.path).lineLimit(1).truncationMode(.middle).help(folder.path)
-                        .foregroundStyle(.secondary)
-                    Button("Change…") { choosingFolder = true }.buttonStyle(FritzButtonStyle(.inline))
-                }
-            }
-            Text("Folder access is read-only while this chat is open. Folder instructions and requested files can be sent to the model.")
-                .font(.footnote).foregroundStyle(.secondary)
-            definitions(for: nil)
-        }
-    }
-
-    private func definitions(for group: ChatToolGroup?) -> some View {
-        let tools = preview?.tools.filter { $0.group == group }.sorted { $0.name < $1.name } ?? []
-        return ForEach(tools) { tool in
-            DisclosureGroup {
+            DisclosureGroup("Parameters") {
                 Text(tool.parameters).font(.system(.callout, design: .monospaced))
                     .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
-            } label: {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(tool.name).monospaced().textSelection(.enabled)
-                    Text(tool.description).foregroundStyle(.secondary).textSelection(.enabled)
-                }
             }
-            .padding(.leading, 12)
+        } header: {
+            Text(tool.name).monospaced().textSelection(.enabled)
         }
     }
 
-    @ViewBuilder private var extras: some View {
-        HStack {
-            Toggle("OpenUI", isOn: $settings.isOpenUIEnabled).toggleStyle(.switch).font(.headline)
-            Spacer()
-            if settings.isOpenUIEnabled { edit(.openUI) }
+    @ViewBuilder private var folder: some View {
+        Section {
+            Toggle("Filesystem", isOn: Binding(get: { chat.contextFolder != nil }, set: { enabled in
+                if enabled { choosingFolder = true } else { chat.contextFolder = nil }
+            }))
+            if let folder = chat.contextFolder {
+                HStack {
+                    Text(folder.path).lineLimit(1).truncationMode(.middle).help(folder.path)
+                    Spacer()
+                    Button("Change…") { choosingFolder = true }
+                }
+            }
+        } footer: {
+            Text("Read-only access lasts while this chat is open. Folder instructions and requested files can be sent to the model.")
         }
-        if settings.isOpenUIEnabled, !settings.openUIInstructions.isEmpty {
-            Text(settings.openUIInstructions).textSelection(.enabled)
+        template("folder", "Filesystem Instructions", height: 280,
+                 footer: "Workspace template. {folder}, {access} and {maxTurns} use the current path, permissions and turn limit.")
+        template("folderHeader", "Folder Guidance Introduction", height: 70)
+        if let original = preview?.defaultFolderInstructions, let folder = chat.contextFolder {
+            Section("AGENTS.md") {
+                Text(chat.folderInstructions ?? original).textSelection(.enabled)
+                Button("Edit…") {
+                    edit = Edit(title: "AGENTS.md", text: chat.folderInstructions ?? original, original: original,
+                                scope: "Only for this open chat. The file stays unchanged.") { text in
+                        guard chat.contextFolder == folder else { throw AgentFailure(message: "The attached folder changed.") }
+                        guard text == original || text.utf8.count <= 32 * 1024 else {
+                            throw AgentFailure(message: "Folder guidance must fit in 32 KiB.")
+                        }
+                        chat.folderInstructions = text == original ? nil : text
+                    }
+                }
+            }
         }
     }
 
-    private var summary: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            if let error = settings.error {
-                Text(error).foregroundStyle(.red).textSelection(.enabled)
-            }
-            if let error {
-                HStack {
-                    Text(error).foregroundStyle(.red).textSelection(.enabled)
-                    Spacer()
-                    Button("Retry") { revision = UUID() }.buttonStyle(FritzButtonStyle(.inline))
-                }
-            } else if loading {
-                ProgressView("Loading context").controlSize(.small)
-            } else if let preview {
-                HStack {
-                    heading("Input excluding your message")
-                    Spacer()
-                    Text("≈\(preview.estimatedTokens.formatted()) tokens").monospacedDigit()
-                }
-                Text("System \(preview.systemTokens.formatted()) · Tools \(preview.toolTokens.formatted()) · History \(preview.historyTokens.formatted())")
-                    .monospacedDigit().foregroundStyle(.secondary)
-                if chat.selectedModel == nil {
-                    Text("Select a model to include conversation history.")
-                } else {
-                    Text("Before further compaction. Excludes the draft and its attachments.")
-                        .font(.footnote).foregroundStyle(.secondary)
+    private var overview: some View {
+        SettingsForm {
+            if let preview {
+                Section {
+                    LabeledContent("System", value: preview.systemTokens.formatted())
+                    LabeledContent("Tools", value: preview.toolTokens.formatted())
+                    LabeledContent("History", value: preview.historyTokens.formatted())
+                    LabeledContent("Estimated input", value: "≈\(preview.estimatedTokens.formatted()) tokens")
+                        .fontWeight(.medium)
+                } header: {
+                    Text("Next Message")
+                } footer: {
+                    if chat.selectedModel == nil {
+                        Text("Select a model to include conversation history.")
+                    } else {
+                        Text("Before further compaction. Excludes the draft and its attachments.")
+                    }
                 }
             }
             if let usage = chat.contextUsage {
-                LabeledContent("Last context usage", value: usage.tokenDescription).monospacedDigit()
-                ProgressView(value: min(Double(usage.used) / Double(usage.total), 1))
-                    .accessibilityHidden(true)
+                Section {
+                    LabeledContent("Last context usage", value: usage.tokenDescription)
+                    ProgressView(value: min(Double(usage.used) / Double(usage.total), 1)).accessibilityHidden(true)
+                }
+            }
+            if let preview, !preview.system.isEmpty {
+                Section("Full System Prompt") {
+                    Text(preview.system).textSelection(.enabled)
+                }
             }
         }
-        .font(.callout)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 20).padding(.vertical, 12)
+        .monospacedDigit()
     }
 
-    private var conversation: some View {
-        LazyVStack(alignment: .leading, spacing: 16) {
-            ForEach(history.indices.filter { history[$0].sequence != nil }, id: \.self) { index in
-                let message = history[index]
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(message.contextTitle).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-                    if !message.content.isEmpty { Text(message.content) }
-                    ForEach(message.tools, id: \.id) { tool in
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(tool.name).font(.subheadline.weight(.semibold))
-                            if !tool.arguments.isEmpty {
-                                Text("Arguments").font(.caption).foregroundStyle(.secondary)
-                                Text(tool.arguments).monospaced()
+    private var draftPage: some View {
+        SettingsForm {
+            Section("Message") {
+                TextEditor(text: $chat.draft).scrollContentBackground(.hidden)
+                    .accessibilityLabel("Draft").frame(height: 180)
+                    .disabled(chat.isResponding || chat.isImportingAttachments)
+            }
+            if !chat.attachments.isEmpty {
+                Section("Attachments") {
+                    ForEach(chat.attachments) { file in
+                        HStack {
+                            Label(file.name, systemImage: file.systemImage).lineLimit(1).truncationMode(.middle)
+                            Spacer()
+                            if case .text(let text) = file.payload {
+                                Button("Edit…") {
+                                    edit = Edit(title: file.name, text: text, original: text,
+                                                scope: "Changes are saved in the draft. The file stays unchanged.") {
+                                        try chat.editAttachment(file, text: $0)
+                                    }
+                                }
+                                .accessibilityLabel("Edit \(file.name)")
                             }
-                            if !tool.result.isEmpty {
-                                Text("Result").font(.caption).foregroundStyle(.secondary)
-                                Text(tool.result).monospaced()
-                            }
+                            Button("Remove", systemImage: "minus.circle") { chat.removeAttachment(file.id) }
+                                .labelStyle(.iconOnly)
+                                .accessibilityLabel("Remove \(file.name)")
                         }
-                        .padding(.leading, 12)
-                        .padding(.top, 4)
+                        .disabled(chat.hasPendingWork)
                     }
                 }
+            }
+            if !loading, let draft, draft != chat.draft.trimmingCharacters(in: .whitespacesAndNewlines) {
+                Section("Message with References and Attachments") {
+                    Text(draft).textSelection(.enabled)
+                }
+            }
+        }
+    }
+
+    private var historyScope: String {
+        "Edits affect the model’s context while this chat is open. The saved transcript stays unchanged."
+    }
+
+    @ViewBuilder private var conversation: some View {
+        let indices = history.indices.filter { history[$0].sequence != nil }
+        if !indices.isEmpty || !chat.historyEdits.isEmpty {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 18) {
+                    Text(historyScope).font(.footnote).foregroundStyle(.secondary)
+                    if !chat.historyEdits.isEmpty {
+                        Button("Restore Original History") { chat.historyEdits = .init() }
+                            .buttonStyle(FritzButtonStyle(.content))
+                    }
+                    ForEach(indices, id: \.self) { index in
+                        let message = history[index]
+                        historyField(message.contextTitle, .message(message.sequence, message.content))
+                        ForEach(message.tools, id: \.id) { tool in
+                            VStack(alignment: .leading, spacing: 12) {
+                                Text(tool.name).font(.headline).monospaced()
+                                historyField("Arguments", .arguments(tool.id, tool.arguments))
+                                historyField("Result", .result(tool.id, tool.result))
+                            }
+                            .padding(.leading, 16)
+                        }
+                        Divider()
+                    }
+                }
+                .padding(20)
+            }
+        } else if !loading, error == nil {
+            ContentUnavailableView(chat.selectedModel == nil ? "Choose a Model to See History" : "No Earlier Messages",
+                                   systemImage: "bubble.left.and.bubble.right")
+        }
+    }
+
+    private func historyField(_ title: String, _ field: ContextHistoryEdits.Field) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(title).font(.headline)
+                Spacer()
+                Button("Edit…") {
+                    edit = Edit(title: title, text: chat.historyEdits[field], original: field.original,
+                                scope: historyScope) { try chat.historyEdits.set($0, for: field) }
+                }
+                .accessibilityLabel("Edit \(title)")
+                .buttonStyle(FritzButtonStyle(.content))
+            }
+            if case .message = field {
+                Text(chat.historyEdits[field]).textSelection(.enabled)
+            } else {
+                Text(chat.historyEdits[field]).monospaced().textSelection(.enabled)
             }
         }
     }
@@ -316,6 +443,7 @@ struct ChatContextView: View {
         error = nil
         defer { if !Task.isCancelled { loading = false } }
         do {
+            if preview != nil { try await Task.sleep(for: .milliseconds(200)) }
             let result = try await chat.previewContext(tabs: tabs, calendar: calendar, integrations: integrations)
             try Task.checkCancellation()
             (preview, history, draft) = result
@@ -325,6 +453,46 @@ struct ChatContextView: View {
             history = []
             draft = nil
             self.error = error.localizedDescription
+        }
+    }
+}
+
+private struct ContextPromptEditor: View {
+    let title: String
+    let saved: String
+    let original: String
+    let height: CGFloat
+    @Binding var draft: String?
+    @FocusState private var focused: Bool
+    let save: (String) throws -> Void
+    @State private var error: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            TextEditor(text: Binding(get: { draft ?? saved }, set: { draft = $0 }))
+                .scrollContentBackground(.hidden)
+                .accessibilityLabel(title)
+                .focused($focused)
+                .frame(height: height)
+            if let error { Text(error).foregroundStyle(.red) }
+            HStack {
+                Button("Restore Default") { draft = original }
+                    .disabled((draft ?? saved) == original)
+                Spacer()
+                if draft != nil {
+                    Button("Cancel") { draft = nil; error = nil }
+                }
+                Button("Save") {
+                    do {
+                        try save(draft ?? saved)
+                        draft = nil
+                        error = nil
+                    } catch { self.error = error.localizedDescription }
+                }
+                .keyboardShortcut(focused ? KeyboardShortcut("s") : nil)
+                .buttonStyle(FritzButtonStyle(.primary))
+                .disabled(draft == nil || draft == saved)
+            }
         }
     }
 }
