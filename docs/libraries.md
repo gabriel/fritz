@@ -71,6 +71,11 @@ for its Settings sidebar, forms, and popup pickers. Other apps can use the
 `SettingsUI` SwiftPM product directly. Each host supplies its own Settings
 scene, pane content, and preference bindings.
 
+The Orchestration window and its Settings pane share a `GroupedForm` from
+[Swift Forms UI](https://github.com/gabriel/swift-forms-ui). The app target
+uses the `FormsUI` product for the form layout and switches, and `FritzUI`
+for the searchable model pickers.
+
 The `FritzUI` product provides SwiftUI controls and the complete Models configuration flow, including Fritz's
 provider registry store, native model installer, and local model process owner. Both the Fritz
 app and REL consume the same views. Add `.product(name: "FritzUI", package: "fritz")`

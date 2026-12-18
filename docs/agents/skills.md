@@ -13,8 +13,8 @@ only references needed for a task; preserve project safeguards in AGENTS.md.
 - `macos-settings-ui`: design, implement, or review Settings navigation, preference
   persistence, and window behavior within Fritz's scene conventions.
 - [`macos-form-inputs`](../../.agents/skills/macos-form-inputs/SKILL.md): build grouped
-  SwiftUI inputs in Settings and standalone windows. Orchestration shares its
-  `SettingsForm` across both hosts.
+  SwiftUI inputs in Settings and standalone windows. Both Orchestration hosts
+  use `GroupedForm` and `FormToggle` from `FormsUI` with Fritz's searchable model pickers.
 - `swiftui-pro`: review correctness, state/task ownership, lifecycle, and performance.
 - `macos-design-guidelines`: audit HIG/accessibility or answer a specific native
   convention question.

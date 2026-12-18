@@ -15,3 +15,11 @@ The screenshot showed the standalone Orchestration window with a rounded panel a
 ## Delegated CI prompt
 
 Monitor PR checks for gabriel/fritz branch codex/orchestration-form and gabriel/swift-skills branch codex/macos-form-inputs through completion. Report if a repo has no PR checks. Diagnose and fix failures caused by this change in the shared checkouts, leaving commits and pushes to me. Report the final checked SHAs and results. Do not run tests locally or merge.
+
+## Follow-up
+
+> Use new https://github.com/gabriel/swift-forms-ui for the orchestration UI
+
+### Delegated CI prompt
+
+Monitor automatic PR CI for gabriel/fritz branch codex/orchestration-forms-ui through completion, including the Mac mini checks. Diagnose and fix failures caused by this change in the shared checkout. Leave commits and pushes to me, do not run tests locally or merge, and report the final checked SHA and results.

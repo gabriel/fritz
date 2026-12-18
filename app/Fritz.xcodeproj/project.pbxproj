@@ -40,6 +40,7 @@
 		6644C10E0443F6B92425D227 /* ChatAssistantMessage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D889D2A5A39ECE1194232E5 /* ChatAssistantMessage.swift */; };
 		66B2254580DA69FCF5F8F879 /* ChatSkill.swift in Sources */ = {isa = PBXBuildFile; fileRef = D026EC974F24AC928354DDBA /* ChatSkill.swift */; };
 		67B550C56D15FD72C978E2F1 /* Workspaces.swift in Sources */ = {isa = PBXBuildFile; fileRef = E832FC973923DA2992DF9A94 /* Workspaces.swift */; };
+		681E49CA63BF78F1BF6C0241 /* FormsUI in Frameworks */ = {isa = PBXBuildFile; productRef = 6C054A387D7A3ECFA3F16A40 /* FormsUI */; };
 		7168C2B2CF92A715B4B2061B /* LocalModelDownloadSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78D7DBE3E7DAFEF77840DCA3 /* LocalModelDownloadSheet.swift */; };
 		7246C158DCB886EDE793FF9B /* Fritz in Frameworks */ = {isa = PBXBuildFile; productRef = B6EFA99501077DBF8872E6C4 /* Fritz */; };
 		73708C3CA525811DAD5DABDE /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AB65E88BEA21E9ECFE860AE /* AppSettings.swift */; };
@@ -197,6 +198,7 @@
 				9863D8EAF30616BDE1E49DB7 /* OpenUI in Frameworks */,
 				06B2825B81BBF840C5206E2C /* SettingsUI in Frameworks */,
 				ADA324D42A95BD9DE5734FEB /* ToastUI in Frameworks */,
+				681E49CA63BF78F1BF6C0241 /* FormsUI in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -455,6 +457,7 @@
 				63CD1B9A616721971985550F /* OpenUI */,
 				7B90B2F22E1258A3A6FBAE1C /* SettingsUI */,
 				C590B302447652898A88764A /* ToastUI */,
+				6C054A387D7A3ECFA3F16A40 /* FormsUI */,
 			);
 			productName = FritzApp;
 			productReference = D074B702DF3BED67BF3C8EB4 /* Fritz.app */;
@@ -510,6 +513,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				95774701E0DAEBF5DE3569E8 /* XCRemoteSwiftPackageReference "Inferno" */,
+				8101922A718E28C3A8F239D9 /* XCRemoteSwiftPackageReference "swift-forms-ui" */,
 				BE3633D5EBDD709DD8D9176A /* XCRemoteSwiftPackageReference "swift-openui" */,
 				60473107D7B104B18104C286 /* XCRemoteSwiftPackageReference "swift-settings-ui" */,
 				E3F36F781E6D2E1DE0ACD333 /* XCRemoteSwiftPackageReference "swift-toast" */,
@@ -997,6 +1001,14 @@
 				version = 0.5.0;
 			};
 		};
+		8101922A718E28C3A8F239D9 /* XCRemoteSwiftPackageReference "swift-forms-ui" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/gabriel/swift-forms-ui.git";
+			requirement = {
+				kind = exactVersion;
+				version = 0.1.0;
+			};
+		};
 		95774701E0DAEBF5DE3569E8 /* XCRemoteSwiftPackageReference "Inferno" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/twostraws/Inferno";
@@ -1032,6 +1044,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = BE3633D5EBDD709DD8D9176A /* XCRemoteSwiftPackageReference "swift-openui" */;
 			productName = OpenUI;
+		};
+		6C054A387D7A3ECFA3F16A40 /* FormsUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8101922A718E28C3A8F239D9 /* XCRemoteSwiftPackageReference "swift-forms-ui" */;
+			productName = FormsUI;
 		};
 		7B90B2F22E1258A3A6FBAE1C /* SettingsUI */ = {
 			isa = XCSwiftPackageProductDependency;
