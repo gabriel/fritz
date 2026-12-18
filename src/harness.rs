@@ -7,6 +7,7 @@ mod host_tools;
 pub(crate) use host_tools::{desktop_tool_catalog, desktop_tool_timeout};
 mod native;
 pub(crate) mod routing;
+mod worker_registry;
 mod workers;
 pub use browser::BrowserTab;
 pub(crate) use browser::browser_tool_definitions;

@@ -56,6 +56,24 @@ pub(crate) fn reasoning_option(kind: ProviderKind, model: &str) -> Option<&'stat
         .find(|o| o["default"].is_string())
 }
 
+/// Custom endpoints can use a familiar ID with a completely different model.
+pub(crate) fn worker_metadata(connection: &Connection, model: &str) -> &'static Value {
+    if connection.is_bedrock_runtime() {
+        return bedrock_runtime_model(model);
+    }
+    if connection.base_url() != connection.provider.default_url() {
+        return &Value::Null;
+    }
+    let provider = match connection.provider {
+        ProviderKind::Openai => "openai",
+        ProviderKind::Anthropic => "anthropic",
+        ProviderKind::Gemini => "gemini",
+        ProviderKind::Openrouter => "openrouter",
+        _ => return &Value::Null,
+    };
+    &catalog()["model_info"]["providers"][provider]["models"][model]
+}
+
 pub(crate) fn emulates_tools(connection: &Connection, model: &str) -> bool {
     if connection.provider != ProviderKind::Openrouter
         || connection.base_url() != connection.provider.default_url()

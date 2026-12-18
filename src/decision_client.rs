@@ -104,11 +104,15 @@ struct ModelOption {
 async fn available_models(
     store: &local::ModelStore,
     include_shared: bool,
+    selected: Option<&str>,
 ) -> Result<Vec<ModelOption>> {
     let mut local_models = local::catalog().iter().collect::<Vec<_>>();
     local_models.sort_by_key(|model| model.size);
     let mut options = Vec::new();
     for model in local_models {
+        if selected.is_some_and(|id| id != format!("local:{}", model.id)) {
+            continue;
+        }
         if store.is_installed(model).await {
             options.push(ModelOption {
                 id: format!("local:{}", model.id),
@@ -118,8 +122,14 @@ async fn available_models(
             });
         }
     }
+    if selected.is_some_and(|id| id.starts_with("local:")) {
+        return Ok(options);
+    }
     let credentials = CredentialStore::new(config::keychain_service())?;
     for connection in config::load()?.connections {
+        if selected.is_some_and(|id| id != format!("remote:{}", connection.id)) {
+            continue;
+        }
         // A chat key alone must not opt automatic memories into remote judgments.
         if !include_shared && connection.provider == ProviderKind::Openai {
             continue;
@@ -141,15 +151,17 @@ async fn available_models(
 }
 
 pub async fn has_models_for(preference: &str) -> Result<bool> {
-    Ok(
-        !available_models(&local::ModelStore::configured()?, preference != "automatic")
-            .await?
-            .is_empty(),
+    Ok(!available_models(
+        &local::ModelStore::configured()?,
+        preference != "automatic",
+        None,
     )
+    .await?
+    .is_empty())
 }
 
 pub async fn list_models() -> Result<Value> {
-    let models = available_models(&local::ModelStore::configured()?, true).await?;
+    let models = available_models(&local::ModelStore::configured()?, true, None).await?;
     Ok(json!({"models":models,"installGuidance":INSTALL_GUIDANCE}))
 }
 
@@ -248,7 +260,12 @@ pub(crate) async fn evaluate_with_provider(
     questions: BTreeMap<String, Question>,
 ) -> Result<(ProviderKind, DecisionResponse)> {
     let store = local::ModelStore::configured()?;
-    let models = available_models(&store, preference != "automatic").await?;
+    let models = available_models(
+        &store,
+        preference != "automatic",
+        (preference != "automatic").then_some(preference),
+    )
+    .await?;
     let model = if preference == "automatic" {
         anyhow::ensure!(
             !models.is_empty(),

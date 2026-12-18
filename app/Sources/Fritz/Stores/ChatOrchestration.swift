@@ -16,6 +16,9 @@ enum WorkerEvent: Codable, Sendable {
         let modelId: String
         let provider: String
         let blocked: Bool
+        let reason: String?
+        let inputBudget: UInt64?
+        let inputRate: Double?
     }
 
     struct Read: Codable, Sendable {

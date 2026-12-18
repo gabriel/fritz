@@ -63,6 +63,9 @@ struct ChatOrchestrationView<Details: View>: View {
                 Text(verbatim: "\(model.role.capitalized) · \(provider) · \(model.modelId)")
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
+                if let reason = model.reason {
+                    Text(verbatim: reason).foregroundStyle(.secondary)
+                }
             }
             if !worker.task.dependsOn.isEmpty {
                 Text("Depends on \(worker.task.dependsOn.joined(separator: ", "))")
