@@ -85,7 +85,7 @@ agent protocol in `docs/protocol.md`, and development procedures in
 Repository-owned skills live in `.agents/skills/`; see [sources and routing](docs/agents/skills.md).
 Use `macos-settings-ui` for Settings design, implementation, or review, and
 follow Fritz's Settings scene and window conventions above. Use
-`macos-form-inputs` for grouped form controls in any macOS window,
+`swift-forms-ui` for grouped form controls on macOS and iOS,
 `swiftui-patterns` for general SwiftUI implementation, `swiftui-pro` for focused reviews,
 `macos-design-guidelines` for HIG/accessibility questions, `swift-concurrency`
 for task/isolation work, `build-macos-apps` for build/debug/signing or AppKit

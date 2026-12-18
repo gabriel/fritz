@@ -7,7 +7,7 @@ description: Design, implement, or review native macOS Settings windows using th
 
 Use Schnaps as a reference for a native, sidebar-driven Settings window. Preserve the target app's existing navigation, preference keys, and window lifecycle where they already fit. Use the sidebar pattern when the app has several distinct settings categories. A short preferences form can work as a single pane.
 
-For the controls inside a pane, use [macos-form-inputs](../macos-form-inputs/SKILL.md). It covers grouped forms, input selection, row alignment, and validation in any macOS window.
+For grouped inputs in a pane or dialog, use [swift-forms-ui](../swift-forms-ui/SKILL.md). Keep the form independent of sidebar navigation. Place links to other windows outside filled groups with a trailing `arrow.up.right` and a link accessibility trait.
 
 ## Apply the Schnaps look
 
