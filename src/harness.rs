@@ -2,6 +2,7 @@ mod browser;
 mod compaction;
 mod context;
 pub(crate) mod emulation;
+mod execution;
 mod host_tools;
 pub(crate) use host_tools::{desktop_tool_catalog, desktop_tool_timeout};
 mod native;
@@ -192,6 +193,10 @@ pub async fn run_live_chat(
             engine.clone(),
             relay,
             models,
+            options
+                .worker_routing
+                .as_ref()
+                .context("Missing worker settings.")?,
         )?);
     }
     run_with_policy(
@@ -673,7 +678,7 @@ async fn run_with_policy(
         };
         let limits = Limits {
             model_turns: session.input.request.max_turns,
-            tool_calls: 64,
+            tool_calls: execution::TOOL_LIMIT,
             deadline: Duration::from_secs(600),
         };
         let mut model = NativeModel {
@@ -1351,14 +1356,14 @@ impl WorkspaceHost {
 impl Host for WorkspaceHost {
     fn reserve_turn(&self) -> Result<()> {
         if let Some(pool) = &self.workers {
-            pool.reserve_turn(false)?;
+            pool.budget.reserve_turn(false)?;
         }
         Ok(())
     }
 
     fn reserve_calls(&self, count: usize) -> Result<()> {
         if let Some(pool) = &self.workers {
-            pool.reserve_calls(count, false)?;
+            pool.budget.reserve_calls(count, false)?;
         }
         Ok(())
     }
