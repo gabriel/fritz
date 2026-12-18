@@ -572,6 +572,15 @@ assistant entry. Deleting the entry cascades to its events. The monitor joins
 usage by call ID and reads older activity metadata when no start event exists.
 The journal excludes raw usage objects, prompts, tool bodies and reports.
 
+Optional `workerRouting.localOnlySources` accepts a list of `calendar`,
+`reminders`, `mail`, `history` and `folder` (default empty). For the validated
+plan, propagate restrictions to all descendants in dependency order. Reject a
+remote chat, remote router, remote default or downstream web access before
+classification. Check every assignment before launching any worker. Treat
+API connections including loopback as remote. This policy governs worker
+data flow within one plan. It cannot classify arbitrary assignment text or
+govern the coordinator's separate tool calls.
+
 ### Decision Model routing
 
 For fixed-model workers, include just `defaultModel` in `workerRouting`

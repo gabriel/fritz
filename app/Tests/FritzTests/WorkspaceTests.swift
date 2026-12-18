@@ -991,6 +991,9 @@ import FritzUpdates
         settings.workerModels = { [chat] }
         settings.workerRouting = WorkerRouting(defaultModel: target, enabled: true, decisionModel: "automatic", reasoning: target)
         XCTAssertFalse(settings.canEnableWorkers)
+        settings.workerRouting.restrictSource("calendar", local: true)
+        settings.workerRouting.restrictSource("folder", local: true)
+        settings.workerRouting.restrictSource("calendar", local: false)
         settings.workerRouting.decisionModel = "local:missing"
         XCTAssertFalse(settings.canEnableWorkers)
         settings.workerRouting.decisionModel = "local:pplx-decider-flash-v1.2-q8_0"
@@ -1004,6 +1007,10 @@ import FritzUpdates
         XCTAssertEqual(restored.decisionModel, AppSettings.automaticDecisionModel)
         let params = try XCTUnwrap(restored.workerRouting.parameters(for: chat))
         XCTAssertEqual(params["decisionModel"] as? String, settings.workerRouting.decisionModel)
+        XCTAssertEqual(params["localOnlySources"] as? [String], ["folder"])
+        restored.workerRouting.enabled = false
+        XCTAssertEqual(restored.workerRouting.parameters(for: chat)?["localOnlySources"] as? [String], ["folder"])
+        restored.workerRouting.enabled = true
         restored.workerRouting.reasoning = nil
         XCTAssertFalse(restored.workerAgentsEnabled)
     }

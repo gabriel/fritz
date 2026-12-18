@@ -67,6 +67,8 @@ pub(super) struct Pool {
     engine: Option<Arc<Engine>>,
     relay: Arc<ToolRelay>,
     models: BTreeMap<String, WorkerModel>,
+    local_only_sources: BTreeSet<String>,
+    remote_router: bool,
     started: AtomicBool,
     usage: AtomicUsize,
     pub(super) budget: ExecutionBudget,
@@ -117,6 +119,8 @@ impl Pool {
             engine,
             relay,
             models,
+            local_only_sources: settings.local_only_sources.clone(),
+            remote_router: settings.remote_router(),
             started: AtomicBool::new(false),
             usage: AtomicUsize::new(0),
             reads: Default::default(),
@@ -186,9 +190,13 @@ impl Pool {
                 !self.started.swap(true, Ordering::Relaxed),
                 "A worker plan already ran for this message."
             );
-            Ok(plan)
+            let restricted = plan.restricted_tasks(&self.local_only_sources,
+                self.template.connection.provider != ProviderKind::Fritz, self.remote_router)?;
+            ensure!(restricted.is_empty() || self.models["default"].connection.provider == ProviderKind::Fritz,
+                "Choose the same Fritz local model for chat and default worker to use local-only sources.");
+            Ok((plan, restricted))
         });
-        let plan = match plan {
+        let (plan, restricted) = match plan {
             Ok(plan) => plan,
             Err(error) => {
                 let error = error.to_string();
@@ -215,7 +223,14 @@ impl Pool {
                 "Choosing worker models",
                 json!({"tasks":plan.tasks.len(), "plan":overview.take()}),
             );
-            match self.route(host, &plan, &activity).await {
+            let selection = self.route(host, &plan, &activity).await.and_then(|roles| {
+                for id in &restricted {
+                    ensure!(self.models[&roles[id]].connection.provider == ProviderKind::Fritz,
+                        "A remote worker cannot receive local-only reports. Use fixed local workers.");
+                }
+                Ok(roles)
+            });
+            match selection {
                 Ok(roles) => {
                     activity.finish(true, "Worker models selected.");
                     roles

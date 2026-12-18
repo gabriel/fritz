@@ -8,7 +8,7 @@ use crate::{
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use uuid::Uuid;
 
 pub(crate) const ROUTE: &str = "route_workers";
@@ -22,6 +22,8 @@ pub struct Settings {
     reasoning: Option<Target>,
     #[serde(default)]
     include_local_chats: bool,
+    #[serde(default)]
+    pub(super) local_only_sources: BTreeSet<String>,
     #[serde(default)]
     pub(super) limits: super::execution::ExecutionLimits,
 }
@@ -74,6 +76,12 @@ impl Settings {
             .as_ref()
             .is_some_and(|m| !m.model.trim().is_empty())
             && self.routed() == (self.fast.is_some() || self.reasoning.is_some())
+    }
+
+    pub(super) fn remote_router(&self) -> bool {
+        self.decision_model
+            .as_ref()
+            .is_some_and(|id| !id.starts_with("local:"))
     }
 
     pub(super) fn routed(&self) -> bool {

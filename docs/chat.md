@@ -200,6 +200,13 @@ one of its dependencies fails. The original chat combines the findings.
 - A Fritz-managed local default can run workers only in chats using that same
   local model. Using remote workers or automatic routing in a local chat requires
   **Include Local Chats**.
+- **Local-Only Worker Sources** restricts delegation for Calendar, Reminders,
+  Mail, Past Chats or Folder. Protected tasks require a Fritz local chat and
+  matching default worker, plus a local router if routing is enabled. Reports
+  passed through other workers retain the restriction. Web workers cannot
+  receive them. This applies to declared worker sources and dependencies only.
+  Ordinary chat tools, text you supply, and later messages have separate access
+  controls. Use a local chat and review enabled tools before sharing private data.
 - Additional calls can
   increase cost and response time. A remote provider receives assignments,
   dependency reports and results from tools used by workers.
