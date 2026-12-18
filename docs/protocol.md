@@ -564,6 +564,14 @@ structured metadata remain ordinary tool entries. Rejected calls to these
 reserved names omit model-supplied arguments. Activity omits assignments,
 read contents and reports. The app excludes these records from future model history.
 
+Routing and worker usage carry `executionCallId`, matching the activity's
+`toolCallId`. The app journals typed starts, finishes and per-call model
+usage in `projects.sqlite` under `execution_events` version 1. A start or end
+commits with its activity. Each event has a timestamp and call ID within the
+assistant entry. Deleting the entry cascades to its events. The monitor joins
+usage by call ID and reads older activity metadata when no start event exists.
+The journal excludes raw usage objects, prompts, tool bodies and reports.
+
 ### Decision Model routing
 
 For fixed-model workers, include just `defaultModel` in `workerRouting`
