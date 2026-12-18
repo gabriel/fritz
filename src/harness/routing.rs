@@ -22,6 +22,8 @@ pub struct Settings {
     reasoning: Option<Target>,
     #[serde(default)]
     include_local_chats: bool,
+    #[serde(default)]
+    pub(super) limits: super::execution::ExecutionLimits,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -103,6 +105,7 @@ impl Settings {
             self.configured(),
             "Choose worker models in Settings → Orchestration."
         );
+        self.limits.validate()?;
         if self.routed() {
             self.decision_id()?;
         }

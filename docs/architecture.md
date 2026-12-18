@@ -2,6 +2,8 @@
 
 [Back to README](../README.md)
 
+[Architecture review and proposed evolution](architecture-review.md)
+
 [FritzClaw](fritzclaw.md) drives each chat turn inside the bundled `fritz-harness` process.
 Fritz supplies provider adapters, local inference, chat history, and tool
 policy. Folder tools resolve paths relative to the attached folder, with `.`

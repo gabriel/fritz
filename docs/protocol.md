@@ -541,6 +541,13 @@ Each worker has up to four model rounds and four tool calls within the parent's
 `maxTurns`, 64 tool calls and ten-minute deadline. One round remains reserved
 for the coordinator. Closing or cancelling the turn drops all worker futures.
 
+Hosts may lower the ceilings with `workerRouting.limits`, for example
+`{"maxConcurrency":1,"maxToolCalls":16}`. Defaults are 2 and 64 respectively.
+The tool limit includes the coordinator and all workers. Resident plans always
+run serially. Invalid limits disable delegation. The scheduler admits a queued
+task once its dependencies have terminal results. Only running tasks can finish.
+A failed dependency blocks the task before inference.
+
 Worker `usage` events include `workerId` and share the turn's `model_call`
 sequence. Worker deltas and context updates stay private to the worker.
 The monitor uses the existing `tool_start` and `tool_end` pairs. For an
