@@ -47,8 +47,9 @@ App-owned windows other than Local Models and Remote Models, including Settings,
 apply `fritzWindowStyle()` to the scene and `fritzWindowBackground()` to its
 root content. Use the unified toolbar with no window title, native traffic
 lights and dragging, and the shared palette. Settings uses a full-width detail
-column with subtle group fills and spacing between rows. Other app-owned
-windows use rounded inset detail surfaces.
+column with subtle group fills and spacing between rows. The standalone
+Orchestration window presents the same form directly on the window background.
+Other app-owned windows use rounded inset detail surfaces.
 Local Models and Remote Models use native titled windows, toolbar search/actions,
 and standard table appearance, without custom headings, inset palettes, or footer controls.
 Local Models contains Fritz-managed downloads, including public GGUF models
@@ -84,6 +85,7 @@ agent protocol in `docs/protocol.md`, and development procedures in
 Repository-owned skills live in `.agents/skills/`; see [sources and routing](docs/agents/skills.md).
 Use `macos-settings-ui` for Settings design, implementation, or review, and
 follow Fritz's Settings scene and window conventions above. Use
+`macos-form-inputs` for grouped form controls in any macOS window,
 `swiftui-patterns` for general SwiftUI implementation, `swiftui-pro` for focused reviews,
 `macos-design-guidelines` for HIG/accessibility questions, `swift-concurrency`
 for task/isolation work, `build-macos-apps` for build/debug/signing or AppKit
