@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fritz architecture — Workspace, inference and worker orchestration</title>
+  <meta name="description" content="Trace a Fritz chat turn across Swift actors, SQLite, private Rust processes, local inference, source controls, model routing, evidence checks and a durable worker timeline.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#F3EFE7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121011" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="canonical" href="https://getfritz.app/architecture/">
+  <meta property="og:title" content="Fritz architecture">
+  <meta property="og:url" content="https://getfritz.app/architecture/">
+  <meta property="og:image" content="https://getfritz.app/social.png">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/architecture/architecture.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="nav">
+    <div class="nav-inner">
+      <a class="wordmark" href="/" aria-label="Fritz home">
+        <span class="raven raven--mark" aria-hidden="true"></span><span>fritz</span>
+      </a>
+      <nav aria-label="Fritz">
+        <ul class="nav-links">
+          <li><a href="/catalog">Model catalog</a></li>
+          <li><a href="/architecture/" aria-current="page">Architecture</a></li>
+          <li><a href="https://github.com/gabriel/fritz">GitHub</a></li>
+        </ul>
+      </nav>
+      <a class="button button--small" href="/download">Download</a>
+    </div>
+  </header>
+  <main id="main">
+    <header class="lead">
+      <div class="edition">
+        <span>macOS · Single workspace</span>
+        <a href="https://github.com/gabriel/fritz/tree/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7">Source @ d53b4d0 ↗</a>
+      </div>
+      <h1>Fritz architecture</h1>
+      <p>Follow a chat turn from SwiftUI to the Rust harness. Trace how Fritz restricts data flow, selects worker models, checks source reads and records the result in one workspace.</p>
+    </header>
+
+    <figure class="map" aria-labelledby="map-title">
+      <figcaption id="map-title">Process map <span>Private stdin / stdout</span></figcaption>
+      <div class="paths">
+        <div class="lane">
+          <a class="node" href="#workspace">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M2 9h20M9 9v11M6 6.5h.1m2.9 0h.1"/></svg>
+            <strong>Fritz.app</strong>
+            <span>SwiftUI · AppKit</span>
+          </a>
+          <a class="branch" href="#storage"><b>State &amp; event log</b><span>Swift actors · SQLite</span></a>
+        </div>
+        <span class="pipe" aria-hidden="true">NDJSON</span>
+        <div class="lane">
+          <a class="node" href="#protocol">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="18" rx="3"/><path d="m6 8 4 4-4 4m7 0h5"/></svg>
+            <strong>fritz --agent</strong>
+            <span>Rust · process supervisor</span>
+          </a>
+          <a class="branch" href="#routing"><b>fritz-decision-harness</b><span>Typed judgments</span></a>
+        </div>
+        <span class="pipe" aria-hidden="true">stdio</span>
+        <div class="lane">
+          <a class="node" href="#inference">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M9 9h6v6H9z"/></svg>
+            <strong>fritz-harness</strong>
+            <span>FritzClaw · model loop</span>
+          </a>
+          <a class="branch" href="#orchestration"><b>Worker scheduler</b><span>In-process · read-only</span></a>
+        </div>
+      </div>
+    </figure>
+
+    <nav class="contents" aria-label="Architecture sections">
+      <a href="#workspace">Workspace</a>
+      <a href="#protocol">Protocol</a>
+      <a href="#inference">Inference</a>
+      <a href="#orchestration">Orchestration</a>
+      <a href="#policy">Data policy</a>
+      <a href="#routing">Routing</a>
+      <a href="#evidence">Evidence</a>
+      <a href="#trace">Plan trace</a>
+      <a href="#events">Event log</a>
+    </nav>
+
+    <section id="workspace">
+      <header>
+        <h2>Workspace state</h2>
+        <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/app/Sources/Fritz/Stores/Workspaces.swift">Workspaces.swift ↗</a>
+        <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/app/Sources/Fritz/Stores/ChatRepository.swift">ChatRepository.swift ↗</a>
+      </header>
+      <div>
+        <p>At launch, <code>Workspaces</code> resolves the selected UUID in <code>Workspaces/index.json</code> to one immutable <code>WorkspaceProfile</code>. Default uses the original data root. An additional workspace uses <code>Workspaces/&lt;UUID&gt;/</code>, its own preferences suite, browser store and Keychain services. Switching profiles stops the agent and local services before the app reopens.</p>
+        <p>On the main actor, <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/app/Sources/Fritz/FritzApp.swift"><code>FritzState</code></a> wires one <code>AgentClient</code> into the workspace, provider store and local runtime. The thread’s <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/app/Sources/Fritz/Stores/ChatStore.swift"><code>ChatStore</code></a> calls <code>ChatRepository.beginTurn</code> before dispatch. It uses the returned context to build the request, then checkpoints streamed text, activity and terminal status against the same turn ID.</p>
+        <h3 id="storage">Who owns each store?</h3>
+        <dl class="stores">
+          <dt>projects.sqlite</dt>
+          <dd>The Swift <code>ChatRepository</code> actor owns the writable connection. It serializes synchronous transactions for projects, threads, drafts, model selections, transcript chunks, tool activity and the <a href="#events">execution event log</a>.</dd>
+          <dt>workspace.sqlite</dt>
+          <dd><code>AppDatabase</code> stores workspace preferences, recent models, enabled skills, explicit worker targets and local-only source selections. Each thread retains its own chat model.</dd>
+          <dt>providers.sqlite</dt>
+          <dd>The Rust registry stores provider UUIDs, endpoints, model IDs and the default connection. The agent resolves a credential using the workspace’s Keychain service and the connection UUID.</dd>
+          <dt>memory/brain.db</dt>
+          <dd>Under <code>personal-memory/</code>, <code>fritzclaw-memory</code> maintains explicit facts with FTS5 search. The agent can attach a memory snapshot separately from transcript history.</dd>
+          <dt>model_locations.sqlite</dt>
+          <dd>Rust resolves the configured model directory and per-model locations. Installed weights live in files that local inference opens directly.</dd>
+        </dl>
+        <p>SQLite uses write-ahead logging and versioned migrations. The transcript reader pages 40 entries at a time. Model context takes a separate path through an incremental checkpoint and recent history with a 1,000,000-byte cap. The model’s token window imposes a second limit.</p>
+      </div>
+    </section>
+
+    <section id="protocol">
+      <header>
+        <h2>Turn protocol</h2>
+        <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/Sources/Fritz/AgentClient.swift">AgentClient.swift ↗</a>
+        <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/src/main.rs">main.rs ↗</a>
+        <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/src/harness_client.rs">harness_client.rs ↗</a>
+      </header>
+      <div>
+        <p>The app starts <code>fritz --agent</code> as a child process. Each line on stdin carries a JSON request. Stdout multiplexes events by request ID. A separate pair of pipes connects the agent to the chat harness. This path opens no listening socket.</p>
+        <figure class="wire-example">
+          <figcaption>App → agent · one NDJSON record, expanded</figcaption>
+          <pre><code>{
+  "id": "turn-42",
+  "method": "chat",
+  "params": {
+    "connectionId": "11111111-1111-4111-8111-111111111111",
+    "model": "gpt-6.2-sol",
+    "messages": [
+      {"role": "user", "content": "Find a free hour tomorrow."}
+    ],
+    "maxTurns": 12
+  }
+}</code></pre>
+        </figure>
+        <p><code>chat.preview</code> assembles the prompt, active tools, memory and token estimates without running the plan. For <code>chat</code>, the agent resolves the LLM connection, reads the key if required and writes a private harness envelope. The harness can call the provider without reading Keychain. The key stays out of command arguments, transcript records and agent replies.</p>
+        <details>
+          <summary>How the loopback API shares a model</summary>
+          <p>The app separately supervises <code>fritz local-models serve --managed</code>. This process serves Ollama-compatible HTTP routes on a free loopback port. With <code>shareLocalApi</code> enabled, the local harness publishes a Unix socket in a user-only directory. The app sends the service an <code>attach</code> command with the socket path and model ID. External clients can then use the same resident weights for serialized text inference. Desktop chat continues over its private pipes.</p>
+        </details>
+        <h3>Two IDs for one desktop tool call</h3>
+        <p>A <code>host_tool_call</code> identifies the operation by <code>toolCallId</code>. The app rechecks permissions, obtains approval when required and sends <code>chat.toolResult</code> with that call ID and the parent <code>requestId</code>. The agent matches both before relaying a <code>host_tool_result</code> to the waiting harness. The result object is limited to 64 KiB.</p>
+        <p>Folder actions follow a separate path inside the harness. It restricts paths to the attached folder and registers tools according to the chat’s access level. Enabled local processes run with the user’s OS permissions. A folder attachment provides no OS sandbox.</p>
+      </div>
+    </section>
+
+    <section id="inference">
+      <header>
+        <h2>Inference</h2>
+        <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/crates/fritzclaw-runtime/src/lib.rs">FritzClaw runtime ↗</a>
+        <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/src/harness_client/local_session.rs">local_session.rs ↗</a>
+        <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/native/bridge.cpp">Metal bridge ↗</a>
+      </header>
+      <div>
+        <p>The Rust runtime splits each round between two traits. <code>Model</code> maintains provider-native history and implements <code>turn</code> and <code>results</code>. <code>Host</code> supplies the current tool definitions, reserves budget and executes validated calls. If a batch contains an unavailable tool, FritzClaw skips the entire batch before dispatch.</p>
+        <h3>Remote · one child per request</h3>
+        <p>The agent spawns <code>fritz-harness</code> for the turn. The adapter keeps native call IDs, tool results and signed reasoning blocks in memory across rounds. After tool execution it appends the provider’s required result format and asks for the next round. The harness exits after its terminal event.</p>
+        <h3>Local · one resident engine</h3>
+        <p><code>chat.startLocal</code> loads a GGUF model via llama.cpp and Metal in <code>fritz-harness local-session</code>. The start request ID becomes <code>localSessionId</code>. The app waits for the allocated <code>contextTokens</code> before sending a turn. The resident process serves one sequence at a time and can reuse a matching rendered token prefix. Every turn supplies fresh conversation history and tools.</p>
+        <details>
+          <summary>Context allocation and recovery</summary>
+          <p>Automatic sizing probes the published limit, then searches in 256-token blocks down to 8,192 tokens or the model limit if smaller. The estimate includes weights, KV cache, compute buffers and headroom. By default the reply reserve is the smaller of 2,048 tokens and half the allocated window.</p>
+          <p>Compaction summarizes older complete turns in a bounded, tool-free model call. If that fails, the harness records an activity and uses bounded excerpts. A recognized context rejection before any text streams can trigger one compaction retry.</p>
+        </details>
+      </div>
+    </section>
+
+    <section id="orchestration">
+      <header>
+        <h2>Orchestration</h2>
+        <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/src/harness/execution.rs">execution.rs ↗</a>
+        <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/app/Sources/Fritz/Skills/orchestration/SKILL.md">Built-in skill ↗</a>
+        <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/src/harness/workers.rs">workers.rs ↗</a>
+      </header>
+      <div>
+        <p>The chat model coordinates a single plan. Each worker runs a fresh FritzClaw session inside the same chat harness, with its own provider history. A worker has no independent process, persistent identity or permission to delegate.</p>
+        <ol class="stages">
+          <li><h3>Build the tool set</h3><p>Fritz advertises <code>run_workers</code> only with <code>workerAgents: true</code> and an explicit <code>workerRouting.defaultModel</code>. The optional <code>/orchestration</code> skill supplies planning and review instructions through <code>load_skill</code>. Loading it grants no tool permissions. The chat model can still answer directly.</p></li>
+          <li><h3>Validate the dependency graph</h3><p>The coordinator submits one to four tasks. IDs must be unique and match <code>[A-Za-z0-9-]{1,40}</code>. Assignments must contain text and fit in 4,096 UTF-8 bytes. Each dependency must name a distinct earlier task. This gives a topological order and rules out cycles before any worker starts.</p></li>
+          <li><h3>Check destinations</h3><p><code>ExecutionPlan::restricted_tasks</code> propagates local-only restrictions in dependency order. The harness computes eligible roles for every task before sending any assignment to the <a href="#routing">router</a>.</p></li>
+          <li><h3>Schedule ready tasks</h3><p><code>Execution</code> tracks <code>Queued → Running → Finished(TaskResult)</code> by ID. <code>start_ready()</code> selects the first queued task whose dependencies have all finished. The pool polls running tasks in <code>FuturesUnordered</code>. Each completion frees a slot and triggers another scan. A blocked task consumes no inference round.</p></li>
+          <li><h3>Verify and join</h3><p>A worker receives its assignment and its direct dependencies’ completed reports. It gets no automatic copy of the parent transcript or saved memories. The harness <a href="#evidence">checks the reads</a> before releasing a report to dependent tasks. The coordinator receives all outcomes in <code>workers</code> keyed by task ID and writes the visible reply.</p></li>
+        </ol>
+        <h3>One shared execution budget</h3>
+        <p><code>ExecutionBudget</code> reserves model rounds and tool calls with atomic counters. The host reserves an entire call batch before dispatch. Workers must leave the coordinator one model round for synthesis.</p>
+        <dl class="stores">
+          <dt>Parent turn</dt><dd><code>maxTurns</code> accepts 1–40 rounds, default 24. The shared ceilings are 64 tool calls and 600 seconds. Compaction, provider retries and the routing judgment can add requests beyond the round count.</dd>
+          <dt>Worker</dt><dd>Up to four rounds and four tool calls per task, including any corrective attempt. The shared budget can cut either allowance short.</dd>
+          <dt>Concurrency</dt><dd>Up to two worker sessions overlap in a remote chat. A resident chat runs one at a time. A shared mutex serializes worker reads in both modes.</dd>
+        </dl>
+        <p>Inside <code>workerRouting.limits</code>, hosts can lower <code>maxConcurrency</code> to 1 or set <code>maxToolCalls</code> to 1–64 for the whole turn. The <a href="#config">request example</a> lowers both. Invalid limits disable delegation.</p>
+        <details>
+          <summary>Read permissions by source</summary>
+          <p>The harness intersects the worker’s single source with tools registered for the parent turn. Workers cannot write files, run commands, send messages or request approvals.</p>
+          <dl class="stores">
+            <dt>none</dt><dd>No tools</dd>
+            <dt>calendar</dt><dd><code>read_calendar_events</code></dd>
+            <dt>reminders</dt><dd><code>list_reminders</code></dd>
+            <dt>mail</dt><dd><code>search_mail</code></dd>
+            <dt>history</dt><dd><code>search_past_chats</code></dd>
+            <dt>web</dt><dd><code>search_web</code>, <code>read_web_result</code></dd>
+            <dt>folder</dt><dd><code>list_files</code>, <code>read_file</code></dd>
+          </dl>
+        </details>
+      </div>
+    </section>
+
+    <section id="policy">
+      <header>
+        <h2>Data policy</h2>
+        <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/app/Sources/Fritz/Stores/AppSettings.swift">AppSettings.swift ↗</a>
+        <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/src/harness/execution.rs">ExecutionPlan ↗</a>
+      </header>
+      <div>
+        <p>Under Settings → Orchestration, <strong>Local-Only Worker Sources</strong> lets the user restrict Calendar, Reminders, Mail, Past Chats and Folder. The app sends the selected names in <code>workerRouting.localOnlySources</code>. The default set is empty.</p>
+        <figure class="wire-example">
+          <figcaption>Local-only Calendar · restriction across two edges</figcaption>
+          <ol class="lineage">
+            <li><b>busy</b><code>calendar</code><span>Local read</span></li>
+            <li><b>fit</b><code>none</code><span>Local analysis</span></li>
+            <li><b>search</b><code>web</code><span>Plan rejected</span></li>
+          </ol>
+        </figure>
+        <p>A task inherits the restriction if its own source is selected or <em>any</em> dependency is restricted. Here <code>fit</code> has no tools, yet its proposed report derives from calendar data. The web task would receive that report. Fritz rejects the whole graph before classification, so even <code>busy</code> never reads the calendar.</p>
+        <h3>Where the checks run</h3>
+        <p>Any restricted task requires a Fritz-managed local chat and the same resident model as Default. Automatic routing also requires a local Decision Model. An API connection counts as remote even on loopback. Removing <code>search</code> makes this graph eligible for local execution. Remote specialists remain excluded for <code>busy</code> and <code>fit</code>.</p>
+        <p>These checks follow declared sources and dependency edges within one plan. They do not inspect arbitrary assignment text or change the coordinator’s separate tool permissions. An unrelated task can still use a remote model if explicitly allowed.</p>
+      </div>
+    </section>
+
+    <section id="routing">
+      <header>
+        <h2>Decision routing</h2>
+        <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/src/harness/worker_registry.rs">worker_registry.rs ↗</a>
+        <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/src/harness/routing.rs">routing.rs ↗</a>
+        <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/src/decision.rs">decision.rs ↗</a>
+        <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/src/decision_client.rs">decision_client.rs ↗</a>
+      </header>
+      <div>
+        <h3>Filter candidates before classification</h3>
+        <p>The agent resolves the user’s explicit Default, Fast and Reasoning targets. A native Default must match the resident chat connection and model. Fast and Reasoning require saved remote LLMs. A local chat requires <code>includeLocalChats</code> to use routing or remote workers.</p>
+        <p>The harness builds a <code>Capabilities</code> snapshot per role. <code>Candidates::resolve</code> checks residency, text output, tool support for a named source and estimated input size. The harness accepts supported tool emulation. Custom endpoints with unknown capabilities can still fail at runtime.</p>
+        <p>The estimate includes the worker system prompt, source tool schemas and assignment with empty reports. The reservation for output reduces the input budget. Execution checks the actual context again with dependency reports. A worker reuses the chat’s reported limits only when its connection and model both match.</p>
+        <h3>Classify the remaining choices</h3>
+        <p>If Default is ineligible for any task, Fritz rejects the plan. A task with only Default eligible skips classification. For the remaining tasks the harness makes at most one private <code>route_workers</code> request, independent of the optional chat tool <code>evaluate_decision</code>.</p>
+        <p>The supervisor runs <code>fritz-decision-harness</code> for typed judgments. <code>DecisionRequest</code> pairs state with named questions. Routing uses a categorical <code>Choice</code> for each submitted task. The classifier selects a workload class. Only the harness can bind the resulting role to a connection and model. The same contract supports predicate probabilities (<code>Noul</code>) and ordered ratings (<code>Score</code>).</p>
+        <p>The router requires an explicit ID from <code>decisions.models</code>. Exact lookups skip installation and credential checks for unrelated models. With <code>local:&lt;catalog ID&gt;</code>, Fritz reuses the matching resident decision session or loads the weights for a single judgment. If a different decision model is resident, Fritz rejects the plan. With <code>remote:&lt;UUID&gt;</code>, the agent resolves the saved connection. Standard OpenAI connections can share one Keychain item between chat and Decisions. Sharing requires explicit selection and excludes custom chat endpoints.</p>
+        <details id="config">
+          <summary>Example routing configuration inside chat.params</summary>
+          <pre><code>{
+  "workerAgents": true,
+  "workerRouting": {
+    "decisionModel": "local:pplx-decider-flash-v1.2-q8_0",
+    "defaultModel": {
+      "connectionId": "11111111-1111-4111-8111-111111111111",
+      "model": "gpt-6.2-sol"
+    },
+    "fast": {
+      "connectionId": "11111111-1111-4111-8111-111111111111",
+      "model": "gpt-5.4-mini"
+    },
+    "includeLocalChats": false,
+    "localOnlySources": ["mail", "folder"],
+    "limits": {"maxConcurrency": 1, "maxToolCalls": 16}
+  }
+}</code></pre>
+          <p>Here a local router classifies tasks for a remote chat. Only Fast has an alternate target, so a Reasoning judgment also routes to Default. A plan that requests Mail or Folder would be rejected in this remote chat. The connection UUID is illustrative.</p>
+        </details>
+        <h3>What crosses the boundary?</h3>
+        <p>For each submitted position (<code>task0</code> through <code>task3</code>), the router sees at most 768 UTF-8 bytes of assignment text plus a truncation marker when needed, the source and the dependency count. Fritz omits the thread, provider configuration, task IDs, read results and reports. The selected worker provider can still receive the full assignment, direct reports and permitted source data.</p>
+        <figure class="wire-example">
+          <figcaption>Role selection · pseudocode for a valid Choice</figcaption>
+          <pre><code>role = answer.choice
+if role in {"fast", "reasoning"}
+   and role in eligible[task]
+   and answer.confidence &gt;= 0.75
+   and answer.probabilities[role] &gt;= 0.75:
+    return targets[role]
+return targets["default"]</code></pre>
+        </figure>
+        <p>In a <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/evals/results/2026-12-17-worker-routing.md">four-task comparison</a>, PPLX Decider Flash v1.2 classified a room-number extraction as Fast with probability 0.742 and confidence 0.613. Both values fell below the threshold, so the policy selected Default. GPT-6 Luna chose Fast at 0.99 on both measures.</p>
+        <p>A malformed response, unavailable router or routing timeout stops the plan before any worker runs. The relay has a 125-second timeout within the parent deadline. The judgment is outside the LLM round budget.</p>
+        <details>
+          <summary>Routing diagnostics and evaluation</summary>
+          <p>Each worker start records a selection reason such as <code>Fixed model</code>, <code>Specialist ineligible</code>, <code>Below routing threshold</code> or <code>Workload match</code>. The event also carries <code>inputBudget</code> in tokens and nullable <code>inputRate</code> in base USD per million input tokens. Price and elapsed time are diagnostic. They do not change the role.</p>
+          <p>The opt-in <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/evals/run_worker_routing.py">routing benchmark</a> sends a cold batch of <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/evals/worker_routing_cases.json">four synthetic cases</a> per target. It scores class and final assignment accuracy separately, counts threshold deferrals and reports mean multiclass Brier score, elapsed time and available usage. It assumes both specialists are eligible. Four cases cannot calibrate the threshold.</p>
+        </details>
+      </div>
+    </section>
+
+    <section id="evidence">
+      <header>
+        <h2>Evidence checks</h2>
+        <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/src/harness/execution.rs">TaskResult ↗</a>
+        <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/src/harness/workers.rs">WorkerHost ↗</a>
+        <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/evals/worker_verification_cases.json">Verifier cases ↗</a>
+      </header>
+      <div>
+        <p>A worker can return fluent text without ever reading its source. <code>WorkerHost</code> counts a read as successful only when the invocation succeeds and the tool result has <code>failed: false</code>. <code>TaskResult::verify</code> evaluates the counts before the scheduler releases any report.</p>
+        <dl class="stores">
+          <dt>completed</dt><dd>Analysis used <code>none</code>, or at least one source read succeeded and none failed. Only this outcome can supply a downstream report.</dd>
+          <dt>partial</dt><dd>Some reads succeeded and others failed. The coordinator gets a report and a limitation. Dependents are blocked.</dd>
+          <dt>insufficient_evidence</dt><dd>No successful read for a named source. Fritz discards the claim and identifies the missing evidence.</dd>
+          <dt>failed</dt><dd>The worker run returned an error, for example when it exhausted its round limit.</dd>
+          <dt>blocked</dt><dd>A dependency did not complete successfully. The scheduler records the outcome without calling the worker model.</dd>
+        </dl>
+        <details>
+          <summary>Example receipt for a worker with no evidence</summary>
+          <pre><code>{
+  "status": "insufficient_evidence",
+  "evidence": {
+    "source": "calendar",
+    "successful": 0,
+    "failed": 0,
+    "corrected": true
+  },
+  "missing": "No successful read from the assigned source."
+}</code></pre>
+          <p>Both counts are zero because the worker skipped the read twice. The coordinator can report the gap without seeing the unsupported claim.</p>
+        </details>
+        <h3>One correction per plan</h3>
+        <p>If a worker returns text without attempting its required read, Fritz can repeat the assignment once with an explicit read instruction. The task keeps its model, tools and remaining budget. The shared counters must still admit a read call and three rounds for requesting the read, reporting and synthesizing. Concurrent workers compete for a single correction slot.</p>
+        <p>The verifier never replays a failed read or provider error. A successful read can still return an empty result or support a mistaken interpretation. The coordinator must review the findings. Reports have a 4,096-byte bound and errors a 512-byte bound, plus a truncation marker when needed.</p>
+      </div>
+    </section>
+
+    <section id="trace">
+      <header>
+        <h2>Plan trace</h2>
+        <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/docs/protocol.md#worker-orchestration">Worker protocol ↗</a>
+      </header>
+      <div>
+        <p>Suppose the user asks for an hour to meet tomorrow. This synthetic remote chat has both specialist roles, two concurrency slots and unrestricted sources unless indicated. Two Fast workers read separate sources. The Reasoning worker needs both reports. Select an outcome to see which sessions run.</p>
+        <figure class="wire-example">
+          <figcaption>run_workers · coordinator arguments</figcaption>
+          <pre><code>{"tasks": [
+  {"id": "busy", "source": "calendar", "depends_on": [],
+   "task": "List tomorrow’s busy intervals."},
+  {"id": "due", "source": "reminders", "depends_on": [],
+   "task": "List tomorrow’s timed deadlines."},
+  {"id": "fit", "source": "none", "depends_on": ["busy", "due"],
+   "task": "Find a free hour from 09:00 to 17:00 tomorrow."}
+]}</code></pre>
+        </figure>
+        <fieldset class="trace">
+          <legend>Simulated outcome</legend>
+          <div class="outcomes">
+            <label><input type="radio" id="ok" name="outcome" checked>Success</label>
+            <label><input type="radio" id="retry" name="outcome">Corrected read</label>
+            <label><input type="radio" id="partial" name="outcome">Partial reads</label>
+            <label><input type="radio" id="missing" name="outcome">No evidence</label>
+            <label><input type="radio" id="fail" name="outcome">Worker fails</label>
+            <label><input type="radio" id="reject" name="outcome">Router fails</label>
+            <label><input type="radio" id="local" name="outcome">Local-only Calendar</label>
+          </div>
+          <div class="graph">
+            <div class="roots">
+              <div>
+                <b>busy</b>
+                <span class="ok retry">Completed</span>
+                <span class="partial">Partial</span>
+                <span class="missing">Insufficient evidence</span>
+                <span class="fail">Failed</span>
+                <span class="reject local">Not started</span>
+              </div>
+              <div>
+                <b>due</b>
+                <span class="ok retry partial missing fail">Completed</span>
+                <span class="reject local">Not started</span>
+              </div>
+            </div>
+            <div class="join">
+              <b>fit</b>
+              <span class="ok retry">Completed</span>
+              <span class="fail partial missing">Blocked</span>
+              <span class="reject local">Not started</span>
+            </div>
+          </div>
+          <div class="result" aria-live="polite" aria-atomic="true">
+            <p class="ok"><strong>Three workers ran.</strong> Once both reads complete, <code>fit</code> receives the two reports. The coordinator can check the proposed slot against both sources.</p>
+            <p class="retry"><strong>Three workers ran.</strong> The first calendar answer skipped the read. A corrective attempt on the same model reads the calendar successfully. The <code>busy</code> receipt records <code>corrected: true</code> and <code>fit</code> can run.</p>
+            <p class="partial"><strong>Two workers ran.</strong> One calendar read succeeds and another fails. The coordinator receives a limited report with both counts. The scheduler blocks <code>fit</code> because it needs complete evidence from both sources.</p>
+            <p class="missing"><strong>Two workers ran.</strong> The calendar worker skipped its read even after correction. Fritz drops the unsupported report, blocks <code>fit</code> and leaves the reminder report available to the coordinator.</p>
+            <p class="fail"><strong>Two workers ran.</strong> The calendar model returns an error. The reminder worker can finish independently. The scheduler records <code>fit</code> as blocked without a model call.</p>
+            <p class="reject"><strong>No workers ran.</strong> An invalid routing response ends the routing activity with <code>success: false</code>. The coordinator receives a tool error. Neither source is read.</p>
+            <p class="local"><strong>No judgment or worker ran.</strong> Marking Calendar local-only rejects this remote chat’s entire plan before routing. The monitor shows an invalid plan activity. The diagram illustrates the proposed tasks that never started.</p>
+          </div>
+        </fieldset>
+      </div>
+    </section>
+
+    <section id="events">
+      <header>
+        <h2>Execution log</h2>
+        <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/app/Sources/Fritz/Stores/ChatRepository.swift">ChatRepository.swift ↗</a>
+        <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/app/Sources/Fritz/Stores/ChatOrchestration.swift">ChatOrchestration.swift ↗</a>
+        <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/app/Sources/Fritz/Views/ChatOrchestrationView.swift">Timeline view ↗</a>
+        <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/docs/protocol.md">Agent protocol ↗</a>
+      </header>
+      <div>
+        <p>Only coordinator text streams into the reply. The harness emits structured activity and usage for routing, worker sessions and nested reads. The app journals these events in <code>projects.sqlite</code> while the assistant entry is pending.</p>
+        <figure class="wire-example">
+          <figcaption>One worker · selected fields from four NDJSON events</figcaption>
+          <pre><code>{"type":"tool_start","name":"run_workers","toolCallId":"w1"}
+{"type":"usage","executionCallId":"w1","workerId":"busy","model_call":3}
+{"type":"usage","executionCallId":"w1","workerId":"busy","model_call":5}
+{"type":"tool_end","name":"run_workers","toolCallId":"w1","success":true,"workerOutcome":"completed","corrected":false}</code></pre>
+        </figure>
+        <p>Here <code>w1</code> abbreviates a call UUID. Other sessions can emit usage between calls 3 and 5 in the turn’s one-based <code>model_call</code> sequence. The app joins usage by <code>executionCallId</code> to the matching <code>toolCallId</code>. Each <code>worker_read</code> gets its own call ID and points back to the task via <code>workerId</code>.</p>
+        <h3>What survives a restart?</h3>
+        <p>The first <code>route_workers</code> or <code>run_workers</code> start carries an ordered plan of IDs, sources and dependencies in its JSON-encoded <code>details</code>. Worker starts add the provider, model, role and reason. Ends record the outcome and whether a corrective attempt ran.</p>
+        <figure class="wire-example">
+          <figcaption>Workspace journal · version 1 event payloads</figcaption>
+          <pre><code>SELECT position, payload
+FROM execution_events
+WHERE entry_id = ? AND version = 1
+ORDER BY position;</code></pre>
+        </figure>
+        <p><code>ChatRepository</code> commits each start or finish in the same SQLite transaction as its tool activity. A typed <code>ExecutionEvent</code> stores an event UUID, timestamp, call ID and a start, usage or finish value. Per-call usage retains the model, reported token count and known cost. The log excludes prompts, raw provider usage, read contents and reports.</p>
+        <p>On reopen, the repository groups events by call ID within the assistant entry. <strong>Orchestration → Timeline</strong> orders them by timestamp and shows elapsed seconds from the first event. Older replies can use saved tool metadata without a timeline. Deleting the entry cascades to its events. Worker activity stays out of future model history.</p>
+        <h3>Cancellation and interruption</h3>
+        <p>The agent ends the request with <code>result</code>, <code>error</code> or <code>cancelled</code>. Cancelling the turn drops outstanding worker futures. Unmatched activity starts become stopped or interrupted. On a resident local turn, the supervisor sends a blank line and drains the terminal event. Cancelling the original start request unloads the model.</p>
+        <p>Cancellation cannot undo completed actions. If an interrupted coordinator already used ordinary tools, Fritz preserves their activity and includes an interruption notice so the next turn can recheck the workspace.</p>
+      </div>
+    </section>
+  </main>
+  <footer class="footer">
+    <div class="footer-inner">
+      <a class="wordmark wordmark--quiet" href="/" aria-label="Fritz home"><span class="raven raven--mark" aria-hidden="true"></span><span>fritz</span></a>
+      <a href="#main">Back to top ↑</a>
+      <a href="https://github.com/gabriel/fritz">GitHub</a>
+      <p>© 2026 Fritz</p>
+    </div>
+  </footer>
+</body>
+</html>

@@ -10,30 +10,33 @@ test("Wrangler serves the home page from public/", () => {
   assert.ok(existsSync(new URL("public/index.html", import.meta.url)));
 });
 
-test("home page references only published files and Worker routes", () => {
-  const html = read("public/index.html");
-  const css = read("public/styles.css");
-  const paths = [
-    ...[...html.matchAll(/(?:href|src)="(\/[^"#]*)"/g)].map((match) => match[1]),
-    ...[...css.matchAll(/url\("(\/[^"]+)"\)/g)].map((match) => match[1]),
-    ...[...read("public/site.mjs").matchAll(/from "(\/[^"]+)"/g)].map((match) => match[1]),
-  ];
-  assert.ok(paths.includes("/download"));
-  for (const path of new Set(paths)) {
-    if (path === "/" || WORKER_ROUTES.has(path)) continue;
-    assert.ok(existsSync(new URL(`public${path}`, import.meta.url)), `missing public${path}`);
-  }
-  for (const anchor of html.matchAll(/href="#([^"]+)"/g)) {
-    assert.match(html, new RegExp(`id="${anchor[1]}"`), `missing #${anchor[1]}`);
-  }
-});
+for (const page of ["", "architecture/"]) {
+  const html = read(`public/${page}index.html`);
+  test(`/${page} references only published files, Worker routes and valid anchors`, () => {
+    const paths = [...html.matchAll(/(?:href|src)="(\/[^"#]*)"/g)].map((match) => match[1]);
+    for (const css of paths.filter((path) => path.endsWith(".css"))) {
+      for (const match of read(`public${css}`).matchAll(/url\("(\/[^"]+)"\)/g)) paths.push(match[1]);
+    }
+    if (!page) {
+      assert.ok(paths.includes("/download"));
+      assert.ok(paths.includes("/architecture/"));
+      for (const match of read("public/site.mjs").matchAll(/from "(\/[^"]+)"/g)) paths.push(match[1]);
+    }
+    for (const path of new Set(paths)) {
+      if (path === "/" || WORKER_ROUTES.has(path)) continue;
+      assert.ok(existsSync(new URL(`public${path}`, import.meta.url)), `missing public${path}`);
+    }
+    for (const [, anchor] of html.matchAll(/href="#([^"]+)"/g)) {
+      assert.ok(html.includes(`id="${anchor}"`), `missing #${anchor}`);
+    }
+  });
 
-test("home page avoids inline scripts and styles blocked by its CSP", () => {
-  const html = read("public/index.html");
-  assert.match(read("public/_headers"), /script-src 'self'; style-src 'self'/);
-  assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)[^>]*>/);
-  assert.doesNotMatch(html, /\sstyle="|<style/);
-});
+  test(`/${page} avoids inline scripts and styles blocked by its CSP`, () => {
+    assert.match(read("public/_headers"), /script-src 'self'; style-src 'self'/);
+    assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)[^>]*>/);
+    assert.doesNotMatch(html, /\sstyle="|<style/);
+  });
+}
 
 test("the published report includes every measured model and separates unscored entries", async () => {
   const { renderReport } = await import("./build-report.mjs");

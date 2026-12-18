@@ -1,0 +1,320 @@
+:root {
+  --link: light-dark(#27558a, #a5ccff);
+  --panel: light-dark(#faf8f3, #1e1c1d);
+  --teal: light-dark(#146762, #8dd5c9);
+}
+
+.nav-links [aria-current] { color: var(--ink); font-weight: 700; }
+main {
+  max-width: var(--max);
+  margin: auto;
+  padding: 0 var(--gutter);
+  overflow-wrap: anywhere;
+  counter-reset: chapter;
+}
+main a { color: var(--link); text-underline-offset: .22em; }
+main, main [id] { scroll-margin-top: 6rem; }
+.lead { padding-block: clamp(2.4rem, 5vw, 4.75rem) 2.2rem; }
+.edition, .map figcaption, .wire-example figcaption, .contents, legend {
+  font: 600 .78rem/1.5 var(--font-mono);
+}
+.edition, .map figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .5rem 1rem;
+  align-items: center;
+}
+.edition span, .map figcaption, legend {
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+.edition span { color: var(--teal); }
+.edition a, .contents a, section header a { text-decoration: none; }
+.edition a:hover, .contents a:hover, section header a:hover { text-decoration: underline; }
+h1 { font-size: clamp(2.45rem, 5.2vw, 4.25rem); margin: .9rem 0 1.1rem; }
+.lead p { font-size: clamp(1.16rem, 1.9vw, 1.4rem); max-width: 64ch; line-height: 1.42; color: var(--ink-2); }
+
+/* The upper row follows the pipes. The lower row shows what each process owns. */
+.map {
+  --wire: #92a5bc;
+  --pad: clamp(1.25rem, 3.2vw, 2.75rem);
+  --node-height: 8rem;
+  margin: 0;
+  padding: 1.55rem var(--pad) var(--pad);
+  border: 1px solid #364351;
+  border-radius: 1.1rem;
+  background: radial-gradient(#c7d9ec17 .9px, transparent 1px) center / 16px 16px, #152333;
+  color: #fff;
+  font-family: var(--font-brand);
+}
+.map figcaption { color: #c5d6e7; margin-bottom: 1.6rem; }
+.map figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.paths {
+  display: grid;
+  grid-template-columns: 1fr 12% 1fr 12% 1fr;
+  align-items: start;
+}
+.lane { --tint: #98c7ff; min-width: 0; }
+.lane:nth-child(3) { --tint: #82e1cb; }
+.lane:last-child { --tint: #ffd294; }
+.map a {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border: 1px solid color-mix(in srgb, var(--tint) 56%, transparent);
+  border-radius: .65rem;
+  color: #f8fbff;
+  text-decoration: none;
+  padding: .8rem .4rem;
+  line-height: 1.4;
+}
+.node { min-height: var(--node-height); background: color-mix(in srgb, var(--tint) 10%, #152333); }
+.node svg {
+  width: 1.75rem;
+  height: 1.75rem;
+  stroke: var(--tint);
+  fill: none;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  margin-bottom: .65rem;
+}
+.map strong, .map b { font: 600 clamp(.95rem, 1.58vw, 1.22rem)/1.4 var(--font-mono); }
+.map b { font-size: clamp(.85rem, 1.28vw, 1rem); color: var(--tint); }
+.map a span { margin-top: .2rem; color: #c5d6e7; font-size: .94rem; }
+.map a:hover, .map a:focus-visible { outline: 2px solid var(--tint); outline-offset: 2px; }
+.branch { margin-top: 2rem; background: #152333; min-height: 5.25rem; }
+.branch::before {
+  position: absolute;
+  content: "";
+  height: 2rem;
+  bottom: 100%;
+  border-left: 1px dashed var(--tint);
+}
+.pipe {
+  position: relative;
+  text-align: center;
+  height: calc(var(--node-height) / 2);
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  padding-bottom: .45rem;
+  font: .78rem var(--font-mono);
+  color: #c5d6e7;
+  border-bottom: 1px solid var(--wire);
+}
+.pipe::before, .pipe::after {
+  content: "";
+  position: absolute;
+  width: .5rem;
+  height: .5rem;
+  bottom: calc(-.25rem - .5px);
+  border: solid var(--wire);
+  border-width: 0 1px 1px 0;
+}
+.pipe::before { left: 2px; transform: rotate(135deg); }
+.pipe::after { right: 2px; transform: rotate(-45deg); }
+
+.contents {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .75rem;
+  padding-block: 1.6rem 2.25rem;
+  font-size: .87rem;
+}
+main > section {
+  display: grid;
+  grid-template-columns: 27% minmax(0, 1fr);
+  gap: 6%;
+  align-items: start;
+  border-top: 1px solid var(--rule);
+  padding-block: clamp(2.5rem, 5vw, 4.5rem);
+  counter-increment: chapter;
+}
+section header { position: sticky; top: 6.5rem; }
+section header a { display: block; width: fit-content; font: 500 .8rem/2 var(--font-mono); }
+h2 { margin-bottom: 1.25rem; }
+h2::before {
+  display: block;
+  content: counter(chapter, decimal-leading-zero) " /";
+  color: var(--teal);
+  font: 600 .92rem/1.5 var(--font-mono);
+  margin-bottom: .65rem;
+}
+section > div { font-size: 1.15rem; }
+section p + p { margin-top: 1.1rem; }
+section p code, dd code { color: var(--teal); font-size: .83em; }
+section > div > h3:first-child { margin-top: 0; }
+h3 { margin: 1.8rem 0 .4rem; font-weight: 700; }
+.stores { margin: 1.25rem 0; display: grid; grid-template-columns: minmax(12rem, 32%) 1fr; }
+dt, dd { margin: 0; border-top: 1px solid var(--rule); padding-block: .85rem; }
+dt { font: 600 .87rem/1.7 var(--font-mono); padding-right: .8rem; }
+dd { font-size: 1.04rem; }
+.wire-example, .trace {
+  margin: 1.65rem 0;
+  border: 1px solid var(--rule);
+  border-radius: .7rem;
+  background: var(--panel);
+}
+.wire-example figcaption { padding: .8rem 1.15rem; border-bottom: 1px solid var(--rule); color: var(--ink-2); }
+pre { margin: 0; padding: 1.15rem; white-space: pre-wrap; line-height: 1.5; font-size: 1rem; }
+details { border-block: 1px solid var(--rule); margin-top: 1.5rem; }
+summary { cursor: pointer; font: 600 1rem/1.6 var(--font-brand); padding: .9rem 0; color: var(--link); }
+details p:last-child { margin-bottom: 1rem; }
+.stages { counter-reset: step; margin-top: 1.8rem; }
+.stages li { counter-increment: step; position: relative; padding-left: 2.65rem; }
+.stages li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  width: 1.9rem;
+  border: 1px solid var(--teal);
+  border-radius: 50%;
+  font: 600 .9rem/1.8rem var(--font-mono);
+  text-align: center;
+  color: var(--teal);
+}
+
+/* Restrictions travel along declared edges, even through a task with no tools. */
+.lineage {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2rem;
+  padding: 1.15rem;
+}
+.lineage li {
+  position: relative;
+  display: grid;
+  text-align: center;
+  align-content: center;
+  gap: .25rem;
+  padding: .8rem .3rem;
+  border: 1px solid var(--rule);
+  border-radius: .45rem;
+  background: var(--paper);
+  font: .88rem/1.4 var(--font-mono);
+}
+.lineage span { color: var(--teal); font: 600 .9rem/1.35 var(--font-brand); }
+.lineage li + li::before {
+  content: "→";
+  position: absolute;
+  top: 50%;
+  right: 100%;
+  width: 2rem;
+  transform: translateY(-50%);
+  color: var(--ink-3);
+  font-size: 1.3rem;
+}
+
+/* Native radio buttons keep the trace navigable without client-side scripts. */
+.trace { margin-bottom: 0; min-width: 0; padding: 1.15rem; }
+legend { padding: 0 .5rem; color: var(--ink-2); }
+.outcomes { display: flex; flex-wrap: wrap; gap: .15rem 1rem; }
+.trace input { margin: 0; accent-color: var(--teal); }
+.trace label {
+  display: flex;
+  gap: .4rem;
+  align-items: center;
+  cursor: pointer;
+  padding-block: .35rem;
+  font: 600 .95rem/1.5 var(--font-brand);
+}
+.trace label:has(:checked) { color: var(--teal); }
+.graph span, .result p { display: none; margin: 0; }
+.trace:has(#ok:checked) .ok,
+.trace:has(#retry:checked) .retry,
+.trace:has(#partial:checked) .partial,
+.trace:has(#missing:checked) .missing,
+.trace:has(#fail:checked) .fail,
+.trace:has(#reject:checked) .reject,
+.trace:has(#local:checked) .local { display: block; }
+.graph { margin: 1.5rem auto; max-width: 27rem; text-align: center; font: .86rem/1.5 var(--font-mono); }
+.roots { display: flex; justify-content: space-between; position: relative; margin-bottom: 2.5rem; }
+.roots div, .join {
+  padding: .65rem .2rem;
+  width: 42%;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  border-radius: .45rem;
+}
+.graph span { color: var(--teal); }
+.lineage li:last-child span, .graph span:not(.ok) { color: light-dark(#914623, #f3b393); }
+.roots::after, .join::before { content: ""; display: block; }
+.roots::after {
+  position: absolute;
+  top: 100%;
+  left: 21%;
+  width: 58%;
+  height: 1.25rem;
+  border: solid var(--ink-3);
+  border-width: 0 1px 1px;
+}
+.join { position: relative; margin: auto; }
+.join::before {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  height: 1.25rem;
+  border-left: 1px solid var(--ink-3);
+}
+
+@media (max-width: 900px) {
+  main > section { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+  section header { position: static; }
+  section header a { display: inline-block; margin-right: .75rem; }
+  h2 { margin-bottom: .5rem; }
+  .contents { justify-content: flex-start; gap: .7rem 1.4rem; }
+}
+
+@media (max-width: 760px) {
+  .paths { grid-template-columns: minmax(0, 1fr); }
+  .lane { display: grid; grid-template-columns: 46% 46%; justify-content: space-between; }
+  .node, .branch { margin: 0; min-height: 6.75rem; }
+  .map { --pad: .8rem; padding-top: 1rem; }
+  .map figcaption { margin-bottom: 1rem; font-size: .68rem; }
+  .map a span { font-size: .8rem; }
+  .map strong, .map b { font-size: clamp(.76rem, 2.6vw, .94rem); }
+  .node svg { width: 1.35rem; height: 1.35rem; margin-bottom: .3rem; }
+  .branch::before {
+    top: 50%;
+    right: 100%;
+    height: 0;
+    width: 17.4%;
+    border-top: 1px dashed var(--tint);
+    border-left: none;
+  }
+  .pipe {
+    width: 23%;
+    height: 2.4rem;
+    border: 0;
+    border-right: 1px solid var(--wire);
+    justify-content: flex-end;
+    align-items: center;
+    padding: 0 .7rem 0 0;
+    font-size: .7rem;
+  }
+  .pipe::before, .pipe::after { left: auto; right: calc(-.25rem - .5px); }
+  .pipe::before { top: 2px; transform: rotate(225deg); }
+  .pipe::after { bottom: 2px; transform: rotate(45deg); }
+  .stores { display: block; }
+  dt { padding-bottom: .2rem; }
+  dd { border-top: 0; padding-top: .2rem; }
+  section > div { font-size: 1.08rem; }
+  pre { padding: .8rem; font-size: .9rem; }
+  .trace { padding: .9rem; }
+  .trace label { font-size: .92rem; }
+  .lineage { grid-template-columns: 1fr; padding: .9rem; }
+  .lineage li + li::before {
+    content: "↓";
+    top: auto;
+    bottom: 100%;
+    left: 50%;
+    height: 2rem;
+    transform: translateX(-50%);
+  }
+}
