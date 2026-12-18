@@ -7,6 +7,9 @@ options:
 packages:
   Fritz:
     path: ..
+  SwiftFormsUI:
+    url: https://github.com/gabriel/swift-forms-ui.git
+    exactVersion: 0.1.0
   SwiftSettingsUI:
     url: https://github.com/gabriel/swift-settings-ui.git
     exactVersion: 0.1.8
@@ -62,6 +65,8 @@ targets:
         product: SettingsUI
       - package: SwiftToast
         product: ToastUI
+      - package: SwiftFormsUI
+        product: FormsUI
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.fritz.app

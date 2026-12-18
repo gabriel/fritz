@@ -1,3 +1,4 @@
+import FormsUI
 import FritzUpdates
 import Fritz
 import FritzUI
@@ -268,9 +269,9 @@ private struct FritzOrchestrationSettingsView: View {
 
     var body: some View {
         let providers = state.providers
-        SettingsForm {
+        GroupedForm {
             Section {
-                SettingsToggle("Enable Decision Tool", isOn: $settings.decisionToolEnabled)
+                FormToggle("Enable Decision Tool", isOn: $settings.decisionToolEnabled)
                 if settings.decisionToolEnabled, let inventory, error == nil {
                     ModelPickerField(
                         "Decision Model", models: inventory.pickerItems,
@@ -346,7 +347,7 @@ private struct FritzOrchestrationSettingsView: View {
         Section {
             switch ChatSkill.orchestration {
             case .success(let skill):
-                SettingsToggle("Orchestration Skill", isOn: $settings.orchestrationSkillEnabled)
+                FormToggle("Orchestration Skill", isOn: $settings.orchestrationSkillEnabled)
                     .disabled(settings.hasOrchestrationConflict)
                 DisclosureGroup("Instructions") {
                     Text(verbatim: skill.instructions)
@@ -354,7 +355,7 @@ private struct FritzOrchestrationSettingsView: View {
                         .textSelection(.enabled)
                 }
             case .failure:
-                SettingsToggle("Orchestration Skill", isOn: .constant(false)).disabled(true)
+                FormToggle("Orchestration Skill", isOn: .constant(false)).disabled(true)
             }
         } footer: {
             if case .failure(let error) = ChatSkill.orchestration {
@@ -373,9 +374,9 @@ private struct FritzOrchestrationSettingsView: View {
     private var workerRoutingSection: some View {
         Section {
             workerPicker("Default Worker Model", selection: $settings.workerRouting.defaultModel, required: true)
-            SettingsToggle("Worker Agents", isOn: $settings.workerAgentsEnabled)
+            FormToggle("Worker Agents", isOn: $settings.workerAgentsEnabled)
                 .disabled(!settings.canEnableWorkers)
-            SettingsToggle("Route Workers by Task", isOn: $settings.workerRouting.enabled)
+            FormToggle("Route Workers by Task", isOn: $settings.workerRouting.enabled)
                 .disabled(settings.workerRouting.defaultModel == nil && !routingEnabled)
             if routingEnabled {
                 if let inventory, error == nil {
@@ -392,12 +393,12 @@ private struct FritzOrchestrationSettingsView: View {
                 workerPicker("Reasoning Model", selection: $settings.workerRouting.reasoning)
             }
             if settings.workerRouting.defaultModel?.local == false || routingEnabled {
-                SettingsToggle("Include Local Chats", isOn: $settings.workerRouting.includeLocalChats)
+                FormToggle("Include Local Chats", isOn: $settings.workerRouting.includeLocalChats)
             }
             DisclosureGroup("Local-Only Worker Sources") {
                 ForEach(["calendar", "reminders", "mail", "history", "folder"], id: \.self) { source in
                     let title = source == "history" ? "Past Chats" : source.capitalized
-                    SettingsToggle("\(title)", isOn: Binding(
+                    FormToggle("\(title)", isOn: Binding(
                         get: { settings.workerRouting.localOnlySources?.contains(source) == true },
                         set: { settings.workerRouting.restrictSource(source, local: $0) }
                     ))
