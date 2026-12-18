@@ -19,6 +19,13 @@ struct WorkerRouting: Codable, Equatable, Sendable {
     var fast: Target?
     var reasoning: Target?
     var includeLocalChats = false
+    var localOnlySources: Set<String>?
+
+    mutating func restrictSource(_ source: String, local: Bool) {
+        var sources = localOnlySources ?? []
+        if local { sources.insert(source) } else { sources.remove(source) }
+        localOnlySources = sources.isEmpty ? nil : sources
+    }
 
     var configured: Bool {
         guard defaultModel != nil else { return false }
@@ -33,6 +40,7 @@ struct WorkerRouting: Codable, Equatable, Sendable {
         if defaultModel.local == true && defaultModel.id != model.id { return nil }
         if model.provider.isNative && (enabled || defaultModel.id != model.id) && !includeLocalChats { return nil }
         var parameters: [String: Any] = ["defaultModel": defaultModel.parameters, "includeLocalChats": includeLocalChats]
+        parameters["localOnlySources"] = localOnlySources?.sorted()
         if enabled {
             parameters["decisionModel"] = decisionModel
             parameters["fast"] = fast?.parameters

@@ -42,6 +42,11 @@ class CodingProvider(Provider):
             if model == "workers-stop":
                 task.update(source="calendar", task="Check calendar")
                 return ("run_workers", {"tasks": [task]}), ""
+            if model == "workers-restricted":
+                if not n:
+                    return ("run_workers", {"tasks": [task]}), ""
+                assert "Local-only worker sources" in json.loads(results[-1]["content"])["error"]
+                return None, "Source restricted."
             if model == "workers-budget":
                 if not n:
                     return ("run_workers", {"tasks": [task]}), ""

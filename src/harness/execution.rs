@@ -26,6 +26,44 @@ pub(super) struct Task {
 }
 
 impl ExecutionPlan {
+    // Validation guarantees dependencies are earlier in the plan. Propagate even
+    // through analysis tasks with no direct source of their own.
+    pub fn restricted_tasks(
+        &self,
+        sources: &BTreeSet<String>,
+        remote_chat: bool,
+        remote_router: bool,
+    ) -> Result<BTreeSet<String>> {
+        ensure!(
+            sources.iter().all(|s| matches!(
+                s.as_str(),
+                "folder" | "mail" | "calendar" | "reminders" | "history"
+            )),
+            "Unsupported local-only worker source. Review Settings → Orchestration."
+        );
+        let mut restricted = BTreeSet::new();
+        for task in &self.tasks {
+            if sources.contains(&task.source)
+                || task.depends_on.iter().any(|id| restricted.contains(id))
+            {
+                ensure!(
+                    !remote_chat,
+                    "Local-only worker sources require a Fritz local chat."
+                );
+                ensure!(
+                    !remote_router,
+                    "Local-only worker sources require local routing or fixed workers."
+                );
+                ensure!(
+                    task.source != "web",
+                    "Web workers cannot receive local-only reports."
+                );
+                restricted.insert(task.id.clone());
+            }
+        }
+        Ok(restricted)
+    }
+
     pub fn parse(arguments: &str, available: impl Fn(&str) -> bool) -> Result<Self> {
         let plan: Self = serde_json::from_str(arguments)
             .context("Include id, task, source and depends_on for each worker.")?;
@@ -215,6 +253,34 @@ impl ExecutionBudget {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn local_policy_follows_analysis_across_multiple_edges() {
+        let mut plan = ExecutionPlan::parse(
+            r#"{"tasks":[
+          {"id":"a","task":"lookup","source":"calendar","depends_on":[]},
+          {"id":"b","task":"derive","source":"none","depends_on":["a"]},
+          {"id":"c","task":"review","source":"none","depends_on":["b"]},
+          {"id":"d","task":"independent","source":"web","depends_on":[]}
+        ]}"#,
+            |_| true,
+        )
+        .unwrap();
+        let sources = BTreeSet::from(["calendar".to_string()]);
+        assert!(plan.restricted_tasks(&sources, true, false).is_err());
+        assert!(plan.restricted_tasks(&sources, false, true).is_err());
+        assert_eq!(
+            plan.restricted_tasks(&sources, false, false).unwrap(),
+            BTreeSet::from(["a".into(), "b".into(), "c".into()])
+        );
+        plan.tasks[2].source = "web".into();
+        assert!(plan.restricted_tasks(&sources, false, false).is_err());
+        assert!(
+            plan.restricted_tasks(&BTreeSet::new(), true, true)
+                .unwrap()
+                .is_empty()
+        );
+    }
+
     use super::*;
 
     #[test]
