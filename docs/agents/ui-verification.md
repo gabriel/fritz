@@ -290,6 +290,9 @@ the following surfaces, include these behaviors:
   Each should dismiss the picker and open Local Models, Remote Models or
   Orchestration directly. Open Orchestration from both buttons and verify
   the same window comes forward without changing the active Settings pane.
+  In both appearances, check that the standalone form sits directly on the
+  window background with the scroll bar at the edge. At minimum width, expand
+  Local-Only Worker Sources and check switch alignment and keyboard access.
   Check that the Decision Tool, Orchestration Skill and worker controls stay
   in sync with Settings → Orchestration. Verify that selecting a worker model
   does not change the chat model and that setup sheets belong to their window.
