@@ -451,7 +451,7 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
     @ViewBuilder private var remoteSections: some View {
         Section {
             if requiresEndpoint { endpointField }
-            FormRow("\(apiKeyTitle)") {
+            providerInput(apiKeyTitle) {
                 HStack(spacing: 8) {
                     Group {
                         if isAPIKeyVisible {
@@ -467,8 +467,6 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
                     .labelStyle(.iconOnly).frame(width: 24, height: 20).disabled(apiKey.isEmpty)
                     .help(isAPIKeyVisible ? "Hide API Key" : "Show API Key")
                 }
-                .multilineTextAlignment(.leading)
-                .frame(minWidth: 350)
             }
             if let model = preset.provider.decisionModel {
                 LabeledContent("Model", value: "\(model.displayName) · \(model.id)")
@@ -541,17 +539,25 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
     }
 
     private var endpointField: some View {
-        providerField("\(endpointTitle)", text: $endpoint, prompt: Text(endpointPrompt))
+        providerField(endpointTitle, text: $endpoint, prompt: Text(endpointPrompt), font: .callout)
             .autocorrectionDisabled()
     }
 
-    private func providerField(_ title: LocalizedStringKey, text: Binding<String>, prompt: Text? = nil) -> some View {
-        FormRow(title) {
+    private func providerField(_ title: LocalizedStringKey, text: Binding<String>,
+                               prompt: Text? = nil, font: Font = .body) -> some View {
+        providerInput(title) {
             TextField(title, text: text, prompt: prompt)
+                .font(font)
                 .labelsHidden()
                 .lineLimit(1).truncationMode(.middle)
+        }
+    }
+
+    private func providerInput<Control: View>(_ title: LocalizedStringKey, @ViewBuilder control: () -> Control) -> some View {
+        FormRow(title) {
+            control()
                 .multilineTextAlignment(.leading)
-                .frame(minWidth: 350)
+                .frame(minWidth: 376)
         }
     }
 
@@ -607,8 +613,8 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
         } else { save() }
     }
     private var requiresAPIKey: Bool { preset.requiresAPIKey || usesBedrockProfile }
-    private var apiKeyTitle: String { requiresAPIKey ? "API Key" : "API Key (Optional)" }
-    private var endpointTitle: String { requiresEndpoint ? "Gateway URL" : "Gateway URL (Optional)" }
+    private var apiKeyTitle: LocalizedStringKey { requiresAPIKey ? "API Key" : "API Key (Optional)" }
+    private var endpointTitle: LocalizedStringKey { requiresEndpoint ? "Gateway URL" : "Gateway URL (Optional)" }
     private var endpointPrompt: String {
         if requiresEndpoint { return "https://api.example.com/v1" }
         return preset.baseURL.isEmpty ? preset.provider.endpoint : preset.baseURL

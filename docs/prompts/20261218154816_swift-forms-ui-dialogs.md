@@ -12,3 +12,7 @@
 ## Delegated CI prompt
 
 Monitor automatic PR CI for gabriel/fritz branch codex/swift-forms-ui-skill on the Mac mini. Report the checked SHA and results. For expected UI snapshot differences, download the comparison artifacts to a temporary directory and send me the path for visual review. Diagnose and fix unexpected failures caused by this change, leaving visual changes, commits and pushes to me. Do not run tests locally or merge.
+
+## Delegated CI after field layout adjustment
+
+Monitor the next head of Fritz #363 after e5bcaed through completion. Download any snapshot comparison artifacts to a temporary directory and send me the path, SHA and results. Leave UI changes and commits to me, diagnose any unexpected failure, and do not run tests locally or merge.
