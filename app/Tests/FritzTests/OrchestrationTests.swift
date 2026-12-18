@@ -62,6 +62,16 @@ import XCTest
         }
     }
 
+    func testIncompleteEvidenceIsDistinctFromFailure() {
+        var activity = worker("events", fixed: true, success: false)
+        activity.events = [.init(callID: activity.id, kind: .finished(false), outcome: .insufficientEvidence, corrected: true)]
+        let work = ChatOrchestration(activities: [activity.displaySummary], isActive: false, wasStopped: false)
+        XCTAssertEqual(work.workers.first?.status, .insufficientEvidence)
+        XCTAssertEqual(work.timeline.first?.event.label, "Insufficient evidence · Corrective attempt")
+        activity.events[0].outcome = .partial
+        XCTAssertEqual(work.status(of: activity), .partial)
+    }
+
     func testRoutingFailureAndLegacyActivity() {
         let old = ChatToolActivity(id: "old", name: "run_workers", summary: "Worker · test", arguments: "{}")
         let work = ChatOrchestration(activities: [old.displaySummary, route(success: false).displaySummary],

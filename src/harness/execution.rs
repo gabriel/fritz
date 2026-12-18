@@ -101,14 +101,64 @@ impl ExecutionPlan {
 }
 
 #[derive(Clone, Debug, Serialize)]
-#[serde(tag = "status", rename_all = "lowercase")]
+pub(super) struct Evidence {
+    pub source: String,
+    pub successful: usize,
+    pub failed: usize,
+    pub corrected: bool,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
 pub(super) enum TaskResult {
-    Completed { report: String },
-    Failed { error: String },
+    Completed {
+        report: String,
+        evidence: Evidence,
+    },
+    Partial {
+        report: String,
+        evidence: Evidence,
+        limitation: &'static str,
+    },
+    InsufficientEvidence {
+        evidence: Evidence,
+        missing: &'static str,
+    },
+    Failed {
+        error: String,
+    },
     Blocked,
 }
 
 impl TaskResult {
+    pub fn verify(report: String, evidence: Evidence) -> Self {
+        if evidence.source != "none" && evidence.successful == 0 {
+            // Discard unsupported claims instead of circulating them as findings.
+            Self::InsufficientEvidence {
+                evidence,
+                missing: "No successful read from the assigned source.",
+            }
+        } else if evidence.failed > 0 {
+            Self::Partial {
+                report,
+                evidence,
+                limitation: "At least one source read failed.",
+            }
+        } else {
+            Self::Completed { report, evidence }
+        }
+    }
+
+    pub fn status(&self) -> &'static str {
+        match self {
+            Self::Completed { .. } => "completed",
+            Self::Partial { .. } => "partial",
+            Self::InsufficientEvidence { .. } => "insufficient_evidence",
+            Self::Blocked => "blocked",
+            Self::Failed { .. } => "failed",
+        }
+    }
+
     pub fn completed(&self) -> bool {
         matches!(self, Self::Completed { .. })
     }
@@ -222,6 +272,11 @@ impl ExecutionBudget {
         }
     }
 
+    pub fn can_correct(&self) -> bool {
+        // One round to request the missing read, one to report, one for chat.
+        self.turns.load(Ordering::Relaxed) >= 3 && self.calls.load(Ordering::Relaxed) > 0
+    }
+
     pub(super) fn reserve_turn(&self, worker: bool) -> Result<()> {
         // Leave the coordinator a final round to report even if workers exhaust their share.
         self.turns
@@ -303,6 +358,31 @@ mod tests {
     }
 
     #[test]
+    fn synthetic_verification_cases() {
+        let cases: serde_json::Value =
+            serde_json::from_str(include_str!("../../evals/worker_verification_cases.json"))
+                .unwrap();
+        for case in cases.as_array().unwrap() {
+            let result = TaskResult::verify(
+                "claim".into(),
+                Evidence {
+                    source: case["source"].as_str().unwrap().to_string(),
+                    successful: case["successful"].as_u64().unwrap() as usize,
+                    failed: case["failed"].as_u64().unwrap() as usize,
+                    corrected: false,
+                },
+            );
+            let receipt = serde_json::to_value(&result).unwrap();
+            assert_eq!(case["expected"], result.status());
+            assert_eq!(receipt["status"], case["expected"]);
+            assert_eq!(result.completed(), case["canDelegate"].as_bool().unwrap());
+            if result.status() == "insufficient_evidence" {
+                assert!(receipt.get("report").is_none());
+            }
+        }
+    }
+
+    #[test]
     fn fan_in_waits_for_both_results_and_rejects_duplicate_completion() -> Result<()> {
         let plan = ExecutionPlan::parse(
             r#"{"tasks":[
@@ -327,6 +407,12 @@ mod tests {
             "a",
             TaskResult::Completed {
                 report: "ok".into(),
+                evidence: Evidence {
+                    source: "none".into(),
+                    successful: 0,
+                    failed: 0,
+                    corrected: false,
+                },
             },
         )?;
         let (task, reports) = run.start_ready().unwrap();

@@ -340,7 +340,8 @@ actor ChatRepository {
                           tool.result.map(SQLValue.text) ?? .null, tool.success.map { .integer($0 ? 1 : 0) } ?? .null])
                 if let worker = tool.displaySummary.workerEvent {
                     let kind = tool.success.map(ExecutionEvent.Kind.finished) ?? .started(worker)
-                    try recordEvent(ExecutionEvent(callID: tool.id, kind: kind), turn: turn)
+                    try recordEvent(ExecutionEvent(callID: tool.id, kind: kind,
+                        outcome: tool.outcome, corrected: tool.corrected), turn: turn)
                 }
                 try database.execute("""
                     UPDATE entries SET tool_count = (SELECT count(*) FROM tools WHERE entry_id = ?) WHERE id = ?

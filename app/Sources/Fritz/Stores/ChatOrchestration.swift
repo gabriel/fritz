@@ -61,10 +61,27 @@ struct ExecutionEvent: Codable, Identifiable, Sendable {
         case usage(model: String, tokens: UInt64?, costUSD: Double?)
     }
 
+    enum Outcome: String, Codable, Sendable {
+        case completed, partial, failed, blocked
+        case insufficientEvidence = "insufficient_evidence"
+
+        var status: ChatOrchestration.Status {
+            switch self {
+            case .completed: .completed
+            case .failed: .failed
+            case .partial: .partial
+            case .blocked: .blocked
+            case .insufficientEvidence: .insufficientEvidence
+            }
+        }
+    }
+
     var id = UUID()
     var date = Date()
     let callID: String
     let kind: Kind
+    var outcome: Outcome?
+    var corrected: Bool?
 
     var start: WorkerEvent? {
         if case .started(let event) = kind { return event }
@@ -76,7 +93,9 @@ struct ExecutionEvent: Codable, Identifiable, Sendable {
         case .started(.routing): return "Routing started"
         case .started(.worker(let target)): return "\(target.workerId) · \(target.modelId)"
         case .started(.read(let read)): return "\(read.workerId) · \(read.tool)"
-        case .finished(let ok): return ok ? "Completed" : "Failed"
+        case .finished(let ok):
+            let result = outcome?.status.rawValue ?? (ok ? "Completed" : "Failed")
+            return corrected == true ? "\(result) · Corrective attempt" : result
         case let .usage(model, tokens, cost):
             let count = tokens.map { "\($0) tokens" } ?? "Usage unavailable"
             return "\(model) · \(count)" + (cost.map { String(format: " · $%.6f", $0) } ?? "")
@@ -88,7 +107,7 @@ struct ChatOrchestration {
     enum Status: String {
         case queued = "Queued", running = "Running", completed = "Completed"
         case failed = "Failed", blocked = "Blocked", stopped = "Stopped", interrupted = "Interrupted"
-        case skipped = "Not started"
+        case skipped = "Not started", partial = "Partial", insufficientEvidence = "Insufficient evidence"
     }
 
     struct Worker: Identifiable {
@@ -114,6 +133,7 @@ struct ChatOrchestration {
 
     func status(of activity: ChatToolActivity) -> Status {
         if case .worker(let assignment) = activity.workerEvent, assignment.blocked { return .blocked }
+        if let outcome = activity.events.last?.outcome { return outcome.status }
         if let success = activity.success { return success ? .completed : .failed }
         return unfinished
     }

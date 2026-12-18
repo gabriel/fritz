@@ -532,7 +532,20 @@ turn's registered tools. Workers can use only the named source's reads.
 | `folder` | `list_files`, `read_file` |
 
 The coordinator receives `workers` keyed by ID. A `completed` entry has a
-`report` bounded to 4096 bytes plus a truncation marker. A `failed` entry has
+`report` bounded to 4096 bytes plus a truncation marker. For returned text,
+`evidence` records the source, successful and failed read counts and whether
+a corrective attempt ran. A named source requires a successful tool result.
+Mixed reads produce `partial` with a report and limitation. No successful read
+produces `insufficient_evidence` with a missing evidence description and no
+report. Analysis with source `none` requires no reads. Only completed tasks can
+feed dependents. These checks cannot assess the truth of a claim.
+
+If a worker omits a required read, one worker per plan may retry with an
+explicit read instruction, the same assignment, model and permissions, and
+the remaining rounds and calls. Reserve room for the read, report and final
+chat response. Never replay failed reads or provider errors automatically.
+Worker ends carry `workerOutcome` and `corrected` for replay in the monitor.
+A `failed` entry has
 an error. A `blocked` task skips inference after dependency failure. Only
 direct dependencies supply reports. Provider requests overlap up to two
 at a time, or one on the resident Fritz engine. Reads share the parent's
