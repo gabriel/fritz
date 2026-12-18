@@ -217,6 +217,9 @@ Expand or collapse it while chat runs. It lists tasks in plan order, including
 queued tasks, their sources and dependencies. If automatic routing is on,
 you can follow model selection. Each running worker shows its model and role.
 Read activity appears under the worker that requested it.
+Open **Timeline** for elapsed time, reported tokens and known costs per call.
+These records stay with the reply in the workspace, including after interruption.
+Earlier replies can show activity without a timeline.
 
 A failed worker can leave dependent tasks **Blocked**. If routing fails,
 workers show **Not started**. Choose the info button for activity details.

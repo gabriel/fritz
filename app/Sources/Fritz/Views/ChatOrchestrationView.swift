@@ -25,6 +25,20 @@ struct ChatOrchestrationView<Details: View>: View {
                 ForEach(work.workers) { worker in
                     workerRow(worker)
                 }
+                if let first = work.timeline.first {
+                    DisclosureGroup("Timeline") {
+                        ForEach(work.timeline) { line in
+                            HStack(alignment: .firstTextBaseline) {
+                                Text(String(format: "+%.2fs", line.event.date.timeIntervalSince(first.event.date)))
+                                    .monospacedDigit().foregroundStyle(.secondary)
+                                Text(verbatim: "\(line.subject) · \(line.event.label)")
+                                    .textSelection(.enabled)
+                            }
+                            .accessibilityElement(children: .combine)
+                        }
+                    }
+                    .font(.caption)
+                }
             }
             .padding(.top, 6)
         } label: {

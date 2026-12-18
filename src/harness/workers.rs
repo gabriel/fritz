@@ -131,6 +131,7 @@ impl Pool {
         &self,
         host: &WorkspaceHost,
         plan: &ExecutionPlan,
+        activity: &Activity,
     ) -> Result<BTreeMap<String, String>> {
         let assignments: BTreeMap<_, _> = plan
             .tasks
@@ -159,7 +160,7 @@ impl Pool {
             anyhow::bail!("Worker routing failed: {message}");
         }
         host.emit_model_event(json!({
-            "type":"usage","provider":reply["provider"],"modelId":reply["modelId"],
+            "type":"usage","executionCallId":activity.id,"provider":reply["provider"],"modelId":reply["modelId"],
             "usage":reply["usage"].as_object().cloned().unwrap_or_default()
         }));
         let mut roles = BTreeMap::new();
@@ -214,7 +215,7 @@ impl Pool {
                 "Choosing worker models",
                 json!({"tasks":plan.tasks.len(), "plan":overview.take()}),
             );
-            match self.route(host, &plan).await {
+            match self.route(host, &plan, &activity).await {
                 Ok(roles) => {
                     activity.finish(true, "Worker models selected.");
                     roles
@@ -333,6 +334,7 @@ impl Pool {
                 &worker,
                 &|mut event| {
                     if event["type"] == "usage" {
+                        event["executionCallId"] = json!(activity.id);
                         event["workerId"] = json!(task.id);
                         if let Some(target) = target {
                             event["provider"] = json!(target.connection.provider);

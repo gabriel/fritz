@@ -79,12 +79,17 @@ import XCTest
         let turn = UUID()
         let model = ChatModelOption(connection: ProviderConnection(name: "Fixture", provider: .ollama, modelID: "local"))
         _ = try await repository.beginTurn(thread: thread, turn: turn, prompt: "Check", preferences: .init(), model: model)
+        try await repository.checkpoint(turn: turn, text: "", tool: worker("events", fixed: true))
+        try await repository.recordEvent(.init(callID: "events", kind: .usage(model: "local", tokens: 42, costUSD: nil)), turn: turn)
         try await repository.checkpoint(turn: turn, text: "", tool: worker("events", fixed: true, success: true))
         try await repository.checkpoint(turn: turn, text: "", tool: worker("compare"),
             terminal: TurnMetadata(complete: false, provider: model.provider, modelID: model.modelID))
 
         let saved = try await ChatRepository(directory: root).tools(turn)
         let work = ChatOrchestration(activities: saved, isActive: false, wasStopped: false)
+        XCTAssertEqual(work.timeline.count, 4)
+        XCTAssertEqual(work.timeline[1].event.label, "local · 42 tokens")
+        XCTAssertNotNil(work.timeline.first?.event.start?.plan)
         XCTAssertNil(work.routing)
         XCTAssertEqual(work.workers.map(\.id), ["events", "compare"])
         XCTAssertEqual(work.workers.first?.assignment?.modelId, "local")

@@ -27,11 +27,13 @@ struct ChatToolActivity: Identifiable, Sendable {
     var result: String?
     var success: Bool?
     var workerEvent: WorkerEvent?
+    var events: [ExecutionEvent] = []
 
     // Keep full arguments and results on disk. Decode only the worker metadata for display.
     var displaySummary: Self {
         Self(id: id, name: name, summary: summary, success: success,
-             workerEvent: WorkerEvent(name: name, arguments: arguments))
+             workerEvent: events.first?.start ?? workerEvent ?? WorkerEvent(name: name, arguments: arguments),
+             events: events)
     }
 }
 
@@ -938,7 +940,7 @@ private struct CompactionReceipt: Decodable {
         case "tool_start", "tool_end":
             guard let id = event.toolCallId, let name = event.name else { return }
             let current = activeTools.first { $0.id == id }
-            let tool: ChatToolActivity
+            var tool: ChatToolActivity
             if event.type == "tool_start" {
                 tool = ChatToolActivity(id: id, name: name, summary: event.summary ?? name,
                                         arguments: event.historyDetails ?? event.details ?? "")
@@ -950,6 +952,9 @@ private struct CompactionReceipt: Decodable {
                 tool = record
             }
             try await drainScheduledFlush(turn: turn, tool: tool)
+            if tool.displaySummary.workerEvent != nil {
+                tool.events = try await repository.executionEvents(turn).filter { $0.callID == id }
+            }
             activeTools.updateLiveActivity(tool)
             if event.type == "tool_start" { activity = nil }
             activeMessage?.toolCount += event.type == "tool_start" ? 1 : 0
@@ -958,8 +963,22 @@ private struct CompactionReceipt: Decodable {
             if let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
                let usage = object["usage"] as? [String: Any] {
                 let provider = (object["provider"] as? String).flatMap(AIProviderKind.init(rawValue:))
-                responseUsage.append(ChatUsageCall(provider: provider ?? model.provider, rawUsage: usage,
-                                                   routedModelID: object["modelId"] as? String))
+                let call = ChatUsageCall(provider: provider ?? model.provider, rawUsage: usage,
+                                         routedModelID: object["modelId"] as? String)
+                responseUsage.append(call)
+                if let id = object["executionCallId"] as? String,
+                   activeTools.contains(where: { $0.id == id && $0.workerEvent != nil && $0.success == nil }) {
+                    let summary = modelCatalog.summary(usage: ChatUsage(calls: [call]), provider: model.provider,
+                        modelID: model.modelID, modelName: model.displayName, speed: speed)
+                    let kind = ExecutionEvent.Kind.usage(model: object["modelId"] as? String ?? model.modelID,
+                        tokens: call.reported ? call.totalTokens : nil, costUSD: summary.costUSD)
+                    let usageEvent = ExecutionEvent(callID: id, kind: kind)
+                    try await repository.recordEvent(usageEvent, turn: turn)
+                    if let index = activeTools.firstIndex(where: { $0.id == id }) {
+                        activeTools[index].events.append(usageEvent)
+                        publishActive()
+                    }
+                }
                 responseTokens = Int(clamping: responseUsage.knownTokens)
             }
         default:
