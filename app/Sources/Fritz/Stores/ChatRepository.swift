@@ -26,7 +26,7 @@ actor ChatRepository {
         if let connection { return connection }
         let database = try StateDatabase(
             url: directory.appendingPathComponent("projects.sqlite"),
-            migrations: [Self.schema, Self.archivedChatsIndex, Self.rigContextSchema, Self.chatInstructionsSchema, Self.sessionSchema],
+            migrations: [Self.schema, Self.archivedChatsIndex, Self.rigContextSchema, Self.chatInstructionsSchema, Self.sessionSchema, Self.executionSchema],
             schema: [
                 "projects": ["position", "id", "name", "directory", "created_at", "instructions"],
                 "threads": ["position", "id", "project_id", "title", "automatic_title", "archived", "created_at", "updated_at", "next_sequence", "instructions", "session"],
@@ -34,6 +34,7 @@ actor ChatRepository {
                 "preferences": ["thread_id", "payload"],
                 "entries": ["thread_id", "sequence", "id", "turn_id", "role", "status", "preview", "body_bytes", "tool_count", "metadata", "created_at"],
                 "bodies": ["entry_id", "chunk", "text"],
+                "execution_events": ["position", "entry_id", "version", "payload"],
                 "tools": ["position", "entry_id", "call_id", "name", "summary", "arguments", "result", "success"],
                 "context_checkpoints": ["thread_id", "through_sequence", "version", "summary"],
                 "rig_context": ["thread_id", "context_key", "through_sequence", "summary"],
@@ -46,6 +47,14 @@ actor ChatRepository {
         connection = database
         return database
     }
+
+    private static let executionSchema = """
+        CREATE TABLE execution_events (
+            position INTEGER PRIMARY KEY, entry_id TEXT NOT NULL REFERENCES entries(id) ON DELETE CASCADE,
+            version INTEGER NOT NULL, payload TEXT NOT NULL CHECK(json_valid(payload))
+        );
+        CREATE INDEX execution_by_turn ON execution_events(entry_id, position);
+        """
 
     private static let schema = """
         CREATE TABLE projects (
@@ -246,14 +255,31 @@ actor ChatRepository {
             """, [.id(id), .integer(chunk)]).map { try $0.text("text") }
     }
 
-    func tools(_ id: UUID) throws -> [ChatToolActivity] {
+    func executionEvents(_ turn: UUID) throws -> [ExecutionEvent] {
         try db().query("""
+            SELECT payload FROM execution_events WHERE entry_id = ? AND version = 1 ORDER BY position
+            """, [.id(turn)]).map {
+                try JSONDecoder().decode(ExecutionEvent.self, from: Data($0.text("payload").utf8))
+            }
+    }
+
+    func recordEvent(_ event: ExecutionEvent, turn: UUID) throws {
+        try db().execute("""
+            INSERT INTO execution_events(entry_id, version, payload)
+            SELECT id, 1, ? FROM entries WHERE id = ? AND status = 0
+            """, [.text(try encode(event)), .id(turn)])
+    }
+
+    func tools(_ id: UUID) throws -> [ChatToolActivity] {
+        let events = Dictionary(grouping: try executionEvents(id), by: \.callID)
+        return try db().query("""
             SELECT call_id, name, summary, success,
                    CASE WHEN name IN ('route_workers', 'run_workers', 'worker_read') THEN arguments ELSE '' END AS activity
             FROM tools WHERE entry_id = ? ORDER BY position
             """, [.id(id)]).map { row in
             try ChatToolActivity(id: row.text("call_id"), name: row.text("name"), summary: row.text("summary"),
-                                 arguments: row.text("activity"), success: row["success"]?.integer.map { $0 == 1 }).displaySummary
+                                 arguments: row.text("activity"), success: row["success"]?.integer.map { $0 == 1 },
+                                 events: events[row.text("call_id")] ?? []).displaySummary
         }
     }
 
@@ -312,6 +338,11 @@ actor ChatRepository {
                     ON CONFLICT(entry_id, call_id) DO UPDATE SET result = excluded.result, success = excluded.success
                     """, [.id(turn), .text(tool.id), .text(tool.name), .text(tool.summary), .text(tool.arguments),
                           tool.result.map(SQLValue.text) ?? .null, tool.success.map { .integer($0 ? 1 : 0) } ?? .null])
+                if let worker = tool.displaySummary.workerEvent {
+                    let kind = tool.success.map(ExecutionEvent.Kind.finished) ?? .started(worker)
+                    try recordEvent(ExecutionEvent(callID: tool.id, kind: kind,
+                        outcome: tool.outcome, corrected: tool.corrected), turn: turn)
+                }
                 try database.execute("""
                     UPDATE entries SET tool_count = (SELECT count(*) FROM tools WHERE entry_id = ?) WHERE id = ?
                     """, [.id(turn), .id(turn)])

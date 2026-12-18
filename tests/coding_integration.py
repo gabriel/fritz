@@ -166,7 +166,7 @@ def main():
         assert all(e["details"] == "{}" and "fake" not in json.dumps(e) for e in starts)
         assert events[-1]["type"] == "result", events
         (folder / "worker.txt").write_text("secret")
-        for model in ["workers-test", "workers-budget"]:
+        for model in ["workers-test", "workers-budget", "workers-restricted", "workers-correct", "workers-unverified"]:
             worker_config = config(model=model, maxTurns=3 if model == "workers-budget" else 12)
             worker_config.update(
                 workerAgents=True, instructions="parent secret",
@@ -175,6 +175,24 @@ def main():
                     "connection": worker_config["connection"], "model": model, "api_key": None,
                 }}},
             )
+            if model in ("workers-correct", "workers-unverified"):
+                events = run(worker_config)
+                assert events[-1]["type"] == "result", events
+                assert "Evidence checked." in "".join(e["text"] for e in events if e["type"] == "delta")
+                assert "Unsupported claim" not in json.dumps(events)
+                outcomes = [e["workerOutcome"] for e in events if "workerOutcome" in e]
+                assert outcomes == (["completed", "completed"] if model == "workers-correct"
+                                    else ["insufficient_evidence", "blocked"]), events
+                assert sum(e.get("corrected", False) for e in events) == 1
+                assert sum(e.get("workerId") == "notes" for e in events) == (3 if model == "workers-correct" else 2)
+                continue
+            if model == "workers-restricted":
+                worker_config["workerRouting"]["localOnlySources"] = ["folder"]
+                events = run(worker_config)
+                assert events[-1]["type"] == "result", events
+                assert "Source restricted." in "".join(e["text"] for e in events if e["type"] == "delta")
+                assert not any(e.get("name") == "worker_read" or "workerId" in e for e in events)
+                continue
             wrong = {"defaultModel": {"connectionId": connection_id, "model": "unapproved"}}
             rejected = run(dict(worker_config, workerRouting=wrong))
             assert rejected[-1]["type"] == "error" and "workspace selection" in rejected[-1]["message"], rejected

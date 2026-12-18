@@ -11,9 +11,9 @@ struct ChatOrchestrationView<Details: View>: View {
     private var progress: String {
         if let route = work.routing, route.success == false { return "Routing failed" }
         let completed = work.workers.filter { $0.status == .completed }.count
-        let issues = work.workers.filter { $0.status == .failed || $0.status == .blocked }.count
+        let issues = work.workers.filter { [.failed, .blocked, .partial, .insufficientEvidence].contains($0.status) }.count
         let count = "\(completed) of \(work.workers.count) completed"
-        return issues == 0 ? count : "\(count) · \(issues) failed or blocked"
+        return issues == 0 ? count : "\(count) · \(issues) incomplete"
     }
 
     var body: some View {
@@ -24,6 +24,20 @@ struct ChatOrchestrationView<Details: View>: View {
                 }
                 ForEach(work.workers) { worker in
                     workerRow(worker)
+                }
+                if let first = work.timeline.first {
+                    DisclosureGroup("Timeline") {
+                        ForEach(work.timeline) { line in
+                            HStack(alignment: .firstTextBaseline) {
+                                Text(String(format: "+%.2fs", line.event.date.timeIntervalSince(first.event.date)))
+                                    .monospacedDigit().foregroundStyle(.secondary)
+                                Text(verbatim: "\(line.subject) · \(line.event.label)")
+                                    .textSelection(.enabled)
+                            }
+                            .accessibilityElement(children: .combine)
+                        }
+                    }
+                    .font(.caption)
                 }
             }
             .padding(.top, 6)
@@ -49,6 +63,9 @@ struct ChatOrchestrationView<Details: View>: View {
                 Text(verbatim: "\(model.role.capitalized) · \(provider) · \(model.modelId)")
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
+                if let reason = model.reason {
+                    Text(verbatim: reason).foregroundStyle(.secondary)
+                }
             }
             if !worker.task.dependsOn.isEmpty {
                 Text("Depends on \(worker.task.dependsOn.joined(separator: ", "))")
@@ -116,6 +133,8 @@ private extension ChatOrchestration.Status {
         case .queued: "clock"
         case .running: "arrow.triangle.2.circlepath"
         case .completed: "checkmark.circle"
+        case .partial: "circle.lefthalf.filled"
+        case .insufficientEvidence: "questionmark.circle"
         case .failed: "exclamationmark.triangle"
         case .blocked: "nosign"
         case .skipped: "minus.circle"

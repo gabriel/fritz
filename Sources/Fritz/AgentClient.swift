@@ -30,6 +30,8 @@ public struct AgentEvent: Decodable, Sendable {
     public let details: String?
     public let historyDetails: String?
     public let success: Bool?
+    public let workerOutcome: String?
+    public let corrected: Bool?
 }
 
 /// One app-owned process. Private pipes carry requests and credentials; stdout is protocol only.

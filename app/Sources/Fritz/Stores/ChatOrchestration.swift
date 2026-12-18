@@ -2,23 +2,26 @@ import Foundation
 
 /// The harness attaches the validated queue to the first routing or worker record.
 /// Older records and invalid plans stay in the ordinary activity list.
-enum WorkerEvent: Sendable {
-    struct Task: Decodable, Identifiable, Sendable {
+enum WorkerEvent: Codable, Sendable {
+    struct Task: Codable, Identifiable, Sendable {
         let id: String
         let source: String
         let dependsOn: [String]
     }
 
-    struct Assignment: Decodable, Sendable {
+    struct Assignment: Codable, Sendable {
         let plan: [Task]?
         let workerId: String
         let role: String
         let modelId: String
         let provider: String
         let blocked: Bool
+        let reason: String?
+        let inputBudget: UInt64?
+        let inputRate: Double?
     }
 
-    struct Read: Decodable, Sendable {
+    struct Read: Codable, Sendable {
         let workerId: String
         let tool: String
     }
@@ -50,11 +53,61 @@ enum WorkerEvent: Sendable {
     }
 }
 
+/// Only typed metadata can enter the journal. Never persist tool bodies here.
+struct ExecutionEvent: Codable, Identifiable, Sendable {
+    enum Kind: Codable, Sendable {
+        case started(WorkerEvent)
+        case finished(Bool)
+        case usage(model: String, tokens: UInt64?, costUSD: Double?)
+    }
+
+    enum Outcome: String, Codable, Sendable {
+        case completed, partial, failed, blocked
+        case insufficientEvidence = "insufficient_evidence"
+
+        var status: ChatOrchestration.Status {
+            switch self {
+            case .completed: .completed
+            case .failed: .failed
+            case .partial: .partial
+            case .blocked: .blocked
+            case .insufficientEvidence: .insufficientEvidence
+            }
+        }
+    }
+
+    var id = UUID()
+    var date = Date()
+    let callID: String
+    let kind: Kind
+    var outcome: Outcome?
+    var corrected: Bool?
+
+    var start: WorkerEvent? {
+        if case .started(let event) = kind { return event }
+        return nil
+    }
+
+    var label: String {
+        switch kind {
+        case .started(.routing): return "Routing started"
+        case .started(.worker(let target)): return "\(target.workerId) · \(target.modelId)"
+        case .started(.read(let read)): return "\(read.workerId) · \(read.tool)"
+        case .finished(let ok):
+            let result = outcome?.status.rawValue ?? (ok ? "Completed" : "Failed")
+            return corrected == true ? "\(result) · Corrective attempt" : result
+        case let .usage(model, tokens, cost):
+            let count = tokens.map { "\($0) tokens" } ?? "Usage unavailable"
+            return "\(model) · \(count)" + (cost.map { String(format: " · $%.6f", $0) } ?? "")
+        }
+    }
+}
+
 struct ChatOrchestration {
     enum Status: String {
         case queued = "Queued", running = "Running", completed = "Completed"
         case failed = "Failed", blocked = "Blocked", stopped = "Stopped", interrupted = "Interrupted"
-        case skipped = "Not started"
+        case skipped = "Not started", partial = "Partial", insufficientEvidence = "Insufficient evidence"
     }
 
     struct Worker: Identifiable {
@@ -66,6 +119,13 @@ struct ChatOrchestration {
         var status: Status
     }
 
+    struct Line: Identifiable {
+        let event: ExecutionEvent
+        let subject: String
+        var id: UUID { event.id }
+    }
+
+    let timeline: [Line]
     private let unfinished: Status
     private(set) var routing: ChatToolActivity?
     private(set) var workers: [Worker] = []
@@ -73,11 +133,15 @@ struct ChatOrchestration {
 
     func status(of activity: ChatToolActivity) -> Status {
         if case .worker(let assignment) = activity.workerEvent, assignment.blocked { return .blocked }
+        if let outcome = activity.events.last?.outcome { return outcome.status }
         if let success = activity.success { return success ? .completed : .failed }
         return unfinished
     }
 
     init(activities: [ChatToolActivity], isActive: Bool, wasStopped: Bool) {
+        timeline = activities.flatMap { activity in
+            activity.events.map { Line(event: $0, subject: activity.summary) }
+        }.sorted { $0.event.date < $1.event.date }
         unfinished = isActive ? .running : (wasStopped ? .stopped : .interrupted)
         guard let tasks = activities.lazy.compactMap({ $0.workerEvent?.plan }).first,
               (1...4).contains(tasks.count), Set(tasks.map(\.id)).count == tasks.count else {

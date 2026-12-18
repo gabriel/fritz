@@ -42,6 +42,25 @@ class CodingProvider(Provider):
             if model == "workers-stop":
                 task.update(source="calendar", task="Check calendar")
                 return ("run_workers", {"tasks": [task]}), ""
+            if model in ("workers-correct", "workers-unverified"):
+                if not n:
+                    follow = dict(task, id="follow", source="none", task="Review", depends_on=["notes"])
+                    return ("run_workers", {"tasks": [task, follow]}), ""
+                reports = json.loads(results[-1]["content"])["workers"]
+                read = reports["notes"]
+                assert read["evidence"]["corrected"]
+                if model == "workers-unverified":
+                    assert read["status"] == "insufficient_evidence" and "report" not in read
+                    assert reports["follow"]["status"] == "blocked"
+                else:
+                    assert read["status"] == "completed" and read["evidence"]["successful"] == 1
+                    assert reports["follow"]["status"] == "completed"
+                return None, "Evidence checked."
+            if model == "workers-restricted":
+                if not n:
+                    return ("run_workers", {"tasks": [task]}), ""
+                assert "Local-only worker sources" in json.loads(results[-1]["content"])["error"]
+                return None, "Source restricted."
             if model == "workers-budget":
                 if not n:
                     return ("run_workers", {"tasks": [task]}), ""
@@ -74,6 +93,11 @@ class CodingProvider(Provider):
         if task == "Check calendar":
             assert set(tools) == {"read_calendar_events"}
             return ("read_calendar_events", {"startDate": "2027-01-12", "endDate": "2027-01-13"}), ""
+        if task == "Review":
+            assert not tools and message["reports"]["notes"]["evidence"]["successful"] == 1
+            return None, "Reviewed."
+        if model == "workers-unverified" or (model == "workers-correct" and "Required read missing" not in json.dumps(payload)):
+            return None, "Unsupported claim"
         if task == "Summarize notes":
             assert not tools and list(message["reports"]) == ["notes"]
             assert message["reports"]["notes"]["report"].strip() == "Private note report"

@@ -532,7 +532,20 @@ turn's registered tools. Workers can use only the named source's reads.
 | `folder` | `list_files`, `read_file` |
 
 The coordinator receives `workers` keyed by ID. A `completed` entry has a
-`report` bounded to 4096 bytes plus a truncation marker. A `failed` entry has
+`report` bounded to 4096 bytes plus a truncation marker. For returned text,
+`evidence` records the source, successful and failed read counts and whether
+a corrective attempt ran. A named source requires a successful tool result.
+Mixed reads produce `partial` with a report and limitation. No successful read
+produces `insufficient_evidence` with a missing evidence description and no
+report. Analysis with source `none` requires no reads. Only completed tasks can
+feed dependents. These checks cannot assess the truth of a claim.
+
+If a worker omits a required read, one worker per plan may retry with an
+explicit read instruction, the same assignment, model and permissions, and
+the remaining rounds and calls. Reserve room for the read, report and final
+chat response. Never replay failed reads or provider errors automatically.
+Worker ends carry `workerOutcome` and `corrected` for replay in the monitor.
+A `failed` entry has
 an error. A `blocked` task skips inference after dependency failure. Only
 direct dependencies supply reports. Provider requests overlap up to two
 at a time, or one on the resident Fritz engine. Reads share the parent's
@@ -540,6 +553,13 @@ registry and run serially, preserving single-call host relay and Calendar limits
 Each worker has up to four model rounds and four tool calls within the parent's
 `maxTurns`, 64 tool calls and ten-minute deadline. One round remains reserved
 for the coordinator. Closing or cancelling the turn drops all worker futures.
+
+Hosts may lower the ceilings with `workerRouting.limits`, for example
+`{"maxConcurrency":1,"maxToolCalls":16}`. Defaults are 2 and 64 respectively.
+The tool limit includes the coordinator and all workers. Resident plans always
+run serially. Invalid limits disable delegation. The scheduler admits a queued
+task once its dependencies have terminal results. Only running tasks can finish.
+A failed dependency blocks the task before inference.
 
 Worker `usage` events include `workerId` and share the turn's `model_call`
 sequence. Worker deltas and context updates stay private to the worker.
@@ -556,6 +576,23 @@ route leaves the plan unstarted. Invalid plans and older activities without
 structured metadata remain ordinary tool entries. Rejected calls to these
 reserved names omit model-supplied arguments. Activity omits assignments,
 read contents and reports. The app excludes these records from future model history.
+
+Routing and worker usage carry `executionCallId`, matching the activity's
+`toolCallId`. The app journals typed starts, finishes and per-call model
+usage in `projects.sqlite` under `execution_events` version 1. A start or end
+commits with its activity. Each event has a timestamp and call ID within the
+assistant entry. Deleting the entry cascades to its events. The monitor joins
+usage by call ID and reads older activity metadata when no start event exists.
+The journal excludes raw usage objects, prompts, tool bodies and reports.
+
+Optional `workerRouting.localOnlySources` accepts a list of `calendar`,
+`reminders`, `mail`, `history` and `folder` (default empty). For the validated
+plan, propagate restrictions to all descendants in dependency order. Reject a
+remote chat, remote router, remote default or downstream web access before
+classification. Check every assignment before launching any worker. Treat
+API connections including loopback as remote. This policy governs worker
+data flow within one plan. It cannot classify arbitrary assignment text or
+govern the coordinator's separate tool calls.
 
 ### Decision Model routing
 
@@ -585,7 +622,17 @@ role against the configured connection and model. An unavailable worker
 connection disables delegation for the turn. Changing chats never implicitly
 adds a model. Preview performs no judgments.
 
-With automatic routing, the chat harness validates the plan and requests one private `route_workers`
+Before scoring, the harness builds per-task candidate sets from selected
+models. Check Fritz residency for restricted sources, known text output and
+tool support (including supported emulation), and estimated initial prompt and
+schema tokens against the input budget. Execution rechecks with actual reports
+and runtime limits. Unknown metadata on custom endpoints stays unknown.
+An ineligible default fails the plan. Only tasks with eligible alternatives
+go to classification. A class without an eligible model uses the selected
+default. Starts include `reason`, `inputBudget` and nullable catalog `inputRate`
+(base USD per million input tokens). Prices and observed timings are diagnostic.
+
+With automatic routing, the chat harness validates the plan and requests at most one private `route_workers`
 judgment from the agent. This is never an advertised tool. The agent runs
 the selected Decision Model through the decision harness. Local routing uses
 the matching resident session or loads the selected model for one judgment.

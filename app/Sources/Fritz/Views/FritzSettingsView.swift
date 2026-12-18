@@ -398,9 +398,20 @@ private struct FritzOrchestrationSettingsView: View {
             if settings.workerRouting.defaultModel?.local == false || routingEnabled {
                 Toggle("Include Local Chats", isOn: $settings.workerRouting.includeLocalChats)
             }
+            DisclosureGroup("Local-Only Worker Sources") {
+                ForEach(["calendar", "reminders", "mail", "history", "folder"], id: \.self) { source in
+                    Toggle(source == "history" ? "Past Chats" : source.capitalized, isOn: Binding(
+                        get: { settings.workerRouting.localOnlySources?.contains(source) == true },
+                        set: { settings.workerRouting.restrictSource(source, local: $0) }
+                    ))
+                }
+            }
         } header: {
             Text("Worker Models")
         } footer: {
+            if settings.workerRouting.localOnlySources?.isEmpty == false {
+                Text("Selected worker sources require a local chat, local routing if enabled, and local workers for derived reports. Web workers cannot receive these reports. Ordinary chat tools are unaffected.")
+            }
             if settings.workerRouting.defaultModel == nil {
                 Text("Choose a default worker model before enabling Worker Agents.")
             } else if settings.workerRouting.configured && !settings.canEnableWorkers {

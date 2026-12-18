@@ -81,6 +81,12 @@ remote providers. **Include Local Chats** is required for any routing in a
 Fritz-managed local chat. If the selected local model is already running,
 Fritz reuses it. Stop a different running decision model before routing locally.
 
+Fritz checks the default and alternatives for location, known text and tool
+support and estimated input size. A task with no eligible specialist uses the
+default directly. An ineligible default stops the plan. Custom endpoints with
+unknown capabilities can still fail during execution. Expand the monitor
+to see why Fritz selected each worker.
+
 Fritz uses a Fast or Reasoning model only when both the chosen class probability and
 the Decision Model’s confidence reach 75%. The threshold is a policy choice.
 Actual classification accuracy can vary. A missing connection or a failed

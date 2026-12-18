@@ -2,6 +2,7 @@
 import json
 import os
 import shutil
+import runpy
 import sys
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -386,6 +387,11 @@ def chat_decision_tool(url):
             assert [t["id"] for t in route["plan"]] == ["lookup", "compare", "unsure", "weak"]
             workers = [json.loads(e["details"]) for e in starts if e["name"] == "run_workers"]
             assert all("plan" not in w for w in workers)
+            assert all(w["inputBudget"] > 0 and w["inputRate"] is None for w in workers)
+            assert {w["workerId"]: w["reason"] for w in workers} == {
+                "lookup": "Workload match", "compare": "Workload match",
+                "unsure": "Below routing threshold", "weak": "Below routing threshold",
+            }
             routed = next(w for w in workers if w["workerId"] == "compare")
             assert (routed["role"], routed["modelId"], routed["provider"]) == ("reasoning", "workers-route-deep", "openai-compatible")
             local_worker_routing(request, params, env)
@@ -733,7 +739,24 @@ def local_private_input():
         print("PASS: private local decisions require explicit absolute paths, reject credentials, and never download")
 
 
+def routing_benchmark_fixture():
+    benchmark = runpy.run_path(str(Path(__file__).resolve().parents[1] / "evals/run_worker_routing.py"))
+    corpus = json.loads(benchmark["CORPUS"].read_text())
+    request = benchmark["request_for"](corpus, "fixture")
+    assert "expected" not in json.dumps(request)
+    answers = {}
+    for case in corpus["assignments"]:
+        expected = case["expected"]
+        probabilities = {label: float(label == expected) for label in corpus["criteria"]}
+        answers[case["id"]] = dict(choice=expected, probabilities=probabilities,
+                                   confidence=0.74 if case["id"] == "task0" else 0.75)
+    scores = benchmark["score"](corpus, dict(answers=answers))
+    assert scores["correct"] == 4 and scores["policy_correct"] == 3
+    assert scores["mean_brier"] == 0 and scores["deferrals"] == 1
+
+
 def main():
+    routing_benchmark_fixture()
     local_provider_boundaries()
     resident_slot_lifecycle()
     local_private_input()

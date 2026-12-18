@@ -8,7 +8,7 @@ use crate::{
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use uuid::Uuid;
 
 pub(crate) const ROUTE: &str = "route_workers";
@@ -22,6 +22,10 @@ pub struct Settings {
     reasoning: Option<Target>,
     #[serde(default)]
     include_local_chats: bool,
+    #[serde(default)]
+    pub(super) local_only_sources: BTreeSet<String>,
+    #[serde(default)]
+    pub(super) limits: super::execution::ExecutionLimits,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -74,6 +78,12 @@ impl Settings {
             && self.routed() == (self.fast.is_some() || self.reasoning.is_some())
     }
 
+    pub(super) fn remote_router(&self) -> bool {
+        self.decision_model
+            .as_ref()
+            .is_some_and(|id| !id.starts_with("local:"))
+    }
+
     pub(super) fn routed(&self) -> bool {
         self.decision_model.is_some()
     }
@@ -103,6 +113,7 @@ impl Settings {
             self.configured(),
             "Choose worker models in Settings → Orchestration."
         );
+        self.limits.validate()?;
         if self.routed() {
             self.decision_id()?;
         }
@@ -165,6 +176,7 @@ impl Settings {
         let (provider, result) =
             decision_client::evaluate_with_provider(sessions, &id, state, questions).await?;
         let mut roles = BTreeMap::new();
+        let mut reasons = BTreeMap::new();
         for (key, answer) in result.answers {
             let Answer::Choice {
                 choice,
@@ -179,13 +191,20 @@ impl Settings {
                 "reasoning" => self.reasoning.is_some(),
                 _ => false,
             };
-            let role = if configured && confidence >= 0.75 && probabilities[&choice] >= 0.75 {
-                choice
+            let (role, reason) = if choice == "default" {
+                ("default".into(), "General workload")
+            } else if !configured {
+                ("default".into(), "Specialist not selected")
+            } else if confidence < 0.75 || probabilities[&choice] < 0.75 {
+                ("default".into(), "Below routing threshold")
             } else {
-                "default".into()
+                (choice, "Workload match")
             };
+            reasons.insert(key.clone(), reason);
             roles.insert(key, role);
         }
-        Ok(json!({"roles":roles,"provider":provider,"modelId":result.model,"usage":result.usage}))
+        Ok(
+            json!({"roles":roles,"reasons":reasons,"provider":provider,"modelId":result.model,"usage":result.usage}),
+        )
     }
 }

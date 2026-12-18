@@ -200,6 +200,13 @@ one of its dependencies fails. The original chat combines the findings.
 - A Fritz-managed local default can run workers only in chats using that same
   local model. Using remote workers or automatic routing in a local chat requires
   **Include Local Chats**.
+- **Local-Only Worker Sources** restricts delegation for Calendar, Reminders,
+  Mail, Past Chats or Folder. Protected tasks require a Fritz local chat and
+  matching default worker, plus a local router if routing is enabled. Reports
+  passed through other workers retain the restriction. Web workers cannot
+  receive them. This applies to declared worker sources and dependencies only.
+  Ordinary chat tools, text you supply, and later messages have separate access
+  controls. Use a local chat and review enabled tools before sharing private data.
 - Additional calls can
   increase cost and response time. A remote provider receives assignments,
   dependency reports and results from tools used by workers.
@@ -217,8 +224,15 @@ Expand or collapse it while chat runs. It lists tasks in plan order, including
 queued tasks, their sources and dependencies. If automatic routing is on,
 you can follow model selection. Each running worker shows its model and role.
 Read activity appears under the worker that requested it.
+Open **Timeline** for elapsed time, reported tokens and known costs per call.
+These records stay with the reply in the workspace, including after interruption.
+Earlier replies can show activity without a timeline.
 
-A failed worker can leave dependent tasks **Blocked**. If routing fails,
+A worker assigned a source must read it successfully. Fritz can make one
+corrective attempt per plan for a missing read within the original limits.
+**Partial** means some reads failed. **Insufficient evidence** means none
+succeeded. These checks establish that a read succeeded, without verifying
+the interpretation of the result. Incomplete work leaves dependent tasks **Blocked**. If routing fails,
 workers show **Not started**. Choose the info button for activity details.
 **Stop** in the composer cancels the chat and all its workers. Changes to
 worker settings apply to the next message.
