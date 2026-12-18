@@ -28,6 +28,8 @@ struct ChatToolActivity: Identifiable, Sendable {
     var success: Bool?
     var workerEvent: WorkerEvent?
     var events: [ExecutionEvent] = []
+    var outcome: ExecutionEvent.Outcome?
+    var corrected: Bool?
 
     // Keep full arguments and results on disk. Decode only the worker metadata for display.
     var displaySummary: Self {
@@ -949,6 +951,8 @@ private struct CompactionReceipt: Decodable {
                     ?? ChatToolActivity(id: id, name: name, summary: current?.summary ?? name)
                 record.result = event.historyDetails ?? event.details
                 record.success = event.success
+                record.outcome = event.workerOutcome.flatMap(ExecutionEvent.Outcome.init(rawValue:))
+                record.corrected = event.corrected
                 tool = record
             }
             try await drainScheduledFlush(turn: turn, tool: tool)

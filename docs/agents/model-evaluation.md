@@ -8,6 +8,31 @@ observable folder actions through the staged harness. Broader writing-quality
 and decision-backend evaluations still follow the design procedure below. Live
 provider calls are never part of automatic CI.
 
+## Worker routing and evidence
+
+For an explicitly requested live run, choose saved Fritz decision connections
+and exact model IDs. Each target makes one cold batch request. Remote requests
+can incur costs. The runner sends only the frozen synthetic assignments and
+questions, reads no workspace history and changes no settings.
+
+```sh
+python3 evals/run_worker_routing.py --fritz "$(cat dist/.last-built-app)/Contents/Resources/fritz" \
+    --target "Local decisions" pplx-decider-flash-v1.2-q8_0 \
+    --target "OpenAI" gpt-6-luna
+```
+
+Each JSON line reports target order, cold latency, usage when available,
+class and policy accuracy counts, threshold deferrals and mean multiclass
+Brier score (sum of squared probability errors per assignment, lower is better).
+Both specialist roles are assumed eligible. Inspect individual cases before
+drawing conclusions. Four tasks cannot qualify a model or tune thresholds.
+Failures produce a nonzero exit and a category without raw provider output.
+
+CI checks scoring with synthetic answers and grades the Rust verifier against
+[fixed evidence cases](../../evals/worker_verification_cases.json). The mock
+provider exercises correction, refusal to propagate unsupported claims and
+dependency blocking. These tests measure observable reads, not factual accuracy.
+
 ## Five local scenarios
 
 Build a Release app and pass exact installed IDs from the same catalog. Either

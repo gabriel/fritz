@@ -228,7 +228,11 @@ Open **Timeline** for elapsed time, reported tokens and known costs per call.
 These records stay with the reply in the workspace, including after interruption.
 Earlier replies can show activity without a timeline.
 
-A failed worker can leave dependent tasks **Blocked**. If routing fails,
+A worker assigned a source must read it successfully. Fritz can make one
+corrective attempt per plan for a missing read within the original limits.
+**Partial** means some reads failed. **Insufficient evidence** means none
+succeeded. These checks establish that a read succeeded, without verifying
+the interpretation of the result. Incomplete work leaves dependent tasks **Blocked**. If routing fails,
 workers show **Not started**. Choose the info button for activity details.
 **Stop** in the composer cancels the chat and all its workers. Changes to
 worker settings apply to the next message.

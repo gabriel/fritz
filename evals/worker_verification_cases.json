@@ -1,0 +1,7 @@
+[
+  {"source":"none", "successful":0, "failed":0, "expected":"completed", "canDelegate":true},
+  {"source":"calendar", "successful":0, "failed":0, "expected":"insufficient_evidence", "canDelegate":false},
+  {"source":"folder", "successful":0, "failed":2, "expected":"insufficient_evidence", "canDelegate":false},
+  {"source":"mail", "successful":1, "failed":1, "expected":"partial", "canDelegate":false},
+  {"source":"reminders", "successful":2, "failed":0, "expected":"completed", "canDelegate":true}
+]
