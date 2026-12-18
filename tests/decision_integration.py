@@ -386,6 +386,11 @@ def chat_decision_tool(url):
             assert [t["id"] for t in route["plan"]] == ["lookup", "compare", "unsure", "weak"]
             workers = [json.loads(e["details"]) for e in starts if e["name"] == "run_workers"]
             assert all("plan" not in w for w in workers)
+            assert all(w["inputBudget"] > 0 and w["inputRate"] is None for w in workers)
+            assert {w["workerId"]: w["reason"] for w in workers} == {
+                "lookup": "Workload match", "compare": "Workload match",
+                "unsure": "Below routing threshold", "weak": "Below routing threshold",
+            }
             routed = next(w for w in workers if w["workerId"] == "compare")
             assert (routed["role"], routed["modelId"], routed["provider"]) == ("reasoning", "workers-route-deep", "openai-compatible")
             local_worker_routing(request, params, env)

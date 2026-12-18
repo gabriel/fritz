@@ -176,6 +176,7 @@ impl Settings {
         let (provider, result) =
             decision_client::evaluate_with_provider(sessions, &id, state, questions).await?;
         let mut roles = BTreeMap::new();
+        let mut reasons = BTreeMap::new();
         for (key, answer) in result.answers {
             let Answer::Choice {
                 choice,
@@ -190,13 +191,20 @@ impl Settings {
                 "reasoning" => self.reasoning.is_some(),
                 _ => false,
             };
-            let role = if configured && confidence >= 0.75 && probabilities[&choice] >= 0.75 {
-                choice
+            let (role, reason) = if choice == "default" {
+                ("default".into(), "General workload")
+            } else if !configured {
+                ("default".into(), "Specialist not selected")
+            } else if confidence < 0.75 || probabilities[&choice] < 0.75 {
+                ("default".into(), "Below routing threshold")
             } else {
-                "default".into()
+                (choice, "Workload match")
             };
+            reasons.insert(key.clone(), reason);
             roles.insert(key, role);
         }
-        Ok(json!({"roles":roles,"provider":provider,"modelId":result.model,"usage":result.usage}))
+        Ok(
+            json!({"roles":roles,"reasons":reasons,"provider":provider,"modelId":result.model,"usage":result.usage}),
+        )
     }
 }

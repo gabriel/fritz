@@ -609,7 +609,17 @@ role against the configured connection and model. An unavailable worker
 connection disables delegation for the turn. Changing chats never implicitly
 adds a model. Preview performs no judgments.
 
-With automatic routing, the chat harness validates the plan and requests one private `route_workers`
+Before scoring, the harness builds per-task candidate sets from selected
+models. Check Fritz residency for restricted sources, known text output and
+tool support (including supported emulation), and estimated initial prompt and
+schema tokens against the input budget. Execution rechecks with actual reports
+and runtime limits. Unknown metadata on custom endpoints stays unknown.
+An ineligible default fails the plan. Only tasks with eligible alternatives
+go to classification. A class without an eligible model uses the selected
+default. Starts include `reason`, `inputBudget` and nullable catalog `inputRate`
+(base USD per million input tokens). Prices and observed timings are diagnostic.
+
+With automatic routing, the chat harness validates the plan and requests at most one private `route_workers`
 judgment from the agent. This is never an advertised tool. The agent runs
 the selected Decision Model through the decision harness. Local routing uses
 the matching resident session or loads the selected model for one judgment.
