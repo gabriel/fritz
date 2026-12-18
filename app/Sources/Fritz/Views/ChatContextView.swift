@@ -87,12 +87,15 @@ struct ChatContextView: View {
         }
         .toolbar {
             ToolbarItemGroup {
-                if loading {
-                    ProgressView().controlSize(.small).accessibilityLabel("Loading context")
-                } else if let preview {
-                    Text("≈\(preview.estimatedTokens.formatted()) tokens").monospacedDigit()
-                        .help("Estimated input before compaction, excluding the draft and attachments")
+                Group {
+                    if loading {
+                        ProgressView().controlSize(.small).accessibilityLabel("Loading context")
+                    } else if let preview {
+                        Text("≈\(preview.estimatedTokens.formatted()) tokens").monospacedDigit()
+                            .help("Estimated input before compaction, excluding the draft and attachments")
+                    }
                 }
+                .padding(.leading, 12)
                 Button("Refresh Context", systemImage: "arrow.clockwise") { revision = UUID() }
             }
         }
