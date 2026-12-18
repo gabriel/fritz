@@ -1,3 +1,4 @@
+import FormsUI
 import SwiftUI
 import Textual
 
@@ -71,9 +72,9 @@ private struct ProviderEditor: View {
     }
 
     var body: some View {
-        Form {
+        GroupedForm {
             Section {
-                Picker("Provider", selection: $connection.kind) {
+                FormPicker("Provider", selection: $connection.kind) {
                     ForEach(ProviderKind.allCases) { kind in
                         Text(kind.title).tag(kind)
                     }
@@ -166,9 +167,9 @@ struct ChatModelView: View {
     }
 
     var body: some View {
-        Form {
+        GroupedForm {
             Section {
-                Picker("Provider", selection: $providerID) {
+                FormPicker("Provider", selection: $providerID) {
                     Text("Choose Provider").tag(nil as UUID?)
                     ForEach(store.workspace.providers) { provider in
                         Text(provider.name).tag(Optional(provider.id))

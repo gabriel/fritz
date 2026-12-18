@@ -59,8 +59,9 @@ Model license links live under Settings → General → Licenses, not setup dial
 The editable Model Storage picker lives only in General Settings. Download/setup
 views show the destination and a button opening that preference; preserve the setup
 selection and ordinary Settings page restoration.
-Model setup, download, and configuration transfer sheets use native navigation
-titles, forms, pickers, disclosure controls, and buttons without custom palettes or headers.
+Model setup, download, and configuration transfer sheets use Swift Forms UI
+for grouped forms. Keep native navigation titles, pickers, disclosure controls, and buttons
+without custom palettes or headers.
 Keep native system dialogs native. Let the `Settings` scene own the Settings
 menu item and Command-comma; do not register a duplicate command.
 No window or sheet may prevent the app from quitting. Keep the app-menu Quit

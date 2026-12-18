@@ -112,6 +112,8 @@ targets:
       - sdk: Security.framework
       - sdk: SystemConfiguration.framework
       - package: Textual
+      - package: SwiftFormsUI
+        product: FormsUI
     settings:
       base:
         PRODUCT_MODULE_NAME: FritzIOS

@@ -59,6 +59,7 @@
 		95B1765A6F0F3FFE60E1140C /* SystemConfiguration.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 818953B3A2C3F09A1DB117E7 /* SystemConfiguration.framework */; };
 		96B2733558D4D8B162F3402F /* ChatRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E67DFD2F9C8BF9D1083CA81 /* ChatRepository.swift */; };
 		9863D8EAF30616BDE1E49DB7 /* OpenUI in Frameworks */ = {isa = PBXBuildFile; productRef = 63CD1B9A616721971985550F /* OpenUI */; };
+		9BA3158DC3EEB4C361360300 /* FormsUI in Frameworks */ = {isa = PBXBuildFile; productRef = 5CE04DB47338A454D6064DF9 /* FormsUI */; };
 		9CE52D82C7FF3C4602E3CAC9 /* Bonsplit in Frameworks */ = {isa = PBXBuildFile; productRef = DF707874F5442E6BB1553D9D /* Bonsplit */; };
 		A119187DC9710AD1F7984FB6 /* Workspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = B34C3C261EFEADF89CB437D3 /* Workspace.swift */; };
 		A4D6B2FD2B5C2FF3BE409AEF /* IntegrationSettingsViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF105703E3167511E632E8D4 /* IntegrationSettingsViews.swift */; };
@@ -181,6 +182,7 @@
 				F75256561CE3D2A4BFF23FFA /* Security.framework in Frameworks */,
 				95B1765A6F0F3FFE60E1140C /* SystemConfiguration.framework in Frameworks */,
 				550C1B6667A320872B8AEC5A /* Textual in Frameworks */,
+				9BA3158DC3EEB4C361360300 /* FormsUI in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -428,6 +430,7 @@
 			name = FritzIOS;
 			packageProductDependencies = (
 				9489E21B02B173A3A1F77E3B /* Textual */,
+				5CE04DB47338A454D6064DF9 /* FormsUI */,
 			);
 			productName = FritzIOS;
 			productReference = F7C550C571C3079EDC2278C9 /* FritzIOS.app */;
@@ -1036,6 +1039,11 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		5CE04DB47338A454D6064DF9 /* FormsUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8101922A718E28C3A8F239D9 /* XCRemoteSwiftPackageReference "swift-forms-ui" */;
+			productName = FormsUI;
+		};
 		63772291272E2EF06FD92CDD /* FritzUpdates */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = FritzUpdates;

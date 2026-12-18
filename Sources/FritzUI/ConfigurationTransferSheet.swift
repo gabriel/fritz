@@ -1,4 +1,5 @@
 import AppKit
+import FormsUI
 import Fritz
 import SwiftUI
 
@@ -43,14 +44,14 @@ struct ProviderExportSheet: View {
 
     var body: some View {
         FritzDialog("Export \(connection.name)") {
-            Form {
+            GroupedForm {
                 Section {
-                    Picker("Format", selection: $format) {
+                    FormPicker("Format", selection: $format) {
                         ForEach(ProviderConfigurationTransfer.Format.allCases, id: \.self) { format in
                             Text(format.rawValue).tag(format)
                         }
                     }
-                    Toggle("Include API Key", isOn: $includeKey).toggleStyle(.checkbox)
+                    FormToggle("Include API Key", isOn: $includeKey)
                 } footer: {
                     if let error {
                         Text(error).foregroundStyle(.red).textSelection(.enabled)
@@ -62,9 +63,6 @@ struct ProviderExportSheet: View {
                     Section { exported.preview.id(exported.id) }
                 }
             }
-            .formStyle(.grouped)
-            .scrollContentBackground(.hidden)
-            .contentMargins(.top, 0, for: .scrollContent)
         } actions: {
             if let exported {
                 ProviderTextExport.CopyButton(text: exported.text).id(exported.id)
@@ -102,7 +100,7 @@ struct ConfigurationTransferSheet<Store: ModelsProviderStore>: View {
 
     var body: some View {
         FritzDialog(exported == nil ? "Import Models" : "Export Models") {
-            Form {
+            GroupedForm {
                 Section {
                     if let exported {
                         exported.preview
@@ -120,16 +118,13 @@ struct ConfigurationTransferSheet<Store: ModelsProviderStore>: View {
                 }
                 if exported == nil {
                     Section {
-                        Toggle("Overwrite existing", isOn: $overwritesExisting)
-                            .toggleStyle(.checkbox).disabled(isImporting)
+                        FormToggle("Overwrite existing", isOn: $overwritesExisting)
+                            .disabled(isImporting)
                     } footer: {
                         Text("Matches the service name. Overwrite keeps saved keys when no key is included and the endpoint is unchanged.")
                     }
                 }
             }
-            .formStyle(.grouped)
-            .scrollContentBackground(.hidden)
-            .contentMargins(.top, 0, for: .scrollContent)
         } actions: {
             if isImporting {
                 ProgressView().controlSize(.small).accessibilityLabel("Importing models")

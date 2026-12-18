@@ -510,8 +510,8 @@ extension SharedControlSnapshots {
     func testAttachedRemoteModelAdvancedDisclosure() async throws {
         try DialogSnapshot.requireEnabled()
         let cases: [(preset: AIProviderPreset, name: String, advancedY: CGFloat)] = [
-            (.amazonBedrockRuntime, "remote-model-advanced", 215),
-            (.adapter(.openAIDecisions), "remote-decision-advanced", 252),
+            (.amazonBedrockRuntime, "remote-model-advanced", 250),
+            (.adapter(.openAIDecisions), "remote-decision-advanced", 292),
         ]
         for fixture in cases {
             for appearance in DialogSnapshot.appearances {
