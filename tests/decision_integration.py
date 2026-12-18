@@ -275,12 +275,12 @@ def chat_decision_tool(url):
         agent = Process(["fritz", "--agent"], env)
         decision_ids = []
 
-        def request(method, params=None):
+        def request(method, params=None, client=agent):
             request_id = str(uuid4())
-            agent.send({"id": request_id, "method": method, "params": params or {}})
+            client.send({"id": request_id, "method": method, "params": params or {}})
             events = []
             while True:
-                event = agent.receive()
+                event = client.receive()
                 assert event["id"] == request_id, event
                 events.append(event)
                 if event["type"] in ("result", "error", "cancelled"):
@@ -318,6 +318,19 @@ def chat_decision_tool(url):
 
             assert request("decisions.models")[-1]["result"]["models"] == []
             chat("automatic", available=False)
+
+            # A chat credential can be explicitly selected for Decisions only at OpenAI.
+            # Neither connection authorizes Automatic judgments.
+            try:
+                shared = save("OpenAI", "openai", "https://api.openai.com/v1/", "gpt-6.2-sol", "test-key")
+                decision_ids.append(shared)
+                decision_ids.append(save("Custom", "openai", f"{url}/custom", "gpt-6.2-sol", "test-key"))
+                option, = request("decisions.models")[-1]["result"]["models"]
+                assert option == dict(id=f"remote:{shared}", modelId="gpt-6-luna", name="OpenAI")
+                chat("automatic", available=False)
+            finally:
+                while decision_ids:
+                    request("providers.remove", {"id": decision_ids.pop()})
 
             request("providers.import", {"providers": [{"connection": {
                 "id": str(uuid4()), "name": "Needs a Key", "provider": "openai-decisions",
@@ -375,6 +388,7 @@ def chat_decision_tool(url):
             assert all("plan" not in w for w in workers)
             routed = next(w for w in workers if w["workerId"] == "compare")
             assert (routed["role"], routed["modelId"], routed["provider"]) == ("reasoning", "workers-route-deep", "openai-compatible")
+            local_worker_routing(request, params, env)
             memory_generation(agent, request, options[1]["id"])
             request("providers.remove", {"id": decision_ids.pop()})
             first = len(DecisionEndpoint.requests)
@@ -403,6 +417,52 @@ def chat_decision_tool(url):
                 request("providers.remove", {"id": connection_id})
             agent.finish()
     print("PASS: decision tool availability, automatic and explicit selection, and removal")
+
+
+def local_worker_routing(request, params, env):
+    # Keep the real agent, chat harness and mock chat endpoints. Only stand in for native weights.
+    model = "pplx-decider-flash-v1.2-q8_0"
+    params = dict(params, workerRouting=dict(params["workerRouting"], decisionModel=f"local:{model}"))
+    first = len(DecisionEndpoint.requests)
+    events = request("chat", params)
+    assert len(DecisionEndpoint.requests) == first + 2  # No fallback to the configured remote router.
+    assert any(e["type"] == "tool_end" and e["name"] == "route_workers" and not e["success"]
+               and "Settings → Orchestration" in e["details"] for e in events), events
+
+    with tempfile.TemporaryDirectory(prefix="fritz-local-router-") as directory:
+        root = Path(directory)
+        for binary in ("fritz", "fritz-harness"):
+            shutil.copy2(BIN.with_name(binary), root / binary)
+        stub = root / "fritz-decision-harness"
+        stub.write_text(f"""#!{sys.executable}
+import json, sys
+assert sys.argv[1:] == ["evaluate"]
+data = json.loads(sys.stdin.readline())
+assert data["backend"] == dict(kind="ollaya") and not data.get("apiKey") and data["modelStore"]
+request = data["request"]
+assert request["model"] == "{model}" and "private chat" not in json.dumps(request)
+assert request["state"]["task1"]["dependencyCount"] == 1
+answers = dict()
+for key, choice in zip(request["questions"], ("fast", "reasoning", "default", "default")):
+    criteria = request["questions"][key]["criteria"]
+    answers[key] = dict(type="choice", choice=choice, confidence=1,
+                        probabilities=dict((label, int(label == choice)) for label in criteria))
+print(json.dumps(dict(type="result", result=dict(model=request["model"], answers=answers))))
+""")
+        stub.chmod(0o755)
+        models = root / "Models"
+        models.mkdir()
+        (models / "decider-flash-v1.2-q8_0.gguf").touch()
+        client = Process([root / "fritz", "--agent"], dict(env, FRITZ_MODELS_DIR=str(models)))
+        try:
+            first = len(DecisionEndpoint.requests)
+            events = request("chat", params, client=client)
+            assert len(DecisionEndpoint.requests) == first + 6  # Only coordinator and workers.
+            assert any(e["type"] == "usage" and e.get("provider") == "ollaya"
+                       and e.get("modelId") == model for e in events), events
+            assert "Original chat synthesis." in "".join(e.get("text", "") for e in events)
+        finally:
+            client.finish()
 
 
 def memory_generation(agent, request, model):

@@ -982,6 +982,32 @@ import FritzUpdates
         XCTAssertFalse(settings.workerAgentsEnabled)
     }
 
+    func testLocalRoutingPersistsIndependentlyOfDecisionToolAndRequiresExplicitWorkers() throws {
+        let database = AppDatabase(directory: try directory())
+        let settings = AppSettings(database: database)
+        let connection = ProviderConnection(name: "Chat", provider: .openAI, modelID: "gpt-6.2-sol")
+        let chat = ChatModelOption(connection: connection)
+        let target = WorkerRouting.Target(connectionId: connection.id, model: connection.modelID)
+        settings.workerModels = { [chat] }
+        settings.workerRouting = WorkerRouting(defaultModel: target, enabled: true, decisionModel: "automatic", reasoning: target)
+        XCTAssertFalse(settings.canEnableWorkers)
+        settings.workerRouting.decisionModel = "local:missing"
+        XCTAssertFalse(settings.canEnableWorkers)
+        settings.workerRouting.decisionModel = "local:pplx-decider-flash-v1.2-q8_0"
+        XCTAssertTrue(settings.canEnableWorkers)
+        XCTAssertFalse(settings.workerAgentsEnabled)
+        settings.workerAgentsEnabled = true
+        let restored = AppSettings(database: database)
+        restored.workerModels = { [chat] }
+        XCTAssertTrue(restored.workerAgentsEnabled)
+        XCTAssertFalse(restored.decisionToolEnabled)
+        XCTAssertEqual(restored.decisionModel, AppSettings.automaticDecisionModel)
+        let params = try XCTUnwrap(restored.workerRouting.parameters(for: chat))
+        XCTAssertEqual(params["decisionModel"] as? String, settings.workerRouting.decisionModel)
+        restored.workerRouting.reasoning = nil
+        XCTAssertFalse(restored.workerAgentsEnabled)
+    }
+
     func testContextPreferencesApplyToPreviewAndSendAfterReopeningWorkspace() async throws {
         let root = try directory()
         let settings = AppSettings(database: AppDatabase(directory: root))

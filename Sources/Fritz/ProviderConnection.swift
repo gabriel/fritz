@@ -92,6 +92,12 @@ public struct ProviderConnection: Codable, Equatable, Identifiable, Sendable {
         AIProviderPreset.matching(provider: provider, baseURL: baseURL).displayName
     }
     public var category: AIModelCategory { provider.category }
+
+    public var sharesOpenAIDecisions: Bool {
+        guard provider == .openAI else { return false }
+        guard let baseURL, !baseURL.isEmpty else { return true }
+        return baseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/")) == provider.endpoint
+    }
 }
 
 public struct ProviderRegistry: Codable, Sendable {

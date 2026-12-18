@@ -106,7 +106,7 @@ struct GettingStartedView: View {
             ModelsProviderEditor(store: providers, localModels: localModels,
                                  existing: providers.setupConnection(for: model), initialModel: model,
                                  decisionSelection: model.category == .decision ? $savedDecision : nil) { connection in
-                guard connection.category == .llm else { return }
+                guard model.category == .llm, connection.category == .llm else { return }
                 useChat(ChatModelOption(connection: connection,
                                         model: .init(id: connection.modelID, displayName: model.displayName)))
             }
@@ -244,7 +244,7 @@ struct GettingStartedView: View {
                     if selected.isLocal, let model = NativeModelDescriptor.decisionCatalog.first(where: { $0.id == selected.modelID }) {
                         Text(selected.isInstalled ? "Installed on this Mac" : model.downloadSummary)
                     } else {
-                        Text("\(selected.displayProvider.displayName) receives the evidence for each decision through a separate connection.")
+                        Text("\(selected.displayProvider.displayName) receives the evidence for each decision.")
                     }
                 }
                 .foregroundStyle(.secondary)

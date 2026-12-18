@@ -347,7 +347,7 @@ async fn resolve_host_tool(
                 .context("Worker routing is off.")?;
             tokio::time::timeout(
                 Duration::from_secs(125),
-                policy.classify(event["assignments"].clone()),
+                policy.classify(decisions, event["assignments"].clone()),
             )
             .await
             .context("Worker routing timed out.")?

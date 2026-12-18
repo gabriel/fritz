@@ -46,10 +46,12 @@ final class ModelTests: XCTestCase {
         ],"installGuidance":"Set up a model"}
         """#.utf8))
         let choices = inventory.pickerItems
+        XCTAssertEqual(Set(inventory.routingItems.map(\.id)), ["local:laya-en", "remote:first", "remote:second"])
         let installed = choices.filter(\.isInstalled)
         XCTAssertEqual(installed.map(\.value), [.select("local:laya-en")])
         let luna = choices.filter { $0.modelID == "gpt-6-luna" }
         XCTAssertEqual(luna.map(\.value), [.select("remote:first"), .select("remote:second")])
+        XCTAssertTrue(luna.allSatisfy { $0.displayProvider.id == AIProviderKind.openAI.rawValue })
         XCTAssertEqual(luna.map(\.displayName), ["GPT-6 Luna · Personal", "GPT-6 Luna · Work"])
 
         for (id, provider) in [("kev-4b", AIProviderKind.ollaya), ("jev-latest", .jev)] {
@@ -66,6 +68,18 @@ final class ModelTests: XCTestCase {
             guard case .setup(let option) = $0.value else { return false }
             return option.category == .decision
         })
+    }
+
+    func testOnlyStandardOpenAIConnectionsShareDecisions() {
+        var chat = ProviderConnection(name: "OpenAI", provider: .openAI, modelID: "gpt-6.2-sol")
+        XCTAssertTrue(chat.sharesOpenAIDecisions)
+        chat.baseURL = "https://api.openai.com/v1/"
+        XCTAssertTrue(chat.sharesOpenAIDecisions)
+        chat.baseURL = "https://example.com/v1"
+        XCTAssertFalse(chat.sharesOpenAIDecisions)
+        chat.provider = .openAICompatible
+        chat.baseURL = AIProviderKind.openAI.endpoint
+        XCTAssertFalse(chat.sharesOpenAIDecisions)
     }
 
     @MainActor func testUnconfiguredCatalogChoicesRemainSeparateFromReadyModels() throws {

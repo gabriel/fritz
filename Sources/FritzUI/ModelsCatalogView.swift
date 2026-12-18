@@ -350,8 +350,14 @@ public struct ModelsCatalogView: View {
         }
         let recents = store.recentIDs
         func row(_ preset: AIProviderPreset, connection: ProviderConnection?) -> RemoteProviderRow {
-            let candidates = available.filter {
+            var candidates = available.filter {
                 $0.displayProvider == preset && ($0.connectionID == nil || $0.connectionID == connection?.id)
+                    && (category == nil || $0.category == category)
+            }
+            if preset == .adapter(.openAI), connection?.sharesOpenAIDecisions != false, category != .llm,
+               let decision = ModelsStore.decisionCatalog.first(where: { $0.provider == .openAIDecisions }),
+               requiredCapabilities.isSubset(of: remoteTags(decision)) {
+                candidates.append(decision)
             }
             let ordered = candidates.enumerated().sorted { lhs, rhs in
                 let left = recents.firstIndex(of: lhs.element.id) ?? Int.max
@@ -367,11 +373,15 @@ public struct ModelsCatalogView: View {
         }
         var rows = connections.map { row(AIProviderPreset.matching(provider: $0.provider, baseURL: $0.baseURL), connection: $0) }
         for preset in AIProviderPreset.allCases where AIProviderCategory.remote.contains(preset) {
-            if !rows.contains(where: { $0.preset == preset }) { rows.append(row(preset, connection: nil)) }
+            guard preset.provider != .openAIDecisions else { continue }
+            let configured = preset == .adapter(.openAI)
+                ? connections.contains(where: \.sharesOpenAIDecisions)
+                : rows.contains { $0.preset == preset }
+            if !configured { rows.append(row(preset, connection: nil)) }
         }
         let matching = rows.filter { row in
             (requiredCapabilities.isEmpty || !row.models.isEmpty)
-                && (category == nil || row.preset.category == category) && (query.isEmpty
+                && (category == nil || row.preset.category == category || !row.models.isEmpty) && (query.isEmpty
                 || row.name.localizedStandardContains(query)
                 || row.preset.displayName.localizedStandardContains(query)
                 || row.models.contains { $0.displayName.localizedStandardContains(query) || $0.modelID.localizedStandardContains(query) })
@@ -799,7 +809,7 @@ public struct ModelsCatalogView: View {
             ModelsProviderEditor(store: store, localModels: runtime, existing: connection,
                                  initialModel: initialModel, providerOptions: [model.displayProvider],
                                  quantizedKVCacheModelIDs: quantizedKVCacheModelIDs) { saved in
-                guard initialModel != nil, saved.category == .llm else { return }
+                guard initialModel?.category == .llm, saved.category == .llm else { return }
                 let selected = ChatModelOption(connection: saved,
                     model: DiscoveredAIModel(id: saved.modelID, displayName: model.displayName))
                 setup.onUseModel?(selected)

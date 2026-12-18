@@ -20,7 +20,8 @@ over ordered levels.
 
 In **Settings → Orchestration**, leave **Automatic** selected to use the running
 local decision model first, then the smallest installed local decision model,
-then the first configured remote decision provider. Remote decision providers
+then the first dedicated remote decision connection. Shared OpenAI chat
+connections require explicit selection. Remote decision providers
 receive the evidence supplied to the tool.
 
 The picker lists all supported decision models. Choose an installed local model
@@ -53,7 +54,8 @@ loaded for one judgment disappears when its process exits.
 
 In **Settings → Orchestration**, choose a **Default Worker Model**. For one fixed
 worker model, leave **Route Workers by Task** off. For automatic routing,
-turn it on and choose a configured remote Decision Model and at least one
+turn it on and choose an installed local or configured remote Decision Model.
+Choose at least one
 Fast or Reasoning model from Remote Models. Then enable **Worker Agents**.
 The Decision Tool can stay off. Each workspace saves its own choices.
 Only the worker models you select can receive delegated work.
@@ -69,26 +71,35 @@ the dates for conflicts. The original chat model plans the tasks and writes
 the answer. Expand activity to see which model handled each worker. A direct
 reply skips the routing call.
 
-With routing on, one remote judgment per plan receives the first 768 UTF-8 bytes of each
+With routing on, one judgment per plan receives the first 768 UTF-8 bytes of each
 assignment, a truncation marker if needed, its source category and its
 dependency count. Assignments can contain private details. The selected worker
 providers receive the full assignments, declared dependency reports and data
 from each worker’s enabled source. Extra requests can increase latency and cost.
-Leave **Include Local Chats** off to keep Fritz-managed local chats out of
-remote worker routing.
+A local router classifies on this Mac. Fast and Reasoning workers still use
+remote providers. **Include Local Chats** is required for any routing in a
+Fritz-managed local chat. If the selected local model is already running,
+Fritz reuses it. Stop a different running decision model before routing locally.
 
 Fritz uses a Fast or Reasoning model only when both the chosen class probability and
 the Decision Model’s confidence reach 75%. The threshold is a policy choice.
 Actual classification accuracy can vary. A missing connection or a failed
 judgment stops delegation. Choose another available model or turn routing off
-to use the default worker model for every task.
+to use the default worker model for every task. See the
+[synthetic routing comparison](../evals/results/2026-12-17-worker-routing.md)
+for examples of low confidence and role selection.
 
 ## OpenAI Decisions
 
-In **Remote Models**, click **+** and choose **OpenAI Decisions** (also available
-under **System1**). Add an OpenAI API key to use **GPT-6 Luna** (`gpt-6-luna`) through
-the beta Decisions API. Fritz stores the key in Keychain. This connection is separate
-from OpenAI chat and cannot become the default chat provider. `decisions.evaluate` and
+In **Remote Models**, set up **OpenAI** once. Choose **GPT-6 Luna**
+(`gpt-6-luna`) in **Orchestration** for the Decision Tool or worker routing.
+Fritz uses the same Keychain entry for chat and the beta Decisions API.
+Your account needs access to Decisions. Choosing Luna for decisions leaves
+the chat model unchanged. Only standard OpenAI connections at
+`https://api.openai.com/v1` share credentials. Existing standalone OpenAI
+Decisions connections remain available with their original keys and selections.
+
+`decisions.evaluate` and
 `fritz decide --connection <name-or-id>` use the existing typed state/questions
 contract: Noul maps to a predicate probability, Choice to named options, and Score to
 ordered levels. A refused question fails the request explicitly.

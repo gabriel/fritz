@@ -554,7 +554,7 @@ fn prepare_chat(
         system.push_str("\n\n");
         system.push_str(workers::GUIDANCE);
         if options.routes_workers() {
-            system.push_str(" Fritz uses a remote Decision Model to classify assignments.");
+            system.push_str(" Fritz uses the selected Decision Model to classify assignments.");
         }
         system.push_str(" Workers may run on other configured providers. Minimize personal details in assignments.");
         Some(workers::definition(&registry)?)
