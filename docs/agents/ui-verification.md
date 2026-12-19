@@ -62,8 +62,13 @@ the following surfaces, include these behaviors:
   in an open list, that editing clears the label, and that deletion survives
   relaunch. Check an unavailable decision model, a cancelled chat and disabling
   generation during a judgment. Verify another workspace still defaults to off.
-  In Settings → Orchestration, review Instructions and enable Orchestration
-  Skill. Verify Worker Agents remains off. In Context → Skills verify only
+  In Settings → Orchestration and the standalone window, click the title,
+  empty space and trailing chevron of Instructions. Check that Space toggles
+  the focused row and that selecting expanded text keeps the row open.
+  Check the same behavior for imported skill Instructions and tool Parameters
+  in Chat Context. Change a Local-Only Worker Sources switch without closing
+  the section. Enable Orchestration Skill and verify Worker Agents remains off.
+  In Context → Skills verify only
   ordinary skills are listed. Pause Skills and reopen the workspace. Check
   the preview still offers orchestration until its own toggle is off.
   Confirm OpenUI renders by default and that a saved opt-out survives restart.

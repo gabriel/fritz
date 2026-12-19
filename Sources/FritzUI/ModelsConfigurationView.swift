@@ -503,22 +503,7 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
             }
         }
         Section {
-            Button {
-                showsAdvanced.toggle()
-            } label: {
-                HStack {
-                    Text("Advanced")
-                    Spacer()
-                    Image(systemName: showsAdvanced ? "chevron.down" : "chevron.right")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .accessibilityHidden(true)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityValue(showsAdvanced ? "Expanded" : "Collapsed")
-
+            FormDisclosureButton(title: "Advanced", isExpanded: $showsAdvanced)
             if showsAdvanced {
                 if !requiresEndpoint && !sharedDecisionSetup { endpointField }
                 if category == .llm {
