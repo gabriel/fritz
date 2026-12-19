@@ -349,7 +349,7 @@ private struct FritzOrchestrationSettingsView: View {
             case .success(let skill):
                 FormToggle("Orchestration Skill", isOn: $settings.orchestrationSkillEnabled)
                     .disabled(settings.hasOrchestrationConflict)
-                DisclosureGroup("Instructions") {
+                FormDisclosure("Instructions") {
                     Text(verbatim: skill.instructions)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .textSelection(.enabled)
@@ -395,7 +395,7 @@ private struct FritzOrchestrationSettingsView: View {
             if settings.workerRouting.defaultModel?.local == false || routingEnabled {
                 FormToggle("Include Local Chats", isOn: $settings.workerRouting.includeLocalChats)
             }
-            DisclosureGroup("Local-Only Worker Sources") {
+            FormDisclosure("Local-Only Worker Sources") {
                 ForEach(["calendar", "reminders", "mail", "history", "folder"], id: \.self) { source in
                     let title = source == "history" ? "Past Chats" : source.capitalized
                     FormToggle("\(title)", isOn: Binding(

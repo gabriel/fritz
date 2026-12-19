@@ -25,7 +25,7 @@ let package = Package(
             .product(name: "SettingsUI", package: "swift-settings-ui"),
         ]),
         .testTarget(name: "FritzUISnapshotTests", dependencies: [
-            "FritzUI", "Bonsplit",
+            "FritzUI", "Bonsplit", .product(name: "FormsUI", package: "swift-forms-ui"),
             .product(name: "SnapshotTesting", package: "swift-snapshot-testing"),
         ], path: "tests/FritzUISnapshotTests", exclude: ["__Snapshots__"]),
         .testTarget(name: "FritzUITests", dependencies: ["FritzUI"], path: "tests/FritzUITests"),

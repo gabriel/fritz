@@ -20,3 +20,13 @@ Monitor the next head of Fritz #363 after e5bcaed through completion. Download a
 ## Delegated CI after snapshot review
 
 Monitor the latest head of Fritz #363 after 7a472b7 through completion, including Mac mini checks and both browser builds. Report the checked SHA and results, diagnose any failures and fix unexpected regressions caused by the change. Do not edit snapshots, run tests locally, commit, push or merge.
+
+## Follow-up on expandable rows
+
+> This hide show form element is badly implemented... the row itself isn't clickable. Fix that but also perhaps it should be a different typ
+
+The screenshot shows the collapsed Instructions row.
+
+### Delegated CI for the regression check
+
+Monitor the new CI run for Fritz #363 on codex/swift-forms-ui-skill after 96bdd43. This is a pre-fix regression check for the Instructions row. Report the SHA and exact results including the new click test. Do not fix the expected failure, edit files, run tests locally or merge.

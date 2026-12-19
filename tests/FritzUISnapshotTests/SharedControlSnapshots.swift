@@ -2,6 +2,7 @@ import AppKit
 import Bonsplit
 @testable import FritzUI
 import Fritz
+import FormsUI
 import Observation
 import SwiftUI
 import SnapshotTesting
@@ -507,6 +508,31 @@ final class SharedControlSnapshots: XCTestCase {
 }
 
 extension SharedControlSnapshots {
+    func testFormDisclosureRespondsAcrossTheRow() async throws {
+        try DialogSnapshot.requireEnabled()
+        let expanded = expectation(description: "Clicking beside Instructions expands the row")
+        let collapsed = expectation(description: "Clicking the row padding collapses it")
+        let form = GroupedForm {
+            Section {
+                FormDisclosure("Instructions") {
+                    Text("Select these instructions").textSelection(.enabled)
+                        .onAppear { expanded.fulfill() }
+                        .onDisappear { collapsed.fulfill() }
+                }
+            }
+        }
+        .frame(width: 400, height: 160)
+
+        try await DialogSnapshot.withSheet(form, appearance: .light) { sheet in
+            sheet.layoutIfNeeded()
+            // Click the blank middle, then the padding near the top of the same row.
+            try clickRow(in: sheet, y: 37)
+            await fulfillment(of: [expanded], timeout: 2)
+            try clickRow(in: sheet, y: 20)
+            await fulfillment(of: [collapsed], timeout: 2)
+        }
+    }
+
     func testAttachedRemoteModelAdvancedDisclosure() async throws {
         try DialogSnapshot.requireEnabled()
         let cases: [(preset: AIProviderPreset, name: String, advancedY: CGFloat)] = [
@@ -520,13 +546,13 @@ extension SharedControlSnapshots {
                 try await DialogSnapshot.withSheet(editor, appearance: appearance) { sheet in
                     let collapsed = try await DialogSnapshot.check(sheet, name: "\(fixture.name)-collapsed", appearance: appearance)
                     try assertFormFits(in: sheet)
-                    try clickAdvanced(in: sheet, y: fixture.advancedY)
+                    try clickRow(in: sheet, y: fixture.advancedY)
 
                     let expanded = try await DialogSnapshot.check(sheet, name: "\(fixture.name)-expanded", appearance: appearance)
                     try assertFormFits(in: sheet)
                     XCTAssertGreaterThan(expanded.height, collapsed.height)
                     XCTAssertEqual(expanded.width, collapsed.width)
-                    try clickAdvanced(in: sheet, y: fixture.advancedY)
+                    try clickRow(in: sheet, y: fixture.advancedY)
 
                     let recollapsed = try await DialogSnapshot.check(sheet, name: "\(fixture.name)-collapsed", appearance: appearance)
                     XCTAssertEqual(recollapsed, collapsed)
@@ -545,9 +571,8 @@ extension SharedControlSnapshots {
         XCTAssertLessThanOrEqual(document.frame.height, form.contentSize.height)
     }
 
-    private func clickAdvanced(in sheet: NSWindow, y: CGFloat) throws {
+    private func clickRow(in sheet: NSWindow, y: CGFloat) throws {
         let content = try XCTUnwrap(sheet.contentView)
-        // Exercise the blank middle of the Advanced row.
         let point = NSPoint(x: content.bounds.midX, y: content.bounds.height - y)
         for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
             let event = try XCTUnwrap(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
