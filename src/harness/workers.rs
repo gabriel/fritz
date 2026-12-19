@@ -323,6 +323,11 @@ impl Pool {
         let same = selected.connection.id == self.template.connection.id
             && selected.model == self.template.request.model;
         let target = (!same).then_some(selected);
+        let role = if same && role == "reasoning" {
+            "plan"
+        } else {
+            role
+        };
         let title = format!("Worker · {} · {role} · {}", task.id, selected.model);
         let blocked = dependencies.values().any(|v| !v.completed());
         let mut details = json!({

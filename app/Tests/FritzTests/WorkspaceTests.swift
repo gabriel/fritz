@@ -211,7 +211,8 @@ import FritzUpdates
         var draft = settings.orchestrationSetup
         XCTAssertFalse(draft.enabled)
         draft.enabled = true
-        draft.worker = target
+        draft.routing.defaultModel = target
+        draft.workers = true
         XCTAssertTrue(settings.activeSkills.isEmpty)
         XCTAssertFalse(settings.workerAgentsEnabled)
 
@@ -222,7 +223,7 @@ import FritzUpdates
 
         settings.workerModels = { [] }
         XCTAssertFalse(settings.workerAgentsEnabled)
-        XCTAssertEqual(settings.orchestrationSetup.worker, target)
+        XCTAssertTrue(settings.orchestrationSetup.workers)
         settings.orchestrationSetup.enabled = false
 
         let restored = AppSettings(database: database)
@@ -236,6 +237,45 @@ import FritzUpdates
         restored.orchestrationSetup.enabled = true
         XCTAssertEqual(restored.activeSkills.map(\.name), ["orchestration"])
         XCTAssertFalse(restored.workerAgentsEnabled)
+    }
+
+    func testRoutedPlanFollowsChatWithoutChangingApprovedWorkers() throws {
+        let database = AppDatabase(directory: try directory())
+        let settings = AppSettings(database: database)
+        let connection = ProviderConnection(name: "Chat", provider: .openAI, modelID: "gpt-6.2-sol")
+        let plan = ChatModelOption(connection: connection)
+        let fast = ChatModelOption(connection: connection, model: .init(id: "gpt-5.4-mini", displayName: "Mini"))
+        let other = ChatModelOption(connection: ProviderConnection(name: "Other", provider: .openAI, modelID: fast.modelID))
+        let models = [other, plan, fast]
+        settings.workerModels = { models }
+        var draft = settings.orchestrationSetup
+        draft.enabled = true
+        draft.routing.suggestModels(plan: plan, models: models, catalog: RemoteModelCatalog())
+        draft.routing.enableRouting(decision: "local:laya-en")
+        draft.workers = true
+        settings.orchestrationSetup = draft
+        XCTAssertTrue(settings.workerAgentsEnabled)
+        XCTAssertFalse(settings.decisionToolEnabled)
+        let balanced = try XCTUnwrap(settings.workerRouting.parameters(for: plan))
+        XCTAssertEqual(balanced["optimization"] as? String, "balanced")
+        settings.orchestrationSetup.routing.optimization = .cost
+
+        let restored = AppSettings(database: database)
+        restored.workerModels = { models }
+        XCTAssertTrue(restored.workerAgentsEnabled)
+        let params = try XCTUnwrap(restored.workerRouting.parameters(for: other))
+        XCTAssertEqual(params["optimization"] as? String, "cost")
+        XCTAssertEqual(params["decisionModel"] as? String, "local:laya-en")
+        let otherID = try XCTUnwrap(other.connectionID)
+        XCTAssertEqual(params["reasoning"] as? [String: String], ["connectionId": otherID.uuidString, "model": other.modelID])
+        XCTAssertEqual(params["defaultModel"] as? [String: String], ["connectionId": connection.id.uuidString, "model": plan.modelID])
+        XCTAssertEqual(params["fast"] as? [String: String], ["connectionId": connection.id.uuidString, "model": fast.modelID])
+
+        let local = ChatModelOption(connection: ProviderConnection(name: "Local", provider: .fritz, modelID: "fixture"))
+        XCTAssertNil(restored.workerRouting.parameters(for: local))
+        restored.workerRouting.includeLocalChats = true
+        let localPolicy = try XCTUnwrap(restored.workerRouting.parameters(for: local))
+        XCTAssertEqual((localPolicy["reasoning"] as? [String: String])?["model"], "fixture")
     }
 
     func testOrchestrationMovesOnlyBundledCopiesAndPreservesImports() throws {

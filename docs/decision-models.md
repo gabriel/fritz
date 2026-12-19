@@ -8,7 +8,7 @@ Click the branching arrow beside **Remote Models** in the chat toolbar or
 model picker to open **Orchestration**. This window and **Settings → Orchestration**
 share the same decision model, skill and worker settings.
 
-In **Advanced**, turn on **Enable Decision Tool** to show the model picker. The tool starts
+In **Advanced**, turn on **Enable Decision Tool** to show the **Chat Decision Model** picker. The tool starts
 off in new workspaces. Turning it off keeps your
 model choice and removes the tool from subsequent chat requests. The Decision
 Model switch in Chat Context controls the same setting.
@@ -50,19 +50,26 @@ loaded for one judgment disappears when its process exits.
 
 ## Worker routing
 
-In **Settings → Orchestration → Advanced**, choose a **Default Worker Model**. For one fixed
-worker model, leave **Route Workers by Task** off. For automatic routing,
-turn it on and choose an installed local or configured remote Decision Model.
-Choose at least one
-Fast or Reasoning model from Remote Models. Then enable **Worker Agents**.
-The Decision Tool can stay off. Each workspace saves its own choices.
-Only the worker models you select can receive delegated work.
+During Get Started or in **Orchestration → Simple → Set Up Task Routing**,
+review the models before approving delegation. The Plan Model follows your
+chat selection. Worker and Fast suggestions use the same connection as Plan.
+Fritz suggests a general-purpose worker and, where available, a tool-capable
+Fast model with the lowest combined catalog input and output rate for equal
+token counts. Rates are estimates. Several roles can share a model.
 
-| Selection | When Fritz uses it |
+| Role | Responsibility |
 | --- | --- |
-| Fast Model | Lookups, extraction, formatting and short summaries |
-| Reasoning Model | Complex analysis, verification and synthesis |
-| Default Worker Model | General or uncertain tasks, unassigned roles and all tasks when routing is off |
+| Plan Model | Plans the work, handles complex checks and writes the final answer |
+| Decision Model | Classifies delegated tasks in one batch per plan |
+| Worker Model | Handles general or uncertain tasks and tasks without an eligible specialist |
+| Fast Model | Handles routine lookups, extraction, formatting and short summaries |
+
+In **Advanced → Model Roles**, changing Plan changes the current chat model.
+Choose a Decision Model for routing, a Worker Model and optionally a separate
+Fast Model. Enable **Route Tasks with Decision Model** and **Worker Agents**.
+With routing off, all delegated tasks use Worker. The chat decision tool can
+stay off or use a different connection. Existing workspaces with a separate
+reasoning worker keep it under **Complex Tasks** until you choose **Plan Model**.
 
 For example, ask Fritz to delegate extracting dates from notes and comparing
 the dates for conflicts. The original chat model plans the tasks and writes
@@ -74,8 +81,8 @@ assignment, a truncation marker if needed, its source category and its
 dependency count. Assignments can contain private details. The selected worker
 providers receive the full assignments, declared dependency reports and data
 from each worker’s enabled source. Extra requests can increase latency and cost.
-A local router classifies on this Mac. Fast and Reasoning workers still use
-remote providers. **Include Local Chats** is required for any routing in a
+A local router classifies on this Mac. A separate Fast Model uses a remote
+provider. The Plan Model can reuse the resident chat model. **Include Local Chats** is required for any routing in a
 Fritz-managed local chat. If the selected local model is already running,
 Fritz reuses it. Stop a different running decision model before routing locally.
 
@@ -85,8 +92,16 @@ default directly. An ineligible default stops the plan. Custom endpoints with
 unknown capabilities can still fail during execution. Expand the monitor
 to see why Fritz selected each worker.
 
-Fritz uses a Fast or Reasoning model only when both the chosen class probability and
-the Decision Model’s confidence reach 75%. The threshold is a policy choice.
+Both the probability of the chosen class and the Decision Model’s confidence
+must meet the threshold below. Otherwise Fritz uses Worker. These preferences
+change routing thresholds only. They do not guarantee cost or answer quality.
+
+| Optimization | Fast task | Complex task |
+| --- | --- | --- |
+| Quality | 90% | 60% |
+| Balanced (default) | 75% | 75% |
+| Cost | 60% | 90% |
+
 Actual classification accuracy can vary. A missing connection or a failed
 judgment stops delegation. Choose another available model or turn routing off
 to use the default worker model for every task. See the

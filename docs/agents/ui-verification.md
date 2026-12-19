@@ -23,8 +23,9 @@ the following surfaces, include these behaviors:
   a mock decision connection and confirm only successful setup enables the tool
   and selects that connection in Settings. Both paths should reach Set Up
   Orchestration. Check that Back retains edits and Skip discards them, including
-  when reopening setup from Help. Finish with planning only and then with a
-  selected worker model. Verify the chat and decision selections are unchanged
+  when reopening setup from Help. Finish with planning only, then with four
+  roles and Balanced selected. Check recommendations against the configured
+  connection. Verify the chat and decision selections are unchanged
   after relaunch. Check local download cancellation, progress, errors and retry
   without changing chat models.
 - **Window and toolbar:** traffic lights, drag regions, resize/minimum width,
@@ -169,7 +170,11 @@ the following surfaces, include these behaviors:
   edge of the detail column.
   In Orchestration, verify Simple opens by default with orchestration off
   in a new workspace. Enable it before and after connecting a chat provider.
-  Check planning alone, explicit worker selection and switching off. Check that
+  Check planning alone, review Set Up Task Routing, approve and switch off.
+  Verify Quality, Balanced and Cost persist across windows and relaunch.
+  In Advanced, change Plan and verify only the selected chat changes.
+  Configure a routing Decision Model with the chat decision tool off and
+  confirm that cancelling setup preserves both choices. Check that
   Advanced retains worker models and source restrictions. Return to Simple and
   re-enable planning without restarting workers. Verify the decision tool is
   unaffected. In Advanced, check that Enable Decision Tool starts off in a new workspace.

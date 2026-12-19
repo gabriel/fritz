@@ -1,3 +1,4 @@
+import FormsUI
 import Fritz
 import FritzUI
 import SwiftUI
@@ -24,6 +25,40 @@ enum GettingStartedRecommendations {
             $0.id == "pplx-decider-flash-v1.2-q8_0" && hardware.canRun($0)
         }) { return local.id }
         return AIProviderKind.jev.decisionModelID
+    }
+}
+
+extension WorkerRouting {
+    /// Prefer the provider's general chat recommendation and a lower-priced
+    /// tool-capable model on the same connection. Unknown prices are not zero.
+    @MainActor mutating func suggestModels(plan: ChatModelOption, models: [ChatModelOption], catalog: RemoteModelCatalog) {
+        guard let connection = plan.connectionID else { return }
+        let choices = models.filter {
+            $0.connectionID == connection && $0.category == .llm && $0.status != .deprecated && $0.status != .retired
+        }
+        let worker = GettingStartedRecommendations.chat(for: plan.displayProvider, in: choices) ?? plan
+        defaultModel = Target.from(worker)
+        guard !plan.provider.isNative else { return }
+        let priced = choices.compactMap { model -> (model: ChatModelOption, rate: Double)? in
+            guard model.capabilities.isRecommendedInChatPicker,
+                  catalog.metadata(provider: model.provider, modelID: model.modelID)?["tool_call"] == .bool(true),
+                  let price = catalog.pricing(provider: model.provider, modelID: model.modelID) else { return nil }
+            return (model, price.input + price.output)
+        }
+        guard let cheapest = priced.min(by: { ($0.rate, $0.model.modelID) < ($1.rate, $1.model.modelID) }) else { return }
+        if fast == nil { fast = Target.from(cheapest.model) }
+        // Use a general-purpose middle tier when this connection offers one.
+        let middle: String
+        switch plan.displayProvider {
+        case .adapter(.openAI): middle = "gpt-5.4-mini"
+        case .adapter(.gemini): middle = "gemini-3.8-flash"
+        default: return
+        }
+        if let candidate = priced.first(where: { $0.model.modelID == middle }),
+           let top = priced.first(where: { $0.model.id == plan.id }),
+           cheapest.rate < candidate.rate, candidate.rate < top.rate {
+            defaultModel = Target.from(candidate.model)
+        }
     }
 }
 
@@ -77,12 +112,12 @@ struct GettingStartedView: View {
                 case .chat:
                     symbol("bubble.left.and.bubble.right.fill")
                     heading("Choose a Chat Model",
-                            "Your provider receives your messages and the context you share. Fritz stores API keys in Keychain.")
+                            "This is also your Plan Model for orchestration. Your provider receives your messages and shared context. Fritz stores keys in Keychain.")
                     chatChoices
                 case .decision:
                     symbol("checkmark.seal.fill")
                     heading("Choose a Decision Model",
-                            "The decision tool helps compatible chat models compare options and estimate probabilities.")
+                            "The Decision Model can compare options, estimate probabilities and route tasks during orchestration.")
                     decisionChoices
                 case .orchestration:
                     symbol(OrchestrationButton.systemImage)
@@ -106,8 +141,9 @@ struct GettingStartedView: View {
         .defaultScrollAnchor(.center, for: .alignment)
         .onChange(of: providers.modelDownloads.completedDownloads) { refresh = UUID() }
         .onChange(of: providers.connections) { refresh = UUID() }
-        .task(id: step == .decision ? refresh : nil) {
-            if step == .decision { await loadDecisions() }
+        .onChange(of: settings.workerRouting) { orchestration = nil }
+        .task(id: step == .decision || step == .orchestration ? refresh : nil) {
+            if step == .decision || step == .orchestration { await loadDecisions() }
         }
         .sheet(item: $setup, onDismiss: {
             if !savedDecision.isEmpty { enableDecision(savedDecision) }
@@ -284,21 +320,38 @@ struct GettingStartedView: View {
         let controls = OrchestrationControls(settings: settings, setup: Binding(
             get: { orchestration ?? settings.orchestrationSetup },
             set: { orchestration = $0 }
-        ))
+        ), plan: chat.selectedModel, inventory: inventory, catalog: providers.modelCatalog)
+        let proposal = controls.proposal
+        let offerRouting = controls.setup.enabled && !controls.setup.workers && controls.ready(proposal)
         VStack(spacing: 12) {
             controls.toggle
-            if controls.showsWorkerPicker {
+            if controls.setup.enabled {
                 Divider()
-                controls.workerPicker
+                controls.optimization
+                Divider()
+                controls.roles(proposal)
             }
         }
         .padding(18)
         .background(ChatVisualStyle.subtleFill, in: .rect(cornerRadius: 16))
-        controls.feedback
-            .foregroundStyle(.secondary)
-            .multilineTextAlignment(.center)
-        actions("Finish", enabled: !controls.workerUnavailable) {
-            if let orchestration {
+        if controls.setup.enabled, let inventoryError {
+            Text(inventoryError).foregroundStyle(.red)
+            Button("Retry") { refresh = UUID() }
+        } else if controls.setup.enabled && inventory == nil {
+            ProgressView("Loading Decision Models")
+        } else {
+            controls.feedback(proposal)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }
+        actions(offerRouting ? "Enable Routing & Finish" : "Finish",
+                enabled: !controls.setup.enabled || inventory != nil || inventoryError != nil) {
+            if offerRouting || orchestration != nil {
+                var orchestration = controls.setup
+                if offerRouting {
+                    orchestration.routing = proposal
+                    orchestration.workers = true
+                }
                 settings.orchestrationSetup = orchestration
                 guard settings.error == nil else { return }
             }
@@ -334,6 +387,9 @@ struct GettingStartedView: View {
         settings.decisionModel = id
         guard settings.error == nil else { return }
         settings.decisionToolEnabled = true
-        if settings.error == nil { step = .orchestration }
+        if settings.error == nil {
+            refresh = UUID()
+            step = .orchestration
+        }
     }
 }

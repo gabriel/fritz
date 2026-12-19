@@ -13,6 +13,12 @@ enum WorkerEvent: Codable, Sendable {
         let plan: [Task]?
         let workerId: String
         let role: String
+        var roleName: String {
+            switch role {
+            case "default": "Worker"
+            default: role.capitalized
+            }
+        }
         let modelId: String
         let provider: String
         let blocked: Bool

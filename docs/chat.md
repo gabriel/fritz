@@ -125,11 +125,13 @@ Context while preserving individual selections.
 
 On Mac, choose **Enable Orchestration** during Get Started or in
 **Settings → Orchestration → Simple**. It starts off. Enabling it lets the
-chat model use the built-in skill to plan a request. Leave **Worker Model**
-set to **None** for planning alone, or choose a model to allow read-only
-delegation. Worker providers can receive assignments, reports and data from
-enabled sources. Extra requests may cost more. During Get Started, **Finish**
-saves this choice and **Skip for now** leaves it unchanged.
+chat model use the built-in skill to plan a request. During Get Started,
+review the [four model roles](decision-models.md#worker-routing) and select
+**Enable Routing & Finish** to approve delegation. If the roles are incomplete,
+**Finish** saves planning alone. **Skip for now** leaves orchestration unchanged.
+In Simple, expand **Set Up Task Routing** to review the proposed models and
+choose **Enable Task Routing**. Worker providers can receive assignments,
+reports and data from enabled sources. Extra requests may cost more.
 
 Turning off orchestration disables both the built-in skill and worker agents.
 Fritz keeps your model and routing choices in **Advanced**. Turning orchestration
@@ -184,7 +186,7 @@ and previous conversations intact.
 
 ## Worker agents
 
-On Mac, open **Settings → Orchestration → Advanced**, choose a **Default Worker
+On Mac, open **Settings → Orchestration → Advanced**, choose a **Worker
 Model**, then turn on **Worker Agents**. The switch starts off. You can also
 toggle it in **Context → Tool Definitions** after choosing a model. Selecting
 **None** clears the default and turns workers off. If a selected worker model
@@ -200,9 +202,10 @@ can run at once with a remote provider. Local workers take turns on the loaded
 model. Workers can use the results of earlier tasks, and Fritz skips a task if
 one of its dependencies fails. The original chat combines the findings.
 
-- Only explicitly selected models can run workers. Switching the chat model
-  leaves those choices unchanged. [Worker routing](decision-models.md#worker-routing)
-  can choose between the default and selected Fast and Reasoning models.
+- The Plan Model follows the chat selection. When you approve
+  [task routing](decision-models.md#worker-routing), that model can also perform
+  complex tasks as an isolated worker. Switching chats leaves the approved
+  Worker, Fast and Decision models unchanged.
 - A Fritz-managed local default can run workers only in chats using that same
   local model. Using remote workers or automatic routing in a local chat requires
   **Include Local Chats**.

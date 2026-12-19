@@ -21,7 +21,7 @@ final class ModelTests: XCTestCase {
     }
 
     @MainActor func testGettingStartedMatchesDecisionSetupToProviderAndHardware() throws {
-        let inventory = DecisionModelInventory(models: [], installGuidance: "")
+        let inventory = DecisionModelInventory(models: [])
         func suggestion(_ provider: AIProviderKind, memory: Int, metal: Bool = true) throws -> ChatModelOption {
             let id = GettingStartedRecommendations.decision(for: provider, hardware: .init(
                 memoryGB: memory, appleSilicon: true, metalAvailable: metal))
@@ -62,7 +62,7 @@ final class ModelTests: XCTestCase {
             XCTAssertEqual(item.isLocal, provider.isNative)
             XCTAssertNotNil(item.badge)
         }
-        let empty = DecisionModelInventory(models: [], installGuidance: "").pickerItems
+        let empty = DecisionModelInventory(models: []).pickerItems
         XCTAssertEqual(Set(empty.map(\.modelID)), Set(choices.map(\.modelID)))
         XCTAssertTrue(empty.allSatisfy {
             guard case .setup(let option) = $0.value else { return false }

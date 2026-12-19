@@ -59,10 +59,11 @@ follow-up questions, time calculations, file actions and reminder intent.
    the assembled prompt and token estimate. Open **Orchestration** with the
    branching arrow beside **Remote Models** in the toolbar or model picker.
    It shares the controls in **Settings → Orchestration**. In **Simple**,
-   turn on **Enable Orchestration** for planning. Optionally choose a
-   **Worker Model** to enable [read-only workers](docs/chat.md#worker-agents).
+   turn on **Enable Orchestration** for planning. Expand **Set Up Task Routing**
+   to review the Plan, Decision, Worker and Fast models before enabling
+   [read-only workers](docs/chat.md#worker-agents). **Balanced** is the default.
    **Advanced** has separate controls for the [orchestration skill](docs/chat.md#orchestration-skill),
-   worker access, [task routing](docs/decision-models.md#worker-routing) and decisions.
+   model roles, worker access, [task routing](docs/decision-models.md#worker-routing) and decisions.
    [Monitor workers](docs/chat.md#monitor-a-plan) in the reply as they run or
    expand the reply’s work summary afterward.
    To let chat consult a [decision model](docs/decision-models.md), turn on
