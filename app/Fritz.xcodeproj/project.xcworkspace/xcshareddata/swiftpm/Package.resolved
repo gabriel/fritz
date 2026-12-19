@@ -1,5 +1,5 @@
 {
-  "originHash" : "c4be8d406dec43dee93de2f1ed4cc84d256472a08c83bb01bbd61ce0ebd7b19b",
+  "originHash" : "ff429de99a124ff61c0bacd7ec8dc8ba43c3b306eec8fd8871c3bf2c1c5555f1",
   "pins" : [
     {
       "identity" : "inferno",
@@ -41,8 +41,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/gabriel/swift-forms-ui.git",
       "state" : {
-        "revision" : "cb282855cf81f196e390f4e68c8a9c75c6ad0c8e",
-        "version" : "0.1.0"
+        "revision" : "2f9de4955e35597c0ae1817977deee22e2071d57"
       }
     },
     {

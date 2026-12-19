@@ -7,7 +7,7 @@ let package = Package(
     products: [.executable(name: "FritzApp", targets: ["FritzApp"])],
     dependencies: [
         .package(name: "Fritz", path: ".."),
-        .package(url: "https://github.com/gabriel/swift-forms-ui.git", exact: "0.1.0"),
+        .package(url: "https://github.com/gabriel/swift-forms-ui.git", revision: "2f9de4955e35597c0ae1817977deee22e2071d57"),
         .package(url: "https://github.com/gabriel/swift-settings-ui.git", exact: "0.1.8"),
         .package(url: "https://github.com/gabriel/swift-toast.git", exact: "0.1.1"),
         .package(url: "https://github.com/rel-me/swift-openui.git", exact: "0.1.0"),

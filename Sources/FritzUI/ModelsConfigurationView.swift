@@ -503,7 +503,7 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
             }
         }
         Section {
-            FormDisclosureButton(title: "Advanced", isExpanded: $showsAdvanced)
+            FormDisclosureButton("Advanced", isExpanded: $showsAdvanced)
             if showsAdvanced {
                 if !requiresEndpoint && !sharedDecisionSetup { endpointField }
                 if category == .llm {

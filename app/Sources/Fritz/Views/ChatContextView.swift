@@ -1,3 +1,4 @@
+import FormsUI
 import Fritz
 import FritzUI
 import SettingsUI

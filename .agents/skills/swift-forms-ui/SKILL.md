@@ -1,6 +1,6 @@
 ---
 name: swift-forms-ui
-description: Build grouped SwiftUI forms on iOS and macOS with FormsUI from gabriel/swift-forms-ui. Use for GroupedForm, FormRow, FormPicker, FormToggle, FormShortcut, shared bindings and validation.
+description: Build grouped SwiftUI forms on iOS and macOS with FormsUI from gabriel/swift-forms-ui. Use for GroupedForm, FormRow, FormPicker, FormToggle, FormShortcut, full-row disclosures (FormDisclosure and FormDisclosureButton), shared bindings and validation.
 ---
 
 # Grouped forms with FormsUI
@@ -53,6 +53,38 @@ struct GeneralPreferences: View {
 - Place rows directly inside SwiftUI `Section`. The form supplies scrolling, separators and padding between sibling rows. A wrapping stack groups its children into one row. Native controls such as `Toggle` also work.
 - Use `FormRow` for a trailing value, control or action. Row, toggle and picker accept an optional `subtitle:` immediately after the title.
 - `FormShortcut` displays keycaps. Supply a localized spoken label and handle shortcut registration or editing in the app.
+
+## Expandable rows
+
+Check the resolved package before using disclosures. Version 0.1.0 predates these controls. Use a release that contains them or pin the [disclosure revision](https://github.com/gabriel/swift-forms-ui/commit/2f9de4955e35597c0ae1817977deee22e2071d57) with `revision: "2f9de4955e35597c0ae1817977deee22e2071d57"` in place of the version requirement.
+
+- Use `FormDisclosure` for instructions, selectable text or controls that belong together in one row. It starts collapsed and manages its own state.
+- Use `FormDisclosureButton` with a binding for parent-controlled expansion. Place conditional fields directly in the same section to keep their individual dividers and alignment. Keep field values in the parent so collapsing the section preserves edits.
+- The button already covers the title, blank space and chevron. Keep expanded content outside the button and avoid adding a second tap gesture to the row. Check clicks near the edges, keyboard activation and the spoken expansion state.
+
+```swift
+import FormsUI
+import SwiftUI
+
+struct ExportDetails: View {
+    @State private var advanced = false
+    @Binding var includeMetadata: Bool
+
+    var body: some View {
+        GroupedForm {
+            Section {
+                FormDisclosure("Instructions") {
+                    Text("Choose a destination before exporting.").textSelection(.enabled)
+                }
+                FormDisclosureButton("Advanced", isExpanded: $advanced)
+                if advanced {
+                    FormToggle("Include metadata", isOn: $includeMetadata)
+                }
+            }
+        }
+    }
+}
+```
 
 ## Share inputs between hosts
 

@@ -1008,8 +1008,8 @@
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/gabriel/swift-forms-ui.git";
 			requirement = {
-				kind = exactVersion;
-				version = 0.1.0;
+				kind = revision;
+				revision = 2f9de4955e35597c0ae1817977deee22e2071d57;
 			};
 		};
 		95774701E0DAEBF5DE3569E8 /* XCRemoteSwiftPackageReference "Inferno" */ = {

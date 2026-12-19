@@ -2,7 +2,6 @@ import AppKit
 import Bonsplit
 @testable import FritzUI
 import Fritz
-import FormsUI
 import Observation
 import SwiftUI
 import SnapshotTesting
@@ -508,31 +507,6 @@ final class SharedControlSnapshots: XCTestCase {
 }
 
 extension SharedControlSnapshots {
-    func testFormDisclosureRespondsAcrossTheRow() async throws {
-        try DialogSnapshot.requireEnabled()
-        let expanded = expectation(description: "Clicking beside Instructions expands the row")
-        let collapsed = expectation(description: "Clicking the row padding collapses it")
-        let form = GroupedForm {
-            Section {
-                FormDisclosure("Instructions") {
-                    Text("Select these instructions").textSelection(.enabled)
-                        .onAppear { expanded.fulfill() }
-                        .onDisappear { collapsed.fulfill() }
-                }
-            }
-        }
-        .frame(width: 400, height: 160)
-
-        try await DialogSnapshot.withSheet(form, appearance: .light) { sheet in
-            sheet.layoutIfNeeded()
-            // Click the blank middle, then the padding near the top of the same row.
-            try clickRow(in: sheet, y: 37)
-            await fulfillment(of: [expanded], timeout: 2)
-            try clickRow(in: sheet, y: 20)
-            await fulfillment(of: [collapsed], timeout: 2)
-        }
-    }
-
     func testAttachedRemoteModelAdvancedDisclosure() async throws {
         try DialogSnapshot.requireEnabled()
         let cases: [(preset: AIProviderPreset, name: String, advancedY: CGFloat)] = [

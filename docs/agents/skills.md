@@ -14,7 +14,7 @@ only references needed for a task; preserve project safeguards in AGENTS.md.
   persistence, and window behavior within Fritz's scene conventions.
 - [`swift-forms-ui`](../../.agents/skills/swift-forms-ui/SKILL.md): build grouped
   SwiftUI inputs in Settings, standalone windows, and dialogs. See the
-  [Swift Skills source](https://github.com/gabriel/swift-skills/blob/ea51e68791e9c1294432cd026ffbac8696013a51/skills/swift-forms-ui/SKILL.md).
+  [Swift Skills source](https://github.com/gabriel/swift-skills/blob/659033cd197652bde0d2c2e714615a02e726cc63/skills/swift-forms-ui/SKILL.md).
 - `swiftui-pro`: review correctness, state/task ownership, lifecycle, and performance.
 - `macos-design-guidelines`: audit HIG/accessibility or answer a specific native
   convention question.

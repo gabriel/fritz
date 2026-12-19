@@ -34,3 +34,11 @@ Monitor the new CI run for Fritz #363 on codex/swift-forms-ui-skill after 96bdd4
 ### Delegated CI for the full-row button
 
 Monitor the next Fritz #363 head after 4297256 through completion. Confirm testFormDisclosureRespondsAcrossTheRow and testAttachedRemoteModelAdvancedDisclosure on the Mac mini, report final SHA and checks, and diagnose failures. Download any comparison artifacts to a temporary directory for my review. Leave UI changes, commits and pushes to me. Do not run tests locally or merge.
+
+## Follow-up on sharing the disclosure row
+
+> Can we move this disclosure row into swift-forms-ui so other apps can use it too? Update the skill in both repos.
+
+### Delegated CI after switching to the package
+
+Monitor the next CI run for Fritz #363 on codex/swift-forms-ui-skill after 328fad2 through completion. Confirm the Advanced disclosure interaction and Mac mini checks. Diagnose and fix failures caused by this change, leaving commits, pushes and snapshot changes to me. Do not run tests locally or merge.
