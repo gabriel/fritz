@@ -198,6 +198,46 @@ import FritzUpdates
         await workspace.shutdown()
     }
 
+    func testSimpleOrchestrationRequiresExplicitDelegationAndRevokesUnavailableWorkers() throws {
+        let database = AppDatabase(directory: try directory())
+        let settings = AppSettings(database: database)
+        let connection = ProviderConnection(name: "Worker", provider: .openAICompatible, modelID: "worker")
+        let model = ChatModelOption(connection: connection)
+        let target = WorkerRouting.Target(connectionId: connection.id, model: connection.modelID, local: false)
+        settings.workerModels = { [model] }
+        settings.decisionToolEnabled = true
+        settings.workerRouting.restrictSource("mail", local: true)
+
+        var draft = settings.orchestrationSetup
+        XCTAssertFalse(draft.enabled)
+        draft.enabled = true
+        draft.worker = target
+        XCTAssertTrue(settings.activeSkills.isEmpty)
+        XCTAssertFalse(settings.workerAgentsEnabled)
+
+        settings.orchestrationSetup = draft
+        XCTAssertEqual(settings.activeSkills.map(\.name), ["orchestration"])
+        XCTAssertTrue(settings.workerAgentsEnabled)
+        XCTAssertEqual(settings.workerRouting.defaultModel, target)
+
+        settings.workerModels = { [] }
+        XCTAssertFalse(settings.workerAgentsEnabled)
+        XCTAssertEqual(settings.orchestrationSetup.worker, target)
+        settings.orchestrationSetup.enabled = false
+
+        let restored = AppSettings(database: database)
+        restored.workerModels = { [model] }
+        XCTAssertTrue(restored.activeSkills.isEmpty)
+        XCTAssertFalse(restored.workerAgentsEnabled)
+        XCTAssertTrue(restored.decisionToolEnabled)
+        XCTAssertEqual(restored.workerRouting.defaultModel, target)
+        XCTAssertEqual(restored.workerRouting.localOnlySources, ["mail"])
+
+        restored.orchestrationSetup.enabled = true
+        XCTAssertEqual(restored.activeSkills.map(\.name), ["orchestration"])
+        XCTAssertFalse(restored.workerAgentsEnabled)
+    }
+
     func testOrchestrationMovesOnlyBundledCopiesAndPreservesImports() throws {
         var bundled = try ChatSkill.orchestration.get()
         bundled.enabled = true

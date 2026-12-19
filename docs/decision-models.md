@@ -8,7 +8,7 @@ Click the branching arrow beside **Remote Models** in the chat toolbar or
 model picker to open **Orchestration**. This window and **Settings → Orchestration**
 share the same decision model, skill and worker settings.
 
-Turn on **Enable Decision Tool** to show the model picker. The tool starts
+In **Advanced**, turn on **Enable Decision Tool** to show the model picker. The tool starts
 off in new workspaces. Turning it off keeps your
 model choice and removes the tool from subsequent chat requests. The Decision
 Model switch in Chat Context controls the same setting.
@@ -18,7 +18,7 @@ decision provider with a key, tool-capable chat models can call
 `evaluate_decision` for a probability, a choice among named options, or a score
 over ordered levels.
 
-In **Settings → Orchestration**, leave **Automatic** selected to use the running
+In **Settings → Orchestration → Advanced**, leave **Automatic** selected to use the running
 local decision model first, then the smallest installed local decision model,
 then the first dedicated remote decision connection. Shared OpenAI chat
 connections require explicit selection. Remote decision providers
@@ -36,10 +36,8 @@ when enabled in **Settings → Memory**. Fritz sends candidate sentences and
 saved memories to the decision model after a successful reply. This works
 even when the chat tool is off.
 
-Download a decision model from **Local Models** or add a decision provider in
-**Remote Models**. The catalog buttons in **Settings → Orchestration** open each list
-with its Decision Models filter active. Decision models are
-available to the decision tool after setup.
+You can also download a decision model from **Local Models** or add a decision
+provider in **Remote Models**. Both catalogs have a **Decision Models** filter.
 
 To keep local weights loaded, open the installed decision model in **Local
 Models** and click **Start**. A local chat model and one local decision model can
@@ -52,7 +50,7 @@ loaded for one judgment disappears when its process exits.
 
 ## Worker routing
 
-In **Settings → Orchestration**, choose a **Default Worker Model**. For one fixed
+In **Settings → Orchestration → Advanced**, choose a **Default Worker Model**. For one fixed
 worker model, leave **Route Workers by Task** off. For automatic routing,
 turn it on and choose an installed local or configured remote Decision Model.
 Choose at least one
@@ -98,7 +96,7 @@ for examples of low confidence and role selection.
 ## OpenAI Decisions
 
 In **Remote Models**, set up **OpenAI** once. Choose **GPT-6 Luna**
-(`gpt-6-luna`) in **Orchestration** for the Decision Tool or worker routing.
+(`gpt-6-luna`) in **Orchestration → Advanced** for the Decision Tool or worker routing.
 Fritz uses the same Keychain entry for chat and the beta Decisions API.
 Your account needs access to Decisions. Choosing Luna for decisions leaves
 the chat model unchanged. Only standard OpenAI connections at
@@ -140,7 +138,7 @@ exceeding the model context.
 **PPLX Decider Flash v1.2 (Q8_0)** is a 5.16 GB download from Perplexity's pinned
 GGUF release. Fritz uses Metal for local text-only Noul, Choice, and Score
 judgments with a 4,096-token combined state and question budget. Install it in
-**Local Models**, then choose it in **Settings → Orchestration**. **Start** keeps it
+**Local Models**, then choose it in **Settings → Orchestration → Advanced**. **Start** keeps it
 loaded for successive judgments. The catalog recommends 12 GiB of system RAM.
 
 ## CLI

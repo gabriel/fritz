@@ -241,6 +241,67 @@ struct DecisionModelInventory: Decodable {
     }
 }
 
+@MainActor
+struct OrchestrationControls {
+    static let summary = "Fritz can break a request into steps, delegate read-only tasks to workers and combine their findings."
+
+    let settings: AppSettings
+    @Binding var setup: OrchestrationSetup
+    private let models: [ChatModelOption]
+
+    init(settings: AppSettings, setup: Binding<OrchestrationSetup>) {
+        self.settings = settings
+        self._setup = setup
+        self.models = setup.wrappedValue.enabled ? settings.workerModels() : []
+    }
+
+    var toggle: some View {
+        FormToggle("Enable Orchestration", isOn: $setup.enabled)
+            .disabled(!setup.enabled && settings.orchestrationSkillIssue != nil)
+    }
+
+    var showsWorkerPicker: Bool {
+        setup.enabled && !settings.workerRouting.enabled && (!models.isEmpty || setup.worker != nil)
+    }
+
+    var workerPicker: some View {
+        workerModelPicker("Worker Model", models: models, selection: $setup.worker, required: true)
+    }
+
+    var workerUnavailable: Bool {
+        guard let worker = setup.worker else { return false }
+        return !models.contains { $0.id == worker.id }
+    }
+
+    @ViewBuilder var feedback: some View {
+        if let error = settings.error {
+            Text(error).foregroundStyle(.red)
+        }
+        if let issue = settings.orchestrationSkillIssue {
+            Text(issue).foregroundStyle(.red)
+        }
+        if setup.enabled {
+            if workerUnavailable {
+                Text("The selected worker model is unavailable.")
+            } else if settings.workerRouting.enabled {
+                if setup.worker == nil {
+                    Text("Planning only. Worker routing is configured in Advanced.")
+                } else if !settings.canEnableWorkers {
+                    Text("A worker model is unavailable. Review routing in Advanced.")
+                } else {
+                    Text("Workers are routed by task using the models in Advanced.")
+                }
+            } else if !showsWorkerPicker {
+                Text("Planning only. Workers need a connected or installed chat model.")
+            } else if setup.worker?.local == true {
+                Text("Local workers run only in chats using the same model.")
+            } else {
+                Text("Worker providers can receive tasks, reports and data from enabled sources. Additional charges may apply.")
+            }
+        }
+    }
+}
+
 struct FritzOrchestrationWindow: View {
     static let id = "orchestration"
     let state: FritzState
@@ -256,7 +317,7 @@ private struct FritzOrchestrationSettingsView: View {
     let state: FritzState
     @Bindable private var settings: AppSettings
     @Binding private var setup: ChatModelOption?
-    @Environment(\.openWindow) private var openWindow
+    @State private var advanced: Bool
     @State private var inventory: DecisionModelInventory?
     @State private var error: String?
     @State private var refresh = UUID()
@@ -265,53 +326,30 @@ private struct FritzOrchestrationSettingsView: View {
         self.state = state
         self.settings = state.settings
         self._setup = setup
+        self._advanced = State(initialValue: setup.wrappedValue != nil)
     }
 
     var body: some View {
         let providers = state.providers
-        GroupedForm {
-            Section {
-                FormToggle("Enable Decision Tool", isOn: $settings.decisionToolEnabled)
-                if settings.decisionToolEnabled, let inventory, error == nil {
-                    ModelPickerField(
-                        "Decision Model", models: inventory.pickerItems,
-                        selectedModelID: settings.decisionModel, placeholder: "Unavailable Model",
-                        defaultModel: .init(id: AppSettings.automaticDecisionModel,
-                                            value: .select(AppSettings.automaticDecisionModel), displayName: "Automatic",
-                                            modelID: AppSettings.automaticDecisionModel, provider: .init(.ollaya)),
-                        configureModels: { openModels(.remote) }, configureLocalModels: { openModels(.local) }
-                    ) { choice in
-                        switch choice {
-                        case .select(let id): settings.decisionModel = id
-                        case .setup(let model): setup = model
-                        }
-                    }
-                }
-            } footer: {
-                if let error = settings.error {
-                    Text(error).foregroundStyle(.red)
-                }
-                if settings.decisionToolEnabled {
-                    if let error {
-                        Text(error).foregroundStyle(.red)
-                        Button("Retry") { refresh = UUID() }
-                    } else if let inventory {
-                        Text("Automatic uses the running local decision model first, then the smallest installed local model, then the first dedicated remote decision connection. Select OpenAI explicitly to share its chat key. Remote models receive the evidence for each judgment.")
-                        if inventory.models.isEmpty {
-                            Text(inventory.installGuidance)
-                        }
-                        VStack(alignment: .leading, spacing: 8) {
-                            modelWindowLink("Open Local Models", location: .local)
-                            modelWindowLink("Open Remote Models", location: .remote)
-                        }
-                        .padding(.top, 4)
-                    } else {
-                        ProgressView("Loading Decision Models")
-                    }
-                }
+        VStack(spacing: 0) {
+            Picker("Setup", selection: $advanced) {
+                Text("Simple").tag(false)
+                Text("Advanced").tag(true)
             }
-            orchestrationSkillSection
-            workerRoutingSection
+            .labelsHidden()
+            .pickerStyle(.segmented)
+            .frame(width: 230)
+            .padding(.top, 16)
+
+            if advanced {
+                GroupedForm {
+                    orchestrationSkillSection
+                    workerSections
+                    decisionSection
+                }
+            } else {
+                simpleSetup
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
@@ -343,6 +381,73 @@ private struct FritzOrchestrationSettingsView: View {
         }
     }
 
+    private var simpleSetup: some View {
+        let controls = OrchestrationControls(settings: settings, setup: $settings.orchestrationSetup)
+        return GroupedForm {
+            Section {
+                controls.toggle
+                if controls.showsWorkerPicker { controls.workerPicker }
+            } header: {
+                VStack(spacing: 10) {
+                    Image(systemName: OrchestrationButton.systemImage)
+                        .font(.system(size: 36, weight: .medium))
+                        .foregroundStyle(.tint)
+                        .accessibilityHidden(true)
+                    Text("Orchestration").font(.title2.bold())
+                    Text(OrchestrationControls.summary)
+                        .font(.body).fontWeight(.regular)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: 360)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 12)
+            } footer: {
+                controls.feedback
+            }
+        }
+    }
+
+    private var decisionSection: some View {
+        Section {
+            FormToggle("Enable Decision Tool", isOn: $settings.decisionToolEnabled)
+            if settings.decisionToolEnabled, let inventory, error == nil {
+                ModelPickerField(
+                    "Decision Model", models: inventory.pickerItems,
+                    selectedModelID: settings.decisionModel, placeholder: "Unavailable Model",
+                    defaultModel: .init(id: AppSettings.automaticDecisionModel,
+                                        value: .select(AppSettings.automaticDecisionModel), displayName: "Automatic",
+                                        modelID: AppSettings.automaticDecisionModel, provider: .init(.ollaya))
+                ) { choice in
+                    switch choice {
+                    case .select(let id): settings.decisionModel = id
+                    case .setup(let model): setup = model
+                    }
+                }
+            }
+        } header: {
+            Text("Decisions")
+        } footer: {
+            if let error = settings.error {
+                Text(error).foregroundStyle(.red)
+            }
+            if settings.decisionToolEnabled {
+                if let error {
+                    Text(error).foregroundStyle(.red)
+                    Button("Retry") { refresh = UUID() }
+                } else if let inventory {
+                    Text("Automatic prefers a local model, then a dedicated remote connection. Select OpenAI explicitly to share its chat key. Remote providers receive the evidence for each decision.")
+                    if inventory.models.isEmpty {
+                        Text(inventory.installGuidance)
+                    }
+                } else {
+                    ProgressView("Loading Decision Models")
+                }
+            }
+        }
+    }
+
     private var orchestrationSkillSection: some View {
         Section {
             switch ChatSkill.orchestration {
@@ -358,24 +463,38 @@ private struct FritzOrchestrationSettingsView: View {
                 FormToggle("Orchestration Skill", isOn: .constant(false)).disabled(true)
             }
         } footer: {
-            if case .failure(let error) = ChatSkill.orchestration {
-                Text(error.localizedDescription).foregroundStyle(.red)
-            } else if settings.hasOrchestrationConflict {
-                Text("An imported skill already uses “orchestration”. Remove it in Context → Skills to use the built-in skill.")
+            if let issue = settings.orchestrationSkillIssue {
+                Text(issue).foregroundStyle(.red)
             } else {
-                Text("The chat model can load /orchestration to plan and review delegated tasks. Running workers requires a selected worker model and Worker Agents.")
+                Text("The chat model can load /orchestration to plan and review delegated tasks.")
             }
         }
     }
 
     private var routingEnabled: Bool { settings.workerRouting.enabled }
-    private var needsInventory: Bool { settings.decisionToolEnabled || routingEnabled }
+    private var needsInventory: Bool { advanced && (settings.decisionToolEnabled || routingEnabled) }
 
-    private var workerRoutingSection: some View {
+    @ViewBuilder private var workerSections: some View {
+        let models = settings.workerModels()
         Section {
-            workerPicker("Default Worker Model", selection: $settings.workerRouting.defaultModel, required: true)
+            workerModelPicker("Default Worker Model", models: models,
+                              selection: $settings.workerRouting.defaultModel, required: true)
             FormToggle("Worker Agents", isOn: $settings.workerAgentsEnabled)
                 .disabled(!settings.canEnableWorkers)
+        } header: {
+            Text("Workers")
+        } footer: {
+            if settings.workerRouting.defaultModel == nil {
+                Text("Choose a default worker model before enabling Worker Agents.")
+            } else if settings.workerRouting.configured && !settings.canEnableWorkers {
+                Text("A selected worker model is unavailable. Choose another model.")
+            }
+            if settings.workerRouting.defaultModel?.local == true {
+                Text("Local workers are available only in chats using that same local model.")
+            }
+            Text("Worker providers can receive assignments, reports and data from enabled sources. Additional charges may apply.")
+        }
+        Section {
             FormToggle("Route Workers by Task", isOn: $settings.workerRouting.enabled)
                 .disabled(settings.workerRouting.defaultModel == nil && !routingEnabled)
             if routingEnabled {
@@ -383,15 +502,40 @@ private struct FritzOrchestrationSettingsView: View {
                     ModelPickerField(
                         "Routing Decision Model", models: inventory.routingItems,
                         selectedModelID: settings.workerRouting.decisionModel,
-                        placeholder: settings.workerRouting.decisionModel == nil ? "Choose Model…" : "Unavailable Model",
-                        configureModels: { openModels(.remote) }, configureLocalModels: { openModels(.local) }
+                        placeholder: settings.workerRouting.decisionModel == nil ? "Choose Model…" : "Unavailable Model"
                     ) { choice in
                         if case .select(let id) = choice { settings.workerRouting.decisionModel = id }
                     }
                 }
-                workerPicker("Fast Model", selection: $settings.workerRouting.fast)
-                workerPicker("Reasoning Model", selection: $settings.workerRouting.reasoning)
+                workerModelPicker("Fast Model", models: models, selection: $settings.workerRouting.fast)
+                workerModelPicker("Reasoning Model", models: models, selection: $settings.workerRouting.reasoning)
             }
+        } header: {
+            Text("Routing")
+        } footer: {
+            if routingEnabled {
+                if !settings.decisionToolEnabled {
+                    if let error {
+                        Text(error).foregroundStyle(.red)
+                        Button("Retry") { refresh = UUID() }
+                    } else if inventory == nil {
+                        ProgressView("Loading Decision Models")
+                    }
+                }
+                if inventory?.routingItems.isEmpty == true {
+                    Text("No routing models available. Set up a local or remote decision model.")
+                } else if settings.workerRouting.decisionModel == nil
+                    || (settings.workerRouting.fast == nil && settings.workerRouting.reasoning == nil) {
+                    Text("Choose an installed local or configured remote Decision Model and a Fast or Reasoning model.")
+                }
+                if let inventory, let id = settings.workerRouting.decisionModel,
+                   !inventory.routingItems.contains(where: { $0.id == id }) {
+                    Text("The routing Decision Model is unavailable. Choose another model.")
+                }
+                Text("The decision model receives task excerpts. Fritz routes routine tasks to Fast, complex tasks to Reasoning and uncertain tasks to the default model.")
+            }
+        }
+        Section {
             if settings.workerRouting.defaultModel?.local == false || routingEnabled {
                 FormToggle("Include Local Chats", isOn: $settings.workerRouting.includeLocalChats)
             }
@@ -405,89 +549,31 @@ private struct FritzOrchestrationSettingsView: View {
                 }
             }
         } header: {
-            Text("Worker Models")
+            Text("Worker Access")
         } footer: {
             if settings.workerRouting.localOnlySources?.isEmpty == false {
                 Text("Selected worker sources require a local chat, local routing if enabled, and local workers for derived reports. Web workers cannot receive these reports. Ordinary chat tools are unaffected.")
             }
-            if settings.workerRouting.defaultModel == nil {
-                Text("Choose a default worker model before enabling Worker Agents.")
-            } else if settings.workerRouting.configured && !settings.canEnableWorkers {
-                Text("A selected worker model is unavailable. Choose another model.")
-            }
-            if settings.workerRouting.defaultModel?.local == true {
-                Text("Local workers are available only in chats using that same local model.")
-            }
-            if routingEnabled {
-                if !settings.decisionToolEnabled {
-                    if let error {
-                        Text(error).foregroundStyle(.red)
-                        Button("Retry") { refresh = UUID() }
-                    } else if inventory == nil {
-                        ProgressView("Loading Decision Models")
-                    }
-                }
-                if settings.workerRouting.decisionModel == nil
-                    || (settings.workerRouting.fast == nil && settings.workerRouting.reasoning == nil) {
-                    Text("Choose an installed local or configured remote Decision Model and a Fast or Reasoning model.")
-                }
-                if let inventory, let id = settings.workerRouting.decisionModel,
-                   !inventory.routingItems.contains(where: { $0.id == id }) {
-                    Text("The routing Decision Model is unavailable. Choose another model.")
-                }
-                if inventory?.routingItems.isEmpty == true {
-                    modelWindowLink("Open Local Models", location: .local)
-                    modelWindowLink("Open Remote Models", location: .remote)
-                }
-                Text("The Decision Model receives short excerpts of worker assignments. Fast handles routine tasks and Reasoning handles complex analysis. Uncertain tasks use the default worker model.")
-            }
-            Text("Selected worker providers can receive assignments, dependency reports and data from enabled sources. Additional charges may apply.")
         }
     }
+}
 
-    private func workerPicker(_ label: LocalizedStringKey, selection: Binding<WorkerRouting.Target?>,
-                              required: Bool = false) -> some View {
-        let models = settings.workerModels().compactMap { model -> ModelPickerItem<WorkerRouting.Target?>? in
-            guard let id = model.connectionID, required || !model.provider.isNative else { return nil }
-            let target = WorkerRouting.Target(connectionId: id, model: model.modelID, local: model.provider.isNative)
-            let name = model.connectionName.map { "\(model.displayName) · \($0)" } ?? model.displayName
-            return .init(id: target.id, value: target, displayName: name, modelID: model.modelID,
-                         provider: .init(model.provider), sourceName: model.connectionName)
-        }
-        return ModelPickerField(
-            label, models: models, selectedModelID: selection.wrappedValue?.id ?? "none",
-            placeholder: "Unavailable Model",
-            defaultModel: .init(id: "none", value: nil, displayName: required ? "None" : "Default Worker Model",
-                                modelID: "none", provider: .init(.fritz)),
-            configureModels: { openWindow(id: "remote-models") },
-            configureLocalModels: required ? { openWindow(id: "local-models") } : nil
-        ) { selection.wrappedValue = $0 }
+@MainActor
+private func workerModelPicker(_ label: LocalizedStringKey, models: [ChatModelOption],
+                               selection: Binding<WorkerRouting.Target?>, required: Bool = false) -> some View {
+    let choices = models.compactMap { model -> ModelPickerItem<WorkerRouting.Target?>? in
+        guard let id = model.connectionID, required || !model.provider.isNative else { return nil }
+        let target = WorkerRouting.Target(connectionId: id, model: model.modelID, local: model.provider.isNative)
+        let name = model.connectionName.map { "\(model.displayName) · \($0)" } ?? model.displayName
+        return .init(id: target.id, value: target, displayName: name, modelID: model.modelID,
+                     provider: .init(model.provider), sourceName: model.connectionName)
     }
-
-    private func modelWindowLink(_ title: LocalizedStringKey, location: ModelsLocation) -> some View {
-        Button {
-            openModels(location)
-        } label: {
-            HStack(spacing: 4) {
-                Text(title)
-                Image(systemName: "arrow.up.right")
-                    .font(.caption)
-                    .accessibilityHidden(true)
-            }
-            .font(settingsRowFont)
-        }
-        .buttonStyle(.link)
-        .accessibilityRemoveTraits(.isButton)
-        .accessibilityAddTraits(.isLink)
-    }
-
-    private func openModels(_ location: ModelsLocation) {
-        switch location {
-        case .local: state.localDecisionCatalogRequest = UUID()
-        case .remote: state.remoteDecisionCatalogRequest = UUID()
-        }
-        openWindow(id: location == .local ? "local-models" : "remote-models")
-    }
+    return ModelPickerField(
+        label, models: choices, selectedModelID: selection.wrappedValue?.id ?? "none",
+        placeholder: "Unavailable Model",
+        defaultModel: .init(id: "none", value: nil, displayName: required ? "None" : "Default Worker Model",
+                            modelID: "none", provider: .init(.fritz))
+    ) { selection.wrappedValue = $0 }
 }
 
 enum MemoryRequest: Identifiable {

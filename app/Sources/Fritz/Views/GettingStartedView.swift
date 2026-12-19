@@ -34,7 +34,7 @@ struct GettingStartedView: View {
     let settings: AppSettings
     let finish: () -> Void
 
-    private enum Step { case welcome, chat, decision }
+    private enum Step { case welcome, chat, decision, orchestration }
     @State private var step = Step.welcome
     @State private var provider = AIProviderPreset.adapter(.openAI)
     @State private var chatID: String?
@@ -45,6 +45,7 @@ struct GettingStartedView: View {
     @State private var refresh = UUID()
     @State private var decisionID: String?
     @State private var savedDecision = ""
+    @State private var orchestration: OrchestrationSetup?
 
     init(chat: ChatStore, providers: ProviderStore, localModels: LocalModelRuntimeStore,
          settings: AppSettings, finish: @escaping () -> Void) {
@@ -71,7 +72,7 @@ struct GettingStartedView: View {
                         .resizable().scaledToFit().frame(width: 160, height: 160)
                         .accessibilityHidden(true)
                     heading("Get Started with Fritz",
-                            "Choose a remote model for chat and an optional decision model to help weigh your options.")
+                            "Choose a chat model. You can also set up a decision model and orchestration.")
                     actions("Continue") { step = .chat }
                 case .chat:
                     symbol("bubble.left.and.bubble.right.fill")
@@ -83,9 +84,17 @@ struct GettingStartedView: View {
                     heading("Choose a Decision Model",
                             "The decision tool helps compatible chat models compare options and estimate probabilities.")
                     decisionChoices
+                case .orchestration:
+                    symbol(OrchestrationButton.systemImage)
+                    heading("Set Up Orchestration", OrchestrationControls.summary)
+                    orchestrationChoices
                 }
                 Button("Skip for now") {
-                    if step == .chat { step = .decision } else { finish() }
+                    switch step {
+                    case .welcome, .orchestration: finish()
+                    case .chat: step = .decision
+                    case .decision: step = .orchestration
+                    }
                 }
                 .buttonStyle(FritzButtonStyle(.link))
                 .keyboardShortcut(.cancelAction)
@@ -135,7 +144,11 @@ struct GettingStartedView: View {
         HStack(spacing: 12) {
             if step != .welcome {
                 Button("Back", systemImage: "arrow.left") {
-                    step = step == .decision ? .chat : .welcome
+                    switch step {
+                    case .welcome, .chat: step = .welcome
+                    case .decision: step = .chat
+                    case .orchestration: step = .decision
+                    }
                 }
                 .labelStyle(.iconOnly)
                 .buttonStyle(FritzButtonStyle(.floating, size: .extraLarge, shape: .circle))
@@ -267,6 +280,32 @@ struct GettingStartedView: View {
         }
     }
 
+    @ViewBuilder private var orchestrationChoices: some View {
+        let controls = OrchestrationControls(settings: settings, setup: Binding(
+            get: { orchestration ?? settings.orchestrationSetup },
+            set: { orchestration = $0 }
+        ))
+        VStack(spacing: 12) {
+            controls.toggle
+            if controls.showsWorkerPicker {
+                Divider()
+                controls.workerPicker
+            }
+        }
+        .padding(18)
+        .background(ChatVisualStyle.subtleFill, in: .rect(cornerRadius: 16))
+        controls.feedback
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
+        actions("Finish", enabled: !controls.workerUnavailable) {
+            if let orchestration {
+                settings.orchestrationSetup = orchestration
+                guard settings.error == nil else { return }
+            }
+            finish()
+        }
+    }
+
     @ViewBuilder private func recommendation(_ name: String, selected: Bool, reason: String,
                                               choose: @escaping () -> Void) -> some View {
         if selected {
@@ -295,6 +334,6 @@ struct GettingStartedView: View {
         settings.decisionModel = id
         guard settings.error == nil else { return }
         settings.decisionToolEnabled = true
-        if settings.error == nil { finish() }
+        if settings.error == nil { step = .orchestration }
     }
 }

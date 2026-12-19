@@ -21,8 +21,12 @@ the following surfaces, include these behaviors:
   Check Back, Escape and Quit, including during setup. Skip decisions and verify
   the chat selection survives restart with the decision tool off. Repeat with
   a mock decision connection and confirm only successful setup enables the tool
-  and selects that connection in Settings. Check local download cancellation,
-  progress, errors and retry without changing chat models.
+  and selects that connection in Settings. Both paths should reach Set Up
+  Orchestration. Check that Back retains edits and Skip discards them, including
+  when reopening setup from Help. Finish with planning only and then with a
+  selected worker model. Verify the chat and decision selections are unchanged
+  after relaunch. Check local download cancellation, progress, errors and retry
+  without changing chat models.
 - **Window and toolbar:** traffic lights, drag regions, resize/minimum width,
   and Settings opening with Command-comma. Verify one visible chat with no sidebar.
   Start a new chat with ⌘N, switch models, then reopen the first chat from
@@ -62,7 +66,7 @@ the following surfaces, include these behaviors:
   in an open list, that editing clears the label, and that deletion survives
   relaunch. Check an unavailable decision model, a cancelled chat and disabling
   generation during a judgment. Verify another workspace still defaults to off.
-  In Settings → Orchestration and the standalone window, click the title,
+  In Settings → Orchestration and the standalone window, select Advanced. Click the title,
   empty space and trailing chevron of Instructions. Check that Space toggles
   the focused row and that selecting expanded text keeps the row open.
   Check the same behavior for imported skill Instructions and tool Parameters
@@ -163,17 +167,21 @@ the following surfaces, include these behaviors:
   an unfinished addition survives editing another memory. In long Settings
   pages, check that overlay and always-visible scrollbars stay on the right
   edge of the detail column.
-  In Orchestration, check that Enable Decision Tool starts off in a new workspace.
+  In Orchestration, verify Simple opens by default with orchestration off
+  in a new workspace. Enable it before and after connecting a chat provider.
+  Check planning alone, explicit worker selection and switching off. Check that
+  Advanced retains worker models and source restrictions. Return to Simple and
+  re-enable planning without restarting workers. Verify the decision tool is
+  unaffected. In Advanced, check that Enable Decision Tool starts off in a new workspace.
   Confirm the picker appears when enabled and retains the selection after toggling.
   Verify Chat Context reflects the switch and omits the tool and its instructions
-  when disabled. With the tool enabled, verify the unboxed catalog links and their diagonal arrows.
+  when disabled. Check that the form and its pickers have no model window shortcuts.
   Check Automatic and setup guidance with no ready models. With only Laya
   installed, verify that the other local downloads and remote decision providers
   remain searchable and filterable. Cancel each setup and check the previous
   choice, then complete setup and verify selection after relaunch. Check distinct
   connections for one remote model and feedback when a selected model is removed.
-  Open both catalogs and check the
-  Decision Models filter on first open and when each window is already open.
+  Open both catalogs from the chat toolbar and check the Decision Models filter.
   In Local Models, start an installed
   decision model while a local chat model is running. Verify both statuses, reject
   a second decision start, and verify that Stop and Quit release the decision worker.
@@ -296,7 +304,7 @@ the following surfaces, include these behaviors:
   Orchestration directly. Open Orchestration from both buttons and verify
   the same window comes forward without changing the active Settings pane.
   In both appearances, check that the standalone form sits directly on the
-  window background with the scroll bar at the edge. At minimum width, expand
+  window background with the scroll bar at the edge. At minimum width, select Advanced and expand
   Local-Only Worker Sources and check switch alignment and keyboard access.
   Check that the Decision Tool, Orchestration Skill and worker controls stay
   in sync with Settings → Orchestration. Verify that selecting a worker model

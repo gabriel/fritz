@@ -50,6 +50,20 @@ struct WorkerRouting: Codable, Equatable, Sendable {
     }
 }
 
+/// A draft for Get Started and a live projection of the independent Advanced controls.
+struct OrchestrationSetup: Equatable {
+    var skill: Bool
+    var worker: WorkerRouting.Target?
+
+    var enabled: Bool {
+        get { skill || worker != nil }
+        set {
+            skill = newValue
+            if !newValue { worker = nil }
+        }
+    }
+}
+
 struct HarnessSettings: Codable, Equatable, Sendable {
     var automaticCompaction = true
     var contextTokens = 0
@@ -113,6 +127,33 @@ struct HarnessSettings: Codable, Equatable, Sendable {
     var hasOrchestrationConflict: Bool {
         skills.contains { $0.name == ChatSkill.orchestrationName }
     }
+    var orchestrationSkillIssue: String? {
+        if case .failure(let error) = ChatSkill.orchestration { return error.localizedDescription }
+        if hasOrchestrationConflict {
+            return "An imported skill already uses “orchestration”. Remove it in Context → Skills to use the built-in skill."
+        }
+        return nil
+    }
+
+    var orchestrationSetup: OrchestrationSetup {
+        get {
+            // Include unavailable workers so switching off also revokes a pending request.
+            OrchestrationSetup(skill: orchestrationSkillEnabled, worker: workersRequested ? workerRouting.defaultModel : nil)
+        }
+        set {
+            if newValue.skill != orchestrationSkillEnabled {
+                orchestrationSkillEnabled = newValue.skill
+                guard error == nil else { return }
+            }
+            guard newValue.worker != orchestrationSetup.worker else { return }
+            if let worker = newValue.worker {
+                workerRouting.defaultModel = worker
+                guard error == nil else { return }
+            }
+            workerAgentsEnabled = newValue.worker != nil
+        }
+    }
+
     var activeSkills: [ChatSkill] {
         var catalog = disabledToolGroups.contains(.skills) ? [] : skills.filter(\.enabled)
         if orchestrationSkillEnabled, !hasOrchestrationConflict,
