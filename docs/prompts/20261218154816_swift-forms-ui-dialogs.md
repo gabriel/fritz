@@ -16,3 +16,7 @@ Monitor automatic PR CI for gabriel/fritz branch codex/swift-forms-ui-skill on t
 ## Delegated CI after field layout adjustment
 
 Monitor the next head of Fritz #363 after e5bcaed through completion. Download any snapshot comparison artifacts to a temporary directory and send me the path, SHA and results. Leave UI changes and commits to me, diagnose any unexpected failure, and do not run tests locally or merge.
+
+## Delegated CI after snapshot review
+
+Monitor the latest head of Fritz #363 after 7a472b7 through completion, including Mac mini checks and both browser builds. Report the checked SHA and results, diagnose any failures and fix unexpected regressions caused by the change. Do not edit snapshots, run tests locally, commit, push or merge.
