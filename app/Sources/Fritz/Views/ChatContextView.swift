@@ -200,7 +200,7 @@ struct ChatContextView: View {
                     .disabled(!settings.canEnableWorkers)
             } footer: {
                 if !settings.canEnableWorkers {
-                    Text("Choose available worker models in Settings → Orchestration.")
+                    Text("Choose available worker models in Settings → Orchestration → Advanced.")
                 } else if settings.workerRouting.parameters(for: chat.selectedModel) == nil {
                     Text("The worker model settings exclude this chat.")
                 } else if let target = settings.workerRouting.defaultModel {

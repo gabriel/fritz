@@ -13,6 +13,26 @@ use uuid::Uuid;
 
 pub(crate) const ROUTE: &str = "route_workers";
 
+#[derive(Clone, Copy, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+enum Optimization {
+    Quality,
+    #[default]
+    Balanced,
+    Cost,
+}
+
+impl Optimization {
+    // Vary the evidence needed for a specialist, never the authorized targets.
+    fn threshold(self, class: &str) -> f64 {
+        match (self, class) {
+            (Self::Quality, "reasoning") | (Self::Cost, "fast") => 0.60,
+            (Self::Quality, "fast") | (Self::Cost, "reasoning") => 0.90,
+            _ => 0.75,
+        }
+    }
+}
+
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Settings {
@@ -20,6 +40,8 @@ pub struct Settings {
     decision_model: Option<String>,
     fast: Option<Target>,
     reasoning: Option<Target>,
+    #[serde(default)]
+    optimization: Optimization,
     #[serde(default)]
     include_local_chats: bool,
     #[serde(default)]
@@ -137,7 +159,8 @@ impl Settings {
                 })?;
             ensure!(
                 connection.provider.category() == ModelCategory::Llm
-                    && (!connection.provider.is_native() || (role == "default" && same))
+                    && (!connection.provider.is_native()
+                        || (matches!(role, "default" | "reasoning") && same))
                     && !target.model.trim().is_empty()
                     && target.model.len() <= 512,
                 "Choose an available {role} worker model in Settings → Orchestration."
@@ -191,11 +214,12 @@ impl Settings {
                 "reasoning" => self.reasoning.is_some(),
                 _ => false,
             };
+            let threshold = self.optimization.threshold(&choice);
             let (role, reason) = if choice == "default" {
                 ("default".into(), "General workload")
             } else if !configured {
                 ("default".into(), "Specialist not selected")
-            } else if confidence < 0.75 || probabilities[&choice] < 0.75 {
+            } else if confidence < threshold || probabilities[&choice] < threshold {
                 ("default".into(), "Below routing threshold")
             } else {
                 (choice, "Workload match")

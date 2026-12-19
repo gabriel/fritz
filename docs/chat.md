@@ -123,17 +123,25 @@ Context while preserving individual selections.
 
 ### Orchestration skill
 
-On Mac, open **Settings → Orchestration**, review **Instructions**, then
-turn on **Orchestration Skill**. It starts off and works independently of
-**Context → Skills** in each workspace. If you previously imported a skill
-named `orchestration`, Fritz keeps it. Remove that copy before enabling
-the built-in skill.
+On Mac, choose **Enable Orchestration** during Get Started or in
+**Settings → Orchestration → Simple**. It starts off. Enabling it lets the
+chat model use the built-in skill to plan a request. During Get Started,
+review the [four model roles](decision-models.md#worker-routing) and select
+**Enable Routing & Finish** to approve delegation. If the roles are incomplete,
+**Finish** saves planning alone. **Skip for now** leaves orchestration unchanged.
+In Simple, expand **Set Up Task Routing** to review the proposed models and
+choose **Enable Task Routing**. Worker providers can receive assignments,
+reports and data from enabled sources. Extra requests may cost more.
 
-The skill guides the chat model through planning and reviewing delegated
-work. To run workers, choose a **Default Worker Model** and turn on
-**Worker Agents** in **Settings → Orchestration**. The skill grants no
-access to sources and leaves [worker routing](decision-models.md#worker-routing)
-under your control.
+Turning off orchestration disables both the built-in skill and worker agents.
+Fritz keeps your model and routing choices in **Advanced**. Turning orchestration
+back on starts with planning only. The decision tool is independent.
+
+In **Advanced**, review **Instructions** and control **Orchestration Skill**
+and **Worker Agents** separately. The skill grants no access to sources and
+works independently of **Context → Skills**. If you previously imported a
+skill named `orchestration`, Fritz keeps it. Remove that copy before enabling
+the built-in skill.
 
 With [Calendar and Reminders](connected-apps.md) enabled, try
 “/orchestration Check tomorrow’s calendar and reminders separately. Compare
@@ -178,7 +186,7 @@ and previous conversations intact.
 
 ## Worker agents
 
-On Mac, open **Settings → Orchestration → Worker Models**, choose a **Default Worker
+On Mac, open **Settings → Orchestration → Advanced**, choose a **Worker
 Model**, then turn on **Worker Agents**. The switch starts off. You can also
 toggle it in **Context → Tool Definitions** after choosing a model. Selecting
 **None** clears the default and turns workers off. If a selected worker model
@@ -194,9 +202,10 @@ can run at once with a remote provider. Local workers take turns on the loaded
 model. Workers can use the results of earlier tasks, and Fritz skips a task if
 one of its dependencies fails. The original chat combines the findings.
 
-- Only explicitly selected models can run workers. Switching the chat model
-  leaves those choices unchanged. [Worker routing](decision-models.md#worker-routing)
-  can choose between the default and selected Fast and Reasoning models.
+- The Plan Model follows the chat selection. When you approve
+  [task routing](decision-models.md#worker-routing), that model can also perform
+  complex tasks as an isolated worker. Switching chats leaves the approved
+  Worker, Fast and Decision models unchanged.
 - A Fritz-managed local default can run workers only in chats using that same
   local model. Using remote workers or automatic routing in a local chat requires
   **Include Local Chats**.
@@ -285,7 +294,7 @@ default in each workspace. After a successful chat reply, Fritz can save one
 sentence from your latest message as a lasting fact or preference. It never
 scans past chats for memories.
 
-Fritz uses the [decision model](decision-models.md) selected in **Settings → Orchestration**
+Fritz uses the [decision model](decision-models.md) selected in **Settings → Orchestration → Advanced**
 even when **Enable Decision Tool** is off. Turn on the tool to change the selection.
 The decision model receives short excerpts of your message and the current
 saved memories so it can skip similar or conflicting facts. **Automatic** can

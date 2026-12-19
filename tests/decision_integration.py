@@ -54,8 +54,10 @@ class DecisionEndpoint(CodingProvider):
                 assert result["workers"]["fixed"]["report"].strip() == "workers-route-default"
                 return None, "Fixed selection."
             assert {key: worker["report"].strip() for key, worker in result["workers"].items()} == {
-                "lookup": "workers-route-fast", "compare": "workers-route-deep",
-                "unsure": "workers-route-default", "weak": "workers-route-default",
+                "lookup": "workers-route-fast",
+                "compare": "workers-route-chat" if prompt in ("quality", "cost") else "workers-route-deep",
+                "unsure": "workers-route-chat" if prompt == "quality" else "workers-route-default",
+                "weak": "workers-route-fast" if prompt == "cost" else "workers-route-default",
             }
             return None, "Original chat synthesis."
         assert not tools and "private chat" not in json.dumps(payload)
@@ -65,7 +67,7 @@ class DecisionEndpoint(CodingProvider):
         else:
             assert not task["reports"]
         endpoint = {"workers-route-fast": "fast", "workers-route-deep": "deep",
-                    "workers-route-default": "default"}[model]
+                    "workers-route-default": "default", "workers-route-chat": "v1"}[model]
         assert self.path == f"/{endpoint}/chat/completions"
         return None, model
 
@@ -117,7 +119,7 @@ class DecisionEndpoint(CodingProvider):
                 assert question["name"] == f"task{i}" and question["type"] == "choice"
                 labels = ["default", "fast", "reasoning"]
                 assert [item["value"] for item in question["choices"]] == labels
-                choice = "reasoning" if i == 1 else "fast"
+                choice = "reasoning" if i in (1, 2) else "fast"
                 probability = 0.6 if i == 2 else 0.9
                 answers.append(dict(type="choice", name=question["name"], choice=choice,
                                     confidence=0.6 if i == 3 else 0.9,
@@ -394,6 +396,19 @@ def chat_decision_tool(url):
             }
             routed = next(w for w in workers if w["workerId"] == "compare")
             assert (routed["role"], routed["modelId"], routed["provider"]) == ("reasoning", "workers-route-deep", "openai-compatible")
+            # Reuse the coordinator as the isolated Plan worker. The two borderline
+            # tasks distinguish probability from confidence and Quality from Cost.
+            for optimization, borderline in [("quality", ("plan", "default")), ("cost", ("default", "fast"))]:
+                policy = dict(routing, optimization=optimization,
+                              reasoning=dict(connectionId=chat_id, model="workers-route-chat"))
+                events = request("chat", dict(params, workerRouting=policy,
+                                              messages=[dict(role="user", content=optimization)]))
+                assert "Original chat synthesis." in "".join(e.get("text", "") for e in events), events
+                workers = [json.loads(e["details"]) for e in events
+                           if e["type"] == "tool_start" and e["name"] == "run_workers"]
+                assert {worker["workerId"]: worker["role"] for worker in workers} == {
+                    "lookup": "fast", "compare": "plan", "unsure": borderline[0], "weak": borderline[1],
+                }
             local_worker_routing(request, params, env)
             memory_generation(agent, request, options[1]["id"])
             request("providers.remove", {"id": decision_ids.pop()})

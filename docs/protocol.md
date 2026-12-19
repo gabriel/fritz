@@ -607,6 +607,7 @@ Routing does not accept `automatic`.
 {"workerAgents":true,"workerRouting":{
   "defaultModel":{"connectionId":"44444444-4444-4444-8444-444444444444","model":"general"},
   "decisionModel":"remote:11111111-1111-4111-8111-111111111111",
+  "optimization":"balanced",
   "fast":{"connectionId":"22222222-2222-4222-8222-222222222222","model":"quick"},
   "reasoning":{"connectionId":"33333333-3333-4333-8333-333333333333","model":"deep"},
   "includeLocalChats":false
@@ -615,12 +616,14 @@ Routing does not accept `automatic`.
 
 The app omits workers when selected models are unavailable. A native default
 must match the resident chat connection and model. Remote workers or routing
-on a native chat require `includeLocalChats: true`. Fast and Reasoning require
-saved remote LLMs. The agent resolves connections by UUID and supplies
+on a native chat require `includeLocalChats: true`. The app uses the chat
+connection and model for the Plan role in `reasoning` when the user approves
+that role. It can reuse the same resident model. Fast and any separately
+configured reasoning worker require saved remote LLMs. The agent resolves connections by UUID and supplies
 credentials only through private harness input. The harness verifies each
 role against the configured connection and model. An unavailable worker
-connection disables delegation for the turn. Changing chats never implicitly
-adds a model. Preview performs no judgments.
+connection disables delegation for the turn. Plan follows the current chat.
+Existing separate reasoning targets stay pinned. Preview performs no judgments.
 
 Before scoring, the harness builds per-task candidate sets from selected
 models. Check Fritz residency for restricted sources, known text output and
@@ -641,8 +644,13 @@ another router. The judgment state is
 keyed by position (`task0` through `task3`), each with `assignment` bounded to
 768 UTF-8 bytes plus a truncation marker, `source` and `dependencyCount`.
 No chat transcript, reports, tool output or model configuration is appended.
-Each Choice asks for `fast`, `reasoning` or `default`. Fritz requires both
-confidence and selected probability ≥ 0.75 for a configured alternate.
+Each Choice asks for `fast`, `reasoning` or `default`. The agent maps those
+classes to approved Fast, Plan and Worker targets. The optional `optimization`
+field sets minimums for both confidence and selected probability. In
+`balanced` (default), either specialist needs 0.75. In `quality`, Fast needs
+0.90 and Plan needs 0.60. In `cost`, Fast needs 0.60 and Plan needs 0.90.
+Worker starts report `role: "plan"` for a reasoning task on the coordinator
+and `"reasoning"` for a separate reasoning worker.
 Other valid judgments use the default worker model. Invalid responses and unavailable connections
 fail the plan before workers run. The judgment has a 125-second timeout within
 the turn deadline and is separate from the LLM round budget.

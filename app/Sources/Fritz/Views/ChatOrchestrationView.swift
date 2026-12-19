@@ -20,7 +20,7 @@ struct ChatOrchestrationView<Details: View>: View {
         DisclosureGroup(isExpanded: $expanded) {
             VStack(alignment: .leading, spacing: 10) {
                 if let route = work.routing {
-                    activityLine("Model routing", status: work.status(of: route), tool: route)
+                    activityLine("Decision Model routing", status: work.status(of: route), tool: route)
                 }
                 ForEach(work.workers) { worker in
                     workerRow(worker)
@@ -60,7 +60,7 @@ struct ChatOrchestrationView<Details: View>: View {
             activityLine("\(worker.id) · \(source)", status: worker.status, tool: worker.activity)
             if let model = worker.assignment, !model.blocked {
                 let provider = AIProviderKind(rawValue: model.provider)?.name ?? model.provider
-                Text(verbatim: "\(model.role.capitalized) · \(provider) · \(model.modelId)")
+                Text(verbatim: "\(model.roleName) · \(provider) · \(model.modelId)")
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
                 if let reason = model.reason {

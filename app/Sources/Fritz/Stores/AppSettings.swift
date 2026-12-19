@@ -5,7 +5,16 @@ import FritzUpdates
 import OpenUI
 
 struct WorkerRouting: Codable, Equatable, Sendable {
+    enum Optimization: String, Codable, CaseIterable, Sendable {
+        case quality, balanced, cost
+    }
+
     struct Target: Codable, Equatable, Sendable {
+        static func from(_ option: ChatModelOption) -> Self? {
+            guard let id = option.connectionID, option.category == .llm else { return nil }
+            return Self(connectionId: id, model: option.modelID, local: option.provider.isNative)
+        }
+
         let connectionId: UUID
         let model: String
         var local: Bool?
@@ -18,6 +27,13 @@ struct WorkerRouting: Codable, Equatable, Sendable {
     var decisionModel: String?
     var fast: Target?
     var reasoning: Target?
+    // Existing workspaces may have authorized a separate reasoning worker.
+    var usePlanModel: Bool?
+    private(set) var preference: Optimization?
+    var optimization: Optimization {
+        get { preference ?? .balanced }
+        set { preference = newValue }
+    }
     var includeLocalChats = false
     var localOnlySources: Set<String>?
 
@@ -27,10 +43,25 @@ struct WorkerRouting: Codable, Equatable, Sendable {
         localOnlySources = sources.isEmpty ? nil : sources
     }
 
+    mutating func enableRouting(decision: String) {
+        enabled = true
+        if reasoning == nil { usePlanModel = true }
+        if decisionModel == nil && decision != AppSettings.automaticDecisionModel {
+            decisionModel = decision
+        }
+    }
+
+    func available(in models: [ChatModelOption]) -> Bool {
+        guard configured else { return false }
+        let available = Set(models.map(\.id))
+        let targets = enabled ? [defaultModel, fast, usePlanModel == true ? nil : reasoning] : [defaultModel]
+        return targets.compactMap { $0 }.allSatisfy { available.contains($0.id) }
+    }
+
     var configured: Bool {
         guard defaultModel != nil else { return false }
         guard enabled else { return true }
-        guard let decisionModel, fast != nil || reasoning != nil else { return false }
+        guard let decisionModel, fast != nil || reasoning != nil || usePlanModel == true else { return false }
         if decisionModel.hasPrefix("remote:") { return decisionModel.count > "remote:".count }
         return NativeModelDescriptor.decisionCatalog.contains { decisionModel == "local:\($0.id)" }
     }
@@ -44,9 +75,30 @@ struct WorkerRouting: Codable, Equatable, Sendable {
         if enabled {
             parameters["decisionModel"] = decisionModel
             parameters["fast"] = fast?.parameters
-            parameters["reasoning"] = reasoning?.parameters
+            parameters["optimization"] = optimization.rawValue
+            if usePlanModel == true {
+                guard let plan = Target.from(model) else { return nil }
+                parameters["reasoning"] = plan.parameters
+            } else {
+                parameters["reasoning"] = reasoning?.parameters
+            }
         }
         return parameters
+    }
+}
+
+/// A draft for Get Started and a live projection of the independent Advanced controls.
+struct OrchestrationSetup: Equatable {
+    var skill: Bool
+    var workers: Bool
+    var routing: WorkerRouting
+
+    var enabled: Bool {
+        get { skill || workers }
+        set {
+            skill = newValue
+            if !newValue { workers = false }
+        }
     }
 }
 
@@ -91,11 +143,7 @@ struct HarnessSettings: Codable, Equatable, Sendable {
         }
     }
     var canEnableWorkers: Bool {
-        guard workerRouting.configured else { return false }
-        let available = Set(workerModels().map(\.id))
-        let targets = workerRouting.enabled
-            ? [workerRouting.defaultModel, workerRouting.fast, workerRouting.reasoning] : [workerRouting.defaultModel]
-        return targets.compactMap { $0 }.allSatisfy { available.contains($0.id) }
+        workerRouting.configured && workerRouting.available(in: workerModels())
     }
     private var workersRequested = false
     var workerAgentsEnabled: Bool {
@@ -113,6 +161,32 @@ struct HarnessSettings: Codable, Equatable, Sendable {
     var hasOrchestrationConflict: Bool {
         skills.contains { $0.name == ChatSkill.orchestrationName }
     }
+    var orchestrationSkillIssue: String? {
+        if case .failure(let error) = ChatSkill.orchestration { return error.localizedDescription }
+        if hasOrchestrationConflict {
+            return "An imported skill already uses “orchestration”. Remove it in Context → Skills to use the built-in skill."
+        }
+        return nil
+    }
+
+    var orchestrationSetup: OrchestrationSetup {
+        get {
+            // Include unavailable workers so switching off also revokes a pending request.
+            OrchestrationSetup(skill: orchestrationSkillEnabled, workers: workersRequested, routing: workerRouting)
+        }
+        set {
+            if newValue.skill != orchestrationSkillEnabled {
+                orchestrationSkillEnabled = newValue.skill
+                guard error == nil else { return }
+            }
+            if newValue.routing != workerRouting {
+                workerRouting = newValue.routing
+                guard error == nil else { return }
+            }
+            if newValue.workers != workersRequested { workerAgentsEnabled = newValue.workers }
+        }
+    }
+
     var activeSkills: [ChatSkill] {
         var catalog = disabledToolGroups.contains(.skills) ? [] : skills.filter(\.enabled)
         if orchestrationSkillEnabled, !hasOrchestrationConflict,

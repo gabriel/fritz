@@ -21,8 +21,6 @@ import ToastUI
         FritzSettingsTab(rawValue: settings.selectedTab) ?? .general
     }
     var showsGettingStarted = false
-    var localDecisionCatalogRequest: UUID?
-    var remoteDecisionCatalogRequest: UUID?
     init() {
         let environment = Workspaces.shared.current.environment(in: FritzPaths.root)
         let executable = Bundle.main.resourceURL?.appendingPathComponent("fritz")
@@ -263,7 +261,6 @@ struct FritzApp: App {
     }
 
     var body: some Scene {
-        @Bindable var state = state
         @Bindable var settings = state.settings
 
         Window("Fritz", id: "main") {
@@ -374,7 +371,6 @@ struct FritzApp: App {
             @Bindable var settings = state.settings
             let chat = state.workspace.selectedChat
             ModelsCatalogView(store: state.providers, runtime: state.localModels, location: .local,
-                              decisionFilterRequest: $state.localDecisionCatalogRequest,
                               automaticContextFits: state.localChat.automaticContextFits,
                               quantizedKVCacheModelIDs: $settings.quantizedKVCacheModelIDs,
                               modelSettingsError: settings.error) { [weak chat] model in
@@ -391,8 +387,7 @@ struct FritzApp: App {
         .windowToolbarStyle(.unified(showsTitle: true))
 
         Window("Remote Models", id: "remote-models") {
-            ModelsCatalogView(store: state.providers, runtime: state.localModels, location: .remote,
-                              decisionFilterRequest: $state.remoteDecisionCatalogRequest)
+            ModelsCatalogView(store: state.providers, runtime: state.localModels, location: .remote)
                 .frame(minWidth: 800, minHeight: 520)
         }
         .defaultAppStorage(preferences)
@@ -407,7 +402,7 @@ struct FritzApp: App {
                 .fritzWindowBackground(resizable: true)
         }
         .defaultAppStorage(preferences)
-        .defaultSize(width: 600, height: 560)
+        .defaultSize(width: 540, height: 400)
         .defaultLaunchBehavior(.suppressed)
         .windowResizability(.contentMinSize)
         .fritzWindowStyle()

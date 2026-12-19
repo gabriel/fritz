@@ -8,7 +8,7 @@ Click the branching arrow beside **Remote Models** in the chat toolbar or
 model picker to open **Orchestration**. This window and **Settings → Orchestration**
 share the same decision model, skill and worker settings.
 
-Turn on **Enable Decision Tool** to show the model picker. The tool starts
+In **Advanced**, turn on **Enable Decision Tool** to show the **Chat Decision Model** picker. The tool starts
 off in new workspaces. Turning it off keeps your
 model choice and removes the tool from subsequent chat requests. The Decision
 Model switch in Chat Context controls the same setting.
@@ -18,7 +18,7 @@ decision provider with a key, tool-capable chat models can call
 `evaluate_decision` for a probability, a choice among named options, or a score
 over ordered levels.
 
-In **Settings → Orchestration**, leave **Automatic** selected to use the running
+In **Settings → Orchestration → Advanced**, leave **Automatic** selected to use the running
 local decision model first, then the smallest installed local decision model,
 then the first dedicated remote decision connection. Shared OpenAI chat
 connections require explicit selection. Remote decision providers
@@ -36,10 +36,8 @@ when enabled in **Settings → Memory**. Fritz sends candidate sentences and
 saved memories to the decision model after a successful reply. This works
 even when the chat tool is off.
 
-Download a decision model from **Local Models** or add a decision provider in
-**Remote Models**. The catalog buttons in **Settings → Orchestration** open each list
-with its Decision Models filter active. Decision models are
-available to the decision tool after setup.
+You can also download a decision model from **Local Models** or add a decision
+provider in **Remote Models**. Both catalogs have a **Decision Models** filter.
 
 To keep local weights loaded, open the installed decision model in **Local
 Models** and click **Start**. A local chat model and one local decision model can
@@ -52,19 +50,26 @@ loaded for one judgment disappears when its process exits.
 
 ## Worker routing
 
-In **Settings → Orchestration**, choose a **Default Worker Model**. For one fixed
-worker model, leave **Route Workers by Task** off. For automatic routing,
-turn it on and choose an installed local or configured remote Decision Model.
-Choose at least one
-Fast or Reasoning model from Remote Models. Then enable **Worker Agents**.
-The Decision Tool can stay off. Each workspace saves its own choices.
-Only the worker models you select can receive delegated work.
+During Get Started or in **Orchestration → Simple → Set Up Task Routing**,
+review the models before approving delegation. The Plan Model follows your
+chat selection. Worker and Fast suggestions use the same connection as Plan.
+Fritz suggests a general-purpose worker and, where available, a tool-capable
+Fast model with the lowest combined catalog input and output rate for equal
+token counts. Rates are estimates. Several roles can share a model.
 
-| Selection | When Fritz uses it |
+| Role | Responsibility |
 | --- | --- |
-| Fast Model | Lookups, extraction, formatting and short summaries |
-| Reasoning Model | Complex analysis, verification and synthesis |
-| Default Worker Model | General or uncertain tasks, unassigned roles and all tasks when routing is off |
+| Plan Model | Plans the work, handles complex checks and writes the final answer |
+| Decision Model | Classifies delegated tasks in one batch per plan |
+| Worker Model | Handles general or uncertain tasks and tasks without an eligible specialist |
+| Fast Model | Handles routine lookups, extraction, formatting and short summaries |
+
+In **Advanced → Model Roles**, changing Plan changes the current chat model.
+Choose a Decision Model for routing, a Worker Model and optionally a separate
+Fast Model. Enable **Route Tasks with Decision Model** and **Worker Agents**.
+With routing off, all delegated tasks use Worker. The chat decision tool can
+stay off or use a different connection. Existing workspaces with a separate
+reasoning worker keep it under **Complex Tasks** until you choose **Plan Model**.
 
 For example, ask Fritz to delegate extracting dates from notes and comparing
 the dates for conflicts. The original chat model plans the tasks and writes
@@ -76,8 +81,8 @@ assignment, a truncation marker if needed, its source category and its
 dependency count. Assignments can contain private details. The selected worker
 providers receive the full assignments, declared dependency reports and data
 from each worker’s enabled source. Extra requests can increase latency and cost.
-A local router classifies on this Mac. Fast and Reasoning workers still use
-remote providers. **Include Local Chats** is required for any routing in a
+A local router classifies on this Mac. A separate Fast Model uses a remote
+provider. The Plan Model can reuse the resident chat model. **Include Local Chats** is required for any routing in a
 Fritz-managed local chat. If the selected local model is already running,
 Fritz reuses it. Stop a different running decision model before routing locally.
 
@@ -87,8 +92,16 @@ default directly. An ineligible default stops the plan. Custom endpoints with
 unknown capabilities can still fail during execution. Expand the monitor
 to see why Fritz selected each worker.
 
-Fritz uses a Fast or Reasoning model only when both the chosen class probability and
-the Decision Model’s confidence reach 75%. The threshold is a policy choice.
+Both the probability of the chosen class and the Decision Model’s confidence
+must meet the threshold below. Otherwise Fritz uses Worker. These preferences
+change routing thresholds only. They do not guarantee cost or answer quality.
+
+| Optimization | Fast task | Complex task |
+| --- | --- | --- |
+| Quality | 90% | 60% |
+| Balanced (default) | 75% | 75% |
+| Cost | 60% | 90% |
+
 Actual classification accuracy can vary. A missing connection or a failed
 judgment stops delegation. Choose another available model or turn routing off
 to use the default worker model for every task. See the
@@ -98,7 +111,7 @@ for examples of low confidence and role selection.
 ## OpenAI Decisions
 
 In **Remote Models**, set up **OpenAI** once. Choose **GPT-6 Luna**
-(`gpt-6-luna`) in **Orchestration** for the Decision Tool or worker routing.
+(`gpt-6-luna`) in **Orchestration → Advanced** for the Decision Tool or worker routing.
 Fritz uses the same Keychain entry for chat and the beta Decisions API.
 Your account needs access to Decisions. Choosing Luna for decisions leaves
 the chat model unchanged. Only standard OpenAI connections at
@@ -140,7 +153,7 @@ exceeding the model context.
 **PPLX Decider Flash v1.2 (Q8_0)** is a 5.16 GB download from Perplexity's pinned
 GGUF release. Fritz uses Metal for local text-only Noul, Choice, and Score
 judgments with a 4,096-token combined state and question budget. Install it in
-**Local Models**, then choose it in **Settings → Orchestration**. **Start** keeps it
+**Local Models**, then choose it in **Settings → Orchestration → Advanced**. **Start** keeps it
 loaded for successive judgments. The catalog recommends 12 GiB of system RAM.
 
 ## CLI

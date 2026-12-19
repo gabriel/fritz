@@ -42,10 +42,11 @@ follow-up questions, time calculations, file actions and reminder intent.
 1. On macOS 15 or later, open the downloaded DMG, drag Fritz to Applications,
    eject the disk image and open Fritz.
 2. On first launch, **Get Started with Fritz** offers a remote chat model
-   and an optional [decision model](docs/decision-models.md). Choose a provider
-   to see Fritz’s recommendation where available. You can change either model
-   or **Skip for now**. Remote providers receive the content you send them.
-   The decision tool stays off until you enable it. To run setup again in
+   followed by an optional [decision model](docs/decision-models.md) and
+   [orchestration](docs/chat.md#orchestration-skill). Choose a provider to see
+   Fritz’s recommendation where available. You can **Skip for now** at any step.
+   Remote providers receive the content you send them. The decision tool and
+   orchestration start off. To run setup again in
    your current workspace, choose **Help → Get Started with Fritz**.
 3. To choose a model later, click **Choose Model…** in the composer. Select **Local** to
    [download a model](docs/local-models.md) without an API key, or **Remote**
@@ -57,18 +58,16 @@ follow-up questions, time calculations, file actions and reminder intent.
    [import skills](docs/chat.md#skills) or configure tools. **Overview** shows
    the assembled prompt and token estimate. Open **Orchestration** with the
    branching arrow beside **Remote Models** in the toolbar or model picker.
-   It shares the controls in **Settings → Orchestration**. Choose a
-   **Default Worker Model** before enabling [worker agents](docs/chat.md#worker-agents)
-   for read-only tasks. Optionally [route those tasks](docs/decision-models.md#worker-routing)
-   with an installed local or configured remote Decision Model. Select the
-   worker models explicitly. [OpenAI Decisions](docs/decision-models.md#openai-decisions)
-   can use the same OpenAI connection as chat. Enable the built-in
-   [orchestration skill](docs/chat.md#orchestration-skill) in **Settings → Orchestration**
-   to guide the chat model through planning, delegation and review.
+   It shares the controls in **Settings → Orchestration**. In **Simple**,
+   turn on **Enable Orchestration** for planning. Expand **Set Up Task Routing**
+   to review the Plan, Decision, Worker and Fast models before enabling
+   [read-only workers](docs/chat.md#worker-agents). **Balanced** is the default.
+   **Advanced** has separate controls for the [orchestration skill](docs/chat.md#orchestration-skill),
+   model roles, worker access, [task routing](docs/decision-models.md#worker-routing) and decisions.
    [Monitor workers](docs/chat.md#monitor-a-plan) in the reply as they run or
    expand the reply’s work summary afterward.
    To let chat consult a [decision model](docs/decision-models.md), turn on
-   **Enable Decision Tool** in **Settings → Orchestration** and choose a model.
+   **Enable Decision Tool** in **Settings → Orchestration → Advanced** and choose a model.
    You can enable [automatic memories](docs/chat.md#automatic-memories) separately in **Settings → Memory**.
 5. Start a **New Chat** with ⌘N. Open [**Previous Chats**](docs/chat.md#previous-chats)
    to resume, archive or delete a conversation. You can also ask Fritz to look
