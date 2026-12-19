@@ -1,4 +1,5 @@
 import AppKit
+import FormsUI
 import Fritz
 import SwiftUI
 
@@ -279,9 +280,9 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
     }
 
     private var editorForm: some View {
-        Form {
+        GroupedForm {
             if initialModel == nil && providerOptions?.count != 1 { Section {
-                Picker("Provider", selection: $preset) {
+                FormPicker("Provider", selection: $preset) {
                     ForEach((providerOptions ?? AIProviderPreset.allCases).filter {
                         (!remoteOnly || AIProviderCategory.remote.contains($0))
                             && ($0.provider != .openAIDecisions || preset.provider == .openAIDecisions
@@ -290,7 +291,6 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
                         Text(provider.name).tag(provider)
                     }
                 }
-                .pickerStyle(.menu)
             }.disabled(nativeModel.state.isBusy) }
             if let initialModel, !managesLocalModels {
                 Section {
@@ -314,7 +314,7 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
                         .disabled(nativeModel.state.isBusy)
                     }
                     if let quantizedKVCache {
-                        Toggle("8-bit Chat KV Cache", isOn: quantizedKVCache)
+                        FormToggle("8-bit Chat KV Cache", isOn: quantizedKVCache)
                             .disabled(isSaving || nativeModel.state.isBusy)
                             .help("Uses an 8-bit cache the next time this model starts in chat.")
                     }
@@ -360,9 +360,6 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
                 remoteSections
             }
         }
-        .formStyle(.grouped)
-        .scrollContentBackground(.hidden)
-        .contentMargins(.vertical, 0, for: .scrollContent)
         .onScrollGeometryChange(for: CGFloat.self) { geometry in
             (geometry.contentSize.height + geometry.contentInsets.top + geometry.contentInsets.bottom).rounded(.up)
         } action: { _, height in
@@ -454,7 +451,7 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
     @ViewBuilder private var remoteSections: some View {
         Section {
             if requiresEndpoint { endpointField }
-            LabeledContent(apiKeyTitle) {
+            providerInput(apiKeyTitle) {
                 HStack(spacing: 8) {
                     Group {
                         if isAPIKeyVisible {
@@ -462,7 +459,8 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
                         } else {
                             SecureField(apiKeyTitle, text: $apiKey, prompt: Text(keyPrompt))
                         }
-                    }.labelsHidden().privacySensitive().accessibilityLabel(apiKeyTitle)
+                    }
+                    .labelsHidden().privacySensitive().accessibilityLabel(apiKeyTitle)
                     Button(isAPIKeyVisible ? "Hide API Key" : "Show API Key", systemImage: isAPIKeyVisible ? "eye.slash" : "eye") {
                         isAPIKeyVisible.toggle()
                     }
@@ -472,10 +470,10 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
             }
             if let model = preset.provider.decisionModel {
                 LabeledContent("Model", value: "\(model.displayName) · \(model.id)")
-                TextField("Connection name", text: $name)
+                providerField("Connection name", text: $name)
             } else if initialModel == nil {
                 if usesBedrockProfile {
-                    TextField("Inference Profile ID", text: $modelID)
+                    providerField("Inference Profile ID", text: $modelID)
                         .autocorrectionDisabled()
                 } else { LabeledContent("Models") {
                     HStack(spacing: 8) {
@@ -505,28 +503,13 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
             }
         }
         Section {
-            Button {
-                showsAdvanced.toggle()
-            } label: {
-                HStack {
-                    Text("Advanced")
-                    Spacer()
-                    Image(systemName: showsAdvanced ? "chevron.down" : "chevron.right")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .accessibilityHidden(true)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityValue(showsAdvanced ? "Expanded" : "Collapsed")
-
+            FormDisclosureButton(title: "Advanced", isExpanded: $showsAdvanced)
             if showsAdvanced {
                 if !requiresEndpoint && !sharedDecisionSetup { endpointField }
                 if category == .llm {
-                    TextField("Connection name", text: $name)
+                    providerField("Connection name", text: $name)
                     if showsManualModelID {
-                        TextField("Manual Model ID", text: $modelID, prompt: Text("Optional")).autocorrectionDisabled()
+                        providerField("Manual Model ID", text: $modelID, prompt: Text("Optional")).autocorrectionDisabled()
                     }
                 }
             }
@@ -541,13 +524,25 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
     }
 
     private var endpointField: some View {
-        HStack(spacing: 12) {
-            Text(endpointTitle).fixedSize()
-            TextField(endpointTitle, text: $endpoint, prompt: Text(endpointPrompt))
-                .labelsHidden().autocorrectionDisabled()
+        providerField(endpointTitle, text: $endpoint, prompt: Text(endpointPrompt), font: .callout)
+            .autocorrectionDisabled()
+    }
+
+    private func providerField(_ title: LocalizedStringKey, text: Binding<String>,
+                               prompt: Text? = nil, font: Font = .body) -> some View {
+        providerInput(title) {
+            TextField(title, text: text, prompt: prompt)
+                .font(font)
+                .labelsHidden()
                 .lineLimit(1).truncationMode(.middle)
-                .frame(maxWidth: .infinity)
-                .accessibilityLabel(endpointTitle)
+        }
+    }
+
+    private func providerInput<Control: View>(_ title: LocalizedStringKey, @ViewBuilder control: () -> Control) -> some View {
+        FormRow(title) {
+            control()
+                .multilineTextAlignment(.leading)
+                .frame(minWidth: 376)
         }
     }
 
@@ -603,8 +598,8 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
         } else { save() }
     }
     private var requiresAPIKey: Bool { preset.requiresAPIKey || usesBedrockProfile }
-    private var apiKeyTitle: String { requiresAPIKey ? "API Key" : "API Key (Optional)" }
-    private var endpointTitle: String { requiresEndpoint ? "Gateway URL" : "Gateway URL (Optional)" }
+    private var apiKeyTitle: LocalizedStringKey { requiresAPIKey ? "API Key" : "API Key (Optional)" }
+    private var endpointTitle: LocalizedStringKey { requiresEndpoint ? "Gateway URL" : "Gateway URL (Optional)" }
     private var endpointPrompt: String {
         if requiresEndpoint { return "https://api.example.com/v1" }
         return preset.baseURL.isEmpty ? preset.provider.endpoint : preset.baseURL
