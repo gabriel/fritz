@@ -1,4 +1,5 @@
 import AppKit
+import FormsUI
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -144,7 +145,7 @@ struct ModelStorageMoveSheet: View {
 
     var body: some View {
         FritzDialog("Moving Models") {
-            Form {
+            GroupedForm {
                 Section {
                     ProgressView(value: Double(storage.completed), total: Double(max(1, storage.total)))
                         .accessibilityLabel("Moving models")
@@ -157,9 +158,6 @@ struct ModelStorageMoveSheet: View {
                     }
                 }
             }
-            .formStyle(.grouped)
-            .scrollContentBackground(.hidden)
-            .contentMargins(.top, 0, for: .scrollContent)
         } actions: {
             Button("Cancel", action: cancel).keyboardShortcut(.cancelAction)
         }

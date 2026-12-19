@@ -1,3 +1,4 @@
+import FormsUI
 import Fritz
 import FritzUI
 import SettingsUI
@@ -283,7 +284,7 @@ struct ChatContextView: View {
                 }
                 .accessibilityLabel("Edit \(tool.name) description")
             }
-            DisclosureGroup("Parameters") {
+            FormDisclosure("Parameters") {
                 Text(tool.parameters).font(.system(.callout, design: .monospaced))
                     .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -509,7 +510,7 @@ private struct ContextSkills: View {
                         })
                     }))
                     .disabled(!enabled)
-                    DisclosureGroup("Instructions") {
+                    FormDisclosure("Instructions") {
                         Text(verbatim: skill.instructions)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .textSelection(.enabled)

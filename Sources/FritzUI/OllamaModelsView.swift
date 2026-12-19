@@ -1,3 +1,4 @@
+import FormsUI
 import SwiftUI
 
 public struct OllamaModelItem: Identifiable, Sendable {
@@ -58,7 +59,7 @@ public struct OllamaModelsView<ModelDetails: View, ErrorContent: View>: View {
   public var body: some View {
     VStack(alignment: .leading, spacing: 16) {
       Text("Ollama Models").font(.headline)
-      Form {
+      GroupedForm {
         Section {
           ModelPickerField("Model", models: models.map { model in
             .init(id: model.id, value: model.id, displayName: model.name,
@@ -71,9 +72,6 @@ public struct OllamaModelsView<ModelDetails: View, ErrorContent: View>: View {
           modelDetails
         }
       }
-      .formStyle(.grouped)
-      .contentMargins(.vertical, 0, for: .scrollContent)
-      .scrollContentBackground(.hidden)
       .background(contentBackground)
       .frame(height: 150)
 

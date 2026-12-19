@@ -72,9 +72,16 @@ for its Settings sidebar, forms, and popup pickers. Other apps can use the
 scene, pane content, and preference bindings.
 
 The Orchestration window and its Settings pane share a `GroupedForm` from
-[Swift Forms UI](https://github.com/gabriel/swift-forms-ui). The app target
-uses the `FormsUI` product for the form layout and switches, and `FritzUI`
-for the searchable model pickers.
+[Swift Forms UI](https://github.com/gabriel/swift-forms-ui). The provider
+editor, configuration transfers, model storage progress, and Ollama download
+dialogs in `FritzUI` also use `FormsUI`. The iOS provider and model screens
+use the same package with native grouped forms.
+
+Use `FormDisclosure` from `FormsUI` for inline details such as skill instructions
+and tool parameters. The provider editor uses `FormDisclosureButton` with a
+binding so each Advanced field remains a separate form row. Swift Forms UI
+owns the full-row click test. Fritz verifies resizing and interaction in
+the attached provider sheet.
 
 The `FritzUI` product provides SwiftUI controls and the complete Models configuration flow, including Fritz's
 provider registry store, native model installer, and local model process owner. Both the Fritz

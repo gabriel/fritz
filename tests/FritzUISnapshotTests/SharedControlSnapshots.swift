@@ -510,8 +510,8 @@ extension SharedControlSnapshots {
     func testAttachedRemoteModelAdvancedDisclosure() async throws {
         try DialogSnapshot.requireEnabled()
         let cases: [(preset: AIProviderPreset, name: String, advancedY: CGFloat)] = [
-            (.amazonBedrockRuntime, "remote-model-advanced", 215),
-            (.adapter(.openAIDecisions), "remote-decision-advanced", 252),
+            (.amazonBedrockRuntime, "remote-model-advanced", 250),
+            (.adapter(.openAIDecisions), "remote-decision-advanced", 292),
         ]
         for fixture in cases {
             for appearance in DialogSnapshot.appearances {
@@ -520,13 +520,13 @@ extension SharedControlSnapshots {
                 try await DialogSnapshot.withSheet(editor, appearance: appearance) { sheet in
                     let collapsed = try await DialogSnapshot.check(sheet, name: "\(fixture.name)-collapsed", appearance: appearance)
                     try assertFormFits(in: sheet)
-                    try clickAdvanced(in: sheet, y: fixture.advancedY)
+                    try clickRow(in: sheet, y: fixture.advancedY)
 
                     let expanded = try await DialogSnapshot.check(sheet, name: "\(fixture.name)-expanded", appearance: appearance)
                     try assertFormFits(in: sheet)
                     XCTAssertGreaterThan(expanded.height, collapsed.height)
                     XCTAssertEqual(expanded.width, collapsed.width)
-                    try clickAdvanced(in: sheet, y: fixture.advancedY)
+                    try clickRow(in: sheet, y: fixture.advancedY)
 
                     let recollapsed = try await DialogSnapshot.check(sheet, name: "\(fixture.name)-collapsed", appearance: appearance)
                     XCTAssertEqual(recollapsed, collapsed)
@@ -545,9 +545,8 @@ extension SharedControlSnapshots {
         XCTAssertLessThanOrEqual(document.frame.height, form.contentSize.height)
     }
 
-    private func clickAdvanced(in sheet: NSWindow, y: CGFloat) throws {
+    private func clickRow(in sheet: NSWindow, y: CGFloat) throws {
         let content = try XCTUnwrap(sheet.contentView)
-        // Exercise the blank middle of the Advanced row.
         let point = NSPoint(x: content.bounds.midX, y: content.bounds.height - y)
         for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
             let event = try XCTUnwrap(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],

@@ -59,8 +59,9 @@ Model license links live under Settings → General → Licenses, not setup dial
 The editable Model Storage picker lives only in General Settings. Download/setup
 views show the destination and a button opening that preference; preserve the setup
 selection and ordinary Settings page restoration.
-Model setup, download, and configuration transfer sheets use native navigation
-titles, forms, pickers, disclosure controls, and buttons without custom palettes or headers.
+Model setup, download, and configuration transfer sheets use Swift Forms UI
+for grouped forms. Keep native navigation titles, pickers, disclosure controls, and buttons
+without custom palettes or headers.
 Keep native system dialogs native. Let the `Settings` scene own the Settings
 menu item and Command-comma; do not register a duplicate command.
 No window or sheet may prevent the app from quitting. Keep the app-menu Quit
@@ -85,7 +86,7 @@ agent protocol in `docs/protocol.md`, and development procedures in
 Repository-owned skills live in `.agents/skills/`; see [sources and routing](docs/agents/skills.md).
 Use `macos-settings-ui` for Settings design, implementation, or review, and
 follow Fritz's Settings scene and window conventions above. Use
-`macos-form-inputs` for grouped form controls in any macOS window,
+`swift-forms-ui` for grouped form controls on macOS and iOS,
 `swiftui-patterns` for general SwiftUI implementation, `swiftui-pro` for focused reviews,
 `macos-design-guidelines` for HIG/accessibility questions, `swift-concurrency`
 for task/isolation work, `build-macos-apps` for build/debug/signing or AppKit

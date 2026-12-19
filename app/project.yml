@@ -9,7 +9,7 @@ packages:
     path: ..
   SwiftFormsUI:
     url: https://github.com/gabriel/swift-forms-ui.git
-    exactVersion: 0.1.0
+    revision: 2f9de4955e35597c0ae1817977deee22e2071d57
   SwiftSettingsUI:
     url: https://github.com/gabriel/swift-settings-ui.git
     exactVersion: 0.1.8
@@ -112,6 +112,8 @@ targets:
       - sdk: Security.framework
       - sdk: SystemConfiguration.framework
       - package: Textual
+      - package: SwiftFormsUI
+        product: FormsUI
     settings:
       base:
         PRODUCT_MODULE_NAME: FritzIOS
