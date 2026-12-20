@@ -50,14 +50,14 @@ loaded for one judgment disappears when its process exits.
 
 ## Worker routing
 
-In **Get Started with Fritz**, turn on **Enable Orchestration** and choose
+In **New Project**, turn on **Enable Orchestration** and choose
 a Plan Model. Once the provider is configured, you can review routing on the
 same screen or later in **Orchestration → Simple → Set Up Task Routing**.
-The Plan Model is the default for new chats and follows your model selection
+The Plan Model is the project default for new chats and follows your selection
 in each chat. Worker and Fast suggestions use the same connection as Plan.
 Choosing a Decision Model for routing leaves the chat decision tool unchanged.
 
-For OpenAI, Get Started recommends **GPT-6.3 Astra** for chat and Plan.
+For OpenAI, New Project recommends **GPT-6.3 Astra** for chat and Plan.
 **GPT-6.2 Sol** handles Worker tasks. **GPT-6 Luna** routes tasks through
 OpenAI Decisions and handles Fast tasks through the chat API. If the
 connection lacks Sol, the proposal uses Plan for Worker. If it lacks chat

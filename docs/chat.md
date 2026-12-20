@@ -8,14 +8,11 @@ share individual files. Use the sidebar to switch projects.
 
 ## Previous chats
 
-Choose **New Chat** (⌘N) to start with an empty transcript. A new project uses
-the app’s default model. Choosing a model in the composer saves it as the
-default for future chats in that project. Reopening an older chat restores its
-own selection and leaves the project default alone. If a saved model becomes
-unavailable, select another in the composer.
-
-Use **Help → Get Started with Fritz** to set the app’s default provider and model.
-The CLI and integrations that rely on the default provider also use this choice.
+Choose **New Chat** (⌘N) to start with an empty transcript. Chats in a project
+use the model you picked in **New Project**. Choosing a model in the composer
+saves it as the default for future chats in that project. Reopening an older
+chat restores its own selection and leaves the project default alone. If a
+saved model becomes unavailable, select another in the composer.
 
 Open **Previous Chats** in the toolbar to search and resume earlier conversations
 in the selected project. Resuming a conversation makes it the project’s current
@@ -34,7 +31,7 @@ a new chat keeps earlier transcripts out of the initial conversation context.
 
 ## Projects
 
-When you launch Fritz without any projects, **New Project** opens after setup.
+When you launch Fritz without any projects, **New Project** opens automatically.
 Keep the suggested name **First Project** or enter another. Cancel to continue
 in standalone Chat. Fritz asks again on the next launch if you have no projects.
 
@@ -42,6 +39,12 @@ Choose **File → New Project** (⇧⌘N) or the folder-plus button in the sideb
 The suggested folder follows the name you type. For example, “Spring Trip”
 creates `~/Documents/Fritz/Spring-Trip` when you save. Choose an existing folder
 explicitly with **Choose…** or turn off **Project Folder**.
+
+On the same form, choose a provider and **Default Model**, or turn on
+**Enable Orchestration** to choose a **Plan Model** and review task routing.
+The form starts with app defaults. Changes to Orchestration apply to this
+project. If there is no default model, **Create Without Model** lets you connect
+one later in the composer. Provider connections are shared across projects.
 
 Each sidebar row opens one current chat. Fritz remembers where you left off in
 each project across launches. Select **Chat** for conversations outside projects.
@@ -155,13 +158,13 @@ Context while preserving individual selections.
 
 ### Orchestration skill
 
-On Mac, choose **Enable Orchestration** during Get Started or in
+On Mac, choose **Enable Orchestration** in **New Project** or in
 **Settings → Orchestration → Simple**. It starts off. Enabling it lets the
-chat model use the built-in skill to plan a request. During Get Started,
+chat model use the built-in skill to plan a request. In **New Project**,
 the **Default Model** picker becomes **Plan Model**. On the same screen,
 review the [four model roles](decision-models.md#worker-routing) and select
-**Enable Routing & Finish** to approve delegation. If the roles are incomplete,
-**Finish** saves planning alone. **Skip for now** leaves orchestration unchanged.
+**Enable Routing & Create** to approve delegation. If the roles are incomplete,
+**Create Project** saves planning alone.
 In Simple, expand **Set Up Task Routing** to review the proposed models and
 choose **Enable Task Routing**. Worker providers can receive assignments,
 reports and data from enabled sources. Extra requests may cost more.

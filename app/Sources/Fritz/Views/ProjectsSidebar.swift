@@ -1,4 +1,5 @@
 import FormsUI
+import Fritz
 import FritzUI
 import SwiftUI
 import UniformTypeIdentifiers
@@ -96,8 +97,36 @@ struct ProjectEditor: View {
         _policy = State(initialValue: override ?? state.settings.orchestrationSetup)
     }
 
+    private var canSave: Bool {
+        !draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && state.workspace.canSwitchChat
+    }
+
     var body: some View {
-        FritzDialog(creating ? "New Project" : "Project Settings · \(draft.name)", separatesActions: true) {
+        Group {
+            if creating {
+                NewProjectView(providers: state.providers, localModels: state.localModels,
+                               settings: state.settings, details: details, instructions: instructions,
+                               canCreate: canSave, error: error, create: save)
+            } else {
+                settingsDialog
+            }
+        }
+        .disabled(saving)
+        .interactiveDismissDisabled(saving)
+        .padding(.top, 12)
+        .frame(width: 540, height: creating ? 620 : 480)
+        .fileImporter(isPresented: $choosingFolder, allowedContentTypes: [.folder]) { result in
+            do {
+                let folder = try result.get()
+                draft.folder = folder
+                if draft.name.isEmpty { draft.name = folder.lastPathComponent }
+                error = nil
+            } catch { self.error = error.localizedDescription }
+        }
+    }
+
+    private var settingsDialog: some View {
+        FritzDialog("Project Settings · \(draft.name)", separatesActions: true) {
             Picker("Project Settings", selection: $orchestration) {
                 Text("General").tag(false)
                 Text("Orchestration").tag(true)
@@ -112,35 +141,26 @@ struct ProjectEditor: View {
                     .padding(.horizontal, 24)
                 if custom {
                     FritzOrchestrationSettingsView(state: state, setup: $setup,
-                                                   projectID: creating ? nil : draft.id,
+                                                   projectID: draft.id,
                                                    policy: projectPolicy)
                 } else {
                     Text("Using app defaults from Settings → Orchestration.")
                         .foregroundStyle(.secondary).padding(.horizontal, 24)
                 }
             } else {
-                general
+                GroupedForm {
+                    details
+                    instructions
+                }
             }
             if let error {
                 Text(error).foregroundStyle(.red).padding(.horizontal, 24)
             }
         } actions: {
             Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-            Button(creating ? "Create Project" : "Save", action: save)
+            Button("Save") { save(nil, custom ? policy : nil) }
                 .keyboardShortcut(.defaultAction)
-                .disabled(draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !state.workspace.canSwitchChat)
-        }
-        .disabled(saving)
-        .interactiveDismissDisabled(saving)
-        .padding(.top, 12)
-        .frame(width: 540, height: 480)
-        .fileImporter(isPresented: $choosingFolder, allowedContentTypes: [.folder]) { result in
-            do {
-                let folder = try result.get()
-                draft.folder = folder
-                if draft.name.isEmpty { draft.name = folder.lastPathComponent }
-                error = nil
-            } catch { self.error = error.localizedDescription }
+                .disabled(!canSave)
         }
     }
 
@@ -151,54 +171,56 @@ struct ProjectEditor: View {
         })
     }
 
-    private var general: some View {
-        GroupedForm {
-            Section {
-                FormRow("Name") {
-                    TextField("Name", text: $draft.name, prompt: Text("Project name"))
-                        .labelsHidden()
-                        .textFieldStyle(.roundedBorder)
-                }
-                FormToggle("Project Folder", isOn: $usesFolder)
-                if usesFolder {
-                    let path = (draft.folder ?? FritzProject.defaultFolder(name: draft.name)).path
-                    HStack {
-                        Text((path as NSString).abbreviatingWithTildeInPath)
-                            .lineLimit(1).truncationMode(.middle).help(path)
-                        Spacer()
-                        if draft.folder != nil {
-                            Button("Use Default") { draft.folder = nil }
-                        }
-                        Button("Choose…") { choosingFolder = true }
+    private var details: some View {
+        Section {
+            FormRow("Name") {
+                TextField("Name", text: $draft.name, prompt: Text("Project name"))
+                    .labelsHidden()
+                    .textFieldStyle(.roundedBorder)
+            }
+            FormToggle("Project Folder", isOn: $usesFolder)
+            if usesFolder {
+                let path = (draft.folder ?? FritzProject.defaultFolder(name: draft.name)).path
+                HStack {
+                    Text((path as NSString).abbreviatingWithTildeInPath)
+                        .lineLimit(1).truncationMode(.middle).help(path)
+                    Spacer()
+                    if draft.folder != nil {
+                        Button("Use Default") { draft.folder = nil }
                     }
-                }
-            } footer: {
-                if usesFolder {
-                    Text("Chats in this project have read-only access. Folder instructions and requested files can reach the model.")
+                    Button("Choose…") { choosingFolder = true }
                 }
             }
-            Section {
-                TextField("Project instructions", text: $draft.instructions, axis: .vertical)
-                    .lineLimit(3...6)
-                    .textFieldStyle(.roundedBorder)
-            } header: {
-                Text("Instructions")
-            } footer: {
-                Text("Leave blank to use the default chat instructions.")
+        } footer: {
+            if usesFolder {
+                Text("Chats in this project have read-only access. Folder instructions and requested files can reach the model.")
             }
         }
     }
 
-    private func save() {
+    private var instructions: some View {
+        Section {
+            TextField("Project instructions", text: $draft.instructions, axis: .vertical)
+                .lineLimit(3...6)
+                .textFieldStyle(.roundedBorder)
+        } header: {
+            Text("Instructions")
+        } footer: {
+            Text("Leave blank to use the default chat instructions.")
+        }
+    }
+
+    private func save(_ model: ChatModelOption?, _ override: OrchestrationSetup?) {
         var project = draft
         let createFolder = usesFolder && draft.folder == nil
         project.folder = usesFolder ? draft.folder ?? FritzProject.defaultFolder(name: draft.name) : nil
-        project.configuration.orchestration = custom ? policy : nil
+        project.configuration.orchestration = override
         saving = true
         Task {
             defer { saving = false }
             do {
-                try await state.workspace.saveProject(project, creatingFolder: createFolder)
+                try await state.workspace.saveProject(project, creatingFolder: createFolder, initialModel: model)
+                if let model { state.providers.record(model) }
                 dismiss()
             } catch { self.error = error.localizedDescription }
         }

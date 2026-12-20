@@ -21,11 +21,10 @@ import ToastUI
         FritzSettingsTab(rawValue: settings.selectedTab) ?? .general
     }
     var projectEditor: ProjectEditorRequest?
-    var showsGettingStarted = false
     private var checkedInitialProject = false
 
     func offerFirstProject() {
-        guard !checkedInitialProject, !showsGettingStarted, workspace.canSwitchChat else { return }
+        guard !checkedInitialProject, workspace.canSwitchChat else { return }
         checkedInitialProject = true
         if workspace.projects.isEmpty, projectEditor == nil {
             projectEditor = ProjectEditorRequest(suggestedName: "First Project")
@@ -73,7 +72,6 @@ import ToastUI
             stop: runtime.stop
         ))
         runtime.sharedChatStopped = { [weak localModels] id in localModels?.sharedChatStopped(id) }
-        showsGettingStarted = LegacyProfiles.shared.current.isPrimary && workspace.database.isNew && settings.error == nil
     }
 
     private static func confirmModelSwitch(from current: String, to next: String, reply: @escaping (Bool) -> Void) {
@@ -304,13 +302,13 @@ struct FritzApp: App {
                     Task { await state.workspace.switchChat() }
                 }
                 .keyboardShortcut("n")
-                .disabled(state.showsGettingStarted || !state.workspace.canStartChat || state.projectEditor != nil)
+                .disabled(!state.workspace.canStartChat || state.projectEditor != nil)
                 Button("New Project…") {
                     openWindow(id: "main")
                     state.projectEditor = ProjectEditorRequest()
                 }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
-                .disabled(state.showsGettingStarted || !state.workspace.canSwitchChat || state.projectEditor != nil)
+                .disabled(!state.workspace.canSwitchChat || state.projectEditor != nil)
                 if LegacyProfiles.shared.all.count > 1 {
                     Menu("Open Legacy Data") {
                         ForEach(LegacyProfiles.shared.all) { profile in
@@ -325,13 +323,6 @@ struct FritzApp: App {
                 Divider()
                 Button("New Local Model") { openWindow(id: "local-models") }
                 Button("New Remote Model") { openWindow(id: "remote-models") }
-            }
-            CommandGroup(after: .help) {
-                Button("Get Started with Fritz") {
-                    state.showsGettingStarted = true
-                    openWindow(id: "main")
-                }
-                .disabled(!state.workspace.canSwitchChat)
             }
             CommandMenu("Chat") {
                 Button("Show Chat") { openWindow(id: "main") }.keyboardShortcut("1")
@@ -521,24 +512,14 @@ private struct FritzWorkspaceView: View {
             }
     }
 
-    @ViewBuilder private var content: some View {
-        if state.showsGettingStarted, let chat = state.workspace.selectedChat {
-            GettingStartedView(chat: chat, providers: state.providers, localModels: state.localModels,
-                               settings: state.settings) {
-                state.showsGettingStarted = false
-                state.offerFirstProject()
-            }
-            .background(FritzWindowStyle.contentBackground, in: .rect(cornerRadius: FritzWindowStyle.cornerRadius))
-            .padding(8)
-        } else {
-            NavigationSplitView {
-                ProjectsSidebar(workspace: state.workspace, editor: $state.projectEditor)
-                    .navigationSplitViewColumnWidth(min: 180, ideal: 240, max: 360)
-            } detail: {
-                workspace.frame(minWidth: ChatVisualStyle.minimumWindowWidth)
-            }
-            .navigationSplitViewStyle(.balanced)
+    private var content: some View {
+        NavigationSplitView {
+            ProjectsSidebar(workspace: state.workspace, editor: $state.projectEditor)
+                .navigationSplitViewColumnWidth(min: 180, ideal: 240, max: 360)
+        } detail: {
+            workspace.frame(minWidth: ChatVisualStyle.minimumWindowWidth)
         }
+        .navigationSplitViewStyle(.balanced)
     }
 
     private func configureOrchestration() {

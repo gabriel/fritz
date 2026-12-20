@@ -5,7 +5,7 @@ import SwiftUI
 
 /// Prefer general-purpose, tool-capable models for everyday conversations.
 /// Only offer a recommendation if this exact provider still lists it.
-enum GettingStartedRecommendations {
+enum ProjectModelRecommendations {
     static func chat(for provider: AIProviderPreset, in models: [ChatModelOption]) -> ChatModelOption? {
         let id: String
         switch provider {
@@ -44,7 +44,7 @@ extension WorkerRouting {
             }
             return
         }
-        let worker = GettingStartedRecommendations.chat(for: plan.displayProvider, in: choices) ?? plan
+        let worker = ProjectModelRecommendations.chat(for: plan.displayProvider, in: choices) ?? plan
         defaultModel = Target.from(worker)
         guard !plan.provider.isNative else { return }
         let priced = choices.compactMap { model -> (model: ChatModelOption, rate: Double)? in
@@ -64,35 +64,29 @@ extension WorkerRouting {
     }
 }
 
-struct GettingStartedView: View {
-    let chat: ChatStore
+struct NewProjectView<Details: View, Instructions: View>: View {
     let providers: ProviderStore
     let localModels: LocalModelRuntimeStore
     let settings: AppSettings
-    let finish: () -> Void
+    let details: Details
+    let instructions: Instructions
+    let canCreate: Bool
+    let error: String?
+    let create: (ChatModelOption?, OrchestrationSetup?) -> Void
 
-    @State private var provider: AIProviderPreset
+    @Environment(\.dismiss) private var dismiss
+    @State private var provider: AIProviderPreset = .adapter(.openAI)
     @State private var chatID: String?
     @State private var manualID = ""
     @State private var setup: ChatModelOption?
     @State private var inventory: DecisionModelInventory?
     @State private var inventoryError: String?
     @State private var refresh = UUID()
-    @State private var orchestration: OrchestrationSetup
-    @State private var saveTask: Task<Void, Never>?
-    @State private var saveError: String?
+    @State private var policy: OrchestrationSetup?
 
-    init(chat: ChatStore, providers: ProviderStore, localModels: LocalModelRuntimeStore,
-         settings: AppSettings, finish: @escaping () -> Void) {
-        self.chat = chat
-        self.providers = providers
-        self.localModels = localModels
-        self.settings = settings
-        self.finish = finish
-        let model = providers.defaultChatModel ?? chat.selectedModel
-        _provider = State(initialValue: model?.displayProvider ?? .adapter(.openAI))
-        _chatID = State(initialValue: model?.id)
-        _orchestration = State(initialValue: settings.orchestrationSetup)
+    private var orchestration: OrchestrationSetup {
+        get { policy ?? settings.orchestrationSetup }
+        nonmutating set { policy = newValue }
     }
 
     private var chatChoices: [ChatModelOption] {
@@ -114,83 +108,76 @@ struct GettingStartedView: View {
                                    provider: provider.provider, modelID: id, baseURL: provider.baseURL)
         }
         if let chatID { return choices.first { $0.id == chatID } }
-        return GettingStartedRecommendations.chat(for: provider, in: choices)
+        return ProjectModelRecommendations.chat(for: provider, in: choices)
             ?? choices.first { $0.connectionID != nil }
     }
 
     var body: some View {
         let choices = chatChoices
         let model = selected(in: choices)
-        let controls = OrchestrationControls(settings: settings, setup: $orchestration, plan: model,
-                                              inventory: inventory, catalog: providers.modelCatalog)
+        let controls = OrchestrationControls(settings: settings, setup: Binding(
+            get: { orchestration }, set: { orchestration = $0 }
+        ), plan: model, inventory: inventory, catalog: providers.modelCatalog)
         let proposal = controls.proposal
-        ScrollView {
-            VStack(spacing: 16) {
-                Image(nsImage: NSApp.applicationIconImage)
-                    .resizable().scaledToFit().frame(width: 60, height: 60)
-                    .accessibilityHidden(true)
-                Text("Get Started with Fritz")
-                    .font(.system(size: 26, weight: .bold))
-                    .accessibilityAddTraits(.isHeader)
-                VStack(spacing: 12) {
+        FritzDialog("New Project", separatesActions: true) {
+            GroupedForm {
+                details
+                Section {
                     controls.toggle
                     if providers.hasLoadedModels {
-                        Divider()
                         modelChoices(choices, selected: model)
                         if orchestration.enabled {
-                            Divider()
                             controls.optimization
                             if model?.connectionID != nil {
                                 routingChoices(proposal)
                             }
                         }
-                    } else if let error = providers.error {
-                        Text(error).foregroundStyle(.red)
-                        Button("Retry") { Task { await providers.refresh() } }
-                    } else {
-                        ProgressView("Loading Providers")
                     }
-                }
-                .padding(18)
-                .background(ChatVisualStyle.subtleFill, in: .rect(cornerRadius: 16))
-
-                VStack(spacing: 6) {
-                    if orchestration.enabled {
-                        Text(OrchestrationControls.summary)
-                        if model?.connectionID != nil {
-                            if let inventoryError {
-                                Text(inventoryError).foregroundStyle(.red)
-                                Button("Retry") { refresh = UUID() }
-                            } else if inventory == nil {
-                                ProgressView("Loading Decision Models")
+                } footer: {
+                    VStack(alignment: .leading, spacing: 5) {
+                        if !providers.hasLoadedModels {
+                            if let error = providers.error {
+                                Text(error).foregroundStyle(.red)
+                                Button("Retry") { Task { await providers.refresh() } }
                             } else {
-                                controls.feedback(proposal)
+                                ProgressView("Loading Providers")
                             }
+                        } else if orchestration.enabled {
+                            Text(OrchestrationControls.summary)
+                            if model?.connectionID != nil {
+                                if let inventoryError {
+                                    Text(inventoryError).foregroundStyle(.red)
+                                    Button("Retry") { refresh = UUID() }
+                                } else if inventory == nil {
+                                    ProgressView("Loading Decision Models")
+                                } else {
+                                    controls.feedback(proposal)
+                                }
+                            }
+                        } else if let issue = settings.orchestrationSkillIssue {
+                            Text(issue).foregroundStyle(.red)
                         }
-                    } else if let issue = settings.orchestrationSkillIssue {
-                        Text(issue).foregroundStyle(.red)
+                        if providers.hasLoadedModels && !provider.provider.isNative {
+                            Text("Your provider receives your messages and shared context. Fritz stores keys in Keychain.")
+                        }
                     }
-                    if !provider.provider.isNative {
-                        Text("Your provider receives your messages and shared context. Fritz stores keys in Keychain.")
-                    }
-                    if let saveError { Text(saveError).foregroundStyle(.red) }
                 }
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-
-                actions(model, controls: controls, proposal: proposal)
+                instructions
             }
-            .frame(maxWidth: 460)
-            .padding(24)
-            .frame(maxWidth: .infinity)
+            if let error {
+                Text(error).foregroundStyle(.red).padding(.horizontal, 24)
+            }
+        } actions: {
+            actions(model, controls: controls, proposal: proposal)
         }
-        .defaultScrollAnchor(.center, for: .alignment)
-        .disabled(saveTask != nil)
-        .onDisappear { saveTask?.cancel() }
+        .onChange(of: providers.hasLoadedModels, initial: true) {
+            if providers.hasLoadedModels, let model = providers.defaultChatModel {
+                provider = model.displayProvider
+                chatID = model.id
+            }
+        }
         .onChange(of: providers.modelDownloads.completedDownloads) { refresh = UUID() }
         .onChange(of: providers.connections) { refresh = UUID() }
-        .onChange(of: settings.orchestrationSetup) { _, value in orchestration = value }
         .task(id: orchestration.enabled && model?.connectionID != nil ? refresh : nil) {
             guard orchestration.enabled, model?.connectionID != nil else { return }
             await loadDecisions()
@@ -207,7 +194,6 @@ struct GettingStartedView: View {
                 let saved = ChatModelOption(connection: connection)
                 provider = saved.displayProvider
                 chatID = saved.id
-                saveError = nil
             }
         }
     }
@@ -217,7 +203,6 @@ struct GettingStartedView: View {
             provider = value
             chatID = nil
             manualID = ""
-            saveError = nil
         })) {
             ForEach(AIProviderPreset.allCases.filter { $0.category == .llm }) { preset in
                 Text(preset.provider.isNative ? "On This Mac" : preset.name).tag(preset)
@@ -236,7 +221,6 @@ struct GettingStartedView: View {
                 ChatModelPickerPopover.item($0, installedLocalIDs: installed)
             }, selectedModelID: model?.id, showsFilters: false) { choice in
                 chatID = choice.id
-                saveError = nil
             }
         }
     }
@@ -274,58 +258,29 @@ struct GettingStartedView: View {
         }
     }
 
-    private func actions(_ model: ChatModelOption?, controls: OrchestrationControls,
-                         proposal: WorkerRouting) -> some View {
-        let needsSetup = model?.connectionID == nil
+    @ViewBuilder private func actions(_ model: ChatModelOption?, controls: OrchestrationControls,
+                                      proposal: WorkerRouting) -> some View {
         let offerRouting = orchestration.enabled && !orchestration.workers && controls.ready(proposal)
-        let setupTitle = provider.provider.isNative ? "Set Up Model…" : "Set Up Provider…"
-        let waiting = orchestration.enabled && !needsSetup && inventory == nil && inventoryError == nil
-        return HStack(spacing: 18) {
-            Button("Skip for now", action: finish)
-                .buttonStyle(FritzButtonStyle(.link))
-                .keyboardShortcut(.cancelAction)
-            Button(needsSetup ? setupTitle : offerRouting ? "Enable Routing & Finish" : "Finish") {
-                guard let model else { return }
-                if needsSetup {
-                    setup = model
-                } else {
-                    var approved = orchestration
-                    if offerRouting {
-                        approved.routing = proposal
-                        approved.workers = true
-                    }
-                    save(model, orchestration: approved)
+        Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+        if let model, model.connectionID != nil {
+            Button(offerRouting ? "Enable Routing & Create" : "Create Project") {
+                var approved = orchestration
+                if offerRouting {
+                    approved.routing = proposal
+                    approved.workers = true
                 }
+                create(model, policy != nil || offerRouting ? approved : nil)
             }
-            .buttonStyle(FritzButtonStyle(.floatingPrimary, size: .extraLarge))
+            .disabled(!canCreate || (orchestration.enabled && inventory == nil && inventoryError == nil))
             .keyboardShortcut(.defaultAction)
-            .disabled(!providers.hasLoadedModels || model == nil || waiting)
-            if saveTask != nil { ProgressView().controlSize(.small) }
-        }
-    }
-
-    private func save(_ model: ChatModelOption, orchestration: OrchestrationSetup) {
-        saveError = nil
-        saveTask = Task {
-            defer { saveTask = nil }
-            do {
-                try await providers.setDefaultChatModel(model)
-                try Task.checkCancellation()
-                guard await chat.applySetupDefault(model) else {
-                    saveError = chat.error
-                    return
-                }
-                try Task.checkCancellation()
-                settings.orchestrationSetup = orchestration
-                if let error = settings.error {
-                    saveError = error
-                    return
-                }
-                providers.record(model)
-                finish()
-            } catch {
-                if !Task.isCancelled { saveError = error.localizedDescription }
+        } else {
+            if providers.defaultChatModel == nil && (providers.hasLoadedModels || providers.error != nil) {
+                Button("Create Without Model") { create(nil, policy) }
+                    .disabled(!canCreate)
             }
+            Button(provider.provider.isNative ? "Set Up Model…" : "Set Up Provider…") { setup = model }
+                .disabled(!providers.hasLoadedModels || model == nil)
+                .keyboardShortcut(.defaultAction)
         }
     }
 

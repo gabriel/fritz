@@ -264,7 +264,7 @@ struct OrchestrationControls {
         guard setup.enabled, !setup.workers else { return routing }
         routing.enableRouting(decision: settings.decisionModel)
         if routing.decisionModel == nil, let inventory {
-            let preferred = GettingStartedRecommendations.decision(for: plan?.provider, hardware: .current)
+            let preferred = ProjectModelRecommendations.decision(for: plan?.provider, hardware: .current)
             let ready = inventory.routingItems
             let shared = plan?.connectionID.map { "remote:\($0.uuidString.lowercased())" }
             routing.decisionModel = ready.first { $0.id == shared }?.id

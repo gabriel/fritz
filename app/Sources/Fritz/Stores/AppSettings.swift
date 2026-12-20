@@ -87,7 +87,7 @@ struct WorkerRouting: Codable, Equatable, Sendable {
     }
 }
 
-/// A draft for Get Started and a live projection of the independent Advanced controls.
+/// A draft for New Project and a live projection of the independent Advanced controls.
 struct OrchestrationSetup: Codable, Equatable, Sendable {
     var skill: Bool
     var workers: Bool

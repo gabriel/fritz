@@ -45,9 +45,13 @@ import ToastUI
 
     private func newChatPreferences(from current: ChatStore, in projectID: UUID) throws -> ChatPreferences {
         let sameProject = current.projectID == projectID
-        let choice = try appSettings.projectModel(for: projectID) ?? defaultChatModel().map(ChatPreferences.defaults)
-        guard let choice else { return sameProject ? current.newChatPreferences : ChatPreferences() }
         let previous = current.newChatPreferences
+        let remembered = try appSettings.projectModel(for: projectID)
+        // The first chat carries the model chosen in New Project. Until the user
+        // changes it, keep that selection even when the app default changes.
+        if remembered == nil, sameProject, current.project != nil, previous.modelID != nil { return previous }
+        let choice = remembered ?? defaultChatModel().map(ChatPreferences.defaults)
+        guard let choice else { return sameProject ? previous : ChatPreferences() }
         if sameProject, choice.connectionID == previous.connectionID, choice.modelID == previous.modelID {
             return previous
         }
@@ -118,7 +122,7 @@ import ToastUI
         } catch { self.error = "Could not switch chats: \(error.localizedDescription)" }
     }
 
-    func saveProject(_ draft: FritzProject, creatingFolder: Bool) async throws {
+    func saveProject(_ draft: FritzProject, creatingFolder: Bool, initialModel: ChatModelOption? = nil) async throws {
         guard let current = selectedChat, canSwitchChat else {
             throw AgentFailure(message: "Finish the current chat activity before saving the project.")
         }
@@ -130,8 +134,11 @@ import ToastUI
                 throw AgentFailure(message: "Could not save the current chat.")
             }
         }
-        let project = try await repository.saveProject(draft, creatingFolder: creatingFolder,
-                                                       firstChat: creating ? newChatPreferences(from: current, in: draft.id) : nil)
+        if let initialModel, !creating || initialModel.category != .llm || initialModel.connectionID == nil {
+            throw AgentFailure(message: "Choose a configured chat model for the new project.")
+        }
+        let firstChat = creating ? (initialModel ?? defaultChatModel()).map(ChatPreferences.defaults) ?? ChatPreferences() : nil
+        let project = try await repository.saveProject(draft, creatingFolder: creatingFolder, firstChat: firstChat)
         if let index = projects.firstIndex(where: { $0.id == project.id }) {
             projects[index] = project
             if current.projectID == project.id { current.applyProject(project) }

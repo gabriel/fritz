@@ -484,14 +484,6 @@ private struct CompactionReceipt: Decodable {
         }
     }
 
-    /// Setup can be reopened from Help while a conversation is in progress.
-    func applySetupDefault(_ model: ChatModelOption) async -> Bool {
-        guard project == nil,
-              selectedModel == nil || (messages.isEmpty && !hasDraftText && attachments.isEmpty) else { return true }
-        select(model)
-        return await savePreferences()
-    }
-
     func select(_ model: ChatModelOption, restoring: Bool = false) {
         guard model.category == .llm, !isResponding else { return }
         let initial = loadedPreferences.modelID == nil

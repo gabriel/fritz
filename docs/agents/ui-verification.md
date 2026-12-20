@@ -10,22 +10,21 @@ Trace shared style/layout components to their consuming views. Check the
 relevant light/dark, empty, populated, loading, and error states. For changes to
 the following surfaces, include these behaviors:
 
-- **First launch** — Check the single Get Started screen at the default and
-  minimum window sizes in both appearances. Verify that Enable Orchestration
-  is first and off. Check Skip, Escape and Quit. After Finish or Skip, confirm
-  New Project suggests First Project when no project exists. Cancel, reopen the
-  window and ensure the sheet stays closed until the next launch. Create a
-  project and confirm relaunch resumes chat without a sheet. Reopen
-  Help → Get Started with Fritz with a draft, then with the chat window closed.
-  Confirm the same window opens and the draft survives.
+- **First launch and New Project** — Check the project sheet at the default and
+  minimum window sizes in both appearances. With no projects, verify that launch
+  offers First Project directly. Cancel, reopen the window and confirm the sheet
+  stays closed until the next launch. Create a project and relaunch into chat.
+  Open New Project from the sidebar, File menu and ⇧⌘N. Each should show the
+  same name, optional folder, model, orchestration and instructions controls.
+  Verify Cancel, Escape and Quit, including with a draft in the current chat.
   With orchestration off, check provider recommendations, manual IDs, local
-  downloads, cancellation, errors and retry. Choose a mock provider with two
-  chat models. Finish and verify the exact default survives restart, applies to
-  new chats and projects and preserves a previous conversation’s model.
+  downloads, cancellation, errors, retry and creation without a model.
+  Pick different models for two projects on a mock provider. Verify new chats
+  use each chosen model after relaunch and the app default is unchanged.
   Toggle orchestration on and off. Verify Default Model and Plan Model keep
   the same selection. Check that routing controls appear on the same screen
-  once connected. Skip to discard edits. Finish with planning only, then with
-  four roles and Balanced selected. Neither path should enable the separate
+  once connected. Create a project with planning alone, then another with
+  four roles and Balanced selected. Neither should enable the separate
   chat decision tool. With OpenAI, verify GPT-6.3 Astra for Plan, GPT-6.2 Sol
   for Worker, GPT-6 Luna through Decisions for routing and chat Luna for Fast.
   Change Worker and Fast, approve routing and verify the choices after relaunch.
