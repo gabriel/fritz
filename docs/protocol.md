@@ -527,7 +527,7 @@ turn's registered tools. Workers can use only the named source's reads.
 | `calendar` | `read_calendar_events` |
 | `reminders` | `list_reminders` |
 | `mail` | `search_mail` |
-| `history` | `search_past_chats` |
+| `history` | `search_past_chats` and, in Global Chat, `list_projects`, `inspect_project`, `search_project_chats` |
 | `web` | `search_web`, `read_web_result` |
 | `folder` | `list_files`, `read_file` |
 
@@ -694,9 +694,26 @@ Send `chatId` without a query to read from the beginning or include the match
 at most 8 KiB of text in `messages`. Join parts by `sequence` in response order.
 For either operation, repeat the request with `nextCursor` as `cursor` to page.
 The app restricts every search, direct read and continuation to unarchived previous
-sessions in the current project. Standalone chats share their own history scope. Only completed message text is available. Drafts, attachment payloads,
-tool records and legacy threads are excluded. Activity omits arguments and
-results, and subsequent turns do not replay these tool exchanges.
+sessions in the current project. Global Chat has its own previous sessions.
+
+With history enabled, Global Chat also advertises three read-only desktop tools.
+The app verifies that the calling thread is the active Global Chat on every call,
+including direct reads and continuations.
+
+- `list_projects` returns up to ten configured projects with `projectId` and
+  `name`. Optional `query` matches a literal substring of the name (up to 120
+  characters). Pass `nextCursor` back as `cursor` to continue.
+- `inspect_project` takes one `projectId`. It returns the name, folder attachment
+  flag, unarchived chat count, current chat ID and saved model if available,
+  and the effective Orchestration configuration. It omits paths and instructions.
+- `search_project_chats` uses the same arguments, limits and pagination as
+  `search_past_chats`, with an optional `projectId` filter. It includes current
+  chats across configured projects. Results identify the project by `projectId`
+  and `projectName`. A supplied project filter also applies to a direct `chatId` read.
+
+All history tools exclude archived chats, drafts, attachment payloads, tool
+records and legacy threads. Only completed message text is available. Activity
+omits arguments and results, and later turns do not replay these tool exchanges.
 
 macOS Chat may advertise the `ask_user` desktop tool with a required
 `question` string. The host shows the question inline in Chat. An explicit

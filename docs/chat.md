@@ -25,15 +25,30 @@ chat. Finish or stop a response before switching.
 
 Ask a model with tool support a question like “What ferry did we pick in our trip
 chat?” Fritz can search message previews and read earlier messages in the same
-project on demand. Chats outside projects can search other standalone chats. The selected model, including a remote provider, receives
-the retrieved text. The tool skips drafts, attachments and tool records. Starting
-a new chat keeps earlier transcripts out of the initial conversation context.
+project on demand. Starting a new chat keeps earlier transcripts out of the
+initial conversation context.
+
+## Global Chat
+
+Select **Global Chat** above the projects in the sidebar. Try asking “What did
+we decide about travel dates across my projects?” or “Which projects use
+Orchestration?” A model with tool support can list projects, inspect their
+model and Orchestration settings, and search or read current and previous
+project conversations. Global Chat keeps its own draft and transcript.
+**Previous Chats** here shows earlier conversations outside projects.
+
+The tools are read-only. They skip archived chats, drafts, attachments and
+tool records. Inspecting a project shows whether it has a folder without
+revealing the path or granting access to files. The selected model and any
+assigned history workers, including remote providers, receive retrieved data.
+To disable chat lookups across the app, open **Context → Tool Definitions**
+in Global Chat and turn off **Search Chats and Inspect Projects**.
 
 ## Projects
 
 When you launch Fritz without any projects, **New Project** opens automatically.
 Keep the suggested name **First Project** or enter another. Cancel to continue
-in standalone Chat. Fritz asks again on the next launch if you have no projects.
+in **Global Chat**. Fritz asks again on the next launch if you have no projects.
 
 Choose **File → New Project** (⇧⌘N) or the folder-plus button in the sidebar.
 The suggested folder follows the name you type. For example, “Spring Trip”
@@ -47,7 +62,7 @@ project. If there is no default model, **Create Without Model** lets you connect
 one later in the composer. Provider connections are shared across projects.
 
 Each sidebar row opens one current chat. Fritz remembers where you left off in
-each project across launches. Select **Chat** for conversations outside projects.
+each project across launches. Select **Global Chat** for conversations outside projects.
 Use **New Chat** (⌘N) in the main window to start fresh. The previous conversation
 stays in **Previous Chats** for that project.
 
@@ -116,7 +131,7 @@ selectable without extra controls until their capabilities are reviewed and adde
 
 Beside the model search field, the chip icon opens **Local Models** and the cloud
 icon opens **Remote Models**. The branching arrow opens [**Orchestration**](#orchestration-skill)
-for the current project or the app defaults for standalone chats. All three buttons also appear in the center of the
+for the current project or the app defaults for Global Chat. All three buttons also appear in the center of the
 chat toolbar. Use the **Local** and **Remote** filters to narrow the list.
 Provider filters fill up to two rows, with OpenAI, Anthropic, Google, Ollama, and
 OpenRouter first. The ellipsis shows additional providers. The selected model’s

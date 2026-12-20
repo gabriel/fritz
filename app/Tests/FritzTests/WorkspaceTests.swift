@@ -417,14 +417,17 @@ import FritzUpdates
             request = json.loads(line)
             params = request["params"]
             if request["method"] == "chat":
-                assert "search_past_chats" in params["desktopTools"]
+                assert {"search_past_chats", "list_projects", "inspect_project", "search_project_chats"} <= set(params["desktopTools"])
                 assert [m["content"] for m in params["messages"]] == ["What was our plan?"]
-                emit(request["id"], type="host_tool_call", toolCallId="find", name="search_past_chats",
-                     details=json.dumps({"query": "ferry"}))
+                emit(request["id"], type="host_tool_call", toolCallId="list", name="list_projects", details="{}")
             elif request["method"] == "chat.toolResult":
                 result = params["result"]
                 assert "unsent" not in json.dumps(result)
-                if params["toolCallId"] == "find":
+                if params["toolCallId"] == "list":
+                    assert result == {"projects": []}
+                    emit(params["requestId"], type="host_tool_call", toolCallId="find", name="search_past_chats",
+                         details=json.dumps({"query": "ferry"}))
+                elif params["toolCallId"] == "find":
                     match, = result["chats"]
                     emit(params["requestId"], type="host_tool_call", toolCallId="read", name="search_past_chats",
                          details=json.dumps({"chatId": match["chatId"], "cursor": match["cursor"]}))

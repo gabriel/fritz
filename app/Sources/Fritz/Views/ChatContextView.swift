@@ -227,7 +227,7 @@ struct ChatContextView: View {
             Section("Chat Tools") {
                 ForEach(ChatToolGroup.allCases, id: \.self) { group in
                     Toggle(isOn: enabled(group)) {
-                        Text(group.title)
+                        Text(group == .history && chat.project == nil ? "Search Chats and Inspect Projects" : group.title)
                         if let preview, !settings.disabledToolGroups.contains(group),
                            !preview.tools.contains(where: { $0.group == group }), let reason = group.unavailableReason {
                             Text(reason)

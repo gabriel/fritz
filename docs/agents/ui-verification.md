@@ -49,10 +49,13 @@ the following surfaces, include these behaviors:
   one with a chosen test folder and one without a folder. Check duplicate names,
   collisions with existing directories, Cancel, Escape and Quit. Check that each
   project has one selectable row without thread titles or a disclosure arrow.
-  Switch projects and the standalone Chat with keyboard and mouse. Use New Chat,
+  Switch between projects and Global Chat with keyboard and mouse. Use New Chat,
   resume an older chat, switch projects and relaunch. Verify each project restores
   its current chat, draft and model. Check that Previous Chats and Archived show
   only the selected project’s history. Archive and restore from the toolbar.
+  From Global Chat, have a mock provider list projects, inspect one and look up
+  messages across both. Verify the tools disappear when chat search is disabled
+  or when switching into a project. Check that activity omits message text.
   Pick different models in two projects, reopen older conversations, and verify
   New Chat remembers each explicit model choice. Check the compact Astra / Sol /
   Luna label, hover details, planning alone, shared roles and an override that

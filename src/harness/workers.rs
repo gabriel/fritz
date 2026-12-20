@@ -32,7 +32,9 @@ fn source(tool: &str) -> Option<&'static str> {
         "read_calendar_events" => Some("calendar"),
         "list_reminders" => Some("reminders"),
         "search_mail" => Some("mail"),
-        "search_past_chats" => Some("history"),
+        "search_past_chats" | "list_projects" | "inspect_project" | "search_project_chats" => {
+            Some("history")
+        }
         "list_files" | "read_file" => Some("folder"),
         _ => None,
     }

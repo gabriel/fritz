@@ -15,7 +15,8 @@ struct ProjectsSidebar: View {
     var body: some View {
         ScrollViewReader { proxy in
             List(selection: selection) {
-                Label("Chat", systemImage: "bubble.left.and.bubble.right")
+                Label("Global Chat", systemImage: "globe")
+                    .help("Ask about projects and their chats")
                     .tag(ChatRepository.standaloneID)
                     .id(ChatRepository.standaloneID)
                 if !workspace.projects.isEmpty {

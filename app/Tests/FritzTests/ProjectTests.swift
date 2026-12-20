@@ -369,6 +369,94 @@ import Fritz
         }
     }
 
+    func testOnlyActiveGlobalChatCanInspectProjectsAndPageThroughTheirChats() async throws {
+        let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: try directory())
+        await workspace.restoreConversation()
+        let globalID = try XCTUnwrap(workspace.selectedChat?.threadID)
+        let repository = workspace.repository
+        let model = ChatModelOption(connection: ProviderConnection(name: "Fixture", provider: .openAICompatible, modelID: "test"))
+        let projectTools = Set(ProjectTool.allCases.map(\.rawValue))
+        func tools() throws -> Set<String> {
+            let chat = try XCTUnwrap(workspace.selectedChat)
+            let params = try chat.contextOptions.parameters(model: model, messages: [], browser: nil, calendar: nil, integrations: nil)
+            return Set(params["desktopTools"] as? [String] ?? [])
+        }
+
+        var trip = FritzProject(name: "Trip", folder: try directory(), instructions: "Private instructions")
+        trip.configuration.orchestration = OrchestrationSetup(skill: true, workers: false, routing: WorkerRouting())
+        let notes = FritzProject(name: "Notes")
+        func seedChat(in project: FritzProject) async throws -> UUID {
+            try await workspace.saveProject(project, creatingFolder: false, model: model)
+            XCTAssertTrue(try tools().isDisjoint(with: projectTools))
+            let chat = try XCTUnwrap(workspace.selectedChat)
+            chat.synchronizeModel(models: [model])
+            let turn = UUID()
+            _ = try await repository.beginTurn(thread: chat.threadID, turn: turn, prompt: "Ferry for \(project.name)",
+                                               preferences: .defaults(for: model), model: model)
+            try await repository.checkpoint(turn: turn, text: String(repeating: "A", count: 10_000),
+                terminal: .init(complete: true, provider: model.provider, modelID: model.modelID))
+            chat.draft = "Private draft"
+            return chat.threadID
+        }
+        let tripChat = try await seedChat(in: trip)
+        let tripID = tripChat.uuidString
+        let notesID = try await seedChat(in: notes)
+        let read = #"{"chatId":"\#(tripID)"}"#
+        for caller in [notesID, globalID] {
+            let denied = await repository.projectTool(.chats, details: read, from: caller)
+            XCTAssertNotNil(denied["error"])
+        }
+
+        await workspace.switchProject(to: ChatRepository.standaloneID)
+        XCTAssertEqual(workspace.selectedChat?.threadID, globalID)
+        XCTAssertTrue(try tools().isSuperset(of: projectTools))
+        workspace.appSettings.disabledToolGroups.insert(.history)
+        XCTAssertTrue(try tools().isDisjoint(with: projectTools.union(["search_past_chats"])))
+        workspace.appSettings.disabledToolGroups.remove(.history)
+
+        let list = await repository.projectTool(.list, details: #"{"query":"tri"}"#, from: globalID)
+        XCTAssertEqual(list["projects"] as? [[String: String]], [["projectId": trip.id.uuidString, "name": "Trip"]])
+        let filter = #"{"projectId":"\#(trip.id)"}"#
+        let summary = await repository.projectTool(.inspect, details: filter, from: globalID)
+        XCTAssertEqual(summary["currentChatId"] as? String, tripID)
+        XCTAssertEqual(summary["currentChatModel"] as? String, model.modelID)
+        XCTAssertEqual(summary["orchestrationEnabled"] as? Bool, true)
+        XCTAssertEqual(summary["hasFolder"] as? Bool, true)
+        XCTAssertFalse(String(describing: summary).contains("Private"))
+        XCTAssertFalse(String(describing: summary).contains(try XCTUnwrap(trip.folder).path))
+
+        let search = await repository.projectTool(.chats, details: #"{"query":"ferry"}"#, from: globalID)
+        let matches = try XCTUnwrap(search["chats"] as? [[String: String]])
+        XCTAssertEqual(Set(matches.compactMap { $0["projectName"] }), ["Trip", "Notes"])
+        let scoped = await repository.projectTool(.chats, details: filter, from: globalID)
+        let single = try XCTUnwrap(scoped["chats"] as? [[String: String]])
+        XCTAssertEqual(single.compactMap { $0["chatId"] }, [tripID])
+        let draft = await repository.projectTool(.chats, details: #"{"query":"Private"}"#, from: globalID)
+        XCTAssertEqual(draft["chats"] as? [[String: String]], [])
+
+        let first = await repository.projectTool(.chats, details: read, from: globalID)
+        let messages = try XCTUnwrap(first["messages"] as? [ChatRepository.HistoryResult])
+        XCTAssertEqual(messages.first?["text"] as? String, "Ferry for Trip")
+        let cursor = try XCTUnwrap(first["nextCursor"] as? String)
+        let next = #"{"chatId":"\#(tripID)","cursor":"\#(cursor)"}"#
+        let second = await repository.projectTool(.chats, details: next, from: globalID)
+        XCTAssertEqual(second["projectName"] as? String, "Trip")
+        XCTAssertNil(second["nextCursor"])
+        for invalid in [#"{"chatId":"\#(tripID)","projectId":"\#(notes.id)"}"#,
+                        #"{"chatId":"\#(globalID)"}"#, #"{"projectId":"bad"}"#, #"{"draft":"true"}"#] {
+            let response = await repository.projectTool(.chats, details: invalid, from: globalID)
+            XCTAssertNotNil(response["error"])
+        }
+
+        await workspace.switchProject(to: trip.id)
+        await workspace.switchChat()
+        try await repository.updateSession(tripChat, action: .archive)
+        await workspace.switchProject(to: ChatRepository.standaloneID)
+        let archived = await repository.projectTool(.chats, details: next, from: globalID)
+        XCTAssertNotNil(archived["error"])
+        await workspace.shutdown()
+    }
+
     func testSuggestedFolderIsOneSafeComponentAndMissingFolderDoesNotHideChats() async throws {
         let suggested = FritzProject.defaultFolder(name: "  Spring Trip  ")
         XCTAssertEqual(suggested.lastPathComponent, "Spring-Trip")

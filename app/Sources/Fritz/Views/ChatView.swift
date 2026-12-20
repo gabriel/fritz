@@ -161,11 +161,16 @@ struct ChatView: View {
                               calendar: calendar, integrations: integrations)
     }
 
+    private var emptyPrompt: String {
+        store.project == nil && store.contextOptions.canInspectProjects
+            ? "Ask Fritz about any project or chat" : "Ask Fritz anything"
+    }
+
     private var composer: ChatComposer {
         ChatComposer(
             draft: Binding(get: { store.mentionDraft }, set: store.editDraft),
             mentionRegistry: browserTabs.mentionRegistry,
-            placeholder: store.messages.isEmpty ? "Ask Fritz anything" : "Ask for follow-up changes",
+            placeholder: store.messages.isEmpty ? emptyPrompt : "Ask for follow-up changes",
             canSend: (store.canSend || store.canSubmitMemoryRequest) && !isPreparingModel,
             isPreparingModel: isPreparingModel,
             localModelStatus: localModelControlStatus,

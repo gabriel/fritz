@@ -281,7 +281,7 @@ private struct CompactionReceipt: Decodable {
         let override = project?.configuration.orchestration
         let workers = override.map { $0.workers && $0.routing.available(in: appSettings?.workerModels() ?? []) }
         let skills = override.flatMap { appSettings?.activeSkills(for: $0) }
-        return ChatContextOptions(instructions: chatInstructions, compactionInstructions: appSettings?.compactionInstructions,
+        return ChatContextOptions(globalChat: project == nil, instructions: chatInstructions, compactionInstructions: appSettings?.compactionInstructions,
                            harness: appSettings?.harness ?? HarnessSettings(),
                            includeMemories: appSettings?.includeMemories ?? true,
                            openUI: isOpenUIEnabled ? appSettings?.openUIInstructions : nil,
@@ -462,9 +462,9 @@ private struct CompactionReceipt: Decodable {
     func synchronizeModel(models: [ChatModelOption], defaultModel: ChatModelOption? = nil) {
         guard !isResponding else { return }
         var choice = loadedPreferences
-        if choice.modelID == nil, let project {
+        if choice.modelID == nil {
             do {
-                if let saved = try appSettings?.projectModel(for: project.id) {
+                if let project, let saved = try appSettings?.projectModel(for: project.id) {
                     choice = saved
                 } else if let defaultModel {
                     select(defaultModel, restoring: true)
@@ -595,6 +595,7 @@ private struct CompactionReceipt: Decodable {
     private func sendTurn(resolveMentions: ((ChatMentionDraft) -> BrowserToolScope)?,
                           calendar: CalendarAccess?, integrations: DesktopIntegrations?, allowMemoryOvercommit: Bool) {
         let options = contextOptions
+        let projectDefaults = appSettings?.orchestrationSetup
         let calendarScope = options.disabled.contains(.calendar) ? nil : calendar?.scope()
         guard canSend, let model = selectedModel, let connectionID = model.connectionID,
               validateAttachments() else { return }
@@ -700,6 +701,13 @@ private struct CompactionReceipt: Decodable {
                                     result = await askUser(event.details, entryID: turn)
                                 } else if event.name == "search_past_chats", !options.disabled.contains(.history) {
                                     result = await repository.searchPastChats(event.details, excluding: threadID)
+                                } else if let name = event.name, let tool = ProjectTool(rawValue: name) {
+                                    if options.canInspectProjects {
+                                        result = await repository.projectTool(tool, details: event.details, from: threadID,
+                                                                              defaults: projectDefaults)
+                                    } else {
+                                        result = ["error": "Project inspection is disabled for this chat."]
+                                    }
                                 } else if event.name == "read_calendar_events" {
                                     if usedCalendar {
                                         result = ["error": "Calendar already returned the events for this message."]

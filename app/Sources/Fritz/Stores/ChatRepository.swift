@@ -15,6 +15,10 @@ actor ChatRepository {
     private static let contextTurns = 128
     private static let summaryBytes = 4_000
     static let contextByteLimit = 1_000_000
+    private static let nonReplayableTools = """
+        'search_past_chats', 'list_projects', 'inspect_project', 'search_project_chats',
+        'read_calendar_events', 'load_skill', 'run_workers', 'worker_read', 'route_workers'
+        """
     private static let contextVersion = 1
 
     let directory: URL
@@ -526,7 +530,7 @@ actor ChatRepository {
                 CASE WHEN role = 'assistant' THEN metadata END AS metadata,
                 role = 'user' AND metadata IS NOT NULL AS has_attachments,
                 CASE WHEN tool_count = 0 THEN 0 ELSE
-                    (SELECT count(*) FROM tools WHERE entry_id = entries.id AND name NOT IN ('search_past_chats', 'read_calendar_events', 'load_skill', 'run_workers', 'worker_read', 'route_workers'))
+                    (SELECT count(*) FROM tools WHERE entry_id = entries.id AND name NOT IN (\(Self.nonReplayableTools)))
                 END AS replayable_tools
             FROM entries WHERE thread_id = ? AND sequence > ? ORDER BY sequence DESC LIMIT ?
             """, [.id(thread), .integer(covered), .integer(Int64(Self.contextTurns * 2))])
@@ -561,7 +565,7 @@ actor ChatRepository {
                 let toolRows = try db().query("""
                     SELECT call_id, name, summary, length(CAST(arguments AS BLOB)) AS args_bytes,
                     length(CAST(result AS BLOB)) AS result_bytes FROM tools
-                    WHERE entry_id = ? AND name NOT IN ('search_past_chats', 'read_calendar_events', 'load_skill', 'run_workers', 'worker_read', 'route_workers') ORDER BY position LIMIT 64
+                    WHERE entry_id = ? AND name NOT IN (\(Self.nonReplayableTools)) ORDER BY position LIMIT 64
                     """, [.id(replyID)])
                 let payloadBytes = toolRows.reduce(0) { $0 + Int(($1["args_bytes"]?.integer ?? 0) + ($1["result_bytes"]?.integer ?? 0)) + 128 }
                 guard toolRows.count == Int(count), bytes + payloadBytes + 128 <= remaining else {
@@ -687,61 +691,182 @@ actor ChatRepository {
 extension ChatRepository {
     typealias HistoryResult = [String: any Sendable]
 
+    func projectTool(_ tool: ProjectTool, details: String?, from current: UUID,
+                     defaults: OrchestrationSetup? = nil) -> HistoryResult {
+        do {
+            try Task.checkCancellation()
+            // Derive authority from the stored caller, never a model-supplied project ID.
+            guard try db().query("""
+                SELECT 1 FROM threads t JOIN navigation n ON n.thread_id = t.id
+                WHERE t.id = ? AND t.project_id = ? AND t.session = 1 AND t.archived = 0
+                """, [.id(current), .id(Self.standaloneID)]).first != nil else {
+                return ["error": "Project inspection is only available in Global Chat."]
+            }
+            guard let details, var args = try? JSONDecoder().decode([String: String].self, from: Data(details.utf8)) else {
+                return ["error": "Supply a JSON object of string arguments."]
+            }
+            switch tool {
+            case .list:
+                guard args.keys.allSatisfy({ ["query", "cursor"].contains($0) }),
+                      let (query, offset) = Self.listRequest(args) else {
+                    return ["error": "Supply an optional name query and the returned list cursor."]
+                }
+                let rows = try db().query("""
+                    SELECT id, substr(name, 1, 128) AS name FROM projects
+                    WHERE configuration IS NOT NULL AND id != ? AND instr(lower(name), lower(?)) > 0
+                    ORDER BY position DESC LIMIT 11 OFFSET ?
+                    """, [.id(Self.standaloneID), .text(query), .integer(offset)])
+                let projects = try rows.prefix(10).map {
+                    ["projectId": try $0.text("id"), "name": try $0.text("name")]
+                }
+                var result: HistoryResult = ["projects": projects]
+                if rows.count > 10 { result["nextCursor"] = String(offset + 10) }
+                return result
+            case .inspect:
+                guard args.count == 1, let raw = args["projectId"], let id = UUID(uuidString: raw),
+                      id != Self.standaloneID else { return ["error": "Supply one projectId from list_projects."] }
+                return try inspectProject(id, defaults: defaults)
+            case .chats:
+                var project: UUID?
+                if let raw = args.removeValue(forKey: "projectId") {
+                    guard let id = UUID(uuidString: raw), id != Self.standaloneID else {
+                        return ["error": "Use a projectId from list_projects."]
+                    }
+                    project = id
+                }
+                return try searchChats(args, scope: .projects(project))
+            }
+        } catch {
+            return ["error": "Could not inspect projects. Try again later."]
+        }
+    }
+
+    private func inspectProject(_ id: UUID, defaults: OrchestrationSetup?) throws -> HistoryResult {
+        guard let row = try db().query("""
+            SELECT substr(name, 1, 128) AS name, directory IS NOT NULL AS has_folder, configuration,
+                (SELECT count(*) FROM threads WHERE project_id = projects.id AND session = 1 AND archived = 0) AS chats
+            FROM projects WHERE id = ? AND configuration IS NOT NULL
+            """, [.id(id)]).first else { return ["error": "Project unavailable. List projects again."] }
+        let config = try JSONDecoder().decode(FritzProject.Configuration.self, from: Data(row.text("configuration").utf8))
+        var result: HistoryResult = ["projectId": id.uuidString, "name": try row.text("name"),
+            "hasFolder": try row.number("has_folder") == 1, "chatCount": try row.number("chats"),
+            "usesAppOrchestration": config.orchestration == nil]
+        if let chat = try currentSession(in: id) {
+            result["currentChatId"] = chat.uuidString
+            let model = try db().query("""
+                SELECT substr(json_extract(payload, '$.modelID'), 1, 256) AS model
+                FROM preferences WHERE thread_id = ?
+                """, [.id(chat)]).first?["model"]?.string
+            result["currentChatModel"] = model
+        }
+        if let policy = config.orchestration ?? defaults {
+            result["orchestrationEnabled"] = policy.enabled
+            result["workersEnabled"] = policy.workers
+            if policy.workers {
+                result["workerModel"] = policy.routing.defaultModel.map { String($0.model.prefix(256)) }
+                result["taskRouting"] = policy.routing.enabled
+                if policy.routing.enabled {
+                    result["optimization"] = policy.routing.optimization.rawValue
+                    result["fastModel"] = policy.routing.fast.map { String($0.model.prefix(256)) }
+                }
+            }
+        }
+        return result
+    }
+
+    private enum HistoryScope {
+        case previous(UUID)
+        case projects(UUID?)
+
+        var filter: (String, [SQLValue]) {
+            switch self {
+            case .previous(let current):
+                return ("t.id != ? AND t.project_id = (SELECT project_id FROM threads WHERE id = ? AND session = 1)",
+                        [.id(current), .id(current)])
+            case .projects(let project):
+                let clause = "p.configuration IS NOT NULL AND p.id != ?"
+                if let project { return (clause + " AND p.id = ?", [.id(standaloneID), .id(project)]) }
+                return (clause, [.id(standaloneID)])
+            }
+        }
+    }
+
+    private static func listRequest(_ args: [String: String]) -> (String, Int64)? {
+        let query = args["query"]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard query.unicodeScalars.count <= 120, let offset = Int64(args["cursor"] ?? "0"),
+              offset >= 0, offset <= Int64.max - 10 else { return nil }
+        return (query, offset)
+    }
+
     func searchPastChats(_ details: String?, excluding current: UUID) -> HistoryResult {
-        guard let details, let args = try? JSONDecoder().decode([String: String].self, from: Data(details.utf8)),
-              args.keys.allSatisfy({ ["query", "chatId", "cursor"].contains($0) }) else {
+        guard let details, let args = try? JSONDecoder().decode([String: String].self, from: Data(details.utf8)) else {
             return ["error": "Supply an optional query or chatId and optional cursor."]
         }
         do {
             try Task.checkCancellation()
-            if let raw = args["chatId"] {
-                guard let id = UUID(uuidString: raw), id != current, args["query"] == nil else {
-                    return ["error": "Use a previous chatId without a query."]
-                }
-                return try readSession(id, from: current, cursor: args["cursor"])
-            }
-            let query = args["query"]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            guard query.unicodeScalars.count <= 120, let offset = Int64(args["cursor"] ?? "0"), offset >= 0 else {
-                return ["error": "Use a query up to 120 characters and the returned list cursor."]
-            }
-            let rows = try db().query("""
-                SELECT t.id, datetime(t.updated_at, 'unixepoch') AS updated, e.sequence,
-                       substr(e.preview, max(1, instr(lower(e.preview), lower(?)) - 80), 240) AS excerpt
-                FROM threads t JOIN entries e ON e.thread_id = t.id AND e.sequence = (
-                    SELECT sequence FROM entries WHERE thread_id = t.id AND status = 1
-                    AND preview != '' AND instr(lower(preview), lower(?)) > 0
-                    ORDER BY sequence LIMIT 1
-                )
-                WHERE t.session = 1 AND t.archived = 0 AND t.id != ?
-                  AND t.project_id = (SELECT project_id FROM threads WHERE id = ? AND session = 1)
-                ORDER BY t.updated_at DESC, t.position DESC LIMIT 11 OFFSET ?
-                """, [.text(query), .text(query), .id(current), .id(current), .integer(offset)])
-            let chats = try rows.prefix(10).map { row in
-                ["chatId": try row.text("id"), "updatedUTC": try row.text("updated"),
-                 "excerpt": try row.text("excerpt"), "cursor": "\(try row.number("sequence")):0:0"]
-            }
-            var result: HistoryResult = ["chats": chats]
-            if rows.count > 10 { result["nextCursor"] = String(offset + 10) }
-            return result
+            return try searchChats(args, scope: .previous(current))
         } catch {
             return ["error": "Could not read chat history. Try again later."]
         }
     }
 
-    private func readSession(_ id: UUID, from current: UUID, cursor: String?) throws -> HistoryResult {
+    private func searchChats(_ args: [String: String], scope: HistoryScope) throws -> HistoryResult {
+        guard args.keys.allSatisfy({ ["query", "chatId", "cursor"].contains($0) }) else {
+            return ["error": "Supply an optional query or chatId and optional cursor."]
+        }
+        if let raw = args["chatId"] {
+            guard let id = UUID(uuidString: raw), args["query"] == nil else {
+                return ["error": "Use a chatId without a query."]
+            }
+            return try readSession(id, scope: scope, cursor: args["cursor"])
+        }
+        guard let (query, offset) = Self.listRequest(args) else {
+            return ["error": "Use a query up to 120 characters and the returned list cursor."]
+        }
+        let (filter, bindings) = scope.filter
+        let rows = try db().query("""
+            SELECT t.id, p.id AS project_id, substr(p.name, 1, 128) AS project_name,
+                   datetime(t.updated_at, 'unixepoch') AS updated, e.sequence,
+                   substr(e.preview, max(1, instr(lower(e.preview), lower(?)) - 80), 240) AS excerpt
+            FROM threads t JOIN projects p ON p.id = t.project_id
+            JOIN entries e ON e.thread_id = t.id AND e.sequence = (
+                SELECT sequence FROM entries WHERE thread_id = t.id AND status = 1
+                AND preview != '' AND instr(lower(preview), lower(?)) > 0
+                ORDER BY sequence LIMIT 1
+            )
+            WHERE t.session = 1 AND t.archived = 0 AND \(filter)
+            ORDER BY t.updated_at DESC, t.position DESC LIMIT 11 OFFSET ?
+            """, [.text(query), .text(query)] + bindings + [.integer(offset)])
+        let chats = try rows.prefix(10).map { row in
+            var item = ["chatId": try row.text("id"), "updatedUTC": try row.text("updated"),
+                        "excerpt": try row.text("excerpt"), "cursor": "\(try row.number("sequence")):0:0"]
+            if case .projects = scope {
+                item["projectId"] = try row.text("project_id")
+                item["projectName"] = try row.text("project_name")
+            }
+            return item
+        }
+        var result: HistoryResult = ["chats": chats]
+        if rows.count > 10 { result["nextCursor"] = String(offset + 10) }
+        return result
+    }
+
+    private func readSession(_ id: UUID, scope: HistoryScope, cursor: String?) throws -> HistoryResult {
+        let (filter, bindings) = scope.filter
         let fields = (cursor ?? "1:0:0").split(separator: ":", omittingEmptySubsequences: false)
         guard fields.count == 3, let sequence = Int64(fields[0]), sequence > 0,
               let chunk = Int64(fields[1]), chunk >= 0, let offset = Int(fields[2]), offset >= 0 else {
             return ["error": "Use a cursor returned for this chat."]
         }
         let rows = try db().query("""
-            SELECT e.sequence, e.role, b.chunk, b.text FROM threads t
+            SELECT e.sequence, e.role, b.chunk, b.text, p.id AS project_id, substr(p.name, 1, 128) AS project_name
+            FROM threads t JOIN projects p ON p.id = t.project_id
             JOIN entries e ON e.thread_id = t.id JOIN bodies b ON b.entry_id = e.id
             WHERE t.id = ? AND t.session = 1 AND t.archived = 0 AND e.status = 1
-              AND t.project_id = (SELECT project_id FROM threads WHERE id = ? AND session = 1)
+              AND \(filter)
               AND e.sequence >= ? AND (e.sequence > ? OR b.chunk >= ?)
             ORDER BY e.sequence, b.chunk LIMIT 17
-            """, [.id(id), .id(current), .integer(sequence), .integer(sequence), .integer(chunk)])
+            """, [.id(id)] + bindings + [.integer(sequence), .integer(sequence), .integer(chunk)])
         guard !rows.isEmpty else { return ["error": "Chat or page unavailable. Search again."] }
 
         // Leave room for JSON escaping within the 64 KiB host reply limit.
@@ -765,6 +890,10 @@ extension ChatRepository {
                 result["nextCursor"] = "\(number):\(part):\(start + piece.utf8.count)"
                 break
             }
+        }
+        if case .projects = scope, let row = rows.first {
+            result["projectId"] = try row.text("project_id")
+            result["projectName"] = try row.text("project_name")
         }
         result["messages"] = messages
         return result

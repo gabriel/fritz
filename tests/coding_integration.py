@@ -105,6 +105,34 @@ def orchestration_skill(service, params):
     print("PASS: bundled orchestration example, scoped reads and dependent report synthesis")
 
 
+def global_chat(service, params):
+    project_id, chat_id = str(uuid.uuid4()), str(uuid.uuid4())
+    exchanges = [
+        ("list_projects", {"query": "Private trip"}, {"projects": [{"projectId": project_id, "name": "Private trip"}]}),
+        ("inspect_project", {"projectId": project_id}, {"currentChatId": chat_id}),
+        ("search_project_chats", {"chatId": chat_id}, {"messages": [{"text": "Private ferry ticket"}]}),
+    ]
+    params["desktopTools"] = [name for name, _, _ in exchanges]
+    service.send({"id": "global", "method": "chat", "params": params})
+    while True:
+        event = service.receive()
+        if event["id"] != "global":
+            assert event["type"] == "result", event
+            continue
+        if event["type"] == "host_tool_call":
+            name, args, result = exchanges.pop(0)
+            assert event["name"] == name and json.loads(event["details"]) == args, event
+            service.send({"id": "global-reply", "method": "chat.toolResult", "params": {
+                "requestId": "global", "toolCallId": event["toolCallId"], "result": result,
+            }})
+        elif event["type"] in ("tool_start", "tool_end"):
+            assert not any(value in json.dumps(event) for value in ("Private", project_id, chat_id)), event
+        elif event["type"] in ("result", "error"):
+            assert event["type"] == "result" and not exchanges, event
+            break
+    print("PASS: Global Chat project inspection, conversation read and activity redaction")
+
+
 def main():
     server = ThreadingHTTPServer(("127.0.0.1", 0), CodingProvider)
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -257,7 +285,7 @@ def main():
         catalog = service.receive()["result"]
         assert set(catalog) == {"decision", "browser", "integrations"}, catalog
         names = {tool["name"] for group in catalog.values() for tool in group}
-        assert "ask_user" in names and "search_past_chats" in names
+        assert {"ask_user", "search_past_chats", "list_projects", "inspect_project", "search_project_chats"} <= names
         assert not any(name.startswith(("linear_", "github_", "inbox_", "project_")) for name in names)
         for method, params in [
             ("linear.inbox", {}), ("memory.recallPastChats", {}), ("github.list", {}),
@@ -528,6 +556,9 @@ def main():
                 break
         assert calls == ["load_skill", "search_past_chats", "read_calendar_events", "channel_send"], calls
         print("PASS: desktop integration admission, proposed send relay and redacted tool activity")
+        global_chat(service, request(model="project-tools", folderPath=None, messages=[
+            {"role": "user", "content": "Look up the ferry in our trip project."}
+        ]))
         service.finish()
         print("PASS: Calendar read is per-message, with a source link and redacted tool activity")
         for termination in ("cancel", "eof", "sigterm"):
