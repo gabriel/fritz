@@ -48,6 +48,8 @@ follow-up questions, time calculations, file actions and reminder intent.
    Remote providers receive the content you send them. The separate
    [decision tool](docs/decision-models.md) starts off. You can **Skip for now**
    and reopen setup from **Help → Get Started with Fritz**.
+   If you have no projects, Fritz then opens **New Project** with the name
+   **First Project**. Edit the name or cancel to use standalone Chat.
 3. To choose a model later, click **Choose Model…** in the composer. Select **Local** to
    [download a model](docs/local-models.md) without an API key, or **Remote**
    to [connect a provider](docs/providers.md) such as OpenAI, Anthropic,
@@ -79,7 +81,9 @@ follow-up questions, time calculations, file actions and reminder intent.
    Use the suggested folder, choose another or turn off **Project Folder**.
    Open **Project Settings** beside a project to set instructions and customize
    Orchestration. Each project opens its current chat in the same window.
-   Find earlier conversations in **Previous Chats** in the toolbar.
+   Find earlier conversations in **Previous Chats** in the toolbar. Choosing a
+   model in the composer sets that project’s default for new chats. With
+   Orchestration enabled, the composer shows short names such as **Astra / Sol / Luna**.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/chat-dark.png">

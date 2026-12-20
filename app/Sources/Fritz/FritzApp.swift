@@ -22,6 +22,16 @@ import ToastUI
     }
     var projectEditor: ProjectEditorRequest?
     var showsGettingStarted = false
+    private var checkedInitialProject = false
+
+    func offerFirstProject() {
+        guard !checkedInitialProject, !showsGettingStarted, workspace.canSwitchChat else { return }
+        checkedInitialProject = true
+        if workspace.projects.isEmpty, projectEditor == nil {
+            projectEditor = ProjectEditorRequest(suggestedName: "First Project")
+        }
+    }
+
     init() {
         let environment = LegacyProfiles.shared.current.environment(in: FritzPaths.root)
         let executable = Bundle.main.resourceURL?.appendingPathComponent("fritz")
@@ -480,7 +490,10 @@ private struct FritzWorkspaceView: View {
             .fritzWindowBackground()
             .frame(minWidth: ChatVisualStyle.minimumWindowWidth, minHeight: 440)
             .toastHost(state.workspace.errorToasts)
-            .task { await state.workspace.restoreConversation() }
+            .task {
+                await state.workspace.restoreConversation()
+                state.offerFirstProject()
+            }
             .task(id: state.agent.isRunning) { await watchLocalDecisions() }
             .task { await state.calendar.refresh() }
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -511,9 +524,12 @@ private struct FritzWorkspaceView: View {
     @ViewBuilder private var content: some View {
         if state.showsGettingStarted, let chat = state.workspace.selectedChat {
             GettingStartedView(chat: chat, providers: state.providers, localModels: state.localModels,
-                               settings: state.settings) { state.showsGettingStarted = false }
-                .background(FritzWindowStyle.contentBackground, in: .rect(cornerRadius: FritzWindowStyle.cornerRadius))
-                .padding(8)
+                               settings: state.settings) {
+                state.showsGettingStarted = false
+                state.offerFirstProject()
+            }
+            .background(FritzWindowStyle.contentBackground, in: .rect(cornerRadius: FritzWindowStyle.cornerRadius))
+            .padding(8)
         } else {
             NavigationSplitView {
                 ProjectsSidebar(workspace: state.workspace, editor: $state.projectEditor)

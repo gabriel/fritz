@@ -438,7 +438,7 @@ struct FritzOrchestrationSettingsView: View {
     private var plan: ChatModelOption? {
         let chat = state.workspace.selectedChat
         if editingProject && projectID == nil {
-            return state.providers.defaultChatModel ?? chat?.selectedModel
+            return state.providers.defaultChatModel
         }
         guard projectID == nil || projectID == chat?.projectID else { return nil }
         return chat?.selectedModel

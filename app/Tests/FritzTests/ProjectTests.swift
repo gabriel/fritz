@@ -154,6 +154,94 @@ import Fritz
         XCTAssertNil(reopened.selectedChat?.contextFolder)
     }
 
+    func testModelChoiceIsRememberedPerProjectAcrossHistoryAndRelaunch() async throws {
+        let root = try directory()
+        let connection = ProviderConnection(name: "Test", provider: .openAI, modelID: "gpt-6.3-astra")
+        let plan = ChatModelOption(connection: connection)
+        let sol = ChatModelOption(connection: connection, model: .init(id: "gpt-6.2-sol", displayName: "Sol"))
+        let models = [plan, sol]
+        let first = FritzProject(name: "First Project")
+        let second = FritzProject(name: "Second")
+        let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
+        workspace.defaultChatModel = { plan }
+        await workspace.restoreConversation()
+        try await workspace.saveProject(first, creatingFolder: false)
+        let original = try XCTUnwrap(workspace.selectedChat)
+        original.synchronizeModel(models: models)
+        XCTAssertEqual(original.selectedModel?.id, plan.id)
+        original.draft = "Keep this conversation on Astra"
+        await workspace.switchChat()
+        let changed = try XCTUnwrap(workspace.selectedChat)
+        changed.select(sol)
+        changed.draft = "Keep this conversation on Sol"
+
+        try await workspace.saveProject(second, creatingFolder: false)
+        workspace.selectedChat?.synchronizeModel(models: models)
+        XCTAssertEqual(workspace.selectedChat?.selectedModel?.id, plan.id)
+        await workspace.switchProject(to: first.id)
+        workspace.selectedChat?.synchronizeModel(models: models)
+        XCTAssertEqual(workspace.selectedChat?.selectedModel?.id, sol.id)
+        await workspace.switchChat(to: original.threadID)
+        workspace.selectedChat?.synchronizeModel(models: models)
+        XCTAssertEqual(workspace.selectedChat?.selectedModel?.id, plan.id)
+        await workspace.shutdown()
+
+        let reopened = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
+        reopened.defaultChatModel = { plan }
+        await reopened.restoreConversation()
+        reopened.selectedChat?.synchronizeModel(models: models)
+        XCTAssertEqual(reopened.selectedChat?.draft, original.draft)
+        XCTAssertEqual(reopened.selectedChat?.selectedModel?.id, plan.id)
+        await reopened.switchChat()
+        reopened.selectedChat?.synchronizeModel(models: [plan], defaultModel: plan)
+        XCTAssertNil(reopened.selectedChat?.selectedModel, "An unavailable saved model must not silently change providers.")
+        reopened.selectedChat?.synchronizeModel(models: models)
+        XCTAssertEqual(reopened.selectedChat?.selectedModel?.id, sol.id)
+        XCTAssertEqual(reopened.selectedChat?.draft, "")
+        await reopened.switchProject(to: second.id)
+        reopened.selectedChat?.synchronizeModel(models: models)
+        XCTAssertEqual(reopened.selectedChat?.selectedModel?.id, plan.id)
+        await reopened.shutdown()
+    }
+
+    func testComposerShowsEffectiveOrchestrationRolesAndHonorsProjectOverride() async throws {
+        let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: try directory())
+        await workspace.restoreConversation()
+        let connection = ProviderConnection(name: "Personal OpenAI", provider: .openAI, modelID: "gpt-6.3-astra")
+        let plan = ChatModelOption(connection: connection)
+        let worker = ChatModelOption(connection: connection, model: .init(id: "gpt-6.2-sol", displayName: "OpenAI: GPT-6.2 Sol"))
+        let fast = ChatModelOption(connection: connection, model: .init(id: "gpt-6-luna", displayName: "GPT-6 Luna"))
+        let models = [plan, worker, fast]
+        workspace.appSettings.workerModels = { models }
+        var routing = WorkerRouting(defaultModel: .from(worker), fast: .from(fast))
+        routing.enableRouting(decision: "remote:\(connection.id.uuidString.lowercased())")
+        var setup = OrchestrationSetup(skill: true, workers: true, routing: routing)
+        workspace.appSettings.orchestrationSetup = setup
+        var project = FritzProject(name: "First Project")
+        try await workspace.saveProject(project, creatingFolder: false)
+        let chat = try XCTUnwrap(workspace.selectedChat)
+        chat.select(plan)
+        func summary() -> ComposerOrchestration? {
+            ComposerOrchestration(plan: chat.selectedModel, setup: chat.orchestrationSetup, models: models)
+        }
+        XCTAssertEqual(summary()?.title, "Astra / Sol / Luna")
+        XCTAssertTrue(summary()?.roles.contains("GPT-6.3 Astra") == true)
+        setup.routing.fast = .from(worker)
+        project.configuration.orchestration = setup
+        try await workspace.saveProject(project, creatingFolder: false)
+        XCTAssertEqual(summary()?.title, "Astra / Sol")
+        setup.workers = false
+        project.configuration.orchestration = setup
+        try await workspace.saveProject(project, creatingFolder: false)
+        XCTAssertEqual(summary()?.title, "Astra")
+        setup.enabled = false
+        project.configuration.orchestration = setup
+        try await workspace.saveProject(project, creatingFolder: false)
+        XCTAssertNil(summary())
+        XCTAssertEqual(chat.selectedModel?.id, plan.id)
+        await workspace.shutdown()
+    }
+
     func testPreviousChatsAndArchiveStayWithinSelectedProject() async throws {
         let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: try directory())
         await workspace.restoreConversation()

@@ -177,6 +177,7 @@ struct ChatView: View {
             isFocused: $isFocused,
             providers: providers,
             selectedModel: store.selectedModel,
+            orchestration: store.orchestrationSetup,
             selectedEffort: store.effort,
             selectedSpeed: store.speed,
             selectModel: chooseModel,
@@ -429,6 +430,6 @@ struct ChatView: View {
 
     private func synchronizeModel() {
         guard store.isReady, providers.hasLoadedModels, !store.isResponding, !isPreparingModel else { return }
-        store.synchronizeModel(models: providers.models)
+        store.synchronizeModel(models: providers.models, defaultModel: providers.defaultChatModel)
     }
 }

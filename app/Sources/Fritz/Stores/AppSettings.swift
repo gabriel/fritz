@@ -135,6 +135,15 @@ struct HarnessSettings: Codable, Equatable, Sendable {
             else { disabledToolGroups.insert(.decision) }
         }
     }
+
+    func projectModel(for id: UUID) throws -> ChatPreferences? {
+        try database.setting("projectModel.\(id.uuidString)")
+    }
+
+    func rememberModel(_ model: ChatModelOption, for id: UUID) throws {
+        try database.set(ChatPreferences.defaults(for: model), for: "projectModel.\(id.uuidString)")
+    }
+
     var workerModels: () -> [ChatModelOption] = { [] }
     var workerRouting = WorkerRouting() {
         didSet {

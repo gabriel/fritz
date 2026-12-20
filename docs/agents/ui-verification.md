@@ -12,7 +12,10 @@ the following surfaces, include these behaviors:
 
 - **First launch** — Check the single Get Started screen at the default and
   minimum window sizes in both appearances. Verify that Enable Orchestration
-  is first and off. Check Skip, Escape, Quit and relaunch into chat. Reopen
+  is first and off. Check Skip, Escape and Quit. After Finish or Skip, confirm
+  New Project suggests First Project when no project exists. Cancel, reopen the
+  window and ensure the sheet stays closed until the next launch. Create a
+  project and confirm relaunch resumes chat without a sheet. Reopen
   Help → Get Started with Fritz with a draft, then with the chat window closed.
   Confirm the same window opens and the draft survives.
   With orchestration off, check provider recommendations, manual IDs, local
@@ -51,6 +54,10 @@ the following surfaces, include these behaviors:
   resume an older chat, switch projects and relaunch. Verify each project restores
   its current chat, draft and model. Check that Previous Chats and Archived show
   only the selected project’s history. Archive and restore from the toolbar.
+  Pick different models in two projects, reopen older conversations, and verify
+  New Chat remembers each explicit model choice. Check the compact Astra / Sol /
+  Luna label, hover details, planning alone, shared roles and an override that
+  disables Orchestration. Check the regular model picker with that override.
   Check the project’s instructions and read-only
   folder in Context and a mock request. Compare a temporary detach to removing
   the project folder, and reopen a chat with a missing folder. Customize routing

@@ -8,12 +8,14 @@ share individual files. Use the sidebar to switch projects.
 
 ## Previous chats
 
-Choose **New Chat** (⌘N) to start with an empty transcript. New chats, including
-the first chat in a project, use the default model when available. Otherwise,
-they keep the current chat’s model settings. Use **Help → Get Started with Fritz**
-to set the default provider and model. This also sets the default used by the
-CLI and integrations that rely on the default provider. A conversation with
-messages, a draft or attachments keeps its selected model.
+Choose **New Chat** (⌘N) to start with an empty transcript. A new project uses
+the app’s default model. Choosing a model in the composer saves it as the
+default for future chats in that project. Reopening an older chat restores its
+own selection and leaves the project default alone. If a saved model becomes
+unavailable, select another in the composer.
+
+Use **Help → Get Started with Fritz** to set the app’s default provider and model.
+The CLI and integrations that rely on the default provider also use this choice.
 
 Open **Previous Chats** in the toolbar to search and resume earlier conversations
 in the selected project. Resuming a conversation makes it the project’s current
@@ -31,6 +33,10 @@ the retrieved text. The tool skips drafts, attachments and tool records. Startin
 a new chat keeps earlier transcripts out of the initial conversation context.
 
 ## Projects
+
+When you launch Fritz without any projects, **New Project** opens after setup.
+Keep the suggested name **First Project** or enter another. Cancel to continue
+in standalone Chat. Fritz asks again on the next launch if you have no projects.
 
 Choose **File → New Project** (⇧⌘N) or the folder-plus button in the sidebar.
 The suggested folder follows the name you type. For example, “Spring Trip”
@@ -53,7 +59,9 @@ Project instructions replace the default chat instructions. Leave them blank
 to use the app default. In **Orchestration**, turn on **Customize Orchestration**
 to save the planning skill, worker models, routing, optimization and source
 restrictions for this project. Turn it off and save to resume using the app
-defaults. Plan follows each chat’s model. The chat decision tool, providers,
+defaults. Plan follows each chat’s model. The composer shows short names in
+Plan, Worker and Fast order, for example **Astra / Sol / Luna**. Shared names
+appear once. Hover for full role and model names. The chat decision tool, providers,
 memories, browser and connected apps are shared across projects.
 
 On upgrades with more than one saved profile, **File → Open Legacy Data**

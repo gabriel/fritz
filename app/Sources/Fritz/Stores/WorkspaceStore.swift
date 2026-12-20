@@ -43,12 +43,15 @@ import ToastUI
 
     var defaultChatModel: () -> ChatModelOption? = { nil }
 
-    private func newChatPreferences(from current: ChatStore) -> ChatPreferences {
-        guard let model = defaultChatModel(), model.id != current.selectedModel?.id else {
-            return current.newChatPreferences
+    private func newChatPreferences(from current: ChatStore, in projectID: UUID) throws -> ChatPreferences {
+        let sameProject = current.projectID == projectID
+        let choice = try appSettings.projectModel(for: projectID) ?? defaultChatModel().map(ChatPreferences.defaults)
+        guard let choice else { return sameProject ? current.newChatPreferences : ChatPreferences() }
+        let previous = current.newChatPreferences
+        if sameProject, choice.connectionID == previous.connectionID, choice.modelID == previous.modelID {
+            return previous
         }
-        return ChatPreferences(connectionID: model.connectionID, modelID: model.modelID,
-                               effort: model.defaultReasoning ?? .medium, speed: model.defaultSpeed)
+        return choice
     }
 
     var canStartChat: Bool {
@@ -108,7 +111,8 @@ import ToastUI
                 try await repository.selectSession(existing)
                 selectedChat = chat
             } else {
-                let id = try await repository.newSession(preferences: newChatPreferences(from: current), projectID: projectID)
+                let preferences = try newChatPreferences(from: current, in: projectID)
+                let id = try await repository.newSession(preferences: preferences, projectID: projectID)
                 selectedChat = try await loadChat(id)
             }
         } catch { self.error = "Could not switch chats: \(error.localizedDescription)" }
@@ -127,7 +131,7 @@ import ToastUI
             }
         }
         let project = try await repository.saveProject(draft, creatingFolder: creatingFolder,
-                                                       firstChat: creating ? newChatPreferences(from: current) : nil)
+                                                       firstChat: creating ? newChatPreferences(from: current, in: draft.id) : nil)
         if let index = projects.firstIndex(where: { $0.id == project.id }) {
             projects[index] = project
             if current.projectID == project.id { current.applyProject(project) }

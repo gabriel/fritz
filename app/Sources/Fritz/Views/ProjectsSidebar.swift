@@ -67,6 +67,7 @@ struct ProjectsSidebar: View {
 struct ProjectEditorRequest: Identifiable {
     let id = UUID()
     var project: FritzProject?
+    var suggestedName = ""
     var orchestration = false
 }
 
@@ -87,7 +88,7 @@ struct ProjectEditor: View {
     init(state: FritzState, request: ProjectEditorRequest) {
         self.state = state
         creating = request.project == nil
-        _draft = State(initialValue: request.project ?? FritzProject())
+        _draft = State(initialValue: request.project ?? FritzProject(name: request.suggestedName))
         _usesFolder = State(initialValue: creating || request.project?.folder != nil)
         _orchestration = State(initialValue: request.orchestration)
         let override = request.project?.configuration.orchestration

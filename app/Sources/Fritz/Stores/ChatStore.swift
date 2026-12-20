@@ -68,6 +68,11 @@ struct ChatPreferences: Codable, Equatable, Sendable {
     var modelID: String?
     var effort: ChatReasoningEffort = .medium
     var speed: ChatSpeed = .standard
+
+    static func defaults(for model: ChatModelOption) -> Self {
+        Self(connectionID: model.connectionID, modelID: model.modelID,
+             effort: model.defaultReasoning ?? .medium, speed: model.defaultSpeed)
+    }
 }
 
 struct ChatContextUsage: Codable, Equatable, Sendable {
@@ -268,6 +273,10 @@ private struct CompactionReceipt: Decodable {
     }
     var folderInstructions: String?
     var historyEdits = ContextHistoryEdits()
+    var orchestrationSetup: OrchestrationSetup? {
+        project?.configuration.orchestration ?? appSettings?.orchestrationSetup
+    }
+
     var contextOptions: ChatContextOptions {
         let override = project?.configuration.orchestration
         let workers = override.map { $0.workers && $0.routing.available(in: appSettings?.workerModels() ?? []) }
@@ -450,9 +459,23 @@ private struct CompactionReceipt: Decodable {
         attachments.removeAll { $0.id == id }
     }
 
-    func synchronizeModel(models: [ChatModelOption]) {
+    func synchronizeModel(models: [ChatModelOption], defaultModel: ChatModelOption? = nil) {
         guard !isResponding else { return }
-        if let provider = loadedPreferences.connectionID, let model = loadedPreferences.modelID,
+        var choice = loadedPreferences
+        if choice.modelID == nil, let project {
+            do {
+                if let saved = try appSettings?.projectModel(for: project.id) {
+                    choice = saved
+                } else if let defaultModel {
+                    select(defaultModel, restoring: true)
+                    return
+                }
+            } catch {
+                self.error = "Could not load the project model: \(error.localizedDescription)"
+                return
+            }
+        }
+        if let provider = choice.connectionID, let model = choice.modelID,
            let saved = models.first(where: { $0.connectionID == provider && $0.modelID == model }) {
             select(saved, restoring: true)
         } else {
@@ -463,14 +486,15 @@ private struct CompactionReceipt: Decodable {
 
     /// Setup can be reopened from Help while a conversation is in progress.
     func applySetupDefault(_ model: ChatModelOption) async -> Bool {
-        guard selectedModel == nil || (messages.isEmpty && !hasDraftText && attachments.isEmpty) else { return true }
+        guard project == nil,
+              selectedModel == nil || (messages.isEmpty && !hasDraftText && attachments.isEmpty) else { return true }
         select(model)
         return await savePreferences()
     }
 
     func select(_ model: ChatModelOption, restoring: Bool = false) {
         guard model.category == .llm, !isResponding else { return }
-        let initial = loadedPreferences.modelID == nil && !restoring
+        let initial = loadedPreferences.modelID == nil
         let changed = loadedPreferences.modelID != model.modelID || loadedPreferences.connectionID != model.connectionID
         if selectedModel?.id != model.id { localMemoryWarning = nil }
         selectedModel = model
@@ -480,6 +504,10 @@ private struct CompactionReceipt: Decodable {
             effort = model.defaultReasoning ?? .medium
         }
         if initial || !model.capabilities.supportedSpeeds.contains(speed) { speed = model.defaultSpeed }
+        if !restoring, let project, model.connectionID != nil {
+            do { try appSettings?.rememberModel(model, for: project.id) }
+            catch { self.error = "Could not save the project model: \(error.localizedDescription)" }
+        }
         schedulePreferences()
     }
 

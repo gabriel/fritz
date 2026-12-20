@@ -19,6 +19,7 @@ struct ChatComposer: View {
     let isFocused: FocusState<Bool>.Binding
     let providers: ProviderStore
     let selectedModel: ChatModelOption?
+    let orchestration: OrchestrationSetup?
     let selectedEffort: ChatReasoningEffort
     let selectedSpeed: ChatSpeed
     let selectModel: (ChatModelOption) -> Void
@@ -119,6 +120,7 @@ struct ChatComposer: View {
                     providers: providers,
                     runningLocalModelID: runningLocalModelID,
                     selectedModel: selectedModel,
+                    orchestration: orchestration,
                     selectedEffort: selectedEffort,
                     selectedSpeed: selectedSpeed,
                     selectModel: selectModel,
@@ -176,10 +178,55 @@ private struct ChatLocalModelButtonSurface: ViewModifier {
     }
 }
 
+struct ComposerOrchestration {
+    let title: String
+    let roles: String
+
+    init?(plan: ChatModelOption?, setup: OrchestrationSetup?, models: [ChatModelOption]) {
+        guard let plan, let setup, setup.enabled else { return nil }
+        var roles = [("Plan", plan)]
+        let routing = setup.routing
+        if setup.workers, routing.parameters(for: plan) != nil, routing.available(in: models) {
+            func append(_ role: String, _ target: WorkerRouting.Target?) {
+                if let target, let model = models.first(where: { $0.id == target.id }) {
+                    roles.append((role, model))
+                }
+            }
+            append("Worker", routing.defaultModel)
+            if routing.enabled {
+                append("Fast", routing.fast)
+                if routing.usePlanModel != true { append("Complex Tasks", routing.reasoning) }
+            }
+        }
+        var seen = Set<String>()
+        title = roles.map { Self.shortName($0.1) }.filter { seen.insert($0).inserted }.joined(separator: " / ")
+        self.roles = roles.map { "\($0.0) · \($0.1.displayName)" }.joined(separator: "\n")
+    }
+
+    // Strip vendor prefixes, version numbers and snapshot dates from the compact
+    // label only. Keep the full provider-supplied name in the picker and help.
+    private static func shortName(_ model: ChatModelOption) -> String {
+        let name = model.displayName.components(separatedBy: ": ").last ?? model.displayName
+        let basename = name.split(separator: "/").last.map(String.init) ?? name
+        let vendors = [model.displayProvider.name.lowercased(), "openai", "anthropic", "google", "meta",
+                       "mistralai", "amazon", "alibaba", "openrouter"]
+        var words = basename.split { $0.isWhitespace || "-_:()".contains($0) }.map(String.init)
+        while let word = words.first, vendors.contains(word.lowercased()) { words.removeFirst() }
+        words.removeAll { $0.first?.isNumber == true || $0.range(of: #"^[vV]\d"#, options: .regularExpression) != nil }
+        if words.count > 1, let first = words.first, ["gpt", "claude", "gemini"].contains(first.lowercased()) {
+            words.removeFirst()
+        }
+        guard let first = words.first else { return "Model" }
+        let label = first.replacingOccurrences(of: #"(?<=[a-zA-Z]{2})\d+(\.\d+)*$"#, with: "", options: .regularExpression)
+        return label.prefix(1).uppercased() + label.dropFirst()
+    }
+}
+
 private struct ChatModelPicker: View {
     let providers: ProviderStore
     let runningLocalModelID: String?
     let selectedModel: ChatModelOption?
+    let orchestration: OrchestrationSetup?
     let selectedEffort: ChatReasoningEffort
     let selectedSpeed: ChatSpeed
     let selectModel: (ChatModelOption) -> Void
@@ -191,19 +238,20 @@ private struct ChatModelPicker: View {
     @State private var isChoosingModel = false
 
     var body: some View {
+        let summary = ComposerOrchestration(plan: selectedModel, setup: orchestration, models: providers.models)
         Button {
             isChoosingModel = true
         } label: {
             FritzUI.ModelPickerLabel(
-                title: selectedModel?.displayName ?? "Choose Model…",
-                details: (selectedModel?.capabilities.supportsReasoningEffort == true
+                title: summary?.title ?? selectedModel?.displayName ?? "Choose Model…",
+                details: summary != nil ? [] : (selectedModel?.capabilities.supportsReasoningEffort == true
                     ? [selectedEffort.displayName] : []) + (speedTitle.map { [$0] } ?? [])
             )
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Choose Model…")
-        .accessibilityValue(configurationSummary)
-        .help("Choose Model…")
+        .accessibilityValue(summary?.roles ?? configurationSummary)
+        .help(summary?.roles ?? "Choose Model…")
         .popover(isPresented: $isChoosingModel, arrowEdge: .bottom) { configurationPopover }
     }
 
