@@ -9,7 +9,7 @@ enum GettingStartedRecommendations {
     static func chat(for provider: AIProviderPreset, in models: [ChatModelOption]) -> ChatModelOption? {
         let id: String
         switch provider {
-        case .adapter(.openAI): id = "gpt-6.2-sol"
+        case .adapter(.openAI): id = "gpt-6.3-astra"
         case .adapter(.anthropic): id = "claude-sonnet-5-5"
         case .adapter(.gemini): id = "gemini-4-hydrogen"
         case .adapter(.openRouter): id = "anthropic/claude-sonnet-5.5"
@@ -29,12 +29,20 @@ enum GettingStartedRecommendations {
 }
 
 extension WorkerRouting {
-    /// Prefer the provider's general chat recommendation and a lower-priced
-    /// tool-capable model on the same connection. Unknown prices are not zero.
+    /// Propose workers only from the selected chat connection.
     @MainActor mutating func suggestModels(plan: ChatModelOption, models: [ChatModelOption], catalog: RemoteModelCatalog) {
         guard let connection = plan.connectionID else { return }
         let choices = models.filter {
             $0.connectionID == connection && $0.category == .llm && $0.status != .deprecated && $0.status != .retired
+        }
+        if plan.displayProvider == .adapter(.openAI) {
+            let worker = choices.first { $0.modelID == "gpt-6.2-sol" } ?? plan
+            defaultModel = Target.from(worker)
+            // Fast uses chat Luna. The router uses the separate OpenAI Decisions inventory.
+            if fast == nil, let luna = choices.first(where: { $0.modelID == "gpt-6-luna" }) {
+                fast = Target.from(luna)
+            }
+            return
         }
         let worker = GettingStartedRecommendations.chat(for: plan.displayProvider, in: choices) ?? plan
         defaultModel = Target.from(worker)
@@ -47,14 +55,8 @@ extension WorkerRouting {
         }
         guard let cheapest = priced.min(by: { ($0.rate, $0.model.modelID) < ($1.rate, $1.model.modelID) }) else { return }
         if fast == nil { fast = Target.from(cheapest.model) }
-        // Use a general-purpose middle tier when this connection offers one.
-        let middle: String
-        switch plan.displayProvider {
-        case .adapter(.openAI): middle = "gpt-5.4-mini"
-        case .adapter(.gemini): middle = "gemini-3.8-flash"
-        default: return
-        }
-        if let candidate = priced.first(where: { $0.model.modelID == middle }),
+        if plan.displayProvider == .adapter(.gemini),
+           let candidate = priced.first(where: { $0.model.modelID == "gemini-3.8-flash" }),
            let top = priced.first(where: { $0.model.id == plan.id }),
            cheapest.rate < candidate.rate, candidate.rate < top.rate {
             defaultModel = Target.from(candidate.model)
@@ -268,7 +270,9 @@ struct GettingStartedView: View {
         if let inventory {
             let items = inventory.pickerItems
             let recommendedID = GettingStartedRecommendations.decision(for: chat.selectedModel?.provider, hardware: .current)
-            let suggested = items.first { $0.modelID == recommendedID }
+            let matches = items.filter { $0.modelID == recommendedID }
+            let shared = chat.selectedModel?.connectionID.map { "remote:\($0.uuidString.lowercased())" }
+            let suggested = matches.first { $0.id == shared } ?? matches.first
             let selected = items.first { $0.id == (decisionID ?? suggested?.id) }
             VStack(spacing: 12) {
                 ModelPickerField("Decision Model", models: items, selectedModelID: selected?.id) { choice in

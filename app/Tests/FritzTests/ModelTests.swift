@@ -16,6 +16,7 @@ final class ModelTests: XCTestCase {
             }
         }
         let bedrock = try XCTUnwrap(models.first { $0.displayProvider == .amazonBedrockRuntime })
+        XCTAssertEqual(GettingStartedRecommendations.chat(for: .adapter(.openAI), in: models)?.modelID, "gpt-6.3-astra")
         XCTAssertNil(GettingStartedRecommendations.chat(for: .adapter(.openAICompatible), in: [bedrock]))
         XCTAssertNil(GettingStartedRecommendations.chat(for: .adapter(.openAI), in: []))
     }
@@ -31,7 +32,9 @@ final class ModelTests: XCTestCase {
             }
             return model
         }
-        XCTAssertEqual(try suggestion(.openAI, memory: 32).provider, .openAIDecisions)
+        let luna = try suggestion(.openAI, memory: 32)
+        XCTAssertEqual(luna.provider, .openAIDecisions)
+        XCTAssertEqual(luna.modelID, "gpt-6-luna")
         XCTAssertEqual(try suggestion(.anthropic, memory: 32).provider, .ollaya)
         XCTAssertEqual(try suggestion(.anthropic, memory: 8).provider, .jev)
         XCTAssertEqual(try suggestion(.gemini, memory: 32, metal: false).provider, .jev)

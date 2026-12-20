@@ -1,5 +1,6 @@
 import AppKit
 import Observation
+import SwiftUI
 import XCTest
 import Fritz
 import FritzState
@@ -242,22 +243,33 @@ import FritzUpdates
     func testRoutedPlanFollowsChatWithoutChangingApprovedWorkers() throws {
         let database = AppDatabase(directory: try directory())
         let settings = AppSettings(database: database)
-        let connection = ProviderConnection(name: "Chat", provider: .openAI, modelID: "gpt-6.2-sol")
+        let connection = ProviderConnection(name: "Chat", provider: .openAI, modelID: "gpt-6.3-astra")
         let plan = ChatModelOption(connection: connection)
-        let fast = ChatModelOption(connection: connection, model: .init(id: "gpt-5.4-mini", displayName: "Mini"))
+        let worker = ChatModelOption(connection: connection, model: .init(id: "gpt-6.2-sol", displayName: "Sol"))
+        let fast = ChatModelOption(connection: connection, model: .init(id: "gpt-6-luna", displayName: "Luna"))
+        let mini = ChatModelOption(connection: connection, model: .init(id: "gpt-5.4-mini", displayName: "Mini"))
         let other = ChatModelOption(connection: ProviderConnection(name: "Other", provider: .openAI, modelID: fast.modelID))
-        let models = [other, plan, fast]
+        let models = [other, plan, mini, fast, worker]
+        let decisionID = "remote:\(connection.id.uuidString.lowercased())"
+        let inventory = DecisionModelInventory(models: [
+            .init(id: "local:laya-en", name: "Laya English", modelId: "laya-en"),
+            .init(id: decisionID, name: connection.name, modelId: "gpt-6-luna"),
+        ])
         settings.workerModels = { models }
         var draft = settings.orchestrationSetup
         draft.enabled = true
-        draft.routing.suggestModels(plan: plan, models: models, catalog: RemoteModelCatalog())
-        draft.routing.enableRouting(decision: "local:laya-en")
+        let controls = OrchestrationControls(settings: settings, setup: .constant(draft), plan: plan,
+                                             inventory: inventory, catalog: RemoteModelCatalog())
+        draft.routing = controls.proposal
+        XCTAssertTrue(controls.ready(draft.routing))
         draft.workers = true
         settings.orchestrationSetup = draft
         XCTAssertTrue(settings.workerAgentsEnabled)
         XCTAssertFalse(settings.decisionToolEnabled)
         let balanced = try XCTUnwrap(settings.workerRouting.parameters(for: plan))
         XCTAssertEqual(balanced["optimization"] as? String, "balanced")
+        XCTAssertEqual(balanced["defaultModel"] as? [String: String], ["connectionId": connection.id.uuidString, "model": worker.modelID])
+        settings.orchestrationSetup.routing.defaultModel = .from(mini)
         settings.orchestrationSetup.routing.optimization = .cost
 
         let restored = AppSettings(database: database)
@@ -265,10 +277,10 @@ import FritzUpdates
         XCTAssertTrue(restored.workerAgentsEnabled)
         let params = try XCTUnwrap(restored.workerRouting.parameters(for: other))
         XCTAssertEqual(params["optimization"] as? String, "cost")
-        XCTAssertEqual(params["decisionModel"] as? String, "local:laya-en")
+        XCTAssertEqual(params["decisionModel"] as? String, decisionID)
         let otherID = try XCTUnwrap(other.connectionID)
         XCTAssertEqual(params["reasoning"] as? [String: String], ["connectionId": otherID.uuidString, "model": other.modelID])
-        XCTAssertEqual(params["defaultModel"] as? [String: String], ["connectionId": connection.id.uuidString, "model": plan.modelID])
+        XCTAssertEqual(params["defaultModel"] as? [String: String], ["connectionId": connection.id.uuidString, "model": mini.modelID])
         XCTAssertEqual(params["fast"] as? [String: String], ["connectionId": connection.id.uuidString, "model": fast.modelID])
 
         let local = ChatModelOption(connection: ProviderConnection(name: "Local", provider: .fritz, modelID: "fixture"))

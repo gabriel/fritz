@@ -53,9 +53,18 @@ loaded for one judgment disappears when its process exits.
 During Get Started or in **Orchestration → Simple → Set Up Task Routing**,
 review the models before approving delegation. The Plan Model follows your
 chat selection. Worker and Fast suggestions use the same connection as Plan.
-Fritz suggests a general-purpose worker and, where available, a tool-capable
-Fast model with the lowest combined catalog input and output rate for equal
-token counts. Rates are estimates. Several roles can share a model.
+
+For OpenAI, Get Started recommends **GPT-6.3 Astra** for chat and Plan.
+**GPT-6.2 Sol** handles Worker tasks. **GPT-6 Luna** routes tasks through
+OpenAI Decisions and handles Fast tasks through the chat API. If the
+connection lacks Sol, the proposal uses Plan for Worker. If it lacks chat
+Luna, Fast shares Worker. To reduce costs, choose different models in
+**Advanced → Model Roles**. Changing **Optimization** adjusts how often
+Fritz uses each role and leaves your model choices in place.
+
+For other providers, Fritz suggests a general-purpose worker and, where
+available, a tool-capable Fast model with the lowest combined catalog input
+and output rate for equal token counts. Rates are estimates.
 
 | Role | Responsibility |
 | --- | --- |
