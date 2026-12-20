@@ -27,7 +27,7 @@ struct ChatComposer: View {
     let selectSpeed: (ChatSpeed) -> Void
     let configureModels: () -> Void
     let configureLocalModels: () -> Void
-    let configureOrchestration: () -> Void
+    let configureOrchestration: (() -> Void)?
     let send: () -> Void
     let stop: () -> Void
     let attachments: [ChatAttachment]
@@ -234,7 +234,7 @@ private struct ChatModelPicker: View {
     let selectSpeed: (ChatSpeed) -> Void
     let configureModels: () -> Void
     let configureLocalModels: () -> Void
-    let configureOrchestration: () -> Void
+    let configureOrchestration: (() -> Void)?
     @State private var isChoosingModel = false
 
     var body: some View {
@@ -303,9 +303,11 @@ private struct ChatModelPicker: View {
                 }, configureLocalModels: {
                     isChoosingModel = false
                     configureLocalModels()
-                }, configureOrchestration: {
-                    isChoosingModel = false
-                    configureOrchestration()
+                }, configureOrchestration: configureOrchestration.map { configure in
+                    {
+                        isChoosingModel = false
+                        configure()
+                    }
                 }
             )
 
@@ -350,7 +352,7 @@ struct ChatModelPickerPopover: View {
     let selectModel: (ChatModelOption) -> Void
     let configureModels: () -> Void
     let configureLocalModels: () -> Void
-    let configureOrchestration: () -> Void
+    let configureOrchestration: (() -> Void)?
     let initialSearchText: String
 
     init(
@@ -363,7 +365,7 @@ struct ChatModelPickerPopover: View {
         selectModel: @escaping (ChatModelOption) -> Void,
         configureModels: @escaping () -> Void,
         configureLocalModels: @escaping () -> Void,
-        configureOrchestration: @escaping () -> Void,
+        configureOrchestration: (() -> Void)?,
         initialSearchText: String = ""
     ) {
         self.models = models

@@ -161,6 +161,7 @@ import FritzUpdates
         let root = try directory()
         let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
         await workspace.restoreConversation()
+        try await workspace.saveProject(FritzProject(name: "Planning"), creatingFolder: false)
         let settings = workspace.appSettings
         let chat = try XCTUnwrap(workspace.selectedChat)
         let model = ChatModelOption(connection: ProviderConnection(name: "Chat", provider: .openAICompatible, modelID: "test"))
@@ -1181,6 +1182,7 @@ import FritzUpdates
         workspace.appSettings.workerModels = { choices }
         XCTAssertTrue(workspace.appSettings.workerAgentsEnabled)
         await workspace.restoreConversation()
+        try await workspace.saveProject(FritzProject(name: "Planning"), creatingFolder: false)
         let chat = try XCTUnwrap(workspace.selectedChat)
         chat.select(ChatModelOption(connection: ProviderConnection(name: "Fixture",
                                                                    provider: .openAICompatible, modelID: "fixture")))

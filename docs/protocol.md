@@ -527,7 +527,7 @@ turn's registered tools. Workers can use only the named source's reads.
 | `calendar` | `read_calendar_events` |
 | `reminders` | `list_reminders` |
 | `mail` | `search_mail` |
-| `history` | `search_past_chats` and, in Global Chat, `list_projects`, `inspect_project`, `search_project_chats` |
+| `history` | `search_past_chats` |
 | `web` | `search_web`, `read_web_result` |
 | `folder` | `list_files`, `read_file` |
 
@@ -696,6 +696,8 @@ For either operation, repeat the request with `nextCursor` as `cursor` to page.
 The app restricts every search, direct read and continuation to unarchived previous
 sessions in the current project. Global Chat has its own previous sessions.
 
+Global Chat uses one selected model. Its preview and chat requests omit the
+Orchestration skill, `workerAgents`, `workerRouting` and `decisionToolModel`.
 With history enabled, Global Chat also advertises three read-only desktop tools.
 The app verifies that the calling thread is the active Global Chat on every call,
 including direct reads and continuations.

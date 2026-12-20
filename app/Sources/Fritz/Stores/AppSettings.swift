@@ -198,8 +198,9 @@ struct HarnessSettings: Codable, Equatable, Sendable {
 
     var activeSkills: [ChatSkill] { activeSkills(for: orchestrationSetup) }
 
-    func activeSkills(for setup: OrchestrationSetup) -> [ChatSkill] {
+    func activeSkills(for setup: OrchestrationSetup?) -> [ChatSkill] {
         var catalog = disabledToolGroups.contains(.skills) ? [] : skills.filter(\.enabled)
+        guard let setup else { return catalog.filter { $0.name != ChatSkill.orchestrationName } }
         if setup.skill, !hasOrchestrationConflict,
            case .success(var skill) = ChatSkill.orchestration {
             skill.enabled = true

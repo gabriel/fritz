@@ -438,7 +438,9 @@ struct FritzOrchestrationSettingsView: View {
     private var canEnableWorkers: Bool { policy.routing.available(in: settings.workerModels()) }
 
     private var plan: ChatModelOption? {
-        editingProject ? projectPlan : state.workspace.selectedChat?.selectedModel
+        if editingProject { return projectPlan }
+        guard let chat = state.workspace.selectedChat, chat.project != nil else { return state.providers.defaultChatModel }
+        return chat.selectedModel
     }
 
     private var controls: OrchestrationControls {
@@ -568,12 +570,12 @@ struct FritzOrchestrationSettingsView: View {
         let chat = state.workspace.selectedChat
         Section {
             controls.optimization
-            if !editingProject {
+            if !editingProject, let chat, chat.project != nil {
                 ModelPickerField("Plan Model", models: models.map {
                     ChatModelPickerPopover.item($0, installedLocalIDs: state.providers.installedLocalModelIDs,
                                                 includesConnectionName: duplicates.contains($0.displayName))
-                }, selectedModelID: chat?.selectedModel?.id) { model in
-                    guard let chat, state.workspace.selectedChat === chat, state.workspace.canSwitchChat else { return }
+                }, selectedModelID: chat.selectedModel?.id) { model in
+                    guard state.workspace.selectedChat === chat, state.workspace.canSwitchChat else { return }
                     chat.select(model)
                     state.providers.record(model)
                 }

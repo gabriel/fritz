@@ -275,6 +275,63 @@ import Fritz
         await reopened.shutdown()
     }
 
+    func testGlobalChatRemembersOneModelAndIgnoresProjectOrchestrationDefaults() async throws {
+        let root = try directory()
+        let connection = ProviderConnection(name: "Fixture", provider: .openAICompatible, modelID: "plan")
+        let plan = ChatModelOption(connection: connection)
+        let single = ChatModelOption(connection: connection, model: .init(id: "single", displayName: "Single"))
+        let models = [plan, single]
+        let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
+        workspace.defaultChatModel = { plan }
+        let settings = workspace.appSettings
+        settings.workerModels = { models }
+        settings.orchestrationSetup = OrchestrationSetup(skill: true, workers: true,
+                                                         routing: WorkerRouting(defaultModel: .from(single)))
+        settings.decisionToolEnabled = true
+        var morning = ChatSkill.morningBriefing
+        morning.enabled = true
+        try settings.setSkills([morning])
+        await workspace.restoreConversation()
+
+        let global = try XCTUnwrap(workspace.selectedChat)
+        global.select(single)
+        global.draft = "Global draft"
+        XCTAssertNil(global.orchestrationSetup)
+        let options = global.contextOptions
+        XCTAssertEqual(options.skills, [morning])
+        XCTAssertFalse(options.workerAgentsEnabled)
+        let params = try options.parameters(model: single, messages: [], browser: nil, calendar: nil, integrations: nil)
+        XCTAssertEqual(params["model"] as? String, single.modelID)
+        XCTAssertNil(params["workerAgents"])
+        XCTAssertNil(params["workerRouting"])
+        XCTAssertNil(params["decisionToolModel"])
+        let tools = try XCTUnwrap(params["desktopTools"] as? [String])
+        XCTAssertTrue(Set(tools).isSuperset(of: ProjectTool.allCases.map(\.rawValue)))
+
+        try await workspace.saveProject(FritzProject(name: "Planning"), creatingFolder: false)
+        let project = try XCTUnwrap(workspace.selectedChat)
+        project.synchronizeModel(models: models)
+        XCTAssertEqual(project.selectedModel?.id, plan.id)
+        XCTAssertTrue(project.contextOptions.workerAgentsEnabled)
+        XCTAssertTrue(project.contextOptions.skills.contains { $0.name == ChatSkill.orchestrationName })
+        await workspace.switchProject(to: ChatRepository.standaloneID)
+        await workspace.shutdown()
+
+        let reopened = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
+        reopened.defaultChatModel = { plan }
+        reopened.appSettings.workerModels = { models }
+        await reopened.restoreConversation()
+        XCTAssertEqual(reopened.selectedChat?.draft, "Global draft")
+        await reopened.switchChat()
+        let next = try XCTUnwrap(reopened.selectedChat)
+        XCTAssertNotEqual(next.threadID, global.threadID)
+        next.synchronizeModel(models: models, defaultModel: plan)
+        XCTAssertEqual(next.selectedModel?.id, single.id)
+        XCTAssertNil(next.orchestrationSetup)
+        XCTAssertFalse(next.contextOptions.workerAgentsEnabled)
+        await reopened.shutdown()
+    }
+
     func testComposerShowsEffectiveOrchestrationRolesAndHonorsProjectOverride() async throws {
         let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: try directory())
         await workspace.restoreConversation()

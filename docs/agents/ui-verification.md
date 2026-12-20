@@ -37,7 +37,7 @@ the following surfaces, include these behaviors:
   search, archive, restore, delete cancellation and confirmed deletion. Check
   that a mock history lookup excludes archived and deleted messages.
   Confirm New Chat, Previous Chats, Context and Browser are grouped on the left,
-  Local Models, Remote Models and Orchestration in the middle, and status on the right. Open Chat Context with the brain button.
+  Local Models and Remote Models in the middle, and status on the right. Open Chat Context with the brain button.
   Confirm the composer no longer shows a separate info button.
   Check the resizable Settings sidebar and keyboard selection in both
   appearances. Reopen Context and confirm a single window follows the selected
@@ -53,6 +53,11 @@ the following surfaces, include these behaviors:
   resume an older chat, switch projects and relaunch. Verify each project restores
   its current chat, draft and model. Check that Previous Chats and Archived show
   only the selected project’s history. Archive and restore from the toolbar.
+  Enable Orchestration and the Decision Tool in Settings. Check that Global Chat
+  has a single model with no branching arrow in the toolbar or picker. Verify
+  Context omits worker and decision controls. Pick a different model and check
+  that a new global conversation uses it after relaunch. Switch to a project
+  and confirm its own model and Orchestration settings are intact.
   From Global Chat, have a mock provider list projects, inspect one and look up
   messages across both. Verify the tools disappear when chat search is disabled
   or when switching into a project. Check that activity omits message text.
@@ -99,7 +104,7 @@ the following surfaces, include these behaviors:
   the section. Enable Orchestration Skill and verify Worker Agents remains off.
   In Context → Skills verify only
   ordinary skills are listed. Pause Skills and reopen Fritz. Check
-  the preview still offers orchestration until its own toggle is off.
+  the preview in a project using app defaults still offers orchestration until its own toggle is off.
   Confirm OpenUI renders by default and that a saved opt-out survives restart.
 - **Orchestration monitor:** In a disposable chat use a mock worker plan
   with parallel workers, serial reads and a dependent task. In both appearances at narrow
@@ -328,10 +333,9 @@ the following surfaces, include these behaviors:
   to the last model without a visible scroll bar. In mixed Recent
   results, check that installed Fritz models
   show the drive icon alone and Ollama models show the provider name once.
-  Verify the chip, cloud and branching arrow beside search match the toolbar.
-  Each should dismiss the picker and open Local Models, Remote Models or
-  Orchestration directly. Open Orchestration from both buttons and verify
-  the same window comes forward without changing the active Settings pane.
+  In a project, verify the chip, cloud and branching arrow beside search match
+  the toolbar. Each should dismiss the picker and open Local Models, Remote Models
+  or Project Settings. Open the standalone Orchestration window from the Window menu.
   In both appearances, check that the standalone form sits directly on the
   window background with the scroll bar at the edge. At minimum width, select Advanced and expand
   Local-Only Worker Sources and check switch alignment and keyboard access.

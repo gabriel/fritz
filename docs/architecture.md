@@ -58,10 +58,11 @@ unarchived chat, or start a new one if none remain. Previous Chats loads only
 the selected project’s history when opened. Global Chat can request read-only
 project summaries and unarchived message text through the history tools.
 The repository checks the calling chat against the saved selection on each
-request. A non-null
-project configuration distinguishes current projects from pre-session records,
-which cannot supply folders or transcripts to new chats. Each turn captures
-the project’s optional Orchestration override or the current app defaults.
+request. A non-null project configuration distinguishes current projects from
+pre-session records, which cannot supply folders or transcripts to new chats.
+Each project turn captures its Orchestration override or the app defaults.
+Global Chat stores its model choice under the reserved parent ID and omits
+Orchestration and the Decision Tool from previews and turns.
 
 Projects share a provider registry, Keychain namespace, browser, integrations,
 memory and resident model. For older installations, `Workspaces/index.json`

@@ -522,12 +522,9 @@ private struct FritzWorkspaceView: View {
         .navigationSplitViewStyle(.balanced)
     }
 
-    private func configureOrchestration() {
-        if let project = state.workspace.selectedChat?.project {
-            state.projectEditor = ProjectEditorRequest(project: project)
-        } else {
-            openWindow(id: FritzOrchestrationWindow.id)
-        }
+    private var configureOrchestration: (() -> Void)? {
+        guard let project = state.workspace.selectedChat?.project else { return nil }
+        return { state.projectEditor = ProjectEditorRequest(project: project) }
     }
 
     private var workspace: some View {
@@ -574,7 +571,7 @@ private struct FritzWorkspaceView: View {
                     .labelStyle(.iconOnly).help("Local Models")
                 Button("Remote Models", systemImage: "cloud") { openWindow(id: "remote-models") }
                     .labelStyle(.iconOnly).help("Remote Models")
-                OrchestrationButton { configureOrchestration() }
+                if let configureOrchestration { OrchestrationButton(action: configureOrchestration) }
             }
             ToolbarItemGroup(placement: .primaryAction) {
                 let instances = localModelInstances

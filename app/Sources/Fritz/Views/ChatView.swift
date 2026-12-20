@@ -7,7 +7,7 @@ struct ChatView: View {
     let providers: ProviderStore
     let localModels: LocalModelRuntimeStore
     let openModels: (ModelsLocation) -> Void
-    let configureOrchestration: () -> Void
+    let configureOrchestration: (() -> Void)?
     let browserTabs: BrowserTabs
     let calendar: CalendarAccess
     let integrations: DesktopIntegrations

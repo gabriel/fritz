@@ -55,9 +55,9 @@ follow-up questions, time calculations, file actions and reminder intent.
    [**Context**](docs/chat.md#context-and-browsing) with the brain in the toolbar
    and choose a section in the sidebar to edit prompts, manage memories,
    [import skills](docs/chat.md#skills) or configure tools. **Overview** shows
-   the assembled prompt and token estimate. Open **Orchestration** with the
-   branching arrow beside **Remote Models** in the toolbar or model picker.
-   Outside a project it edits the defaults in **Settings → Orchestration**. In **Simple**,
+   the assembled prompt and token estimate. In a project, the branching arrow
+   beside **Remote Models** in the toolbar or model picker opens **Project Settings**.
+   Set project defaults in **Settings → Orchestration**. In **Simple**,
    turn on **Enable Orchestration** for planning. Expand **Set Up Task Routing**
    to review the Plan, Decision, Worker and Fast models before enabling
    [read-only workers](docs/chat.md#worker-agents). **Balanced** is the default
@@ -68,14 +68,15 @@ follow-up questions, time calculations, file actions and reminder intent.
    model roles, worker access, [task routing](docs/decision-models.md#worker-routing) and decisions.
    [Monitor workers](docs/chat.md#monitor-a-plan) in the reply as they run or
    expand the reply’s work summary afterward.
-   To let chat consult a [decision model](docs/decision-models.md), turn on
+   To let project chats consult a [decision model](docs/decision-models.md), turn on
    **Enable Decision Tool** in **Settings → Orchestration → Advanced** and choose a model.
    You can enable [automatic memories](docs/chat.md#automatic-memories) separately in **Settings → Memory**.
 5. Start a **New Chat** with ⌘N. Open [**Previous Chats**](docs/chat.md#previous-chats)
    to resume, archive or delete a conversation. You can also ask Fritz to look
    up a previous discussion in the same project. Select [**Global Chat**](docs/chat.md#global-chat)
    in the sidebar to compare projects or ask about their current and earlier
-   conversations. A model with tool support can read matching messages on demand.
+   conversations. Global Chat remembers one model and skips Orchestration.
+   A model with tool support can read matching messages on demand.
 6. Choose [**New Project**](docs/chat.md#projects) (⇧⌘N) to add a project to the sidebar.
    Use the suggested folder, choose another or turn off **Project Folder**.
    Open **Project Settings** beside a project to update its default model,

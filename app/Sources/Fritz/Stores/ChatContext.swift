@@ -147,7 +147,7 @@ struct ChatContextOptions: Equatable {
             params["folderPath"] = folder.path
             params["folderAccess"] = "readOnly"
         }
-        if !disabled.contains(.decision) { params["decisionToolModel"] = decisionModel }
+        if !globalChat, !disabled.contains(.decision) { params["decisionToolModel"] = decisionModel }
         if !disabled.contains(.browser), let browser, !browser.tabs.isEmpty {
             params["browserTabs"] = browser.descriptors
         }

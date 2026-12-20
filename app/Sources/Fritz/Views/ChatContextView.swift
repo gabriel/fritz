@@ -140,7 +140,7 @@ struct ChatContextView: View {
             row(.web, "Web Search", "magnifyingglass")
             row(.browser, "Browser", "safari")
             row(.calendar, "Calendar", "calendar")
-            row(.decision, "Decision Model", "checkmark.circle")
+            if chat.project != nil { row(.decision, "Decision Model", "checkmark.circle") }
             row(.folder, "Filesystem", "folder")
         }
         Section("This Chat") {
@@ -210,7 +210,7 @@ struct ChatContextView: View {
                 } footer: {
                     Text("Worker access is set in Project Settings → Advanced.")
                 }
-            } else {
+            } else if chat.project != nil {
                 Section {
                     Toggle("Worker Agents", isOn: $settings.workerAgentsEnabled)
                         .disabled(!settings.canEnableWorkers)
@@ -225,7 +225,7 @@ struct ChatContextView: View {
                 }
             }
             Section("Chat Tools") {
-                ForEach(ChatToolGroup.allCases, id: \.self) { group in
+                ForEach(ChatToolGroup.allCases.filter { chat.project != nil || $0 != .decision }, id: \.self) { group in
                     Toggle(isOn: enabled(group)) {
                         Text(group == .history && chat.project == nil ? "Search Chats and Inspect Projects" : group.title)
                         if let preview, !settings.disabledToolGroups.contains(group),

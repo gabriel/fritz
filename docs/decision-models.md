@@ -6,7 +6,9 @@
 
 Open **Settings → Orchestration** for the chat decision tool and orchestration defaults.
 The branching arrow in the toolbar or model picker opens the current
-[project’s Orchestration settings](chat.md#projects) or the app defaults in a standalone chat.
+[project’s Orchestration settings](chat.md#projects). Global Chat uses one
+chat model and omits the Decision Tool. [Automatic memories](chat.md#automatic-memories)
+remain a separate preference.
 
 In **Advanced**, turn on **Enable Decision Tool** to show the **Chat Decision Model** picker. The tool starts
 off. Turning it off keeps your

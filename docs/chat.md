@@ -30,7 +30,12 @@ initial conversation context.
 
 ## Global Chat
 
-Select **Global Chat** above the projects in the sidebar. Try asking “What did
+Select **Global Chat** above the projects in the sidebar. Choose one model in
+the composer. Fritz remembers that choice for new global conversations. Global
+Chat skips the Orchestration skill, workers, routing and the Decision Tool,
+even when they’re enabled for projects.
+
+Try asking “What did
 we decide about travel dates across my projects?” or “Which projects use
 Orchestration?” A model with tool support can list projects, inspect their
 model and Orchestration settings, and search or read current and previous
@@ -39,8 +44,8 @@ project conversations. Global Chat keeps its own draft and transcript.
 
 The tools are read-only. They skip archived chats, drafts, attachments and
 tool records. Inspecting a project shows whether it has a folder without
-revealing the path or granting access to files. The selected model and any
-assigned history workers, including remote providers, receive retrieved data.
+revealing the path or granting access to files. The selected model, including
+a remote provider, receives retrieved data.
 To disable chat lookups across the app, open **Context → Tool Definitions**
 in Global Chat and turn off **Search Chats and Inspect Projects**.
 
@@ -130,9 +135,9 @@ recommendations; retired models are unavailable for chat. Unknown model IDs rema
 selectable without extra controls until their capabilities are reviewed and added.
 
 Beside the model search field, the chip icon opens **Local Models** and the cloud
-icon opens **Remote Models**. The branching arrow opens [**Orchestration**](#orchestration-skill)
-for the current project or the app defaults for Global Chat. All three buttons also appear in the center of the
-chat toolbar. Use the **Local** and **Remote** filters to narrow the list.
+icon opens **Remote Models**. In a project, the branching arrow opens
+[**Project Settings**](#projects) for Orchestration. The same buttons appear in
+the center of the chat toolbar. Use the **Local** and **Remote** filters to narrow the list.
 Provider filters fill up to two rows, with OpenAI, Anthropic, Google, Ollama, and
 OpenRouter first. The ellipsis shows additional providers. The selected model’s
 provider appears first in the model sections. Search includes all configured
@@ -242,9 +247,9 @@ and previous conversations intact.
 
 ## Worker agents
 
-On Mac, open **Settings → Orchestration → Advanced**, choose a **Worker
-Model**, then turn on **Worker Agents**. The switch starts off. You can also
-toggle it in **Context → Tool Definitions** after choosing a model. Selecting
+For projects using app defaults, open **Settings → Orchestration → Advanced**,
+choose a **Worker Model**, then turn on **Worker Agents**. The switch starts
+off. You can also toggle it in **Context → Tool Definitions** after choosing a model. Selecting
 **None** clears the default and turns workers off. If a selected worker model
 becomes unavailable, Fritz keeps ordinary chat available without delegation.
 

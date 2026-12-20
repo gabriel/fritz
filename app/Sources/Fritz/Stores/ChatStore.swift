@@ -274,22 +274,21 @@ private struct CompactionReceipt: Decodable {
     var folderInstructions: String?
     var historyEdits = ContextHistoryEdits()
     var orchestrationSetup: OrchestrationSetup? {
-        project?.configuration.orchestration ?? appSettings?.orchestrationSetup
+        guard let project else { return nil }
+        return project.configuration.orchestration ?? appSettings?.orchestrationSetup
     }
 
     var contextOptions: ChatContextOptions {
-        let override = project?.configuration.orchestration
-        let workers = override.map { $0.workers && $0.routing.available(in: appSettings?.workerModels() ?? []) }
-        let skills = override.flatMap { appSettings?.activeSkills(for: $0) }
+        let setup = orchestrationSetup
+        let workers = setup.map { $0.workers && $0.routing.available(in: appSettings?.workerModels() ?? []) } ?? false
         return ChatContextOptions(globalChat: project == nil, instructions: chatInstructions, compactionInstructions: appSettings?.compactionInstructions,
                            harness: appSettings?.harness ?? HarnessSettings(),
                            includeMemories: appSettings?.includeMemories ?? true,
                            openUI: isOpenUIEnabled ? appSettings?.openUIInstructions : nil,
                            decisionModel: appSettings?.decisionModel ?? AppSettings.automaticDecisionModel,
                            disabled: appSettings?.disabledToolGroups ?? AppSettings.defaultDisabledToolGroups,
-                           workerAgentsEnabled: workers ?? appSettings?.workerAgentsEnabled ?? false,
-                           workerRouting: override?.routing ?? appSettings?.workerRouting ?? WorkerRouting(),
-                           skills: skills ?? appSettings?.activeSkills ?? [], folder: contextFolder,
+                           workerAgentsEnabled: workers, workerRouting: setup?.routing ?? WorkerRouting(),
+                           skills: appSettings?.activeSkills(for: setup) ?? [], folder: contextFolder,
                            folderInstructions: folderInstructions, promptSections: appSettings?.promptSections ?? [:],
                            toolDescriptions: appSettings?.toolDescriptions ?? [:], historyEdits: historyEdits)
     }
@@ -464,14 +463,14 @@ private struct CompactionReceipt: Decodable {
         var choice = loadedPreferences
         if choice.modelID == nil {
             do {
-                if let project, let saved = try appSettings?.projectModel(for: project.id) {
+                if let saved = try appSettings?.projectModel(for: projectID) {
                     choice = saved
                 } else if let defaultModel {
                     select(defaultModel, restoring: true)
                     return
                 }
             } catch {
-                self.error = "Could not load the project model: \(error.localizedDescription)"
+                self.error = "Could not load the saved chat model: \(error.localizedDescription)"
                 return
             }
         }
@@ -496,9 +495,9 @@ private struct CompactionReceipt: Decodable {
             effort = model.defaultReasoning ?? .medium
         }
         if initial || !model.capabilities.supportedSpeeds.contains(speed) { speed = model.defaultSpeed }
-        if !restoring, let project, model.connectionID != nil {
-            do { try appSettings?.rememberModel(model, for: project.id) }
-            catch { self.error = "Could not save the project model: \(error.localizedDescription)" }
+        if !restoring, model.connectionID != nil {
+            do { try appSettings?.rememberModel(model, for: projectID) }
+            catch { self.error = "Could not save the chat model: \(error.localizedDescription)" }
         }
         schedulePreferences()
     }
