@@ -2,9 +2,9 @@
 
 [Back to README](../README.md)
 
-Fritz restores the last chat you opened in each workspace. Each chat keeps its
+Fritz restores the last chat you opened in the main window. Each chat keeps its
 own transcript, model settings, draft and attachments. Use the paperclip to
-share individual files. Older project and standalone threads remain separate.
+share individual files. Use the sidebar to switch chats.
 
 ## Previous chats
 
@@ -18,22 +18,37 @@ chat in the same window. Finish or stop a response before switching.
   draft and attachments. Saved memories and text already quoted elsewhere remain.
 
 Ask a model with tool support a question like “What ferry did we pick in our trip
-chat?” Fritz can search message previews and read earlier messages in this
-workspace on demand. The selected model, including a remote provider, receives
+chat?” Fritz can search message previews and read earlier messages in the same
+project on demand. Chats outside projects can search other standalone chats. The selected model, including a remote provider, receives
 the retrieved text. The tool skips drafts, attachments and tool records. Starting
 a new chat keeps earlier transcripts out of the initial conversation context.
 
-## Workspaces
+## Projects
 
-Fritz starts with **Default**. In **Settings → Workspaces**, turn on **Enable Workspaces**,
-enter a name and choose **Create & Switch**. Use the Workspaces menu or toolbar picker
-to return to a saved workspace. Switching saves the draft, stops running tasks and
-reopens Fritz. Turning Workspaces off returns to Default and preserves the other workspaces.
+Choose **File → New Project** (⇧⌘N) or the folder-plus button in the sidebar.
+The suggested folder follows the name you type. For example, “Spring Trip”
+creates `~/Documents/Fritz/Spring-Trip` when you save. Choose an existing folder
+explicitly with **Choose…** or turn off **Project Folder**. Creating a project
+opens its first chat. Use ⌘N in that project for another chat, or the compose
+button beside **Chats** for a standalone conversation.
 
-Each workspace keeps its own chats, compacted context, memories, settings, providers,
-credentials, browser data, integrations and default model storage. macOS permissions,
-installed software and external accounts or folders you explicitly connect in both are shared.
-The standalone CLI continues to use its own configured paths, independent of the app’s selection.
+Click the ellipsis beside a project for **Project Settings**. Renaming a
+project leaves its folder in place. A saved [folder](folder-actions.md) gives
+each chat read-only access when opened. Its path, instructions and requested
+files can reach the model. Removing the folder above the composer applies
+until you reopen the chat. Turn off **Project Folder** to detach it permanently.
+If a folder goes missing you can still read the transcript and edit the project.
+
+Project instructions replace the default chat instructions. Leave them blank
+to use the app default. In **Orchestration**, turn on **Customize Orchestration**
+to save the planning skill, worker models, routing, optimization and source
+restrictions for this project. Turn it off and save to resume using the app
+defaults. Plan follows each chat’s model. The chat decision tool, providers,
+memories, browser and connected apps are shared across projects.
+
+On upgrades with more than one saved profile, **File → Open Legacy Data**
+reopens Fritz with the chosen profile. Earlier workspaces stay separate so
+their histories, credentials and private data never merge automatically.
 
 Turn on **Show Fritz in Menu Bar** in **Settings → General** to show the Fritz raven
 in the macOS menu bar. Click the raven to open Fritz or
@@ -74,9 +89,8 @@ recommendations; retired models are unavailable for chat. Unknown model IDs rema
 selectable without extra controls until their capabilities are reviewed and added.
 
 Beside the model search field, the chip icon opens **Local Models** and the cloud
-icon opens **Remote Models**. The branching arrow opens the
-[**Orchestration** window](#orchestration-skill) with the same controls as
-**Settings → Orchestration**. All three buttons also appear in the center of the
+icon opens **Remote Models**. The branching arrow opens [**Orchestration**](#orchestration-skill)
+for the current project or the app defaults for standalone chats. All three buttons also appear in the center of the
 chat toolbar. Use the **Local** and **Remote** filters to narrow the list.
 Provider filters fill up to two rows, with OpenAI, Anthropic, Google, Ollama, and
 OpenRouter first. The ellipsis shows additional providers. The selected model’s
@@ -103,7 +117,7 @@ responses after another request or a model change.
 
 Edit “You are Fritz, a helpful assistant.” in **Context → System Instructions** or
 **Settings → Harness → Default Chat Instructions**. Changes apply to the next
-message in every chat in this workspace. Choose **Restore Default**, then **Save**
+message in each chat without project instructions. Choose **Restore Default**, then **Save**
 to bring back the original prompt.
 
 ## Skills
@@ -113,8 +127,8 @@ A skill gives Fritz reusable instructions for a task. On Mac, choose
 enable it. Try “Give me my morning briefing” or “/morning-briefing”. Select
 your [calendars and reminders](connected-apps.md) first to include those sources.
 
-The selected chat model sees the names and descriptions of enabled skills in
-this workspace. It can request instructions with `load_skill` when you name a
+The selected chat model sees the names and descriptions of enabled skills for
+this chat. It can request instructions with `load_skill` when you name a
 skill or the task matches. A slash name is a hint to the model. Check the
 reply’s activity to see which skills it actually loaded. Remote models
 receive the same enabled catalog and any instructions they load. Changes
@@ -171,7 +185,7 @@ Choose **Import Skills…** and select the file, its folder, or a collection
 such as `skills` with one folder per skill. Fritz checks the selected folder
 first, then its immediate visible subfolders if it has no `SKILL.md`.
 Review the imported copies before turning them on. To update one, remove
-its workspace copy and import again. Removing a copy leaves the source file
+its saved copy and import again. Removing a copy leaves the source file
 and previous conversations intact.
 
 - Context holds up to 32 skills in addition to the orchestration skill. Each file can be up to 32 KiB.
@@ -234,7 +248,7 @@ queued tasks, their sources and dependencies. If automatic routing is on,
 you can follow model selection. Each running worker shows its model and role.
 Read activity appears under the worker that requested it.
 Open **Timeline** for elapsed time, reported tokens and known costs per call.
-These records stay with the reply in the workspace, including after interruption.
+These records stay with the reply in the transcript, including after interruption.
 Earlier replies can show activity without a timeline.
 
 A worker assigned a source must read it successfully. Fritz can make one
@@ -290,7 +304,7 @@ messages may still contain information discussed before the edit or deletion.
 ### Automatic memories
 
 Turn on **Settings → Memory → Automatically Save Memories**. This is off by
-default in each workspace. After a successful chat reply, Fritz can save one
+default. After a successful chat reply, Fritz can save one
 sentence from your latest message as a lasting fact or preference. It never
 scans past chats for memories.
 
@@ -318,10 +332,10 @@ next input before provider formatting or further compaction. The estimate
 includes the system prompt, tools and history. It excludes the draft and its
 attachments. The last turn’s usage appears separately.
 
-### Workspace prompts and tools
+### Shared prompts and tools
 
 Choose **Save** in an editor to apply the prompt to future messages across
-the workspace. **Cancel** discards that edit. **Restore Default** followed
+chats. **Cancel** discards that edit. **Restore Default** followed
 by **Save** resets just that section.
 
 - **System Instructions** includes the introduction used after tool rules.
@@ -345,7 +359,7 @@ by **Save** resets just that section.
 - In **Conversation**, edit earlier messages, tool arguments and results.
   Edit an existing summary under **Compaction**. These changes affect the
   context sent while the chat is open. **Restore Original History** clears
-  them. Switching chats also clears them and detaches the folder. Fritz
+  them. Switching chats clears temporary changes and restores the next chat’s project folder. Fritz
   keeps the original transcript. New replies can reflect the edited context.
 - **Draft** edits the same message as the composer. You can remove attachments
   or edit the text extracted from a file or PDF. Only the draft copy changes.

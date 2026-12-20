@@ -208,6 +208,7 @@ private struct CompactionReceipt: Decodable {
     private(set) var windowRevision = 0
     private enum ChatError {
         case message(String)
+        case unavailableProjectFolder
         case unsupportedPhotos
     }
     private var displayedError: ChatError?
@@ -215,6 +216,7 @@ private struct CompactionReceipt: Decodable {
         get {
             switch displayedError {
             case .message(let message): return message
+            case .unavailableProjectFolder: return "Project folder unavailable. Choose another folder in Project Settings."
             case .unsupportedPhotos where hasUnsupportedPhotos:
                 return "This Fritz model accepts text. Choose a model that supports images or remove the photos."
             default: return nil
@@ -234,23 +236,51 @@ private struct CompactionReceipt: Decodable {
     private(set) var research: WebResearch?
     private(set) var referencedPage: BrowserPage?
     private let instructions: String?
-    var chatInstructions: String? { instructions ?? appSettings?.defaultInstructions }
-    // Folder access lasts only while this chat is open.
+    private(set) var project: FritzProject?
+    var projectID: UUID { project?.id ?? ChatRepository.standaloneID }
+    var chatInstructions: String? {
+        if let instructions { return instructions }
+        if let project, !project.instructions.isEmpty { return project.instructions }
+        return appSettings?.defaultInstructions
+    }
+
+    func applyProject(_ value: FritzProject) {
+        let folderChanged = project?.folder != value.folder
+        project = value
+        if case .unavailableProjectFolder = displayedError {
+            displayedError = nil
+        } else if !folderChanged {
+            return
+        }
+        contextFolder = nil
+        if let folder = value.folder {
+            guard (try? folder.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true else {
+                displayedError = .unavailableProjectFolder
+                return
+            }
+            contextFolder = folder
+        }
+    }
+
+    // Context changes last only for this visit. The project folder is restored on reopen.
     var contextFolder: URL? {
         didSet { if contextFolder != oldValue { folderInstructions = nil } }
     }
     var folderInstructions: String?
     var historyEdits = ContextHistoryEdits()
     var contextOptions: ChatContextOptions {
-        ChatContextOptions(instructions: chatInstructions, compactionInstructions: appSettings?.compactionInstructions,
+        let override = project?.configuration.orchestration
+        let workers = override.map { $0.workers && $0.routing.available(in: appSettings?.workerModels() ?? []) }
+        let skills = override.flatMap { appSettings?.activeSkills(for: $0) }
+        return ChatContextOptions(instructions: chatInstructions, compactionInstructions: appSettings?.compactionInstructions,
                            harness: appSettings?.harness ?? HarnessSettings(),
                            includeMemories: appSettings?.includeMemories ?? true,
                            openUI: isOpenUIEnabled ? appSettings?.openUIInstructions : nil,
                            decisionModel: appSettings?.decisionModel ?? AppSettings.automaticDecisionModel,
                            disabled: appSettings?.disabledToolGroups ?? AppSettings.defaultDisabledToolGroups,
-                           workerAgentsEnabled: appSettings?.workerAgentsEnabled ?? false,
-                           workerRouting: appSettings?.workerRouting ?? WorkerRouting(),
-                           skills: appSettings?.activeSkills ?? [], folder: contextFolder,
+                           workerAgentsEnabled: workers ?? appSettings?.workerAgentsEnabled ?? false,
+                           workerRouting: override?.routing ?? appSettings?.workerRouting ?? WorkerRouting(),
+                           skills: skills ?? appSettings?.activeSkills ?? [], folder: contextFolder,
                            folderInstructions: folderInstructions, promptSections: appSettings?.promptSections ?? [:],
                            toolDescriptions: appSettings?.toolDescriptions ?? [:], historyEdits: historyEdits)
     }
@@ -1058,7 +1088,7 @@ private struct CompactionReceipt: Decodable {
 }
 
 enum FritzPaths {
-    @MainActor static var data: URL { Workspaces.shared.current.directory(in: root) }
+    @MainActor static var data: URL { LegacyProfiles.shared.current.directory(in: root) }
 
     static var root: URL {
         if let configured = ProcessInfo.processInfo.environment["FRITZ_DATA_DIR"]

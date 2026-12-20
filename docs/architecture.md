@@ -18,8 +18,8 @@ fresh FritzClaw turn with the selected chat's history and tools.
 - `src/bin/fritz-decision-harness.rs`, `src/decision.rs`, `src/decision_client.rs`: a separate typed-judgment runtime with OpenAI Decisions, Jev, and native Ollaya adapters. The host supplies remote credentials over a private pipe; local decisions need no key. OpenAI chat and Decisions can share one connection while retaining separate model choices.
 - `src/tools.rs`: current folder actions, including listing, reading, creating, and changing files, plus noninteractive local processes. Stop cancels the harness request and terminates child process groups. Closing the app closes the private pipes; closing only the window keeps the app available in the Dock.
 - `~/Library/Application Support/Fritz/Data/providers.sqlite`: non-secret provider records and the default connection, owned by Rust. Concurrent CLI/agent updates use SQLite transactions.
-- `~/Library/Application Support/Fritz/Data/projects.sqlite`: the current chat, draft, model selection, transcript entries, message chunks and tool activity. Earlier projects and threads remain separate. A Swift actor serializes writes and pages through the transcript. An incremental transcript checkpoint and a bounded recent suffix supply model context.
-- `~/Library/Application Support/Fritz/Data/workspace.sqlite`: appearance, update channel, settings page and model recents. The app reads only the settings table. Earlier project and thread data remains on disk and the new database starts empty.
+- `~/Library/Application Support/Fritz/Data/projects.sqlite`: project settings, chat selection, drafts, model selections, transcript entries, message chunks and tool activity. A Swift actor serializes writes and pages through the transcript. An incremental transcript checkpoint and a bounded recent suffix supply model context.
+- `~/Library/Application Support/Fritz/Data/workspace.sqlite`: appearance, update channel, settings page and model recents. Earlier projects and transcripts in this database remain untouched.
 - SQLite connections use WAL, foreign keys, bounded lock waits, private file permissions, schema validation and atomic versioned migrations. The chat store uses durable commits and keeps data-wide integrity scans out of its startup path. A corrupt or newer database produces an error; it is never silently reset.
 - Legacy JSON files and old application preferences are ignored. There is no import or backwards compatibility. Existing files are left on disk but are no longer read or written.
 - Provider secrets remain in Fritz’s Keychain namespace; they are never stored in SQLite. Chat and decision model files share the [model storage locations](local-models.md#storage-and-runtime).
@@ -48,12 +48,17 @@ chat composer supports host-registered `@` references to plugins, artifacts, and
 entities. See [the library guide](libraries.md) for Git dependency examples, public
 APIs, ownership and the planned REL adoption.
 
-## Workspaces
+## Projects and chat selection
 
-The desktop app stores the opt-in flag, workspace names, UUIDs and selected UUID in
-`Workspaces/index.json` under its original data root. Default keeps its original paths
-and credential services. Each additional workspace has a UUID directory under
-`Workspaces`, a separate Models directory, preferences suite, browser store and Keychain
-services. Only the UUID determines the directory. The profile remains fixed during
-shutdown. Fritz reopens after stopping the agent and local services so each process
-uses exactly one profile. System privacy grants and app installation remain Mac-wide.
+The main window hosts a single chat detail. The sidebar groups active sessions by
+project, with a reserved folderless parent for standalone chats. Creating a project,
+its first chat and the navigation record is one SQLite transaction. A non-null
+project configuration distinguishes current projects from pre-session records,
+which cannot supply folders or transcripts to new chats. Each turn captures
+the project’s optional Orchestration override or the current app defaults.
+
+Projects share a provider registry, Keychain namespace, browser, integrations,
+memory and resident model. For older installations, `Workspaces/index.json`
+still identifies the original data directory, preferences suite and Keychain
+services. Only installations with additional saved profiles offer **Open Legacy
+Data**. Switching legacy data requires a restart. Project navigation does not.

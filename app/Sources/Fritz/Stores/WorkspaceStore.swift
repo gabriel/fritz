@@ -5,6 +5,8 @@ import Observation
 import ToastUI
 
 @MainActor @Observable final class WorkspaceStore {
+    private(set) var projects: [FritzProject] = []
+    private(set) var sessions: [ChatRepository.Session] = []
     private(set) var selectedChat: ChatStore?
     private(set) var canSave = false
     private(set) var isEditing = false
@@ -45,11 +47,25 @@ import ToastUI
         return canSwitchChat && (!selectedChat.messages.isEmpty || selectedChat.hasDraftText || !selectedChat.attachments.isEmpty)
     }
 
+    func refreshSessions() async throws {
+        sessions = try await repository.sessions()
+    }
+
     private func loadChat(_ id: UUID) async throws -> ChatStore {
+        try await refreshSessions()
+        guard let session = sessions.first(where: { $0.id == id && !$0.archived }) else {
+            throw AgentFailure(message: "This chat is no longer available.")
+        }
         let chat = ChatStore(agent: agent, repository: repository, threadID: id,
                              modelCatalog: modelCatalog, appSettings: appSettings, localChat: localChat)
         await chat.restore()
         guard chat.isReady else { throw AgentFailure(message: chat.error ?? "Could not restore chat.") }
+        if session.projectID != ChatRepository.standaloneID {
+            guard let project = projects.first(where: { $0.id == session.projectID }) else {
+                throw AgentFailure(message: "The project for this chat is unavailable.")
+            }
+            chat.applyProject(project)
+        }
         return chat
     }
 
@@ -58,13 +74,16 @@ import ToastUI
         isEditing = true
         defer { isEditing = false; isLoading = false }
         do {
+            projects = try await repository.projects()
             selectedChat = try await loadChat(repository.conversation())
             canSave = true
         } catch { self.error = "Could not open chat: \(error.localizedDescription)" }
     }
 
-    func switchChat(to id: UUID? = nil) async {
-        guard let current = selectedChat, id == nil ? canStartChat : canSwitchChat else { return }
+    func switchChat(to id: UUID? = nil, in projectID: UUID? = nil) async {
+        guard let current = selectedChat, canSwitchChat, id != current.threadID else { return }
+        let destination = projectID ?? current.projectID
+        guard id != nil || destination != current.projectID || canStartChat else { return }
         isEditing = true
         defer { isEditing = false }
         guard await current.savePreferences(), canSave, !current.hasPendingWork else { return }
@@ -74,10 +93,33 @@ import ToastUI
                 try await repository.selectSession(id)
                 selectedChat = chat
             } else {
-                let id = try await repository.newSession(preferences: current.newChatPreferences)
+                let id = try await repository.newSession(preferences: current.newChatPreferences, projectID: destination)
                 selectedChat = try await loadChat(id)
             }
         } catch { self.error = "Could not switch chats: \(error.localizedDescription)" }
+    }
+
+    func saveProject(_ draft: FritzProject, creatingFolder: Bool) async throws {
+        guard let current = selectedChat, canSwitchChat else {
+            throw AgentFailure(message: "Finish the current chat activity before saving the project.")
+        }
+        isEditing = true
+        defer { isEditing = false }
+        let creating = !projects.contains(where: { $0.id == draft.id })
+        if creating {
+            guard await current.savePreferences(), canSave, !current.hasPendingWork else {
+                throw AgentFailure(message: "Could not save the current chat.")
+            }
+        }
+        let project = try await repository.saveProject(draft, creatingFolder: creatingFolder,
+                                                       firstChat: creating ? current.newChatPreferences : nil)
+        if let index = projects.firstIndex(where: { $0.id == project.id }) {
+            projects[index] = project
+            if current.projectID == project.id { current.applyProject(project) }
+        } else {
+            projects.insert(project, at: 0)
+            selectedChat = try await loadChat(repository.conversation())
+        }
     }
 
     func shutdown() async {

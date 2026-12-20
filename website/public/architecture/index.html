@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Fritz architecture — Workspace, inference and worker orchestration</title>
+  <title>Fritz architecture — Projects, inference and worker orchestration</title>
   <meta name="description" content="Trace a Fritz chat turn across Swift actors, SQLite, private Rust processes, local inference, source controls, model routing, evidence checks and a durable worker timeline.">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#F3EFE7" media="(prefers-color-scheme: light)">
@@ -37,11 +37,11 @@
   <main id="main">
     <header class="lead">
       <div class="edition">
-        <span>macOS · Single workspace</span>
+        <span>macOS · Single chat window</span>
         <a href="https://github.com/gabriel/fritz/tree/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7">Source @ d53b4d0 ↗</a>
       </div>
       <h1>Fritz architecture</h1>
-      <p>Follow a chat turn from SwiftUI to the Rust harness. Trace how Fritz restricts data flow, selects worker models, checks source reads and records the result in one workspace.</p>
+      <p>Follow a chat turn from SwiftUI to the Rust harness. Trace how Fritz restricts data flow, selects worker models, checks source reads and records the result in the selected chat.</p>
     </header>
 
     <figure class="map" aria-labelledby="map-title">
@@ -77,7 +77,7 @@
     </figure>
 
     <nav class="contents" aria-label="Architecture sections">
-      <a href="#workspace">Workspace</a>
+      <a href="#workspace">Projects</a>
       <a href="#protocol">Protocol</a>
       <a href="#inference">Inference</a>
       <a href="#orchestration">Orchestration</a>
@@ -90,21 +90,21 @@
 
     <section id="workspace">
       <header>
-        <h2>Workspace state</h2>
-        <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/app/Sources/Fritz/Stores/Workspaces.swift">Workspaces.swift ↗</a>
+        <h2>Project state</h2>
+        <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/app/Sources/Fritz/Stores/WorkspaceStore.swift">WorkspaceStore.swift ↗</a>
         <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/app/Sources/Fritz/Stores/ChatRepository.swift">ChatRepository.swift ↗</a>
       </header>
       <div>
-        <p>At launch, <code>Workspaces</code> resolves the selected UUID in <code>Workspaces/index.json</code> to one immutable <code>WorkspaceProfile</code>. Default uses the original data root. An additional workspace uses <code>Workspaces/&lt;UUID&gt;/</code>, its own preferences suite, browser store and Keychain services. Switching profiles stops the agent and local services before the app reopens.</p>
-        <p>On the main actor, <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/app/Sources/Fritz/FritzApp.swift"><code>FritzState</code></a> wires one <code>AgentClient</code> into the workspace, provider store and local runtime. The thread’s <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/app/Sources/Fritz/Stores/ChatStore.swift"><code>ChatStore</code></a> calls <code>ChatRepository.beginTurn</code> before dispatch. It uses the returned context to build the request, then checkpoints streamed text, activity and terminal status against the same turn ID.</p>
+        <p>The sidebar groups chats into projects and opens one chat at a time. Each project can supply instructions, a read-only folder and its own orchestration settings. History searches stay within the project. Standalone chats can search other standalone chats. Projects share providers, memories, browser data and integrations.</p>
+        <p>On the main actor, <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/app/Sources/Fritz/FritzApp.swift"><code>FritzState</code></a> wires one <code>AgentClient</code> into the chat store, provider store and local runtime. The thread’s <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/app/Sources/Fritz/Stores/ChatStore.swift"><code>ChatStore</code></a> calls <code>ChatRepository.beginTurn</code> before dispatch. It uses the returned context to build the request, then checkpoints streamed text, activity and terminal status against the same turn ID.</p>
         <h3 id="storage">Who owns each store?</h3>
         <dl class="stores">
           <dt>projects.sqlite</dt>
           <dd>The Swift <code>ChatRepository</code> actor owns the writable connection. It serializes synchronous transactions for projects, threads, drafts, model selections, transcript chunks, tool activity and the <a href="#events">execution event log</a>.</dd>
           <dt>workspace.sqlite</dt>
-          <dd><code>AppDatabase</code> stores workspace preferences, recent models, enabled skills, explicit worker targets and local-only source selections. Each thread retains its own chat model.</dd>
+          <dd><code>AppDatabase</code> stores app preferences, recent models, enabled skills, explicit worker targets and local-only source selections. Each thread retains its own chat model.</dd>
           <dt>providers.sqlite</dt>
-          <dd>The Rust registry stores provider UUIDs, endpoints, model IDs and the default connection. The agent resolves a credential using the workspace’s Keychain service and the connection UUID.</dd>
+          <dd>The Rust registry stores provider UUIDs, endpoints, model IDs and the default connection. The agent resolves a credential using the app’s Keychain service and the connection UUID.</dd>
           <dt>memory/brain.db</dt>
           <dd>Under <code>personal-memory/</code>, <code>fritzclaw-memory</code> maintains explicit facts with FTS5 search. The agent can attach a memory snapshot separately from transcript history.</dd>
           <dt>model_locations.sqlite</dt>
@@ -415,7 +415,7 @@ return targets["default"]</code></pre>
         <h3>What survives a restart?</h3>
         <p>The first <code>route_workers</code> or <code>run_workers</code> start carries an ordered plan of IDs, sources and dependencies in its JSON-encoded <code>details</code>. Worker starts add the provider, model, role and reason. Ends record the outcome and whether a corrective attempt ran.</p>
         <figure class="wire-example">
-          <figcaption>Workspace journal · version 1 event payloads</figcaption>
+          <figcaption>Chat journal · version 1 event payloads</figcaption>
           <pre><code>SELECT position, payload
 FROM execution_events
 WHERE entry_id = ? AND version = 1

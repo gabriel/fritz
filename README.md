@@ -46,8 +46,7 @@ follow-up questions, time calculations, file actions and reminder intent.
    [orchestration](docs/chat.md#orchestration-skill). Choose a provider to see
    Fritz’s recommendation where available. You can **Skip for now** at any step.
    Remote providers receive the content you send them. The decision tool and
-   orchestration start off. To run setup again in
-   your current workspace, choose **Help → Get Started with Fritz**.
+   orchestration start off. To run setup again, choose **Help → Get Started with Fritz**.
 3. To choose a model later, click **Choose Model…** in the composer. Select **Local** to
    [download a model](docs/local-models.md) without an API key, or **Remote**
    to [connect a provider](docs/providers.md) such as OpenAI, Anthropic,
@@ -58,7 +57,7 @@ follow-up questions, time calculations, file actions and reminder intent.
    [import skills](docs/chat.md#skills) or configure tools. **Overview** shows
    the assembled prompt and token estimate. Open **Orchestration** with the
    branching arrow beside **Remote Models** in the toolbar or model picker.
-   It shares the controls in **Settings → Orchestration**. In **Simple**,
+   Outside a project it edits the defaults in **Settings → Orchestration**. In **Simple**,
    turn on **Enable Orchestration** for planning. Expand **Set Up Task Routing**
    to review the Plan, Decision, Worker and Fast models before enabling
    [read-only workers](docs/chat.md#worker-agents). **Balanced** is the default
@@ -74,7 +73,11 @@ follow-up questions, time calculations, file actions and reminder intent.
    You can enable [automatic memories](docs/chat.md#automatic-memories) separately in **Settings → Memory**.
 5. Start a **New Chat** with ⌘N. Open [**Previous Chats**](docs/chat.md#previous-chats)
    to resume, archive or delete a conversation. You can also ask Fritz to look
-   up a previous discussion.
+   up a previous discussion in the same project.
+6. Choose [**New Project**](docs/chat.md#projects) (⇧⌘N) to group chats in the sidebar.
+   Use the suggested folder, choose another or turn off **Project Folder**.
+   Open **Project Settings** beside a project to set instructions and customize
+   Orchestration. All chats open in the same window.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/chat-dark.png">
@@ -85,7 +88,7 @@ follow-up questions, time calculations, file actions and reminder intent.
 
 | Task | Guides |
 | --- | --- |
-| Customize chat | [Chat and shortcuts](docs/chat.md) · [Workspaces](docs/chat.md#workspaces) · [Memories](docs/chat.md#personal-memory) · [Attachments](docs/chat.md#attachments) · [Interactive responses](docs/chat.md#interactive-responses) |
+| Customize chat | [Chat and shortcuts](docs/chat.md) · [Projects](docs/chat.md#projects) · [Memories](docs/chat.md#personal-memory) · [Attachments](docs/chat.md#attachments) · [Interactive responses](docs/chat.md#interactive-responses) |
 | Manage models | [Local downloads and storage](docs/local-models.md) · [Hugging Face import](docs/local-models.md#import-from-hugging-face) · [Remote providers](docs/providers.md) · [Decision models](docs/decision-models.md) |
 | Work with other apps | [Connected apps and messaging](docs/connected-apps.md) · [Web search and browsing](docs/browser.md) |
 | Use Fritz on iPhone | [iPhone setup and sharing Mac models](docs/iphone.md) · [Privacy](docs/ios-privacy.md) |

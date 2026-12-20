@@ -26,6 +26,7 @@ struct ChatComposer: View {
     let selectSpeed: (ChatSpeed) -> Void
     let configureModels: () -> Void
     let configureLocalModels: () -> Void
+    let configureOrchestration: () -> Void
     let send: () -> Void
     let stop: () -> Void
     let attachments: [ChatAttachment]
@@ -124,7 +125,8 @@ struct ChatComposer: View {
                     selectEffort: selectEffort,
                     selectSpeed: selectSpeed,
                     configureModels: configureModels,
-                    configureLocalModels: configureLocalModels
+                    configureLocalModels: configureLocalModels,
+                    configureOrchestration: configureOrchestration
                 )
                 .disabled(isResponding || isPreparingModel)
             }
@@ -175,7 +177,6 @@ private struct ChatLocalModelButtonSurface: ViewModifier {
 }
 
 private struct ChatModelPicker: View {
-    @Environment(\.openWindow) private var openWindow
     let providers: ProviderStore
     let runningLocalModelID: String?
     let selectedModel: ChatModelOption?
@@ -186,6 +187,7 @@ private struct ChatModelPicker: View {
     let selectSpeed: (ChatSpeed) -> Void
     let configureModels: () -> Void
     let configureLocalModels: () -> Void
+    let configureOrchestration: () -> Void
     @State private var isChoosingModel = false
 
     var body: some View {
@@ -255,7 +257,7 @@ private struct ChatModelPicker: View {
                     configureLocalModels()
                 }, configureOrchestration: {
                     isChoosingModel = false
-                    openWindow(id: FritzOrchestrationWindow.id)
+                    configureOrchestration()
                 }
             )
 

@@ -20,9 +20,10 @@ import ToastUI
     var settingsTab: FritzSettingsTab {
         FritzSettingsTab(rawValue: settings.selectedTab) ?? .general
     }
+    var projectEditor: ProjectEditorRequest?
     var showsGettingStarted = false
     init() {
-        let environment = Workspaces.shared.current.environment(in: FritzPaths.root)
+        let environment = LegacyProfiles.shared.current.environment(in: FritzPaths.root)
         let executable = Bundle.main.resourceURL?.appendingPathComponent("fritz")
         let agent = AgentClient(executableURL: executable, environment: environment)
         self.agent = agent
@@ -61,7 +62,7 @@ import ToastUI
             stop: runtime.stop
         ))
         runtime.sharedChatStopped = { [weak localModels] id in localModels?.sharedChatStopped(id) }
-        showsGettingStarted = Workspaces.shared.current.isPrimary && workspace.database.isNew && settings.error == nil
+        showsGettingStarted = LegacyProfiles.shared.current.isPrimary && workspace.database.isNew && settings.error == nil
     }
 
     private static func confirmModelSwitch(from current: String, to next: String, reply: @escaping (Bool) -> Void) {
@@ -180,7 +181,7 @@ import ToastUI
     func applicationWillTerminate(_ notification: Notification) {
         FritzState.shared.localModels.stopAll()
         FritzState.shared.agent.stop()
-        Workspaces.shared.reopenIfNeeded()
+        LegacyProfiles.shared.reopenIfNeeded()
     }
 }
 
@@ -192,7 +193,7 @@ enum FritzMain {
         #if FRITZ_CHROMIUM
         FritzChromiumApplication.prepare()
         let directory = FritzPaths.data.appendingPathComponent("Chromium", isDirectory: true)
-        let profile = Workspaces.shared.current
+        let profile = LegacyProfiles.shared.current
         _ = FritzChromiumApplication.startBrowser(dataDirectory: directory, workspace: profile.isPrimary ? nil : profile.id)
         #endif
         FritzApp.main()
@@ -249,7 +250,7 @@ struct FritzApp: App {
         return image
     }()
 
-    private let preferences = Workspaces.shared.current.preferencesSuite
+    private let preferences = LegacyProfiles.shared.current.preferencesSuite
         .flatMap(UserDefaults.init(suiteName:)) ?? .standard
     @NSApplicationDelegateAdaptor(FritzAppDelegate.self) private var delegate
     @State private var state = FritzState.shared
@@ -274,7 +275,7 @@ struct FritzApp: App {
                 }
         }
         .defaultAppStorage(preferences)
-        .defaultSize(width: ChatVisualStyle.minimumWindowWidth, height: 760)
+        .defaultSize(width: 960, height: 760)
         .fritzWindowStyle()
         .commands {
             CommandGroup(replacing: .appInfo) {
@@ -292,7 +293,24 @@ struct FritzApp: App {
                     Task { await state.workspace.switchChat() }
                 }
                 .keyboardShortcut("n")
-                .disabled(state.showsGettingStarted || !state.workspace.canStartChat)
+                .disabled(state.showsGettingStarted || !state.workspace.canStartChat || state.projectEditor != nil)
+                Button("New Project…") {
+                    openWindow(id: "main")
+                    state.projectEditor = ProjectEditorRequest()
+                }
+                .keyboardShortcut("n", modifiers: [.command, .shift])
+                .disabled(state.showsGettingStarted || !state.workspace.canSwitchChat || state.projectEditor != nil)
+                if LegacyProfiles.shared.all.count > 1 {
+                    Menu("Open Legacy Data") {
+                        ForEach(LegacyProfiles.shared.all) { profile in
+                            Button(profile.name) {
+                                let profiles = LegacyProfiles.shared
+                                profiles.perform { try profiles.select(profile.id) }
+                            }
+                            .disabled(profile == LegacyProfiles.shared.current)
+                        }
+                    }
+                }
                 Divider()
                 Button("New Local Model") { openWindow(id: "local-models") }
                 Button("New Remote Model") { openWindow(id: "remote-models") }
@@ -308,9 +326,6 @@ struct FritzApp: App {
                 Button("Show Chat") { openWindow(id: "main") }.keyboardShortcut("1")
                 Button("Stop Response") { state.workspace.selectedChat?.stopByUser() }.keyboardShortcut(".")
                     .disabled(state.workspace.selectedChat?.isResponding != true)
-            }
-            if Workspaces.shared.enabled {
-                CommandMenu("Workspaces") { WorkspaceChoices() }
             }
             CommandMenu("Models") {
                 Button("Local Models…") { openWindow(id: "local-models") }
@@ -418,9 +433,6 @@ struct FritzApp: App {
         MenuBarExtra(isInserted: $settings.showsMenuBarExtra) {
             Button("Show Fritz") { showWindow("main") }
             Button("Show Browser", action: showBrowser)
-            if Workspaces.shared.enabled {
-                Menu("Workspaces") { WorkspaceChoices() }
-            }
 
             Divider()
 
@@ -476,6 +488,9 @@ private struct FritzWorkspaceView: View {
             .onChange(of: browserTabs.mentionItems, initial: true) { _, items in
                 browserTabs.updateMentionRegistry(items)
             }
+            .sheet(item: $state.projectEditor) { request in
+                ProjectEditor(state: state, request: request)
+            }
             .sheet(item: $memories) { request in
                 FritzMemorySettingsView(agent: state.agent, generation: state.settings.memoryGeneration, request: request)
             }
@@ -499,7 +514,21 @@ private struct FritzWorkspaceView: View {
                 .background(FritzWindowStyle.contentBackground, in: .rect(cornerRadius: FritzWindowStyle.cornerRadius))
                 .padding(8)
         } else {
-            workspace
+            NavigationSplitView {
+                ProjectsSidebar(workspace: state.workspace, editor: $state.projectEditor)
+                    .navigationSplitViewColumnWidth(min: 180, ideal: 240, max: 360)
+            } detail: {
+                workspace.frame(minWidth: ChatVisualStyle.minimumWindowWidth)
+            }
+            .navigationSplitViewStyle(.balanced)
+        }
+    }
+
+    private func configureOrchestration() {
+        if let project = state.workspace.selectedChat?.project {
+            state.projectEditor = ProjectEditorRequest(project: project, orchestration: true)
+        } else {
+            openWindow(id: FritzOrchestrationWindow.id)
         }
     }
 
@@ -508,6 +537,7 @@ private struct FritzWorkspaceView: View {
             if let chat = state.workspace.selectedChat {
                 ChatView(store: chat, providers: state.providers, localModels: state.localModels,
                          openModels: { openWindow(id: $0 == .local ? "local-models" : "remote-models") },
+                         configureOrchestration: configureOrchestration,
                          browserTabs: browserTabs, calendar: state.calendar, integrations: state.integrations,
                          showMemories: { memories = $0 })
                     .id(chat.threadID)
@@ -546,13 +576,9 @@ private struct FritzWorkspaceView: View {
                     .labelStyle(.iconOnly).help("Local Models")
                 Button("Remote Models", systemImage: "cloud") { openWindow(id: "remote-models") }
                     .labelStyle(.iconOnly).help("Remote Models")
-                OrchestrationButton { openWindow(id: FritzOrchestrationWindow.id) }
+                OrchestrationButton { configureOrchestration() }
             }
             ToolbarItemGroup(placement: .primaryAction) {
-                if Workspaces.shared.enabled {
-                    Menu("Workspaces", systemImage: "square.stack.3d.up") { WorkspaceChoices() }
-                        .help("Workspace · " + Workspaces.shared.current.name)
-                }
                 let instances = localModelInstances
                 ModelStatusButton(models: activeLocalModels(instances), chatModel: state.localChat.current?.status,
                                   modelWeights: modelWeightBytes(instances)) {

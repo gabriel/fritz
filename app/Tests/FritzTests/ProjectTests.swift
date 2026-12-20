@@ -1,0 +1,192 @@
+import Foundation
+import XCTest
+import Fritz
+@testable import FritzApp
+
+@MainActor final class ProjectTests: XCTestCase {
+    private func directory() throws -> URL {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        return root
+    }
+
+    func testLegacyDataRemainsAccessibleWithSeparateCredentialsAndDrafts() async throws {
+        let root = try directory()
+        let original = try LegacyProfiles(root: root)
+        XCTAssertEqual(original.current.directory(in: root), root)
+        let first = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
+        XCTAssertTrue(first.database.isNew)
+        await first.restoreConversation()
+        first.selectedChat?.draft = "Private draft"
+        try first.appSettings.setDefaultInstructions("Personal instructions")
+        try first.database.set(["Contacts"], for: "desktopIntegrationAccess")
+        await first.shutdown()
+
+        let legacyID = UUID()
+        let index = root.appending(path: "Workspaces/index.json")
+        try FileManager.default.createDirectory(at: index.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("""
+            {"enabled":true,"additional":[{"id":"\(legacyID)","name":"Work"}],"selected":"\(legacyID)"}
+            """.utf8).write(to: index)
+        let second = try LegacyProfiles(root: root)
+        let profile = second.current
+        XCTAssertEqual(profile.name, "Work")
+        XCTAssertNotEqual(profile.keychainService, original.current.keychainService)
+        XCTAssertTrue(profile.keychainService.hasPrefix("dev.fritz.provider-credentials."))
+        XCTAssertLessThanOrEqual(profile.keychainService.count, 100)
+        XCTAssertNotEqual(profile.preferencesSuite, original.current.preferencesSuite)
+        XCTAssertNotEqual(profile.scopedService("browser"), original.current.scopedService("browser"))
+        let environment = profile.environment(in: root)
+        let directory = profile.directory(in: root)
+        XCTAssertEqual(environment["FRITZ_DATA_DIR"], directory.path)
+        XCTAssertEqual(environment["FRITZ_MODELS_DIR"], directory.appending(path: "Models").path)
+        XCTAssertEqual(environment["FRITZ_KEYCHAIN_SERVICE"], profile.keychainService)
+        let work = WorkspaceStore(agent: AgentClient(), dataDirectory: directory)
+        await work.restoreConversation()
+        XCTAssertNil(work.error)
+        XCTAssertEqual(work.selectedChat?.draft, "")
+        XCTAssertEqual(work.appSettings.defaultInstructions, AppSettings.builtInInstructions)
+        XCTAssertNil(try work.database.setting("desktopIntegrationAccess", as: [String].self))
+        work.selectedChat?.draft = "Work draft"
+        await work.shutdown()
+        try second.select(DataProfile.primary.id)
+        let disabled = try LegacyProfiles(root: root)
+        XCTAssertEqual(disabled.current, .primary)
+        let personal = WorkspaceStore(agent: AgentClient(), dataDirectory: disabled.current.directory(in: root))
+        XCTAssertFalse(personal.database.isNew)
+        await personal.restoreConversation()
+        XCTAssertEqual(personal.selectedChat?.draft, "Private draft")
+        XCTAssertEqual(personal.appSettings.defaultInstructions, "Personal instructions")
+        XCTAssertThrowsError(try disabled.select(UUID()))
+        try disabled.select(profile.id)
+        let restored = try LegacyProfiles(root: root)
+        let reopened = WorkspaceStore(agent: AgentClient(), dataDirectory: restored.current.directory(in: root))
+        await reopened.restoreConversation()
+        XCTAssertEqual(reopened.selectedChat?.draft, "Work draft")
+    }
+
+    func testUnreadableIndexCannotOpenAnotherProfile() throws {
+        let root = try directory()
+        let index = root.appending(path: "Workspaces/index.json")
+        try FileManager.default.createDirectory(at: index.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let bad = Data("broken".utf8)
+        try bad.write(to: index)
+        XCTAssertThrowsError(try LegacyProfiles(root: root))
+        XCTAssertEqual(try Data(contentsOf: index), bad)
+    }
+
+    func testProjectSettingsAndDraftsFollowChatSelectionAndRelaunch() async throws {
+        let root = try directory()
+        let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
+        await workspace.restoreConversation()
+        let personal = try XCTUnwrap(workspace.selectedChat)
+        personal.draft = "private"
+        try workspace.appSettings.setDefaultInstructions("General")
+        let model = ChatModelOption(connection: ProviderConnection(name: "Fixture", provider: .openAICompatible, modelID: "test"))
+        workspace.appSettings.workerModels = { [model] }
+        var routing = WorkerRouting(defaultModel: .from(model))
+        routing.restrictSource("mail", local: true)
+        var trip = FritzProject(name: "Trip", folder: try directory(), instructions: "Use metric units")
+        trip.configuration.orchestration = OrchestrationSetup(skill: true, workers: true, routing: routing)
+        try await workspace.saveProject(trip, creatingFolder: false)
+        let first = try XCTUnwrap(workspace.selectedChat)
+        let snapshot = first.contextOptions
+        let params = try snapshot.parameters(model: model, messages: [], browser: nil, calendar: nil, integrations: nil)
+        XCTAssertEqual(params["instructions"] as? String, "Use metric units")
+        XCTAssertEqual(params["folderPath"] as? String, trip.folder?.resolvingSymlinksInPath().path)
+        XCTAssertEqual(params["folderAccess"] as? String, "readOnly")
+        XCTAssertEqual(params["workerAgents"] as? Bool, true)
+        XCTAssertEqual((params["workerRouting"] as? [String: Any])?["localOnlySources"] as? [String], ["mail"])
+        XCTAssertEqual(snapshot.skills.map(\.name), ["orchestration"])
+        XCTAssertFalse(workspace.appSettings.workerAgentsEnabled)
+        first.draft = "itinerary"
+        first.contextFolder = nil
+        await workspace.switchChat()
+        let next = try XCTUnwrap(workspace.selectedChat)
+        XCTAssertNotEqual(next.threadID, first.threadID)
+        XCTAssertEqual(next.contextOptions, snapshot)
+        XCTAssertEqual(next.draft, "")
+        let notes = FritzProject(name: "Notes")
+        try await workspace.saveProject(notes, creatingFolder: false)
+        let other = try XCTUnwrap(workspace.selectedChat)
+        XCTAssertNil(other.contextFolder)
+        XCTAssertEqual(other.chatInstructions, "General")
+        XCTAssertFalse(other.contextOptions.workerAgentsEnabled)
+        XCTAssertTrue(other.contextOptions.skills.isEmpty)
+        await workspace.switchChat(to: first.threadID)
+        await workspace.shutdown()
+
+        let reopened = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
+        reopened.appSettings.workerModels = { [model] }
+        await reopened.restoreConversation()
+        let restored = try XCTUnwrap(reopened.selectedChat)
+        XCTAssertEqual(restored.threadID, first.threadID)
+        XCTAssertEqual(restored.draft, "itinerary")
+        XCTAssertEqual(restored.contextOptions, snapshot)
+        XCTAssertEqual(reopened.sessions.filter { $0.projectID == trip.id }.count, 2)
+        trip.name = "Travel"
+        trip.folder = nil
+        trip.instructions = ""
+        trip.configuration.orchestration = nil
+        try await reopened.saveProject(trip, creatingFolder: false)
+        XCTAssertNil(restored.contextFolder)
+        XCTAssertEqual(restored.chatInstructions, "General")
+        XCTAssertFalse(restored.contextOptions.workerAgentsEnabled)
+        reopened.appSettings.orchestrationSkillEnabled = true
+        XCTAssertEqual(restored.contextOptions.skills.map(\.name), ["orchestration"])
+        await reopened.switchChat(to: personal.threadID)
+        XCTAssertNil(reopened.selectedChat?.project)
+        XCTAssertEqual(reopened.selectedChat?.draft, "private")
+        await reopened.switchChat(to: next.threadID)
+        XCTAssertEqual(reopened.selectedChat?.project?.name, "Travel")
+        XCTAssertNil(reopened.selectedChat?.contextFolder)
+    }
+
+    func testProjectHistorySearchAndExplicitReadsStayWithinTheProject() async throws {
+        let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: try directory())
+        await workspace.restoreConversation()
+        let outside = try XCTUnwrap(workspace.selectedChat?.threadID)
+        let project = FritzProject(name: "Trip", folder: try directory())
+        try await workspace.saveProject(project, creatingFolder: false)
+        let thread = try XCTUnwrap(workspace.selectedChat?.threadID)
+        let repository = workspace.repository
+        let model = ChatModelOption(connection: ProviderConnection(name: "Fixture", provider: .openAICompatible, modelID: "test"))
+        let turn = UUID()
+        _ = try await repository.beginTurn(thread: thread, turn: turn, prompt: "Travel", preferences: .init(), model: model)
+        try await repository.checkpoint(turn: turn, text: "Ferry", terminal: .init(
+            complete: true, provider: model.provider, modelID: model.modelID))
+        let inside = try await repository.newSession(preferences: .init(), projectID: project.id)
+        let read = "{\"chatId\":\"\(thread.uuidString)\"}"
+        for id in [inside, outside] {
+            let search = await repository.searchPastChats("{}", excluding: id)
+            let chats = try XCTUnwrap(search["chats"] as? [[String: String]])
+            XCTAssertEqual(chats.compactMap { $0["chatId"] }, id == inside ? [thread.uuidString] : [])
+            let page = await repository.searchPastChats(read, excluding: id)
+            XCTAssertEqual(page["messages"] != nil, id == inside)
+        }
+    }
+
+    func testSuggestedFolderIsOneSafeComponentAndMissingFolderDoesNotHideChats() async throws {
+        let suggested = FritzProject.defaultFolder(name: "  Spring Trip  ")
+        XCTAssertEqual(suggested.lastPathComponent, "Spring-Trip")
+        for name in ["../escape", "..", "/tmp/root", "a:b"] {
+            let folder = FritzProject.defaultFolder(name: name)
+            XCTAssertEqual(folder.standardizedFileURL.deletingLastPathComponent().path, suggested.deletingLastPathComponent().path)
+        }
+        let root = try directory()
+        let folder = try directory()
+        let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
+        await workspace.restoreConversation()
+        try await workspace.saveProject(FritzProject(name: "Trip", folder: folder), creatingFolder: false)
+        workspace.selectedChat?.draft = "Keep this"
+        await workspace.shutdown()
+        try FileManager.default.removeItem(at: folder)
+        let reopened = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
+        await reopened.restoreConversation()
+        let chat = try XCTUnwrap(reopened.selectedChat)
+        XCTAssertEqual(chat.draft, "Keep this")
+        XCTAssertNil(chat.contextOptions.folder)
+        XCTAssertNotNil(chat.error)
+    }
+}

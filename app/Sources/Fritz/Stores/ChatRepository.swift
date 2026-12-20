@@ -26,9 +26,10 @@ actor ChatRepository {
         if let connection { return connection }
         let database = try StateDatabase(
             url: directory.appendingPathComponent("projects.sqlite"),
-            migrations: [Self.schema, Self.archivedChatsIndex, Self.rigContextSchema, Self.chatInstructionsSchema, Self.sessionSchema, Self.executionSchema],
+            migrations: [Self.schema, Self.archivedChatsIndex, Self.rigContextSchema, Self.chatInstructionsSchema,
+                         Self.sessionSchema, Self.executionSchema, Self.projectSchema],
             schema: [
-                "projects": ["position", "id", "name", "directory", "created_at", "instructions"],
+                "projects": ["position", "id", "name", "directory", "created_at", "instructions", "configuration"],
                 "threads": ["position", "id", "project_id", "title", "automatic_title", "archived", "created_at", "updated_at", "next_sequence", "instructions", "session"],
                 "navigation": ["singleton", "thread_id"],
                 "preferences": ["thread_id", "payload"],
@@ -130,6 +131,57 @@ actor ChatRepository {
         CREATE INDEX sessions_by_activity ON threads(archived, updated_at DESC, position DESC) WHERE session = 1;
         """
 
+    // Only explicitly configured projects may supply a folder to a session.
+    // Older, non-session project records remain untouched.
+    private static let projectSchema = """
+        ALTER TABLE projects ADD COLUMN configuration TEXT CHECK(configuration IS NULL OR json_valid(configuration));
+        """
+
+    func projects() throws -> [FritzProject] {
+        try db().query("""
+            SELECT id, name, directory, instructions, configuration FROM projects
+            WHERE configuration IS NOT NULL ORDER BY position DESC
+            """).map { row in
+                try FritzProject(id: row.id("id"), name: row.text("name"),
+                    folder: row["directory"]?.string.map { URL(fileURLWithPath: $0, isDirectory: true) },
+                    instructions: row["instructions"]?.string ?? "",
+                    configuration: JSONDecoder().decode(FritzProject.Configuration.self, from: Data(row.text("configuration").utf8)))
+            }
+    }
+
+    func saveProject(_ input: FritzProject, creatingFolder: Bool, firstChat: ChatPreferences?) throws -> FritzProject {
+        let database = try db()
+        return try database.transaction {
+            let existing = try projects()
+            guard input.id != Self.standaloneID,
+                  existing.contains(where: { $0.id == input.id }) == (firstChat == nil) else {
+                throw AgentFailure(message: "This project is unavailable.")
+            }
+            let name = input.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !existing.contains(where: {
+                $0.id != input.id && $0.name.localizedCaseInsensitiveCompare(name) == .orderedSame
+            }) else { throw AgentFailure(message: "A project with that name already exists.") }
+            let project = try input.validated(creatingFolder: creatingFolder)
+            if let folder = project.folder, existing.contains(where: { $0.id != project.id && $0.folder == folder }) {
+                throw AgentFailure(message: "Another project uses this folder. Choose a different folder.")
+            }
+            let values: [SQLValue] = [.text(project.name), project.folder.map { .text($0.path) } ?? .null,
+                .text(project.instructions), .text(try encode(project.configuration)), .id(project.id)]
+            if let firstChat {
+                try database.execute("""
+                    INSERT INTO projects(name, directory, instructions, configuration, id, created_at)
+                    VALUES (?, ?, ?, ?, ?, unixepoch())
+                    """, values)
+                _ = try insertSession(UUID(), projectID: project.id, preferences: firstChat)
+            } else {
+                try database.execute("""
+                    UPDATE projects SET name = ?, directory = ?, instructions = ?, configuration = ? WHERE id = ?
+                    """, values)
+            }
+            return project
+        }
+    }
+
     func conversation() throws -> UUID {
         let database = try db()
         return try database.transaction {
@@ -145,25 +197,27 @@ actor ChatRepository {
                 INSERT INTO projects(id, name, created_at) VALUES (?, 'No project', unixepoch())
                 ON CONFLICT(id) DO NOTHING
                 """, [.id(Self.standaloneID)])
-            try insertSession(Self.originalID)
-            return Self.originalID
+            return try insertSession(Self.originalID, projectID: Self.standaloneID)
         }
     }
 
-    private func insertSession(_ id: UUID) throws {
+    private func insertSession(_ id: UUID, projectID: UUID, preferences: ChatPreferences? = nil) throws -> UUID {
         try db().execute("""
             INSERT INTO threads(id, project_id, title, created_at, updated_at, instructions, session)
             VALUES (?, ?, 'New Chat', unixepoch(), unixepoch(), '', 1)
-            """, [.id(id), .id(Self.standaloneID)])
+            """, [.id(id), .id(projectID)])
+        if let preferences { try save(preferences: preferences, for: id) }
         try selectSession(id)
+        return id
     }
 
-    func newSession(preferences: ChatPreferences) throws -> UUID {
-        let id = UUID()
-        return try db().transaction {
-            try insertSession(id)
-            try save(preferences: preferences, for: id)
-            return id
+    func newSession(preferences: ChatPreferences, projectID: UUID = standaloneID) throws -> UUID {
+        try db().transaction {
+            if projectID != Self.standaloneID,
+               try db().query("SELECT 1 FROM projects WHERE id = ? AND configuration IS NOT NULL", [.id(projectID)]).isEmpty {
+                throw AgentFailure(message: "This project is unavailable.")
+            }
+            return try insertSession(UUID(), projectID: projectID, preferences: preferences)
         }
     }
 
@@ -177,21 +231,22 @@ actor ChatRepository {
 
     struct Session: Identifiable, Sendable {
         let id: UUID
+        let projectID: UUID
         let title: String
         let updated: Date
         let archived: Bool
     }
 
-    func previousSessions() throws -> [Session] {
+    func sessions() throws -> [Session] {
         try db().query("""
-            SELECT id, updated_at, archived, CASE WHEN automatic_title = 1 THEN
+            SELECT id, project_id, updated_at, archived, CASE WHEN automatic_title = 1 THEN
                 coalesce((SELECT nullif(substr(json_extract(payload, '$.draft'), 1, 56), '')
                           FROM preferences WHERE thread_id = threads.id), title)
                 ELSE title END AS title
-            FROM threads WHERE session = 1 AND id != (SELECT thread_id FROM navigation)
+            FROM threads WHERE session = 1
             ORDER BY archived, updated_at DESC, position DESC
             """).map { row in
-                try Session(id: row.id("id"), title: row.text("title"),
+                try Session(id: row.id("id"), projectID: row.id("project_id"), title: row.text("title"),
                             updated: Date(timeIntervalSince1970: Double(row.number("updated_at"))),
                             archived: row.number("archived") == 1)
             }
@@ -297,9 +352,8 @@ actor ChatRepository {
         let database = try db()
         return try database.transaction {
             guard let row = try database.query("""
-                SELECT next_sequence, projects.directory FROM threads JOIN projects ON projects.id = threads.project_id
-                WHERE threads.id = ? AND threads.archived = 0
-                """, [.id(thread)]).first, row["directory"]?.string == nil else {
+                SELECT next_sequence FROM threads WHERE id = ? AND archived = 0 AND session = 1
+                """, [.id(thread)]).first else {
                 throw AgentFailure(message: "The conversation is unavailable. Reopen Fritz and try again.")
             }
             let sequence = try row.number("next_sequence")
@@ -605,7 +659,7 @@ extension ChatRepository {
                 guard let id = UUID(uuidString: raw), id != current, args["query"] == nil else {
                     return ["error": "Use a previous chatId without a query."]
                 }
-                return try readSession(id, cursor: args["cursor"])
+                return try readSession(id, from: current, cursor: args["cursor"])
             }
             let query = args["query"]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             guard query.unicodeScalars.count <= 120, let offset = Int64(args["cursor"] ?? "0"), offset >= 0 else {
@@ -620,8 +674,9 @@ extension ChatRepository {
                     ORDER BY sequence LIMIT 1
                 )
                 WHERE t.session = 1 AND t.archived = 0 AND t.id != ?
+                  AND t.project_id = (SELECT project_id FROM threads WHERE id = ? AND session = 1)
                 ORDER BY t.updated_at DESC, t.position DESC LIMIT 11 OFFSET ?
-                """, [.text(query), .text(query), .id(current), .integer(offset)])
+                """, [.text(query), .text(query), .id(current), .id(current), .integer(offset)])
             let chats = try rows.prefix(10).map { row in
                 ["chatId": try row.text("id"), "updatedUTC": try row.text("updated"),
                  "excerpt": try row.text("excerpt"), "cursor": "\(try row.number("sequence")):0:0"]
@@ -634,7 +689,7 @@ extension ChatRepository {
         }
     }
 
-    private func readSession(_ id: UUID, cursor: String?) throws -> HistoryResult {
+    private func readSession(_ id: UUID, from current: UUID, cursor: String?) throws -> HistoryResult {
         let fields = (cursor ?? "1:0:0").split(separator: ":", omittingEmptySubsequences: false)
         guard fields.count == 3, let sequence = Int64(fields[0]), sequence > 0,
               let chunk = Int64(fields[1]), chunk >= 0, let offset = Int(fields[2]), offset >= 0 else {
@@ -644,9 +699,10 @@ extension ChatRepository {
             SELECT e.sequence, e.role, b.chunk, b.text FROM threads t
             JOIN entries e ON e.thread_id = t.id JOIN bodies b ON b.entry_id = e.id
             WHERE t.id = ? AND t.session = 1 AND t.archived = 0 AND e.status = 1
+              AND t.project_id = (SELECT project_id FROM threads WHERE id = ? AND session = 1)
               AND e.sequence >= ? AND (e.sequence > ? OR b.chunk >= ?)
             ORDER BY e.sequence, b.chunk LIMIT 17
-            """, [.id(id), .integer(sequence), .integer(sequence), .integer(chunk)])
+            """, [.id(id), .id(current), .integer(sequence), .integer(sequence), .integer(chunk)])
         guard !rows.isEmpty else { return ["error": "Chat or page unavailable. Search again."] }
 
         // Leave room for JSON escaping within the 64 KiB host reply limit.

@@ -117,7 +117,7 @@ The optional top-level `compactionInstructions` string (up to 16 KiB) sets
 the focus for future summary requests. Omission uses the harness default.
 It does not change an existing summary or the chat system prompt.
 
-Both `chat` and `chat.preview` accept optional workspace overrides in
+Both `chat` and `chat.preview` accept optional prompt overrides in
 `promptSections` and `toolDescriptions`. Each maps a name to text up to
 16 KiB. Omit a key to use its default. Prompt keys are `folder`, `folderHeader`,
 `browser`, `calendar`, `web`, `desktop`, `decision`, `chatHeader` and `memory`.
@@ -326,7 +326,7 @@ Only generated entries carry `automatic: true`. Manual edits clear the flag.
 
 With automatic memories enabled, the Mac app queues `memory.generate` after
 saving a successful chat turn. It sends `{decisionModel,candidates}` with the
-workspace decision preference and up to four sentences of at most 512 UTF-8
+app decision preference and up to four sentences of at most 512 UTF-8
 bytes each from the original user message. The queue holds four pending jobs.
 Disabling generation, changing the decision model, confirming deletion of a
 memory or quitting cancels queued and active work. The agent returns `{added:bool}`.
@@ -598,7 +598,7 @@ govern the coordinator's separate tool calls.
 
 For fixed-model workers, include just `defaultModel` in `workerRouting`
 and optionally `includeLocalChats`. Automatic routing adds `decisionModel`
-and one or both of `fast` and `reasoning`. A full workspace snapshot follows.
+and one or both of `fast` and `reasoning`. A full routing snapshot follows.
 Routing is independent of `decisionToolModel`. Set `decisionModel` to a
 `local:<installed catalog ID>` or `remote:<connection UUID>` from `decisions.models`.
 Routing does not accept `automatic`.
@@ -674,13 +674,13 @@ consume only the `text` parameter and do not advertise desktop tools.
 
 For `chat` and `chat.preview`, the Mac app pairs `load_skill` in `desktopTools`
 with a nonempty `skills` object mapping enabled names to descriptions.
-The catalog accepts up to 32 workspace skills plus the separately enabled
+The catalog accepts up to 32 imported or bundled skills plus the separately enabled
 `orchestration` skill.
 Omit both when no skills are active. Names match `[a-z0-9]+(-[a-z0-9]+)*` up
 to 64 bytes. Descriptions are nonblank and at most 1 KiB each. The harness
 includes that catalog in the system prompt and restricts the tool's required
 `name` argument to its keys. On a live call the app looks up the exact name in
-the turn's workspace snapshot and replies with `{"name":"…","instructions":"…"}`
+the turn's skill snapshot and replies with `{"name":"…","instructions":"…"}`
 or an error. No paths are accepted. Activity may show the enabled name, omits
 the body and is excluded from later tool history. A skill cannot register
 tools or change approval requirements.
@@ -693,8 +693,8 @@ Send `chatId` without a query to read from the beginning or include the match
 `cursor` to start there. Each read returns up to 16 message parts totaling
 at most 8 KiB of text in `messages`. Join parts by `sequence` in response order.
 For either operation, repeat the request with `nextCursor` as `cursor` to page.
-The app checks each call against the current workspace's unarchived previous
-sessions. Only completed message text is available. Drafts, attachment payloads,
+The app restricts every search, direct read and continuation to unarchived previous
+sessions in the current project. Standalone chats share their own history scope. Only completed message text is available. Drafts, attachment payloads,
 tool records and legacy threads are excluded. Activity omits arguments and
 results, and subsequent turns do not replay these tool exchanges.
 

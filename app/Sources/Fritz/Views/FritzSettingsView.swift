@@ -11,7 +11,6 @@ private let settingsRowFont = Font.system(size: settingsRowFontSize)
 
 enum FritzSettingsTab: String, Identifiable {
     case general
-    case workspaces
     case harness
     case orchestration = "decision" // Preserve the saved Settings page across the rename.
     case memory
@@ -29,7 +28,6 @@ enum FritzSettingsTab: String, Identifiable {
     var title: LocalizedStringKey {
         switch self {
         case .general: "General"
-        case .workspaces: "Workspaces"
         case .openUI: "OpenUI"
         case .harness: "Harness"
         case .orchestration: "Orchestration"
@@ -47,7 +45,6 @@ enum FritzSettingsTab: String, Identifiable {
     var systemImage: String {
         switch self {
         case .general: "gearshape"
-        case .workspaces: "square.stack.3d.up"
         case .openUI: "rectangle.3.group"
         case .harness: "slider.horizontal.3"
         case .orchestration: OrchestrationButton.systemImage
@@ -78,7 +75,7 @@ struct FritzSettingsView: View {
             sidebarBackground: FritzWindowStyle.workspaceBackground,
             detailBackground: FritzWindowStyle.settingsBackground(colorScheme)
         ) {
-            settingsRows([.general, .workspaces])
+            settingsRows([.general])
 
             Section("Chat") {
                 settingsRows([.harness, .orchestration, .memory, .tools])
@@ -112,8 +109,6 @@ struct FritzSettingsView: View {
     @ViewBuilder
     private var settingsPage: some View {
         switch state.settingsTab {
-        case .workspaces:
-            WorkspaceSettingsView()
         case .memory:
             @Bindable var settings = state.settings
             VStack(alignment: .leading, spacing: 0) {
@@ -340,7 +335,7 @@ struct OrchestrationControls {
     }
 }
 
-private struct DecisionSetup: Identifiable {
+struct DecisionSetup: Identifiable {
     let model: ChatModelOption
     let routing: Bool
     var id: String { model.id }
@@ -357,9 +352,12 @@ struct FritzOrchestrationWindow: View {
     }
 }
 
-private struct FritzOrchestrationSettingsView: View {
+struct FritzOrchestrationSettingsView: View {
     let state: FritzState
     @Bindable private var settings: AppSettings
+    @Binding private var policy: OrchestrationSetup
+    private let projectID: UUID?
+    private let editingProject: Bool
     @Binding private var setup: DecisionSetup?
     @State private var advanced: Bool
     @State private var reviewRoles = false
@@ -367,7 +365,12 @@ private struct FritzOrchestrationSettingsView: View {
     @State private var error: String?
     @State private var refresh = UUID()
 
-    init(state: FritzState, setup: Binding<DecisionSetup?>) {
+    init(state: FritzState, setup: Binding<DecisionSetup?>, projectID: UUID? = nil,
+         policy: Binding<OrchestrationSetup>? = nil) {
+        self.projectID = projectID
+        self.editingProject = policy != nil
+        self._policy = policy ?? Binding(get: { state.settings.orchestrationSetup },
+                                         set: { state.settings.orchestrationSetup = $0 })
         self.state = state
         self.settings = state.settings
         self._setup = setup
@@ -390,7 +393,7 @@ private struct FritzOrchestrationSettingsView: View {
                 GroupedForm {
                     orchestrationSkillSection
                     workerSections
-                    decisionSection
+                    if !editingProject { decisionSection }
                 }
             } else {
                 simpleSetup
@@ -403,8 +406,8 @@ private struct FritzOrchestrationSettingsView: View {
         .onChange(of: providers.modelDownloads.completedDownloads) { refresh = UUID() }
         .sheet(item: $setup, onDismiss: { refresh = UUID() }) { request in
             let router = Binding<String>(
-                get: { settings.workerRouting.decisionModel ?? "" },
-                set: { settings.workerRouting.decisionModel = $0 }
+                get: { policy.routing.decisionModel ?? "" },
+                set: { policy.routing.decisionModel = $0 }
             )
             ModelsProviderEditor(store: providers, localModels: state.localModels,
                                  existing: providers.setupConnection(for: request.model), initialModel: request.model,
@@ -430,9 +433,17 @@ private struct FritzOrchestrationSettingsView: View {
         }
     }
 
+    private var canEnableWorkers: Bool { policy.routing.available(in: settings.workerModels()) }
+
+    private var plan: ChatModelOption? {
+        let chat = state.workspace.selectedChat
+        guard projectID == nil || projectID == chat?.projectID else { return nil }
+        return chat?.selectedModel
+    }
+
     private var controls: OrchestrationControls {
-        OrchestrationControls(settings: settings, setup: $settings.orchestrationSetup,
-                              plan: state.workspace.selectedChat?.selectedModel, inventory: inventory,
+        OrchestrationControls(settings: settings, setup: $policy,
+                              plan: plan, inventory: inventory,
                               catalog: state.providers.modelCatalog)
     }
 
@@ -452,7 +463,7 @@ private struct FritzOrchestrationSettingsView: View {
                                 var approved = controls.setup
                                 approved.routing = proposal
                                 approved.workers = true
-                                settings.orchestrationSetup = approved
+                                policy = approved
                             }
                         }
                     }
@@ -463,7 +474,7 @@ private struct FritzOrchestrationSettingsView: View {
                         .font(.system(size: 36, weight: .medium))
                         .foregroundStyle(.tint)
                         .accessibilityHidden(true)
-                    Text("Orchestration").font(.title2.bold())
+                    Text(editingProject ? "Project Orchestration" : "Orchestration").font(.title2.bold())
                     Text(OrchestrationControls.summary)
                         .font(.body).fontWeight(.regular)
                         .foregroundStyle(.secondary)
@@ -520,7 +531,7 @@ private struct FritzOrchestrationSettingsView: View {
         Section {
             switch ChatSkill.orchestration {
             case .success(let skill):
-                FormToggle("Orchestration Skill", isOn: $settings.orchestrationSkillEnabled)
+                FormToggle("Orchestration Skill", isOn: $policy.skill)
                     .disabled(settings.hasOrchestrationConflict)
                 FormDisclosure("Instructions") {
                     Text(verbatim: skill.instructions)
@@ -539,8 +550,8 @@ private struct FritzOrchestrationSettingsView: View {
         }
     }
 
-    private var routingEnabled: Bool { settings.workerRouting.enabled }
-    private var needsInventory: Bool { advanced || settings.orchestrationSetup.enabled }
+    private var routingEnabled: Bool { policy.routing.enabled }
+    private var needsInventory: Bool { advanced || policy.enabled }
 
     @ViewBuilder private var inventoryStatus: some View {
         if let error {
@@ -557,37 +568,41 @@ private struct FritzOrchestrationSettingsView: View {
         let chat = state.workspace.selectedChat
         Section {
             controls.optimization
-            ModelPickerField("Plan Model", models: models.map {
-                ChatModelPickerPopover.item($0, installedLocalIDs: state.providers.installedLocalModelIDs,
-                                            includesConnectionName: duplicates.contains($0.displayName))
-            }, selectedModelID: chat?.selectedModel?.id) { model in
-                guard let chat, state.workspace.selectedChat === chat, state.workspace.canSwitchChat else { return }
-                chat.select(model)
-                state.providers.record(model)
+            if !editingProject {
+                ModelPickerField("Plan Model", models: models.map {
+                    ChatModelPickerPopover.item($0, installedLocalIDs: state.providers.installedLocalModelIDs,
+                                                includesConnectionName: duplicates.contains($0.displayName))
+                }, selectedModelID: chat?.selectedModel?.id) { model in
+                    guard let chat, state.workspace.selectedChat === chat, state.workspace.canSwitchChat else { return }
+                    chat.select(model)
+                    state.providers.record(model)
+                }
+                .disabled(!state.workspace.canSwitchChat)
+            } else {
+                LabeledContent("Plan Model", value: plan?.displayName ?? "Chat Model")
             }
-            .disabled(!state.workspace.canSwitchChat)
             if let inventory, error == nil {
                 ModelPickerField(
                     "Decision Model", models: inventory.pickerItems,
-                    selectedModelID: settings.workerRouting.decisionModel,
-                    placeholder: settings.workerRouting.decisionModel == nil ? "Choose Model…" : "Unavailable Model"
+                    selectedModelID: policy.routing.decisionModel,
+                    placeholder: policy.routing.decisionModel == nil ? "Choose Model…" : "Unavailable Model"
                 ) { choice in
                     switch choice {
-                    case .select(let id): settings.workerRouting.decisionModel = id
+                    case .select(let id): policy.routing.decisionModel = id
                     case .setup(let model): setup = DecisionSetup(model: model, routing: true)
                     }
                 }
             }
-            workerModelPicker("Worker Model", models: models, selection: $settings.workerRouting.defaultModel, required: true)
-            workerModelPicker("Fast Model", models: models, selection: $settings.workerRouting.fast)
-            if settings.workerRouting.reasoning != nil {
+            workerModelPicker("Worker Model", models: models, selection: $policy.routing.defaultModel, required: true)
+            workerModelPicker("Fast Model", models: models, selection: $policy.routing.fast)
+            if policy.routing.reasoning != nil {
                 workerModelPicker("Complex Tasks", models: models, selection: Binding(
-                    get: { settings.workerRouting.reasoning },
+                    get: { policy.routing.reasoning },
                     set: { target in
-                        var routing = settings.workerRouting
+                        var routing = policy.routing
                         routing.reasoning = target
                         routing.usePlanModel = target == nil
-                        settings.workerRouting = routing
+                        policy.routing = routing
                     }
                 ), emptyTitle: "Plan Model")
             }
@@ -598,7 +613,7 @@ private struct FritzOrchestrationSettingsView: View {
             Text("Plan is this chat’s model. It plans, handles complex tasks and writes the reply. Worker handles general tasks and Fast handles routine work.")
             if inventory?.routingItems.isEmpty == true {
                 Text("Choose a Decision Model to set it up for routing.")
-            } else if let id = settings.workerRouting.decisionModel, let inventory,
+            } else if let id = policy.routing.decisionModel, let inventory,
                       !inventory.routingItems.contains(where: { $0.id == id }) {
                 Text("The routing Decision Model is unavailable. Choose another model.")
             }
@@ -607,44 +622,47 @@ private struct FritzOrchestrationSettingsView: View {
             FormToggle("Route Tasks with Decision Model", isOn: Binding(
                 get: { routingEnabled },
                 set: { enabled in
-                    var routing = settings.workerRouting
+                    var routing = policy.routing
                     if enabled { routing.enableRouting(decision: settings.decisionModel) }
                     else { routing.enabled = false }
-                    settings.workerRouting = routing
+                    policy.routing = routing
                 }
             ))
-            FormToggle("Worker Agents", isOn: $settings.workerAgentsEnabled)
-                .disabled(!settings.canEnableWorkers)
+            FormToggle("Worker Agents", isOn: Binding(
+                get: { policy.workers && canEnableWorkers },
+                set: { policy.workers = $0 && canEnableWorkers }
+            ))
+                .disabled(!canEnableWorkers)
         } header: {
             Text("Delegation")
         } footer: {
-            if !settings.canEnableWorkers {
+            if !canEnableWorkers {
                 Text(routingEnabled ? "Choose available worker and decision models to enable routing."
                      : "Choose an available worker model to enable workers.")
             }
-            if settings.workerRouting.defaultModel?.local == true {
+            if policy.routing.defaultModel?.local == true {
                 Text("Local workers run only in chats using the same model.")
             }
             if routingEnabled { Text("The Decision Model receives short excerpts of worker assignments.") }
             Text("Worker providers can receive tasks, reports and data from enabled sources. Additional charges may apply.")
         }
         Section {
-            if settings.workerRouting.defaultModel?.local == false || routingEnabled {
-                FormToggle("Include Local Chats", isOn: $settings.workerRouting.includeLocalChats)
+            if policy.routing.defaultModel?.local == false || routingEnabled {
+                FormToggle("Include Local Chats", isOn: $policy.routing.includeLocalChats)
             }
             FormDisclosure("Local-Only Worker Sources") {
                 ForEach(["calendar", "reminders", "mail", "history", "folder"], id: \.self) { source in
                     let title = source == "history" ? "Past Chats" : source.capitalized
                     FormToggle("\(title)", isOn: Binding(
-                        get: { settings.workerRouting.localOnlySources?.contains(source) == true },
-                        set: { settings.workerRouting.restrictSource(source, local: $0) }
+                        get: { policy.routing.localOnlySources?.contains(source) == true },
+                        set: { policy.routing.restrictSource(source, local: $0) }
                     ))
                 }
             }
         } header: {
             Text("Worker Access")
         } footer: {
-            if settings.workerRouting.localOnlySources?.isEmpty == false {
+            if policy.routing.localOnlySources?.isEmpty == false {
                 Text("Selected worker sources require a local chat, local routing if enabled, and local workers for derived reports. Web workers cannot receive these reports. Ordinary chat tools are unaffected.")
             }
         }

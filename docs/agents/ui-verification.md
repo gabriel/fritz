@@ -15,8 +15,7 @@ the following surfaces, include these behaviors:
   to confirm it opens directly to chat. With a draft in the composer, choose
   Help → Get Started with Fritz, skip setup and confirm the draft is intact.
   Repeat with the chat window closed and confirm the same window reopens.
-  Check that adding another workspace
-  also opens chat. With another fresh profile, switch chat providers and verify
+  With another fresh profile, switch chat providers and verify
   recommendations and manual IDs. Cancel setup and try again with a mock provider.
   Check Back, Escape and Quit, including during setup. Skip decisions and verify
   the chat selection survives restart with the decision tool off. Repeat with
@@ -34,14 +33,13 @@ the following surfaces, include these behaviors:
   after relaunch. Check local download cancellation, progress, errors and retry
   without changing chat models.
 - **Window and toolbar:** traffic lights, drag regions, resize/minimum width,
-  and Settings opening with Command-comma. Verify one visible chat with no sidebar.
+  and Settings opening with Command-comma. Verify one chat detail and a collapsible sidebar.
   Start a new chat with ⌘N, switch models, then reopen the first chat from
   Previous Chats. Check each draft and transcript after relaunch. Verify title
   search, archive, restore, delete cancellation and confirmed deletion. Check
   that a mock history lookup excludes archived and deleted messages.
   Confirm New Chat, Previous Chats, Context and Browser are grouped on the left,
-  Local Models, Remote Models and Orchestration in the middle, and status on the right with
-  the optional workspace picker. Open Chat Context with the brain button.
+  Local Models, Remote Models and Orchestration in the middle, and status on the right. Open Chat Context with the brain button.
   Confirm the composer no longer shows a separate info button.
   Check the resizable Settings sidebar and keyboard selection in both
   appearances. Reopen Context and confirm a single window follows the selected
@@ -49,10 +47,18 @@ the following surfaces, include these behaviors:
   Scroll through long history, tool arguments and results in Conversation.
   Check that temporary changes reach the model, preserve the saved transcript
   and clear on chat switch. Check invalid tool JSON and Restore Original History.
-- **Workspaces:** In a disposable profile, enable Workspaces, save a draft and a
-  memory, then create another workspace. Verify Fritz reopens without that draft,
-  memory or provider. Switch back and verify restoration. Disable the feature and
-  confirm the switcher disappears and the other workspace survives re-enabling.
+- **Projects** — Create a project with the suggested name-based folder,
+  one with a chosen test folder and one without a folder. Check duplicate names,
+  collisions with existing directories, Cancel, Escape and Quit. Verify the sidebar
+  groups chats, expands the selected project and switches the same detail with
+  keyboard and mouse. Check drafts, models and selection after relaunch. Archive
+  and restore via Previous Chats. Check the project’s instructions and read-only
+  folder in Context and a mock request. Compare a temporary detach to removing
+  the project folder, and reopen a chat with a missing folder. Customize routing
+  in one project, switch projects and inspect mock requests. Verify that Cancel
+  discards edits and disabling customization restores app defaults. Check scoped
+  history reads by ID and search. On a legacy fixture with multiple data profiles,
+  check that Open Legacy Data restores separate drafts, memories and providers.
 - **Memory and context:** In Context, change and restore system, compaction and
   OpenUI prompts. Change a tool description, the web date template and the
   attached folder guidance. Check the file stays unchanged, default templates
@@ -67,11 +73,11 @@ the following surfaces, include these behaviors:
   Confirm /remember prefills the field for review, check /memories, and compare
   Chat Context with a mock request after compaction. Verify /forget
   requires confirmation and that deletion removes the entry from the next memory snapshot.
-  Enable Automatically Save Memories in a disposable workspace with a mock
+  Enable Automatically Save Memories in a disposable profile with a mock
   decision provider. Check that a new fact appears once with the Automatic label
   in an open list, that editing clears the label, and that deletion survives
   relaunch. Check an unavailable decision model, a cancelled chat and disabling
-  generation during a judgment. Verify another workspace still defaults to off.
+  generation during a judgment. Verify a fresh profile still defaults to off.
   In Settings → Orchestration and the standalone window, select Advanced. Click the title,
   empty space and trailing chevron of Instructions. Check that Space toggles
   the focused row and that selecting expanded text keeps the row open.
@@ -79,7 +85,7 @@ the following surfaces, include these behaviors:
   in Chat Context. Change a Local-Only Worker Sources switch without closing
   the section. Enable Orchestration Skill and verify Worker Agents remains off.
   In Context → Skills verify only
-  ordinary skills are listed. Pause Skills and reopen the workspace. Check
+  ordinary skills are listed. Pause Skills and reopen Fritz. Check
   the preview still offers orchestration until its own toggle is off.
   Confirm OpenUI renders by default and that a saved opt-out survives restart.
 - **Orchestration monitor:** In a disposable chat use a mock worker plan
@@ -174,7 +180,7 @@ the following surfaces, include these behaviors:
   pages, check that overlay and always-visible scrollbars stay on the right
   edge of the detail column.
   In Orchestration, verify Simple opens by default with orchestration off
-  in a new workspace. Enable it before and after connecting a chat provider.
+  in a new profile. Enable it before and after connecting a chat provider.
   Check planning alone, review Set Up Task Routing, approve and switch off.
   Verify Quality, Balanced and Cost persist across windows and relaunch.
   In Advanced, change Plan and verify only the selected chat changes.
@@ -182,7 +188,7 @@ the following surfaces, include these behaviors:
   confirm that cancelling setup preserves both choices. Check that
   Advanced retains worker models and source restrictions. Return to Simple and
   re-enable planning without restarting workers. Verify the decision tool is
-  unaffected. In Advanced, check that Enable Decision Tool starts off in a new workspace.
+  unaffected. In Advanced, check that Enable Decision Tool starts off in a new profile.
   Confirm the picker appears when enabled and retains the selection after toggling.
   Verify Chat Context reflects the switch and omits the tool and its instructions
   when disabled. Check that the form and its pickers have no model window shortcuts.

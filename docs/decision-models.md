@@ -4,12 +4,12 @@
 
 ## Decisions in chat
 
-Click the branching arrow beside **Remote Models** in the chat toolbar or
-model picker to open **Orchestration**. This window and **Settings → Orchestration**
-share the same decision model, skill and worker settings.
+Open **Settings → Orchestration** for the chat decision tool and orchestration defaults.
+The branching arrow in the toolbar or model picker opens the current
+[project’s Orchestration settings](chat.md#projects) or the app defaults in a standalone chat.
 
 In **Advanced**, turn on **Enable Decision Tool** to show the **Chat Decision Model** picker. The tool starts
-off in new workspaces. Turning it off keeps your
+off. Turning it off keeps your
 model choice and removes the tool from subsequent chat requests. The Decision
 Model switch in Chat Context controls the same setting.
 
@@ -77,7 +77,7 @@ In **Advanced → Model Roles**, changing Plan changes the current chat model.
 Choose a Decision Model for routing, a Worker Model and optionally a separate
 Fast Model. Enable **Route Tasks with Decision Model** and **Worker Agents**.
 With routing off, all delegated tasks use Worker. The chat decision tool can
-stay off or use a different connection. Existing workspaces with a separate
+stay off or use a different connection. Existing configurations with a separate
 reasoning worker keep it under **Complex Tasks** until you choose **Plan Model**.
 
 For example, ask Fritz to delegate extracting dates from notes and comparing

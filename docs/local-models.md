@@ -142,7 +142,7 @@ the publishers. Responses depend on the model and prompt.
 ## Storage and runtime
 
 Choose **Settings → General → Model Storage** to set the folder for future
-downloads. The default workspace starts with `~/Models`. During setup,
+downloads. Fritz starts with `~/Models`. During setup,
 **Change…** opens this preference. If the previous folder contains downloads,
 choose **Move Models**, **Keep Existing**, or **Cancel**. Keep Existing preserves
 those models at their saved locations. Move Models copies and verifies only

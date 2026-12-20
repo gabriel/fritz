@@ -162,14 +162,23 @@ struct ChatContextView: View {
     @ViewBuilder private var controls: some View {
         switch pane {
         case .system:
-            editor("system", "System Instructions", settings.defaultInstructions,
-                   AppSettings.builtInInstructions, save: settings.setDefaultInstructions)
+            if let project = chat.project, !project.instructions.isEmpty {
+                Section {
+                    Text(project.instructions).textSelection(.enabled)
+                } header: {
+                    Text("Project Instructions")
+                } footer: {
+                    Text("These instructions replace the app default for this project.")
+                }
+            }
+            editor("system", "Default System Instructions", settings.defaultInstructions,
+                   AppSettings.builtInInstructions, footer: "Applies to chats without project instructions.", save: settings.setDefaultInstructions)
             template("chatHeader", "Introduction after tool instructions", height: 65)
         case .compaction:
             Section { Toggle("Automatically Compact History", isOn: $settings.harness.automaticCompaction) }
             if let original = preview?.defaultCompactionInstructions {
                 editor("compaction", "Compaction Instructions", settings.compactionInstructions ?? original,
-                       original, footer: "Applies to future summaries in this workspace.",
+                       original, footer: "Applies to future summaries.",
                        save: settings.setCompactionInstructions)
             }
             ForEach(history.indices.filter { history[$0].sequence == nil }, id: \.self) { index in
@@ -195,19 +204,27 @@ struct ChatContextView: View {
             editor("openUI", "OpenUI Prompt", settings.openUIInstructions,
                    AppSettings.builtInOpenUIInstructions, height: 340, save: settings.setOpenUIInstructions)
         case .definitions:
-            Section {
-                Toggle("Worker Agents", isOn: $settings.workerAgentsEnabled)
-                    .disabled(!settings.canEnableWorkers)
-            } footer: {
-                if !settings.canEnableWorkers {
-                    Text("Choose available worker models in Settings → Orchestration → Advanced.")
-                } else if settings.workerRouting.parameters(for: chat.selectedModel) == nil {
-                    Text("The worker model settings exclude this chat.")
-                } else if let target = settings.workerRouting.defaultModel {
-                    Text("Workers use \(target.model) by default. Only models selected in Settings → Orchestration can receive worker assignments and source data. Additional charges may apply.")
+            if chat.project?.configuration.orchestration != nil {
+                Section {
+                    LabeledContent("Worker Agents", value: chat.contextOptions.workerAgentsEnabled ? "On" : "Off")
+                } footer: {
+                    Text("Worker access is set in Project Settings → Orchestration.")
+                }
+            } else {
+                Section {
+                    Toggle("Worker Agents", isOn: $settings.workerAgentsEnabled)
+                        .disabled(!settings.canEnableWorkers)
+                } footer: {
+                    if !settings.canEnableWorkers {
+                        Text("Choose available worker models in Settings → Orchestration → Advanced.")
+                    } else if settings.workerRouting.parameters(for: chat.selectedModel) == nil {
+                        Text("The worker model settings exclude this chat.")
+                    } else if let target = settings.workerRouting.defaultModel {
+                        Text("Workers use \(target.model) by default. Only models selected in Settings → Orchestration can receive worker assignments and source data. Additional charges may apply.")
+                    }
                 }
             }
-            Section("Workspace Tools") {
+            Section("Chat Tools") {
                 ForEach(ChatToolGroup.allCases, id: \.self) { group in
                     Toggle(isOn: enabled(group)) {
                         Text(group.title)
@@ -225,11 +242,11 @@ struct ChatContextView: View {
             }
         case .desktop:
             template("desktop", "Desktop Tool Instructions",
-                     footer: "Applies to questions, chat search, web research and connected apps in this workspace.")
+                     footer: "Applies to questions, chat search, web research and connected apps.")
         case .web:
             template("web", "Web Search Instructions", footer: datedPromptFooter)
         case .browser:
-            template("browser", "Browser Instructions", footer: "Applies to live tabs mentioned in this workspace.")
+            template("browser", "Browser Instructions", footer: "Applies to live tabs mentioned in chat.")
         case .calendar:
             template("calendar", "Calendar Instructions", footer: datedPromptFooter)
         case .decision:
@@ -240,7 +257,7 @@ struct ChatContextView: View {
     }
 
     private var datedPromptFooter: String {
-        "Applies to this workspace. {date} is the local date when the message is sent."
+        "Applies to all chats. {date} is the local date when the message is sent."
     }
 
     @ViewBuilder private func template(_ key: String, _ title: String, height: CGFloat = 240, footer: String? = nil) -> some View {
@@ -260,7 +277,7 @@ struct ChatContextView: View {
         } header: {
             Text(title)
         } footer: {
-            Text(footer ?? "Applies to future messages in every chat in this workspace.")
+            Text(footer ?? "Applies to future messages in every chat.")
         }
     }
 
@@ -278,7 +295,7 @@ struct ChatContextView: View {
                 Spacer()
                 Button("Edit…") {
                     edit = Edit(title: tool.name, text: tool.description, original: original,
-                                scope: "Applies to this tool in every chat in this workspace.") {
+                                scope: "Applies to this tool in every chat.") {
                         try settings.setPromptSection(tool.name, text: $0 == original ? nil : $0, tool: true)
                     }
                 }
@@ -306,10 +323,13 @@ struct ChatContextView: View {
                 }
             }
         } footer: {
+            if chat.project?.folder != nil {
+                Text("The project folder is restored when you reopen this chat. Change it permanently in Project Settings.")
+            }
             Text("Read-only access lasts while this chat is open. Folder instructions and requested files can be sent to the model.")
         }
         template("folder", "Filesystem Instructions", height: 280,
-                 footer: "Workspace template. {folder}, {access} and {maxTurns} use the current path, permissions and turn limit.")
+                 footer: "App template. {folder}, {access} and {maxTurns} use the current path, permissions and turn limit.")
         template("folderHeader", "Folder Guidance Introduction", height: 70)
         if let original = preview?.defaultFolderInstructions, let folder = chat.contextFolder {
             Section("AGENTS.md") {
@@ -538,7 +558,7 @@ private struct ContextSkills: View {
                 if !Task.isCancelled { self.error = error.localizedDescription }
             }
         }
-        .confirmationDialog("Remove \(removal?.name ?? "") from this workspace?",
+        .confirmationDialog("Remove \(removal?.name ?? "") from Fritz?",
                             isPresented: Binding(get: { removal != nil }, set: { if !$0 { removal = nil } }),
                             titleVisibility: .visible, presenting: removal) { skill in
             Button("Remove", role: .destructive) { save(settings.skills.filter { $0.id != skill.id }) }

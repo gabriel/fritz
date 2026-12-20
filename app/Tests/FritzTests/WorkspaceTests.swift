@@ -40,8 +40,7 @@ import FritzUpdates
         await reopened.restoreConversation()
         XCTAssertEqual(reopened.selectedChat?.threadID, chat.threadID)
         XCTAssertEqual(reopened.selectedChat?.draft, "A private draft")
-        let previous = try await reopened.repository.previousSessions()
-        XCTAssertTrue(previous.isEmpty)
+        XCTAssertEqual(reopened.sessions.map(\.id), [chat.threadID])
         try reopened.appSettings.setDefaultInstructions("Use metric units")
         XCTAssertEqual(reopened.selectedChat?.chatInstructions, "Use metric units")
     }
@@ -495,7 +494,7 @@ import FritzUpdates
         let reopened = ChatRepository(directory: root)
         let saved = try await reopened.conversation()
         XCTAssertEqual(saved, current)
-        let history = try await reopened.previousSessions()
+        let history = try await reopened.sessions()
         XCTAssertEqual(history.filter(\.archived).map(\.title), ["Travel"])
         let hidden = await reopened.searchPastChats("{}", excluding: current)
         XCTAssertEqual((hidden["chats"] as? [[String: String]])?.count, 0)

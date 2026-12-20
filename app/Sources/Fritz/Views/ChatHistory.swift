@@ -3,7 +3,6 @@ import SwiftUI
 struct ChatHistory: View {
     let workspace: WorkspaceStore
     @Environment(\.dismiss) private var dismiss
-    @State private var sessions: [ChatRepository.Session] = []
     @State private var archived = false
     @State private var query = ""
     @State private var deleting: ChatRepository.Session?
@@ -11,7 +10,10 @@ struct ChatHistory: View {
     @State private var error: String?
 
     private var matches: [ChatRepository.Session] {
-        sessions.filter { $0.archived == archived && (query.isEmpty || $0.title.localizedCaseInsensitiveContains(query)) }
+        workspace.sessions.filter {
+            $0.id != workspace.selectedChat?.threadID && $0.archived == archived
+                && (query.isEmpty || $0.title.localizedCaseInsensitiveContains(query))
+        }
     }
 
     var body: some View {
@@ -36,6 +38,9 @@ struct ChatHistory: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(verbatim: session.title).lineLimit(1)
+                            if let project = workspace.projects.first(where: { $0.id == session.projectID }) {
+                                Text(verbatim: project.name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            }
                             Text(session.updated, format: .dateTime.month().day().year().hour().minute())
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
@@ -99,7 +104,7 @@ struct ChatHistory: View {
         loading = true
         defer { loading = false }
         do {
-            sessions = try await workspace.repository.previousSessions()
+            try await workspace.refreshSessions()
             error = nil
         } catch { self.error = error.localizedDescription }
     }

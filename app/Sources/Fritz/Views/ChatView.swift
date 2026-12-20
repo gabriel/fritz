@@ -7,6 +7,7 @@ struct ChatView: View {
     let providers: ProviderStore
     let localModels: LocalModelRuntimeStore
     let openModels: (ModelsLocation) -> Void
+    let configureOrchestration: () -> Void
     let browserTabs: BrowserTabs
     let calendar: CalendarAccess
     let integrations: DesktopIntegrations
@@ -183,6 +184,7 @@ struct ChatView: View {
             selectSpeed: { store.speed = $0 },
             configureModels: { openModels(.remote) },
             configureLocalModels: { openModels(.local) },
+            configureOrchestration: configureOrchestration,
             send: {
                 if store.canSubmitMemoryRequest, let request = MemoryRequest.parse(store.draft) {
                     showMemories(request)

@@ -88,7 +88,7 @@ struct WorkerRouting: Codable, Equatable, Sendable {
 }
 
 /// A draft for Get Started and a live projection of the independent Advanced controls.
-struct OrchestrationSetup: Equatable {
+struct OrchestrationSetup: Codable, Equatable, Sendable {
     var skill: Bool
     var workers: Bool
     var routing: WorkerRouting
@@ -187,9 +187,11 @@ struct HarnessSettings: Codable, Equatable, Sendable {
         }
     }
 
-    var activeSkills: [ChatSkill] {
+    var activeSkills: [ChatSkill] { activeSkills(for: orchestrationSetup) }
+
+    func activeSkills(for setup: OrchestrationSetup) -> [ChatSkill] {
         var catalog = disabledToolGroups.contains(.skills) ? [] : skills.filter(\.enabled)
-        if orchestrationSkillEnabled, !hasOrchestrationConflict,
+        if setup.skill, !hasOrchestrationConflict,
            case .success(var skill) = ChatSkill.orchestration {
             skill.enabled = true
             catalog.append(skill)
@@ -277,7 +279,7 @@ struct HarnessSettings: Codable, Equatable, Sendable {
     func setSkills(_ updated: [ChatSkill]) throws {
         guard canSave else { throw AgentFailure(message: "Settings could not be loaded.") }
         guard updated.count <= ChatSkill.maximumCount else {
-            throw AgentFailure(message: "Keep up to \(ChatSkill.maximumCount) skills in this workspace.")
+            throw AgentFailure(message: "Keep up to \(ChatSkill.maximumCount) skills in Fritz.")
         }
         if !hasOrchestrationConflict && updated.contains(where: { $0.name == ChatSkill.orchestrationName }) {
             throw AgentFailure(message: "The name “orchestration” is reserved for Settings → Orchestration. Rename the imported skill.")
