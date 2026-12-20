@@ -143,6 +143,26 @@ import Security
         return ChatModelOption(connection: connection, model: .init(id: model.modelID, displayName: model.displayName))
     }
 
+    public var defaultChatModel: ChatModelOption? {
+        guard let connection = connections.first(where: { $0.id == registry.defaultConnectionId }),
+              connection.category == .llm, !connection.modelID.isEmpty else { return nil }
+        return models.first { $0.connectionID == connection.id && $0.modelID == connection.modelID }
+    }
+
+    /// Save the exact model and default connection in one registry transaction.
+    public func setDefaultChatModel(_ model: ChatModelOption) async throws {
+        guard model.category == .llm, let id = model.connectionID,
+              var connection = connections.first(where: { $0.id == id && $0.provider == model.provider }),
+              models.contains(where: { $0.id == model.id }) else {
+            throw AgentFailure(message: "Choose an available chat model.")
+        }
+        if defaultChatModel?.id == model.id { return }
+        connection.modelID = model.modelID
+        registry = try await agent.request("providers.save", params: [
+            "connection": try connection.jsonObject(), "makeDefault": true,
+        ])
+    }
+
     public func record(_ model: ChatModelOption) {
         recentIDs.removeAll { $0 == model.id }
         recentIDs.insert(model.id, at: 0)

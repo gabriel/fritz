@@ -8,9 +8,15 @@ share individual files. Use the sidebar to switch chats.
 
 ## Previous chats
 
-Choose **New Chat** (⌘N) to start with an empty transcript and the same model
-settings. Open **Previous Chats** in the toolbar to search titles and resume a
-chat in the same window. Finish or stop a response before switching.
+Choose **New Chat** (⌘N) to start with an empty transcript. New chats, including
+the first chat in a project, use the default model when available. Otherwise,
+they keep the current chat’s model settings. Use **Help → Get Started with Fritz**
+to set the default provider and model. This also sets the default used by the
+CLI and integrations that rely on the default provider. A conversation with
+messages, a draft or attachments keeps its selected model.
+
+Open **Previous Chats** in the toolbar to search titles and resume a chat in the
+same window. Finish or stop a response before switching.
 
 - **Archive** moves a chat to **Archived** and excludes it from agent lookups.
   **Restore** returns it to Previous Chats.
@@ -140,6 +146,7 @@ Context while preserving individual selections.
 On Mac, choose **Enable Orchestration** during Get Started or in
 **Settings → Orchestration → Simple**. It starts off. Enabling it lets the
 chat model use the built-in skill to plan a request. During Get Started,
+the **Default Model** picker becomes **Plan Model**. On the same screen,
 review the [four model roles](decision-models.md#worker-routing) and select
 **Enable Routing & Finish** to approve delegation. If the roles are incomplete,
 **Finish** saves planning alone. **Skip for now** leaves orchestration unchanged.

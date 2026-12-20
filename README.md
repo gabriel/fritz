@@ -41,12 +41,13 @@ follow-up questions, time calculations, file actions and reminder intent.
 
 1. On macOS 15 or later, open the downloaded DMG, drag Fritz to Applications,
    eject the disk image and open Fritz.
-2. On first launch, **Get Started with Fritz** offers a remote chat model
-   followed by an optional [decision model](docs/decision-models.md) and
-   [orchestration](docs/chat.md#orchestration-skill). Choose a provider to see
-   Fritz’s recommendation where available. You can **Skip for now** at any step.
-   Remote providers receive the content you send them. The decision tool and
-   orchestration start off. To run setup again, choose **Help → Get Started with Fritz**.
+2. On first launch, **Get Started with Fritz** starts with **Enable Orchestration**.
+   Leave it off to choose a provider and **Default Model**. Turn it on to choose
+   a **Plan Model** and review [task routing](docs/decision-models.md#worker-routing)
+   on the same screen. The Plan Model becomes the default for new chats.
+   Remote providers receive the content you send them. The separate
+   [decision tool](docs/decision-models.md) starts off. You can **Skip for now**
+   and reopen setup from **Help → Get Started with Fritz**.
 3. To choose a model later, click **Choose Model…** in the composer. Select **Local** to
    [download a model](docs/local-models.md) without an API key, or **Remote**
    to [connect a provider](docs/providers.md) such as OpenAI, Anthropic,

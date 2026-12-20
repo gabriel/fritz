@@ -10,28 +10,24 @@ Trace shared style/layout components to their consuming views. Check the
 relevant light/dark, empty, populated, loading, and error states. For changes to
 the following surfaces, include these behaviors:
 
-- **First launch:** With a fresh data directory, check the Fritz welcome screen
-  at the default and minimum window sizes in both appearances. Skip and relaunch
-  to confirm it opens directly to chat. With a draft in the composer, choose
-  Help → Get Started with Fritz, skip setup and confirm the draft is intact.
-  Repeat with the chat window closed and confirm the same window reopens.
-  With another fresh profile, switch chat providers and verify
-  recommendations and manual IDs. Cancel setup and try again with a mock provider.
-  Check Back, Escape and Quit, including during setup. Skip decisions and verify
-  the chat selection survives restart with the decision tool off. Repeat with
-  a mock decision connection and confirm only successful setup enables the tool
-  and selects that connection in Settings. Both paths should reach Set Up
-  Orchestration. Check that Back retains edits and Skip discards them, including
-  when reopening setup from Help. Finish with planning only, then with four
-  roles and Balanced selected. With OpenAI, verify GPT-6.3 Astra for Plan,
-  GPT-6.2 Sol for Worker, GPT-6 Luna through Decisions for routing and chat
-  Luna for Fast. Choose a cheaper Worker in Advanced and check that reopening
-  setup preserves it. Use a connection named after its chat model.
-  Check that onboarding and Simple show one model per role in aligned columns,
-  with the connection on hover. In Advanced, verify that duplicate choices
-  show distinct connection names. Verify the chat and decision selections are unchanged
-  after relaunch. Check local download cancellation, progress, errors and retry
-  without changing chat models.
+- **First launch** — Check the single Get Started screen at the default and
+  minimum window sizes in both appearances. Verify that Enable Orchestration
+  is first and off. Check Skip, Escape, Quit and relaunch into chat. Reopen
+  Help → Get Started with Fritz with a draft, then with the chat window closed.
+  Confirm the same window opens and the draft survives.
+  With orchestration off, check provider recommendations, manual IDs, local
+  downloads, cancellation, errors and retry. Choose a mock provider with two
+  chat models. Finish and verify the exact default survives restart, applies to
+  new chats and projects and preserves a previous conversation’s model.
+  Toggle orchestration on and off. Verify Default Model and Plan Model keep
+  the same selection. Check that routing controls appear on the same screen
+  once connected. Skip to discard edits. Finish with planning only, then with
+  four roles and Balanced selected. Neither path should enable the separate
+  chat decision tool. With OpenAI, verify GPT-6.3 Astra for Plan, GPT-6.2 Sol
+  for Worker, GPT-6 Luna through Decisions for routing and chat Luna for Fast.
+  Change Worker and Fast, approve routing and verify the choices after relaunch.
+  In Simple, check aligned roles and connection names on hover. In Advanced,
+  verify that duplicate choices show distinct connection names.
 - **Window and toolbar:** traffic lights, drag regions, resize/minimum width,
   and Settings opening with Command-comma. Verify one chat detail and a collapsible sidebar.
   Start a new chat with ⌘N, switch models, then reopen the first chat from

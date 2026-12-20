@@ -71,18 +71,16 @@ struct GettingStartedView: View {
     let settings: AppSettings
     let finish: () -> Void
 
-    private enum Step { case welcome, chat, decision, orchestration }
-    @State private var step = Step.welcome
-    @State private var provider = AIProviderPreset.adapter(.openAI)
+    @State private var provider: AIProviderPreset
     @State private var chatID: String?
     @State private var manualID = ""
     @State private var setup: ChatModelOption?
     @State private var inventory: DecisionModelInventory?
     @State private var inventoryError: String?
     @State private var refresh = UUID()
-    @State private var decisionID: String?
-    @State private var savedDecision = ""
-    @State private var orchestration: OrchestrationSetup?
+    @State private var orchestration: OrchestrationSetup
+    @State private var saveTask: Task<Void, Never>?
+    @State private var saveError: String?
 
     init(chat: ChatStore, providers: ProviderStore, localModels: LocalModelRuntimeStore,
          settings: AppSettings, finish: @escaping () -> Void) {
@@ -91,286 +89,243 @@ struct GettingStartedView: View {
         self.localModels = localModels
         self.settings = settings
         self.finish = finish
-        if let model = chat.selectedModel, !model.provider.isNative {
-            _provider = State(initialValue: model.displayProvider)
-            _chatID = State(initialValue: model.id)
+        let model = providers.defaultChatModel ?? chat.selectedModel
+        _provider = State(initialValue: model?.displayProvider ?? .adapter(.openAI))
+        _chatID = State(initialValue: model?.id)
+        _orchestration = State(initialValue: settings.orchestrationSetup)
+    }
+
+    private var chatChoices: [ChatModelOption] {
+        var choices = providers.pickerModels.filter { $0.displayProvider == provider && $0.status != .deprecated }
+        // A manually configured endpoint may lack a recommended catalog entry.
+        if let chatID, !choices.contains(where: { $0.id == chatID }),
+           let configured = providers.models.first(where: { $0.id == chatID && $0.displayProvider == provider }),
+           configured.status != .deprecated && configured.status != .retired {
+            choices.append(configured)
         }
-        if settings.decisionModel != AppSettings.automaticDecisionModel {
-            _decisionID = State(initialValue: settings.decisionModel)
+        return choices
+    }
+
+    private func selected(in choices: [ChatModelOption]) -> ChatModelOption? {
+        if choices.isEmpty {
+            let id = manualID.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !id.isEmpty, !provider.provider.isNative else { return nil }
+            return ChatModelOption(id: "manual:\(provider.id):\(id)", displayName: id,
+                                   provider: provider.provider, modelID: id, baseURL: provider.baseURL)
         }
+        if let chatID { return choices.first { $0.id == chatID } }
+        return GettingStartedRecommendations.chat(for: provider, in: choices)
+            ?? choices.first { $0.connectionID != nil }
     }
 
     var body: some View {
+        let choices = chatChoices
+        let model = selected(in: choices)
+        let controls = OrchestrationControls(settings: settings, setup: $orchestration, plan: model,
+                                              inventory: inventory, catalog: providers.modelCatalog)
+        let proposal = controls.proposal
         ScrollView {
-            VStack(spacing: 24) {
-                switch step {
-                case .welcome:
-                    Image(nsImage: NSApp.applicationIconImage)
-                        .resizable().scaledToFit().frame(width: 160, height: 160)
-                        .accessibilityHidden(true)
-                    heading("Get Started with Fritz",
-                            "Choose a chat model. You can also set up a decision model and orchestration.")
-                    actions("Continue") { step = .chat }
-                case .chat:
-                    symbol("bubble.left.and.bubble.right.fill")
-                    heading("Choose a Chat Model",
-                            "This is also your Plan Model for orchestration. Your provider receives your messages and shared context. Fritz stores keys in Keychain.")
-                    chatChoices
-                case .decision:
-                    symbol("checkmark.seal.fill")
-                    heading("Choose a Decision Model",
-                            "The Decision Model can compare options, estimate probabilities and route tasks during orchestration.")
-                    decisionChoices
-                case .orchestration:
-                    symbol(OrchestrationButton.systemImage)
-                    heading("Set Up Orchestration", OrchestrationControls.summary)
-                    orchestrationChoices
-                }
-                Button("Skip for now") {
-                    switch step {
-                    case .welcome, .orchestration: finish()
-                    case .chat: step = .decision
-                    case .decision: step = .orchestration
+            VStack(spacing: 16) {
+                Image(nsImage: NSApp.applicationIconImage)
+                    .resizable().scaledToFit().frame(width: 60, height: 60)
+                    .accessibilityHidden(true)
+                Text("Get Started with Fritz")
+                    .font(.system(size: 26, weight: .bold))
+                    .accessibilityAddTraits(.isHeader)
+                VStack(spacing: 12) {
+                    controls.toggle
+                    if providers.hasLoadedModels {
+                        Divider()
+                        modelChoices(choices, selected: model)
+                        if orchestration.enabled {
+                            Divider()
+                            controls.optimization
+                            if model?.connectionID != nil {
+                                routingChoices(proposal)
+                            }
+                        }
+                    } else if let error = providers.error {
+                        Text(error).foregroundStyle(.red)
+                        Button("Retry") { Task { await providers.refresh() } }
+                    } else {
+                        ProgressView("Loading Providers")
                     }
                 }
-                .buttonStyle(FritzButtonStyle(.link))
-                .keyboardShortcut(.cancelAction)
+                .padding(18)
+                .background(ChatVisualStyle.subtleFill, in: .rect(cornerRadius: 16))
+
+                VStack(spacing: 6) {
+                    if orchestration.enabled {
+                        Text(OrchestrationControls.summary)
+                        if model?.connectionID != nil {
+                            if let inventoryError {
+                                Text(inventoryError).foregroundStyle(.red)
+                                Button("Retry") { refresh = UUID() }
+                            } else if inventory == nil {
+                                ProgressView("Loading Decision Models")
+                            } else {
+                                controls.feedback(proposal)
+                            }
+                        }
+                    } else if let issue = settings.orchestrationSkillIssue {
+                        Text(issue).foregroundStyle(.red)
+                    }
+                    if !provider.provider.isNative {
+                        Text("Your provider receives your messages and shared context. Fritz stores keys in Keychain.")
+                    }
+                    if let saveError { Text(saveError).foregroundStyle(.red) }
+                }
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+
+                actions(model, controls: controls, proposal: proposal)
             }
-            .frame(maxWidth: 428)
-            .padding(32)
+            .frame(maxWidth: 460)
+            .padding(24)
             .frame(maxWidth: .infinity)
         }
         .defaultScrollAnchor(.center, for: .alignment)
+        .disabled(saveTask != nil)
+        .onDisappear { saveTask?.cancel() }
         .onChange(of: providers.modelDownloads.completedDownloads) { refresh = UUID() }
         .onChange(of: providers.connections) { refresh = UUID() }
-        .onChange(of: settings.workerRouting) { orchestration = nil }
-        .task(id: step == .decision || step == .orchestration ? refresh : nil) {
-            if step == .decision || step == .orchestration { await loadDecisions() }
+        .onChange(of: settings.orchestrationSetup) { _, value in orchestration = value }
+        .task(id: orchestration.enabled && model?.connectionID != nil ? refresh : nil) {
+            guard orchestration.enabled, model?.connectionID != nil else { return }
+            await loadDecisions()
         }
-        .sheet(item: $setup, onDismiss: {
-            if !savedDecision.isEmpty { enableDecision(savedDecision) }
-        }) { model in
+        .sheet(item: $setup, onDismiss: { refresh = UUID() }) { selection in
+            let decision = Binding<String>(
+                get: { orchestration.routing.decisionModel ?? "" },
+                set: { orchestration.routing.decisionModel = $0 }
+            )
             ModelsProviderEditor(store: providers, localModels: localModels,
-                                 existing: providers.setupConnection(for: model), initialModel: model,
-                                 decisionSelection: model.category == .decision ? $savedDecision : nil) { connection in
-                guard model.category == .llm, connection.category == .llm else { return }
-                useChat(ChatModelOption(connection: connection,
-                                        model: .init(id: connection.modelID, displayName: model.displayName)))
+                                 existing: providers.setupConnection(for: selection), initialModel: selection,
+                                 decisionSelection: selection.category == .decision ? decision : nil) { connection in
+                guard selection.category == .llm, connection.category == .llm else { return }
+                let saved = ChatModelOption(connection: connection)
+                provider = saved.displayProvider
+                chatID = saved.id
+                saveError = nil
             }
         }
     }
 
-    private func heading(_ title: String, _ subtitle: String) -> some View {
-        VStack(spacing: 10) {
-            Text(title)
-                .font(.system(size: step == .welcome ? 32 : 26, weight: .bold))
-                .accessibilityAddTraits(.isHeader)
-            Text(subtitle).font(.title3).foregroundStyle(.secondary)
+    @ViewBuilder private func modelChoices(_ choices: [ChatModelOption], selected model: ChatModelOption?) -> some View {
+        FormPicker("Provider", selection: Binding(get: { provider }, set: { value in
+            provider = value
+            chatID = nil
+            manualID = ""
+            saveError = nil
+        })) {
+            ForEach(AIProviderPreset.allCases.filter { $0.category == .llm }) { preset in
+                Text(preset.provider.isNative ? "On This Mac" : preset.name).tag(preset)
+            }
         }
-        .multilineTextAlignment(.center)
-        .fixedSize(horizontal: false, vertical: true)
+        let label: LocalizedStringKey = orchestration.enabled ? "Plan Model" : "Default Model"
+        if choices.isEmpty && !provider.provider.isNative {
+            LabeledContent(label) {
+                TextField("Model ID", text: $manualID)
+                    .autocorrectionDisabled()
+                    .textFieldStyle(.roundedBorder)
+            }
+        } else {
+            let installed = providers.installedLocalModelIDs
+            ModelPickerField(label, models: choices.map {
+                ChatModelPickerPopover.item($0, installedLocalIDs: installed)
+            }, selectedModelID: model?.id, showsFilters: false) { choice in
+                chatID = choice.id
+                saveError = nil
+            }
+        }
     }
 
-    private func symbol(_ name: String) -> some View {
-        Image(systemName: name)
-            .font(.system(size: 52, weight: .medium))
-            .symbolRenderingMode(.hierarchical).foregroundStyle(.tint)
-            .accessibilityHidden(true)
+    @ViewBuilder private func routingChoices(_ proposal: WorkerRouting) -> some View {
+        if proposal.enabled, let inventory {
+            ModelPickerField("Decision Model", models: inventory.pickerItems,
+                             selectedModelID: proposal.decisionModel,
+                             placeholder: proposal.decisionModel == nil ? "Choose Model…" : "Unavailable Model") { choice in
+                switch choice {
+                case .select(let id): orchestration.routing.decisionModel = id
+                case .setup(let model): setup = model
+                }
+            }
+        }
+        let choices = settings.workerModels()
+        workerModelPicker("Worker Model", models: choices, selection: Binding(
+            get: { proposal.defaultModel },
+            set: { target in
+                orchestration.routing.defaultModel = target
+                orchestration.routing.fast = proposal.fast
+            }
+        ), required: true, emptyTitle: nil)
+        if proposal.enabled {
+            workerModelPicker("Fast Model", models: choices, selection: Binding(
+                get: { proposal.fast },
+                set: { target in
+                    orchestration.routing.defaultModel = proposal.defaultModel
+                    orchestration.routing.fast = target
+                }
+            ))
+            if let reasoning = proposal.reasoning {
+                LabeledContent("Complex Tasks", value: choices.first { $0.id == reasoning.id }?.displayName ?? "Unavailable")
+            }
+        }
     }
 
-    private func actions(_ title: String, enabled: Bool = true, perform: @escaping () -> Void) -> some View {
-        HStack(spacing: 12) {
-            if step != .welcome {
-                Button("Back", systemImage: "arrow.left") {
-                    switch step {
-                    case .welcome, .chat: step = .welcome
-                    case .decision: step = .chat
-                    case .orchestration: step = .decision
+    private func actions(_ model: ChatModelOption?, controls: OrchestrationControls,
+                         proposal: WorkerRouting) -> some View {
+        let needsSetup = model?.connectionID == nil
+        let offerRouting = orchestration.enabled && !orchestration.workers && controls.ready(proposal)
+        let setupTitle = provider.provider.isNative ? "Set Up Model…" : "Set Up Provider…"
+        let waiting = orchestration.enabled && !needsSetup && inventory == nil && inventoryError == nil
+        return HStack(spacing: 18) {
+            Button("Skip for now", action: finish)
+                .buttonStyle(FritzButtonStyle(.link))
+                .keyboardShortcut(.cancelAction)
+            Button(needsSetup ? setupTitle : offerRouting ? "Enable Routing & Finish" : "Finish") {
+                guard let model else { return }
+                if needsSetup {
+                    setup = model
+                } else {
+                    var approved = orchestration
+                    if offerRouting {
+                        approved.routing = proposal
+                        approved.workers = true
                     }
+                    save(model, orchestration: approved)
                 }
-                .labelStyle(.iconOnly)
-                .buttonStyle(FritzButtonStyle(.floating, size: .extraLarge, shape: .circle))
-            }
-            Button(action: perform) {
-                HStack {
-                    Text(title)
-                    Image(systemName: "arrow.right").accessibilityHidden(true)
-                }
-                .fontWeight(.semibold)
             }
             .buttonStyle(FritzButtonStyle(.floatingPrimary, size: .extraLarge))
             .keyboardShortcut(.defaultAction)
-            .disabled(!enabled)
+            .disabled(!providers.hasLoadedModels || model == nil || waiting)
+            if saveTask != nil { ProgressView().controlSize(.small) }
         }
     }
 
-    @ViewBuilder private var chatChoices: some View {
-        if providers.hasLoadedModels {
-            let models = providers.pickerModels.filter { $0.displayProvider == provider && $0.status != .deprecated }
-            let suggested = GettingStartedRecommendations.chat(for: provider, in: models)
-            let selectedID = chatID ?? suggested?.id
-            let selected = models.isEmpty ? manualModel : models.first { $0.id == selectedID }
-            VStack(spacing: 12) {
-                Picker("Provider", selection: $provider) {
-                    ForEach(AIProviderPreset.allCases.filter { $0.category == .llm && !$0.provider.isNative }) {
-                        Text($0.name).tag($0)
-                    }
+    private func save(_ model: ChatModelOption, orchestration: OrchestrationSetup) {
+        saveError = nil
+        saveTask = Task {
+            defer { saveTask = nil }
+            do {
+                try await providers.setDefaultChatModel(model)
+                try Task.checkCancellation()
+                guard await chat.applySetupDefault(model) else {
+                    saveError = chat.error
+                    return
                 }
-                .pickerStyle(.menu)
-                .onChange(of: provider) {
-                    chatID = nil
-                    manualID = ""
-                }
-                Divider()
-                if models.isEmpty {
-                    TextField("Model ID", text: $manualID)
-                        .autocorrectionDisabled()
-                } else {
-                    ModelPickerField("Chat Model", models: models.map {
-                        ChatModelPickerPopover.item($0, installedLocalIDs: [])
-                    }, selectedModelID: selected?.id, showsFilters: false) { chatID = $0.id }
-                }
-            }
-            .padding(18)
-            .background(ChatVisualStyle.subtleFill, in: .rect(cornerRadius: 16))
-            if let suggested {
-                recommendation(suggested.displayName, selected: selected?.id == suggested.id,
-                               reason: "Recommended for everyday chat and tools") { chatID = suggested.id }
-            }
-            actions(selected?.connectionID == nil ? "Set Up Provider…" : "Continue", enabled: selected != nil) {
-                guard let selected else { return }
-                if selected.connectionID == nil { setup = selected }
-                else { useChat(selected) }
-            }
-        } else if let error = providers.error {
-            Text(error).foregroundStyle(.red)
-            actions("Retry") { Task { await providers.refresh() } }
-        } else {
-            ProgressView("Loading Providers")
-            actions("Continue", enabled: false) {}
-        }
-    }
-
-    private var manualModel: ChatModelOption? {
-        let id = manualID.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !id.isEmpty else { return nil }
-        return ChatModelOption(id: "manual:\(provider.id):\(id)", displayName: id,
-                               provider: provider.provider, modelID: id, baseURL: provider.baseURL)
-    }
-
-    private func useChat(_ model: ChatModelOption) {
-        if chat.selectedModel?.displayProvider != model.displayProvider { decisionID = nil }
-        chat.select(model)
-        providers.record(model)
-        chatID = model.id
-        step = .decision
-    }
-
-    @ViewBuilder private var decisionChoices: some View {
-        if let inventory {
-            let items = inventory.pickerItems
-            let recommendedID = GettingStartedRecommendations.decision(for: chat.selectedModel?.provider, hardware: .current)
-            let matches = items.filter { $0.modelID == recommendedID }
-            let shared = chat.selectedModel?.connectionID.map { "remote:\($0.uuidString.lowercased())" }
-            let suggested = matches.first { $0.id == shared } ?? matches.first
-            let selected = items.first { $0.id == (decisionID ?? suggested?.id) }
-            VStack(spacing: 12) {
-                ModelPickerField("Decision Model", models: items, selectedModelID: selected?.id) { choice in
-                    decisionID = items.first { $0.value == choice }?.id
-                }
-                if let selected {
-                    Divider()
-                    LabeledContent("Provider", value: selected.isLocal ? "On This Mac" : selected.displayProvider.displayName)
-                }
-            }
-            .padding(18)
-            .background(ChatVisualStyle.subtleFill, in: .rect(cornerRadius: 16))
-            if let suggested {
-                let reason = suggested.isLocal ? "Recommended for on-device evaluation"
-                    : chat.selectedModel?.provider == .openAI ? "Recommended for OpenAI users"
-                    : "Recommended without a local download"
-                recommendation(suggested.displayName, selected: selected?.id == suggested.id,
-                               reason: reason) { decisionID = suggested.id }
-            }
-            if let selected {
-                Group {
-                    if selected.isLocal, let model = NativeModelDescriptor.decisionCatalog.first(where: { $0.id == selected.modelID }) {
-                        Text(selected.isInstalled ? "Installed on this Mac" : model.downloadSummary)
-                    } else {
-                        Text("\(selected.displayProvider.displayName) receives the evidence for each decision.")
-                    }
-                }
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-            }
-            if let error = settings.error { Text(error).foregroundStyle(.red) }
-            actions(settings.decisionToolEnabled ? "Use Decision Model" : "Enable Decision Tool", enabled: selected != nil) {
-                switch selected?.value {
-                case .select(let id): enableDecision(id)
-                case .setup(let model): setup = model
-                case nil: break
-                }
-            }
-        } else if let inventoryError {
-            Text(inventoryError).foregroundStyle(.red)
-            actions("Retry") { refresh = UUID() }
-        } else {
-            ProgressView("Loading Decision Models")
-            actions("Enable Decision Tool", enabled: false) {}
-        }
-    }
-
-    @ViewBuilder private var orchestrationChoices: some View {
-        let controls = OrchestrationControls(settings: settings, setup: Binding(
-            get: { orchestration ?? settings.orchestrationSetup },
-            set: { orchestration = $0 }
-        ), plan: chat.selectedModel, inventory: inventory, catalog: providers.modelCatalog)
-        let proposal = controls.proposal
-        let offerRouting = controls.setup.enabled && !controls.setup.workers && controls.ready(proposal)
-        VStack(spacing: 12) {
-            controls.toggle
-            if controls.setup.enabled {
-                Divider()
-                controls.optimization
-                Divider()
-                controls.roles(proposal)
-            }
-        }
-        .padding(18)
-        .background(ChatVisualStyle.subtleFill, in: .rect(cornerRadius: 16))
-        if controls.setup.enabled, let inventoryError {
-            Text(inventoryError).foregroundStyle(.red)
-            Button("Retry") { refresh = UUID() }
-        } else if controls.setup.enabled && inventory == nil {
-            ProgressView("Loading Decision Models")
-        } else {
-            controls.feedback(proposal)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-        }
-        actions(offerRouting ? "Enable Routing & Finish" : "Finish",
-                enabled: !controls.setup.enabled || inventory != nil || inventoryError != nil) {
-            if offerRouting || orchestration != nil {
-                var orchestration = controls.setup
-                if offerRouting {
-                    orchestration.routing = proposal
-                    orchestration.workers = true
-                }
+                try Task.checkCancellation()
                 settings.orchestrationSetup = orchestration
-                guard settings.error == nil else { return }
+                if let error = settings.error {
+                    saveError = error
+                    return
+                }
+                providers.record(model)
+                finish()
+            } catch {
+                if !Task.isCancelled { saveError = error.localizedDescription }
             }
-            finish()
-        }
-    }
-
-    @ViewBuilder private func recommendation(_ name: String, selected: Bool, reason: String,
-                                              choose: @escaping () -> Void) -> some View {
-        if selected {
-            Label(reason, systemImage: "checkmark.circle.fill")
-                .fontWeight(.medium).foregroundStyle(.tint)
-        } else {
-            Button("Use recommended model · \(name)", action: choose)
-                .buttonStyle(FritzButtonStyle(.link))
         }
     }
 
@@ -383,17 +338,6 @@ struct GettingStartedView: View {
             inventory = result
         } catch {
             if !Task.isCancelled { inventoryError = error.localizedDescription }
-        }
-    }
-
-    private func enableDecision(_ id: String) {
-        savedDecision = ""
-        settings.decisionModel = id
-        guard settings.error == nil else { return }
-        settings.decisionToolEnabled = true
-        if settings.error == nil {
-            refresh = UUID()
-            step = .orchestration
         }
     }
 }

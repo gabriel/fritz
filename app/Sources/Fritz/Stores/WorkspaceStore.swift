@@ -42,6 +42,16 @@ import ToastUI
         return canSave && !isEditing && selectedChat.isReady && !selectedChat.hasPendingWork
     }
 
+    var defaultChatModel: () -> ChatModelOption? = { nil }
+
+    private func newChatPreferences(from current: ChatStore) -> ChatPreferences {
+        guard let model = defaultChatModel(), model.id != current.selectedModel?.id else {
+            return current.newChatPreferences
+        }
+        return ChatPreferences(connectionID: model.connectionID, modelID: model.modelID,
+                               effort: model.defaultReasoning ?? .medium, speed: model.defaultSpeed)
+    }
+
     var canStartChat: Bool {
         guard let selectedChat else { return false }
         return canSwitchChat && (!selectedChat.messages.isEmpty || selectedChat.hasDraftText || !selectedChat.attachments.isEmpty)
@@ -93,7 +103,7 @@ import ToastUI
                 try await repository.selectSession(id)
                 selectedChat = chat
             } else {
-                let id = try await repository.newSession(preferences: current.newChatPreferences, projectID: destination)
+                let id = try await repository.newSession(preferences: newChatPreferences(from: current), projectID: destination)
                 selectedChat = try await loadChat(id)
             }
         } catch { self.error = "Could not switch chats: \(error.localizedDescription)" }
@@ -112,7 +122,7 @@ import ToastUI
             }
         }
         let project = try await repository.saveProject(draft, creatingFolder: creatingFolder,
-                                                       firstChat: creating ? current.newChatPreferences : nil)
+                                                       firstChat: creating ? newChatPreferences(from: current) : nil)
         if let index = projects.firstIndex(where: { $0.id == project.id }) {
             projects[index] = project
             if current.projectID == project.id { current.applyProject(project) }

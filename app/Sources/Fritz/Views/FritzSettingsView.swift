@@ -437,6 +437,9 @@ struct FritzOrchestrationSettingsView: View {
 
     private var plan: ChatModelOption? {
         let chat = state.workspace.selectedChat
+        if editingProject && projectID == nil {
+            return state.providers.defaultChatModel ?? chat?.selectedModel
+        }
         guard projectID == nil || projectID == chat?.projectID else { return nil }
         return chat?.selectedModel
     }
@@ -676,9 +679,9 @@ private func duplicateModelNames(in models: [ChatModelOption]) -> Set<String> {
 }
 
 @MainActor
-private func workerModelPicker(_ label: LocalizedStringKey, models: [ChatModelOption],
-                               selection: Binding<WorkerRouting.Target?>, required: Bool = false,
-                               emptyTitle: String = "Worker Model") -> some View {
+func workerModelPicker(_ label: LocalizedStringKey, models: [ChatModelOption],
+                       selection: Binding<WorkerRouting.Target?>, required: Bool = false,
+                       emptyTitle: String? = "Worker Model") -> some View {
     let eligible = required ? models : models.filter { !$0.provider.isNative }
     let duplicates = duplicateModelNames(in: eligible)
     let choices = eligible.compactMap { model -> ModelPickerItem<WorkerRouting.Target?>? in
@@ -692,8 +695,10 @@ private func workerModelPicker(_ label: LocalizedStringKey, models: [ChatModelOp
     return ModelPickerField(
         label, models: choices, selectedModelID: selection.wrappedValue?.id ?? "none",
         placeholder: "Unavailable Model",
-        defaultModel: .init(id: "none", value: nil, displayName: required ? "None" : emptyTitle,
-                            modelID: "none", provider: .init(.fritz))
+        defaultModel: emptyTitle.map {
+            .init(id: "none", value: nil, displayName: required ? "None" : $0,
+                  modelID: "none", provider: .init(.fritz))
+        }
     ) { selection.wrappedValue = $0 }
 }
 

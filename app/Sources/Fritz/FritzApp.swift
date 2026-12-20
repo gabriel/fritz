@@ -38,6 +38,7 @@ import ToastUI
         let runtime = localChat
         let settings = settings
         let providers = providers
+        workspace.defaultChatModel = { providers.defaultChatModel }
         settings.workerModels = {
             let installed = providers.installedLocalModelIDs
             return providers.pickerModels.filter {

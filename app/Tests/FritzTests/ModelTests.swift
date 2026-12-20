@@ -256,6 +256,70 @@ final class ModelTests: XCTestCase {
         XCTAssertEqual(store.speed, .standard)
     }
 
+    @MainActor func testSetupDefaultPersistsExactModelForNewChatsAndProjects() async throws {
+        let script = #"""
+        import json, sys
+        connection = {'id':'00000000-0000-0000-0000-000000000001', 'name':'Test',
+                      'provider':'openai', 'modelId':'gpt-6.3-astra'}
+        registry = {'version':1, 'connections':[connection]}
+        for line in sys.stdin:
+            r = json.loads(line)
+            if r['method'] == 'providers.save':
+                params = r['params']
+                registry['connections'] = [params['connection']]
+                if params.get('makeDefault'):
+                    registry['defaultConnectionId'] = params['connection']['id']
+            if r['method'] in ('providers.save', 'providers.list'):
+                result = registry
+            elif r['method'] == 'models.list':
+                result = {'models':[{'id':m, 'displayName':m} for m in ['gpt-6.3-astra', 'gpt-6.2-sol']]}
+            else:
+                result = {'models':[]}
+            print(json.dumps({'id':r['id'], 'type':'result', 'result':result}), flush=True)
+        """#
+        let agent = AgentClient(executableURL: URL(fileURLWithPath: "/usr/bin/python3"),
+                                arguments: ["-u", "-c", script], environment: ["PATH": "/usr/bin:/bin"])
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [OfflineCatalogProtocol.self]
+        let session = URLSession(configuration: configuration)
+        defer { agent.stop(); session.invalidateAndCancel(); try? FileManager.default.removeItem(at: directory) }
+        let workspace = WorkspaceStore(agent: agent, dataDirectory: directory)
+        let store = ProviderStore(agent: agent, database: workspace.database, modelCatalog: RemoteModelCatalog(session: session))
+        workspace.defaultChatModel = { store.defaultChatModel }
+        agent.start()
+        await workspace.restoreConversation()
+        await store.refresh()
+        let original = try XCTUnwrap(workspace.selectedChat)
+        let astra = try XCTUnwrap(store.models.first { $0.modelID == "gpt-6.3-astra" })
+        let sol = try XCTUnwrap(store.models.first { $0.modelID == "gpt-6.2-sol" })
+        let initialized = await original.applySetupDefault(astra)
+        XCTAssertTrue(initialized)
+        XCTAssertEqual(original.selectedModel?.id, astra.id)
+        original.draft = "Keep this draft"
+        try await store.setDefaultChatModel(sol)
+        let updated = await original.applySetupDefault(sol)
+        XCTAssertTrue(updated)
+        XCTAssertEqual(original.selectedModel?.id, astra.id)
+        await store.refresh()
+        XCTAssertEqual(store.defaultChatModel?.id, sol.id)
+        await workspace.switchChat()
+        let next = try XCTUnwrap(workspace.selectedChat)
+        next.synchronizeModel(models: store.models)
+        XCTAssertEqual(next.selectedModel?.id, sol.id)
+        next.select(astra)
+        try await workspace.saveProject(FritzProject(name: "Trip"), creatingFolder: false)
+        let project = try XCTUnwrap(workspace.selectedChat)
+        project.synchronizeModel(models: store.models)
+        XCTAssertEqual(project.selectedModel?.id, sol.id)
+        await workspace.switchChat(to: original.threadID)
+        let restored = try XCTUnwrap(workspace.selectedChat)
+        restored.synchronizeModel(models: store.models)
+        XCTAssertEqual(restored.selectedModel?.id, astra.id)
+        XCTAssertEqual(restored.draft, "Keep this draft")
+        await workspace.shutdown()
+    }
+
     @MainActor func testDiscoveredChatCatalogRanksCurrentModelsWithoutTruncating() async throws {
         let script = #"""
         import json, sys
