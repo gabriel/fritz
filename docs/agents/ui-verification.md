@@ -24,8 +24,10 @@ the following surfaces, include these behaviors:
   and selects that connection in Settings. Both paths should reach Set Up
   Orchestration. Check that Back retains edits and Skip discards them, including
   when reopening setup from Help. Finish with planning only, then with four
-  roles and Balanced selected. Check recommendations against the configured
-  connection. Verify the chat and decision selections are unchanged
+  roles and Balanced selected. Use a connection named after its chat model.
+  Check that onboarding and Simple show one model per role in aligned columns,
+  with the connection on hover. In Advanced, verify that duplicate choices
+  show distinct connection names. Verify the chat and decision selections are unchanged
   after relaunch. Check local download cancellation, progress, errors and retry
   without changing chat models.
 - **Window and toolbar:** traffic lights, drag regions, resize/minimum width,

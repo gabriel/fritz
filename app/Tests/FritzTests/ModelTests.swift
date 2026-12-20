@@ -54,6 +54,13 @@ final class ModelTests: XCTestCase {
         XCTAssertTrue(luna.allSatisfy { $0.displayProvider.id == AIProviderKind.openAI.rawValue })
         XCTAssertEqual(luna.map(\.displayName), ["GPT-6 Luna · Personal", "GPT-6 Luna · Work"])
 
+        let shared = DecisionModelInventory(models: [
+            .init(id: "remote:shared", name: "GPT-6.2 Sol", modelId: "gpt-6-luna"),
+        ])
+        let selection = try XCTUnwrap(shared.routingItems.first)
+        XCTAssertEqual(selection.displayName, "GPT-6 Luna")
+        XCTAssertEqual(selection.value, .select("remote:shared"))
+
         for (id, provider) in [("kev-4b", AIProviderKind.ollaya), ("jev-latest", .jev)] {
             let item = try XCTUnwrap(choices.first { $0.modelID == id })
             guard case .setup(let model) = item.value else { return XCTFail("Expected setup for \(id)") }
