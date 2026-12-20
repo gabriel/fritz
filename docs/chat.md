@@ -51,18 +51,23 @@ each project across launches. Select **Chat** for conversations outside projects
 Use **New Chat** (⌘N) in the main window to start fresh. The previous conversation
 stays in **Previous Chats** for that project.
 
-Click the ellipsis beside a project for **Project Settings**. Renaming a
-project leaves its folder in place. A saved [folder](folder-actions.md) gives
+Click the ellipsis beside a project for **Project Settings**. The same form
+opens with the project’s saved choices. Changing the model updates its current
+chat and future chats. Earlier chats keep their models. You can edit a project
+without switching to it.
+
+Renaming a project leaves its folder in place. A saved [folder](folder-actions.md) gives
 each chat read-only access when opened. Its path, instructions and requested
 files can reach the model. Removing the folder above the composer applies
 until you reopen the chat. Turn off **Project Folder** to detach it permanently.
 If a folder goes missing you can still read the transcript and edit the project.
 
-Project instructions replace the default chat instructions. Leave them blank
-to use the app default. In **Orchestration**, turn on **Customize Orchestration**
-to save the planning skill, worker models, routing, optimization and source
-restrictions for this project. Turn it off and save to resume using the app
-defaults. Plan follows each chat’s model. The composer shows short names in
+Turn on **Enable Orchestration** to see model roles, routing and optimization.
+**Advanced** includes worker access and source restrictions. Choose **Use App
+Defaults** and save to resume using the app’s Orchestration settings. Turning
+Orchestration off hides those controls and shows **Default Model**.
+
+Plan follows each chat’s model. The composer shows short names in
 Plan, Worker and Fast order, for example **Astra / Sol / Luna**. Shared names
 appear once. Hover for full role and model names. The chat decision tool, providers,
 memories, browser and connected apps are shared across projects.
@@ -158,13 +163,13 @@ Context while preserving individual selections.
 
 ### Orchestration skill
 
-On Mac, choose **Enable Orchestration** in **New Project** or in
-**Settings → Orchestration → Simple**. It starts off. Enabling it lets the
+On Mac, choose **Enable Orchestration** in **New Project**, **Project Settings**
+or **Settings → Orchestration → Simple**. It starts off. Enabling it lets the
 chat model use the built-in skill to plan a request. In **New Project**,
 the **Default Model** picker becomes **Plan Model**. On the same screen,
 review the [four model roles](decision-models.md#worker-routing) and select
-**Enable Routing & Create** to approve delegation. If the roles are incomplete,
-**Create Project** saves planning alone.
+**Enable Routing & Create** or **Enable Routing & Save** to approve delegation.
+If the roles are incomplete, you can still save planning alone.
 In Simple, expand **Set Up Task Routing** to review the proposed models and
 choose **Enable Task Routing**. Worker providers can receive assignments,
 reports and data from enabled sources. Extra requests may cost more.

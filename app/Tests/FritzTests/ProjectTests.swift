@@ -204,6 +204,77 @@ import Fritz
         await reopened.shutdown()
     }
 
+    func testProjectSettingsUpdateOnlyTheTargetProjectsCurrentAndFutureChats() async throws {
+        let root = try directory()
+        let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
+        let connection = ProviderConnection(name: "Test", provider: .openAI, modelID: "gpt-6.3-astra")
+        let astra = ChatModelOption(connection: connection)
+        let sol = ChatModelOption(connection: connection, model: .init(id: "gpt-6.2-sol", displayName: "Sol"))
+        let models = [astra, sol]
+        let first = FritzProject(name: "First", folder: try directory())
+        let second = FritzProject(name: "Second")
+        workspace.defaultChatModel = { astra }
+        await workspace.restoreConversation()
+        try await workspace.saveProject(first, creatingFolder: false, model: sol)
+        let earlier = try XCTUnwrap(workspace.selectedChat)
+        earlier.draft = "An earlier draft"
+        await workspace.switchChat()
+        let current = try XCTUnwrap(workspace.selectedChat)
+        current.draft = "A work in progress"
+        try await workspace.saveProject(second, creatingFolder: false, model: astra)
+        let other = try XCTUnwrap(workspace.selectedChat)
+        other.synchronizeModel(models: models)
+        other.draft = "Another project"
+
+        let initialChoice = try await workspace.projectModel(for: first.id)
+        XCTAssertEqual(initialChoice?.modelID, sol.modelID)
+        var edited = first
+        edited.folder = nil
+        edited.configuration.orchestration = OrchestrationSetup(skill: true, workers: false, routing: WorkerRouting())
+        try await workspace.saveProject(edited, creatingFolder: false, model: astra)
+        XCTAssertTrue(workspace.selectedChat === other)
+        XCTAssertEqual(other.draft, "Another project")
+        XCTAssertFalse(workspace.appSettings.orchestrationSetup.enabled)
+        await workspace.switchProject(to: first.id)
+        let updated = try XCTUnwrap(workspace.selectedChat)
+        updated.synchronizeModel(models: models)
+        XCTAssertEqual(updated.threadID, current.threadID)
+        XCTAssertEqual(updated.draft, "A work in progress")
+        XCTAssertEqual(updated.selectedModel?.id, astra.id)
+        XCTAssertNil(updated.contextFolder)
+        XCTAssertEqual(updated.orchestrationSetup, edited.configuration.orchestration)
+
+        await workspace.switchChat(to: earlier.threadID)
+        let restored = try XCTUnwrap(workspace.selectedChat)
+        restored.synchronizeModel(models: models)
+        XCTAssertEqual(restored.selectedModel?.id, sol.id)
+        let savedChoice = try await workspace.projectModel(for: first.id)
+        XCTAssertEqual(savedChoice?.modelID, astra.modelID)
+        edited.name = "Renamed"
+        try await workspace.saveProject(edited, creatingFolder: false)
+        XCTAssertEqual(restored.selectedModel?.id, sol.id)
+        await workspace.switchChat()
+        let newChat = try XCTUnwrap(workspace.selectedChat)
+        newChat.synchronizeModel(models: models)
+        XCTAssertEqual(newChat.selectedModel?.id, astra.id)
+        newChat.draft = "Keep me"
+        edited.configuration.orchestration?.enabled = false
+        try await workspace.saveProject(edited, creatingFolder: false, model: sol)
+        XCTAssertEqual(newChat.selectedModel?.id, sol.id)
+        XCTAssertEqual(newChat.draft, "Keep me")
+        XCTAssertEqual(newChat.orchestrationSetup?.enabled, false)
+        await workspace.shutdown()
+
+        let reopened = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
+        await reopened.restoreConversation()
+        reopened.selectedChat?.synchronizeModel(models: models)
+        XCTAssertEqual(reopened.selectedChat?.selectedModel?.id, sol.id)
+        XCTAssertEqual(reopened.selectedChat?.draft, "Keep me")
+        let persisted = try await reopened.projectModel(for: first.id)
+        XCTAssertEqual(persisted?.modelID, sol.modelID)
+        await reopened.shutdown()
+    }
+
     func testComposerShowsEffectiveOrchestrationRolesAndHonorsProjectOverride() async throws {
         let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: try directory())
         await workspace.restoreConversation()

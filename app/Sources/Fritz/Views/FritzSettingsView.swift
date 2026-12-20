@@ -356,7 +356,7 @@ struct FritzOrchestrationSettingsView: View {
     let state: FritzState
     @Bindable private var settings: AppSettings
     @Binding private var policy: OrchestrationSetup
-    private let projectID: UUID?
+    private let projectPlan: ChatModelOption?
     private let editingProject: Bool
     @Binding private var setup: DecisionSetup?
     @State private var advanced: Bool
@@ -365,9 +365,9 @@ struct FritzOrchestrationSettingsView: View {
     @State private var error: String?
     @State private var refresh = UUID()
 
-    init(state: FritzState, setup: Binding<DecisionSetup?>, projectID: UUID? = nil,
+    init(state: FritzState, setup: Binding<DecisionSetup?>, projectPlan: ChatModelOption? = nil,
          policy: Binding<OrchestrationSetup>? = nil) {
-        self.projectID = projectID
+        self.projectPlan = projectPlan
         self.editingProject = policy != nil
         self._policy = policy ?? Binding(get: { state.settings.orchestrationSetup },
                                          set: { state.settings.orchestrationSetup = $0 })
@@ -380,16 +380,18 @@ struct FritzOrchestrationSettingsView: View {
     var body: some View {
         let providers = state.providers
         VStack(spacing: 0) {
-            Picker("Setup", selection: $advanced) {
-                Text("Simple").tag(false)
-                Text("Advanced").tag(true)
+            if !editingProject {
+                Picker("Setup", selection: $advanced) {
+                    Text("Simple").tag(false)
+                    Text("Advanced").tag(true)
+                }
+                .labelsHidden()
+                .pickerStyle(.segmented)
+                .frame(width: 230)
+                .padding(.top, 16)
             }
-            .labelsHidden()
-            .pickerStyle(.segmented)
-            .frame(width: 230)
-            .padding(.top, 16)
 
-            if advanced {
+            if editingProject || advanced {
                 GroupedForm {
                     orchestrationSkillSection
                     workerSections
@@ -436,12 +438,7 @@ struct FritzOrchestrationSettingsView: View {
     private var canEnableWorkers: Bool { policy.routing.available(in: settings.workerModels()) }
 
     private var plan: ChatModelOption? {
-        let chat = state.workspace.selectedChat
-        if editingProject && projectID == nil {
-            return state.providers.defaultChatModel
-        }
-        guard projectID == nil || projectID == chat?.projectID else { return nil }
-        return chat?.selectedModel
+        editingProject ? projectPlan : state.workspace.selectedChat?.selectedModel
     }
 
     private var controls: OrchestrationControls {
@@ -477,7 +474,7 @@ struct FritzOrchestrationSettingsView: View {
                         .font(.system(size: 36, weight: .medium))
                         .foregroundStyle(.tint)
                         .accessibilityHidden(true)
-                    Text(editingProject ? "Project Orchestration" : "Orchestration").font(.title2.bold())
+                    Text("Orchestration").font(.title2.bold())
                     Text(OrchestrationControls.summary)
                         .font(.body).fontWeight(.regular)
                         .foregroundStyle(.secondary)
@@ -554,7 +551,7 @@ struct FritzOrchestrationSettingsView: View {
     }
 
     private var routingEnabled: Bool { policy.routing.enabled }
-    private var needsInventory: Bool { advanced || policy.enabled }
+    private var needsInventory: Bool { editingProject || advanced || policy.enabled }
 
     @ViewBuilder private var inventoryStatus: some View {
         if let error {

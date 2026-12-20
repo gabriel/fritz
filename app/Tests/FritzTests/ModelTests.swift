@@ -291,7 +291,7 @@ final class ModelTests: XCTestCase {
         original.select(astra)
         original.draft = "Keep this draft"
         let trip = FritzProject(name: "Trip")
-        try await workspace.saveProject(trip, creatingFolder: false, initialModel: sol)
+        try await workspace.saveProject(trip, creatingFolder: false, model: sol)
         let project = try XCTUnwrap(workspace.selectedChat)
         project.synchronizeModel(models: store.models)
         XCTAssertEqual(project.selectedModel?.id, sol.id)
@@ -300,7 +300,7 @@ final class ModelTests: XCTestCase {
         await workspace.switchChat()
         workspace.selectedChat?.synchronizeModel(models: store.models)
         XCTAssertEqual(workspace.selectedChat?.selectedModel?.id, sol.id)
-        try await workspace.saveProject(FritzProject(name: "Notes"), creatingFolder: false, initialModel: astra)
+        try await workspace.saveProject(FritzProject(name: "Notes"), creatingFolder: false, model: astra)
         workspace.selectedChat?.synchronizeModel(models: store.models)
         XCTAssertEqual(workspace.selectedChat?.selectedModel?.id, astra.id)
         await workspace.switchProject(to: trip.id)

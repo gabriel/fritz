@@ -153,7 +153,8 @@ actor ChatRepository {
             }
     }
 
-    func saveProject(_ input: FritzProject, creatingFolder: Bool, firstChat: ChatPreferences?) throws -> FritzProject {
+    func saveProject(_ input: FritzProject, creatingFolder: Bool, firstChat: ChatPreferences?,
+                     updatedModel: ChatModelOption? = nil) throws -> FritzProject {
         let database = try db()
         return try database.transaction {
             let existing = try projects()
@@ -181,6 +182,14 @@ actor ChatRepository {
                 try database.execute("""
                     UPDATE projects SET name = ?, directory = ?, instructions = ?, configuration = ? WHERE id = ?
                     """, values)
+                if let updatedModel, let id = try currentSession(in: project.id) {
+                    var current = try preferences(for: id) ?? ChatPreferences()
+                    current.connectionID = updatedModel.connectionID
+                    current.modelID = updatedModel.modelID
+                    current.effort = updatedModel.defaultReasoning ?? .medium
+                    current.speed = updatedModel.defaultSpeed
+                    try save(preferences: current, for: id)
+                }
             }
             return project
         }

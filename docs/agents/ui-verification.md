@@ -15,7 +15,7 @@ the following surfaces, include these behaviors:
   offers First Project directly. Cancel, reopen the window and confirm the sheet
   stays closed until the next launch. Create a project and relaunch into chat.
   Open New Project from the sidebar, File menu and ⇧⌘N. Each should show the
-  same name, optional folder, model, orchestration and instructions controls.
+  same name, optional folder, model and orchestration controls.
   Verify Cancel, Escape and Quit, including with a draft in the current chat.
   With orchestration off, check provider recommendations, manual IDs, local
   downloads, cancellation, errors, retry and creation without a model.
@@ -57,11 +57,16 @@ the following surfaces, include these behaviors:
   New Chat remembers each explicit model choice. Check the compact Astra / Sol /
   Luna label, hover details, planning alone, shared roles and an override that
   disables Orchestration. Check the regular model picker with that override.
-  Check the project’s instructions and read-only
-  folder in Context and a mock request. Compare a temporary detach to removing
+  Check Project Settings for the active and an inactive project. Verify both use
+  the creation form with the saved choices and no instructions field. Turn off
+  Project Folder and confirm the path, picker and warning disappear. Turn off
+  Orchestration and verify routing, optimization and Advanced disappear and the
+  Default Model remains. Verify a saved model change applies only to that
+  project’s current and new chats. Check the read-only folder in Context and a
+  mock request. Compare a temporary detach to removing
   the project folder, and reopen a chat with a missing folder. Customize routing
   in one project, switch projects and inspect mock requests. Verify that Cancel
-  discards edits and disabling customization restores app defaults. Check scoped
+  discards edits and Use App Defaults restores inherited settings. Check scoped
   history reads by ID and search. On a legacy fixture with multiple data profiles,
   check that Open Legacy Data restores separate drafts, memories and providers.
 - **Memory and context:** In Context, change and restore system, compaction and

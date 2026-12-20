@@ -208,7 +208,7 @@ struct ChatContextView: View {
                 Section {
                     LabeledContent("Worker Agents", value: chat.contextOptions.workerAgentsEnabled ? "On" : "Off")
                 } footer: {
-                    Text("Worker access is set in Project Settings → Orchestration.")
+                    Text("Worker access is set in Project Settings → Advanced.")
                 }
             } else {
                 Section {

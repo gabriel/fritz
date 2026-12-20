@@ -76,8 +76,8 @@ follow-up questions, time calculations, file actions and reminder intent.
    up a previous discussion in the same project.
 6. Choose [**New Project**](docs/chat.md#projects) (⇧⌘N) to add a project to the sidebar.
    Use the suggested folder, choose another or turn off **Project Folder**.
-   Open **Project Settings** beside a project to set instructions and customize
-   Orchestration. Each project opens its current chat in the same window.
+   Open **Project Settings** beside a project to update its default model,
+   folder or Orchestration. Each project opens its current chat in the same window.
    Find earlier conversations in **Previous Chats** in the toolbar. Choosing a
    model in the composer sets that project’s default for new chats. With
    Orchestration enabled, the composer shows short names such as **Astra / Sol / Luna**.

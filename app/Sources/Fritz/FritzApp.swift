@@ -524,7 +524,7 @@ private struct FritzWorkspaceView: View {
 
     private func configureOrchestration() {
         if let project = state.workspace.selectedChat?.project {
-            state.projectEditor = ProjectEditorRequest(project: project, orchestration: true)
+            state.projectEditor = ProjectEditorRequest(project: project)
         } else {
             openWindow(id: FritzOrchestrationWindow.id)
         }
