@@ -87,11 +87,11 @@ struct WorkerRouting: Codable, Equatable, Sendable {
     }
 }
 
-/// A draft for New Project and a live projection of the independent Advanced controls.
+/// Saved with each project. New projects start without planning or delegation.
 struct OrchestrationSetup: Codable, Equatable, Sendable {
-    var skill: Bool
-    var workers: Bool
-    var routing: WorkerRouting
+    var skill = false
+    var workers = false
+    var routing = WorkerRouting()
 
     var enabled: Bool {
         get { skill || workers }
@@ -145,28 +145,10 @@ struct HarnessSettings: Codable, Equatable, Sendable {
     }
 
     var workerModels: () -> [ChatModelOption] = { [] }
-    var workerRouting = WorkerRouting() {
-        didSet {
-            if !workerRouting.configured { workerAgentsEnabled = false }
-            save(workerRouting, key: "workerRouting")
-        }
-    }
-    var canEnableWorkers: Bool {
-        workerRouting.configured && workerRouting.available(in: workerModels())
-    }
-    private var workersRequested = false
-    var workerAgentsEnabled: Bool {
-        get { workersRequested && canEnableWorkers }
-        set {
-            workersRequested = newValue && canEnableWorkers
-            save(workersRequested, key: "workerAgentsEnabled")
-        }
-    }
+    // Used only to upgrade projects saved before each project owned its setup.
+    private(set) var legacyOrchestration = OrchestrationSetup()
     var includeMemories = true { didSet { save(includeMemories, key: "includeMemories") } }
     private(set) var skills: [ChatSkill] = []
-    var orchestrationSkillEnabled = false {
-        didSet { save(orchestrationSkillEnabled, key: "orchestrationSkillEnabled") }
-    }
     var hasOrchestrationConflict: Bool {
         skills.contains { $0.name == ChatSkill.orchestrationName }
     }
@@ -177,26 +159,6 @@ struct HarnessSettings: Codable, Equatable, Sendable {
         }
         return nil
     }
-
-    var orchestrationSetup: OrchestrationSetup {
-        get {
-            // Include unavailable workers so switching off also revokes a pending request.
-            OrchestrationSetup(skill: orchestrationSkillEnabled, workers: workersRequested, routing: workerRouting)
-        }
-        set {
-            if newValue.skill != orchestrationSkillEnabled {
-                orchestrationSkillEnabled = newValue.skill
-                guard error == nil else { return }
-            }
-            if newValue.routing != workerRouting {
-                workerRouting = newValue.routing
-                guard error == nil else { return }
-            }
-            if newValue.workers != workersRequested { workerAgentsEnabled = newValue.workers }
-        }
-    }
-
-    var activeSkills: [ChatSkill] { activeSkills(for: orchestrationSetup) }
 
     func activeSkills(for setup: OrchestrationSetup?) -> [ChatSkill] {
         var catalog = disabledToolGroups.contains(.skills) ? [] : skills.filter(\.enabled)
@@ -248,28 +210,32 @@ struct HarnessSettings: Codable, Equatable, Sendable {
             webSearchEngine = savedEngine.flatMap(WebSearchEngine.init(rawValue:)) ?? .duckDuckGo
             let savedChannel: String? = try database.setting("updateChannel")
             updateChannel = (savedChannel.flatMap(AppUpdateChannel.init(rawValue:)) ?? .release).rawValue
-            selectedTab = try database.setting("settingsTab") ?? FritzSettingsTab.general.rawValue
+            let savedTab: String? = try database.setting("settingsTab")
+            selectedTab = savedTab.flatMap(FritzSettingsTab.init(rawValue:))?.rawValue ?? FritzSettingsTab.general.rawValue
             showsMenuBarExtra = try database.setting("showsMenuBarExtra") ?? false
             decisionModel = try database.setting("decisionModel") ?? Self.automaticDecisionModel
             automaticMemories = try database.setting("automaticMemories") ?? false
             harness = try database.setting("harness") ?? HarnessSettings()
             disabledToolGroups = try database.setting("disabledToolGroups") ?? Self.defaultDisabledToolGroups
-            workerRouting = try database.setting("workerRouting") ?? WorkerRouting()
+            legacyOrchestration.routing = try database.setting("workerRouting") ?? WorkerRouting()
             let requested: Bool = try database.setting("workerAgentsEnabled") ?? false
-            workersRequested = requested && workerRouting.configured
+            legacyOrchestration.workers = requested && legacyOrchestration.routing.configured
             includeMemories = try database.setting("includeMemories") ?? true
             skills = try database.setting("skills") ?? [.morningBriefing]
             let saved: Bool? = try database.setting("orchestrationSkillEnabled")
-            orchestrationSkillEnabled = saved ?? false
+            legacyOrchestration.skill = saved ?? false
             // Move only an exact copy of the previously bundled skill. Never replace an import.
             if case .success(let bundled) = ChatSkill.orchestration,
                let index = skills.firstIndex(where: {
-                   $0.name == bundled.name && $0.description == bundled.description && $0.instructions == bundled.instructions
+                   guard $0.name == bundled.name, $0.description == bundled.description else { return false }
+                   let previous = bundled.instructions.replacingOccurrences(
+                       of: "Project Settings → Advanced → Model Roles", with: "Settings → Orchestration → Advanced → Model Roles")
+                   return $0.instructions == bundled.instructions || $0.instructions == previous
                }) {
                 let old = skills.remove(at: index)
                 if saved == nil {
-                    orchestrationSkillEnabled = old.enabled && !disabledToolGroups.contains(.skills)
-                    try database.set(orchestrationSkillEnabled, for: "orchestrationSkillEnabled")
+                    legacyOrchestration.skill = old.enabled && !disabledToolGroups.contains(.skills)
+                    try database.set(legacyOrchestration.skill, for: "orchestrationSkillEnabled")
                 }
                 try database.set(skills, for: "skills")
             }
@@ -292,7 +258,7 @@ struct HarnessSettings: Codable, Equatable, Sendable {
             throw AgentFailure(message: "Keep up to \(ChatSkill.maximumCount) skills in Fritz.")
         }
         if !hasOrchestrationConflict && updated.contains(where: { $0.name == ChatSkill.orchestrationName }) {
-            throw AgentFailure(message: "The name “orchestration” is reserved for Settings → Orchestration. Rename the imported skill.")
+            throw AgentFailure(message: "The name “orchestration” is reserved for project Orchestration. Rename the imported skill.")
         }
         var names = Set<String>()
         for skill in updated where !names.insert(skill.name).inserted {

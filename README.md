@@ -57,19 +57,18 @@ follow-up questions, time calculations, file actions and reminder intent.
    [import skills](docs/chat.md#skills) or configure tools. **Overview** shows
    the assembled prompt and token estimate. In a project, the branching arrow
    beside **Remote Models** in the toolbar or model picker opens **Project Settings**.
-   Set project defaults in **Settings → Orchestration**. In **Simple**,
-   turn on **Enable Orchestration** for planning. Expand **Set Up Task Routing**
-   to review the Plan, Decision, Worker and Fast models before enabling
+   Turn on **Enable Orchestration** in **New Project** or **Project Settings**
+   for planning. Review the Plan, Decision, Worker and Fast models before enabling
    [read-only workers](docs/chat.md#worker-agents). **Balanced** is the default
    routing preference. For OpenAI, Fritz recommends GPT-6.3 Astra for Plan,
    GPT-6.2 Sol for Worker and GPT-6 Luna for both Decision and Fast.
    You can choose lower-cost models in **Advanced → Model Roles**.
    **Advanced** has separate controls for the [orchestration skill](docs/chat.md#orchestration-skill),
-   model roles, worker access, [task routing](docs/decision-models.md#worker-routing) and decisions.
+   model roles, worker access and [task routing](docs/decision-models.md#worker-routing).
    [Monitor workers](docs/chat.md#monitor-a-plan) in the reply as they run or
    expand the reply’s work summary afterward.
    To let project chats consult a [decision model](docs/decision-models.md), turn on
-   **Enable Decision Tool** in **Settings → Orchestration → Advanced** and choose a model.
+   **Enable Decision Tool** in **Settings → Tools** and choose a model.
    You can enable [automatic memories](docs/chat.md#automatic-memories) separately in **Settings → Memory**.
 5. Start a **New Chat** with ⌘N. Open [**Previous Chats**](docs/chat.md#previous-chats)
    to resume, archive or delete a conversation. You can also ask Fritz to look

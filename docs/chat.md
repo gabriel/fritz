@@ -62,7 +62,7 @@ explicitly with **Choose…** or turn off **Project Folder**.
 
 On the same form, choose a provider and **Default Model**, or turn on
 **Enable Orchestration** to choose a **Plan Model** and review task routing.
-The form starts with app defaults. Changes to Orchestration apply to this
+Orchestration starts off for each new project. Changes apply only to this
 project. If there is no default model, **Create Without Model** lets you connect
 one later in the composer. Provider connections are shared across projects.
 
@@ -83,9 +83,10 @@ until you reopen the chat. Turn off **Project Folder** to detach it permanently.
 If a folder goes missing you can still read the transcript and edit the project.
 
 Turn on **Enable Orchestration** to see model roles, routing and optimization.
-**Advanced** includes worker access and source restrictions. Choose **Use App
-Defaults** and save to resume using the app’s Orchestration settings. Turning
+**Advanced** includes worker access and source restrictions. Turning
 Orchestration off hides those controls and shows **Default Model**.
+Projects that previously used app defaults keep those choices in their own
+settings after upgrading.
 
 Plan follows each chat’s model. The composer shows short names in
 Plan, Worker and Fast order, for example **Astra / Sol / Luna**. Shared names
@@ -183,15 +184,13 @@ Context while preserving individual selections.
 
 ### Orchestration skill
 
-On Mac, choose **Enable Orchestration** in **New Project**, **Project Settings**
-or **Settings → Orchestration → Simple**. It starts off. Enabling it lets the
-chat model use the built-in skill to plan a request. In **New Project**,
+Choose **Enable Orchestration** in **New Project** or **Project Settings**.
+It lets the chat model use the built-in skill to plan a request. In both forms,
 the **Default Model** picker becomes **Plan Model**. On the same screen,
 review the [four model roles](decision-models.md#worker-routing) and select
 **Enable Routing & Create** or **Enable Routing & Save** to approve delegation.
 If the roles are incomplete, you can still save planning alone.
-In Simple, expand **Set Up Task Routing** to review the proposed models and
-choose **Enable Task Routing**. Worker providers can receive assignments,
+Worker providers can receive assignments,
 reports and data from enabled sources. Extra requests may cost more.
 
 Turning off orchestration disables both the built-in skill and worker agents.
@@ -247,9 +246,8 @@ and previous conversations intact.
 
 ## Worker agents
 
-For projects using app defaults, open **Settings → Orchestration → Advanced**,
-choose a **Worker Model**, then turn on **Worker Agents**. The switch starts
-off. You can also toggle it in **Context → Tool Definitions** after choosing a model. Selecting
+In **New Project** or **Project Settings**, enable Orchestration, open
+**Advanced**, choose a **Worker Model**, then turn on **Worker Agents**. Selecting
 **None** clears the default and turns workers off. If a selected worker model
 becomes unavailable, Fritz keeps ordinary chat available without delegation.
 
@@ -355,8 +353,9 @@ default. After a successful chat reply, Fritz can save one
 sentence from your latest message as a lasting fact or preference. It never
 scans past chats for memories.
 
-Fritz uses the [decision model](decision-models.md) selected in **Settings → Orchestration → Advanced**
-even when **Enable Decision Tool** is off. Turn on the tool to change the selection.
+Fritz uses the [decision model](decision-models.md) selected in **Settings → Tools**
+even when **Enable Decision Tool** is off. The picker is available whenever
+automatic memories or the Decision Tool is enabled.
 The decision model receives short excerpts of your message and the current
 saved memories so it can skip similar or conflicting facts. **Automatic** can
 choose a remote decision provider even when you chat locally. Select an

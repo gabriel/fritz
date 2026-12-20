@@ -674,7 +674,7 @@ consume only the `text` parameter and do not advertise desktop tools.
 
 For `chat` and `chat.preview`, the Mac app pairs `load_skill` in `desktopTools`
 with a nonempty `skills` object mapping enabled names to descriptions.
-The catalog accepts up to 32 imported or bundled skills plus the separately enabled
+The catalog accepts up to 32 imported or bundled skills plus the project’s optional
 `orchestration` skill.
 Omit both when no skills are active. Names match `[a-z0-9]+(-[a-z0-9]+)*` up
 to 64 bytes. Descriptions are nonblank and at most 1 KiB each. The harness
@@ -707,7 +707,7 @@ including direct reads and continuations.
   characters). Pass `nextCursor` back as `cursor` to continue.
 - `inspect_project` takes one `projectId`. It returns the name, folder attachment
   flag, unarchived chat count, current chat ID and saved model if available,
-  and the effective Orchestration configuration. It omits paths and instructions.
+  and the saved project Orchestration configuration. It omits paths and instructions.
 - `search_project_chats` uses the same arguments, limits and pagination as
   `search_past_chats`, with an optional `projectId` filter. It includes current
   chats across configured projects. Results identify the project by `projectId`

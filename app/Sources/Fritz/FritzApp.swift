@@ -413,17 +413,6 @@ struct FritzApp: App {
         .windowStyle(.titleBar)
         .windowToolbarStyle(.unified(showsTitle: true))
 
-        Window("Orchestration", id: FritzOrchestrationWindow.id) {
-            FritzOrchestrationWindow(state: state)
-                .frame(minWidth: 480, minHeight: 320)
-                .fritzWindowBackground(resizable: true)
-        }
-        .defaultAppStorage(preferences)
-        .defaultSize(width: 540, height: 400)
-        .defaultLaunchBehavior(.suppressed)
-        .windowResizability(.contentMinSize)
-        .fritzWindowStyle()
-
         Settings {
             FritzSettingsView(state: state, updater: updater)
         }

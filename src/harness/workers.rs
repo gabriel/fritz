@@ -110,7 +110,7 @@ impl Pool {
         );
         ensure!(
             models.contains_key("default"),
-            "Choose a default worker model in Settings → Orchestration."
+            "Choose a default worker model in Project Settings → Advanced."
         );
         settings.limits.validate()?;
         let req = &parent.request;

@@ -145,7 +145,19 @@ actor ChatRepository {
         ALTER TABLE projects ADD COLUMN current_thread_id TEXT REFERENCES threads(id) ON DELETE SET NULL;
         """
 
-    func projects() throws -> [FritzProject] {
+    func restoreProjects(inherited: OrchestrationSetup?) throws -> [FritzProject] {
+        // Freeze only previously inherited settings. Never replace an explicit
+        // choice, touch the Global Chat parent or persist a failed settings read.
+        if let inherited {
+            try db().execute("""
+                UPDATE projects SET configuration = json_set(configuration, '$.orchestration', json(?))
+                WHERE configuration IS NOT NULL AND json_extract(configuration, '$.orchestration') IS NULL
+                """, [.text(try encode(inherited))])
+        }
+        return try projects()
+    }
+
+    private func projects() throws -> [FritzProject] {
         try db().query("""
             SELECT id, name, directory, instructions, configuration FROM projects
             WHERE configuration IS NOT NULL ORDER BY position DESC
@@ -691,8 +703,7 @@ actor ChatRepository {
 extension ChatRepository {
     typealias HistoryResult = [String: any Sendable]
 
-    func projectTool(_ tool: ProjectTool, details: String?, from current: UUID,
-                     defaults: OrchestrationSetup? = nil) -> HistoryResult {
+    func projectTool(_ tool: ProjectTool, details: String?, from current: UUID) -> HistoryResult {
         do {
             try Task.checkCancellation()
             // Derive authority from the stored caller, never a model-supplied project ID.
@@ -725,7 +736,7 @@ extension ChatRepository {
             case .inspect:
                 guard args.count == 1, let raw = args["projectId"], let id = UUID(uuidString: raw),
                       id != Self.standaloneID else { return ["error": "Supply one projectId from list_projects."] }
-                return try inspectProject(id, defaults: defaults)
+                return try inspectProject(id)
             case .chats:
                 var project: UUID?
                 if let raw = args.removeValue(forKey: "projectId") {
@@ -741,7 +752,7 @@ extension ChatRepository {
         }
     }
 
-    private func inspectProject(_ id: UUID, defaults: OrchestrationSetup?) throws -> HistoryResult {
+    private func inspectProject(_ id: UUID) throws -> HistoryResult {
         guard let row = try db().query("""
             SELECT substr(name, 1, 128) AS name, directory IS NOT NULL AS has_folder, configuration,
                 (SELECT count(*) FROM threads WHERE project_id = projects.id AND session = 1 AND archived = 0) AS chats
@@ -749,8 +760,7 @@ extension ChatRepository {
             """, [.id(id)]).first else { return ["error": "Project unavailable. List projects again."] }
         let config = try JSONDecoder().decode(FritzProject.Configuration.self, from: Data(row.text("configuration").utf8))
         var result: HistoryResult = ["projectId": id.uuidString, "name": try row.text("name"),
-            "hasFolder": try row.number("has_folder") == 1, "chatCount": try row.number("chats"),
-            "usesAppOrchestration": config.orchestration == nil]
+            "hasFolder": try row.number("has_folder") == 1, "chatCount": try row.number("chats")]
         if let chat = try currentSession(in: id) {
             result["currentChatId"] = chat.uuidString
             let model = try db().query("""
@@ -759,16 +769,15 @@ extension ChatRepository {
                 """, [.id(chat)]).first?["model"]?.string
             result["currentChatModel"] = model
         }
-        if let policy = config.orchestration ?? defaults {
-            result["orchestrationEnabled"] = policy.enabled
-            result["workersEnabled"] = policy.workers
-            if policy.workers {
-                result["workerModel"] = policy.routing.defaultModel.map { String($0.model.prefix(256)) }
-                result["taskRouting"] = policy.routing.enabled
-                if policy.routing.enabled {
-                    result["optimization"] = policy.routing.optimization.rawValue
-                    result["fastModel"] = policy.routing.fast.map { String($0.model.prefix(256)) }
-                }
+        let policy = config.orchestration
+        result["orchestrationEnabled"] = policy.enabled
+        result["workersEnabled"] = policy.workers
+        if policy.workers {
+            result["workerModel"] = policy.routing.defaultModel.map { String($0.model.prefix(256)) }
+            result["taskRouting"] = policy.routing.enabled
+            if policy.routing.enabled {
+                result["optimization"] = policy.routing.optimization.rawValue
+                result["fastModel"] = policy.routing.fast.map { String($0.model.prefix(256)) }
             }
         }
         return result

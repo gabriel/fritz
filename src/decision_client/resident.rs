@@ -85,7 +85,7 @@ impl DecisionSessions {
         if use_resident && let Some(active) = active {
             ensure!(
                 active.model == input.request.model,
-                "Stop the running local decision model or choose it in Settings → Orchestration before using another local decision model."
+                "Stop the running local decision model before using a different local decision model."
             );
             let (reply, result) = oneshot::channel();
             active

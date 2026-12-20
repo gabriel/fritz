@@ -274,8 +274,7 @@ private struct CompactionReceipt: Decodable {
     var folderInstructions: String?
     var historyEdits = ContextHistoryEdits()
     var orchestrationSetup: OrchestrationSetup? {
-        guard let project else { return nil }
-        return project.configuration.orchestration ?? appSettings?.orchestrationSetup
+        project?.configuration.orchestration
     }
 
     var contextOptions: ChatContextOptions {
@@ -594,7 +593,6 @@ private struct CompactionReceipt: Decodable {
     private func sendTurn(resolveMentions: ((ChatMentionDraft) -> BrowserToolScope)?,
                           calendar: CalendarAccess?, integrations: DesktopIntegrations?, allowMemoryOvercommit: Bool) {
         let options = contextOptions
-        let projectDefaults = appSettings?.orchestrationSetup
         let calendarScope = options.disabled.contains(.calendar) ? nil : calendar?.scope()
         guard canSend, let model = selectedModel, let connectionID = model.connectionID,
               validateAttachments() else { return }
@@ -702,8 +700,7 @@ private struct CompactionReceipt: Decodable {
                                     result = await repository.searchPastChats(event.details, excluding: threadID)
                                 } else if let name = event.name, let tool = ProjectTool(rawValue: name) {
                                     if options.canInspectProjects {
-                                        result = await repository.projectTool(tool, details: event.details, from: threadID,
-                                                                              defaults: projectDefaults)
+                                        result = await repository.projectTool(tool, details: event.details, from: threadID)
                                     } else {
                                         result = ["error": "Project inspection is disabled for this chat."]
                                     }

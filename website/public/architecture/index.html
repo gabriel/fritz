@@ -95,7 +95,7 @@
         <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/app/Sources/Fritz/Stores/ChatRepository.swift">ChatRepository.swift ↗</a>
       </header>
       <div>
-        <p>The sidebar groups chats into projects and opens one chat at a time. Each project can supply instructions, a read-only folder and its own orchestration settings. History searches stay within the project. Standalone chats can search other standalone chats. Projects share providers, memories, browser data and integrations.</p>
+        <p>The sidebar opens one current chat per project. Each project has its own orchestration settings and an optional read-only folder. Project chats search their own history. Global Chat uses one model and can inspect projects and their conversations on demand. Projects share providers, memories, browser data and integrations.</p>
         <p>On the main actor, <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/app/Sources/Fritz/FritzApp.swift"><code>FritzState</code></a> wires one <code>AgentClient</code> into the chat store, provider store and local runtime. The thread’s <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/app/Sources/Fritz/Stores/ChatStore.swift"><code>ChatStore</code></a> calls <code>ChatRepository.beginTurn</code> before dispatch. It uses the returned context to build the request, then checkpoints streamed text, activity and terminal status against the same turn ID.</p>
         <h3 id="storage">Who owns each store?</h3>
         <dl class="stores">
@@ -217,7 +217,7 @@
         <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/src/harness/execution.rs">ExecutionPlan ↗</a>
       </header>
       <div>
-        <p>Under Settings → Orchestration, <strong>Local-Only Worker Sources</strong> lets the user restrict Calendar, Reminders, Mail, Past Chats and Folder. The app sends the selected names in <code>workerRouting.localOnlySources</code>. The default set is empty.</p>
+        <p>Under Project Settings → Advanced, <strong>Local-Only Worker Sources</strong> lets the user restrict Calendar, Reminders, Mail, Past Chats and Folder. The app sends the selected names in <code>workerRouting.localOnlySources</code>. The default set is empty.</p>
         <figure class="wire-example">
           <figcaption>Local-only Calendar · restriction across two edges</figcaption>
           <ol class="lineage">

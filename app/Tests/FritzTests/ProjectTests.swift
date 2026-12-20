@@ -99,7 +99,6 @@ import Fritz
         XCTAssertEqual(params["workerAgents"] as? Bool, true)
         XCTAssertEqual((params["workerRouting"] as? [String: Any])?["localOnlySources"] as? [String], ["mail"])
         XCTAssertEqual(snapshot.skills.map(\.name), ["orchestration"])
-        XCTAssertFalse(workspace.appSettings.workerAgentsEnabled)
         first.draft = "itinerary"
         first.contextFolder = nil
         await workspace.switchChat()
@@ -135,12 +134,13 @@ import Fritz
         trip.name = "Travel"
         trip.folder = nil
         trip.instructions = ""
-        trip.configuration.orchestration = nil
+        trip.configuration.orchestration = OrchestrationSetup()
         try await reopened.saveProject(trip, creatingFolder: false)
         XCTAssertNil(restored.contextFolder)
         XCTAssertEqual(restored.chatInstructions, "General")
         XCTAssertFalse(restored.contextOptions.workerAgentsEnabled)
-        reopened.appSettings.orchestrationSkillEnabled = true
+        trip.configuration.orchestration.skill = true
+        try await reopened.saveProject(trip, creatingFolder: false)
         XCTAssertEqual(restored.contextOptions.skills.map(\.name), ["orchestration"])
         await reopened.switchProject(to: ChatRepository.standaloneID)
         XCTAssertEqual(reopened.selectedChat?.threadID, personal.threadID)
@@ -234,7 +234,6 @@ import Fritz
         try await workspace.saveProject(edited, creatingFolder: false, model: astra)
         XCTAssertTrue(workspace.selectedChat === other)
         XCTAssertEqual(other.draft, "Another project")
-        XCTAssertFalse(workspace.appSettings.orchestrationSetup.enabled)
         await workspace.switchProject(to: first.id)
         let updated = try XCTUnwrap(workspace.selectedChat)
         updated.synchronizeModel(models: models)
@@ -258,7 +257,7 @@ import Fritz
         newChat.synchronizeModel(models: models)
         XCTAssertEqual(newChat.selectedModel?.id, astra.id)
         newChat.draft = "Keep me"
-        edited.configuration.orchestration?.enabled = false
+        edited.configuration.orchestration.enabled = false
         try await workspace.saveProject(edited, creatingFolder: false, model: sol)
         XCTAssertEqual(newChat.selectedModel?.id, sol.id)
         XCTAssertEqual(newChat.draft, "Keep me")
@@ -275,7 +274,54 @@ import Fritz
         await reopened.shutdown()
     }
 
-    func testGlobalChatRemembersOneModelAndIgnoresProjectOrchestrationDefaults() async throws {
+    func testOnlyPreviouslyInheritingProjectsAdoptLegacySettingsOnce() async throws {
+        let root = try directory()
+        let first = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
+        await first.restoreConversation()
+        let inherited = FritzProject(name: "Inherited")
+        let disabled = FritzProject(name: "Disabled")
+        try await first.saveProject(disabled, creatingFolder: false)
+        try await first.saveProject(inherited, creatingFolder: false)
+        first.selectedChat?.draft = "Saved draft"
+        await first.shutdown()
+
+        let legacy = Process()
+        legacy.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3")
+        legacy.arguments = [root.appendingPathComponent("projects.sqlite").path,
+                            "UPDATE projects SET configuration = '{}' WHERE id = '\(inherited.id)'"]
+        try legacy.run()
+        legacy.waitUntilExit()
+        XCTAssertEqual(legacy.terminationStatus, 0)
+        let model = ChatModelOption(connection: ProviderConnection(name: "Worker", provider: .openAICompatible, modelID: "test"))
+        var routing = WorkerRouting(defaultModel: .from(model))
+        routing.restrictSource("mail", local: true)
+        try first.database.set(routing, for: "workerRouting")
+        try first.database.set(true, for: "workerAgentsEnabled")
+        try first.database.set(true, for: "orchestrationSkillEnabled")
+
+        let upgraded = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
+        upgraded.appSettings.workerModels = { [model] }
+        await upgraded.restoreConversation()
+        let expected = OrchestrationSetup(skill: true, workers: true, routing: routing)
+        XCTAssertEqual(upgraded.selectedChat?.orchestrationSetup, expected)
+        XCTAssertEqual(upgraded.selectedChat?.draft, "Saved draft")
+        XCTAssertTrue(upgraded.selectedChat?.contextOptions.workerAgentsEnabled == true)
+        await upgraded.switchProject(to: disabled.id)
+        XCTAssertEqual(upgraded.selectedChat?.orchestrationSetup, OrchestrationSetup())
+        try await upgraded.saveProject(FritzProject(name: "New"), creatingFolder: false)
+        XCTAssertEqual(upgraded.selectedChat?.orchestrationSetup, OrchestrationSetup())
+        await upgraded.shutdown()
+
+        try first.database.set(false, for: "workerAgentsEnabled")
+        try first.database.set(false, for: "orchestrationSkillEnabled")
+        let reopened = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
+        await reopened.restoreConversation()
+        await reopened.switchProject(to: inherited.id)
+        XCTAssertEqual(reopened.selectedChat?.orchestrationSetup, expected)
+        await reopened.shutdown()
+    }
+
+    func testGlobalChatRemembersOneModelAndIgnoresProjectOrchestration() async throws {
         let root = try directory()
         let connection = ProviderConnection(name: "Fixture", provider: .openAICompatible, modelID: "plan")
         let plan = ChatModelOption(connection: connection)
@@ -285,8 +331,9 @@ import Fritz
         workspace.defaultChatModel = { plan }
         let settings = workspace.appSettings
         settings.workerModels = { models }
-        settings.orchestrationSetup = OrchestrationSetup(skill: true, workers: true,
-                                                         routing: WorkerRouting(defaultModel: .from(single)))
+        var planning = FritzProject(name: "Planning")
+        planning.configuration.orchestration = OrchestrationSetup(skill: true, workers: true,
+                                                                  routing: WorkerRouting(defaultModel: .from(single)))
         settings.decisionToolEnabled = true
         var morning = ChatSkill.morningBriefing
         morning.enabled = true
@@ -308,7 +355,7 @@ import Fritz
         let tools = try XCTUnwrap(params["desktopTools"] as? [String])
         XCTAssertTrue(Set(tools).isSuperset(of: ProjectTool.allCases.map(\.rawValue)))
 
-        try await workspace.saveProject(FritzProject(name: "Planning"), creatingFolder: false)
+        try await workspace.saveProject(planning, creatingFolder: false)
         let project = try XCTUnwrap(workspace.selectedChat)
         project.synchronizeModel(models: models)
         XCTAssertEqual(project.selectedModel?.id, plan.id)
@@ -332,7 +379,7 @@ import Fritz
         await reopened.shutdown()
     }
 
-    func testComposerShowsEffectiveOrchestrationRolesAndHonorsProjectOverride() async throws {
+    func testComposerShowsProjectOrchestrationRoles() async throws {
         let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: try directory())
         await workspace.restoreConversation()
         let connection = ProviderConnection(name: "Personal OpenAI", provider: .openAI, modelID: "gpt-6.3-astra")
@@ -344,8 +391,8 @@ import Fritz
         var routing = WorkerRouting(defaultModel: .from(worker), fast: .from(fast))
         routing.enableRouting(decision: "remote:\(connection.id.uuidString.lowercased())")
         var setup = OrchestrationSetup(skill: true, workers: true, routing: routing)
-        workspace.appSettings.orchestrationSetup = setup
         var project = FritzProject(name: "First Project")
+        project.configuration.orchestration = setup
         try await workspace.saveProject(project, creatingFolder: false)
         let chat = try XCTUnwrap(workspace.selectedChat)
         chat.select(plan)

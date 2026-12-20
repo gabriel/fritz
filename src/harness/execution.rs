@@ -39,7 +39,7 @@ impl ExecutionPlan {
                 s.as_str(),
                 "folder" | "mail" | "calendar" | "reminders" | "history"
             )),
-            "Unsupported local-only worker source. Review Settings → Orchestration."
+            "Unsupported local-only worker source. Review Project Settings → Advanced."
         );
         let mut restricted = BTreeSet::new();
         for task in &self.tasks {

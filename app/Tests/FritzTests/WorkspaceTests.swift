@@ -179,7 +179,9 @@ import FritzUpdates
         morning.enabled = true
         try settings.setSkills([morning])
         settings.disabledToolGroups.insert(.skills)
-        settings.orchestrationSkillEnabled = true
+        var project = try XCTUnwrap(chat.project)
+        project.configuration.orchestration.skill = true
+        try await workspace.saveProject(project, creatingFolder: false)
         let snapshot = chat.contextOptions
         let enabled = try parameters()
         XCTAssertEqual(enabled["skills"] as? [String: String], ["orchestration": skill.description])
@@ -188,57 +190,58 @@ import FritzUpdates
         XCTAssertFalse(enabled.values.compactMap { $0 as? String }.contains { $0.contains(skill.instructions) })
         XCTAssertEqual(chat.contextOptions.loadSkill(request)["instructions"] as? String, skill.instructions)
         let restored = AppSettings(database: AppDatabase(directory: root))
-        XCTAssertTrue(restored.orchestrationSkillEnabled)
         XCTAssertEqual(restored.skills, [morning])
 
         settings.disabledToolGroups.remove(.skills)
         XCTAssertEqual(chat.contextOptions.skills.map(\.name), [morning.name, skill.name])
-        settings.orchestrationSkillEnabled = false
+        project.configuration.orchestration.skill = false
+        try await workspace.saveProject(project, creatingFolder: false)
         XCTAssertEqual(chat.contextOptions.skills, [morning])
         XCTAssertNotNil(chat.contextOptions.loadSkill(request)["error"])
         XCTAssertEqual(snapshot.loadSkill(request)["instructions"] as? String, skill.instructions)
         await workspace.shutdown()
     }
 
-    func testSimpleOrchestrationRequiresExplicitDelegationAndRevokesUnavailableWorkers() throws {
-        let database = AppDatabase(directory: try directory())
-        let settings = AppSettings(database: database)
-        let connection = ProviderConnection(name: "Worker", provider: .openAICompatible, modelID: "worker")
-        let model = ChatModelOption(connection: connection)
-        let target = WorkerRouting.Target(connectionId: connection.id, model: connection.modelID, local: false)
-        settings.workerModels = { [model] }
-        settings.decisionToolEnabled = true
-        settings.workerRouting.restrictSource("mail", local: true)
+    func testProjectOrchestrationRequiresExplicitDelegationAndRevokesUnavailableWorkers() async throws {
+        let root = try directory()
+        let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
+        await workspace.restoreConversation()
+        let model = ChatModelOption(connection: ProviderConnection(name: "Worker", provider: .openAICompatible, modelID: "worker"))
+        workspace.appSettings.workerModels = { [model] }
+        workspace.appSettings.decisionToolEnabled = true
+        var project = FritzProject(name: "Planning")
+        project.configuration.orchestration.routing.restrictSource("mail", local: true)
+        try await workspace.saveProject(project, creatingFolder: false)
+        let chat = try XCTUnwrap(workspace.selectedChat)
+        project.configuration.orchestration.enabled = true
+        project.configuration.orchestration.routing.defaultModel = .from(model)
+        project.configuration.orchestration.workers = true
+        XCTAssertTrue(chat.contextOptions.skills.isEmpty)
+        XCTAssertFalse(chat.contextOptions.workerAgentsEnabled)
+        try await workspace.saveProject(project, creatingFolder: false)
+        XCTAssertEqual(chat.contextOptions.skills.map(\.name), ["orchestration"])
+        XCTAssertTrue(chat.contextOptions.workerAgentsEnabled)
+        workspace.appSettings.workerModels = { [] }
+        XCTAssertFalse(chat.contextOptions.workerAgentsEnabled)
+        XCTAssertEqual(chat.orchestrationSetup?.workers, true)
+        project.configuration.orchestration.enabled = false
+        try await workspace.saveProject(project, creatingFolder: false)
+        await workspace.shutdown()
 
-        var draft = settings.orchestrationSetup
-        XCTAssertFalse(draft.enabled)
-        draft.enabled = true
-        draft.routing.defaultModel = target
-        draft.workers = true
-        XCTAssertTrue(settings.activeSkills.isEmpty)
-        XCTAssertFalse(settings.workerAgentsEnabled)
-
-        settings.orchestrationSetup = draft
-        XCTAssertEqual(settings.activeSkills.map(\.name), ["orchestration"])
-        XCTAssertTrue(settings.workerAgentsEnabled)
-        XCTAssertEqual(settings.workerRouting.defaultModel, target)
-
-        settings.workerModels = { [] }
-        XCTAssertFalse(settings.workerAgentsEnabled)
-        XCTAssertTrue(settings.orchestrationSetup.workers)
-        settings.orchestrationSetup.enabled = false
-
-        let restored = AppSettings(database: database)
-        restored.workerModels = { [model] }
-        XCTAssertTrue(restored.activeSkills.isEmpty)
-        XCTAssertFalse(restored.workerAgentsEnabled)
-        XCTAssertTrue(restored.decisionToolEnabled)
-        XCTAssertEqual(restored.workerRouting.defaultModel, target)
-        XCTAssertEqual(restored.workerRouting.localOnlySources, ["mail"])
-
-        restored.orchestrationSetup.enabled = true
-        XCTAssertEqual(restored.activeSkills.map(\.name), ["orchestration"])
-        XCTAssertFalse(restored.workerAgentsEnabled)
+        let restored = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
+        restored.appSettings.workerModels = { [model] }
+        await restored.restoreConversation()
+        let resumed = try XCTUnwrap(restored.selectedChat)
+        XCTAssertTrue(resumed.contextOptions.skills.isEmpty)
+        XCTAssertFalse(resumed.contextOptions.workerAgentsEnabled)
+        XCTAssertTrue(restored.appSettings.decisionToolEnabled)
+        XCTAssertEqual(resumed.contextOptions.workerRouting.defaultModel, WorkerRouting.Target.from(model))
+        XCTAssertEqual(resumed.contextOptions.workerRouting.localOnlySources, ["mail"])
+        project.configuration.orchestration.enabled = true
+        try await restored.saveProject(project, creatingFolder: false)
+        XCTAssertEqual(resumed.contextOptions.skills.map(\.name), ["orchestration"])
+        XCTAssertFalse(resumed.contextOptions.workerAgentsEnabled)
+        await restored.shutdown()
     }
 
     func testRoutedPlanFollowsChatWithoutChangingApprovedWorkers() throws {
@@ -257,26 +260,23 @@ import FritzUpdates
             .init(id: decisionID, name: connection.name, modelId: "gpt-6-luna"),
         ])
         settings.workerModels = { models }
-        var draft = settings.orchestrationSetup
+        var draft = OrchestrationSetup()
         draft.enabled = true
         let controls = OrchestrationControls(settings: settings, setup: .constant(draft), plan: plan,
                                              inventory: inventory, catalog: RemoteModelCatalog())
         draft.routing = controls.proposal
         XCTAssertTrue(controls.ready(draft.routing))
         draft.workers = true
-        settings.orchestrationSetup = draft
-        XCTAssertTrue(settings.workerAgentsEnabled)
         XCTAssertFalse(settings.decisionToolEnabled)
-        let balanced = try XCTUnwrap(settings.workerRouting.parameters(for: plan))
+        let balanced = try XCTUnwrap(draft.routing.parameters(for: plan))
         XCTAssertEqual(balanced["optimization"] as? String, "balanced")
         XCTAssertEqual(balanced["defaultModel"] as? [String: String], ["connectionId": connection.id.uuidString, "model": worker.modelID])
-        settings.orchestrationSetup.routing.defaultModel = .from(mini)
-        settings.orchestrationSetup.routing.optimization = .cost
+        draft.routing.defaultModel = .from(mini)
+        draft.routing.optimization = .cost
 
-        let restored = AppSettings(database: database)
-        restored.workerModels = { models }
-        XCTAssertTrue(restored.workerAgentsEnabled)
-        let params = try XCTUnwrap(restored.workerRouting.parameters(for: other))
+        var restored = try JSONDecoder().decode(OrchestrationSetup.self, from: JSONEncoder().encode(draft))
+        XCTAssertTrue(restored.workers)
+        let params = try XCTUnwrap(restored.routing.parameters(for: other))
         XCTAssertEqual(params["optimization"] as? String, "cost")
         XCTAssertEqual(params["decisionModel"] as? String, decisionID)
         let otherID = try XCTUnwrap(other.connectionID)
@@ -285,9 +285,9 @@ import FritzUpdates
         XCTAssertEqual(params["fast"] as? [String: String], ["connectionId": connection.id.uuidString, "model": fast.modelID])
 
         let local = ChatModelOption(connection: ProviderConnection(name: "Local", provider: .fritz, modelID: "fixture"))
-        XCTAssertNil(restored.workerRouting.parameters(for: local))
-        restored.workerRouting.includeLocalChats = true
-        let localPolicy = try XCTUnwrap(restored.workerRouting.parameters(for: local))
+        XCTAssertNil(restored.routing.parameters(for: local))
+        restored.routing.includeLocalChats = true
+        let localPolicy = try XCTUnwrap(restored.routing.parameters(for: local))
         XCTAssertEqual((localPolicy["reasoning"] as? [String: String])?["model"], "fixture")
     }
 
@@ -295,11 +295,14 @@ import FritzUpdates
         var bundled = try ChatSkill.orchestration.get()
         bundled.enabled = true
         let database = AppDatabase(directory: try directory())
-        try database.set([bundled], for: "skills")
+        let previous = ChatSkill(name: bundled.name, description: bundled.description, instructions:
+            bundled.instructions.replacingOccurrences(of: "Project Settings → Advanced → Model Roles",
+                                                      with: "Settings → Orchestration → Advanced → Model Roles"), enabled: true)
+        try database.set([previous], for: "skills")
         let migrated = AppSettings(database: database)
         XCTAssertTrue(migrated.skills.isEmpty)
-        XCTAssertEqual(migrated.activeSkills, [bundled])
-        XCTAssertTrue(AppSettings(database: database).orchestrationSkillEnabled)
+        XCTAssertEqual(migrated.activeSkills(for: migrated.legacyOrchestration), [bundled])
+        XCTAssertTrue(AppSettings(database: database).legacyOrchestration.skill)
 
         let custom = ChatSkill(name: bundled.name, description: "Custom", instructions: "Plan only.")
         let other = AppDatabase(directory: try directory())
@@ -307,7 +310,7 @@ import FritzUpdates
         let existing = AppSettings(database: other)
         XCTAssertTrue(existing.hasOrchestrationConflict)
         XCTAssertEqual(existing.skills, [custom])
-        XCTAssertTrue(existing.activeSkills.isEmpty)
+        XCTAssertTrue(existing.activeSkills(for: existing.legacyOrchestration).isEmpty)
     }
 
     func testWorkspaceSkillsAdvertiseMetadataAndServeOnlyEnabledCopiesForThisTurn() async throws {
@@ -1065,50 +1068,46 @@ import FritzUpdates
         let settings = AppSettings(database: database)
         let local = ProviderConnection(name: "Local", provider: .fritz, modelID: "fixture")
         let model = ChatModelOption(connection: local)
-        settings.workerModels = { [model] }
-        XCTAssertFalse(settings.workerAgentsEnabled)
-        settings.workerRouting.defaultModel = .init(connectionId: local.id, model: local.modelID, local: true)
-        XCTAssertFalse(settings.workerAgentsEnabled)
-        settings.workerAgentsEnabled = true
-        XCTAssertTrue(settings.workerAgentsEnabled)
-        XCTAssertNotNil(settings.workerRouting.parameters(for: model))
+        var policy = settings.legacyOrchestration
+        XCTAssertFalse(policy.workers)
+        policy.routing.defaultModel = .from(model)
+        XCTAssertFalse(policy.workers)
+        XCTAssertTrue(policy.routing.available(in: [model]))
+        XCTAssertNotNil(policy.routing.parameters(for: model))
         let other = ProviderConnection(name: "Other", provider: .openAICompatible, modelID: local.modelID)
-        XCTAssertNil(settings.workerRouting.parameters(for: ChatModelOption(connection: other)))
-        settings.workerRouting.defaultModel = nil
-        XCTAssertFalse(settings.workerAgentsEnabled)
+        XCTAssertNil(policy.routing.parameters(for: ChatModelOption(connection: other)))
+        policy.routing.defaultModel = nil
+        XCTAssertFalse(policy.routing.available(in: [model]))
     }
 
     func testLocalRoutingPersistsIndependentlyOfDecisionToolAndRequiresExplicitWorkers() throws {
-        let database = AppDatabase(directory: try directory())
-        let settings = AppSettings(database: database)
         let connection = ProviderConnection(name: "Chat", provider: .openAI, modelID: "gpt-6.2-sol")
         let chat = ChatModelOption(connection: connection)
         let target = WorkerRouting.Target(connectionId: connection.id, model: connection.modelID)
-        settings.workerModels = { [chat] }
-        settings.workerRouting = WorkerRouting(defaultModel: target, enabled: true, decisionModel: "automatic", reasoning: target)
-        XCTAssertFalse(settings.canEnableWorkers)
-        settings.workerRouting.restrictSource("calendar", local: true)
-        settings.workerRouting.restrictSource("folder", local: true)
-        settings.workerRouting.restrictSource("calendar", local: false)
-        settings.workerRouting.decisionModel = "local:missing"
-        XCTAssertFalse(settings.canEnableWorkers)
-        settings.workerRouting.decisionModel = "local:pplx-decider-flash-v1.2-q8_0"
-        XCTAssertTrue(settings.canEnableWorkers)
-        XCTAssertFalse(settings.workerAgentsEnabled)
-        settings.workerAgentsEnabled = true
+        var routing = WorkerRouting(defaultModel: target, enabled: true, decisionModel: "automatic", reasoning: target)
+        XCTAssertFalse(routing.available(in: [chat]))
+        routing.restrictSource("calendar", local: true)
+        routing.restrictSource("folder", local: true)
+        routing.restrictSource("calendar", local: false)
+        routing.decisionModel = "local:missing"
+        XCTAssertFalse(routing.available(in: [chat]))
+        routing.decisionModel = "local:pplx-decider-flash-v1.2-q8_0"
+        XCTAssertTrue(routing.available(in: [chat]))
+        let database = AppDatabase(directory: try directory())
+        try database.set(routing, for: "workerRouting")
         let restored = AppSettings(database: database)
-        restored.workerModels = { [chat] }
-        XCTAssertTrue(restored.workerAgentsEnabled)
+        XCTAssertFalse(restored.legacyOrchestration.workers)
         XCTAssertFalse(restored.decisionToolEnabled)
         XCTAssertEqual(restored.decisionModel, AppSettings.automaticDecisionModel)
-        let params = try XCTUnwrap(restored.workerRouting.parameters(for: chat))
-        XCTAssertEqual(params["decisionModel"] as? String, settings.workerRouting.decisionModel)
+        var saved = restored.legacyOrchestration.routing
+        let params = try XCTUnwrap(saved.parameters(for: chat))
+        XCTAssertEqual(params["decisionModel"] as? String, routing.decisionModel)
         XCTAssertEqual(params["localOnlySources"] as? [String], ["folder"])
-        restored.workerRouting.enabled = false
-        XCTAssertEqual(restored.workerRouting.parameters(for: chat)?["localOnlySources"] as? [String], ["folder"])
-        restored.workerRouting.enabled = true
-        restored.workerRouting.reasoning = nil
-        XCTAssertFalse(restored.workerAgentsEnabled)
+        saved.enabled = false
+        XCTAssertEqual(saved.parameters(for: chat)?["localOnlySources"] as? [String], ["folder"])
+        saved.enabled = true
+        saved.reasoning = nil
+        XCTAssertFalse(saved.available(in: [chat]))
     }
 
     func testContextPreferencesApplyToPreviewAndSendAfterReopeningWorkspace() async throws {
@@ -1116,19 +1115,12 @@ import FritzUpdates
         let settings = AppSettings(database: AppDatabase(directory: root))
         settings.includeMemories = false
         XCTAssertFalse(settings.decisionToolEnabled)
-        XCTAssertFalse(settings.workerAgentsEnabled)
-        XCTAssertFalse(settings.workerRouting.enabled)
-        settings.workerAgentsEnabled = true
-        XCTAssertFalse(settings.workerAgentsEnabled)
         let worker = ProviderConnection(name: "Worker", provider: .openAICompatible, modelID: "general")
         let fast = ProviderConnection(name: "Fast", provider: .openAICompatible, modelID: "quick")
         let choices = [ChatModelOption(connection: worker), ChatModelOption(connection: fast)]
-        settings.workerModels = { choices }
-        settings.workerRouting = WorkerRouting(defaultModel: .init(connectionId: worker.id, model: worker.modelID),
+        let routing = WorkerRouting(defaultModel: .init(connectionId: worker.id, model: worker.modelID),
                                                enabled: true, decisionModel: "remote:fixture",
                                                fast: .init(connectionId: fast.id, model: fast.modelID))
-        XCTAssertFalse(settings.workerAgentsEnabled)
-        settings.workerAgentsEnabled = true
         settings.disabledToolGroups = [.web, .history, .integrations]
         settings.decisionModel = "local:laya-en"
         settings.decisionToolEnabled = false
@@ -1180,9 +1172,10 @@ import FritzUpdates
         defer { agent.stop() }
         let workspace = WorkspaceStore(agent: agent, dataDirectory: root)
         workspace.appSettings.workerModels = { choices }
-        XCTAssertTrue(workspace.appSettings.workerAgentsEnabled)
         await workspace.restoreConversation()
-        try await workspace.saveProject(FritzProject(name: "Planning"), creatingFolder: false)
+        var project = FritzProject(name: "Planning")
+        project.configuration.orchestration = OrchestrationSetup(workers: true, routing: routing)
+        try await workspace.saveProject(project, creatingFolder: false)
         let chat = try XCTUnwrap(workspace.selectedChat)
         chat.select(ChatModelOption(connection: ProviderConnection(name: "Fixture",
                                                                    provider: .openAICompatible, modelID: "fixture")))
@@ -1221,19 +1214,18 @@ import FritzUpdates
         XCTAssertEqual(activities.map(\.name), ["route_workers", "run_workers", "worker_read", "read_file"])
         let local = ChatModelOption(connection: ProviderConnection(name: "Local", provider: .fritz, modelID: "local"))
         XCTAssertNil(chat.contextOptions.workerRouting.parameters(for: local))
-        workspace.appSettings.workerRouting.includeLocalChats = true
+        project.configuration.orchestration.routing.includeLocalChats = true
+        try await workspace.saveProject(project, creatingFolder: false)
         XCTAssertNotNil(chat.contextOptions.workerRouting.parameters(for: local))
         workspace.appSettings.workerModels = { [choices[0]] }
         XCTAssertFalse(chat.contextOptions.workerAgentsEnabled)
-        workspace.appSettings.workerRouting.enabled = false
+        project.configuration.orchestration.routing.enabled = false
+        try await workspace.saveProject(project, creatingFolder: false)
         let fixed = try XCTUnwrap(chat.contextOptions.workerRouting.parameters(for: model))
         XCTAssertNil(fixed["decisionModel"])
         XCTAssertNil(fixed["fast"])
-        workspace.appSettings.workerRouting.defaultModel = nil
-        XCTAssertFalse(workspace.appSettings.workerAgentsEnabled)
-        workspace.appSettings.workerRouting.defaultModel = settings.workerRouting.defaultModel
-        XCTAssertFalse(workspace.appSettings.workerAgentsEnabled)
-        workspace.appSettings.workerAgentsEnabled = false
+        project.configuration.orchestration.workers = false
+        try await workspace.saveProject(project, creatingFolder: false)
         workspace.appSettings.decisionToolEnabled = true
         XCTAssertTrue(AppSettings(database: database).decisionToolEnabled)
         let parameters = try chat.contextOptions.parameters(model: model, messages: [], browser: nil,
@@ -1303,11 +1295,11 @@ import FritzUpdates
         await sendAndExpect("No OpenUI prompt")
     }
 
-    func testOrchestrationRestoresPreviousDecisionSettingsPage() throws {
+    func testRemovedOrchestrationSettingsPageRestoresGeneral() throws {
         let database = AppDatabase(directory: try directory())
         try database.set("decision", for: "settingsTab")
         let restored = AppSettings(database: database)
-        XCTAssertEqual(FritzSettingsTab(rawValue: restored.selectedTab), .orchestration)
+        XCTAssertEqual(FritzSettingsTab(rawValue: restored.selectedTab), .general)
     }
 
     func testSettingsAndRecentsAreIsolatedAndSurviveRestart() throws {

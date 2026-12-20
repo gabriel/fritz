@@ -33,7 +33,7 @@ of capability buttons to require all of them on the same model. Click a selected
 capability to remove it or **Clear** to reset the filters without changing the search.
 
 [Decision models](decision-models.md)
-provide separate judgments. Choose one in **Settings → Orchestration → Advanced** or leave
+provide separate judgments. Choose one in **Settings → Tools** or leave
 the selection on **Automatic**.
 
 ## Endpoints and model IDs

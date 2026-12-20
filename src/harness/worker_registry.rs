@@ -63,7 +63,7 @@ impl Candidates {
             .collect();
         ensure!(
             eligible.contains("default"),
-            "The default worker cannot handle this task's source, location, text output or input size. Review Settings → Orchestration."
+            "The default worker cannot handle this task's source, location, text output or input size. Review Project Settings → Advanced."
         );
         Ok(Self {
             eligible,

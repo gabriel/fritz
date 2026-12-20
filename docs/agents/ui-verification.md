@@ -53,7 +53,7 @@ the following surfaces, include these behaviors:
   resume an older chat, switch projects and relaunch. Verify each project restores
   its current chat, draft and model. Check that Previous Chats and Archived show
   only the selected project’s history. Archive and restore from the toolbar.
-  Enable Orchestration and the Decision Tool in Settings. Check that Global Chat
+  Enable Orchestration in a project and the Decision Tool in Settings → Tools. Check that Global Chat
   has a single model with no branching arrow in the toolbar or picker. Verify
   Context omits worker and decision controls. Pick a different model and check
   that a new global conversation uses it after relaunch. Switch to a project
@@ -63,8 +63,8 @@ the following surfaces, include these behaviors:
   or when switching into a project. Check that activity omits message text.
   Pick different models in two projects, reopen older conversations, and verify
   New Chat remembers each explicit model choice. Check the compact Astra / Sol /
-  Luna label, hover details, planning alone, shared roles and an override that
-  disables Orchestration. Check the regular model picker with that override.
+  Luna label, hover details, planning alone and shared roles. Check the regular
+  model picker when Orchestration is off.
   Check Project Settings for the active and an inactive project. Verify both use
   the creation form with the saved choices and no instructions field. Turn off
   Project Folder and confirm the path, picker and warning disappear. Turn off
@@ -74,7 +74,8 @@ the following surfaces, include these behaviors:
   mock request. Compare a temporary detach to removing
   the project folder, and reopen a chat with a missing folder. Customize routing
   in one project, switch projects and inspect mock requests. Verify that Cancel
-  discards edits and Use App Defaults restores inherited settings. Check scoped
+  discards edits. Upgrade projects with inherited and explicit settings and
+  confirm both retain their prior choices. Check scoped
   history reads by ID and search. On a legacy fixture with multiple data profiles,
   check that Open Legacy Data restores separate drafts, memories and providers.
 - **Memory and context:** In Context, change and restore system, compaction and
@@ -96,7 +97,7 @@ the following surfaces, include these behaviors:
   in an open list, that editing clears the label, and that deletion survives
   relaunch. Check an unavailable decision model, a cancelled chat and disabling
   generation during a judgment. Verify a fresh profile still defaults to off.
-  In Settings → Orchestration and the standalone window, select Advanced. Click the title,
+  In both New Project and Project Settings, select Advanced. Click the title,
   empty space and trailing chevron of Instructions. Check that Space toggles
   the focused row and that selecting expanded text keeps the row open.
   Check the same behavior for imported skill Instructions and tool Parameters
@@ -104,7 +105,7 @@ the following surfaces, include these behaviors:
   the section. Enable Orchestration Skill and verify Worker Agents remains off.
   In Context → Skills verify only
   ordinary skills are listed. Pause Skills and reopen Fritz. Check
-  the preview in a project using app defaults still offers orchestration until its own toggle is off.
+  the project preview still offers orchestration until its own toggle is off.
   Confirm OpenUI renders by default and that a saved opt-out survives restart.
 - **Orchestration monitor:** In a disposable chat use a mock worker plan
   with parallel workers, serial reads and a dependent task. In both appearances at narrow
@@ -197,16 +198,17 @@ the following surfaces, include these behaviors:
   an unfinished addition survives editing another memory. In long Settings
   pages, check that overlay and always-visible scrollbars stay on the right
   edge of the detail column.
-  In Orchestration, verify Simple opens by default with orchestration off
-  in a new profile. Enable it before and after connecting a chat provider.
-  Check planning alone, review Set Up Task Routing, approve and switch off.
-  Verify Quality, Balanced and Cost persist across windows and relaunch.
-  In Advanced, change Plan and verify only the selected chat changes.
+  Verify there is no Orchestration page in Settings or standalone window in
+  the Window menu. A saved selection of the former page should open General.
+  In New Project, verify Orchestration starts off. Enable it before and after
+  connecting a chat provider. Check planning alone, approve routing and switch
+  it off. Verify Quality, Balanced and Cost persist by project after relaunch.
+  Change Plan and verify only the selected project changes.
   Configure a routing Decision Model with the chat decision tool off and
   confirm that cancelling setup preserves both choices. Check that
-  Advanced retains worker models and source restrictions. Return to Simple and
+  Advanced retains worker models and source restrictions. Return to the project form and
   re-enable planning without restarting workers. Verify the decision tool is
-  unaffected. In Advanced, check that Enable Decision Tool starts off in a new profile.
+  unaffected. In Settings → Tools, check that Enable Decision Tool starts off in a new profile.
   Confirm the picker appears when enabled and retains the selection after toggling.
   Verify Chat Context reflects the switch and omits the tool and its instructions
   when disabled. Check that the form and its pickers have no model window shortcuts.
@@ -335,12 +337,10 @@ the following surfaces, include these behaviors:
   show the drive icon alone and Ollama models show the provider name once.
   In a project, verify the chip, cloud and branching arrow beside search match
   the toolbar. Each should dismiss the picker and open Local Models, Remote Models
-  or Project Settings. Open the standalone Orchestration window from the Window menu.
-  In both appearances, check that the standalone form sits directly on the
-  window background with the scroll bar at the edge. At minimum width, select Advanced and expand
+  or Project Settings. In both appearances, select Advanced and expand
   Local-Only Worker Sources and check switch alignment and keyboard access.
-  Check that the Decision Tool, Orchestration Skill and worker controls stay
-  in sync with Settings → Orchestration. Verify that selecting a worker model
+  Confirm that the routing Decision Model can differ from the Chat Decision
+  Model in Settings → Tools. Verify that selecting a worker model
   does not change the chat model and that setup sheets belong to their window.
   Repeat the Decision setup, cancellation and catalog checks in that window.
   When provider chips overflow, verify the ellipsis menu only lists provider

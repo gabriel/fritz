@@ -127,13 +127,13 @@ impl Settings {
         id.strip_prefix("remote:")
             .and_then(|id| Uuid::parse_str(id).ok())
             .map(|id| format!("remote:{id}"))
-            .context("Choose an installed local or configured remote routing model in Settings → Orchestration.")
+            .context("Choose an installed local or configured remote routing model in Project Settings → Advanced.")
     }
 
     fn resolve(&self, parent: &super::Input) -> Result<BTreeMap<String, WorkerModel>> {
         ensure!(
             self.configured(),
-            "Choose worker models in Settings → Orchestration."
+            "Choose worker models in Project Settings → Advanced."
         );
         self.limits.validate()?;
         if self.routed() {
@@ -148,14 +148,14 @@ impl Settings {
                 parent.connection.provider != ProviderKind::Fritz
                     || self.include_local_chats
                     || (same && !self.routed()),
-                "Enable workers for local chats in Settings → Orchestration."
+                "Enable workers for local chats in Project Settings → Advanced."
             );
             let connection = registry
                 .connections
                 .iter()
                 .find(|c| c.id == target.connection_id)
                 .with_context(|| {
-                    format!("Choose a new {role} model in Settings → Orchestration.")
+                    format!("Choose a new {role} model in Project Settings → Advanced.")
                 })?;
             ensure!(
                 connection.provider.category() == ModelCategory::Llm
@@ -163,7 +163,7 @@ impl Settings {
                         || (matches!(role, "default" | "reasoning") && same))
                     && !target.model.trim().is_empty()
                     && target.model.len() <= 512,
-                "Choose an available {role} worker model in Settings → Orchestration."
+                "Choose an available {role} worker model in Project Settings → Advanced."
             );
             models.insert(
                 role.into(),

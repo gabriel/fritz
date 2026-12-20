@@ -276,7 +276,7 @@ pub(crate) async fn evaluate_with_provider(
             .or_else(|| models.first())
     } else {
         models.iter().find(|model| model.id == preference)
-    }.context("The selected decision model is unavailable. Choose another model in Settings → Orchestration.")?;
+    }.context("The selected decision model is unavailable. Choose a routing model in Project Settings or a chat decision model in Settings → Tools.")?;
     let request = DecisionRequest {
         state,
         model: model.model_id.clone(),

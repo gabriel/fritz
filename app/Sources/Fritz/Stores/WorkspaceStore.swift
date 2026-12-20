@@ -86,7 +86,7 @@ import ToastUI
         isEditing = true
         defer { isEditing = false; isLoading = false }
         do {
-            projects = try await repository.projects()
+            projects = try await repository.restoreProjects(inherited: appSettings.error == nil ? appSettings.legacyOrchestration : nil)
             selectedChat = try await loadChat(repository.conversation())
             canSave = true
         } catch { self.error = "Could not open chat: \(error.localizedDescription)" }

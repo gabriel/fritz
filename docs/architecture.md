@@ -60,7 +60,9 @@ project summaries and unarchived message text through the history tools.
 The repository checks the calling chat against the saved selection on each
 request. A non-null project configuration distinguishes current projects from
 pre-session records, which cannot supply folders or transcripts to new chats.
-Each project turn captures its Orchestration override or the app defaults.
+Each project stores its Orchestration policy in its configuration. On upgrade,
+Fritz copies the old defaults into projects that had no policy. Explicit choices
+stay intact and new projects start with planning and delegation off.
 Global Chat stores its model choice under the reserved parent ID and omits
 Orchestration and the Decision Tool from previews and turns.
 

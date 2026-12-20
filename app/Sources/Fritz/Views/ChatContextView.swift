@@ -204,26 +204,6 @@ struct ChatContextView: View {
             editor("openUI", "OpenUI Prompt", settings.openUIInstructions,
                    AppSettings.builtInOpenUIInstructions, height: 340, save: settings.setOpenUIInstructions)
         case .definitions:
-            if chat.project?.configuration.orchestration != nil {
-                Section {
-                    LabeledContent("Worker Agents", value: chat.contextOptions.workerAgentsEnabled ? "On" : "Off")
-                } footer: {
-                    Text("Worker access is set in Project Settings → Advanced.")
-                }
-            } else if chat.project != nil {
-                Section {
-                    Toggle("Worker Agents", isOn: $settings.workerAgentsEnabled)
-                        .disabled(!settings.canEnableWorkers)
-                } footer: {
-                    if !settings.canEnableWorkers {
-                        Text("Choose available worker models in Settings → Orchestration → Advanced.")
-                    } else if settings.workerRouting.parameters(for: chat.selectedModel) == nil {
-                        Text("The worker model settings exclude this chat.")
-                    } else if let target = settings.workerRouting.defaultModel {
-                        Text("Workers use \(target.model) by default. Only models selected in Settings → Orchestration can receive worker assignments and source data. Additional charges may apply.")
-                    }
-                }
-            }
             Section("Chat Tools") {
                 ForEach(ChatToolGroup.allCases.filter { chat.project != nil || $0 != .decision }, id: \.self) { group in
                     Toggle(isOn: enabled(group)) {
