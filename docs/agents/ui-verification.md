@@ -45,10 +45,13 @@ the following surfaces, include these behaviors:
   and clear on chat switch. Check invalid tool JSON and Restore Original History.
 - **Projects** — Create a project with the suggested name-based folder,
   one with a chosen test folder and one without a folder. Check duplicate names,
-  collisions with existing directories, Cancel, Escape and Quit. Verify the sidebar
-  groups chats, expands the selected project and switches the same detail with
-  keyboard and mouse. Check drafts, models and selection after relaunch. Archive
-  and restore via Previous Chats. Check the project’s instructions and read-only
+  collisions with existing directories, Cancel, Escape and Quit. Check that each
+  project has one selectable row without thread titles or a disclosure arrow.
+  Switch projects and the standalone Chat with keyboard and mouse. Use New Chat,
+  resume an older chat, switch projects and relaunch. Verify each project restores
+  its current chat, draft and model. Check that Previous Chats and Archived show
+  only the selected project’s history. Archive and restore from the toolbar.
+  Check the project’s instructions and read-only
   folder in Context and a mock request. Compare a temporary detach to removing
   the project folder, and reopen a chat with a missing folder. Customize routing
   in one project, switch projects and inspect mock requests. Verify that Cancel

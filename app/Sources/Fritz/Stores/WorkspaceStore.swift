@@ -6,7 +6,6 @@ import ToastUI
 
 @MainActor @Observable final class WorkspaceStore {
     private(set) var projects: [FritzProject] = []
-    private(set) var sessions: [ChatRepository.Session] = []
     private(set) var selectedChat: ChatStore?
     private(set) var canSave = false
     private(set) var isEditing = false
@@ -57,21 +56,17 @@ import ToastUI
         return canSwitchChat && (!selectedChat.messages.isEmpty || selectedChat.hasDraftText || !selectedChat.attachments.isEmpty)
     }
 
-    func refreshSessions() async throws {
-        sessions = try await repository.sessions()
-    }
-
-    private func loadChat(_ id: UUID) async throws -> ChatStore {
-        try await refreshSessions()
-        guard let session = sessions.first(where: { $0.id == id && !$0.archived }) else {
-            throw AgentFailure(message: "This chat is no longer available.")
+    private func loadChat(_ id: UUID, in expectedProject: UUID? = nil) async throws -> ChatStore {
+        let projectID = try await repository.projectID(for: id)
+        if let expectedProject, expectedProject != projectID {
+            throw AgentFailure(message: "This chat belongs to a different project.")
         }
         let chat = ChatStore(agent: agent, repository: repository, threadID: id,
                              modelCatalog: modelCatalog, appSettings: appSettings, localChat: localChat)
         await chat.restore()
         guard chat.isReady else { throw AgentFailure(message: chat.error ?? "Could not restore chat.") }
-        if session.projectID != ChatRepository.standaloneID {
-            guard let project = projects.first(where: { $0.id == session.projectID }) else {
+        if projectID != ChatRepository.standaloneID {
+            guard let project = projects.first(where: { $0.id == projectID }) else {
                 throw AgentFailure(message: "The project for this chat is unavailable.")
             }
             chat.applyProject(project)
@@ -90,20 +85,30 @@ import ToastUI
         } catch { self.error = "Could not open chat: \(error.localizedDescription)" }
     }
 
-    func switchChat(to id: UUID? = nil, in projectID: UUID? = nil) async {
-        guard let current = selectedChat, canSwitchChat, id != current.threadID else { return }
-        let destination = projectID ?? current.projectID
-        guard id != nil || destination != current.projectID || canStartChat else { return }
+    func switchProject(to projectID: UUID) async {
+        guard projectID != selectedChat?.projectID,
+              projectID == ChatRepository.standaloneID || projects.contains(where: { $0.id == projectID }) else { return }
+        await navigate(to: projectID, chatID: nil)
+    }
+
+    func switchChat(to id: UUID? = nil) async {
+        guard let current = selectedChat, id != current.threadID, id != nil || canStartChat else { return }
+        await navigate(to: current.projectID, chatID: id)
+    }
+
+    private func navigate(to projectID: UUID, chatID: UUID?) async {
+        guard let current = selectedChat, canSwitchChat else { return }
         isEditing = true
         defer { isEditing = false }
         guard await current.savePreferences(), canSave, !current.hasPendingWork else { return }
         do {
-            if let id {
-                let chat = try await loadChat(id)
-                try await repository.selectSession(id)
+            let existing = projectID == current.projectID ? chatID : try await repository.currentSession(in: projectID)
+            if let existing {
+                let chat = try await loadChat(existing, in: projectID)
+                try await repository.selectSession(existing)
                 selectedChat = chat
             } else {
-                let id = try await repository.newSession(preferences: newChatPreferences(from: current), projectID: destination)
+                let id = try await repository.newSession(preferences: newChatPreferences(from: current), projectID: projectID)
                 selectedChat = try await loadChat(id)
             }
         } catch { self.error = "Could not switch chats: \(error.localizedDescription)" }

@@ -27,9 +27,9 @@ actor ChatRepository {
         let database = try StateDatabase(
             url: directory.appendingPathComponent("projects.sqlite"),
             migrations: [Self.schema, Self.archivedChatsIndex, Self.rigContextSchema, Self.chatInstructionsSchema,
-                         Self.sessionSchema, Self.executionSchema, Self.projectSchema],
+                         Self.sessionSchema, Self.executionSchema, Self.projectSchema, Self.projectSelectionSchema],
             schema: [
-                "projects": ["position", "id", "name", "directory", "created_at", "instructions", "configuration"],
+                "projects": ["position", "id", "name", "directory", "created_at", "instructions", "configuration", "current_thread_id"],
                 "threads": ["position", "id", "project_id", "title", "automatic_title", "archived", "created_at", "updated_at", "next_sequence", "instructions", "session"],
                 "navigation": ["singleton", "thread_id"],
                 "preferences": ["thread_id", "payload"],
@@ -137,6 +137,10 @@ actor ChatRepository {
         ALTER TABLE projects ADD COLUMN configuration TEXT CHECK(configuration IS NULL OR json_valid(configuration));
         """
 
+    private static let projectSelectionSchema = """
+        ALTER TABLE projects ADD COLUMN current_thread_id TEXT REFERENCES threads(id) ON DELETE SET NULL;
+        """
+
     func projects() throws -> [FritzProject] {
         try db().query("""
             SELECT id, name, directory, instructions, configuration FROM projects
@@ -190,7 +194,7 @@ actor ChatRepository {
                 ORDER BY id IS (SELECT thread_id FROM navigation) DESC, updated_at DESC, position DESC LIMIT 1
                 """).first {
                 let id = try current.id("id")
-                try selectSession(id)
+                try recordSelection(id)
                 return id
             }
             try database.execute("""
@@ -207,7 +211,7 @@ actor ChatRepository {
             VALUES (?, ?, 'New Chat', unixepoch(), unixepoch(), '', 1)
             """, [.id(id), .id(projectID)])
         if let preferences { try save(preferences: preferences, for: id) }
-        try selectSession(id)
+        try recordSelection(id)
         return id
     }
 
@@ -221,32 +225,58 @@ actor ChatRepository {
         }
     }
 
-    func selectSession(_ id: UUID) throws {
-        let database = try db()
-        guard try database.query("SELECT 1 FROM threads WHERE session = 1 AND archived = 0 AND id = ?", [.id(id)]).first != nil else {
+    // Earlier builds only stored the global selection. Resume the latest active
+    // chat until this project has its own selection, including after an archive.
+    func currentSession(in projectID: UUID) throws -> UUID? {
+        try db().query("""
+            SELECT id FROM threads WHERE project_id = ? AND session = 1 AND archived = 0
+            ORDER BY id IS (SELECT current_thread_id FROM projects WHERE id = ?) DESC,
+                     updated_at DESC, position DESC LIMIT 1
+            """, [.id(projectID), .id(projectID)]).first?.id("id")
+    }
+
+    func projectID(for id: UUID) throws -> UUID {
+        guard let row = try db().query("""
+            SELECT project_id FROM threads WHERE session = 1 AND archived = 0 AND id = ?
+            """, [.id(id)]).first else {
             throw AgentFailure(message: "This chat is no longer available.")
         }
+        return try row.id("project_id")
+    }
+
+    func selectSession(_ id: UUID) throws {
+        try db().transaction { try recordSelection(id) }
+    }
+
+    private func recordSelection(_ id: UUID) throws {
+        let database = try db()
+        let project = try projectID(for: id)
+        try database.execute("UPDATE projects SET current_thread_id = ? WHERE id = ?", [.id(id), .id(project)])
         try database.execute("UPDATE navigation SET thread_id = ? WHERE singleton = 1", [.id(id)])
     }
 
     struct Session: Identifiable, Sendable {
         let id: UUID
-        let projectID: UUID
         let title: String
         let updated: Date
         let archived: Bool
     }
 
-    func sessions() throws -> [Session] {
+    private static let previousChat = """
+        session = 1 AND id != (SELECT thread_id FROM navigation)
+        AND project_id = (SELECT project_id FROM threads WHERE id = (SELECT thread_id FROM navigation))
+        """
+
+    func previousSessions() throws -> [Session] {
         try db().query("""
-            SELECT id, project_id, updated_at, archived, CASE WHEN automatic_title = 1 THEN
+            SELECT id, updated_at, archived, CASE WHEN automatic_title = 1 THEN
                 coalesce((SELECT nullif(substr(json_extract(payload, '$.draft'), 1, 56), '')
                           FROM preferences WHERE thread_id = threads.id), title)
                 ELSE title END AS title
-            FROM threads WHERE session = 1
+            FROM threads WHERE \(Self.previousChat)
             ORDER BY archived, updated_at DESC, position DESC
             """).map { row in
-                try Session(id: row.id("id"), projectID: row.id("project_id"), title: row.text("title"),
+                try Session(id: row.id("id"), title: row.text("title"),
                             updated: Date(timeIntervalSince1970: Double(row.number("updated_at"))),
                             archived: row.number("archived") == 1)
             }
@@ -261,7 +291,7 @@ actor ChatRepository {
         case .delete: "DELETE FROM threads"
         }
         try db().execute("""
-            \(change) WHERE session = 1 AND id = ? AND id != (SELECT thread_id FROM navigation)
+            \(change) WHERE id = ? AND \(Self.previousChat)
             """, [.id(id)])
     }
 

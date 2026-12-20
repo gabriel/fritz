@@ -114,17 +114,24 @@ import Fritz
         XCTAssertEqual(other.chatInstructions, "General")
         XCTAssertFalse(other.contextOptions.workerAgentsEnabled)
         XCTAssertTrue(other.contextOptions.skills.isEmpty)
+        await workspace.switchProject(to: trip.id)
+        XCTAssertEqual(workspace.selectedChat?.threadID, next.threadID)
         await workspace.switchChat(to: first.threadID)
+        await workspace.switchProject(to: notes.id)
+        XCTAssertEqual(workspace.selectedChat?.threadID, other.threadID)
         await workspace.shutdown()
 
         let reopened = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
         reopened.appSettings.workerModels = { [model] }
         await reopened.restoreConversation()
+        XCTAssertEqual(reopened.selectedChat?.threadID, other.threadID)
+        await reopened.switchProject(to: trip.id)
         let restored = try XCTUnwrap(reopened.selectedChat)
         XCTAssertEqual(restored.threadID, first.threadID)
         XCTAssertEqual(restored.draft, "itinerary")
         XCTAssertEqual(restored.contextOptions, snapshot)
-        XCTAssertEqual(reopened.sessions.filter { $0.projectID == trip.id }.count, 2)
+        let previous = try await reopened.repository.previousSessions()
+        XCTAssertEqual(previous.map(\.id), [next.threadID])
         trip.name = "Travel"
         trip.folder = nil
         trip.instructions = ""
@@ -135,12 +142,48 @@ import Fritz
         XCTAssertFalse(restored.contextOptions.workerAgentsEnabled)
         reopened.appSettings.orchestrationSkillEnabled = true
         XCTAssertEqual(restored.contextOptions.skills.map(\.name), ["orchestration"])
-        await reopened.switchChat(to: personal.threadID)
+        await reopened.switchProject(to: ChatRepository.standaloneID)
+        XCTAssertEqual(reopened.selectedChat?.threadID, personal.threadID)
         XCTAssertNil(reopened.selectedChat?.project)
         XCTAssertEqual(reopened.selectedChat?.draft, "private")
+        await reopened.switchProject(to: trip.id)
+        XCTAssertEqual(reopened.selectedChat?.threadID, first.threadID)
         await reopened.switchChat(to: next.threadID)
+        XCTAssertEqual(reopened.selectedChat?.threadID, next.threadID)
         XCTAssertEqual(reopened.selectedChat?.project?.name, "Travel")
         XCTAssertNil(reopened.selectedChat?.contextFolder)
+    }
+
+    func testPreviousChatsAndArchiveStayWithinSelectedProject() async throws {
+        let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: try directory())
+        await workspace.restoreConversation()
+        let repository = workspace.repository
+        let personal = try XCTUnwrap(workspace.selectedChat)
+        personal.draft = "personal"
+        await workspace.switchChat()
+        let project = FritzProject(name: "Trip")
+        try await workspace.saveProject(project, creatingFolder: false)
+        let first = try XCTUnwrap(workspace.selectedChat)
+        first.draft = "book flights"
+        await workspace.switchChat()
+        let current = try XCTUnwrap(workspace.selectedChat)
+        try await repository.updateSession(first.threadID, action: .archive)
+        let archived = try await repository.previousSessions()
+        XCTAssertEqual(archived.map(\.id), [first.threadID])
+        XCTAssertTrue(archived.first?.archived == true)
+
+        await workspace.switchProject(to: ChatRepository.standaloneID)
+        let outside = try await repository.previousSessions()
+        XCTAssertEqual(outside.map(\.id), [personal.threadID])
+        try await repository.updateSession(first.threadID, action: .delete)
+        try await repository.updateSession(current.threadID, action: .archive)
+        await workspace.switchProject(to: project.id)
+        XCTAssertEqual(workspace.selectedChat?.threadID, current.threadID)
+        try await repository.updateSession(first.threadID, action: .restore)
+        await workspace.switchChat(to: first.threadID)
+        XCTAssertEqual(workspace.selectedChat?.draft, "book flights")
+        let previous = try await repository.previousSessions()
+        XCTAssertEqual(previous.map(\.id), [current.threadID])
     }
 
     func testProjectHistorySearchAndExplicitReadsStayWithinTheProject() async throws {

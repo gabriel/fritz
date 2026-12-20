@@ -75,10 +75,11 @@ follow-up questions, time calculations, file actions and reminder intent.
 5. Start a **New Chat** with ⌘N. Open [**Previous Chats**](docs/chat.md#previous-chats)
    to resume, archive or delete a conversation. You can also ask Fritz to look
    up a previous discussion in the same project.
-6. Choose [**New Project**](docs/chat.md#projects) (⇧⌘N) to group chats in the sidebar.
+6. Choose [**New Project**](docs/chat.md#projects) (⇧⌘N) to add a project to the sidebar.
    Use the suggested folder, choose another or turn off **Project Folder**.
    Open **Project Settings** beside a project to set instructions and customize
-   Orchestration. All chats open in the same window.
+   Orchestration. Each project opens its current chat in the same window.
+   Find earlier conversations in **Previous Chats** in the toolbar.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/chat-dark.png">

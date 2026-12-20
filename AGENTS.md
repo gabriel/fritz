@@ -7,7 +7,7 @@ Fritz is a native macOS personal assistant. Keep the current product focused on 
 - Shared Swift APIs live in `Sources/Fritz`, `Sources/FritzUI`, `Sources/FritzState`, and `Sources/FritzUpdates`; the app module
   `FritzApp` lives in `app/Sources/Fritz`. Rust owns provider networking, model discovery, saved credentials, and the `fritz` CLI in `src`.
   Reusable Rust SQLite infrastructure lives in `crates/fritz-state`.
-- The main sidebar contains projects and their threads; Models opens from the window toolbar. Preserve independent transcripts, drafts, model settings, and the selected thread across launches.
+- The main sidebar shows one row per project. Each project opens its current chat in the same window. Keep New Chat, Previous Chats and Models in the window toolbar. Preserve each project’s selected chat, transcripts, drafts and model settings across launches.
 - The app supervises its bundled `fritz --agent` through private pipes. Remote turns use a dedicated bundled `fritz-harness` process. Local turns can share the app-wide resident model process, with fresh conversation and project context per turn. Do not add an HTTP daemon just for app communication.
 - Decision judgments use a separate `fritz-decision-harness` and typed `decision::DecisionModel` contract. Jev is a remote decision backend, not a chat provider. A local decision backend must implement the same contract and be evaluated before user-facing use. Pairing decisions with chat belongs to application policy, not the model response.
 - Models separates LLMs from Decision Models. Only LLM connections can be selected for chat or made the default chat provider; Jev belongs to Decision Models and uses a Keychain-backed connection.

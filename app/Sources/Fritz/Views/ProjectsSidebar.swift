@@ -6,43 +6,32 @@ import UniformTypeIdentifiers
 struct ProjectsSidebar: View {
     let workspace: WorkspaceStore
     @Binding var editor: ProjectEditorRequest?
-    @State private var collapsed: Set<UUID> = []
 
     private var selection: Binding<UUID?> {
-        Binding(get: { workspace.selectedChat?.threadID }, set: { id in
-            guard let id, id != workspace.selectedChat?.threadID,
-                  workspace.sessions.contains(where: { $0.id == id && !$0.archived }) else { return }
-            Task { await workspace.switchChat(to: id) }
+        Binding(get: { workspace.selectedChat?.projectID }, set: { id in
+            guard let id, id != workspace.selectedChat?.projectID else { return }
+            Task { await workspace.switchProject(to: id) }
         })
     }
 
     var body: some View {
-        let chats = Dictionary(grouping: workspace.sessions.filter { !$0.archived }, by: \.projectID)
         ScrollViewReader { proxy in
             List(selection: selection) {
-                group(nil, chats: chats[ChatRepository.standaloneID] ?? [])
+                Label("Chat", systemImage: "bubble.left.and.bubble.right")
+                    .tag(ChatRepository.standaloneID)
+                    .id(ChatRepository.standaloneID)
                 if !workspace.projects.isEmpty {
                     Section("Projects") {
                         ForEach(workspace.projects) { project in
-                            group(project, chats: chats[project.id] ?? [])
+                            row(project).tag(project.id)
                         }
                     }
                 }
             }
             .listStyle(.sidebar)
             .disabled(!workspace.canSwitchChat)
-            .onChange(of: workspace.selectedChat?.threadID, initial: true) {
-                guard let chat = workspace.selectedChat else { return }
-                collapsed.remove(chat.projectID)
-                proxy.scrollTo(chat.threadID)
-            }
-        }
-        .onChange(of: workspace.selectedChat?.isResponding) { previous, responding in
-            if previous == true && responding == false {
-                Task {
-                    do { try await workspace.refreshSessions() }
-                    catch { workspace.error = error.localizedDescription }
-                }
+            .onChange(of: workspace.selectedChat?.projectID, initial: true) {
+                if let id = workspace.selectedChat?.projectID { proxy.scrollTo(id) }
             }
         }
         .toolbar {
@@ -52,51 +41,24 @@ struct ProjectsSidebar: View {
         }
     }
 
-    private func group(_ project: FritzProject?, chats: [ChatRepository.Session]) -> some View {
-        let id = project?.id ?? ChatRepository.standaloneID
-        let name = project?.name ?? "Chats"
-        return DisclosureGroup(isExpanded: Binding(
-            get: { !collapsed.contains(id) },
-            set: { if $0 { collapsed.remove(id) } else { collapsed.insert(id) } }
-        )) {
-            ForEach(chats) { chat in
-                Text(verbatim: chat.title).lineLimit(1)
-                    .help(chat.title)
-                    .tag(chat.id)
-            }
-        } label: {
-            HStack {
-                Label(name, systemImage: project == nil ? "bubble.left.and.bubble.right" : "folder")
-                    .lineLimit(1)
-                    .help(project?.folder?.path ?? name)
-                Spacer(minLength: 2)
-                if let project {
-                    Button("Project Settings", systemImage: "ellipsis.circle") {
-                        editor = ProjectEditorRequest(project: project)
-                    }
-                    .labelStyle(.iconOnly)
-                    .help("Project Settings")
-                    .accessibilityLabel("Settings for \(name)")
-                }
-                Button("New Chat", systemImage: "square.and.pencil") {
-                    Task { await workspace.switchChat(in: id) }
-                }
-                .labelStyle(.iconOnly)
-                .disabled(workspace.selectedChat?.projectID == id && !workspace.canStartChat)
-                .help(project == nil ? "New Chat Outside a Project" : "New Chat in \(name)")
-                .accessibilityLabel(project == nil ? "New Chat Outside a Project" : "New Chat in \(name)")
+    private func row(_ project: FritzProject) -> some View {
+        HStack {
+            Label(project.name, systemImage: "folder")
+                .lineLimit(1)
+                .help(project.folder?.path ?? project.name)
+            Spacer(minLength: 2)
+            Button("Project Settings", systemImage: "ellipsis.circle") {
+                editor = ProjectEditorRequest(project: project)
             }
             .buttonStyle(FritzButtonStyle(.inline))
-            .contextMenu {
-                Button("New Chat", systemImage: "square.and.pencil") {
-                    Task { await workspace.switchChat(in: id) }
-                }
-                .disabled(workspace.selectedChat?.projectID == id && !workspace.canStartChat)
-                if let project {
-                    Button("Project Settings…", systemImage: "gearshape") {
-                        editor = ProjectEditorRequest(project: project)
-                    }
-                }
+            .labelStyle(.iconOnly)
+            .help("Project Settings")
+            .accessibilityLabel("Settings for \(project.name)")
+        }
+        .contentShape(Rectangle())
+        .contextMenu {
+            Button("Project Settings…", systemImage: "gearshape") {
+                editor = ProjectEditorRequest(project: project)
             }
         }
     }

@@ -50,9 +50,12 @@ APIs, ownership and the planned REL adoption.
 
 ## Projects and chat selection
 
-The main window hosts a single chat detail. The sidebar groups active sessions by
-project, with a reserved folderless parent for standalone chats. Creating a project,
-its first chat and the navigation record is one SQLite transaction. A non-null
+The main window hosts a single chat detail. Each project has one sidebar row and
+a current chat. The **Chat** row uses a reserved folderless parent. Selecting a
+chat updates the project’s current chat and the global navigation record in one
+SQLite transaction. Projects without a saved selection resume their most recent
+unarchived chat, or start a new one if none remain. Previous Chats loads only
+the selected project’s history when opened. A non-null
 project configuration distinguishes current projects from pre-session records,
 which cannot supply folders or transcripts to new chats. Each turn captures
 the project’s optional Orchestration override or the current app defaults.

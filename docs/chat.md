@@ -4,7 +4,7 @@
 
 Fritz restores the last chat you opened in the main window. Each chat keeps its
 own transcript, model settings, draft and attachments. Use the paperclip to
-share individual files. Use the sidebar to switch chats.
+share individual files. Use the sidebar to switch projects.
 
 ## Previous chats
 
@@ -15,8 +15,9 @@ to set the default provider and model. This also sets the default used by the
 CLI and integrations that rely on the default provider. A conversation with
 messages, a draft or attachments keeps its selected model.
 
-Open **Previous Chats** in the toolbar to search titles and resume a chat in the
-same window. Finish or stop a response before switching.
+Open **Previous Chats** in the toolbar to search and resume earlier conversations
+in the selected project. Resuming a conversation makes it the project’s current
+chat. Finish or stop a response before switching.
 
 - **Archive** moves a chat to **Archived** and excludes it from agent lookups.
   **Restore** returns it to Previous Chats.
@@ -34,9 +35,12 @@ a new chat keeps earlier transcripts out of the initial conversation context.
 Choose **File → New Project** (⇧⌘N) or the folder-plus button in the sidebar.
 The suggested folder follows the name you type. For example, “Spring Trip”
 creates `~/Documents/Fritz/Spring-Trip` when you save. Choose an existing folder
-explicitly with **Choose…** or turn off **Project Folder**. Creating a project
-opens its first chat. Use ⌘N in that project for another chat, or the compose
-button beside **Chats** for a standalone conversation.
+explicitly with **Choose…** or turn off **Project Folder**.
+
+Each sidebar row opens one current chat. Fritz remembers where you left off in
+each project across launches. Select **Chat** for conversations outside projects.
+Use **New Chat** (⌘N) in the main window to start fresh. The previous conversation
+stays in **Previous Chats** for that project.
 
 Click the ellipsis beside a project for **Project Settings**. Renaming a
 project leaves its folder in place. A saved [folder](folder-actions.md) gives

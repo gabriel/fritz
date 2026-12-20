@@ -312,6 +312,8 @@ final class ModelTests: XCTestCase {
         let project = try XCTUnwrap(workspace.selectedChat)
         project.synchronizeModel(models: store.models)
         XCTAssertEqual(project.selectedModel?.id, sol.id)
+        await workspace.switchProject(to: ChatRepository.standaloneID)
+        XCTAssertEqual(workspace.selectedChat?.threadID, next.threadID)
         await workspace.switchChat(to: original.threadID)
         let restored = try XCTUnwrap(workspace.selectedChat)
         restored.synchronizeModel(models: store.models)
