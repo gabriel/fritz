@@ -61,7 +61,10 @@ follow-up questions, time calculations, file actions and reminder intent.
    It shares the controls in **Settings → Orchestration**. In **Simple**,
    turn on **Enable Orchestration** for planning. Expand **Set Up Task Routing**
    to review the Plan, Decision, Worker and Fast models before enabling
-   [read-only workers](docs/chat.md#worker-agents). **Balanced** is the default.
+   [read-only workers](docs/chat.md#worker-agents). **Balanced** is the default
+   routing preference. For OpenAI, Fritz recommends GPT-6.3 Astra for Plan,
+   GPT-6.2 Sol for Worker and GPT-6 Luna for both Decision and Fast.
+   You can choose lower-cost models in **Advanced → Model Roles**.
    **Advanced** has separate controls for the [orchestration skill](docs/chat.md#orchestration-skill),
    model roles, worker access, [task routing](docs/decision-models.md#worker-routing) and decisions.
    [Monitor workers](docs/chat.md#monitor-a-plan) in the reply as they run or

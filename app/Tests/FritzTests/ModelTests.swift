@@ -16,6 +16,7 @@ final class ModelTests: XCTestCase {
             }
         }
         let bedrock = try XCTUnwrap(models.first { $0.displayProvider == .amazonBedrockRuntime })
+        XCTAssertEqual(GettingStartedRecommendations.chat(for: .adapter(.openAI), in: models)?.modelID, "gpt-6.3-astra")
         XCTAssertNil(GettingStartedRecommendations.chat(for: .adapter(.openAICompatible), in: [bedrock]))
         XCTAssertNil(GettingStartedRecommendations.chat(for: .adapter(.openAI), in: []))
     }
@@ -31,7 +32,9 @@ final class ModelTests: XCTestCase {
             }
             return model
         }
-        XCTAssertEqual(try suggestion(.openAI, memory: 32).provider, .openAIDecisions)
+        let luna = try suggestion(.openAI, memory: 32)
+        XCTAssertEqual(luna.provider, .openAIDecisions)
+        XCTAssertEqual(luna.modelID, "gpt-6-luna")
         XCTAssertEqual(try suggestion(.anthropic, memory: 32).provider, .ollaya)
         XCTAssertEqual(try suggestion(.anthropic, memory: 8).provider, .jev)
         XCTAssertEqual(try suggestion(.gemini, memory: 32, metal: false).provider, .jev)
@@ -53,6 +56,13 @@ final class ModelTests: XCTestCase {
         XCTAssertEqual(luna.map(\.value), [.select("remote:first"), .select("remote:second")])
         XCTAssertTrue(luna.allSatisfy { $0.displayProvider.id == AIProviderKind.openAI.rawValue })
         XCTAssertEqual(luna.map(\.displayName), ["GPT-6 Luna · Personal", "GPT-6 Luna · Work"])
+
+        let shared = DecisionModelInventory(models: [
+            .init(id: "remote:shared", name: "GPT-6.2 Sol", modelId: "gpt-6-luna"),
+        ])
+        let selection = try XCTUnwrap(shared.routingItems.first)
+        XCTAssertEqual(selection.displayName, "GPT-6 Luna")
+        XCTAssertEqual(selection.value, .select("remote:shared"))
 
         for (id, provider) in [("kev-4b", AIProviderKind.ollaya), ("jev-latest", .jev)] {
             let item = try XCTUnwrap(choices.first { $0.modelID == id })

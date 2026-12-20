@@ -231,7 +231,7 @@ struct DecisionModelInventory: Decodable {
                                            help: action, accessibilityLabel: action))]
             }
             return ready.map { model in
-                let name = local || model.name == option.displayName
+                let name = local || ready.count == 1 || model.name == option.displayName
                     ? option.displayName : "\(option.displayName) · \(model.name)"
                 return .init(id: model.id, value: .select(model.id), displayName: name,
                              modelID: model.modelId, provider: provider, isInstalled: local)
@@ -290,21 +290,37 @@ struct OrchestrationControls {
 
     func roles(_ routing: WorkerRouting) -> some View {
         let models = settings.workerModels()
-        let decision = inventory?.routingItems.first { $0.id == routing.decisionModel }
-        func name(_ target: WorkerRouting.Target?) -> String {
-            guard let model = models.first(where: { $0.id == target?.id }) else { return "Unavailable" }
-            return model.connectionName.map { "\(model.displayName) · \($0)" } ?? model.displayName
+        let decision = inventory?.models.first { $0.id == routing.decisionModel }
+        let decisionName = ProviderStore.decisionCatalog.first { $0.modelID == decision?.modelId }?.displayName
+        func worker(_ target: WorkerRouting.Target?) -> ChatModelOption? {
+            models.first { $0.id == target?.id }
         }
-        return VStack(spacing: 10) {
-            LabeledContent("Plan Model", value: plan?.displayName ?? "Choose a chat model")
-            LabeledContent("Decision Model", value: decision?.displayName ?? "Not configured")
-            LabeledContent("Worker Model", value: name(routing.defaultModel))
-            LabeledContent("Fast Model", value: routing.fast == nil ? "Worker Model" : name(routing.fast))
-            if let reasoning = routing.reasoning {
-                LabeledContent("Complex Tasks", value: name(reasoning))
+        let general = worker(routing.defaultModel)
+        let fast = worker(routing.fast ?? routing.defaultModel)
+        return Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 20, verticalSpacing: 10) {
+            role("Plan", model: plan?.displayName ?? "Choose a chat model", connection: plan?.connectionName)
+            role("Decision", model: decisionName ?? "Not configured", connection: decision?.name)
+            role("Worker", model: general?.displayName ?? "Unavailable", connection: general?.connectionName)
+            role("Fast", model: fast?.displayName ?? "Unavailable", connection: fast?.connectionName)
+            if let target = routing.reasoning {
+                let model = worker(target)
+                role("Complex Tasks", model: model?.displayName ?? "Unavailable", connection: model?.connectionName)
             }
         }
-        .lineLimit(2)
+        .frame(maxWidth: .infinity)
+    }
+
+    private func role(_ title: LocalizedStringKey, model: String, connection: String?) -> some View {
+        GridRow {
+            Text(title).foregroundStyle(.secondary)
+            if let connection, connection != model {
+                Text(verbatim: model)
+                    .help("Connection: \(connection)")
+            } else {
+                Text(verbatim: model)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder func feedback(_ routing: WorkerRouting) -> some View {
@@ -537,11 +553,13 @@ private struct FritzOrchestrationSettingsView: View {
 
     @ViewBuilder private var workerSections: some View {
         let models = settings.workerModels()
+        let duplicates = duplicateModelNames(in: models)
         let chat = state.workspace.selectedChat
         Section {
             controls.optimization
             ModelPickerField("Plan Model", models: models.map {
-                ChatModelPickerPopover.item($0, installedLocalIDs: state.providers.installedLocalModelIDs, includesConnectionName: true)
+                ChatModelPickerPopover.item($0, installedLocalIDs: state.providers.installedLocalModelIDs,
+                                            includesConnectionName: duplicates.contains($0.displayName))
             }, selectedModelID: chat?.selectedModel?.id) { model in
                 guard let chat, state.workspace.selectedChat === chat, state.workspace.canSwitchChat else { return }
                 chat.select(model)
@@ -633,13 +651,23 @@ private struct FritzOrchestrationSettingsView: View {
     }
 }
 
+private func duplicateModelNames(in models: [ChatModelOption]) -> Set<String> {
+    Set(Dictionary(grouping: models, by: \.displayName).compactMap { name, choices in
+        choices.count > 1 ? name : nil
+    })
+}
+
 @MainActor
 private func workerModelPicker(_ label: LocalizedStringKey, models: [ChatModelOption],
                                selection: Binding<WorkerRouting.Target?>, required: Bool = false,
                                emptyTitle: String = "Worker Model") -> some View {
-    let choices = models.compactMap { model -> ModelPickerItem<WorkerRouting.Target?>? in
-        guard let target = WorkerRouting.Target.from(model), required || !model.provider.isNative else { return nil }
-        let name = model.connectionName.map { "\(model.displayName) · \($0)" } ?? model.displayName
+    let eligible = required ? models : models.filter { !$0.provider.isNative }
+    let duplicates = duplicateModelNames(in: eligible)
+    let choices = eligible.compactMap { model -> ModelPickerItem<WorkerRouting.Target?>? in
+        guard let target = WorkerRouting.Target.from(model) else { return nil }
+        let name = if duplicates.contains(model.displayName), let connection = model.connectionName {
+            "\(model.displayName) · \(connection)"
+        } else { model.displayName }
         return .init(id: target.id, value: target, displayName: name, modelID: model.modelID,
                      provider: .init(model.provider), sourceName: model.connectionName)
     }
