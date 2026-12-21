@@ -198,7 +198,9 @@ One job first runs `mise ci-prepare` outside the login-session lock.
 This compiles Rust test executables and runtime binaries, runs Rust formatting
 and Clippy checks, and builds both Swift test packages, with Rust and Swift
 preparation concurrent. It uses the normal build-cache locks without touching
-Keychain preferences or running UI tests.
+Keychain preferences or running UI tests. CI regenerates the app package's
+SwiftPM build manifest so it uses the current Metal compiler mount path
+while retaining incremental build outputs.
 The job then runs
 `SWIFT_TEST_FLAGS=--skip-build python3 scripts/with-test-keychain.py mise test-local`
 with `FRITZ_SNAPSHOT_MODE=compare` and `SNAPSHOT_ARTIFACTS` pointing to
