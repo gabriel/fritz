@@ -32,6 +32,9 @@ the following surfaces, include these behaviors:
   verify that duplicate choices show distinct connection names.
 - **Window and toolbar:** traffic lights, drag regions, resize/minimum width,
   and Settings opening with Command-comma. Verify one chat detail and a collapsible sidebar.
+  Widen the sidebar, then narrow the window to its minimum and expand it again.
+  Check that the Global Chat icon and the full Send button stay visible with a long
+  model name. Collapse and reopen the sidebar at the narrow width and repeat after relaunch.
   Start a new chat with ⌘N, switch models, then reopen the first chat from
   Previous Chats. Check each draft and transcript after relaunch. Verify title
   search, archive, restore, delete cancellation and confirmed deletion. Check

@@ -10,7 +10,8 @@ struct ProjectsSplitView<Detail: View>: View {
         NavigationSplitView {
             sidebar.navigationSplitViewColumnWidth(min: 180, ideal: 240, max: 360)
         } detail: {
-            detail().frame(minWidth: ChatVisualStyle.minimumWindowWidth)
+            // Leave room for the sidebar when the whole window is at its minimum.
+            detail().navigationSplitViewColumnWidth(min: 320, ideal: ChatVisualStyle.contentMaxWidth)
         }
         .navigationSplitViewStyle(.balanced)
         .frame(minWidth: ChatVisualStyle.minimumWindowWidth, minHeight: 440)

@@ -16,10 +16,19 @@ import FritzUpdates
     }
 
     func testResizingKeepsBothProjectColumnsInsideTheWindow() async throws {
-        let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: try directory())
+        let agent = AgentClient()
+        let workspace = WorkspaceStore(agent: agent, dataDirectory: try directory())
         await workspace.restoreConversation()
+        let chat = try XCTUnwrap(workspace.selectedChat)
+        chat.select(ChatModelOption(id: "test", displayName: "Qwen4 35B-A3B (IQ3_XXS)", provider: .fritz, modelID: "test"))
+        let database = workspace.database
+        let detail = ChatView(store: chat, providers: ProviderStore(agent: agent, database: database),
+                              localModels: LocalModelRuntimeStore(agent: agent), openModels: { _ in },
+                              configureOrchestration: nil, browserTabs: BrowserTabs(database: database),
+                              calendar: CalendarAccess(database: database),
+                              integrations: DesktopIntegrations(database: database, agent: agent), showMemories: { _ in })
         let host = NSHostingView(rootView: ProjectsSplitView(workspace: workspace, editor: .constant(nil)) {
-            Color.clear
+            detail
         }.fritzWindowBackground())
         host.sizingOptions = []
         let window = NSWindow(contentRect: NSRect(x: -10_000, y: -10_000, width: 960, height: 680),
@@ -39,14 +48,15 @@ import FritzUpdates
         host.layoutSubtreeIfNeeded()
         let split = try XCTUnwrap(findSplit(in: host))
         split.setPosition(316, ofDividerAt: 0)
+        let sidebar = try XCTUnwrap(split.arrangedSubviews.first)
+        let chatPane = try XCTUnwrap(split.arrangedSubviews.last)
         for width: CGFloat in [792, 540, 960] {
             window.setContentSize(NSSize(width: width, height: 680))
             host.layoutSubtreeIfNeeded()
-            let sidebar = try XCTUnwrap(split.arrangedSubviews.first)
-            let chat = try XCTUnwrap(split.arrangedSubviews.last)
             let left = sidebar.convert(sidebar.bounds, to: host)
-            let right = chat.convert(chat.bounds, to: host)
+            let right = chatPane.convert(chatPane.bounds, to: host)
             XCTAssertGreaterThan(left.width, 0)
+            XCTAssertGreaterThan(right.width, 0)
             XCTAssertGreaterThanOrEqual(left.minX, 0, "Sidebar clipped at \(width)")
             XCTAssertGreaterThanOrEqual(right.minX, left.maxX)
             XCTAssertLessThanOrEqual(right.maxX, width, "Chat clipped at \(width)")
