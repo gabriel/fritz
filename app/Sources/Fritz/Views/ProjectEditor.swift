@@ -82,7 +82,7 @@ struct ProjectEditor: View {
     @State private var initialModelID: String?
     @State private var unavailableModel: String?
     @State private var showingAdvanced = false
-    @Environment(\.dismiss) private var dismiss
+    @State private var choosingModel = false
     @State private var provider: AIProviderPreset = .adapter(.openAI)
     @State private var chatID: String?
     @State private var manualID = ""
@@ -137,65 +137,26 @@ struct ProjectEditor: View {
         let controls = OrchestrationControls(settings: settings, setup: $draft.configuration.orchestration,
                                              plan: model, inventory: inventory, catalog: providers.modelCatalog)
         let proposal = controls.proposal
-        FritzDialog(creating ? "New Project" : "Project Settings", separatesActions: true) {
-            GroupedForm {
-                details
-                Section {
-                    controls.toggle
-                    if modelLoaded {
-                        modelChoices(choices, selected: model)
-                        if orchestration.enabled {
-                            OrchestrationControls.optimization($draft.configuration.orchestration.routing.optimization)
-                            if model?.connectionID != nil {
-                                routingChoices(proposal)
-                            }
-                            Button("Advanced…") { showingAdvanced = true }
-                        }
+        Group {
+            if creating {
+                onboarding(choices, model: model, controls: controls, proposal: proposal)
+            } else {
+                FritzDialog("Project Settings", separatesActions: true) {
+                    GroupedForm {
+                        details
+                        modelSection(choices, model: model, controls: controls, proposal: proposal)
                     }
-                } footer: {
-                    VStack(alignment: .leading, spacing: 5) {
-                        if let unavailableModel, !modelEdited {
-                            Text("Unavailable model: \(unavailableModel)").foregroundStyle(.red)
-                        }
-                        if !modelLoaded {
-                            if let modelLoadError {
-                                Text(modelLoadError).foregroundStyle(.red)
-                                Button("Retry") { Task { await loadModel() } }
-                            } else if let error = providers.error {
-                                Text(error).foregroundStyle(.red)
-                                Button("Retry") { Task { await providers.refresh() } }
-                            } else {
-                                ProgressView("Loading Providers")
-                            }
-                        } else if orchestration.enabled {
-                            Text(OrchestrationControls.summary)
-                            if model?.connectionID != nil {
-                                if let inventoryError {
-                                    Text(inventoryError).foregroundStyle(.red)
-                                    Button("Retry") { refresh = UUID() }
-                                } else if inventory == nil {
-                                    ProgressView("Loading Decision Models")
-                                } else {
-                                    controls.feedback(proposal)
-                                }
-                            }
-                        }
-                        if providers.hasLoadedModels && !provider.provider.isNative {
-                            Text("Your provider receives your messages and shared context. Fritz stores keys in Keychain.")
-                        }
-                    }
+                    saveError
+                } actions: {
+                    cancel
+                    actions(model, controls: controls, proposal: proposal)
                 }
+                .interactiveDismissDisabled(saving)
+                .padding(.top, 12)
+                .frame(width: 540, height: orchestration.enabled ? 620 : 460)
             }
-            if let error {
-                Text(error).foregroundStyle(.red).padding(.horizontal, 24)
-            }
-        } actions: {
-            actions(model, controls: controls, proposal: proposal)
         }
         .disabled(saving)
-        .interactiveDismissDisabled(saving)
-        .padding(.top, 12)
-        .frame(width: 540, height: orchestration.enabled ? 620 : 460)
         .fileImporter(isPresented: $choosingFolder, allowedContentTypes: [.folder]) { result in
             do {
                 let folder = try result.get()
@@ -240,6 +201,161 @@ struct ProjectEditor: View {
                 provider = saved.displayProvider
                 chatID = saved.id
                 modelEdited = true
+            }
+        }
+    }
+
+    private var cancel: some View {
+        Button("Cancel") { state.projectEditor = nil }.keyboardShortcut(.cancelAction)
+    }
+
+    @ViewBuilder private var saveError: some View {
+        if let error {
+            Text(error).foregroundStyle(.red).padding(.horizontal, 24)
+        }
+    }
+
+    private func onboarding(_ choices: [ChatModelOption], model: ChatModelOption?,
+                            controls: OrchestrationControls, proposal: WorkerRouting) -> some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                if choosingModel {
+                    Image(systemName: orchestration.enabled ? OrchestrationButton.systemImage : "bubble.left.and.bubble.right.fill")
+                        .font(.system(size: 52, weight: .medium))
+                        .symbolRenderingMode(.hierarchical)
+                        .foregroundStyle(.tint)
+                        .accessibilityHidden(true)
+                    VStack(spacing: 8) {
+                        Text(orchestration.enabled ? "Set Up Orchestration" : "Choose a Chat Model")
+                            .font(.system(size: 26, weight: .bold))
+                            .accessibilityAddTraits(.isHeader)
+                        Text(draft.name).font(.title3).foregroundStyle(.secondary)
+                    }
+                    .multilineTextAlignment(.center)
+                } else {
+                    Image(nsImage: NSApplication.shared.applicationIconImage)
+                        .resizable().scaledToFit().frame(width: 128, height: 128)
+                        .accessibilityHidden(true)
+                    Text(state.workspace.projects.isEmpty ? "Get Started with Fritz" : "New Project")
+                        .font(.system(size: 32, weight: .bold))
+                        .accessibilityAddTraits(.isHeader)
+                }
+
+                GroupedForm {
+                    if choosingModel {
+                        modelSection(choices, model: model, controls: controls, proposal: proposal)
+                    } else {
+                        details
+                    }
+                }
+                // Scroll the entire onboarding page together at small window heights.
+                .fixedSize(horizontal: false, vertical: true)
+                .scrollBounceBehavior(.basedOnSize)
+                if choosingModel, modelLoaded, let suggestion = ProjectModelRecommendations.chat(for: provider, in: choices) {
+                    if suggestion.modelID == model?.modelID {
+                        Label("Recommended for everyday chat and tools", systemImage: "checkmark.circle.fill")
+                            .foregroundStyle(.tint)
+                    } else {
+                        Button("Use recommended model · \(suggestion.displayName)") {
+                            chatID = suggestion.id
+                            modelEdited = true
+                        }
+                        .buttonStyle(FritzButtonStyle(.link))
+                    }
+                }
+                saveError
+
+                HStack(spacing: 12) {
+                    if choosingModel {
+                        Button("Back", systemImage: "arrow.left") {
+                            error = nil
+                            choosingModel = false
+                        }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(FritzButtonStyle(.floating, size: .extraLarge, shape: .circle))
+                        actions(model, controls: controls, proposal: proposal)
+                    } else {
+                        Button {
+                            do {
+                                draft.name = try draft.validatedName(among: state.workspace.projects)
+                                error = nil
+                                choosingModel = true
+                            } catch { self.error = error.localizedDescription }
+                        } label: {
+                            HStack {
+                                Text("Continue")
+                                Image(systemName: "arrow.right").accessibilityHidden(true)
+                            }
+                            .fontWeight(.semibold)
+                        }
+                        .accessibilityLabel("Continue")
+                        .disabled(!canSave)
+                        .keyboardShortcut(.defaultAction)
+                    }
+                }
+                .buttonStyle(FritzButtonStyle(.floatingPrimary, size: .extraLarge))
+                HStack(spacing: 20) {
+                    if choosingModel, model?.connectionID == nil, providers.defaultChatModel == nil,
+                       modelLoaded || providers.error != nil {
+                        Button("Create Without Model") { save(nil) }.disabled(!canSave)
+                    }
+                    cancel
+                }
+                .buttonStyle(FritzButtonStyle(.link))
+            }
+            .frame(maxWidth: 500)
+            .padding(24)
+            .frame(maxWidth: .infinity)
+        }
+        .defaultScrollAnchor(.center, for: .alignment)
+        .id(choosingModel)
+    }
+
+    private func modelSection(_ choices: [ChatModelOption], model: ChatModelOption?,
+                              controls: OrchestrationControls, proposal: WorkerRouting) -> some View {
+        Section {
+            controls.toggle
+            if modelLoaded {
+                modelChoices(choices, selected: model)
+                if orchestration.enabled {
+                    OrchestrationControls.optimization($draft.configuration.orchestration.routing.optimization)
+                    if model?.connectionID != nil {
+                        routingChoices(proposal)
+                    }
+                    Button("Advanced…") { showingAdvanced = true }
+                }
+            }
+        } footer: {
+            VStack(alignment: .leading, spacing: 5) {
+                if let unavailableModel, !modelEdited {
+                    Text("Unavailable model: \(unavailableModel)").foregroundStyle(.red)
+                }
+                if !modelLoaded {
+                    if let modelLoadError {
+                        Text(modelLoadError).foregroundStyle(.red)
+                        Button("Retry") { Task { await loadModel() } }
+                    } else if let error = providers.error {
+                        Text(error).foregroundStyle(.red)
+                        Button("Retry") { Task { await providers.refresh() } }
+                    } else {
+                        ProgressView("Loading Providers")
+                    }
+                } else if orchestration.enabled {
+                    Text(OrchestrationControls.summary)
+                    if model?.connectionID != nil {
+                        if let inventoryError {
+                            Text(inventoryError).foregroundStyle(.red)
+                            Button("Retry") { refresh = UUID() }
+                        } else if inventory == nil {
+                            ProgressView("Loading Decision Models")
+                        } else {
+                            controls.feedback(proposal)
+                        }
+                    }
+                }
+                if providers.hasLoadedModels && !provider.provider.isNative {
+                    Text("Your provider receives your messages and shared context. Fritz stores keys in Keychain.")
+                }
             }
         }
     }
@@ -366,11 +482,7 @@ struct ProjectEditor: View {
         let changedModel = modelEdited && model?.id != initialModelID
         let needsSetup = model?.connectionID == nil
         let waiting = orchestration.enabled && !needsSetup && inventory == nil && inventoryError == nil
-        Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
         if needsSetup {
-            if creating, providers.defaultChatModel == nil && (modelLoaded || providers.error != nil) {
-                Button("Create Without Model") { save(nil) }.disabled(!canSave)
-            }
             if !creating && !modelEdited {
                 Button("Save") { save(nil) }.disabled(!canSave || !modelLoaded)
             }
@@ -422,7 +534,7 @@ struct ProjectEditor: View {
             do {
                 try await state.workspace.saveProject(project, creatingFolder: createFolder, model: model)
                 if let model { state.providers.record(model) }
-                dismiss()
+                state.projectEditor = nil
             } catch { self.error = error.localizedDescription }
         }
     }

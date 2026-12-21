@@ -10,12 +10,14 @@ Trace shared style/layout components to their consuming views. Check the
 relevant light/dark, empty, populated, loading, and error states. For changes to
 the following surfaces, include these behaviors:
 
-- **First launch and New Project** — Check the project sheet at the default and
+- **First launch and New Project** — Check in-window onboarding at the default and
   minimum window sizes in both appearances. With no projects, verify that launch
-  offers First Project directly. Cancel, reopen the window and confirm the sheet
+  shows Get Started with Fritz and suggests First Project. Cancel, reopen the window and confirm onboarding
   stays closed until the next launch. Create a project and relaunch into chat.
-  Open New Project from the sidebar, File menu and ⇧⌘N. Each should show the
-  same name, optional folder, model and orchestration controls.
+  Open New Project from the sidebar, File menu and ⇧⌘N. Each should start with
+  name and optional folder in the main window. Verify Continue checks the name
+  before showing model and orchestration controls. Go Back and check that all
+  choices survive another Continue. Confirm Project Settings stays a single sheet.
   Verify Cancel, Escape and Quit, including with a draft in the current chat.
   With orchestration off, check provider recommendations, manual IDs, local
   downloads, cancellation, errors, retry and creation without a model.

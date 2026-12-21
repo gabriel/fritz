@@ -178,11 +178,7 @@ actor ChatRepository {
                   existing.contains(where: { $0.id == input.id }) == (firstChat == nil) else {
                 throw AgentFailure(message: "This project is unavailable.")
             }
-            let name = input.name.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !existing.contains(where: {
-                $0.id != input.id && $0.name.localizedCaseInsensitiveCompare(name) == .orderedSame
-            }) else { throw AgentFailure(message: "A project with that name already exists.") }
-            let project = try input.validated(creatingFolder: creatingFolder)
+            let project = try input.validated(among: existing, creatingFolder: creatingFolder)
             if let folder = project.folder, existing.contains(where: { $0.id != project.id && $0.folder == folder }) {
                 throw AgentFailure(message: "Another project uses this folder. Choose a different folder.")
             }

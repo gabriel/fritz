@@ -51,17 +51,20 @@ in Global Chat and turn off **Search Chats and Inspect Projects**.
 
 ## Projects
 
-When you launch Fritz without any projects, **New Project** opens automatically.
+When you launch Fritz without any projects, **Get Started with Fritz** opens in the main window.
 Keep the suggested name **First Project** or enter another. Cancel to continue
 in **Global Chat**. Fritz asks again on the next launch if you have no projects.
 
-Choose **File → New Project** (⇧⌘N) or the folder-plus button in the sidebar.
+Choose **File → New Project** (⇧⌘N) or the folder-plus button in the sidebar
+to open the same guided setup for another project.
 The suggested folder follows the name you type. For example, “Spring Trip”
 creates `~/Documents/Fritz/Spring-Trip` when you save. Choose an existing folder
 explicitly with **Choose…** or turn off **Project Folder**.
 
-On the same form, choose a provider and **Default Model**, or turn on
+Click **Continue** to choose a provider and **Default Model**, or turn on
 **Enable Orchestration** to choose a **Plan Model** and review task routing.
+Use **Back** to change the name or folder without losing your model choices.
+**Cancel** returns to your current chat.
 Orchestration starts off for each new project. Changes apply only to this
 project. If there is no default model, **Create Without Model** lets you connect
 one later in the composer. Provider connections are shared across projects.
@@ -71,8 +74,8 @@ each project across launches. Select **Global Chat** for conversations outside p
 Use **New Chat** (⌘N) in the main window to start fresh. The previous conversation
 stays in **Previous Chats** for that project.
 
-Click the ellipsis beside a project for **Project Settings**. The same form
-opens with the project’s saved choices. Changing the model updates its current
+Click the ellipsis beside a project for **Project Settings**. The sheet shows
+the project’s saved choices together. Changing the model updates its current
 chat and future chats. Earlier chats keep their models. You can edit a project
 without switching to it.
 

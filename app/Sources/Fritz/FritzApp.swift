@@ -7,7 +7,7 @@ import SwiftUI
 import ToastUI
 
 @MainActor @Observable final class FritzState {
-    static let shared = FritzState()
+    static let shared = FritzState(profile: LegacyProfiles.shared.current, root: FritzPaths.root)
     let agent: AgentClient
     let providers: ProviderStore
     let workspace: WorkspaceStore
@@ -31,15 +31,16 @@ import ToastUI
         }
     }
 
-    init() {
-        let environment = LegacyProfiles.shared.current.environment(in: FritzPaths.root)
+    init(profile: DataProfile, root: URL) {
+        let environment = profile.environment(in: root)
         let executable = Bundle.main.resourceURL?.appendingPathComponent("fritz")
         let agent = AgentClient(executableURL: executable, environment: environment)
         self.agent = agent
         let modelSlot = LocalModelSlot()
         localChat = LocalChatRuntime(agent: agent, slot: modelSlot, shareLocalAPI: true)
-        workspace = WorkspaceStore(agent: agent, localChat: localChat)
-        providers = ProviderStore(agent: agent, database: workspace.database, modelCatalog: workspace.modelCatalog)
+        workspace = WorkspaceStore(agent: agent, dataDirectory: profile.directory(in: root), localChat: localChat)
+        providers = ProviderStore(agent: agent, preferences: workspace.database, keychainService: profile.keychainService,
+                                  modelCatalog: workspace.modelCatalog)
         settings = workspace.appSettings
         browserTabs = BrowserTabs(database: workspace.database)
         calendar = CalendarAccess(database: workspace.database)
@@ -466,7 +467,7 @@ private struct FritzWorkspaceView: View {
     @State private var evaluatingDecisionID: String?
 
     var body: some View {
-        ProjectsSplitView(workspace: state.workspace, editor: $state.projectEditor) { workspace }
+        content
             .fritzWindowBackground()
             .toastHost(state.workspace.errorToasts)
             .task {
@@ -480,9 +481,6 @@ private struct FritzWorkspaceView: View {
             }
             .onChange(of: browserTabs.mentionItems, initial: true) { _, items in
                 browserTabs.updateMentionRegistry(items)
-            }
-            .sheet(item: $state.projectEditor) { request in
-                ProjectEditor(state: state, request: request)
             }
             .sheet(item: $memories) { request in
                 FritzMemorySettingsView(agent: state.agent, generation: state.settings.memoryGeneration, request: request)
@@ -498,6 +496,20 @@ private struct FritzWorkspaceView: View {
                     state.localChat.stop(model.id)
                 })
             }
+    }
+
+    @ViewBuilder private var content: some View {
+        if let request = state.projectEditor, request.project == nil {
+            ProjectEditor(state: state, request: request)
+                .background(FritzWindowStyle.contentBackground, in: .rect(cornerRadius: FritzWindowStyle.cornerRadius))
+                .padding(8)
+                .frame(minWidth: ChatVisualStyle.minimumWindowWidth, minHeight: 440)
+        } else {
+            ProjectsSplitView(workspace: state.workspace, editor: $state.projectEditor) { workspace }
+                .sheet(item: $state.projectEditor) { request in
+                    ProjectEditor(state: state, request: request)
+                }
+        }
     }
 
     private func openModels(_ location: ModelsLocation) {

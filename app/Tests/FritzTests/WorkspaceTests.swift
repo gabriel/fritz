@@ -15,6 +15,54 @@ import FritzUpdates
         return url
     }
 
+    func testFirstProjectOnboardingCanGoBackAndCancelWithoutChangingChat() async throws {
+        let state = FritzState(profile: .primary, root: try directory())
+        await state.workspace.restoreConversation()
+        let chat = try XCTUnwrap(state.workspace.selectedChat)
+        chat.draft = "Keep my draft"
+        state.providers.error = "Provider unavailable"
+        state.offerFirstProject()
+        let request = try XCTUnwrap(state.projectEditor)
+        let host = NSHostingView(rootView: ProjectEditor(state: state, request: request))
+        let window = NSWindow(contentRect: NSRect(x: -10_000, y: -10_000, width: 960, height: 760),
+                              styleMask: [.titled, .resizable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.orderBack(nil)
+        defer { window.close() }
+
+        func find(_ name: String, in element: any NSAccessibilityProtocol) -> (any NSAccessibilityProtocol)? {
+            if element.accessibilityTitle() == name || element.accessibilityLabel() == name { return element }
+            for child in element.accessibilityChildren() ?? [] {
+                if let child = child as? any NSAccessibilityProtocol, let result = find(name, in: child) { return result }
+            }
+            return nil
+        }
+        func action(_ name: String) async throws -> any NSAccessibilityProtocol {
+            let deadline = ContinuousClock.now + .seconds(3)
+            while find(name, in: host) == nil, ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(25))
+            }
+            return try XCTUnwrap(find(name, in: host), "Missing onboarding action: \(name)")
+        }
+        func press(_ name: String) async throws {
+            let button = try await action(name)
+            XCTAssertTrue(button.accessibilityPerformPress(), "Could not press \(name)")
+        }
+
+        try await press("Continue")
+        _ = try await action("Create Without Model")
+        window.setContentSize(NSSize(width: 540, height: 440))
+        try await press("Back")
+        try await press("Continue")
+        _ = try await action("Create Without Model")
+        try await press("Cancel")
+        XCTAssertNil(state.projectEditor)
+        XCTAssertTrue(state.workspace.projects.isEmpty)
+        XCTAssertTrue(chat === state.workspace.selectedChat)
+        XCTAssertEqual(chat.draft, "Keep my draft")
+    }
+
     func testResizingKeepsBothProjectColumnsInsideTheWindow() async throws {
         let agent = AgentClient()
         let workspace = WorkspaceStore(agent: agent, dataDirectory: try directory())

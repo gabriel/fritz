@@ -21,12 +21,20 @@ struct FritzProject: Identifiable, Equatable, Sendable {
         return root.appending(component: component.isEmpty ? "Project" : component, directoryHint: .isDirectory)
     }
 
-    func validated(creatingFolder: Bool) throws -> Self {
-        var result = self
-        result.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !result.name.isEmpty, result.name.count <= 64, !result.name.contains(where: \.isNewline) else {
+    func validatedName(among projects: [FritzProject]) throws -> String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed.count <= 64, !trimmed.contains(where: \.isNewline) else {
             throw AgentFailure(message: "Enter a project name of 1 to 64 characters.")
         }
+        guard !projects.contains(where: {
+            $0.id != id && $0.name.localizedCaseInsensitiveCompare(trimmed) == .orderedSame
+        }) else { throw AgentFailure(message: "A project with that name already exists.") }
+        return trimmed
+    }
+
+    func validated(among projects: [FritzProject], creatingFolder: Bool) throws -> Self {
+        var result = self
+        result.name = try validatedName(among: projects)
         result.instructions = try AppSettings.validatedInstructions(instructions)
         if let folder {
             if creatingFolder {

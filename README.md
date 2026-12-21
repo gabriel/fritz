@@ -41,8 +41,9 @@ follow-up questions, time calculations, file actions and reminder intent.
 
 1. On macOS 15 or later, open the downloaded DMG, drag Fritz to Applications,
    eject the disk image and open Fritz.
-2. **New Project** opens at launch when you have no projects. Keep **First Project**
-   or enter another name. Leave **Enable Orchestration** off to choose a
+2. **Get Started with Fritz** opens in the main window when you have no projects.
+   Keep **First Project** or enter another name, choose whether to use a folder,
+   then click **Continue**. Leave **Enable Orchestration** off to choose a
    **Default Model**, or turn it on to choose a **Plan Model** and review
    [task routing](docs/decision-models.md#worker-routing). Every new project
    has the same setup. Remote providers receive the content you send them.
