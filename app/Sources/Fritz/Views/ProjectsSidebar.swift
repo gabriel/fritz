@@ -74,9 +74,3 @@ struct ProjectsSplitView<Detail: View>: View {
         }
     }
 }
-
-struct ProjectEditorRequest: Identifiable {
-    let id = UUID()
-    var project: FritzProject?
-    var suggestedName = ""
-}

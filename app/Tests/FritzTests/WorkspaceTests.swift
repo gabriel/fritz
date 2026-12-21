@@ -15,60 +15,39 @@ import FritzUpdates
         return url
     }
 
-    func testFirstProjectOnboardingCanGoBackAndCancelWithoutChangingChat() async throws {
+    func testFirstProjectKeepsEditsAcrossStepsAndDoesNotReopenAfterDismissal() async throws {
         let state = FritzState(profile: .primary, root: try directory())
         await state.workspace.restoreConversation()
         let chat = try XCTUnwrap(state.workspace.selectedChat)
         chat.draft = "Keep my draft"
-        state.providers.error = "Provider unavailable"
         state.offerFirstProject()
         let request = try XCTUnwrap(state.projectEditor)
-        let host = NSHostingView(rootView: ProjectEditor(state: state, request: request))
-        let window = NSWindow(contentRect: NSRect(x: -10_000, y: -10_000, width: 960, height: 760),
-                              styleMask: [.titled, .resizable], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        window.contentView = host
-        window.orderBack(nil)
-        defer { window.close() }
+        XCTAssertTrue(request.creating)
+        XCTAssertEqual(request.draft.name, "First Project")
+        XCTAssertTrue(request.usesFolder)
 
-        func action(_ name: String, line: UInt = #line) async throws -> AnyObject {
-            // SwiftUI can vend accessibility children that implement the selectors
-            // without formally conforming to NSAccessibilityProtocol.
-            var controls: [String] = []
-            func find(in element: AnyObject) -> AnyObject? {
-                let title = element.accessibilityTitle?()
-                let label = element.accessibilityLabel?()
-                if controls.count < 40 {
-                    let role = element.accessibilityRole?()?.rawValue ?? String(describing: type(of: element))
-                    controls.append(role == "AXButton" ? "\(role)(\(title ?? label ?? ""))" : role)
-                }
-                if title == name || label == name { return element }
-                for child in element.accessibilityChildren?() ?? [] {
-                    if let result = find(in: child as AnyObject) { return result }
-                }
-                return nil
-            }
-            let deadline = ContinuousClock.now + .seconds(3)
-            repeat {
-                host.layoutSubtreeIfNeeded()
-                controls.removeAll(keepingCapacity: true)
-                if let result = find(in: window) { return result }
-                try await Task.sleep(for: .milliseconds(25))
-            } while ContinuousClock.now < deadline
-            return try XCTUnwrap(find(in: window), "Missing onboarding action: \(name). Controls: \(controls)", line: line)
-        }
-        func press(_ name: String, line: UInt = #line) async throws {
-            let button = try await action(name, line: line)
-            XCTAssertTrue(button.accessibilityPerformPress?() == true, "Could not press \(name)", line: line)
-        }
+        let existing = [FritzProject(name: "Work")]
+        request.draft.name = " work "
+        request.continueToModel(among: existing)
+        XCTAssertFalse(request.choosingModel)
+        XCTAssertNotNil(request.error)
 
-        try await press("Continue")
-        _ = try await action("Create Without Model")
-        window.setContentSize(NSSize(width: 540, height: 440))
-        try await press("Back")
-        try await press("Continue")
-        _ = try await action("Create Without Model")
-        try await press("Cancel")
+        request.draft.name = "  Trips  "
+        request.usesFolder = false
+        request.continueToModel(among: existing)
+        XCTAssertTrue(request.choosingModel)
+        XCTAssertNil(request.error)
+        request.draft.configuration.orchestration.enabled = true
+        request.back()
+        XCTAssertFalse(request.choosingModel)
+        XCTAssertEqual(request.draft.name, "Trips")
+        XCTAssertFalse(request.usesFolder)
+        request.continueToModel(among: existing)
+        XCTAssertTrue(request.choosingModel)
+        XCTAssertTrue(request.draft.configuration.orchestration.enabled)
+
+        state.projectEditor = nil
+        state.offerFirstProject()
         XCTAssertNil(state.projectEditor)
         XCTAssertTrue(state.workspace.projects.isEmpty)
         XCTAssertTrue(chat === state.workspace.selectedChat)

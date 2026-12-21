@@ -499,7 +499,7 @@ private struct FritzWorkspaceView: View {
     }
 
     @ViewBuilder private var content: some View {
-        if let request = state.projectEditor, request.project == nil {
+        if let request = state.projectEditor, request.creating {
             ProjectEditor(state: state, request: request)
                 .background(FritzWindowStyle.contentBackground, in: .rect(cornerRadius: FritzWindowStyle.cornerRadius))
                 .padding(8)

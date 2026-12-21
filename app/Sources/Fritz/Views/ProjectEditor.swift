@@ -65,24 +65,49 @@ extension WorkerRouting {
     }
 }
 
+@MainActor @Observable final class ProjectEditorRequest: Identifiable {
+    let id = UUID()
+    let creating: Bool
+    var draft: FritzProject
+    var usesFolder: Bool
+    var error: String?
+    private(set) var choosingModel = false
+
+    init(project: FritzProject? = nil, suggestedName: String = "") {
+        creating = project == nil
+        draft = project ?? FritzProject(name: suggestedName)
+        usesFolder = project == nil || project?.folder != nil
+    }
+
+    func continueToModel(among projects: [FritzProject]) {
+        do {
+            draft.name = try draft.validatedName(among: projects)
+            error = nil
+            choosingModel = true
+        } catch { self.error = error.localizedDescription }
+    }
+
+    func back() {
+        error = nil
+        choosingModel = false
+    }
+}
+
 struct ProjectEditor: View {
     let state: FritzState
-    let creating: Bool
+    @Bindable var request: ProjectEditorRequest
+    private var creating: Bool { request.creating }
     private var providers: ProviderStore { state.providers }
     private var settings: AppSettings { state.settings }
 
-    @State private var draft: FritzProject
-    @State private var usesFolder: Bool
     @State private var choosingFolder = false
     @State private var saving = false
-    @State private var error: String?
     @State private var modelLoaded = false
     @State private var modelLoadError: String?
     @State private var modelEdited = false
     @State private var initialModelID: String?
     @State private var unavailableModel: String?
     @State private var showingAdvanced = false
-    @State private var choosingModel = false
     @State private var provider: AIProviderPreset = .adapter(.openAI)
     @State private var chatID: String?
     @State private var manualID = ""
@@ -91,20 +116,13 @@ struct ProjectEditor: View {
     @State private var inventoryError: String?
     @State private var refresh = UUID()
 
-    init(state: FritzState, request: ProjectEditorRequest) {
-        self.state = state
-        creating = request.project == nil
-        _draft = State(initialValue: request.project ?? FritzProject(name: request.suggestedName))
-        _usesFolder = State(initialValue: creating || request.project?.folder != nil)
-    }
-
     private var canSave: Bool {
-        !draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && state.workspace.canSwitchChat
+        !request.draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && state.workspace.canSwitchChat
     }
 
     private var orchestration: OrchestrationSetup {
-        get { draft.configuration.orchestration }
-        nonmutating set { draft.configuration.orchestration = newValue }
+        get { request.draft.configuration.orchestration }
+        nonmutating set { request.draft.configuration.orchestration = newValue }
     }
 
     private var chatChoices: [ChatModelOption] {
@@ -134,7 +152,7 @@ struct ProjectEditor: View {
     var body: some View {
         let choices = chatChoices
         let model = selected(in: choices)
-        let controls = OrchestrationControls(settings: settings, setup: $draft.configuration.orchestration,
+        let controls = OrchestrationControls(settings: settings, setup: $request.draft.configuration.orchestration,
                                              plan: model, inventory: inventory, catalog: providers.modelCatalog)
         let proposal = controls.proposal
         Group {
@@ -160,10 +178,10 @@ struct ProjectEditor: View {
         .fileImporter(isPresented: $choosingFolder, allowedContentTypes: [.folder]) { result in
             do {
                 let folder = try result.get()
-                draft.folder = folder
-                if draft.name.isEmpty { draft.name = folder.lastPathComponent }
-                error = nil
-            } catch { self.error = error.localizedDescription }
+                request.draft.folder = folder
+                if request.draft.name.isEmpty { request.draft.name = folder.lastPathComponent }
+                request.error = nil
+            } catch { request.error = error.localizedDescription }
         }
         .task(id: providers.hasLoadedModels) {
             guard providers.hasLoadedModels, !modelLoaded else { return }
@@ -210,7 +228,7 @@ struct ProjectEditor: View {
     }
 
     @ViewBuilder private var saveError: some View {
-        if let error {
+        if let error = request.error {
             Text(error).foregroundStyle(.red).padding(.horizontal, 24)
         }
     }
@@ -219,7 +237,7 @@ struct ProjectEditor: View {
                             controls: OrchestrationControls, proposal: WorkerRouting) -> some View {
         ScrollView {
             VStack(spacing: 16) {
-                if choosingModel {
+                if request.choosingModel {
                     Image(systemName: orchestration.enabled ? OrchestrationButton.systemImage : "bubble.left.and.bubble.right.fill")
                         .font(.system(size: 52, weight: .medium))
                         .symbolRenderingMode(.hierarchical)
@@ -229,7 +247,7 @@ struct ProjectEditor: View {
                         Text(orchestration.enabled ? "Set Up Orchestration" : "Choose a Chat Model")
                             .font(.system(size: 26, weight: .bold))
                             .accessibilityAddTraits(.isHeader)
-                        Text(draft.name).font(.title3).foregroundStyle(.secondary)
+                        Text(request.draft.name).font(.title3).foregroundStyle(.secondary)
                     }
                     .multilineTextAlignment(.center)
                 } else {
@@ -242,7 +260,7 @@ struct ProjectEditor: View {
                 }
 
                 GroupedForm {
-                    if choosingModel {
+                    if request.choosingModel {
                         modelSection(choices, model: model, controls: controls, proposal: proposal)
                     } else {
                         details
@@ -251,7 +269,7 @@ struct ProjectEditor: View {
                 // Scroll the entire onboarding page together at small window heights.
                 .fixedSize(horizontal: false, vertical: true)
                 .scrollBounceBehavior(.basedOnSize)
-                if choosingModel, modelLoaded, let suggestion = ProjectModelRecommendations.chat(for: provider, in: choices) {
+                if request.choosingModel, modelLoaded, let suggestion = ProjectModelRecommendations.chat(for: provider, in: choices) {
                     if suggestion.modelID == model?.modelID {
                         Label("Recommended for everyday chat and tools", systemImage: "checkmark.circle.fill")
                             .foregroundStyle(.tint)
@@ -266,21 +284,16 @@ struct ProjectEditor: View {
                 saveError
 
                 HStack(spacing: 12) {
-                    if choosingModel {
+                    if request.choosingModel {
                         Button("Back", systemImage: "arrow.left") {
-                            error = nil
-                            choosingModel = false
+                            request.back()
                         }
                         .labelStyle(.iconOnly)
                         .buttonStyle(FritzButtonStyle(.floating, size: .extraLarge, shape: .circle))
                         actions(model, controls: controls, proposal: proposal)
                     } else {
                         Button {
-                            do {
-                                draft.name = try draft.validatedName(among: state.workspace.projects)
-                                error = nil
-                                choosingModel = true
-                            } catch { self.error = error.localizedDescription }
+                            request.continueToModel(among: state.workspace.projects)
                         } label: {
                             HStack {
                                 Text("Continue")
@@ -295,7 +308,7 @@ struct ProjectEditor: View {
                 }
                 .buttonStyle(FritzButtonStyle(.floatingPrimary, size: .extraLarge))
                 HStack(spacing: 20) {
-                    if choosingModel, model?.connectionID == nil, providers.defaultChatModel == nil,
+                    if request.choosingModel, model?.connectionID == nil, providers.defaultChatModel == nil,
                        modelLoaded || providers.error != nil {
                         Button("Create Without Model") { save(nil) }.disabled(!canSave)
                     }
@@ -308,7 +321,7 @@ struct ProjectEditor: View {
             .frame(maxWidth: .infinity)
         }
         .defaultScrollAnchor(.center, for: .alignment)
-        .id(choosingModel)
+        .id(request.choosingModel)
     }
 
     private func modelSection(_ choices: [ChatModelOption], model: ChatModelOption?,
@@ -318,7 +331,7 @@ struct ProjectEditor: View {
             if modelLoaded {
                 modelChoices(choices, selected: model)
                 if orchestration.enabled {
-                    OrchestrationControls.optimization($draft.configuration.orchestration.routing.optimization)
+                    OrchestrationControls.optimization($request.draft.configuration.orchestration.routing.optimization)
                     if model?.connectionID != nil {
                         routingChoices(proposal)
                     }
@@ -363,25 +376,25 @@ struct ProjectEditor: View {
     private var details: some View {
         Section {
             FormRow("Name") {
-                TextField("Name", text: $draft.name, prompt: Text("Project name"))
+                TextField("Name", text: $request.draft.name, prompt: Text("Project name"))
                     .labelsHidden()
                     .textFieldStyle(.roundedBorder)
             }
-            FormToggle("Project Folder", isOn: $usesFolder)
-            if usesFolder {
-                let path = (draft.folder ?? FritzProject.defaultFolder(name: draft.name)).path
+            FormToggle("Project Folder", isOn: $request.usesFolder)
+            if request.usesFolder {
+                let path = (request.draft.folder ?? FritzProject.defaultFolder(name: request.draft.name)).path
                 HStack {
                     Text((path as NSString).abbreviatingWithTildeInPath)
                         .lineLimit(1).truncationMode(.middle).help(path)
                     Spacer()
-                    if draft.folder != nil {
-                        Button("Use Default") { draft.folder = nil }
+                    if request.draft.folder != nil {
+                        Button("Use Default") { request.draft.folder = nil }
                     }
                     Button("Choose…") { choosingFolder = true }
                 }
             }
         } footer: {
-            if usesFolder {
+            if request.usesFolder {
                 Text("Chats in this project have read-only access. Folder instructions and requested files can reach the model.")
             }
         }
@@ -391,7 +404,7 @@ struct ProjectEditor: View {
         modelLoadError = nil
         do {
             var model = providers.defaultChatModel
-            if !creating, let choice = try await state.workspace.projectModel(for: draft.id),
+            if !creating, let choice = try await state.workspace.projectModel(for: request.draft.id),
                let id = choice.connectionID, let name = choice.modelID {
                 model = providers.models.first { $0.connectionID == id && $0.modelID == name }
                 if model == nil {
@@ -521,9 +534,9 @@ struct ProjectEditor: View {
     }
 
     private func save(_ model: ChatModelOption?, approvedRouting: WorkerRouting? = nil) {
-        var project = draft
-        let createFolder = usesFolder && draft.folder == nil
-        project.folder = usesFolder ? draft.folder ?? FritzProject.defaultFolder(name: draft.name) : nil
+        var project = request.draft
+        let createFolder = request.usesFolder && project.folder == nil
+        project.folder = request.usesFolder ? project.folder ?? FritzProject.defaultFolder(name: project.name) : nil
         if let approvedRouting {
             project.configuration.orchestration.routing = approvedRouting
             project.configuration.orchestration.workers = true
@@ -535,7 +548,7 @@ struct ProjectEditor: View {
                 try await state.workspace.saveProject(project, creatingFolder: createFolder, model: model)
                 if let model { state.providers.record(model) }
                 state.projectEditor = nil
-            } catch { self.error = error.localizedDescription }
+            } catch { request.error = error.localizedDescription }
         }
     }
 }
