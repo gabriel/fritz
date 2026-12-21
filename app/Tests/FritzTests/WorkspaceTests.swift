@@ -31,23 +31,35 @@ import FritzUpdates
         window.orderBack(nil)
         defer { window.close() }
 
-        func find(_ name: String, in element: any NSAccessibilityProtocol) -> (any NSAccessibilityProtocol)? {
-            if element.accessibilityTitle() == name || element.accessibilityLabel() == name { return element }
-            for child in element.accessibilityChildren() ?? [] {
-                if let child = child as? any NSAccessibilityProtocol, let result = find(name, in: child) { return result }
+        func action(_ name: String, line: UInt = #line) async throws -> AnyObject {
+            // SwiftUI can vend accessibility children that implement the selectors
+            // without formally conforming to NSAccessibilityProtocol.
+            var controls: [String] = []
+            func find(in element: AnyObject) -> AnyObject? {
+                let title = element.accessibilityTitle?()
+                let label = element.accessibilityLabel?()
+                if controls.count < 40 {
+                    let role = element.accessibilityRole?()?.rawValue ?? String(describing: type(of: element))
+                    controls.append(role == "AXButton" ? "\(role)(\(title ?? label ?? ""))" : role)
+                }
+                if title == name || label == name { return element }
+                for child in element.accessibilityChildren?() ?? [] {
+                    if let result = find(in: child as AnyObject) { return result }
+                }
+                return nil
             }
-            return nil
-        }
-        func action(_ name: String) async throws -> any NSAccessibilityProtocol {
             let deadline = ContinuousClock.now + .seconds(3)
-            while find(name, in: host) == nil, ContinuousClock.now < deadline {
+            repeat {
+                host.layoutSubtreeIfNeeded()
+                controls.removeAll(keepingCapacity: true)
+                if let result = find(in: window) { return result }
                 try await Task.sleep(for: .milliseconds(25))
-            }
-            return try XCTUnwrap(find(name, in: host), "Missing onboarding action: \(name)")
+            } while ContinuousClock.now < deadline
+            return try XCTUnwrap(find(in: window), "Missing onboarding action: \(name). Controls: \(controls)", line: line)
         }
-        func press(_ name: String) async throws {
-            let button = try await action(name)
-            XCTAssertTrue(button.accessibilityPerformPress(), "Could not press \(name)")
+        func press(_ name: String, line: UInt = #line) async throws {
+            let button = try await action(name, line: line)
+            XCTAssertTrue(button.accessibilityPerformPress?() == true, "Could not press \(name)", line: line)
         }
 
         try await press("Continue")
