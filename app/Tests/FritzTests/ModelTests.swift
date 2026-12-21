@@ -21,6 +21,27 @@ final class ModelTests: XCTestCase {
         XCTAssertNil(ProjectModelRecommendations.chat(for: .adapter(.openAI), in: []))
     }
 
+    @MainActor func testProjectRolePreviewsUseAvailableModelsFromTheSelectedProvider() throws {
+        let catalog = RemoteModelCatalog()
+        let models = catalog.chatModels
+        let previews: [(AIProviderKind, String)] = [
+            (.openAI, "Astra / Sol / Luna"),
+            (.anthropic, "Opus / Sonnet / Haiku"),
+            (.openRouter, "Opus / Sonnet / Haiku"),
+            (.gemini, "Carbon / Hydrogen / Flash"),
+        ]
+        for (provider, title) in previews {
+            let plan = try XCTUnwrap(ProjectModelRecommendations.plan(for: .adapter(provider), in: models))
+            let roles = ProjectModelRecommendations.workers(for: plan, in: models, catalog: catalog)
+            let team = [plan, roles.worker, try XCTUnwrap(roles.fast)]
+            XCTAssertEqual(ChatModelOption.orchestrationTitle(team), title, provider.name)
+            for model in team {
+                XCTAssertEqual(model.provider, provider)
+                XCTAssertEqual(catalog.metadata(provider: provider, modelID: model.modelID)?["tool_call"], .bool(true))
+            }
+        }
+    }
+
     @MainActor func testNewProjectMatchesDecisionSetupToProviderAndHardware() throws {
         let inventory = DecisionModelInventory(models: [])
         func suggestion(_ provider: AIProviderKind, memory: Int, metal: Bool = true) throws -> ChatModelOption {

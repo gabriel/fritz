@@ -15,6 +15,121 @@ import FritzUpdates
         return url
     }
 
+    func testFirstProjectKeepsEditsAcrossStepsAndDoesNotReopenAfterDismissal() async throws {
+        let state = FritzState(profile: .primary, root: try directory())
+        await state.workspace.restoreConversation()
+        let chat = try XCTUnwrap(state.workspace.selectedChat)
+        chat.draft = "Keep my draft"
+        state.offerFirstProject()
+        let request = try XCTUnwrap(state.projectEditor)
+        XCTAssertTrue(request.creating)
+        XCTAssertEqual(request.draft.name, "First Project")
+        XCTAssertEqual(request.selectedFolder?.lastPathComponent, "First-Project")
+
+        let existing = [FritzProject(name: "Work")]
+        request.draft.name = " work "
+        request.continueToModel(among: existing)
+        XCTAssertFalse(request.choosingModel)
+        XCTAssertNotNil(request.error)
+
+        request.draft.name = "  Trips  "
+        let directoryMenu = ProjectDirectoryMenu(request: request) { XCTFail("Unexpected directory chooser") }
+        let menu = NSHostingMenu(rootView: directoryMenu.actions)
+        menu.update()
+        let noDirectory = try XCTUnwrap(menu.item(withTitle: "No Directory"))
+        XCTAssertTrue(noDirectory.isEnabled)
+        menu.performActionForItem(at: menu.index(of: noDirectory))
+        request.continueToModel(among: existing)
+        XCTAssertTrue(request.choosingModel)
+        XCTAssertNil(request.error)
+        XCTAssertTrue(request.draft.configuration.orchestration.enabled)
+        XCTAssertFalse(request.draft.configuration.orchestration.workers)
+        request.draft.configuration.orchestration.enabled = false
+        request.back()
+        XCTAssertFalse(request.choosingModel)
+        XCTAssertEqual(request.draft.name, "Trips")
+        XCTAssertNil(request.selectedFolder)
+        request.continueToModel(among: existing)
+        XCTAssertTrue(request.choosingModel)
+        XCTAssertFalse(request.draft.configuration.orchestration.enabled)
+
+        state.projectEditor = nil
+        state.offerFirstProject()
+        XCTAssertNil(state.projectEditor)
+        XCTAssertTrue(state.workspace.projects.isEmpty)
+        XCTAssertTrue(chat === state.workspace.selectedChat)
+        XCTAssertEqual(chat.draft, "Keep my draft")
+    }
+
+    func testProjectFolderChoiceFollowsTheNameOnlyForTheDefault() throws {
+        let folder = try directory()
+        let request = ProjectEditorRequest(newProjectWith: AppSettings(database: AppDatabase(directory: try directory())))
+        request.chooseFolder(folder)
+        XCTAssertEqual(request.draft.name, folder.lastPathComponent)
+        XCTAssertEqual(request.selectedFolder, folder)
+        request.folderChoice = .none
+        XCTAssertNil(request.selectedFolder)
+        request.folderChoice = .suggested
+        request.draft.name = "Spring Trip"
+        XCTAssertEqual(request.selectedFolder?.lastPathComponent, "Spring-Trip")
+        request.folderChoice = .existing
+        XCTAssertEqual(request.selectedFolder, folder)
+
+        let settings = ProjectEditorRequest(project: FritzProject(name: "Trip", folder: folder))
+        settings.draft.name = "Renamed"
+        XCTAssertEqual(settings.selectedFolder, folder)
+        XCTAssertNil(ProjectEditorRequest(project: FritzProject(name: "Notes")).selectedFolder)
+    }
+
+    func testResizingKeepsBothProjectColumnsInsideTheWindow() async throws {
+        let agent = AgentClient()
+        let workspace = WorkspaceStore(agent: agent, dataDirectory: try directory())
+        await workspace.restoreConversation()
+        let chat = try XCTUnwrap(workspace.selectedChat)
+        chat.select(ChatModelOption(id: "test", displayName: "Qwen4 35B-A3B (IQ3_XXS)", provider: .fritz, modelID: "test"))
+        let database = workspace.database
+        let detail = ChatView(store: chat, providers: ProviderStore(agent: agent, database: database),
+                              localModels: LocalModelRuntimeStore(agent: agent), openModels: { _ in },
+                              configureOrchestration: nil, browserTabs: BrowserTabs(database: database),
+                              calendar: CalendarAccess(database: database),
+                              integrations: DesktopIntegrations(database: database, agent: agent), showMemories: { _ in })
+        let host = NSHostingView(rootView: ProjectsSplitView(workspace: workspace, editor: .constant(nil)) {
+            detail
+        }.fritzWindowBackground())
+        host.sizingOptions = []
+        let window = NSWindow(contentRect: NSRect(x: -10_000, y: -10_000, width: 960, height: 680),
+                              styleMask: [.titled, .resizable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.orderBack(nil)
+        defer { window.close() }
+
+        func findSplit(in view: NSView) -> NSSplitView? {
+            if let split = view as? NSSplitView { return split }
+            for child in view.subviews {
+                if let split = findSplit(in: child) { return split }
+            }
+            return nil
+        }
+        host.layoutSubtreeIfNeeded()
+        let split = try XCTUnwrap(findSplit(in: host))
+        split.setPosition(316, ofDividerAt: 0)
+        let sidebar = try XCTUnwrap(split.arrangedSubviews.first)
+        let chatPane = try XCTUnwrap(split.arrangedSubviews.last)
+        for width: CGFloat in [792, 540, 960] {
+            window.setContentSize(NSSize(width: width, height: 680))
+            host.layoutSubtreeIfNeeded()
+            let left = sidebar.convert(sidebar.bounds, to: host)
+            let right = chatPane.convert(chatPane.bounds, to: host)
+            XCTAssertGreaterThan(left.width, 0)
+            XCTAssertGreaterThanOrEqual(left.minX, 0, "Sidebar clipped at \(width)")
+            XCTAssertLessThanOrEqual(right.maxX, width, "Chat clipped at \(width)")
+            // The native detail background can extend under the sidebar.
+            let visibleChatWidth = min(width, right.maxX) - max(left.maxX, right.minX)
+            XCTAssertGreaterThanOrEqual(visibleChatWidth, 320, "Composer squeezed at \(width)")
+        }
+    }
+
     func testRestoresDraftWithoutInheritingLegacyHistoryOrFolderAccess() async throws {
         let root = try directory()
         let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
@@ -157,7 +272,7 @@ import FritzUpdates
         await workspace.shutdown()
     }
 
-    func testBundledOrchestrationIsOptInAndIndependentOfWorkerAccess() async throws {
+    func testNewProjectsOfferBundledOrchestrationWithoutWorkerAccess() async throws {
         let root = try directory()
         let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
         await workspace.restoreConversation()
@@ -172,16 +287,16 @@ import FritzUpdates
         let skill = try ChatSkill.orchestration.get()
         XCTAssertEqual(settings.skills, [.morningBriefing])
         XCTAssertThrowsError(try settings.setSkills([skill]))
-        XCTAssertNil(try parameters()["skills"])
-        XCTAssertNotNil(chat.contextOptions.loadSkill(request)["error"])
+        let initial = try parameters()
+        XCTAssertEqual(initial["skills"] as? [String: String], ["orchestration": skill.description])
+        XCTAssertNil(initial["workerAgents"])
+        XCTAssertNil(initial["workerRouting"])
 
         var morning = ChatSkill.morningBriefing
         morning.enabled = true
         try settings.setSkills([morning])
         settings.disabledToolGroups.insert(.skills)
         var project = try XCTUnwrap(chat.project)
-        project.configuration.orchestration.skill = true
-        try await workspace.saveProject(project, creatingFolder: false)
         let snapshot = chat.contextOptions
         let enabled = try parameters()
         XCTAssertEqual(enabled["skills"] as? [String: String], ["orchestration": skill.description])
@@ -210,6 +325,7 @@ import FritzUpdates
         workspace.appSettings.workerModels = { [model] }
         workspace.appSettings.decisionToolEnabled = true
         var project = FritzProject(name: "Planning")
+        project.configuration.orchestration.enabled = false
         project.configuration.orchestration.routing.restrictSource("mail", local: true)
         try await workspace.saveProject(project, creatingFolder: false)
         let chat = try XCTUnwrap(workspace.selectedChat)
@@ -259,19 +375,34 @@ import FritzUpdates
             .init(id: "local:laya-en", name: "Laya English", modelId: "laya-en"),
             .init(id: decisionID, name: connection.name, modelId: "gpt-6-luna"),
         ])
+        @Bindable var request = ProjectEditorRequest(newProjectWith: settings)
+        let controls = OrchestrationControls(settings: settings, setup: $request.draft.configuration.orchestration,
+                                             plan: plan, inventory: inventory, catalog: RemoteModelCatalog(),
+                                             usesFixedWorker: $request.usesFixedWorker)
+        settings.workerModels = { [plan, other] }
+        let limited = controls.proposal
+        XCTAssertEqual(limited.defaultModel?.id, plan.id)
+        XCTAssertNil(limited.fast, "Luna belongs to a different connection")
         settings.workerModels = { models }
-        var draft = OrchestrationSetup()
-        draft.enabled = true
-        let controls = OrchestrationControls(settings: settings, setup: .constant(draft), plan: plan,
-                                             inventory: inventory, catalog: RemoteModelCatalog())
-        draft.routing = controls.proposal
-        XCTAssertTrue(controls.ready(draft.routing))
-        draft.workers = true
+        let advanced = controls.advancedPolicy
+        XCTAssertEqual(advanced.wrappedValue.routing, controls.proposal)
+        XCTAssertNil(request.draft.configuration.orchestration.routing.defaultModel)
+        request.draft.configuration.orchestration.routing.fast = .from(mini)
+        XCTAssertEqual(advanced.wrappedValue.routing.fast?.id, mini.id)
+        advanced.wrappedValue.routing.fast = .from(fast)
+        XCTAssertEqual(controls.proposal.fast?.id, fast.id)
+        advanced.wrappedValue.routing.enabled = false
+        XCTAssertFalse(controls.proposal.enabled)
+        advanced.wrappedValue.routing.enabled = true
+        XCTAssertTrue(controls.ready(controls.proposal))
+        XCTAssertFalse(request.draft.configuration.orchestration.workers)
+        advanced.wrappedValue.workers = true
         XCTAssertFalse(settings.decisionToolEnabled)
-        let balanced = try XCTUnwrap(draft.routing.parameters(for: plan))
+        let balanced = try XCTUnwrap(controls.proposal.parameters(for: plan))
         XCTAssertEqual(balanced["optimization"] as? String, "balanced")
         XCTAssertEqual(balanced["defaultModel"] as? [String: String], ["connectionId": connection.id.uuidString, "model": worker.modelID])
-        draft.routing.defaultModel = .from(mini)
+        advanced.wrappedValue.routing.defaultModel = .from(mini)
+        var draft = request.draft.configuration.orchestration
         draft.routing.optimization = .cost
 
         var restored = try JSONDecoder().decode(OrchestrationSetup.self, from: JSONEncoder().encode(draft))
@@ -310,6 +441,7 @@ import FritzUpdates
         let existing = AppSettings(database: other)
         XCTAssertTrue(existing.hasOrchestrationConflict)
         XCTAssertEqual(existing.skills, [custom])
+        XCTAssertFalse(ProjectEditorRequest(newProjectWith: existing).draft.configuration.orchestration.enabled)
         XCTAssertTrue(existing.activeSkills(for: existing.legacyOrchestration).isEmpty)
     }
 

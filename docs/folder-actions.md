@@ -14,7 +14,9 @@ open with the project’s optional read-only folder. In **Context → Filesystem
 a folder to allow listing and reading while the chat is open. Its path, root
 `AGENTS.md` and requested content can reach the selected model, including a
 remote provider. Remove the folder above the composer or switch chats to
-end temporary access. To detach a saved folder across visits, turn off **Project Folder** in **Project Settings**. Earlier results can remain in conversation history.
+end temporary access. To detach a saved folder across visits, select
+**Project Settings → Directory → No Directory** and save. Earlier results
+can remain in conversation history.
 
 For a single CLI request, attach a folder with `--folder` and choose the allowed actions with `--folder-access`.
 

@@ -87,7 +87,7 @@ struct WorkerRouting: Codable, Equatable, Sendable {
     }
 }
 
-/// Saved with each project. New projects start without planning or delegation.
+/// Project defaults are set in FritzProject.Configuration, independently of legacy settings.
 struct OrchestrationSetup: Codable, Equatable, Sendable {
     var skill = false
     var workers = false

@@ -7,7 +7,7 @@ import SwiftUI
 import ToastUI
 
 @MainActor @Observable final class FritzState {
-    static let shared = FritzState()
+    static let shared = FritzState(profile: LegacyProfiles.shared.current, root: FritzPaths.root)
     let agent: AgentClient
     let providers: ProviderStore
     let workspace: WorkspaceStore
@@ -27,19 +27,20 @@ import ToastUI
         guard !checkedInitialProject, workspace.canSwitchChat else { return }
         checkedInitialProject = true
         if workspace.projects.isEmpty, projectEditor == nil {
-            projectEditor = ProjectEditorRequest(suggestedName: "First Project")
+            projectEditor = ProjectEditorRequest(newProjectWith: settings, suggestedName: "First Project")
         }
     }
 
-    init() {
-        let environment = LegacyProfiles.shared.current.environment(in: FritzPaths.root)
+    init(profile: DataProfile, root: URL) {
+        let environment = profile.environment(in: root)
         let executable = Bundle.main.resourceURL?.appendingPathComponent("fritz")
         let agent = AgentClient(executableURL: executable, environment: environment)
         self.agent = agent
         let modelSlot = LocalModelSlot()
         localChat = LocalChatRuntime(agent: agent, slot: modelSlot, shareLocalAPI: true)
-        workspace = WorkspaceStore(agent: agent, localChat: localChat)
-        providers = ProviderStore(agent: agent, database: workspace.database, modelCatalog: workspace.modelCatalog)
+        workspace = WorkspaceStore(agent: agent, dataDirectory: profile.directory(in: root), localChat: localChat)
+        providers = ProviderStore(agent: agent, preferences: workspace.database, keychainService: profile.keychainService,
+                                  modelCatalog: workspace.modelCatalog)
         settings = workspace.appSettings
         browserTabs = BrowserTabs(database: workspace.database)
         calendar = CalendarAccess(database: workspace.database)
@@ -305,7 +306,7 @@ struct FritzApp: App {
                 .disabled(!state.workspace.canStartChat || state.projectEditor != nil)
                 Button("New Project…") {
                     openWindow(id: "main")
-                    state.projectEditor = ProjectEditorRequest()
+                    state.projectEditor = ProjectEditorRequest(newProjectWith: state.settings)
                 }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
                 .disabled(!state.workspace.canSwitchChat || state.projectEditor != nil)
@@ -468,7 +469,6 @@ private struct FritzWorkspaceView: View {
     var body: some View {
         content
             .fritzWindowBackground()
-            .frame(minWidth: ChatVisualStyle.minimumWindowWidth, minHeight: 440)
             .toastHost(state.workspace.errorToasts)
             .task {
                 await state.workspace.restoreConversation()
@@ -481,9 +481,6 @@ private struct FritzWorkspaceView: View {
             }
             .onChange(of: browserTabs.mentionItems, initial: true) { _, items in
                 browserTabs.updateMentionRegistry(items)
-            }
-            .sheet(item: $state.projectEditor) { request in
-                ProjectEditor(state: state, request: request)
             }
             .sheet(item: $memories) { request in
                 FritzMemorySettingsView(agent: state.agent, generation: state.settings.memoryGeneration, request: request)
@@ -501,14 +498,18 @@ private struct FritzWorkspaceView: View {
             }
     }
 
-    private var content: some View {
-        NavigationSplitView {
-            ProjectsSidebar(workspace: state.workspace, editor: $state.projectEditor)
-                .navigationSplitViewColumnWidth(min: 180, ideal: 240, max: 360)
-        } detail: {
-            workspace.frame(minWidth: ChatVisualStyle.minimumWindowWidth)
+    @ViewBuilder private var content: some View {
+        if let request = state.projectEditor, request.creating {
+            ProjectEditor(state: state, request: request)
+                .background(FritzWindowStyle.contentBackground, in: .rect(cornerRadius: FritzWindowStyle.cornerRadius))
+                .padding(8)
+                .frame(minWidth: ChatVisualStyle.minimumWindowWidth, minHeight: 440)
+        } else {
+            ProjectsSplitView(workspace: state.workspace, editor: $state.projectEditor) { workspace }
+                .sheet(item: $state.projectEditor) { request in
+                    ProjectEditor(state: state, request: request)
+                }
         }
-        .navigationSplitViewStyle(.balanced)
     }
 
     private func openModels(_ location: ModelsLocation) {

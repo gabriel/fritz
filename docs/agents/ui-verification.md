@@ -10,28 +10,42 @@ Trace shared style/layout components to their consuming views. Check the
 relevant light/dark, empty, populated, loading, and error states. For changes to
 the following surfaces, include these behaviors:
 
-- **First launch and New Project** — Check the project sheet at the default and
+- **First launch and New Project** — Check in-window onboarding at the default and
   minimum window sizes in both appearances. With no projects, verify that launch
-  offers First Project directly. Cancel, reopen the window and confirm the sheet
+  shows Get Started and suggests First Project. Cancel, reopen the window and confirm onboarding
   stays closed until the next launch. Create a project and relaunch into chat.
-  Open New Project from the sidebar, File menu and ⇧⌘N. Each should show the
-  same name, optional folder, model and orchestration controls.
+  Open New Project from the sidebar, File menu and ⇧⌘N. Each should start with
+  name and optional folder in the main window. Verify Continue checks the name
+  before showing model and orchestration controls. Go Back and check that all
+  choices survive another Continue. Confirm Project Settings stays a single sheet.
   Verify Cancel, Escape and Quit, including with a draft in the current chat.
   With orchestration off, check provider recommendations, manual IDs, local
   downloads, cancellation, errors, retry and creation without a model.
   Pick different models for two projects on a mock provider. Verify new chats
   use each chosen model after relaunch and the app default is unchanged.
   Toggle orchestration on and off. Verify Default Model and Plan Model keep
-  the same selection. Check that routing controls appear on the same screen
-  once connected. Create a project with planning alone, then another with
-  four roles and Balanced selected. Neither should enable the separate
+  an explicit selection. Check that Models starts collapsed. Switch providers
+  before and after setup, expand Models and edit Plan, Worker, Fast and Decision
+  in that order. Collapse, expand again and verify the choices persist.
+  Create a project with planning alone, then another with all four roles
+  and routing enabled. Neither should enable the separate
   chat decision tool. With OpenAI, verify GPT-6.3 Astra for Plan, GPT-6.2 Sol
   for Worker, GPT-6 Luna through Decisions for routing and chat Luna for Fast.
   Change Worker and Fast, approve routing and verify the choices after relaunch.
-  In Simple, check aligned roles and connection names on hover. In Advanced,
-  verify that duplicate choices show distinct connection names.
+  Verify Astra / Sol / Luna appears when collapsed, with full model names
+  in the pickers. Check Opus / Sonnet / Haiku for Anthropic and OpenRouter
+  and Carbon / Hydrogen / Flash for Gemini. Check duplicate connection names,
+  missing models and keyboard disclosure. Verify there is no Optimization
+  picker in setup or Advanced. Compare the same four editable rows in
+  Advanced → Model Roles before and after connecting a provider. Edit Plan
+  and Fast in Advanced, then Worker and Decision in the main form. Reopen
+  Advanced and verify all four choices match. Check decision setup and
+  cancellation from each view. Verify opening Advanced leaves workers off.
 - **Window and toolbar:** traffic lights, drag regions, resize/minimum width,
   and Settings opening with Command-comma. Verify one chat detail and a collapsible sidebar.
+  Widen the sidebar, then narrow the window to its minimum and expand it again.
+  Check that the project folder icon and the full Send button stay visible with a long
+  model name. Collapse and reopen the sidebar at the narrow width and repeat after relaunch.
   Start a new chat with ⌘N, switch models, then reopen the first chat from
   Previous Chats. Check each draft and transcript after relaunch. Verify title
   search, archive, restore, delete cancellation and confirmed deletion. Check
@@ -49,26 +63,33 @@ the following surfaces, include these behaviors:
   one with a chosen test folder and one without a folder. Check duplicate names,
   collisions with existing directories, Cancel, Escape and Quit. Check that each
   project has one selectable row without thread titles or a disclosure arrow.
-  Switch between projects and Global Chat with keyboard and mouse. Use New Chat,
+  Check that the sidebar lists only projects and has no rows after cancelling
+  first-project setup. Switch between projects with keyboard and mouse. Use New Chat,
   resume an older chat, switch projects and relaunch. Verify each project restores
   its current chat, draft and model. Check that Previous Chats and Archived show
   only the selected project’s history. Archive and restore from the toolbar.
-  Enable Orchestration in a project and the Decision Tool in Settings → Tools. Check that Global Chat
+  Restore a fixture with Global Chat active, Orchestration enabled in a project
+  and the Decision Tool enabled in Settings → Tools. Check that the sidebar
+  has no selection and Global Chat
   has a single model with no Orchestration shortcut in Model Status or the picker. Verify
   Context omits worker and decision controls. Pick a different model and check
-  that a new global conversation uses it after relaunch. Switch to a project
-  and confirm its own model and Orchestration settings are intact.
+  that a new global conversation uses it after relaunch.
   From Global Chat, have a mock provider list projects, inspect one and look up
   messages across both. Verify the tools disappear when chat search is disabled
-  or when switching into a project. Check that activity omits message text.
+  or when switching into a project. Confirm the project's own model and
+  Orchestration settings are intact. Check that activity omits message text.
   Pick different models in two projects, reopen older conversations, and verify
   New Chat remembers each explicit model choice. Check the compact Astra / Sol /
   Luna label, hover details, planning alone and shared roles. Check the regular
   model picker when Orchestration is off.
-  Check Project Settings for the active and an inactive project. Verify both use
-  the creation form with the saved choices and no instructions field. Turn off
-  Project Folder and confirm the path, picker and warning disappear. Turn off
-  Orchestration and verify routing, optimization and Advanced disappear and the
+  Check Project Settings for the active and an inactive project. Verify both show
+  the saved choices and no instructions field. In New Project and Project Settings,
+  check that a single Directory menu shows the current path. Choose a long
+  path, verify the full path on hover and cancel a second folder selection.
+  Select No Directory directly from the menu and verify the path clears. Check
+  that no folder description appears below the row. Switch to Default Directory,
+  rename the draft and reselect the earlier path before saving. Turn off
+  Orchestration and verify Models and Advanced disappear and the
   Default Model remains. Verify a saved model change applies only to that
   project’s current and new chats. Check the read-only folder in Context and a
   mock request. Compare a temporary detach to removing
@@ -204,9 +225,11 @@ the following surfaces, include these behaviors:
   edge of the detail column.
   Verify there is no Orchestration page in Settings or standalone window in
   the Window menu. A saved selection of the former page should open General.
-  In New Project, verify Orchestration starts off. Enable it before and after
+  In New Project, verify Orchestration starts on with workers off. Check that
+  Advanced sits outside the grouped rows, the footer shows one short sentence
+  and no recommendation badge appears. Toggle Orchestration before and after
   connecting a chat provider. Check planning alone, approve routing and switch
-  it off. Verify Quality, Balanced and Cost persist by project after relaunch.
+  Orchestration off. Verify it stays off after saving and relaunching.
   Change Plan and verify only the selected project changes.
   Configure a routing Decision Model with the chat decision tool off and
   confirm that cancelling setup preserves both choices. Check that

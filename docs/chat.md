@@ -30,10 +30,13 @@ initial conversation context.
 
 ## Global Chat
 
-Select **Global Chat** above the projects in the sidebar. Choose one model in
-the composer. Fritz remembers that choice for new global conversations. Global
-Chat skips the Orchestration skill, workers, routing and the Decision Tool,
-even when they’re enabled for projects.
+Cancel first-project setup to use **Global Chat**. Fritz also restores it if
+it was your last open chat. The sidebar lists only projects. Once you open a
+project, the sidebar has no shortcut back to Global Chat.
+
+Choose one model in the composer. Fritz remembers that choice for new global
+conversations. Global Chat skips the Orchestration skill, workers, routing and
+the Decision Tool, even when they’re enabled for projects.
 
 Try asking “What did
 we decide about travel dates across my projects?” or “Which projects use
@@ -51,39 +54,47 @@ in Global Chat and turn off **Search Chats and Inspect Projects**.
 
 ## Projects
 
-When you launch Fritz without any projects, **New Project** opens automatically.
+When you launch Fritz without any projects, **Get Started** opens in the main window.
 Keep the suggested name **First Project** or enter another. Cancel to continue
 in **Global Chat**. Fritz asks again on the next launch if you have no projects.
 
-Choose **File → New Project** (⇧⌘N) or the folder-plus button in the sidebar.
-The suggested folder follows the name you type. For example, “Spring Trip”
-creates `~/Documents/Fritz/Spring-Trip` when you save. Choose an existing folder
-explicitly with **Choose…** or turn off **Project Folder**.
+Choose **File → New Project** (⇧⌘N) or the folder-plus button in the sidebar
+to open the same guided setup for another project.
+The **Directory** menu shows the current path. **Default Directory** follows
+the name you type. For example, “Spring Trip” creates `~/Documents/Fritz/Spring-Trip`
+when you save. Select **Choose Directory…** to use an existing folder or **No Directory**
+to work without one.
 
-On the same form, choose a provider and **Default Model**, or turn on
-**Enable Orchestration** to choose a **Plan Model** and review task routing.
-Orchestration starts off for each new project. Changes apply only to this
-project. If there is no default model, **Create Without Model** lets you connect
+Click **Continue** to choose a provider and **Plan Model**. New projects
+start with Orchestration enabled for planning when the built-in skill is
+available. Worker routing requires separate approval. Turn off **Enable
+Orchestration** to choose a **Default Model**.
+Use **Back** to change the name or folder without losing your model choices.
+**Cancel** returns to your current chat.
+Changes apply only to this project. If there is no default model, **Create Without Model** lets you connect
 one later in the composer. Provider connections are shared across projects.
 
 Each sidebar row opens one current chat. Fritz remembers where you left off in
-each project across launches. Select **Global Chat** for conversations outside projects.
+each project across launches.
 Use **New Chat** (⌘N) in the main window to start fresh. The previous conversation
 stays in **Previous Chats** for that project.
 
-Click the ellipsis beside a project for **Project Settings**. The same form
-opens with the project’s saved choices. Changing the model updates its current
+Click the ellipsis beside a project for **Project Settings**. The sheet shows
+the project’s saved choices together. Changing the model updates its current
 chat and future chats. Earlier chats keep their models. You can edit a project
 without switching to it.
 
 Renaming a project leaves its folder in place. A saved [folder](folder-actions.md) gives
 each chat read-only access when opened. Its path, instructions and requested
 files can reach the model. Removing the folder above the composer applies
-until you reopen the chat. Turn off **Project Folder** to detach it permanently.
+until you reopen the chat. Select **No Directory** in **Directory** and save
+to detach it permanently.
 If a folder goes missing you can still read the transcript and edit the project.
 
-Turn on **Enable Orchestration** to see model roles, routing and optimization.
-**Advanced** includes worker access and source restrictions. Turning
+With Orchestration enabled, expand **Models** to change the Plan, Worker,
+Fast and Decision models. **Advanced → Model Roles** edits the same choices.
+Changes in either view stay in the draft until you save the project.
+**Advanced** also includes worker access and source restrictions. Turning
 Orchestration off hides those controls and shows **Default Model**.
 Projects that previously used app defaults keep those choices in their own
 settings after upgrading.
@@ -185,11 +196,10 @@ Context while preserving individual selections.
 
 ### Orchestration skill
 
-Choose **Enable Orchestration** in **New Project** or **Project Settings**.
-It lets the chat model use the built-in skill to plan a request. In both forms,
-the **Default Model** picker becomes **Plan Model**. On the same screen,
-review the [four model roles](decision-models.md#worker-routing) and select
-**Enable Routing & Create** or **Enable Routing & Save** to approve delegation.
+Orchestration lets the chat model use the built-in skill to plan a request.
+You can toggle it in **New Project** or **Project Settings**. In both forms,
+expand **Models** to review the [four model roles](decision-models.md#worker-routing).
+Select **Enable Routing & Create** or **Enable Routing & Save** to approve delegation.
 If the roles are incomplete, you can still save planning alone.
 Worker providers can receive assignments,
 reports and data from enabled sources. Extra requests may cost more.
@@ -247,9 +257,9 @@ and previous conversations intact.
 
 ## Worker agents
 
-In **New Project** or **Project Settings**, enable Orchestration, open
-**Advanced**, choose a **Worker Model**, then turn on **Worker Agents**. Selecting
-**None** clears the default and turns workers off. If a selected worker model
+In **New Project** or **Project Settings** with Orchestration on, open
+**Advanced**, choose a **Worker Model**, then turn on **Worker Agents**.
+Turn off **Worker Agents** to stop delegation while keeping your choices. If a selected worker model
 becomes unavailable, Fritz keeps ordinary chat available without delegation.
 
 With a chat model that supports tools, try asking

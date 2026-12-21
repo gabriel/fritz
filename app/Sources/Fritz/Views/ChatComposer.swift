@@ -198,17 +198,23 @@ struct ComposerOrchestration {
                 if routing.usePlanModel != true { append("Complex Tasks", routing.reasoning) }
             }
         }
-        var seen = Set<String>()
-        title = roles.map { Self.shortName($0.1) }.filter { seen.insert($0).inserted }.joined(separator: " / ")
+        title = ChatModelOption.orchestrationTitle(roles.map { $0.1 })
         self.roles = roles.map { "\($0.0) · \($0.1.displayName)" }.joined(separator: "\n")
+    }
+}
+
+extension ChatModelOption {
+    static func orchestrationTitle(_ models: [Self]) -> String {
+        var seen = Set<String>()
+        return models.map(\.orchestrationName).filter { seen.insert($0).inserted }.joined(separator: " / ")
     }
 
     // Strip vendor prefixes, version numbers and snapshot dates from the compact
     // label only. Keep the full provider-supplied name in the picker and help.
-    private static func shortName(_ model: ChatModelOption) -> String {
-        let name = model.displayName.components(separatedBy: ": ").last ?? model.displayName
+    var orchestrationName: String {
+        let name = displayName.components(separatedBy: ": ").last ?? displayName
         let basename = name.split(separator: "/").last.map(String.init) ?? name
-        let vendors = [model.displayProvider.name.lowercased(), "openai", "anthropic", "google", "meta",
+        let vendors = [displayProvider.name.lowercased(), "openai", "anthropic", "google", "meta",
                        "mistralai", "amazon", "alibaba", "openrouter"]
         var words = basename.split { $0.isWhitespace || "-_:()".contains($0) }.map(String.init)
         while let word = words.first, vendors.contains(word.lowercased()) { words.removeFirst() }
