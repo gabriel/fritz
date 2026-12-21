@@ -383,8 +383,11 @@ path = pathlib.Path('github.json')
 state = json.loads(path.read_text()) if path.exists() else None
 failure = pathlib.Path('gh-failure')
 if failure.exists():
-    message = failure.read_text()
-    failure.unlink()
+    message, _, remaining = failure.read_text().partition('\n')
+    if remaining:
+        failure.write_text(remaining)
+    else:
+        failure.unlink()
     raise SystemExit(message)
 if args[0] == 'api':
     if args[1] == 'repos/gabriel/fritz':
@@ -441,6 +444,7 @@ if args[:2] == ['release', 'upload'] and os.environ.get('GH_UPLOAD_FAILURE') == 
                         args = [str(scripts / "publish-update.sh"), channel]
                     else:
                         args = [str(scripts / "promote-release.sh")]
+                    env = environment
                     if invocation == 'publish-beta':
                         # An interrupted first upload leaves a draft; the real retry resumes it.
                         result = subprocess.run([sys.executable, str(scripts / 'publish-github-release.py'), 'beta'],
@@ -449,7 +453,7 @@ if args[:2] == ['release', 'upload'] and os.environ.get('GH_UPLOAD_FAILURE') == 
                         self.assertTrue(json.loads(github_state.read_text())['isDraft'])
                         # The access check fails once, then GitHub accepts the upload but loses the reply.
                         failure.write_text('gh: No server is currently available (HTTP 503)')
-                    env = dict(environment, GH_UPLOAD_FAILURE='after') if invocation == 'publish-beta' else environment
+                        env = dict(environment, GH_UPLOAD_FAILURE='after')
                     result = subprocess.run(["/bin/bash", *args], env=env,
                                             capture_output=True, text=True)
                     self.assertEqual(result.returncode, 0, result.stderr)
@@ -489,14 +493,20 @@ if args[:2] == ['release', 'upload'] and os.environ.get('GH_UPLOAD_FAILURE') == 
             self.assertIn('refusing to overwrite', result.stderr)
             self.assertEqual(github_state.read_bytes(), immutable_release)
             archive.write_bytes(original_archive)
-            # GitHub auth failures must stop before publishing an update feed.
+            # A persistent outage and a single auth failure must both stop before feed publication.
             commands.unlink()
-            failure.write_text('authentication failed (HTTP 403)')
-            result = subprocess.run(['/bin/bash', str(scripts / 'publish-update.sh'), 'release'],
-                                    env=environment, capture_output=True, text=True)
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn('HTTP 403', result.stderr)
-            self.assertFalse(commands.exists())
+            for message, attempts, diagnostic in (
+                ('authentication failed (HTTP 403)', 1, 'HTTP 403'),
+                ('service unavailable (HTTP 503)', 4, 'mise publish-release'),
+            ):
+                with self.subTest(message=message):
+                    failure.write_text((message + '\n') * attempts)
+                    result = subprocess.run(['/bin/bash', str(scripts / 'publish-update.sh'), 'release'],
+                                            env=environment, capture_output=True, text=True, timeout=30)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn(diagnostic, result.stderr)
+                    self.assertFalse(failure.exists())
+                    self.assertFalse(commands.exists())
 
             # Replacing the staged app must not let an unrelated artifact publish.
             (contents / "Info.plist").write_bytes(plistlib.dumps({
