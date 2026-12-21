@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "catalog_version": 40,
-  "generated_at": "2026-12-21T01:54:06+00:00",
+  "catalog_version": 41,
+  "generated_at": "2026-12-21T01:56:24+00:00",
   "minimum_rel_version": "0.1.11",
   "verification_contract": "A verified model completed REL's bounded text generation and synthetic tool-call round trip through the named provider adapter.",
   "providers": [
@@ -37100,6 +37100,7 @@
         "disable_thinking": false,
         "memory_gb": 54,
         "license_url": "https://ollama.com/library/mistral-5-nano:latest",
+        "weights_url": "https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview",
         "limit": {
           "context": 1048576,
           "source_url": "https://ollama.com/library/mistral-5-nano:latest"
@@ -37144,6 +37145,7 @@
         "disable_thinking": false,
         "memory_gb": 221,
         "license_url": "https://ollama.com/library/mistral-5-flash:latest",
+        "weights_url": "https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview",
         "limit": {
           "context": 1048576,
           "source_url": "https://ollama.com/library/mistral-5-flash:latest"
