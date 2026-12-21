@@ -56,10 +56,11 @@ import FritzUpdates
             let left = sidebar.convert(sidebar.bounds, to: host)
             let right = chatPane.convert(chatPane.bounds, to: host)
             XCTAssertGreaterThan(left.width, 0)
-            XCTAssertGreaterThan(right.width, 0)
             XCTAssertGreaterThanOrEqual(left.minX, 0, "Sidebar clipped at \(width)")
-            XCTAssertGreaterThanOrEqual(right.minX, left.maxX)
             XCTAssertLessThanOrEqual(right.maxX, width, "Chat clipped at \(width)")
+            // The native detail background can extend under the sidebar.
+            let visibleChatWidth = min(width, right.maxX) - max(left.maxX, right.minX)
+            XCTAssertGreaterThanOrEqual(visibleChatWidth, 320, "Composer squeezed at \(width)")
         }
     }
 
