@@ -55,10 +55,16 @@ def main():
         # compiler caches. Cargo's own lock ends before tests/staging consume outputs.
         locks.append(acquire_lock(BUILD_ROOT / ".lock", f"build outputs: {BUILD_ROOT}"))
 
+    # SwiftPM records the absolute path of the optionally mounted Metal compiler
+    # in the app's build state. CI can remount it without changing Xcode versions.
+    app_scratch = CHECKOUT / "swift-app"
+    if metal := os.environ.get("FRITZ_CI_METAL_COMPILER"):
+        app_scratch = CHECKOUT / ("swift-app-" + hashlib.sha256(os.fsencode(metal)).hexdigest()[:16])
+
     paths = {
         "CARGO_TARGET_DIR": BUILD_ROOT / "cargo",
         "FRITZ_SWIFT_BUILD": CHECKOUT / "swift",
-        "FRITZ_APP_SWIFT_BUILD": CHECKOUT / "swift-app",
+        "FRITZ_APP_SWIFT_BUILD": app_scratch,
         "FRITZ_DERIVED_DATA": CHECKOUT / "DerivedData",
         "FRITZ_SWIFT_CACHE": CACHE_ROOT / "swift-packages",
         "FRITZ_XCODE_CACHE": CACHE_ROOT / "xcode-packages",
