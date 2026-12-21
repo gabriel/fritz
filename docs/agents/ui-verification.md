@@ -82,6 +82,10 @@ the following surfaces, include these behaviors:
   New Chat remembers each explicit model choice. Check the compact Astra / Sol /
   Luna label, hover details, planning alone and shared roles. Check the regular
   model picker when Orchestration is off.
+  In both appearances, check that the action buttons in New Project, Project
+  Settings and Advanced use Liquid Glass on macOS 26 and later. Check that
+  Cancel matches Advanced and only the primary action is tinted when Save
+  appears alongside setup or routing. Verify Retry and disabled buttons.
   Check Project Settings for the active and an inactive project. Verify both show
   the saved choices and no instructions field. In New Project and Project Settings,
   check that a single Directory menu shows the current path. Choose a long

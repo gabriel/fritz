@@ -266,13 +266,15 @@ struct ProjectEditor: View {
                 } feedback: {
                     if let inventoryError {
                         Text(inventoryError).foregroundStyle(.red)
-                        Button("Retry") { refresh = UUID() }
+                        retryButton { refresh = UUID() }
                     } else if needsDecisions && inventory == nil {
                         ProgressView("Loading Decision Models")
                     }
                 }
             } actions: {
-                Button("Done") { showingAdvanced = false }.keyboardShortcut(.defaultAction)
+                Button("Done") { showingAdvanced = false }
+                    .buttonStyle(FritzButtonStyle(.floatingPrimary))
+                    .keyboardShortcut(.defaultAction)
             }
             .padding(.top, 12)
             .frame(width: 520, height: 540)
@@ -308,7 +310,14 @@ struct ProjectEditor: View {
     }
 
     private var cancel: some View {
-        Button("Cancel") { state.projectEditor = nil }.keyboardShortcut(.cancelAction)
+        Button("Cancel") { state.projectEditor = nil }
+            .buttonStyle(FritzButtonStyle(.floating))
+            .keyboardShortcut(.cancelAction)
+    }
+
+    private func retryButton(_ action: @escaping () -> Void) -> some View {
+        Button("Retry", action: action)
+            .buttonStyle(FritzButtonStyle(.floating))
     }
 
     @ViewBuilder private var saveError: some View {
@@ -377,19 +386,20 @@ struct ProjectEditor: View {
                             .fontWeight(.semibold)
                         }
                         .accessibilityLabel("Continue")
+                        .buttonStyle(FritzButtonStyle(.floatingPrimary, size: .extraLarge))
                         .disabled(!canSave)
                         .keyboardShortcut(.defaultAction)
                     }
                 }
-                .buttonStyle(FritzButtonStyle(.floatingPrimary, size: .extraLarge))
-                HStack(spacing: 20) {
+                HStack(spacing: 8) {
                     if request.choosingModel, model?.connectionID == nil, providers.defaultChatModel == nil,
                        modelLoaded || providers.error != nil {
-                        Button("Create Without Model") { save(nil) }.disabled(!canSave)
+                        Button("Create Without Model") { save(nil) }
+                            .buttonStyle(FritzButtonStyle(.floating))
+                            .disabled(!canSave)
                     }
                     cancel
                 }
-                .buttonStyle(FritzButtonStyle(.link))
             }
             .frame(maxWidth: 500)
             .padding(24)
@@ -412,10 +422,10 @@ struct ProjectEditor: View {
             } else if !modelLoaded {
                 if let modelLoadError {
                     Text(modelLoadError).foregroundStyle(.red)
-                    Button("Retry") { Task { await loadModel() } }
+                    retryButton { Task { await loadModel() } }
                 } else if let error = providers.error {
                     Text(error).foregroundStyle(.red)
-                    Button("Retry") { Task { await providers.refresh() } }
+                    retryButton { Task { await providers.refresh() } }
                 } else {
                     ProgressView("Loading Providers")
                 }
@@ -426,7 +436,7 @@ struct ProjectEditor: View {
                     Text(error).foregroundStyle(.red)
                 } else if let inventoryError {
                     Text(inventoryError).foregroundStyle(.red)
-                    Button("Retry") { refresh = UUID() }
+                    retryButton { refresh = UUID() }
                 } else if model?.connectionID == nil {
                     Text("The Plan Model breaks your request into tasks.")
                 } else if inventory == nil {
@@ -650,12 +660,17 @@ struct ProjectEditor: View {
         let changedModel = modelEdited && model?.id != initialModelID
         let needsSetup = model?.connectionID == nil
         let waiting = orchestration.enabled && !needsSetup && inventory == nil && inventoryError == nil
+        let primary = FritzButtonStyle(.floatingPrimary, size: creating ? .extraLarge : nil)
+        let secondary = FritzButtonStyle(.floating)
         if needsSetup {
             if !creating && !modelEdited {
-                Button("Save") { save(nil) }.disabled(!canSave || !modelLoaded)
+                Button("Save") { save(nil) }
+                    .buttonStyle(model == nil ? primary : secondary)
+                    .disabled(!canSave || !modelLoaded)
             }
             if model != nil || creating || modelEdited {
                 Button(provider.provider.isNative ? "Set Up Model…" : "Set Up Provider…") { setup = model }
+                    .buttonStyle(primary)
                     .disabled(!modelLoaded || model == nil)
                     .keyboardShortcut(.defaultAction)
             }
@@ -665,11 +680,13 @@ struct ProjectEditor: View {
                 Button(creating ? "Enable Routing & Create" : "Enable Routing & Save") {
                     save(choice, approvedRouting: proposal)
                 }
+                .buttonStyle(creating ? primary : secondary)
                 .disabled(!canSave || !modelLoaded)
                 .keyboardShortcut(creating ? .defaultAction : nil)
             }
             if !offerRouting || !creating {
                 Button(creating ? "Create Project" : "Save") { save(choice) }
+                    .buttonStyle(primary)
                     .disabled(!canSave || !modelLoaded || waiting)
                     .keyboardShortcut(.defaultAction)
             }
