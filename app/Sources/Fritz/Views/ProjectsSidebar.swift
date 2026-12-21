@@ -1,9 +1,20 @@
 import FritzUI
 import SwiftUI
 
-struct ProjectsSidebar: View {
+struct ProjectsSplitView<Detail: View>: View {
     let workspace: WorkspaceStore
     @Binding var editor: ProjectEditorRequest?
+    @ViewBuilder let detail: () -> Detail
+
+    var body: some View {
+        NavigationSplitView {
+            sidebar.navigationSplitViewColumnWidth(min: 180, ideal: 240, max: 360)
+        } detail: {
+            detail().frame(minWidth: ChatVisualStyle.minimumWindowWidth)
+        }
+        .navigationSplitViewStyle(.balanced)
+        .frame(minWidth: ChatVisualStyle.minimumWindowWidth, minHeight: 440)
+    }
 
     private var selection: Binding<UUID?> {
         Binding(get: { workspace.selectedChat?.projectID }, set: { id in
@@ -12,7 +23,7 @@ struct ProjectsSidebar: View {
         })
     }
 
-    var body: some View {
+    private var sidebar: some View {
         ScrollViewReader { proxy in
             List(selection: selection) {
                 Label("Global Chat", systemImage: "globe")

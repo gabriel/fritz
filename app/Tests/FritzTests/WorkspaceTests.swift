@@ -15,6 +15,44 @@ import FritzUpdates
         return url
     }
 
+    func testResizingKeepsBothProjectColumnsInsideTheWindow() async throws {
+        let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: try directory())
+        await workspace.restoreConversation()
+        let host = NSHostingView(rootView: ProjectsSplitView(workspace: workspace, editor: .constant(nil)) {
+            Color.clear
+        }.fritzWindowBackground())
+        host.sizingOptions = []
+        let window = NSWindow(contentRect: NSRect(x: -10_000, y: -10_000, width: 960, height: 680),
+                              styleMask: [.titled, .resizable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.orderBack(nil)
+        defer { window.close() }
+
+        func findSplit(in view: NSView) -> NSSplitView? {
+            if let split = view as? NSSplitView { return split }
+            for child in view.subviews {
+                if let split = findSplit(in: child) { return split }
+            }
+            return nil
+        }
+        host.layoutSubtreeIfNeeded()
+        let split = try XCTUnwrap(findSplit(in: host))
+        split.setPosition(316, ofDividerAt: 0)
+        for width: CGFloat in [792, 540, 960] {
+            window.setContentSize(NSSize(width: width, height: 680))
+            host.layoutSubtreeIfNeeded()
+            let sidebar = try XCTUnwrap(split.arrangedSubviews.first)
+            let chat = try XCTUnwrap(split.arrangedSubviews.last)
+            let left = sidebar.convert(sidebar.bounds, to: host)
+            let right = chat.convert(chat.bounds, to: host)
+            XCTAssertGreaterThan(left.width, 0)
+            XCTAssertGreaterThanOrEqual(left.minX, 0, "Sidebar clipped at \(width)")
+            XCTAssertGreaterThanOrEqual(right.minX, left.maxX)
+            XCTAssertLessThanOrEqual(right.maxX, width, "Chat clipped at \(width)")
+        }
+    }
+
     func testRestoresDraftWithoutInheritingLegacyHistoryOrFolderAccess() async throws {
         let root = try directory()
         let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: root)

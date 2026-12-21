@@ -466,9 +466,8 @@ private struct FritzWorkspaceView: View {
     @State private var evaluatingDecisionID: String?
 
     var body: some View {
-        content
+        ProjectsSplitView(workspace: state.workspace, editor: $state.projectEditor) { workspace }
             .fritzWindowBackground()
-            .frame(minWidth: ChatVisualStyle.minimumWindowWidth, minHeight: 440)
             .toastHost(state.workspace.errorToasts)
             .task {
                 await state.workspace.restoreConversation()
@@ -499,16 +498,6 @@ private struct FritzWorkspaceView: View {
                     state.localChat.stop(model.id)
                 })
             }
-    }
-
-    private var content: some View {
-        NavigationSplitView {
-            ProjectsSidebar(workspace: state.workspace, editor: $state.projectEditor)
-                .navigationSplitViewColumnWidth(min: 180, ideal: 240, max: 360)
-        } detail: {
-            workspace.frame(minWidth: ChatVisualStyle.minimumWindowWidth)
-        }
-        .navigationSplitViewStyle(.balanced)
     }
 
     private func openModels(_ location: ModelsLocation) {
