@@ -258,6 +258,10 @@ storage selects fresh outputs because SwiftPM and CMake record absolute paths.
 The toolchain fingerprint includes Apple, Rust, and CMake versions.
 SwiftPM and Xcode state remain checkout-specific
 within that root because their databases contain absolute source paths.
+CI also adds a hash of the Metal compiler path (`FRITZ_CI_METAL_COMPILER`)
+to the app's `swift-app` scratch directory name. When macOS remounts the
+toolchain, SwiftPM gets fresh app build state while Cargo, Xcode and the
+shared caches keep their existing paths.
 
 `FRITZ_CACHE_ROOT` remains
 `$BUILDS_ROOT/Machine/Fritz/ci/shared/<toolchain-fingerprint>` for shared Swift/Xcode
