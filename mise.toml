@@ -12,9 +12,9 @@ gh = "2.103.3"
 sccache = "0.18.0"
 
 [tools."http:llama-cpp"]
-version = "1579b02545274244eb159d204218d8dfab37baf0"
+version = "6a72ead8115d17ffe8d37bd32d49cd1135548f96"
 url = "https://codeload.github.com/ggml-org/llama.cpp/tar.gz/{{ version }}"
-checksum = "sha256:4dbb399c78926173db017bf6305c2293193d6701def327ecb886790ec8016862"
+checksum = "sha256:f0bb988e0bb224aa906e5e6da08833757d25ad67a019f2b34b0029efd8827ccc"
 format = "tar.gz"
 strip_components = 1
 

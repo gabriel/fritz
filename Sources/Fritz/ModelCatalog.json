@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "catalog_version": 39,
-  "generated_at": "2026-12-21T01:49:35+00:00",
+  "catalog_version": 40,
+  "generated_at": "2026-12-21T01:54:06+00:00",
   "minimum_rel_version": "0.1.11",
   "verification_contract": "A verified model completed REL's bounded text generation and synthetic tool-call round trip through the named provider adapter.",
   "providers": [
@@ -37084,6 +37084,94 @@
             "default": "xhigh"
           }
         ]
+      },
+      {
+        "id": "ollama-mistral-5-nano-latest-958508076de8",
+        "name": "Mistral 5 Nano",
+        "family": "Mistral",
+        "category": "llm",
+        "repository": "library/mistral-5-nano",
+        "revision": "2b1be44154eb6664b7df20f04238136ee3b2b12ba515c895e26bc2174ba328e0",
+        "file": "ollama-mistral-5-nano-latest-958508076de8.gguf",
+        "size": 53016190400,
+        "sha256": "958508076de80ddcc73e78727ef4e9673877253e21d34a97520a75a46936d9b8",
+        "architecture": "nemochonk",
+        "quantization": "Q4_K_M",
+        "disable_thinking": false,
+        "memory_gb": 54,
+        "license_url": "https://ollama.com/library/mistral-5-nano:latest",
+        "limit": {
+          "context": 1048576,
+          "source_url": "https://ollama.com/library/mistral-5-nano:latest"
+        },
+        "ollama_tag": "latest",
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ],
+        "kv_cache_estimate": {
+          "tokens": 8192,
+          "standard_bytes": 140705792,
+          "quantized_bytes": 104136704
+        },
+        "runtime_verified": false,
+        "release_date": "2026-12-17",
+        "release_date_source_url": "https://mistral.ai/news/mistral-5",
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "low",
+              "high",
+              "max"
+            ],
+            "default": "high"
+          }
+        ]
+      },
+      {
+        "id": "ollama-mistral-5-flash-latest-0914b33c89df",
+        "name": "Mistral 5 Flash",
+        "family": "Mistral",
+        "category": "llm",
+        "repository": "library/mistral-5-flash",
+        "revision": "ed12bb169c1aaf4c6487c4502f847615d31853fe5361f603b3d204509178146a",
+        "file": "ollama-mistral-5-flash-latest-0914b33c89df.gguf",
+        "size": 232270783232,
+        "sha256": "0914b33c89df6c0b64344c919bf78027fac0e9d5d2ff2476a8bc5016ae789d49",
+        "architecture": "nemochonk",
+        "quantization": "Q4_K_M",
+        "disable_thinking": false,
+        "memory_gb": 221,
+        "license_url": "https://ollama.com/library/mistral-5-flash:latest",
+        "limit": {
+          "context": 1048576,
+          "source_url": "https://ollama.com/library/mistral-5-flash:latest"
+        },
+        "ollama_tag": "latest",
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ],
+        "kv_cache_estimate": {
+          "tokens": 8192,
+          "standard_bytes": 244203520,
+          "quantized_bytes": 189349888
+        },
+        "runtime_verified": false,
+        "release_date": "2026-12-17",
+        "release_date_source_url": "https://mistral.ai/news/mistral-5",
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "low",
+              "high",
+              "max"
+            ],
+            "default": "high"
+          }
+        ]
       }
     ]
   },
@@ -37253,7 +37341,7 @@
         "source_revision": "2afeaccc760165386c2dd52e78b851b1b53cb752",
         "compiler_sha256": "c04ab1c7929d41185d3c80e61ae0088a47a2c66438947f9dcc499b020f2b4cb5",
         "typed_mapping_revision": "431b8e1ecc501cdb76c118fe58907a0a004d6fc0",
-        "engine_revision": "1579b02545274244eb159d204218d8dfab37baf0",
+        "engine_revision": "6a72ead8115d17ffe8d37bd32d49cd1135548f96",
         "max_prompt_tokens": 2048,
         "qualification": "Experimental; workflow qualification requires cohort-specific native parity and quality evidence.",
         "files": [

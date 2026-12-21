@@ -29,7 +29,7 @@ Laya and Kev raw logits pass through their pinned calibration artifacts before t
 Bosun 3.1 0.6B F16 is another experimental engine under the existing local
 `ollaya` provider and wire identifier. Fritz loads its installed GGUF through the
 bundled llama.cpp Metal runtime, pinned at
-`1579b02545274244eb159d204218d8dfab37baf0`. The catalog pins the original compiler,
+`6a72ead8115d17ffe8d37bd32d49cd1135548f96`. The catalog pins the original compiler,
 serving contract, tokenizer, template, license and merged GGUF by revision and
 checksum. Inference needs no separate base or LoRA download. Its exact compiler
 assigns presented candidate slots, and its readout uses final-prompt logits for

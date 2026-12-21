@@ -23,6 +23,15 @@ Local Models, or reopen it to see transfer speed and estimated time remaining.
 Choose **Stop Download** in the sheet or the model’s context menu. Restart in
 the same folder to resume. Find licenses in **Settings → General → Licenses**.
 
+### Mistral 5
+
+Fritz can download [Mistral 5 Nano and Flash](https://mistral.ai/news/mistral-5)
+from the Ollama registry and run their NemoChonk GGUFs directly in text mode.
+The Q4_K_M downloads are about 53 GB for Nano and 232 GB for Flash. Check
+**Runnable** and available disk space before downloading. Both models support
+Low, High (default) and Max reasoning effort. **Automatic** fits the context
+window to available memory, up to the models’ 1M-token limit.
+
 ### Import from Hugging Face
 
 In **Local Models**, choose **Import from Hugging Face**, paste a public model
