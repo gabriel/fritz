@@ -103,8 +103,7 @@ description = "Compile the Swift test packages"
 shell = "{{ vars.locked_shell }}"
 run = '''
 swift build --build-tests --scratch-path "$FRITZ_SWIFT_BUILD" --cache-path "$FRITZ_SWIFT_CACHE"
-# The optional Metal toolchain can remount at a new path between CI runs.
-swift build --build-tests --disable-build-manifest-caching --package-path app --scratch-path "$FRITZ_APP_SWIFT_BUILD" --cache-path "$FRITZ_SWIFT_CACHE"
+swift build --build-tests --package-path app --scratch-path "$FRITZ_APP_SWIFT_BUILD" --cache-path "$FRITZ_SWIFT_CACHE"
 '''
 
 [tasks.probe-capabilities]

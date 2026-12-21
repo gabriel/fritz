@@ -17,3 +17,5 @@ gh doesn't work when I am running from different machine
 ## Delegated verification
 
 Monitor the ready PR for codex/gabriel/retry-github-release on gabriel/fritz through completion, including the runner-ci Mac mini tests and both builds. Follow AGENTS.md. Investigate and fix failures, commit and push any needed fixes, and monitor each new head until green. Keep tests off the local desktop. Do not merge or publish releases. Report the checked SHA, checks and any blockers.
+
+The test-only pre-fix run 50916935629 with --disable-build-manifest-caching failed to resolve the same stale Metal toolchain path. If PR fails the same way, please replace that flag and related docs with a fix that keys the CI Swift app scratch path on the active Metal toolchain location (e.g. xcrun --sdk macosx --find metal or xcrun --show-toolchain-path --toolchain Metal). Avoid resetting all Cargo/Xcode caches. I'll wait for your fix and monitor the pre-fix regression separately as needed.

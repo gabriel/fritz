@@ -155,6 +155,8 @@ jobs:
           # must not reuse build state pointing at the previous volume.
           ci_root=$(cd "${BUILDS_ROOT:-$HOME/Builds}/Machine/Fritz/ci" && pwd -P)
           runner_key=$(printf '%s\0' "$RUNNER_NAME" "$ci_root" | shasum -a 256 | cut -c 1-16)
+          metal_compiler=$(xcrun --sdk macosx --find metal)
+          echo "FRITZ_CI_METAL_COMPILER=$metal_compiler" >> "$GITHUB_ENV"
           # Keep Cargo/CMake outputs, Swift scratch, DerivedData, and their locks
           # runner-local. Retain the existing shared download/compiler caches.
           echo "FRITZ_BUILD_ROOT=$ci_root/runners/$runner_key/$fingerprint" >> "$GITHUB_ENV"
