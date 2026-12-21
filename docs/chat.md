@@ -137,8 +137,9 @@ selectable without extra controls until their capabilities are reviewed and adde
 
 Beside the model search field, the chip icon opens **Local Models** and the cloud
 icon opens **Remote Models**. In a project, the branching arrow opens
-[**Project Settings**](#projects) for Orchestration. The same buttons appear in
-the center of the chat toolbar. Use the **Local** and **Remote** filters to narrow the list.
+[**Project Settings**](#projects) for Orchestration. Click the free-memory
+indicator at the top right for the same shortcuts in **Model Status**.
+Use the **Local** and **Remote** filters to narrow the list.
 Provider filters fill up to two rows, with OpenAI, Anthropic, Google, Ollama, and
 OpenRouter first. The ellipsis shows additional providers. The selected model’s
 provider appears first in the model sections. Search includes all configured
@@ -149,7 +150,7 @@ and setups, and can fill remaining slots with previously set up local models.
 
 Return sends, Shift-Return inserts a newline, and Escape stops generation.
 Use ⌘1 for chat, ⌘2 for the browser and ⌘, for Settings. Open Local Models and
-Remote Models from the toolbar or Models menu.
+Remote Models from **Model Status** or the **Models** menu.
 
 ## Activity and usage
 

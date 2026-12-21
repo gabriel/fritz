@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Shared by the chat toolbar and the model picker.
+/// The model picker and Model Status share the Orchestration symbol.
 public struct OrchestrationButton: View {
   public nonisolated static let systemImage = "arrow.triangle.branch"
   private let action: () -> Void

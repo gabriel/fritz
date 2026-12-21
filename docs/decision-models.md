@@ -5,8 +5,9 @@
 ## Decisions in chat
 
 Open **Settings → Tools** for the chat decision tool.
-The branching arrow in the toolbar or model picker opens the current
-[project’s Orchestration settings](chat.md#projects). Global Chat uses one
+In a project, click the free-memory indicator at the top right and choose
+**Orchestration** to open [**Project Settings**](chat.md#projects). The
+branching arrow in the model picker opens the same form. Global Chat uses one
 chat model and omits the Decision Tool. [Automatic memories](chat.md#automatic-memories)
 remain a separate preference.
 

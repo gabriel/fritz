@@ -37,7 +37,7 @@ the following surfaces, include these behaviors:
   search, archive, restore, delete cancellation and confirmed deletion. Check
   that a mock history lookup excludes archived and deleted messages.
   Confirm New Chat, Previous Chats, Context and Browser are grouped on the left,
-  Local Models and Remote Models in the middle, and status on the right. Open Chat Context with the brain button.
+  the center is clear and Model Status is on the right. Open Chat Context with the brain button.
   Confirm the composer no longer shows a separate info button.
   Check the resizable Settings sidebar and keyboard selection in both
   appearances. Reopen Context and confirm a single window follows the selected
@@ -54,7 +54,7 @@ the following surfaces, include these behaviors:
   its current chat, draft and model. Check that Previous Chats and Archived show
   only the selected project’s history. Archive and restore from the toolbar.
   Enable Orchestration in a project and the Decision Tool in Settings → Tools. Check that Global Chat
-  has a single model with no branching arrow in the toolbar or picker. Verify
+  has a single model with no Orchestration shortcut in Model Status or the picker. Verify
   Context omits worker and decision controls. Pick a different model and check
   that a new global conversation uses it after relaunch. Switch to a project
   and confirm its own model and Orchestration settings are intact.
@@ -117,6 +117,10 @@ the following surfaces, include these behaviors:
 - **Local model status:** Check the upper-right toolbar at minimum and normal
   widths. Verify the chat extends to the bottom inset with no status bar or View
   toggle. Check the free memory percentage with no model loaded and during remote chat.
+  Open Model Status with no local model running and again with a loaded model.
+  Verify Local Models and Remote Models are available in both cases. In a project,
+  verify Orchestration opens that project’s settings. Check keyboard navigation
+  and confirm each action dismisses the popover before opening its destination.
   Load a local model without sending a message. Check its short name and separator
   before the percentage, and its full name and free/total GiB in the popover.
   Check the green indicator for a loaded or running model and the orange clock
@@ -217,7 +221,7 @@ the following surfaces, include these behaviors:
   remain searchable and filterable. Cancel each setup and check the previous
   choice, then complete setup and verify selection after relaunch. Check distinct
   connections for one remote model and feedback when a selected model is removed.
-  Open both catalogs from the chat toolbar and check the Decision Models filter.
+  Open both catalogs from Model Status and check the Decision Models filter.
   In Local Models, start an installed
   decision model while a local chat model is running. Verify both statuses, reject
   a second decision start, and verify that Stop and Quit release the decision worker.
@@ -336,7 +340,7 @@ the following surfaces, include these behaviors:
   results, check that installed Fritz models
   show the drive icon alone and Ollama models show the provider name once.
   In a project, verify the chip, cloud and branching arrow beside search match
-  the toolbar. Each should dismiss the picker and open Local Models, Remote Models
+  the actions in Model Status. Each should dismiss the picker and open Local Models, Remote Models
   or Project Settings. In both appearances, select Advanced and expand
   Local-Only Worker Sources and check switch alignment and keyboard access.
   Confirm that the routing Decision Model can differ from the Chat Decision

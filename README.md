@@ -55,8 +55,9 @@ follow-up questions, time calculations, file actions and reminder intent.
    [**Context**](docs/chat.md#context-and-browsing) with the brain in the toolbar
    and choose a section in the sidebar to edit prompts, manage memories,
    [import skills](docs/chat.md#skills) or configure tools. **Overview** shows
-   the assembled prompt and token estimate. In a project, the branching arrow
-   beside **Remote Models** in the toolbar or model picker opens **Project Settings**.
+   the assembled prompt and token estimate. Click the free-memory indicator
+   at the top right to open **Local Models** or **Remote Models**. In a project,
+   choose **Orchestration** there to open **Project Settings**.
    Turn on **Enable Orchestration** in **New Project** or **Project Settings**
    for planning. Review the Plan, Decision, Worker and Fast models before enabling
    [read-only workers](docs/chat.md#worker-agents). **Balanced** is the default

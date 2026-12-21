@@ -511,6 +511,10 @@ private struct FritzWorkspaceView: View {
         .navigationSplitViewStyle(.balanced)
     }
 
+    private func openModels(_ location: ModelsLocation) {
+        openWindow(id: location == .local ? "local-models" : "remote-models")
+    }
+
     private var configureOrchestration: (() -> Void)? {
         guard let project = state.workspace.selectedChat?.project else { return nil }
         return { state.projectEditor = ProjectEditorRequest(project: project) }
@@ -520,8 +524,7 @@ private struct FritzWorkspaceView: View {
         Group {
             if let chat = state.workspace.selectedChat {
                 ChatView(store: chat, providers: state.providers, localModels: state.localModels,
-                         openModels: { openWindow(id: $0 == .local ? "local-models" : "remote-models") },
-                         configureOrchestration: configureOrchestration,
+                         openModels: openModels, configureOrchestration: configureOrchestration,
                          browserTabs: browserTabs, calendar: state.calendar, integrations: state.integrations,
                          showMemories: { memories = $0 })
                     .id(chat.threadID)
@@ -555,17 +558,11 @@ private struct FritzWorkspaceView: View {
                 Button("Browser", systemImage: "safari") { openWindow(id: "browser") }
                     .help("Browser")
             }
-            ToolbarItemGroup(placement: .principal) {
-                Button("Local Models", systemImage: "cpu") { openWindow(id: "local-models") }
-                    .labelStyle(.iconOnly).help("Local Models")
-                Button("Remote Models", systemImage: "cloud") { openWindow(id: "remote-models") }
-                    .labelStyle(.iconOnly).help("Remote Models")
-                if let configureOrchestration { OrchestrationButton(action: configureOrchestration) }
-            }
             ToolbarItemGroup(placement: .primaryAction) {
                 let instances = localModelInstances
                 ModelStatusButton(models: activeLocalModels(instances), chatModel: state.localChat.current?.status,
-                                  modelWeights: modelWeightBytes(instances)) {
+                                  modelWeights: modelWeightBytes(instances), openModels: openModels,
+                                  configureOrchestration: configureOrchestration) {
                     selectedModelStatus = $0
                 }
             }
@@ -696,6 +693,8 @@ private struct ModelStatusButton: View {
     let models: [LocalModelStatus]
     let chatModel: LocalModelStatus?
     let modelWeights: UInt64?
+    let openModels: (ModelsLocation) -> Void
+    let configureOrchestration: (() -> Void)?
     let selectModel: (LocalModelStatus) -> Void
     @State private var freeMemory: UInt64?
     private let totalMemory = ProcessInfo.processInfo.physicalMemory
@@ -770,6 +769,15 @@ private struct ModelStatusButton: View {
                 if let weights {
                     LabeledContent("Model weights", value: "\(weights)G")
                 }
+                Divider()
+                VStack(spacing: 4) {
+                    shortcut("Local Models", systemImage: "cpu") { openModels(.local) }
+                    shortcut("Remote Models", systemImage: "cloud") { openModels(.remote) }
+                    if let configureOrchestration {
+                        shortcut("Orchestration", systemImage: OrchestrationButton.systemImage, action: configureOrchestration)
+                            .accessibilityHint("Opens Project Settings")
+                    }
+                }
             }
             .monospacedDigit()
             .frame(minWidth: 270, idealWidth: 320, maxWidth: 380)
@@ -781,6 +789,20 @@ private struct ModelStatusButton: View {
                 try? await Task.sleep(for: .seconds(2))
             }
         }
+    }
+
+    private func shortcut(_ title: LocalizedStringKey, systemImage: String, action: @escaping () -> Void) -> some View {
+        Button {
+            showingDetails = false
+            action()
+        } label: {
+            Label(title, systemImage: systemImage)
+                .labelStyle(.titleAndIcon)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 4)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(FritzButtonStyle(.panel))
     }
 
     private func gibibytes(_ bytes: UInt64) -> String {
