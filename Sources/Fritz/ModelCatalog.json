@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "catalog_version": 38,
-  "generated_at": "2026-12-16T20:48:00+00:00",
+  "catalog_version": 39,
+  "generated_at": "2026-12-21T01:49:35+00:00",
   "minimum_rel_version": "0.1.11",
   "verification_contract": "A verified model completed REL's bounded text generation and synthetic tool-call round trip through the named provider adapter.",
   "providers": [
@@ -167,7 +167,7 @@
   ],
   "model_info": {
     "source": "https://models.dev/api.json",
-    "imported_at": "2026-12-16T20:40:06+00:00",
+    "imported_at": "2026-12-21T01:46:12+00:00",
     "currency": "USD",
     "unit": "per_million_tokens",
     "providers": {
@@ -7391,6 +7391,58 @@
               "output": 21
             },
             "cost_source_url": "https://ai.google.dev/gemini-api/docs/models/gemini-4-live-translate#pricing"
+          },
+          "gemini-helium": {
+            "id": "gemini-helium",
+            "name": "Gemini Helium",
+            "description": "Google’s multimodal model for high-volume tasks, parallel agents and everyday coding, with five thinking levels.",
+            "family": "gemini",
+            "attachment": true,
+            "reasoning": true,
+            "reasoning_options": [
+              {
+                "type": "effort",
+                "values": [
+                  "minimal",
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh"
+                ],
+                "default": "high"
+              }
+            ],
+            "tool_call": true,
+            "structured_output": true,
+            "temperature": true,
+            "release_date": "2026-12-18",
+            "last_updated": "2026-12-18",
+            "modalities": {
+              "input": [
+                "text",
+                "image",
+                "video",
+                "audio",
+                "pdf"
+              ],
+              "output": [
+                "text"
+              ]
+            },
+            "open_weights": false,
+            "limit": {
+              "context": 1048576,
+              "output": 65536
+            },
+            "cost": {
+              "input": 1.5,
+              "output": 7.5,
+              "cache_read": 0.075,
+              "input_audio": 1.5
+            },
+            "canonical_model_id": "google/gemini-helium",
+            "release_date_source_url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-helium/",
+            "description_source_url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-helium/"
           }
         }
       },
@@ -27912,6 +27964,530 @@
               "output": 0
             },
             "description_source_url": "https://openrouter.ai/scaledown/toolcall-fast:free"
+          },
+          "moonshotai/kimi-k3:tee": {
+            "id": "moonshotai/kimi-k3:tee",
+            "name": "Kimi K3 (TEE)",
+            "description": "Kimi K3 for visual reasoning and coding in a trusted execution environment.",
+            "family": "kimi",
+            "attachment": true,
+            "reasoning": true,
+            "reasoning_options": [
+              {
+                "type": "effort",
+                "values": [
+                  "none",
+                  "low",
+                  "high",
+                  "max"
+                ],
+                "default": "max"
+              }
+            ],
+            "tool_call": true,
+            "interleaved": {
+              "field": "reasoning_details"
+            },
+            "structured_output": true,
+            "temperature": true,
+            "release_date": "2026-07-16",
+            "last_updated": "2026-07-16",
+            "modalities": {
+              "input": [
+                "text",
+                "image",
+                "video"
+              ],
+              "output": [
+                "text"
+              ]
+            },
+            "open_weights": true,
+            "limit": {
+              "context": 1048576,
+              "output": 65535
+            },
+            "cost": {
+              "input": 1.85,
+              "output": 9.5,
+              "cache_read": 0.140045
+            },
+            "canonical_model_id": "moonshotai/kimi-k3",
+            "weights_url": "https://huggingface.co/moonshotai/Kimi-K3",
+            "description_source_url": "https://openrouter.ai/moonshotai/kimi-k3:tee"
+          },
+          "mistralai/mistral-5-nano": {
+            "id": "mistralai/mistral-5-nano",
+            "name": "Mistral 5 Nano",
+            "description": "Mistral’s smaller NemoChonk preview activates 7B of 95B parameters per token for fast reasoning and tool use.",
+            "family": "mistral-nano",
+            "attachment": true,
+            "reasoning": true,
+            "reasoning_options": [
+              {
+                "type": "effort",
+                "values": [
+                  "low",
+                  "high",
+                  "max"
+                ],
+                "default": "high"
+              }
+            ],
+            "tool_call": true,
+            "structured_output": true,
+            "temperature": false,
+            "release_date": "2026-12-17",
+            "last_updated": "2026-12-17",
+            "modalities": {
+              "input": [
+                "text",
+                "image"
+              ],
+              "output": [
+                "text"
+              ]
+            },
+            "open_weights": true,
+            "limit": {
+              "context": 1048576,
+              "output": 262144
+            },
+            "cost": {
+              "input": 0.042,
+              "output": 0.12,
+              "cache_read": 0.005
+            },
+            "canonical_model_id": "mistral/mistral-5-nano",
+            "weights_url": "https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview",
+            "release_date_source_url": "https://mistral.ai/news/mistral-5",
+            "description_source_url": "https://mistral.ai/news/mistral-5"
+          },
+          "mistralai/mistral-5-flash": {
+            "id": "mistralai/mistral-5-flash",
+            "name": "Mistral 5 Flash",
+            "description": "The larger NemoChonk preview activates 24B of 422B parameters per token for coding and complex multi-step tasks.",
+            "family": "mistral-flash",
+            "attachment": true,
+            "reasoning": true,
+            "reasoning_options": [
+              {
+                "type": "effort",
+                "values": [
+                  "low",
+                  "high",
+                  "max"
+                ],
+                "default": "high"
+              }
+            ],
+            "tool_call": true,
+            "structured_output": true,
+            "temperature": false,
+            "release_date": "2026-12-17",
+            "last_updated": "2026-12-17",
+            "modalities": {
+              "input": [
+                "text",
+                "image"
+              ],
+              "output": [
+                "text"
+              ]
+            },
+            "open_weights": true,
+            "limit": {
+              "context": 1048576,
+              "output": 262144
+            },
+            "cost": {
+              "input": 0.084,
+              "output": 0.24,
+              "cache_read": 0.01
+            },
+            "canonical_model_id": "mistral/mistral-5-flash",
+            "weights_url": "https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview",
+            "release_date_source_url": "https://mistral.ai/news/mistral-5",
+            "description_source_url": "https://mistral.ai/news/mistral-5"
+          },
+          "~google/gemini-helium-latest": {
+            "id": "~google/gemini-helium-latest",
+            "name": "Gemini Helium Latest",
+            "description": "Tracks the latest Gemini Helium model for high-volume multimodal work and coding.",
+            "family": "gemini",
+            "attachment": true,
+            "reasoning": true,
+            "reasoning_options": [
+              {
+                "type": "effort",
+                "values": [
+                  "minimal",
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh"
+                ],
+                "default": "medium"
+              }
+            ],
+            "tool_call": true,
+            "structured_output": true,
+            "temperature": true,
+            "release_date": "2026-12-18",
+            "last_updated": "2026-12-18",
+            "modalities": {
+              "input": [
+                "audio",
+                "pdf",
+                "image",
+                "text",
+                "video"
+              ],
+              "output": [
+                "text"
+              ]
+            },
+            "open_weights": false,
+            "limit": {
+              "context": 1048576,
+              "output": 65536
+            },
+            "cost": {
+              "input": 1.5,
+              "output": 7.5,
+              "reasoning": 7.5,
+              "cache_read": 0.075,
+              "input_audio": 1.5
+            },
+            "release_date_source_url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-helium/",
+            "description_source_url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-helium/"
+          },
+          "nex-agi/nex-ic": {
+            "id": "nex-agi/nex-ic",
+            "name": "Nex-IC",
+            "description": "A DeepSeek V4.1 Flash derivative for semiconductor design and analysis of chip diagrams.",
+            "family": "agi",
+            "attachment": true,
+            "reasoning": true,
+            "reasoning_options": [
+              {
+                "type": "toggle",
+                "default": "none"
+              }
+            ],
+            "tool_call": true,
+            "structured_output": true,
+            "temperature": true,
+            "release_date": "2026-12-17",
+            "last_updated": "2026-12-17",
+            "modalities": {
+              "input": [
+                "text",
+                "image"
+              ],
+              "output": [
+                "text"
+              ]
+            },
+            "open_weights": true,
+            "limit": {
+              "context": 262144,
+              "output": 235929
+            },
+            "cost": {
+              "input": 0.6,
+              "output": 2.4,
+              "cache_read": 0.012
+            },
+            "weights_url": "https://huggingface.co/nex-agi/Nex-IC",
+            "description_source_url": "https://openrouter.ai/nex-agi/nex-ic"
+          },
+          "prime-intellect/intellect-4:free": {
+            "id": "prime-intellect/intellect-4:free",
+            "name": "INTELLECT-4 (free)",
+            "description": "Free access to INTELLECT-4 for long tasks that benefit from recursive problem solving.",
+            "family": "intellect",
+            "attachment": false,
+            "reasoning": true,
+            "reasoning_options": [
+              {
+                "type": "effort",
+                "values": [
+                  "low",
+                  "high",
+                  "max"
+                ],
+                "default": "max"
+              }
+            ],
+            "tool_call": true,
+            "structured_output": true,
+            "temperature": true,
+            "release_date": "2026-12-18",
+            "last_updated": "2026-12-19",
+            "modalities": {
+              "input": [
+                "text"
+              ],
+              "output": [
+                "text"
+              ]
+            },
+            "open_weights": true,
+            "limit": {
+              "context": 1048576,
+              "output": 131072
+            },
+            "cost": {
+              "input": 0,
+              "output": 0
+            },
+            "weights_url": "https://huggingface.co/PrimeIntellect/INTELLECT-4",
+            "release_date_source_url": "https://www.primeintellect.ai/blog/intellect-4",
+            "description_source_url": "https://www.primeintellect.ai/blog/intellect-4"
+          },
+          "prime-intellect/intellect-4": {
+            "id": "prime-intellect/intellect-4",
+            "name": "INTELLECT-4",
+            "description": "A 284B model trained to break long tasks into smaller problems and solve them recursively.",
+            "family": "intellect",
+            "attachment": false,
+            "reasoning": true,
+            "reasoning_options": [
+              {
+                "type": "effort",
+                "values": [
+                  "low",
+                  "high",
+                  "max"
+                ],
+                "default": "max"
+              }
+            ],
+            "tool_call": true,
+            "structured_output": true,
+            "temperature": true,
+            "release_date": "2026-12-18",
+            "last_updated": "2026-12-19",
+            "modalities": {
+              "input": [
+                "text"
+              ],
+              "output": [
+                "text"
+              ]
+            },
+            "open_weights": true,
+            "limit": {
+              "context": 1048576,
+              "output": 131072
+            },
+            "cost": {
+              "input": 0.1,
+              "output": 0.4,
+              "cache_read": 0.01
+            },
+            "weights_url": "https://huggingface.co/PrimeIntellect/INTELLECT-4",
+            "release_date_source_url": "https://www.primeintellect.ai/blog/intellect-4",
+            "description_source_url": "https://www.primeintellect.ai/blog/intellect-4"
+          },
+          "google/gemini-helium": {
+            "id": "google/gemini-helium",
+            "name": "Gemini Helium",
+            "description": "Google’s multimodal model for high-volume tasks, parallel agents and everyday coding, with five thinking levels.",
+            "family": "gemini",
+            "attachment": true,
+            "reasoning": true,
+            "reasoning_options": [
+              {
+                "type": "effort",
+                "values": [
+                  "minimal",
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh"
+                ],
+                "default": "medium"
+              }
+            ],
+            "tool_call": true,
+            "structured_output": true,
+            "temperature": true,
+            "release_date": "2026-12-18",
+            "last_updated": "2026-12-18",
+            "modalities": {
+              "input": [
+                "text",
+                "image",
+                "video",
+                "audio",
+                "pdf"
+              ],
+              "output": [
+                "text"
+              ]
+            },
+            "open_weights": false,
+            "limit": {
+              "context": 1048576,
+              "output": 65536
+            },
+            "cost": {
+              "input": 1.5,
+              "output": 7.5,
+              "reasoning": 7.5,
+              "cache_read": 0.075,
+              "input_audio": 1.5
+            },
+            "canonical_model_id": "google/gemini-helium",
+            "release_date_source_url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-helium/",
+            "description_source_url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-helium/"
+          },
+          "deepseek/deepseek-v4.1-flash-1214:tee": {
+            "id": "deepseek/deepseek-v4.1-flash-1214:tee",
+            "name": "DeepSeek V4.1 Flash 1214 (TEE)",
+            "description": "The December update for coding and parallel tool calls, served in a trusted execution environment.",
+            "family": "deepseek-flash",
+            "attachment": true,
+            "reasoning": true,
+            "reasoning_options": [
+              {
+                "type": "effort",
+                "values": [
+                  "none",
+                  "low",
+                  "high",
+                  "max"
+                ],
+                "default": "high"
+              }
+            ],
+            "tool_call": true,
+            "structured_output": true,
+            "temperature": true,
+            "knowledge": "2025-05",
+            "release_date": "2026-12-14",
+            "last_updated": "2026-12-14",
+            "modalities": {
+              "input": [
+                "text",
+                "image"
+              ],
+              "output": [
+                "text"
+              ]
+            },
+            "open_weights": true,
+            "limit": {
+              "context": 1048576,
+              "output": 393216
+            },
+            "cost": {
+              "input": 0.55,
+              "output": 1.4,
+              "cache_read": 0.077
+            },
+            "canonical_model_id": "deepseek/deepseek-v4.1-flash-1214",
+            "weights_url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214",
+            "description_source_url": "https://openrouter.ai/deepseek/deepseek-v4.1-flash-1214:tee"
+          },
+          "~moonshotai/kimi-latest:tee": {
+            "id": "~moonshotai/kimi-latest:tee",
+            "name": "Kimi Latest (TEE)",
+            "description": "Tracks the latest Kimi model available in a trusted execution environment.",
+            "family": "kimi",
+            "attachment": true,
+            "reasoning": true,
+            "reasoning_options": [
+              {
+                "type": "effort",
+                "values": [
+                  "none",
+                  "low",
+                  "high",
+                  "max"
+                ],
+                "default": "max"
+              }
+            ],
+            "tool_call": true,
+            "structured_output": true,
+            "temperature": true,
+            "release_date": "2026-04-27",
+            "last_updated": "2026-04-27",
+            "modalities": {
+              "input": [
+                "text",
+                "image",
+                "video"
+              ],
+              "output": [
+                "text"
+              ]
+            },
+            "open_weights": false,
+            "limit": {
+              "context": 1048576,
+              "output": 65535
+            },
+            "cost": {
+              "input": 1.85,
+              "output": 9.5,
+              "cache_read": 0.140045
+            },
+            "description_source_url": "https://openrouter.ai/~moonshotai/kimi-latest:tee"
+          },
+          "meta/muse-glimmer-1.5": {
+            "id": "meta/muse-glimmer-1.5",
+            "name": "Muse Glimmer 1.5",
+            "description": "Meta’s 30B model for coding and tool use across long conversations, with a 1M-token context window.",
+            "family": "muse-glimmer",
+            "attachment": true,
+            "reasoning": true,
+            "reasoning_options": [
+              {
+                "type": "effort",
+                "values": [
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh"
+                ],
+                "default": "medium"
+              }
+            ],
+            "tool_call": true,
+            "structured_output": true,
+            "temperature": true,
+            "knowledge": "2026-02-28",
+            "release_date": "2026-12-18",
+            "last_updated": "2026-12-18",
+            "modalities": {
+              "input": [
+                "text",
+                "image",
+                "video"
+              ],
+              "output": [
+                "text"
+              ]
+            },
+            "open_weights": true,
+            "limit": {
+              "context": 1048576,
+              "output": 1048576
+            },
+            "cost": {
+              "input": 0.3,
+              "output": 1.2,
+              "cache_read": 0.04
+            },
+            "canonical_model_id": "meta/muse-glimmer-1.5",
+            "weights_url": "https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B",
+            "release_date_source_url": "https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/commit/e1a4fc2f5a3efc1f167d4146ce521a2ecf64c48a",
+            "release_date_basis": "weight_publication",
+            "description_source_url": "https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/commit/e1a4fc2f5a3efc1f167d4146ce521a2ecf64c48a"
           }
         }
       }
@@ -36189,6 +36765,325 @@
           }
         ],
         "description": "A Qwen4 coding fine-tune trained on GPU kernel and systems programming patches checked on hardware."
+      },
+      {
+        "id": "gguf-8550cacbb313e343",
+        "name": "Muse Glimmer 1.5 30B Uncensored (Q4_K_M)",
+        "family": "AtomicChat",
+        "category": "llm",
+        "repository": "AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF",
+        "revision": "8ef2a4b676103e8541a885c86f28203a9b0e49d4",
+        "file": "Muse-Glimmer-1.5-30B-Uncensored-Q4_K_M.gguf",
+        "size": 16935316192,
+        "sha256": "8550cacbb313e343263de526873a3b2300da712b92e7600be4e3b1301c7381a3",
+        "architecture": "muse-glimmer",
+        "quantization": "Q4_K_M",
+        "disable_thinking": false,
+        "memory_gb": 20,
+        "license_url": "https://huggingface.co/AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF#license",
+        "weights_url": "https://huggingface.co/AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF/blob/8ef2a4b676103e8541a885c86f28203a9b0e49d4/Muse-Glimmer-1.5-30B-Uncensored-Q4_K_M.gguf",
+        "limit": {
+          "context": 1048576,
+          "source_url": "https://huggingface.co/AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF"
+        },
+        "release_date": "2026-12-19",
+        "release_date_source_url": "https://huggingface.co/AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF/commit/653dd1b67cf41f4d84ee24c5774294e0863deb99",
+        "release_date_basis": "weight_publication",
+        "runtime_verified": false,
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ],
+        "kv_cache_estimate": {
+          "tokens": 8192,
+          "standard_bytes": 436207616,
+          "quantized_bytes": 235995136
+        },
+        "description": "AtomicChat’s modified Muse Glimmer 1.5 with fewer refusals for local coding and tool use.",
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "low",
+              "medium",
+              "high",
+              "xhigh"
+            ],
+            "default": "xhigh"
+          }
+        ]
+      },
+      {
+        "id": "gguf-fba4cde418354a15",
+        "name": "Muse Glimmer 1.5 30B CHiPS Abliterated (IQ4_XS)",
+        "family": "Kujirachan",
+        "category": "llm",
+        "repository": "Kujirachan/Muse-Glimmer-1.5-30B-CHiPS-Abliterated-GGUF",
+        "revision": "aabba3b4719fd57174013a62edaf77c0accb6708",
+        "file": "Muse-Glimmer-1.5-30B-CHiPS-Abliterated-UD-IQ4_XS.gguf",
+        "size": 15678766368,
+        "sha256": "fba4cde418354a15f7262489bec85e0cd5adc3b24093dc21a55031f3f5d910da",
+        "architecture": "muse-glimmer",
+        "quantization": "IQ4_XS",
+        "disable_thinking": false,
+        "abliterated": true,
+        "memory_gb": 19,
+        "license_url": "https://huggingface.co/Kujirachan/Muse-Glimmer-1.5-30B-CHiPS-Abliterated-GGUF#license",
+        "weights_url": "https://huggingface.co/Kujirachan/Muse-Glimmer-1.5-30B-CHiPS-Abliterated-GGUF/blob/aabba3b4719fd57174013a62edaf77c0accb6708/Muse-Glimmer-1.5-30B-CHiPS-Abliterated-UD-IQ4_XS.gguf",
+        "limit": {
+          "context": 1048576,
+          "source_url": "https://huggingface.co/Kujirachan/Muse-Glimmer-1.5-30B-CHiPS-Abliterated-GGUF"
+        },
+        "release_date": "2026-12-19",
+        "release_date_source_url": "https://huggingface.co/Kujirachan/Muse-Glimmer-1.5-30B-CHiPS-Abliterated-GGUF/commit/d55ef60c745be43087cc6cf65c57a30ab4527c51",
+        "release_date_basis": "weight_publication",
+        "runtime_verified": false,
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ],
+        "kv_cache_estimate": {
+          "tokens": 8192,
+          "standard_bytes": 436207616,
+          "quantized_bytes": 235995136
+        },
+        "description": "A Muse Glimmer 1.5 variant with reduced refusals and a smaller IQ4_XS download.",
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "low",
+              "medium",
+              "high",
+              "xhigh"
+            ],
+            "default": "xhigh"
+          }
+        ]
+      },
+      {
+        "id": "gguf-7544b6eacd471fd8",
+        "name": "Muse Glimmer 1.5 30B OBLITERATED (Q4_K_M)",
+        "family": "OBLITERATUS",
+        "category": "llm",
+        "repository": "OBLITERATUS/Muse-Glimmer-1.5-30B-OBLITERATED",
+        "revision": "c6984a50ec99d2e5b8f0de56842b9ac90f1d4abf",
+        "file": "Muse-Glimmer-1.5-30B-OBLITERATED-Q4_K_M.gguf",
+        "size": 17282030400,
+        "sha256": "7544b6eacd471fd8209e8aeef2d2e30634e48172c373e59b1d6391154b55f74e",
+        "architecture": "muse-glimmer",
+        "quantization": "Q4_K_M",
+        "disable_thinking": false,
+        "memory_gb": 21,
+        "license_url": "https://huggingface.co/OBLITERATUS/Muse-Glimmer-1.5-30B-OBLITERATED#license",
+        "weights_url": "https://huggingface.co/OBLITERATUS/Muse-Glimmer-1.5-30B-OBLITERATED/blob/c6984a50ec99d2e5b8f0de56842b9ac90f1d4abf/Muse-Glimmer-1.5-30B-OBLITERATED-Q4_K_M.gguf",
+        "limit": {
+          "context": 1048576,
+          "source_url": "https://huggingface.co/OBLITERATUS/Muse-Glimmer-1.5-30B-OBLITERATED"
+        },
+        "release_date": "2026-12-20",
+        "release_date_source_url": "https://huggingface.co/OBLITERATUS/Muse-Glimmer-1.5-30B-OBLITERATED/commit/725b5e584d28759f4950bddaed5ce9118ce28710",
+        "release_date_basis": "weight_publication",
+        "runtime_verified": false,
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ],
+        "kv_cache_estimate": {
+          "tokens": 8192,
+          "standard_bytes": 436207616,
+          "quantized_bytes": 235995136
+        },
+        "description": "A modified Muse Glimmer 1.5 with reduced refusals and additional training for reasoning and tool calls.",
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "low",
+              "medium",
+              "high",
+              "xhigh"
+            ],
+            "default": "xhigh"
+          }
+        ]
+      },
+      {
+        "id": "gguf-325e01002d883209",
+        "name": "SmolSwarm 9B (Q4_K_M)",
+        "family": "HuggingFaceSwarms",
+        "category": "llm",
+        "repository": "HuggingFaceSwarms/SmolSwarm-9B-GGUF",
+        "revision": "610fb7db8056e97f54ee9ade9e97d038504cda4b",
+        "file": "SmolSwarm-9B-Q4_K_M.gguf",
+        "size": 5680522464,
+        "sha256": "325e01002d8832098c6ef927afe2831ef1dc217112c166993389a0975ed84a10",
+        "architecture": "qwen35",
+        "quantization": "Q4_K_M",
+        "disable_thinking": false,
+        "memory_gb": 10,
+        "license_url": "https://huggingface.co/HuggingFaceSwarms/SmolSwarm-9B-GGUF#license",
+        "weights_url": "https://huggingface.co/HuggingFaceSwarms/SmolSwarm-9B-GGUF/blob/610fb7db8056e97f54ee9ade9e97d038504cda4b/SmolSwarm-9B-Q4_K_M.gguf",
+        "limit": {
+          "context": 262144,
+          "source_url": "https://huggingface.co/HuggingFaceSwarms/SmolSwarm-9B-GGUF"
+        },
+        "release_date": "2026-12-15",
+        "release_date_source_url": "https://huggingface.co/HuggingFaceSwarms/SmolSwarm-9B-GGUF/commit/ce36051d5c68ab35a3a87ff07fa65a3728db4158",
+        "release_date_basis": "weight_publication",
+        "runtime_verified": false,
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ],
+        "kv_cache_estimate": {
+          "tokens": 8192,
+          "standard_bytes": 321126400,
+          "quantized_bytes": 197525504
+        },
+        "description": "A Qwen3.5 fine-tune trained to solve math problems by collaborating with copies of itself.",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "on"
+          }
+        ]
+      },
+      {
+        "id": "gguf-5faa54acf9990af9",
+        "name": "Swift Qwen4 35B-A3B Max v3 Uncensored (Q4_K_M)",
+        "family": "jadaspecialist",
+        "category": "llm",
+        "repository": "jadaspecialist/Qwen4-35B-A3B-Swift-DeepSeekV4.1-FLASH-1214-Distill-Uncensored-Q8_0-BF16PLE",
+        "revision": "de691d2fb8ccf0af95b69162cb1acb23b4c04309",
+        "file": "Qwen4-35B-A3B-Swift-Max-v3-Q4_K_M.gguf",
+        "size": 35526285312,
+        "sha256": "5faa54acf9990af9520a9eef19e9fbb603f2960ab7c8580faef166d847de35c7",
+        "architecture": "qwen4exp",
+        "quantization": "Q4_K_M",
+        "disable_thinking": false,
+        "disk_backed_weight_bytes": 14080315392,
+        "memory_gb": 24,
+        "license_url": "https://huggingface.co/jadaspecialist/Qwen4-35B-A3B-Swift-DeepSeekV4.1-FLASH-1214-Distill-Uncensored-Q8_0-BF16PLE#license",
+        "weights_url": "https://huggingface.co/jadaspecialist/Qwen4-35B-A3B-Swift-DeepSeekV4.1-FLASH-1214-Distill-Uncensored-Q8_0-BF16PLE/blob/de691d2fb8ccf0af95b69162cb1acb23b4c04309/Qwen4-35B-A3B-Swift-Max-v3-Q4_K_M.gguf",
+        "limit": {
+          "context": 1048576,
+          "source_url": "https://huggingface.co/jadaspecialist/Qwen4-35B-A3B-Swift-DeepSeekV4.1-FLASH-1214-Distill-Uncensored-Q8_0-BF16PLE"
+        },
+        "release_date": "2026-12-17",
+        "release_date_source_url": "https://huggingface.co/jadaspecialist/Qwen4-35B-A3B-Swift-DeepSeekV4.1-FLASH-1214-Distill-Uncensored-Q8_0-BF16PLE/commit/cc0d995936a4cffc2fa0ba507702d0f28ad2d05e",
+        "release_date_basis": "weight_publication",
+        "runtime_verified": false,
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ],
+        "kv_cache_estimate": {
+          "tokens": 8192,
+          "standard_bytes": 275873792,
+          "quantized_bytes": 182976512
+        },
+        "description": "A Swift Qwen4 fine-tune trained on DeepSeek V4.1 Flash reasoning traces for coding and tool use.",
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "none",
+              "low",
+              "high",
+              "xhigh"
+            ],
+            "default": "high"
+          }
+        ]
+      },
+      {
+        "id": "gguf-9ef7408c4b362cf5",
+        "name": "Voltron 1.4 Mini (Q4_K_M)",
+        "family": "Akahsizrr",
+        "category": "llm",
+        "repository": "Akahsizrr/voltron-1.4-mini-GGUF",
+        "revision": "4b4c07641a69f1dd5de409a91bb488f66a86cd32",
+        "file": "voltron-1.4-mini-Q4_K_M.gguf",
+        "size": 1247083840,
+        "sha256": "9ef7408c4b362cf51e25c8bec592a5246ad7d7d04f31e08dcd50b25e007b1f37",
+        "architecture": "lfm3",
+        "quantization": "Q4_K_M",
+        "disable_thinking": false,
+        "memory_gb": 8,
+        "license_url": "https://huggingface.co/Akahsizrr/voltron-1.4-mini-GGUF#license",
+        "weights_url": "https://huggingface.co/Akahsizrr/voltron-1.4-mini-GGUF/blob/4b4c07641a69f1dd5de409a91bb488f66a86cd32/voltron-1.4-mini-Q4_K_M.gguf",
+        "limit": {
+          "context": 262144,
+          "source_url": "https://huggingface.co/Akahsizrr/voltron-1.4-mini-GGUF"
+        },
+        "release_date": "2026-12-16",
+        "release_date_source_url": "https://huggingface.co/Akahsizrr/voltron-1.4-mini-GGUF/commit/7645923274a99005fae2ae9e469a9822d943e7a1",
+        "release_date_basis": "weight_publication",
+        "runtime_verified": false,
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ],
+        "kv_cache_estimate": {
+          "tokens": 8192,
+          "standard_bytes": 185188352,
+          "quantized_bytes": 99581952
+        },
+        "description": "A compact LFM3 derivative with 1.73B active parameters and optional reasoning.",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "on"
+          }
+        ]
+      },
+      {
+        "id": "gguf-0e9c64737b4d660a",
+        "name": "Muse Glimmer 1.5 30B (Q4_K_M)",
+        "family": "AtomicChat",
+        "category": "llm",
+        "repository": "AtomicChat/Muse-Glimmer-1.5-30B-GGUF",
+        "revision": "b9bf6175d25bc2cbdda2bb2965ea1f9acb428845",
+        "file": "Muse-Glimmer-1.5-30B-Q4_K_M.gguf",
+        "size": 16935315776,
+        "sha256": "0e9c64737b4d660a0e7399714792e7a2f55d75fef205e7354e6deec5136feb5e",
+        "architecture": "muse-glimmer",
+        "quantization": "Q4_K_M",
+        "disable_thinking": false,
+        "memory_gb": 20,
+        "license_url": "https://huggingface.co/AtomicChat/Muse-Glimmer-1.5-30B-GGUF#license",
+        "weights_url": "https://huggingface.co/AtomicChat/Muse-Glimmer-1.5-30B-GGUF/blob/b9bf6175d25bc2cbdda2bb2965ea1f9acb428845/Muse-Glimmer-1.5-30B-Q4_K_M.gguf",
+        "limit": {
+          "context": 1048576,
+          "source_url": "https://huggingface.co/AtomicChat/Muse-Glimmer-1.5-30B-GGUF"
+        },
+        "release_date": "2026-12-18",
+        "release_date_source_url": "https://huggingface.co/AtomicChat/Muse-Glimmer-1.5-30B-GGUF/commit/cd5de8cfa5b30e3e2c7d6a25ac18696cbc5a877b",
+        "release_date_basis": "weight_publication",
+        "runtime_verified": false,
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ],
+        "kv_cache_estimate": {
+          "tokens": 8192,
+          "standard_bytes": 436207616,
+          "quantized_bytes": 235995136
+        },
+        "description": "A local version of Meta’s Muse Glimmer 1.5 for long coding sessions and tool use.",
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "low",
+              "medium",
+              "high",
+              "xhigh"
+            ],
+            "default": "xhigh"
+          }
+        ]
       }
     ]
   },
@@ -36503,6 +37398,365 @@
   "ollama_local": {
     "source": "https://ollama.com/search?c=local",
     "models": [
+      {
+        "id": "muse-glimmer-1.5",
+        "name": "Muse Glimmer 1.5",
+        "family": "Muse Glimmer",
+        "description": "Meta’s 30B model for coding and tool use across long conversations, with a 1M-token context window.",
+        "capabilities": [
+          "vision",
+          "tools",
+          "thinking"
+        ],
+        "reference_variant": {
+          "tag": "latest",
+          "download_sizes": [
+            "19 GB"
+          ],
+          "context_window": "1M",
+          "inputs": [
+            "Text",
+            "Image"
+          ]
+        },
+        "release_date": "2026-12-18",
+        "release_date_source_url": "https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/commit/e1a4fc2f5a3efc1f167d4146ce521a2ecf64c48a",
+        "release_date_basis": "weight_publication",
+        "weights_url": "https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B",
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "low",
+              "medium",
+              "high",
+              "xhigh"
+            ],
+            "default": "xhigh",
+            "tags": [
+              "latest",
+              "30b",
+              "30b-gguf-bf16",
+              "30b-mlx-bf16",
+              "30b-nvfp4",
+              "30b-q4_K"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "mistral-5-nano",
+        "name": "Mistral 5 Nano",
+        "family": "Mistral",
+        "description": "Mistral’s smaller NemoChonk preview activates 7B of 95B parameters per token for fast reasoning and tool use.",
+        "capabilities": [
+          "tools",
+          "thinking"
+        ],
+        "reference_variant": {
+          "tag": "latest",
+          "download_sizes": [
+            "53 GB",
+            "54 GB"
+          ],
+          "context_window": "1M",
+          "inputs": [
+            "Text"
+          ]
+        },
+        "release_date": "2026-12-17",
+        "release_date_source_url": "https://mistral.ai/news/mistral-5",
+        "weights_url": "https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview",
+        "variants": [
+          {
+            "tag": "latest",
+            "download_sizes": [
+              "53 GB",
+              "54 GB"
+            ],
+            "context_window": "1M",
+            "inputs": [
+              "Text"
+            ]
+          },
+          {
+            "tag": "95b-a7b",
+            "download_sizes": [
+              "53 GB",
+              "54 GB"
+            ],
+            "context_window": "1M",
+            "inputs": [
+              "Text"
+            ]
+          },
+          {
+            "tag": "95b-a7b-nvfp4",
+            "download_sizes": [
+              "54 GB"
+            ],
+            "context_window": "1M",
+            "inputs": [
+              "Text"
+            ]
+          },
+          {
+            "tag": "95b-a7b-q4_K_M",
+            "download_sizes": [
+              "53 GB"
+            ],
+            "context_window": "1M",
+            "inputs": [
+              "Text"
+            ]
+          },
+          {
+            "tag": "95b-a7b-bf16",
+            "download_sizes": [
+              "59 GB",
+              "60 GB"
+            ],
+            "context_window": "1M",
+            "inputs": [
+              "Text"
+            ]
+          },
+          {
+            "tag": "95b-a7b-gguf-bf16",
+            "download_sizes": [
+              "60 GB"
+            ],
+            "context_window": "1M",
+            "inputs": [
+              "Text"
+            ]
+          },
+          {
+            "tag": "95b-a7b-mlx-bf16",
+            "download_sizes": [
+              "59 GB"
+            ],
+            "context_window": "1M",
+            "inputs": [
+              "Text"
+            ]
+          }
+        ],
+        "variants_source_url": "https://ollama.com/library/mistral-5-nano/tags",
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "low",
+              "high",
+              "max"
+            ],
+            "default": "high",
+            "tags": [
+              "latest",
+              "95b-a7b",
+              "95b-a7b-nvfp4",
+              "95b-a7b-q4_K_M",
+              "95b-a7b-bf16",
+              "95b-a7b-gguf-bf16",
+              "95b-a7b-mlx-bf16"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "mistral-5-flash",
+        "name": "Mistral 5 Flash",
+        "family": "Mistral",
+        "description": "The larger NemoChonk preview activates 24B of 422B parameters per token for coding and complex multi-step tasks.",
+        "capabilities": [
+          "tools",
+          "thinking"
+        ],
+        "reference_variant": {
+          "tag": "latest",
+          "download_sizes": [
+            "232 GB",
+            "234 GB"
+          ],
+          "context_window": "1M",
+          "inputs": [
+            "Text"
+          ]
+        },
+        "release_date": "2026-12-17",
+        "release_date_source_url": "https://mistral.ai/news/mistral-5",
+        "weights_url": "https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview",
+        "variants": [
+          {
+            "tag": "latest",
+            "download_sizes": [
+              "232 GB",
+              "234 GB"
+            ],
+            "context_window": "1M",
+            "inputs": [
+              "Text"
+            ]
+          },
+          {
+            "tag": "422b-a24b",
+            "download_sizes": [
+              "232 GB",
+              "234 GB"
+            ],
+            "context_window": "1M",
+            "inputs": [
+              "Text"
+            ]
+          },
+          {
+            "tag": "422b-a24b-bf16",
+            "download_sizes": [
+              "255 GB"
+            ],
+            "context_window": "1M",
+            "inputs": [
+              "Text"
+            ]
+          },
+          {
+            "tag": "422b-a24b-gguf-bf16",
+            "download_sizes": [
+              "255 GB"
+            ],
+            "context_window": "1M",
+            "inputs": [
+              "Text"
+            ]
+          },
+          {
+            "tag": "422b-a24b-mlx-bf16",
+            "download_sizes": [
+              "255 GB"
+            ],
+            "context_window": "1M",
+            "inputs": [
+              "Text"
+            ]
+          },
+          {
+            "tag": "422b-a24b-nvfp4",
+            "download_sizes": [
+              "234 GB"
+            ],
+            "context_window": "1M",
+            "inputs": [
+              "Text"
+            ]
+          },
+          {
+            "tag": "422b-a24b-q4_K_M",
+            "download_sizes": [
+              "232 GB"
+            ],
+            "context_window": "1M",
+            "inputs": [
+              "Text"
+            ]
+          }
+        ],
+        "variants_source_url": "https://ollama.com/library/mistral-5-flash/tags",
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "low",
+              "high",
+              "max"
+            ],
+            "default": "high",
+            "tags": [
+              "latest",
+              "422b-a24b",
+              "422b-a24b-bf16",
+              "422b-a24b-gguf-bf16",
+              "422b-a24b-mlx-bf16",
+              "422b-a24b-nvfp4",
+              "422b-a24b-q4_K_M"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "embeddinggemma-biomed",
+        "name": "EmbeddingGemma Biomed",
+        "family": "Gemma",
+        "description": "Google DeepMind’s open embedding model for medical text and images, built on EmbeddingGemma 2 and designed to run on hardware you control.",
+        "capabilities": [
+          "vision",
+          "embedding",
+          "audio"
+        ],
+        "reference_variant": {
+          "tag": "latest",
+          "download_sizes": [
+            "1.3 GB",
+            "1.4 GB"
+          ],
+          "context_window": "256K",
+          "inputs": [
+            "Text",
+            "Image"
+          ]
+        },
+        "release_date": "2026-12-17",
+        "release_date_source_url": "https://huggingface.co/google/embeddinggemma-biomed",
+        "weights_url": "https://huggingface.co/google/embeddinggemma-biomed"
+      },
+      {
+        "id": "molmoweb2",
+        "name": "MolmoWeb 2",
+        "family": "Molmo",
+        "description": "Ai2's open browser agents, in four sizes from 2B to 27B, that complete tasks on websites by reading screenshots.",
+        "capabilities": [
+          "vision"
+        ],
+        "reference_variant": {
+          "tag": "latest",
+          "download_sizes": [
+            "3.4 GB",
+            "4.4 GB"
+          ],
+          "context_window": "256K",
+          "inputs": [
+            "Text",
+            "Image"
+          ]
+        },
+        "release_date": "2026-12-02",
+        "release_date_source_url": "https://allenai.org/blog/molmoweb2"
+      },
+      {
+        "id": "d3.1-nano",
+        "name": "D3.1 Nano",
+        "family": "D3",
+        "description": "A 2.2B decision model from Semantic Router Labs that answers multiple-choice, yes-or-no and rating questions about text and images.",
+        "capabilities": [
+          "vision",
+          "decision"
+        ],
+        "reference_variant": {
+          "tag": "latest",
+          "download_sizes": [
+            "2.6 GB"
+          ],
+          "context_window": "256K",
+          "inputs": [
+            "Text",
+            "Image"
+          ]
+        },
+        "release_date": "2026-11-12",
+        "release_date_source_url": "https://huggingface.co/vllm-sr/d3.1-nano/commit/f3e3b4006ea8ee80cb95471ac27094908d4f630c",
+        "release_date_basis": "weight_publication",
+        "weights_url": "https://huggingface.co/vllm-sr/d3.1-nano"
+      },
       {
         "id": "qwen4",
         "name": "Qwen 4",
