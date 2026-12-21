@@ -47,7 +47,7 @@ follow-up questions, time calculations, file actions and reminder intent.
    for planning. Choose a **Plan Model** and review [task routing](docs/decision-models.md#worker-routing),
    or turn off **Enable Orchestration** to choose a **Default Model**.
    Remote providers receive the content you send them.
-   You can cancel to use [**Global Chat**](docs/chat.md#global-chat).
+   Chat requires a project. If you cancel, choose **New Project** to resume setup.
 3. To choose a model later, click **Choose Model…** in the composer. Select **Local** to
    [download a model](docs/local-models.md) without an API key, or **Remote**
    to [connect a provider](docs/providers.md) such as OpenAI, Anthropic,
@@ -77,7 +77,8 @@ follow-up questions, time calculations, file actions and reminder intent.
 6. Choose [**New Project**](docs/chat.md#projects) (⇧⌘N) to add a project to the sidebar.
    In **Directory**, keep the suggested path, choose a folder or select **No Directory**.
    Open **Project Settings** beside a project to update its default model,
-   folder or Orchestration. Each project opens its current chat in the same window.
+   folder or Orchestration. The toolbar shows the selected project in the center
+   and Model Status on the right.
    Find earlier conversations in **Previous Chats** in the toolbar. Choosing a
    model in the composer sets that project’s default for new chats. With
    Orchestration enabled, the composer shows short names such as **Astra / Sol / Luna**.

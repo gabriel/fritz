@@ -13,7 +13,9 @@ the following surfaces, include these behaviors:
 - **First launch and New Project** — Check in-window onboarding at the default and
   minimum window sizes in both appearances. With no projects, verify that launch
   shows Get Started and suggests First Project. Cancel, reopen the window and confirm onboarding
-  stays closed until the next launch. Create a project and relaunch into chat.
+  stays closed until the next launch. Verify the composer is absent, New Chat,
+  Previous Chats and Context are disabled, and the New Project button opens setup.
+  Create a project and relaunch into chat.
   Open New Project from the sidebar, File menu and ⇧⌘N. Each should start with
   name and optional folder in the main window. Verify Continue checks the name
   before showing model and orchestration controls. Go Back and check that all
@@ -51,7 +53,11 @@ the following surfaces, include these behaviors:
   search, archive, restore, delete cancellation and confirmed deletion. Check
   that a mock history lookup excludes archived and deleted messages.
   Confirm New Chat, Previous Chats, Context and Browser are grouped on the left,
-  the center is clear and Model Status is on the right. Open Chat Context with the brain button.
+  the selected project name is centered and Model Status is on the right. Check
+  a long project name, rename the project and verify the title follows the
+  selection even with the sidebar collapsed. Check that the name appears without
+  a directory too. Hover for the attached folder path and check that there is no
+  removable folder above the composer. Open Chat Context with the brain button.
   Confirm the composer no longer shows a separate info button.
   Check the resizable Settings sidebar and keyboard selection in both
   appearances. Reopen Context and confirm a single window follows the selected
@@ -68,16 +74,12 @@ the following surfaces, include these behaviors:
   resume an older chat, switch projects and relaunch. Verify each project restores
   its current chat, draft and model. Check that Previous Chats and Archived show
   only the selected project’s history. Archive and restore from the toolbar.
-  Restore a fixture with Global Chat active, Orchestration enabled in a project
-  and the Decision Tool enabled in Settings → Tools. Check that the sidebar
-  has no selection and Global Chat
-  has a single model with no Orchestration shortcut in Model Status or the picker. Verify
-  Context omits worker and decision controls. Pick a different model and check
-  that a new global conversation uses it after relaunch.
-  From Global Chat, have a mock provider list projects, inspect one and look up
-  messages across both. Verify the tools disappear when chat search is disabled
-  or when switching into a project. Confirm the project's own model and
-  Orchestration settings are intact. Check that activity omits message text.
+  Restore a fixture with Global Chat active and verify that Fritz opens the
+  first sidebar project with its saved draft and model. Check that Global Chat
+  history stays separate. With no saved projects, verify setup opens instead.
+  Confirm clicking empty sidebar space or Command-clicking the selected row
+  keeps the current project selected. Verify history tools are scoped to that
+  project and activity omits message text.
   Pick different models in two projects, reopen older conversations, and verify
   New Chat remembers each explicit model choice. Check the compact Astra / Sol /
   Luna label, hover details, planning alone and shared roles. Check the regular
@@ -92,7 +94,7 @@ the following surfaces, include these behaviors:
   Orchestration and verify Models and Advanced disappear and the
   Default Model remains. Verify a saved model change applies only to that
   project’s current and new chats. Check the read-only folder in Context and a
-  mock request. Compare a temporary detach to removing
+  mock request. Compare turning off Context → Filesystem to removing
   the project folder, and reopen a chat with a missing folder. Customize routing
   in one project, switch projects and inspect mock requests. Verify that Cancel
   discards edits. Upgrade projects with inherited and explicit settings and

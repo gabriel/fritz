@@ -694,7 +694,8 @@ Send `chatId` without a query to read from the beginning or include the match
 at most 8 KiB of text in `messages`. Join parts by `sequence` in response order.
 For either operation, repeat the request with `nextCursor` as `cursor` to page.
 The app restricts every search, direct read and continuation to unarchived previous
-sessions in the current project. Global Chat has its own previous sessions.
+sessions in the current project. The macOS workspace requires a selected project.
+The following Global Chat protocol remains for legacy sessions only.
 
 Global Chat uses one selected model. Its preview and chat requests omit the
 Orchestration skill, `workerAgents`, `workerRouting` and `decisionToolModel`.

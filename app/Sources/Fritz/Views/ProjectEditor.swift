@@ -182,7 +182,7 @@ struct ProjectEditor: View {
     @State private var refresh = UUID()
 
     private var canSave: Bool {
-        !request.draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && state.workspace.canSwitchChat
+        !request.draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && state.workspace.canEditProjects
     }
 
     private var orchestration: OrchestrationSetup {

@@ -7,6 +7,22 @@ import FritzState
 import FritzUpdates
 @testable import FritzApp
 
+extension ChatRepository {
+    func createTestChat() throws -> UUID {
+        let project = try saveProject(FritzProject(name: "Fixture"), creatingFolder: false, firstChat: ChatPreferences())
+        return try XCTUnwrap(currentSession(in: project.id))
+    }
+}
+
+private extension WorkspaceStore {
+    func openTestProject() async throws {
+        await restoreConversation()
+        var project = FritzProject(name: "Fixture")
+        project.configuration.orchestration.enabled = false
+        try await saveProject(project, creatingFolder: false)
+    }
+}
+
 @MainActor final class WorkspaceTests: XCTestCase {
     private func directory() throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("fritz-workspace-\(UUID())")
@@ -18,8 +34,6 @@ import FritzUpdates
     func testFirstProjectKeepsEditsAcrossStepsAndDoesNotReopenAfterDismissal() async throws {
         let state = FritzState(profile: .primary, root: try directory())
         await state.workspace.restoreConversation()
-        let chat = try XCTUnwrap(state.workspace.selectedChat)
-        chat.draft = "Keep my draft"
         state.offerFirstProject()
         let request = try XCTUnwrap(state.projectEditor)
         XCTAssertTrue(request.creating)
@@ -57,8 +71,14 @@ import FritzUpdates
         state.offerFirstProject()
         XCTAssertNil(state.projectEditor)
         XCTAssertTrue(state.workspace.projects.isEmpty)
-        XCTAssertTrue(chat === state.workspace.selectedChat)
-        XCTAssertEqual(chat.draft, "Keep my draft")
+        await state.workspace.switchChat()
+        XCTAssertNil(state.workspace.selectedChat)
+        XCTAssertFalse(state.workspace.canStartChat)
+        XCTAssertFalse(state.workspace.canSwitchChat)
+
+        try await state.workspace.saveProject(request.draft, creatingFolder: false)
+        XCTAssertEqual(state.workspace.selectedChat?.project?.id, request.draft.id)
+        XCTAssertTrue(state.workspace.canSwitchChat)
     }
 
     func testProjectFolderChoiceFollowsTheNameOnlyForTheDefault() throws {
@@ -84,7 +104,7 @@ import FritzUpdates
     func testResizingKeepsBothProjectColumnsInsideTheWindow() async throws {
         let agent = AgentClient()
         let workspace = WorkspaceStore(agent: agent, dataDirectory: try directory())
-        await workspace.restoreConversation()
+        try await workspace.openTestProject()
         let chat = try XCTUnwrap(workspace.selectedChat)
         chat.select(ChatModelOption(id: "test", displayName: "Qwen4 35B-A3B (IQ3_XXS)", provider: .fritz, modelID: "test"))
         let database = workspace.database
@@ -133,7 +153,7 @@ import FritzUpdates
     func testRestoresDraftWithoutInheritingLegacyHistoryOrFolderAccess() async throws {
         let root = try directory()
         let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
-        await workspace.restoreConversation()
+        try await workspace.openTestProject()
         let chat = try XCTUnwrap(workspace.selectedChat)
         chat.draft = "A private draft"
         await workspace.shutdown()
@@ -163,7 +183,7 @@ import FritzUpdates
 
     func testTypingWithinAnOrdinaryDraftKeepsChatControlsStableAndSavesLatestText() async throws {
         let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: try directory())
-        await workspace.restoreConversation()
+        try await workspace.openTestProject()
         let chat = try XCTUnwrap(workspace.selectedChat)
         XCTAssertFalse(workspace.canStartChat)
         chat.editDraft(ChatMentionDraft(text: "/memories"))
@@ -231,7 +251,7 @@ import FritzUpdates
         defer { agent.stop() }
         let root = try directory()
         let workspace = WorkspaceStore(agent: agent, dataDirectory: root)
-        await workspace.restoreConversation()
+        try await workspace.openTestProject()
         let chat = try XCTUnwrap(workspace.selectedChat)
         chat.select(ChatModelOption(connection: ProviderConnection(name: "Mock", provider: .openAICompatible,
                                                                   modelID: "fixture")))
@@ -499,7 +519,7 @@ import FritzUpdates
         agent.start()
         defer { agent.stop() }
         let workspace = WorkspaceStore(agent: agent, dataDirectory: root)
-        await workspace.restoreConversation()
+        try await workspace.openTestProject()
         let chat = try XCTUnwrap(workspace.selectedChat)
         chat.select(ChatModelOption(connection: ProviderConnection(name: "Test", provider: .openAICompatible, modelID: "fixture")))
         chat.draft = "/trip-plan"
@@ -577,7 +597,7 @@ import FritzUpdates
         defer { agent.stop() }
         let root = try directory()
         let workspace = WorkspaceStore(agent: agent, dataDirectory: root)
-        await workspace.restoreConversation()
+        try await workspace.openTestProject()
         let first = try XCTUnwrap(workspace.selectedChat)
         let model = ChatModelOption(connection: ProviderConnection(name: "Test", provider: .openAICompatible, modelID: "fixture"))
         let turn = UUID()
@@ -616,7 +636,7 @@ import FritzUpdates
     func testHistoryPagesRespectArchiveAndDeletionEvenWithSavedIDs() async throws {
         let root = try directory()
         let repository = ChatRepository(directory: root)
-        let old = try await repository.conversation()
+        let old = try await repository.createTestChat()
         let turn = UUID()
         let model = ChatModelOption(connection: ProviderConnection(name: "Test", provider: .openAICompatible, modelID: "fixture"))
         _ = try await repository.beginTurn(thread: old, turn: turn, prompt: "Travel", preferences: .init(), model: model)
@@ -626,13 +646,14 @@ import FritzUpdates
         let read = "{\"chatId\":\"\(old.uuidString)\"}"
         let active = await repository.searchPastChats(read, excluding: old)
         XCTAssertNotNil(active["error"])
-        let current = try await repository.newSession(preferences: .init())
+        let projectID = try await repository.projectID(for: old)
+        let current = try await repository.newSession(preferences: .init(), projectID: projectID)
         let first = await repository.searchPastChats(read, excluding: current)
         let cursor = try XCTUnwrap(first["nextCursor"] as? String)
         let more = "{\"chatId\":\"\(old.uuidString)\",\"cursor\":\"\(cursor)\"}"
         try await repository.updateSession(old, action: .archive)
         let reopened = ChatRepository(directory: root)
-        let saved = try await reopened.conversation()
+        let saved = try await reopened.currentSession(in: projectID)
         XCTAssertEqual(saved, current)
         let history = try await reopened.previousSessions()
         XCTAssertEqual(history.filter(\.archived).map(\.title), ["Travel"])
@@ -678,7 +699,7 @@ import FritzUpdates
         agent.start()
         defer { agent.stop() }
         let workspace = WorkspaceStore(agent: agent, dataDirectory: try directory())
-        await workspace.restoreConversation()
+        try await workspace.openTestProject()
         let model = ChatModelOption(connection: ProviderConnection(name: "Fixture",
                                             provider: .openAICompatible, modelID: "fixture"))
         let chat = try XCTUnwrap(workspace.selectedChat)
@@ -711,7 +732,7 @@ import FritzUpdates
         agent.start()
         defer { agent.stop() }
         let workspace = WorkspaceStore(agent: agent, dataDirectory: root)
-        await workspace.restoreConversation()
+        try await workspace.openTestProject()
         let chat = try XCTUnwrap(workspace.selectedChat)
         chat.select(ChatModelOption(connection: ProviderConnection(name: "Fixture",
                                                                    provider: .openAICompatible, modelID: "fixture")))
@@ -749,7 +770,7 @@ import FritzUpdates
     func testAttachmentDraftAndSentSnapshotSurviveReopening() async throws {
         let root = try directory()
         let repository = ChatRepository(directory: root)
-        let thread = try await repository.conversation()
+        let thread = try await repository.createTestChat()
         let file = root.appendingPathComponent("project-notes.md")
         try Data("Use the Monday schedule.".utf8).write(to: file)
         let attachment = try await ChatAttachment.read(file)
@@ -790,7 +811,7 @@ import FritzUpdates
     func testUnsupportedPhotoWarningClearsWhenTheDraftCanBeSent() async throws {
         let root = try directory()
         let repository = ChatRepository(directory: root)
-        let thread = try await repository.conversation()
+        let thread = try await repository.createTestChat()
         let photo = ChatInputImage(mediaType: "image/jpeg", base64: "AA==")
         let first = ChatAttachment(name: "first.jpg", payload: .image(photo))
         let second = ChatAttachment(name: "second.jpg", payload: .image(photo))
@@ -835,7 +856,7 @@ import FritzUpdates
             INSERT INTO settings VALUES ('appearance', '"dark"');
             """], schema: ["projects": ["payload"], "settings": ["key", "payload"]])
         let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
-        await workspace.restoreConversation()
+        try await workspace.openTestProject()
         XCTAssertTrue(workspace.canSave)
         XCTAssertEqual(AppSettings(database: workspace.database).appearance, "dark")
         XCTAssertEqual(try old.query("SELECT payload FROM projects"), [["payload": .text("old project")]])
@@ -886,7 +907,7 @@ import FritzUpdates
         agent.start()
         defer { agent.stop() }
         let workspace = WorkspaceStore(agent: agent, dataDirectory: root)
-        await workspace.restoreConversation()
+        try await workspace.openTestProject()
         let first = try XCTUnwrap(workspace.selectedChat)
         let modelID = "inkling-2-mini-iq4_nl"
         let firstModel = ChatModelOption(connection: ProviderConnection(name: "First", provider: .fritz, modelID: modelID))
@@ -965,7 +986,7 @@ import FritzUpdates
         defer { agent.stop() }
         let localChat = LocalChatRuntime(agent: agent)
         let workspace = WorkspaceStore(agent: agent, dataDirectory: root, localChat: localChat)
-        await workspace.restoreConversation()
+        try await workspace.openTestProject()
         let chat = try XCTUnwrap(workspace.selectedChat)
         let modelID = "inkling-2-mini-iq4_nl"
         let otherModelID = "inkling-2-mini-ud-iq3_xxs"
@@ -1011,7 +1032,7 @@ import FritzUpdates
     func testUserStopAndProviderFailureRemainDistinctAfterReload() async throws {
         let root = try directory()
         let repository = ChatRepository(directory: root)
-        let selection = try await repository.conversation()
+        let selection = try await repository.createTestChat()
         let script = #"""
         import json, sys
         for line in sys.stdin:
@@ -1072,7 +1093,7 @@ import FritzUpdates
     func testInterruptedTurnRetainsTextAndReceiptsAndDoesNotReplayUnknownOutcome() async throws {
         let root = try directory()
         let repository = ChatRepository(directory: root)
-        let id = try await repository.conversation()
+        let id = try await repository.createTestChat()
         let turn = UUID()
         let model = ChatModelOption(connection: ProviderConnection(name: "Mock", provider: .openAICompatible, modelID: "fixture"))
         _ = try await repository.beginTurn(thread: id, turn: turn, prompt: "Hello", preferences: .init(),
@@ -1099,7 +1120,7 @@ import FritzUpdates
     func testLargeWorkspaceLoadsRecentAndDeepPagesAndLazilyLoadsLargePayloads() async throws {
         let root = try directory()
         let initializer = ChatRepository(directory: root)
-        _ = try await initializer.conversation()
+        _ = try await initializer.restoreProjects(inherited: nil)
         let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("tests/fixtures/large_workspace.sql")
         let seed = Process()
@@ -1161,7 +1182,7 @@ import FritzUpdates
     func testCompactedContextIsRestoredForTheSameHarnessSettings() async throws {
         let root = try directory()
         let repository = ChatRepository(directory: root)
-        let thread = try await repository.conversation()
+        let thread = try await repository.createTestChat()
         let model = ChatModelOption(connection: ProviderConnection(name: "Fixture", provider: .openAICompatible, modelID: "fixture"))
         let first = UUID()
         let history = String(repeating: "An earlier itinerary. ", count: 1_000)
@@ -1394,7 +1415,7 @@ import FritzUpdates
         agent.start()
         defer { agent.stop() }
         let workspace = WorkspaceStore(agent: agent, dataDirectory: root)
-        await workspace.restoreConversation()
+        try await workspace.openTestProject()
         let chat = try XCTUnwrap(workspace.selectedChat)
         chat.select(ChatModelOption(connection: ProviderConnection(name: "Fixture",
                                                                    provider: .openAICompatible, modelID: "fixture")))
