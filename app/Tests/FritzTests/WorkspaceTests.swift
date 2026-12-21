@@ -573,14 +573,16 @@ private extension WorkspaceStore {
             request = json.loads(line)
             params = request["params"]
             if request["method"] == "chat":
-                assert {"search_past_chats", "list_projects", "inspect_project", "search_project_chats"} <= set(params["desktopTools"])
+                assert "search_past_chats" in params["desktopTools"]
+                assert "list_projects" not in params["desktopTools"]
                 assert [m["content"] for m in params["messages"]] == ["What was our plan?"]
+                # A stale tool call cannot inspect other projects from a project chat.
                 emit(request["id"], type="host_tool_call", toolCallId="list", name="list_projects", details="{}")
             elif request["method"] == "chat.toolResult":
                 result = params["result"]
                 assert "unsent" not in json.dumps(result)
                 if params["toolCallId"] == "list":
-                    assert result == {"projects": []}
+                    assert "error" in result and "projects" not in result
                     emit(params["requestId"], type="host_tool_call", toolCallId="find", name="search_past_chats",
                          details=json.dumps({"query": "ferry"}))
                 elif params["toolCallId"] == "find":
