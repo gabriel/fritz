@@ -5,6 +5,7 @@ import Observation
 import ToastUI
 
 @MainActor @Observable final class WorkspaceStore {
+    private(set) var projects: [FritzProject] = []
     private(set) var selectedChat: ChatStore?
     private(set) var canSave = false
     private(set) var isEditing = false
@@ -40,16 +41,43 @@ import ToastUI
         return canSave && !isEditing && selectedChat.isReady && !selectedChat.hasPendingWork
     }
 
+    var defaultChatModel: () -> ChatModelOption? = { nil }
+
+    private func newChatPreferences(from current: ChatStore, in projectID: UUID) throws -> ChatPreferences {
+        let sameProject = current.projectID == projectID
+        let previous = current.newChatPreferences
+        let remembered = try appSettings.projectModel(for: projectID)
+        // The first chat carries the model chosen in New Project. Until the user
+        // changes it, keep that selection even when the app default changes.
+        if remembered == nil, sameProject, current.project != nil, previous.modelID != nil { return previous }
+        let choice = remembered ?? defaultChatModel().map(ChatPreferences.defaults)
+        guard let choice else { return sameProject ? previous : ChatPreferences() }
+        if sameProject, choice.connectionID == previous.connectionID, choice.modelID == previous.modelID {
+            return previous
+        }
+        return choice
+    }
+
     var canStartChat: Bool {
         guard let selectedChat else { return false }
         return canSwitchChat && (!selectedChat.messages.isEmpty || selectedChat.hasDraftText || !selectedChat.attachments.isEmpty)
     }
 
-    private func loadChat(_ id: UUID) async throws -> ChatStore {
+    private func loadChat(_ id: UUID, in expectedProject: UUID? = nil) async throws -> ChatStore {
+        let projectID = try await repository.projectID(for: id)
+        if let expectedProject, expectedProject != projectID {
+            throw AgentFailure(message: "This chat belongs to a different project.")
+        }
         let chat = ChatStore(agent: agent, repository: repository, threadID: id,
                              modelCatalog: modelCatalog, appSettings: appSettings, localChat: localChat)
         await chat.restore()
         guard chat.isReady else { throw AgentFailure(message: chat.error ?? "Could not restore chat.") }
+        if projectID != ChatRepository.standaloneID {
+            guard let project = projects.first(where: { $0.id == projectID }) else {
+                throw AgentFailure(message: "The project for this chat is unavailable.")
+            }
+            chat.applyProject(project)
+        }
         return chat
     }
 
@@ -58,26 +86,85 @@ import ToastUI
         isEditing = true
         defer { isEditing = false; isLoading = false }
         do {
+            projects = try await repository.restoreProjects(inherited: appSettings.error == nil ? appSettings.legacyOrchestration : nil)
             selectedChat = try await loadChat(repository.conversation())
             canSave = true
         } catch { self.error = "Could not open chat: \(error.localizedDescription)" }
     }
 
+    func switchProject(to projectID: UUID) async {
+        guard projectID != selectedChat?.projectID,
+              projectID == ChatRepository.standaloneID || projects.contains(where: { $0.id == projectID }) else { return }
+        await navigate(to: projectID, chatID: nil)
+    }
+
     func switchChat(to id: UUID? = nil) async {
-        guard let current = selectedChat, id == nil ? canStartChat : canSwitchChat else { return }
+        guard let current = selectedChat, id != current.threadID, id != nil || canStartChat else { return }
+        await navigate(to: current.projectID, chatID: id)
+    }
+
+    private func navigate(to projectID: UUID, chatID: UUID?) async {
+        guard let current = selectedChat, canSwitchChat else { return }
         isEditing = true
         defer { isEditing = false }
         guard await current.savePreferences(), canSave, !current.hasPendingWork else { return }
         do {
-            if let id {
-                let chat = try await loadChat(id)
-                try await repository.selectSession(id)
+            let existing = projectID == current.projectID ? chatID : try await repository.currentSession(in: projectID)
+            if let existing {
+                let chat = try await loadChat(existing, in: projectID)
+                try await repository.selectSession(existing)
                 selectedChat = chat
             } else {
-                let id = try await repository.newSession(preferences: current.newChatPreferences)
+                let preferences = try newChatPreferences(from: current, in: projectID)
+                let id = try await repository.newSession(preferences: preferences, projectID: projectID)
                 selectedChat = try await loadChat(id)
             }
         } catch { self.error = "Could not switch chats: \(error.localizedDescription)" }
+    }
+
+    /// Older projects may only have a model saved with their current chat.
+    func projectModel(for id: UUID) async throws -> ChatPreferences? {
+        if let remembered = try appSettings.projectModel(for: id) { return remembered }
+        if let current = selectedChat, current.projectID == id { return current.newChatPreferences }
+        guard let thread = try await repository.currentSession(in: id),
+              let saved = try await repository.preferences(for: thread) else { return nil }
+        return ChatPreferences(connectionID: saved.connectionID, modelID: saved.modelID,
+                               effort: saved.effort, speed: saved.speed)
+    }
+
+    func saveProject(_ draft: FritzProject, creatingFolder: Bool, model: ChatModelOption? = nil) async throws {
+        guard let current = selectedChat, canSwitchChat else {
+            throw AgentFailure(message: "Finish the current chat activity before saving the project.")
+        }
+        isEditing = true
+        defer { isEditing = false }
+        let creating = !projects.contains(where: { $0.id == draft.id })
+        if creating || (model != nil && current.projectID == draft.id) {
+            guard await current.savePreferences(), canSave, !current.hasPendingWork else {
+                throw AgentFailure(message: "Could not save the current chat.")
+            }
+        }
+        if let model, model.category != .llm || model.connectionID == nil {
+            throw AgentFailure(message: "Choose a configured chat model for this project.")
+        }
+        let firstChat = creating ? (model ?? defaultChatModel()).map(ChatPreferences.defaults) ?? ChatPreferences() : nil
+        let project = try await repository.saveProject(draft, creatingFolder: creatingFolder, firstChat: firstChat,
+                                                        updatedModel: creating ? nil : model)
+        if let index = projects.firstIndex(where: { $0.id == project.id }) {
+            projects[index] = project
+            if current.projectID == project.id {
+                current.applyProject(project)
+                if let model {
+                    current.select(model, restoring: true)
+                    current.effort = model.defaultReasoning ?? .medium
+                    current.speed = model.defaultSpeed
+                }
+            }
+            if let model { try appSettings.rememberModel(model, for: project.id) }
+        } else {
+            projects.insert(project, at: 0)
+            selectedChat = try await loadChat(repository.conversation())
+        }
     }
 
     func shutdown() async {

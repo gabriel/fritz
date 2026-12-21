@@ -7,6 +7,7 @@ struct ChatView: View {
     let providers: ProviderStore
     let localModels: LocalModelRuntimeStore
     let openModels: (ModelsLocation) -> Void
+    let configureOrchestration: (() -> Void)?
     let browserTabs: BrowserTabs
     let calendar: CalendarAccess
     let integrations: DesktopIntegrations
@@ -160,11 +161,16 @@ struct ChatView: View {
                               calendar: calendar, integrations: integrations)
     }
 
+    private var emptyPrompt: String {
+        store.project == nil && store.contextOptions.canInspectProjects
+            ? "Ask Fritz about any project or chat" : "Ask Fritz anything"
+    }
+
     private var composer: ChatComposer {
         ChatComposer(
             draft: Binding(get: { store.mentionDraft }, set: store.editDraft),
             mentionRegistry: browserTabs.mentionRegistry,
-            placeholder: store.messages.isEmpty ? "Ask Fritz anything" : "Ask for follow-up changes",
+            placeholder: store.messages.isEmpty ? emptyPrompt : "Ask for follow-up changes",
             canSend: (store.canSend || store.canSubmitMemoryRequest) && !isPreparingModel,
             isPreparingModel: isPreparingModel,
             localModelStatus: localModelControlStatus,
@@ -176,6 +182,7 @@ struct ChatView: View {
             isFocused: $isFocused,
             providers: providers,
             selectedModel: store.selectedModel,
+            orchestration: store.orchestrationSetup,
             selectedEffort: store.effort,
             selectedSpeed: store.speed,
             selectModel: chooseModel,
@@ -183,6 +190,7 @@ struct ChatView: View {
             selectSpeed: { store.speed = $0 },
             configureModels: { openModels(.remote) },
             configureLocalModels: { openModels(.local) },
+            configureOrchestration: configureOrchestration,
             send: {
                 if store.canSubmitMemoryRequest, let request = MemoryRequest.parse(store.draft) {
                     showMemories(request)
@@ -427,6 +435,6 @@ struct ChatView: View {
 
     private func synchronizeModel() {
         guard store.isReady, providers.hasLoadedModels, !store.isResponding, !isPreparingModel else { return }
-        store.synchronizeModel(models: providers.models)
+        store.synchronizeModel(models: providers.models, defaultModel: providers.defaultChatModel)
     }
 }

@@ -4,11 +4,11 @@ import FritzUpdates
 @testable import FritzApp
 
 final class ModelTests: XCTestCase {
-    @MainActor func testGettingStartedRecommendsCatalogChatModelsWithToolSupport() throws {
+    @MainActor func testNewProjectRecommendsCatalogChatModelsWithToolSupport() throws {
         let catalog = RemoteModelCatalog()
         let models = catalog.chatModels
         for preset in Set(models.map(\.displayProvider)) {
-            let recommended = try XCTUnwrap(GettingStartedRecommendations.chat(for: preset, in: models), preset.name)
+            let recommended = try XCTUnwrap(ProjectModelRecommendations.chat(for: preset, in: models), preset.name)
             XCTAssertEqual(recommended.displayProvider, preset)
             if preset != .amazonBedrockRuntime {
                 let metadata = catalog.metadata(provider: preset.provider, modelID: recommended.modelID)
@@ -16,15 +16,15 @@ final class ModelTests: XCTestCase {
             }
         }
         let bedrock = try XCTUnwrap(models.first { $0.displayProvider == .amazonBedrockRuntime })
-        XCTAssertEqual(GettingStartedRecommendations.chat(for: .adapter(.openAI), in: models)?.modelID, "gpt-6.3-astra")
-        XCTAssertNil(GettingStartedRecommendations.chat(for: .adapter(.openAICompatible), in: [bedrock]))
-        XCTAssertNil(GettingStartedRecommendations.chat(for: .adapter(.openAI), in: []))
+        XCTAssertEqual(ProjectModelRecommendations.chat(for: .adapter(.openAI), in: models)?.modelID, "gpt-6.3-astra")
+        XCTAssertNil(ProjectModelRecommendations.chat(for: .adapter(.openAICompatible), in: [bedrock]))
+        XCTAssertNil(ProjectModelRecommendations.chat(for: .adapter(.openAI), in: []))
     }
 
-    @MainActor func testGettingStartedMatchesDecisionSetupToProviderAndHardware() throws {
+    @MainActor func testNewProjectMatchesDecisionSetupToProviderAndHardware() throws {
         let inventory = DecisionModelInventory(models: [])
         func suggestion(_ provider: AIProviderKind, memory: Int, metal: Bool = true) throws -> ChatModelOption {
-            let id = GettingStartedRecommendations.decision(for: provider, hardware: .init(
+            let id = ProjectModelRecommendations.decision(for: provider, hardware: .init(
                 memoryGB: memory, appleSilicon: true, metalAvailable: metal))
             let item = try XCTUnwrap(inventory.pickerItems.first { $0.modelID == id })
             guard case .setup(let model) = item.value else {
@@ -254,6 +254,65 @@ final class ModelTests: XCTestCase {
         XCTAssertEqual(store.effort, .high)
         store.select(ChatModelOption(connection: ProviderConnection(name: "Gateway", provider: .openAICompatible, modelID: "gpt-6.1-sol")))
         XCTAssertEqual(store.speed, .standard)
+    }
+
+    @MainActor func testNewProjectUsesChosenModelWithoutChangingProviderOrOtherChats() async throws {
+        let script = #"""
+        import json, sys
+        connection = {'id':'00000000-0000-0000-0000-000000000001', 'name':'Test',
+                      'provider':'openai', 'modelId':'gpt-6.3-astra'}
+        for line in sys.stdin:
+            r = json.loads(line)
+            if r['method'] == 'providers.list':
+                result = {'version':1, 'connections':[connection], 'defaultConnectionId':connection['id']}
+            elif r['method'] == 'models.list':
+                result = {'models':[{'id':m, 'displayName':m} for m in ['gpt-6.3-astra', 'gpt-6.2-sol']]}
+            else:
+                result = {'models':[]}
+            print(json.dumps({'id':r['id'], 'type':'result', 'result':result}), flush=True)
+        """#
+        let agent = AgentClient(executableURL: URL(fileURLWithPath: "/usr/bin/python3"),
+                                arguments: ["-u", "-c", script], environment: ["PATH": "/usr/bin:/bin"])
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [OfflineCatalogProtocol.self]
+        let session = URLSession(configuration: configuration)
+        defer { agent.stop(); session.invalidateAndCancel(); try? FileManager.default.removeItem(at: directory) }
+        let workspace = WorkspaceStore(agent: agent, dataDirectory: directory)
+        let store = ProviderStore(agent: agent, database: workspace.database, modelCatalog: RemoteModelCatalog(session: session))
+        workspace.defaultChatModel = { store.defaultChatModel }
+        agent.start()
+        await workspace.restoreConversation()
+        await store.refresh()
+        let original = try XCTUnwrap(workspace.selectedChat)
+        let astra = try XCTUnwrap(store.models.first { $0.modelID == "gpt-6.3-astra" })
+        let sol = try XCTUnwrap(store.models.first { $0.modelID == "gpt-6.2-sol" })
+        XCTAssertEqual(store.defaultChatModel?.id, astra.id)
+        original.select(astra)
+        original.draft = "Keep this draft"
+        let trip = FritzProject(name: "Trip")
+        try await workspace.saveProject(trip, creatingFolder: false, model: sol)
+        let project = try XCTUnwrap(workspace.selectedChat)
+        project.synchronizeModel(models: store.models)
+        XCTAssertEqual(project.selectedModel?.id, sol.id)
+        XCTAssertEqual(store.defaultChatModel?.id, astra.id)
+        project.draft = "Keep the project model"
+        await workspace.switchChat()
+        workspace.selectedChat?.synchronizeModel(models: store.models)
+        XCTAssertEqual(workspace.selectedChat?.selectedModel?.id, sol.id)
+        try await workspace.saveProject(FritzProject(name: "Notes"), creatingFolder: false, model: astra)
+        workspace.selectedChat?.synchronizeModel(models: store.models)
+        XCTAssertEqual(workspace.selectedChat?.selectedModel?.id, astra.id)
+        await workspace.switchProject(to: trip.id)
+        workspace.selectedChat?.synchronizeModel(models: store.models)
+        XCTAssertEqual(workspace.selectedChat?.selectedModel?.id, sol.id)
+        await workspace.switchProject(to: ChatRepository.standaloneID)
+        XCTAssertEqual(workspace.selectedChat?.threadID, original.threadID)
+        let restored = try XCTUnwrap(workspace.selectedChat)
+        restored.synchronizeModel(models: store.models)
+        XCTAssertEqual(restored.selectedModel?.id, astra.id)
+        XCTAssertEqual(restored.draft, "Keep this draft")
+        await workspace.shutdown()
     }
 
     @MainActor func testDiscoveredChatCatalogRanksCurrentModelsWithoutTruncating() async throws {

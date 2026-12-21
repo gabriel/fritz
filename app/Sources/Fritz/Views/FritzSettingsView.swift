@@ -11,9 +11,7 @@ private let settingsRowFont = Font.system(size: settingsRowFontSize)
 
 enum FritzSettingsTab: String, Identifiable {
     case general
-    case workspaces
     case harness
-    case orchestration = "decision" // Preserve the saved Settings page across the rename.
     case memory
     case calendar
     case whatsapp
@@ -29,10 +27,8 @@ enum FritzSettingsTab: String, Identifiable {
     var title: LocalizedStringKey {
         switch self {
         case .general: "General"
-        case .workspaces: "Workspaces"
         case .openUI: "OpenUI"
         case .harness: "Harness"
-        case .orchestration: "Orchestration"
         case .memory: "Memory"
         case .calendar: "Calendar"
         case .whatsapp: "WhatsApp"
@@ -47,10 +43,8 @@ enum FritzSettingsTab: String, Identifiable {
     var systemImage: String {
         switch self {
         case .general: "gearshape"
-        case .workspaces: "square.stack.3d.up"
         case .openUI: "rectangle.3.group"
         case .harness: "slider.horizontal.3"
-        case .orchestration: OrchestrationButton.systemImage
         case .memory: "brain"
         case .calendar: "calendar"
         case .whatsapp: "phone.bubble"
@@ -69,7 +63,7 @@ struct FritzSettingsView: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var toasts = ToastCenter()
     // Keep the setup choice when Change opens General → Model Storage.
-    @State private var decisionSetup: DecisionSetup?
+    @State private var decisionSetup: ChatModelOption?
 
     var body: some View {
         SettingsSplitView(
@@ -78,10 +72,10 @@ struct FritzSettingsView: View {
             sidebarBackground: FritzWindowStyle.workspaceBackground,
             detailBackground: FritzWindowStyle.settingsBackground(colorScheme)
         ) {
-            settingsRows([.general, .workspaces])
+            settingsRows([.general])
 
             Section("Chat") {
-                settingsRows([.harness, .orchestration, .memory, .tools])
+                settingsRows([.harness, .memory, .tools])
             }
             Section("Integrations") {
                 settingsRows([.integrations, .calendar, .whatsapp, .telegram])
@@ -112,15 +106,13 @@ struct FritzSettingsView: View {
     @ViewBuilder
     private var settingsPage: some View {
         switch state.settingsTab {
-        case .workspaces:
-            WorkspaceSettingsView()
         case .memory:
             @Bindable var settings = state.settings
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 6) {
                     Toggle("Automatically Save Memories", isOn: $settings.automaticMemories)
                         .toggleStyle(.switch)
-                    Text("When enabled, Fritz sends excerpts from your new messages and saved memories to the model in Settings → Orchestration. Automatic can use a remote provider.")
+                    Text("When enabled, Fritz sends excerpts from your new messages and saved memories to the model in Settings → Tools. Automatic can use a remote provider.")
                         .font(.footnote).foregroundStyle(.secondary)
                     if let error = settings.error { Text(error).foregroundStyle(.orange) }
                 }
@@ -142,8 +134,6 @@ struct FritzSettingsView: View {
             FritzOpenUISettingsView(settings: state.settings)
         case .harness:
             FritzHarnessSettingsView(settings: state.settings)
-        case .orchestration:
-            FritzOrchestrationSettingsView(state: state, setup: $decisionSetup)
         case .calendar:
             CalendarSettingsView(calendar: state.calendar)
         case .telegram:
@@ -151,7 +141,7 @@ struct FritzSettingsView: View {
         case .integrations:
             PersonalIntegrationsSettingsView(integrations: state.integrations)
         case .tools:
-            FritzToolsSettingsView(agent: state.agent, decisionToolEnabled: state.settings.decisionToolEnabled)
+            FritzToolsSettingsView(state: state, settings: state.settings, setup: $decisionSetup)
         case .service:
             FritzServiceSettingsView(agent: state.agent, localModels: state.localModels)
         case .debug:
@@ -240,183 +230,58 @@ struct DecisionModelInventory: Decodable {
     }
 }
 
-@MainActor
-struct OrchestrationControls {
-    static let summary = "Your chat model plans the work and writes the answer. The Decision Model routes each task to Plan, Worker or Fast."
-
-    let settings: AppSettings
-    @Binding var setup: OrchestrationSetup
-    let plan: ChatModelOption?
-    let inventory: DecisionModelInventory?
-    let catalog: RemoteModelCatalog
-
-    var toggle: some View {
-        FormToggle("Enable Orchestration", isOn: $setup.enabled)
-            .disabled(!setup.enabled && settings.orchestrationSkillIssue != nil)
-    }
-
-    var optimization: some View {
-        FormPicker("Optimization", selection: $setup.routing.optimization) {
-            ForEach(WorkerRouting.Optimization.allCases, id: \.self) { choice in
-                Text(choice.rawValue.capitalized).tag(choice)
-            }
-        }
-    }
-
-    /// Show the exact proposal before granting worker access. Never replace a saved target.
-    var proposal: WorkerRouting {
-        var routing = setup.routing
-        guard setup.enabled, !setup.workers else { return routing }
-        routing.enableRouting(decision: settings.decisionModel)
-        if routing.decisionModel == nil, let inventory {
-            let preferred = GettingStartedRecommendations.decision(for: plan?.provider, hardware: .current)
-            let ready = inventory.routingItems
-            let shared = plan?.connectionID.map { "remote:\($0.uuidString.lowercased())" }
-            routing.decisionModel = ready.first { $0.id == shared }?.id
-                ?? ready.first { $0.modelID == preferred && $0.isLocal }?.id
-                ?? (ready.count == 1 ? ready.first?.id : nil)
-        }
-        if let plan, routing.defaultModel == nil {
-            routing.suggestModels(plan: plan, models: settings.workerModels(), catalog: catalog)
-        }
-        return routing
-    }
-
-    func ready(_ routing: WorkerRouting) -> Bool {
-        guard routing.enabled, routing.parameters(for: plan) != nil,
-              inventory?.routingItems.contains(where: { $0.id == routing.decisionModel }) == true else { return false }
-        return routing.available(in: settings.workerModels())
-    }
-
-    func roles(_ routing: WorkerRouting) -> some View {
-        let models = settings.workerModels()
-        let decision = inventory?.models.first { $0.id == routing.decisionModel }
-        let decisionName = ProviderStore.decisionCatalog.first { $0.modelID == decision?.modelId }?.displayName
-        func worker(_ target: WorkerRouting.Target?) -> ChatModelOption? {
-            models.first { $0.id == target?.id }
-        }
-        let general = worker(routing.defaultModel)
-        let fast = worker(routing.fast ?? routing.defaultModel)
-        return Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 20, verticalSpacing: 10) {
-            role("Plan", model: plan?.displayName ?? "Choose a chat model", connection: plan?.connectionName)
-            role("Decision", model: decisionName ?? "Not configured", connection: decision?.name)
-            role("Worker", model: general?.displayName ?? "Unavailable", connection: general?.connectionName)
-            role("Fast", model: fast?.displayName ?? "Unavailable", connection: fast?.connectionName)
-            if let target = routing.reasoning {
-                let model = worker(target)
-                role("Complex Tasks", model: model?.displayName ?? "Unavailable", connection: model?.connectionName)
-            }
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    private func role(_ title: LocalizedStringKey, model: String, connection: String?) -> some View {
-        GridRow {
-            Text(title).foregroundStyle(.secondary)
-            if let connection, connection != model {
-                Text(verbatim: model)
-                    .help("Connection: \(connection)")
-            } else {
-                Text(verbatim: model)
-            }
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    @ViewBuilder func feedback(_ routing: WorkerRouting) -> some View {
-        if let error = settings.error { Text(error).foregroundStyle(.red) }
-        if let issue = settings.orchestrationSkillIssue { Text(issue).foregroundStyle(.red) }
-        if setup.enabled {
-            if !routing.enabled {
-                Text("Workers use one fixed model. Configure task routing in Advanced.")
-            } else if plan?.provider.isNative == true && !routing.includeLocalChats {
-                Text("Routing for local chats is off. Review Worker Access in Advanced.")
-            } else if !ready(routing) {
-                Text("Routing needs an available chat, decision and worker model. Planning can run on its own.")
-            } else {
-                Text("The Decision Model receives task excerpts. Workers can receive tasks, reports and data from enabled sources. Additional charges may apply.")
-            }
-        }
-    }
-}
-
-private struct DecisionSetup: Identifiable {
-    let model: ChatModelOption
-    let routing: Bool
-    var id: String { model.id }
-}
-
-struct FritzOrchestrationWindow: View {
-    static let id = "orchestration"
+struct DecisionModelField: View {
     let state: FritzState
-    @State private var setup: DecisionSetup?
-
-    var body: some View {
-        FritzOrchestrationSettingsView(state: state, setup: $setup)
-            .font(settingsRowFont)
-    }
-}
-
-private struct FritzOrchestrationSettingsView: View {
-    let state: FritzState
-    @Bindable private var settings: AppSettings
-    @Binding private var setup: DecisionSetup?
-    @State private var advanced: Bool
-    @State private var reviewRoles = false
+    @Binding var selection: String
+    @Binding var setup: ChatModelOption?
+    var routing = false
     @State private var inventory: DecisionModelInventory?
     @State private var error: String?
     @State private var refresh = UUID()
 
-    init(state: FritzState, setup: Binding<DecisionSetup?>) {
-        self.state = state
-        self.settings = state.settings
-        self._setup = setup
-        self._advanced = State(initialValue: setup.wrappedValue != nil)
-    }
-
     var body: some View {
         let providers = state.providers
-        VStack(spacing: 0) {
-            Picker("Setup", selection: $advanced) {
-                Text("Simple").tag(false)
-                Text("Advanced").tag(true)
+        Section {
+            if let inventory, error == nil {
+                ModelPickerField(
+                    routing ? "Decision Model" : "Chat Decision Model", models: inventory.pickerItems,
+                    selectedModelID: selection, placeholder: selection.isEmpty ? "Choose Model…" : "Unavailable Model",
+                    defaultModel: routing ? nil : .init(id: AppSettings.automaticDecisionModel,
+                        value: .select(AppSettings.automaticDecisionModel), displayName: "Automatic",
+                        modelID: AppSettings.automaticDecisionModel, provider: .init(.ollaya))
+                ) { choice in
+                    switch choice {
+                    case .select(let id): selection = id
+                    case .setup(let model): setup = model
+                    }
+                }
             }
-            .labelsHidden()
-            .pickerStyle(.segmented)
-            .frame(width: 230)
-            .padding(.top, 16)
-
-            if advanced {
-                GroupedForm {
-                    orchestrationSkillSection
-                    workerSections
-                    decisionSection
+        } footer: {
+            if let error {
+                Text(error).foregroundStyle(.red)
+                Button("Retry") { refresh = UUID() }
+            } else if let inventory {
+                if routing && inventory.routingItems.isEmpty {
+                    Text("Choose a Decision Model to set it up for routing.")
+                } else if !selection.isEmpty, selection != AppSettings.automaticDecisionModel,
+                          !inventory.routingItems.contains(where: { $0.id == selection }) {
+                    Text("The selected decision model is unavailable. Choose another model.")
                 }
             } else {
-                simpleSetup
+                ProgressView("Loading Decision Models")
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
             refresh = UUID()
         }
         .onChange(of: providers.modelDownloads.completedDownloads) { refresh = UUID() }
         .sheet(item: $setup, onDismiss: { refresh = UUID() }) { request in
-            let router = Binding<String>(
-                get: { settings.workerRouting.decisionModel ?? "" },
-                set: { settings.workerRouting.decisionModel = $0 }
-            )
             ModelsProviderEditor(store: providers, localModels: state.localModels,
-                                 existing: providers.setupConnection(for: request.model), initialModel: request.model,
-                                 decisionSelection: request.routing ? router : $settings.decisionModel)
+                                 existing: providers.setupConnection(for: request), initialModel: request,
+                                 decisionSelection: $selection)
         }
         .onChange(of: providers.agent.isRunning) { refresh = UUID() }
-        .task(id: needsInventory ? refresh : nil) {
-            guard needsInventory else {
-                inventory = nil
-                error = nil
-                return
-            }
+        .task(id: refresh) {
             do {
                 let result: DecisionModelInventory = try await providers.agent.request("decisions.models")
                 try Task.checkCancellation()
@@ -429,254 +294,6 @@ private struct FritzOrchestrationSettingsView: View {
             }
         }
     }
-
-    private var controls: OrchestrationControls {
-        OrchestrationControls(settings: settings, setup: $settings.orchestrationSetup,
-                              plan: state.workspace.selectedChat?.selectedModel, inventory: inventory,
-                              catalog: state.providers.modelCatalog)
-    }
-
-    private var simpleSetup: some View {
-        let controls = controls
-        let proposal = controls.proposal
-        return GroupedForm {
-            Section {
-                controls.toggle
-                if controls.setup.enabled {
-                    controls.optimization
-                    FormDisclosureButton(controls.setup.workers ? "Model Roles" : "Set Up Task Routing", isExpanded: $reviewRoles)
-                    if reviewRoles {
-                        controls.roles(proposal)
-                        if !controls.setup.workers && controls.ready(proposal) {
-                            Button("Enable Task Routing") {
-                                var approved = controls.setup
-                                approved.routing = proposal
-                                approved.workers = true
-                                settings.orchestrationSetup = approved
-                            }
-                        }
-                    }
-                }
-            } header: {
-                VStack(spacing: 10) {
-                    Image(systemName: OrchestrationButton.systemImage)
-                        .font(.system(size: 36, weight: .medium))
-                        .foregroundStyle(.tint)
-                        .accessibilityHidden(true)
-                    Text("Orchestration").font(.title2.bold())
-                    Text(OrchestrationControls.summary)
-                        .font(.body).fontWeight(.regular)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: 360)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
-            } footer: {
-                if controls.setup.enabled {
-                    if !controls.setup.workers { Text("Planning only") }
-                    inventoryStatus
-                    if reviewRoles || controls.setup.workers || settings.error != nil {
-                        controls.feedback(proposal)
-                    }
-                } else if let issue = settings.orchestrationSkillIssue ?? settings.error {
-                    Text(issue).foregroundStyle(.red)
-                }
-            }
-        }
-    }
-
-    private var decisionSection: some View {
-        Section {
-            FormToggle("Enable Decision Tool", isOn: $settings.decisionToolEnabled)
-            if settings.decisionToolEnabled, let inventory, error == nil {
-                ModelPickerField(
-                    "Chat Decision Model", models: inventory.pickerItems,
-                    selectedModelID: settings.decisionModel, placeholder: "Unavailable Model",
-                    defaultModel: .init(id: AppSettings.automaticDecisionModel,
-                                        value: .select(AppSettings.automaticDecisionModel), displayName: "Automatic",
-                                        modelID: AppSettings.automaticDecisionModel, provider: .init(.ollaya))
-                ) { choice in
-                    switch choice {
-                    case .select(let id): settings.decisionModel = id
-                    case .setup(let model): setup = DecisionSetup(model: model, routing: false)
-                    }
-                }
-            }
-        } header: {
-            Text("Decisions")
-        } footer: {
-            if let error = settings.error {
-                Text(error).foregroundStyle(.red)
-            }
-            if settings.decisionToolEnabled {
-                Text("Chat decisions are independent of routing. Automatic prefers a local model, then a dedicated remote connection. Remote providers receive the evidence for each decision.")
-            }
-        }
-    }
-
-    private var orchestrationSkillSection: some View {
-        Section {
-            switch ChatSkill.orchestration {
-            case .success(let skill):
-                FormToggle("Orchestration Skill", isOn: $settings.orchestrationSkillEnabled)
-                    .disabled(settings.hasOrchestrationConflict)
-                FormDisclosure("Instructions") {
-                    Text(verbatim: skill.instructions)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .textSelection(.enabled)
-                }
-            case .failure:
-                FormToggle("Orchestration Skill", isOn: .constant(false)).disabled(true)
-            }
-        } footer: {
-            if let issue = settings.orchestrationSkillIssue {
-                Text(issue).foregroundStyle(.red)
-            } else {
-                Text("The chat model can load /orchestration to plan and review delegated tasks.")
-            }
-        }
-    }
-
-    private var routingEnabled: Bool { settings.workerRouting.enabled }
-    private var needsInventory: Bool { advanced || settings.orchestrationSetup.enabled }
-
-    @ViewBuilder private var inventoryStatus: some View {
-        if let error {
-            Text(error).foregroundStyle(.red)
-            Button("Retry") { refresh = UUID() }
-        } else if inventory == nil {
-            ProgressView("Loading Decision Models")
-        }
-    }
-
-    @ViewBuilder private var workerSections: some View {
-        let models = settings.workerModels()
-        let duplicates = duplicateModelNames(in: models)
-        let chat = state.workspace.selectedChat
-        Section {
-            controls.optimization
-            ModelPickerField("Plan Model", models: models.map {
-                ChatModelPickerPopover.item($0, installedLocalIDs: state.providers.installedLocalModelIDs,
-                                            includesConnectionName: duplicates.contains($0.displayName))
-            }, selectedModelID: chat?.selectedModel?.id) { model in
-                guard let chat, state.workspace.selectedChat === chat, state.workspace.canSwitchChat else { return }
-                chat.select(model)
-                state.providers.record(model)
-            }
-            .disabled(!state.workspace.canSwitchChat)
-            if let inventory, error == nil {
-                ModelPickerField(
-                    "Decision Model", models: inventory.pickerItems,
-                    selectedModelID: settings.workerRouting.decisionModel,
-                    placeholder: settings.workerRouting.decisionModel == nil ? "Choose Model…" : "Unavailable Model"
-                ) { choice in
-                    switch choice {
-                    case .select(let id): settings.workerRouting.decisionModel = id
-                    case .setup(let model): setup = DecisionSetup(model: model, routing: true)
-                    }
-                }
-            }
-            workerModelPicker("Worker Model", models: models, selection: $settings.workerRouting.defaultModel, required: true)
-            workerModelPicker("Fast Model", models: models, selection: $settings.workerRouting.fast)
-            if settings.workerRouting.reasoning != nil {
-                workerModelPicker("Complex Tasks", models: models, selection: Binding(
-                    get: { settings.workerRouting.reasoning },
-                    set: { target in
-                        var routing = settings.workerRouting
-                        routing.reasoning = target
-                        routing.usePlanModel = target == nil
-                        settings.workerRouting = routing
-                    }
-                ), emptyTitle: "Plan Model")
-            }
-        } header: {
-            Text("Model Roles")
-        } footer: {
-            inventoryStatus
-            Text("Plan is this chat’s model. It plans, handles complex tasks and writes the reply. Worker handles general tasks and Fast handles routine work.")
-            if inventory?.routingItems.isEmpty == true {
-                Text("Choose a Decision Model to set it up for routing.")
-            } else if let id = settings.workerRouting.decisionModel, let inventory,
-                      !inventory.routingItems.contains(where: { $0.id == id }) {
-                Text("The routing Decision Model is unavailable. Choose another model.")
-            }
-        }
-        Section {
-            FormToggle("Route Tasks with Decision Model", isOn: Binding(
-                get: { routingEnabled },
-                set: { enabled in
-                    var routing = settings.workerRouting
-                    if enabled { routing.enableRouting(decision: settings.decisionModel) }
-                    else { routing.enabled = false }
-                    settings.workerRouting = routing
-                }
-            ))
-            FormToggle("Worker Agents", isOn: $settings.workerAgentsEnabled)
-                .disabled(!settings.canEnableWorkers)
-        } header: {
-            Text("Delegation")
-        } footer: {
-            if !settings.canEnableWorkers {
-                Text(routingEnabled ? "Choose available worker and decision models to enable routing."
-                     : "Choose an available worker model to enable workers.")
-            }
-            if settings.workerRouting.defaultModel?.local == true {
-                Text("Local workers run only in chats using the same model.")
-            }
-            if routingEnabled { Text("The Decision Model receives short excerpts of worker assignments.") }
-            Text("Worker providers can receive tasks, reports and data from enabled sources. Additional charges may apply.")
-        }
-        Section {
-            if settings.workerRouting.defaultModel?.local == false || routingEnabled {
-                FormToggle("Include Local Chats", isOn: $settings.workerRouting.includeLocalChats)
-            }
-            FormDisclosure("Local-Only Worker Sources") {
-                ForEach(["calendar", "reminders", "mail", "history", "folder"], id: \.self) { source in
-                    let title = source == "history" ? "Past Chats" : source.capitalized
-                    FormToggle("\(title)", isOn: Binding(
-                        get: { settings.workerRouting.localOnlySources?.contains(source) == true },
-                        set: { settings.workerRouting.restrictSource(source, local: $0) }
-                    ))
-                }
-            }
-        } header: {
-            Text("Worker Access")
-        } footer: {
-            if settings.workerRouting.localOnlySources?.isEmpty == false {
-                Text("Selected worker sources require a local chat, local routing if enabled, and local workers for derived reports. Web workers cannot receive these reports. Ordinary chat tools are unaffected.")
-            }
-        }
-    }
-}
-
-private func duplicateModelNames(in models: [ChatModelOption]) -> Set<String> {
-    Set(Dictionary(grouping: models, by: \.displayName).compactMap { name, choices in
-        choices.count > 1 ? name : nil
-    })
-}
-
-@MainActor
-private func workerModelPicker(_ label: LocalizedStringKey, models: [ChatModelOption],
-                               selection: Binding<WorkerRouting.Target?>, required: Bool = false,
-                               emptyTitle: String = "Worker Model") -> some View {
-    let eligible = required ? models : models.filter { !$0.provider.isNative }
-    let duplicates = duplicateModelNames(in: eligible)
-    let choices = eligible.compactMap { model -> ModelPickerItem<WorkerRouting.Target?>? in
-        guard let target = WorkerRouting.Target.from(model) else { return nil }
-        let name = if duplicates.contains(model.displayName), let connection = model.connectionName {
-            "\(model.displayName) · \(connection)"
-        } else { model.displayName }
-        return .init(id: target.id, value: target, displayName: name, modelID: model.modelID,
-                     provider: .init(model.provider), sourceName: model.connectionName)
-    }
-    return ModelPickerField(
-        label, models: choices, selectedModelID: selection.wrappedValue?.id ?? "none",
-        placeholder: "Unavailable Model",
-        defaultModel: .init(id: "none", value: nil, displayName: required ? "None" : emptyTitle,
-                            modelID: "none", provider: .init(.fritz))
-    ) { selection.wrappedValue = $0 }
 }
 
 enum MemoryRequest: Identifiable {
@@ -1233,8 +850,9 @@ private struct FritzToolsSettingsView: View {
         let integrations: [Tool]
     }
 
-    let agent: AgentClient
-    let decisionToolEnabled: Bool
+    let state: FritzState
+    @Bindable var settings: AppSettings
+    @Binding var setup: ChatModelOption?
     @State private var catalog: Catalog?
     @State private var catalogError: String?
 
@@ -1242,8 +860,18 @@ private struct FritzToolsSettingsView: View {
         Group {
             if let catalog {
                 SettingsForm {
-                    if decisionToolEnabled {
-                        toolSection("Decision", tools: catalog.decision, availability: "Available to tool-capable chat models when a decision model is installed or configured.")
+                    Section {
+                        FormToggle("Enable Decision Tool", isOn: $settings.decisionToolEnabled)
+                    } header: {
+                        Text("Decisions")
+                    } footer: {
+                        Text("Project chats and automatic memories use this model. Automatic prefers a local model, then a dedicated remote connection. Remote providers receive the evidence for each decision.")
+                    }
+                    if settings.decisionToolEnabled || settings.automaticMemories {
+                        DecisionModelField(state: state, selection: $settings.decisionModel, setup: $setup)
+                    }
+                    if settings.decisionToolEnabled {
+                        toolSection("Decision Tool", tools: catalog.decision, availability: "Available to tool-capable project chat models when a decision model is installed or configured.")
                     }
                     toolSection("Integrations", tools: catalog.integrations, availability: "Chat history and web search are available in desktop chat. Connected apps and channels require setup in Settings.")
                     toolSection("Browser", tools: catalog.browser, availability: "Available when the sent message references an open tab with @.")
@@ -1256,9 +884,9 @@ private struct FritzToolsSettingsView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .task(id: agent.isRunning) {
+        .task(id: state.agent.isRunning) {
             do {
-                catalog = try await agent.request("tools.list")
+                catalog = try await state.agent.request("tools.list")
                 catalogError = nil
             } catch is CancellationError {
             } catch {

@@ -7,6 +7,6 @@ typealias ProviderStore = ModelsStore
 extension ModelsStore {
     convenience init(agent: AgentClient, database: AppDatabase, modelCatalog: RemoteModelCatalog? = nil) {
         self.init(agent: agent, preferences: database, keychainService:
-            Workspaces.shared.current.keychainService, modelCatalog: modelCatalog)
+            LegacyProfiles.shared.current.keychainService, modelCatalog: modelCatalog)
     }
 }

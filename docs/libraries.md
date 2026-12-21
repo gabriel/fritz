@@ -71,7 +71,7 @@ for its Settings sidebar, forms, and popup pickers. Other apps can use the
 `SettingsUI` SwiftPM product directly. Each host supplies its own Settings
 scene, pane content, and preference bindings.
 
-The Orchestration window and its Settings pane share a `GroupedForm` from
+New Project and Project Settings share a `GroupedForm` from
 [Swift Forms UI](https://github.com/gabriel/swift-forms-ui). The provider
 editor, configuration transfers, model storage progress, and Ollama download
 dialogs in `FritzUI` also use `FormsUI`. The iOS provider and model screens

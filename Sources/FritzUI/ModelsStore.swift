@@ -143,6 +143,12 @@ import Security
         return ChatModelOption(connection: connection, model: .init(id: model.modelID, displayName: model.displayName))
     }
 
+    public var defaultChatModel: ChatModelOption? {
+        guard let connection = connections.first(where: { $0.id == registry.defaultConnectionId }),
+              connection.category == .llm, !connection.modelID.isEmpty else { return nil }
+        return models.first { $0.connectionID == connection.id && $0.modelID == connection.modelID }
+    }
+
     public func record(_ model: ChatModelOption) {
         recentIDs.removeAll { $0 == model.id }
         recentIDs.insert(model.id, at: 0)

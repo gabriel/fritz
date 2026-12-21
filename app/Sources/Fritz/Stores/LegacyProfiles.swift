@@ -2,8 +2,8 @@ import AppKit
 import Fritz
 import Observation
 
-/// Only workspace names, identifiers and the active selection are shared.
-struct WorkspaceProfile: Identifiable, Codable, Equatable, Sendable {
+/// Keep existing installations on their original data and credential namespaces.
+struct DataProfile: Identifiable, Codable, Equatable, Sendable {
     let id: UUID
     let name: String
 
@@ -47,27 +47,26 @@ struct WorkspaceProfile: Identifiable, Codable, Equatable, Sendable {
     }
 }
 
-@MainActor @Observable final class Workspaces {
+@MainActor @Observable final class LegacyProfiles {
     private struct Index: Codable, Equatable {
         var enabled = false
-        var additional: [WorkspaceProfile] = []
-        var selected = WorkspaceProfile.primary.id
-        var all: [WorkspaceProfile] { [.primary] + additional }
+        var additional: [DataProfile] = []
+        var selected = DataProfile.primary.id
+        var all: [DataProfile] { [.primary] + additional }
     }
 
     private let file: URL
     private var index: Index
     // Immutable for the lifetime of the process, including its shutdown callbacks.
-    let current: WorkspaceProfile
-    var enabled: Bool { index.enabled }
-    var all: [WorkspaceProfile] { index.all }
+    let current: DataProfile
+    var all: [DataProfile] { index.all }
     var switching: Bool { index.selected != current.id }
 
-    static let shared: Workspaces = {
-        do { return try Workspaces(root: FritzPaths.root) }
+    static let shared: LegacyProfiles = {
+        do { return try LegacyProfiles(root: FritzPaths.root) }
         catch {
             let alert = NSAlert(error: error)
-            alert.messageText = "Couldn’t Open Workspaces"
+            alert.messageText = "Couldn’t Open Saved Data"
             alert.runModal()
             exit(EXIT_FAILURE)
         }
@@ -81,45 +80,24 @@ struct WorkspaceProfile: Identifiable, Codable, Equatable, Sendable {
         guard let active = saved.all.first(where: { $0.id == saved.selected }),
               saved.enabled || active.isPrimary,
               Set(saved.all.map(\.id)).count == saved.all.count else {
-            throw AgentFailure(message: "The workspace list is invalid. Check \(file.path).")
+            throw AgentFailure(message: "The saved profile list is invalid. Check \(file.path).")
         }
         current = active
         index = saved
     }
 
-    func setEnabled(_ enabled: Bool) throws {
-        var next = index
-        next.enabled = enabled
-        if !enabled { next.selected = WorkspaceProfile.primary.id }
-        try save(next)
-    }
-
-    func create(_ input: String) throws {
-        let name = input.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard enabled, !name.isEmpty, name.count <= 64, !name.contains(where: \.isNewline) else {
-            throw AgentFailure(message: "Enter a workspace name of 1 to 64 characters.")
-        }
-        guard !all.contains(where: { $0.name.localizedCaseInsensitiveCompare(name) == .orderedSame }) else {
-            throw AgentFailure(message: "A workspace with this name already exists.")
-        }
-        let profile = WorkspaceProfile(id: UUID(), name: name)
-        var next = index
-        next.additional.append(profile)
-        next.selected = profile.id
-        try save(next)
-    }
-
     func select(_ id: UUID) throws {
-        guard enabled, all.contains(where: { $0.id == id }) else {
-            throw AgentFailure(message: "This workspace is unavailable.")
+        guard all.contains(where: { $0.id == id }) else {
+            throw AgentFailure(message: "This data profile is unavailable.")
         }
         var next = index
+        next.enabled = true
         next.selected = id
         try save(next)
     }
 
     private func save(_ next: Index) throws {
-        guard !switching else { throw AgentFailure(message: "Fritz is switching workspaces.") }
+        guard !switching else { throw AgentFailure(message: "Fritz is switching profiles.") }
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(),
                                                 withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         try JSONEncoder().encode(next).write(to: file, options: .atomic)
@@ -148,7 +126,7 @@ struct WorkspaceProfile: Identifiable, Codable, Equatable, Sendable {
         do { try launcher.run() }
         catch {
             let alert = NSAlert(error: error)
-            alert.messageText = "Open Fritz again to finish switching workspaces."
+            alert.messageText = "Open Fritz again to finish switching profiles."
             alert.runModal()
         }
     }

@@ -1422,6 +1422,7 @@ impl Host for WorkspaceHost {
         }
         let event_id = uuid::Uuid::new_v4().to_string();
         let args = serde_json::from_str::<Value>(&call.arguments);
+        let redacted = desktop_tool_timeout(&call.name).is_some();
         let target = args
             .as_ref()
             .ok()
@@ -1430,6 +1431,8 @@ impl Host for WorkspaceHost {
                     v["name"]
                         .as_str()
                         .filter(|name| self.skill_names.iter().any(|skill| skill == name))
+                } else if redacted {
+                    None
                 } else {
                     v["path"].as_str().or_else(|| v["command"].as_str())
                 }
@@ -1440,6 +1443,9 @@ impl Host for WorkspaceHost {
                 "fill_field" => "browser field",
                 "load_skill" => "(unavailable)",
                 "search_past_chats" => "previous chats",
+                "list_projects" => "projects",
+                "inspect_project" => "project",
+                "search_project_chats" => "project chats",
                 "search_web" => "the web",
                 "read_web_result" => "web result",
                 "read_calendar_events" => "Calendar events",
@@ -1448,24 +1454,23 @@ impl Host for WorkspaceHost {
             });
         let action = match call.name.as_str() {
             "load_skill" => "Load skill",
-            "list_files" => "List",
+            "list_files" | "list_projects" => "List",
             "read_file" => "Read",
             "create_file" => "Create",
             "edit_file" => "Edit",
             "trash_file" => "Move to Trash",
             "run_command" => "Run",
             "read_page" => "Read",
-            "inspect_page" => "Inspect",
+            "inspect_page" | "inspect_project" => "Inspect",
             "click_element" => "Click",
             "fill_field" => "Fill",
             "read_web_result" => "Read",
-            "search_web" | "search_past_chats" => "Search",
+            "search_web" | "search_past_chats" | "search_project_chats" => "Search",
             "read_calendar_events" => "Read",
             crate::decision_client::TOOL_NAME => "Consult",
             _ => "Call",
         };
         let summary = format!("{action} {target}");
-        let redacted = desktop_tool_timeout(&call.name).is_some();
         let arguments = if redacted { "{}" } else { &call.arguments };
         (self.emit)(
             json!({"type":"tool_start","toolCallId":event_id,"name":call.name,"summary":tools::bounded(&summary,200),"details":tools::bounded(arguments,8192),"historyDetails":history_details(arguments)}),

@@ -2,7 +2,7 @@
 
 [Back to README](../README.md)
 
-Choose **Models → Remote Models…** or click the cloud icon in the toolbar.
+Choose **Models → Remote Models…** or click the free-memory indicator at the top right and choose **Remote Models**.
 **File → New Remote Model** also opens this window. Use it for API services,
 including Ollama on this Mac. For downloads managed by Fritz, open
 [Local Models](local-models.md).
@@ -33,7 +33,7 @@ of capability buttons to require all of them on the same model. Click a selected
 capability to remove it or **Clear** to reset the filters without changing the search.
 
 [Decision models](decision-models.md)
-provide separate judgments. Choose one in **Settings → Orchestration → Advanced** or leave
+provide separate judgments. Choose one in **Settings → Tools** or leave
 the selection on **Automatic**.
 
 ## Endpoints and model IDs

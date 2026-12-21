@@ -254,6 +254,20 @@ class CodingProvider(Provider):
                 event, = json.loads(results[-1]["content"])["events"]
                 assert event["title"] == "Fritz Calendar Verification"
                 assert event["sourceURL"].startswith("fritz://calendar-event/")
+        elif model == "project-tools":
+            advertised = {tool["function"]["name"] for tool in payload["tools"]}
+            assert advertised == {"list_projects", "inspect_project", "search_project_chats"}, advertised
+            if n == 0:
+                call = ("list_projects", {"query": "Private trip"})
+            elif n == 1:
+                project, = json.loads(results[-1]["content"])["projects"]
+                call = ("inspect_project", {"projectId": project["projectId"]})
+            elif n == 2:
+                chat_id = json.loads(results[-1]["content"])["currentChatId"]
+                call = ("search_project_chats", {"chatId": chat_id})
+            else:
+                message, = json.loads(results[-1]["content"])["messages"]
+                assert message["text"] == "Private ferry ticket"
         elif model == "integration-tools":
             assert kind == "compatible"
             advertised = {tool["function"]["name"] for tool in payload.get("tools", [])}

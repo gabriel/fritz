@@ -8,7 +8,7 @@ Ollama service, use [Remote Models](providers.md) even if it runs on this Mac.
 
 ## Download and install
 
-1. Choose **Models → Local Models…** or click the CPU icon in the toolbar.
+1. Choose **Models → Local Models…** or click the free-memory indicator at the top right and choose **Local Models**.
    **File → New Local Model** opens the same list.
 2. Choose **LLMs** for chat and **Runnable** to check the recommended RAM and
    Metal requirements against this Mac. Available memory and disk space can
@@ -142,7 +142,7 @@ the publishers. Responses depend on the model and prompt.
 ## Storage and runtime
 
 Choose **Settings → General → Model Storage** to set the folder for future
-downloads. The default workspace starts with `~/Models`. During setup,
+downloads. Fritz starts with `~/Models`. During setup,
 **Change…** opens this preference. If the previous folder contains downloads,
 choose **Move Models**, **Keep Existing**, or **Cancel**. Keep Existing preserves
 those models at their saved locations. Move Models copies and verifies only
@@ -198,8 +198,10 @@ local model is active, its short name appears first, as in **Inkling 2 · 10% fr
 A green dot means a local model is loaded or running. An orange clock indicates
 startup or shutdown when no other model is ready. Click the indicator to see
 free and total memory in GiB, each model’s full name and status, and estimated
-model weights when available. Hover over **Context** in the toolbar to
-see token usage when available. An ≈ marks an estimate.
+model weights when available. You can open **Local Models** and **Remote Models**
+from the popover even when no local models are running. In a project, choose
+**Orchestration** to open **Project Settings**. Hover over **Context** in the
+toolbar to see token usage when available. An ≈ marks an estimate.
 
 Select a model in the popover to open **Model Status**. The dialog shows live
 startup progress, KV cache usage, and Local API process details. Use **Stop** to

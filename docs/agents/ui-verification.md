@@ -10,38 +10,34 @@ Trace shared style/layout components to their consuming views. Check the
 relevant light/dark, empty, populated, loading, and error states. For changes to
 the following surfaces, include these behaviors:
 
-- **First launch:** With a fresh data directory, check the Fritz welcome screen
-  at the default and minimum window sizes in both appearances. Skip and relaunch
-  to confirm it opens directly to chat. With a draft in the composer, choose
-  Help → Get Started with Fritz, skip setup and confirm the draft is intact.
-  Repeat with the chat window closed and confirm the same window reopens.
-  Check that adding another workspace
-  also opens chat. With another fresh profile, switch chat providers and verify
-  recommendations and manual IDs. Cancel setup and try again with a mock provider.
-  Check Back, Escape and Quit, including during setup. Skip decisions and verify
-  the chat selection survives restart with the decision tool off. Repeat with
-  a mock decision connection and confirm only successful setup enables the tool
-  and selects that connection in Settings. Both paths should reach Set Up
-  Orchestration. Check that Back retains edits and Skip discards them, including
-  when reopening setup from Help. Finish with planning only, then with four
-  roles and Balanced selected. With OpenAI, verify GPT-6.3 Astra for Plan,
-  GPT-6.2 Sol for Worker, GPT-6 Luna through Decisions for routing and chat
-  Luna for Fast. Choose a cheaper Worker in Advanced and check that reopening
-  setup preserves it. Use a connection named after its chat model.
-  Check that onboarding and Simple show one model per role in aligned columns,
-  with the connection on hover. In Advanced, verify that duplicate choices
-  show distinct connection names. Verify the chat and decision selections are unchanged
-  after relaunch. Check local download cancellation, progress, errors and retry
-  without changing chat models.
+- **First launch and New Project** — Check the project sheet at the default and
+  minimum window sizes in both appearances. With no projects, verify that launch
+  offers First Project directly. Cancel, reopen the window and confirm the sheet
+  stays closed until the next launch. Create a project and relaunch into chat.
+  Open New Project from the sidebar, File menu and ⇧⌘N. Each should show the
+  same name, optional folder, model and orchestration controls.
+  Verify Cancel, Escape and Quit, including with a draft in the current chat.
+  With orchestration off, check provider recommendations, manual IDs, local
+  downloads, cancellation, errors, retry and creation without a model.
+  Pick different models for two projects on a mock provider. Verify new chats
+  use each chosen model after relaunch and the app default is unchanged.
+  Toggle orchestration on and off. Verify Default Model and Plan Model keep
+  the same selection. Check that routing controls appear on the same screen
+  once connected. Create a project with planning alone, then another with
+  four roles and Balanced selected. Neither should enable the separate
+  chat decision tool. With OpenAI, verify GPT-6.3 Astra for Plan, GPT-6.2 Sol
+  for Worker, GPT-6 Luna through Decisions for routing and chat Luna for Fast.
+  Change Worker and Fast, approve routing and verify the choices after relaunch.
+  In Simple, check aligned roles and connection names on hover. In Advanced,
+  verify that duplicate choices show distinct connection names.
 - **Window and toolbar:** traffic lights, drag regions, resize/minimum width,
-  and Settings opening with Command-comma. Verify one visible chat with no sidebar.
+  and Settings opening with Command-comma. Verify one chat detail and a collapsible sidebar.
   Start a new chat with ⌘N, switch models, then reopen the first chat from
   Previous Chats. Check each draft and transcript after relaunch. Verify title
   search, archive, restore, delete cancellation and confirmed deletion. Check
   that a mock history lookup excludes archived and deleted messages.
   Confirm New Chat, Previous Chats, Context and Browser are grouped on the left,
-  Local Models, Remote Models and Orchestration in the middle, and status on the right with
-  the optional workspace picker. Open Chat Context with the brain button.
+  the center is clear and Model Status is on the right. Open Chat Context with the brain button.
   Confirm the composer no longer shows a separate info button.
   Check the resizable Settings sidebar and keyboard selection in both
   appearances. Reopen Context and confirm a single window follows the selected
@@ -49,10 +45,39 @@ the following surfaces, include these behaviors:
   Scroll through long history, tool arguments and results in Conversation.
   Check that temporary changes reach the model, preserve the saved transcript
   and clear on chat switch. Check invalid tool JSON and Restore Original History.
-- **Workspaces:** In a disposable profile, enable Workspaces, save a draft and a
-  memory, then create another workspace. Verify Fritz reopens without that draft,
-  memory or provider. Switch back and verify restoration. Disable the feature and
-  confirm the switcher disappears and the other workspace survives re-enabling.
+- **Projects** — Create a project with the suggested name-based folder,
+  one with a chosen test folder and one without a folder. Check duplicate names,
+  collisions with existing directories, Cancel, Escape and Quit. Check that each
+  project has one selectable row without thread titles or a disclosure arrow.
+  Switch between projects and Global Chat with keyboard and mouse. Use New Chat,
+  resume an older chat, switch projects and relaunch. Verify each project restores
+  its current chat, draft and model. Check that Previous Chats and Archived show
+  only the selected project’s history. Archive and restore from the toolbar.
+  Enable Orchestration in a project and the Decision Tool in Settings → Tools. Check that Global Chat
+  has a single model with no Orchestration shortcut in Model Status or the picker. Verify
+  Context omits worker and decision controls. Pick a different model and check
+  that a new global conversation uses it after relaunch. Switch to a project
+  and confirm its own model and Orchestration settings are intact.
+  From Global Chat, have a mock provider list projects, inspect one and look up
+  messages across both. Verify the tools disappear when chat search is disabled
+  or when switching into a project. Check that activity omits message text.
+  Pick different models in two projects, reopen older conversations, and verify
+  New Chat remembers each explicit model choice. Check the compact Astra / Sol /
+  Luna label, hover details, planning alone and shared roles. Check the regular
+  model picker when Orchestration is off.
+  Check Project Settings for the active and an inactive project. Verify both use
+  the creation form with the saved choices and no instructions field. Turn off
+  Project Folder and confirm the path, picker and warning disappear. Turn off
+  Orchestration and verify routing, optimization and Advanced disappear and the
+  Default Model remains. Verify a saved model change applies only to that
+  project’s current and new chats. Check the read-only folder in Context and a
+  mock request. Compare a temporary detach to removing
+  the project folder, and reopen a chat with a missing folder. Customize routing
+  in one project, switch projects and inspect mock requests. Verify that Cancel
+  discards edits. Upgrade projects with inherited and explicit settings and
+  confirm both retain their prior choices. Check scoped
+  history reads by ID and search. On a legacy fixture with multiple data profiles,
+  check that Open Legacy Data restores separate drafts, memories and providers.
 - **Memory and context:** In Context, change and restore system, compaction and
   OpenUI prompts. Change a tool description, the web date template and the
   attached folder guidance. Check the file stays unchanged, default templates
@@ -67,20 +92,20 @@ the following surfaces, include these behaviors:
   Confirm /remember prefills the field for review, check /memories, and compare
   Chat Context with a mock request after compaction. Verify /forget
   requires confirmation and that deletion removes the entry from the next memory snapshot.
-  Enable Automatically Save Memories in a disposable workspace with a mock
+  Enable Automatically Save Memories in a disposable profile with a mock
   decision provider. Check that a new fact appears once with the Automatic label
   in an open list, that editing clears the label, and that deletion survives
   relaunch. Check an unavailable decision model, a cancelled chat and disabling
-  generation during a judgment. Verify another workspace still defaults to off.
-  In Settings → Orchestration and the standalone window, select Advanced. Click the title,
+  generation during a judgment. Verify a fresh profile still defaults to off.
+  In both New Project and Project Settings, select Advanced. Click the title,
   empty space and trailing chevron of Instructions. Check that Space toggles
   the focused row and that selecting expanded text keeps the row open.
   Check the same behavior for imported skill Instructions and tool Parameters
   in Chat Context. Change a Local-Only Worker Sources switch without closing
   the section. Enable Orchestration Skill and verify Worker Agents remains off.
   In Context → Skills verify only
-  ordinary skills are listed. Pause Skills and reopen the workspace. Check
-  the preview still offers orchestration until its own toggle is off.
+  ordinary skills are listed. Pause Skills and reopen Fritz. Check
+  the project preview still offers orchestration until its own toggle is off.
   Confirm OpenUI renders by default and that a saved opt-out survives restart.
 - **Orchestration monitor:** In a disposable chat use a mock worker plan
   with parallel workers, serial reads and a dependent task. In both appearances at narrow
@@ -92,6 +117,10 @@ the following surfaces, include these behaviors:
 - **Local model status:** Check the upper-right toolbar at minimum and normal
   widths. Verify the chat extends to the bottom inset with no status bar or View
   toggle. Check the free memory percentage with no model loaded and during remote chat.
+  Open Model Status with no local model running and again with a loaded model.
+  Verify Local Models and Remote Models are available in both cases. In a project,
+  verify Orchestration opens that project’s settings. Check keyboard navigation
+  and confirm each action dismisses the popover before opening its destination.
   Load a local model without sending a message. Check its short name and separator
   before the percentage, and its full name and free/total GiB in the popover.
   Check the green indicator for a loaded or running model and the orange clock
@@ -173,16 +202,17 @@ the following surfaces, include these behaviors:
   an unfinished addition survives editing another memory. In long Settings
   pages, check that overlay and always-visible scrollbars stay on the right
   edge of the detail column.
-  In Orchestration, verify Simple opens by default with orchestration off
-  in a new workspace. Enable it before and after connecting a chat provider.
-  Check planning alone, review Set Up Task Routing, approve and switch off.
-  Verify Quality, Balanced and Cost persist across windows and relaunch.
-  In Advanced, change Plan and verify only the selected chat changes.
+  Verify there is no Orchestration page in Settings or standalone window in
+  the Window menu. A saved selection of the former page should open General.
+  In New Project, verify Orchestration starts off. Enable it before and after
+  connecting a chat provider. Check planning alone, approve routing and switch
+  it off. Verify Quality, Balanced and Cost persist by project after relaunch.
+  Change Plan and verify only the selected project changes.
   Configure a routing Decision Model with the chat decision tool off and
   confirm that cancelling setup preserves both choices. Check that
-  Advanced retains worker models and source restrictions. Return to Simple and
+  Advanced retains worker models and source restrictions. Return to the project form and
   re-enable planning without restarting workers. Verify the decision tool is
-  unaffected. In Advanced, check that Enable Decision Tool starts off in a new workspace.
+  unaffected. In Settings → Tools, check that Enable Decision Tool starts off in a new profile.
   Confirm the picker appears when enabled and retains the selection after toggling.
   Verify Chat Context reflects the switch and omits the tool and its instructions
   when disabled. Check that the form and its pickers have no model window shortcuts.
@@ -191,7 +221,7 @@ the following surfaces, include these behaviors:
   remain searchable and filterable. Cancel each setup and check the previous
   choice, then complete setup and verify selection after relaunch. Check distinct
   connections for one remote model and feedback when a selected model is removed.
-  Open both catalogs from the chat toolbar and check the Decision Models filter.
+  Open both catalogs from Model Status and check the Decision Models filter.
   In Local Models, start an installed
   decision model while a local chat model is running. Verify both statuses, reject
   a second decision start, and verify that Stop and Quit release the decision worker.
@@ -309,15 +339,12 @@ the following surfaces, include these behaviors:
   to the last model without a visible scroll bar. In mixed Recent
   results, check that installed Fritz models
   show the drive icon alone and Ollama models show the provider name once.
-  Verify the chip, cloud and branching arrow beside search match the toolbar.
-  Each should dismiss the picker and open Local Models, Remote Models or
-  Orchestration directly. Open Orchestration from both buttons and verify
-  the same window comes forward without changing the active Settings pane.
-  In both appearances, check that the standalone form sits directly on the
-  window background with the scroll bar at the edge. At minimum width, select Advanced and expand
+  In a project, verify the chip, cloud and branching arrow beside search match
+  the actions in Model Status. Each should dismiss the picker and open Local Models, Remote Models
+  or Project Settings. In both appearances, select Advanced and expand
   Local-Only Worker Sources and check switch alignment and keyboard access.
-  Check that the Decision Tool, Orchestration Skill and worker controls stay
-  in sync with Settings → Orchestration. Verify that selecting a worker model
+  Confirm that the routing Decision Model can differ from the Chat Decision
+  Model in Settings → Tools. Verify that selecting a worker model
   does not change the chat model and that setup sheets belong to their window.
   Repeat the Decision setup, cancellation and catalog checks in that window.
   When provider chips overflow, verify the ellipsis menu only lists provider

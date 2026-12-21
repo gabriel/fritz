@@ -26,7 +26,7 @@ default-provider NAME` changes the default, and `fritz remove-provider NAME` rem
 connection and its saved key.
 
 The standalone CLI uses its configured paths independently of the
-[workspace selected in the app](chat.md#workspaces). It leaves the app’s
+[project selected in the app](chat.md#projects). It leaves the app’s
 transcript unchanged. The `--folder` option attaches a folder with read-only
 access when the model supports native function calling. Pass `--folder-access read-write`
 to allow file changes or `--folder-access commands` to also allow shell commands. See

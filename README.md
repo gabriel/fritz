@@ -41,13 +41,12 @@ follow-up questions, time calculations, file actions and reminder intent.
 
 1. On macOS 15 or later, open the downloaded DMG, drag Fritz to Applications,
    eject the disk image and open Fritz.
-2. On first launch, **Get Started with Fritz** offers a remote chat model
-   followed by an optional [decision model](docs/decision-models.md) and
-   [orchestration](docs/chat.md#orchestration-skill). Choose a provider to see
-   Fritz’s recommendation where available. You can **Skip for now** at any step.
-   Remote providers receive the content you send them. The decision tool and
-   orchestration start off. To run setup again in
-   your current workspace, choose **Help → Get Started with Fritz**.
+2. **New Project** opens at launch when you have no projects. Keep **First Project**
+   or enter another name. Leave **Enable Orchestration** off to choose a
+   **Default Model**, or turn it on to choose a **Plan Model** and review
+   [task routing](docs/decision-models.md#worker-routing). Every new project
+   has the same setup. Remote providers receive the content you send them.
+   You can cancel to use **Global Chat**.
 3. To choose a model later, click **Choose Model…** in the composer. Select **Local** to
    [download a model](docs/local-models.md) without an API key, or **Remote**
    to [connect a provider](docs/providers.md) such as OpenAI, Anthropic,
@@ -56,25 +55,35 @@ follow-up questions, time calculations, file actions and reminder intent.
    [**Context**](docs/chat.md#context-and-browsing) with the brain in the toolbar
    and choose a section in the sidebar to edit prompts, manage memories,
    [import skills](docs/chat.md#skills) or configure tools. **Overview** shows
-   the assembled prompt and token estimate. Open **Orchestration** with the
-   branching arrow beside **Remote Models** in the toolbar or model picker.
-   It shares the controls in **Settings → Orchestration**. In **Simple**,
-   turn on **Enable Orchestration** for planning. Expand **Set Up Task Routing**
-   to review the Plan, Decision, Worker and Fast models before enabling
+   the assembled prompt and token estimate. Click the free-memory indicator
+   at the top right to open **Local Models** or **Remote Models**. In a project,
+   choose **Orchestration** there to open **Project Settings**.
+   Turn on **Enable Orchestration** in **New Project** or **Project Settings**
+   for planning. Review the Plan, Decision, Worker and Fast models before enabling
    [read-only workers](docs/chat.md#worker-agents). **Balanced** is the default
    routing preference. For OpenAI, Fritz recommends GPT-6.3 Astra for Plan,
    GPT-6.2 Sol for Worker and GPT-6 Luna for both Decision and Fast.
    You can choose lower-cost models in **Advanced → Model Roles**.
    **Advanced** has separate controls for the [orchestration skill](docs/chat.md#orchestration-skill),
-   model roles, worker access, [task routing](docs/decision-models.md#worker-routing) and decisions.
+   model roles, worker access and [task routing](docs/decision-models.md#worker-routing).
    [Monitor workers](docs/chat.md#monitor-a-plan) in the reply as they run or
    expand the reply’s work summary afterward.
-   To let chat consult a [decision model](docs/decision-models.md), turn on
-   **Enable Decision Tool** in **Settings → Orchestration → Advanced** and choose a model.
+   To let project chats consult a [decision model](docs/decision-models.md), turn on
+   **Enable Decision Tool** in **Settings → Tools** and choose a model.
    You can enable [automatic memories](docs/chat.md#automatic-memories) separately in **Settings → Memory**.
 5. Start a **New Chat** with ⌘N. Open [**Previous Chats**](docs/chat.md#previous-chats)
    to resume, archive or delete a conversation. You can also ask Fritz to look
-   up a previous discussion.
+   up a previous discussion in the same project. Select [**Global Chat**](docs/chat.md#global-chat)
+   in the sidebar to compare projects or ask about their current and earlier
+   conversations. Global Chat remembers one model and skips Orchestration.
+   A model with tool support can read matching messages on demand.
+6. Choose [**New Project**](docs/chat.md#projects) (⇧⌘N) to add a project to the sidebar.
+   Use the suggested folder, choose another or turn off **Project Folder**.
+   Open **Project Settings** beside a project to update its default model,
+   folder or Orchestration. Each project opens its current chat in the same window.
+   Find earlier conversations in **Previous Chats** in the toolbar. Choosing a
+   model in the composer sets that project’s default for new chats. With
+   Orchestration enabled, the composer shows short names such as **Astra / Sol / Luna**.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/chat-dark.png">
@@ -85,7 +94,7 @@ follow-up questions, time calculations, file actions and reminder intent.
 
 | Task | Guides |
 | --- | --- |
-| Customize chat | [Chat and shortcuts](docs/chat.md) · [Workspaces](docs/chat.md#workspaces) · [Memories](docs/chat.md#personal-memory) · [Attachments](docs/chat.md#attachments) · [Interactive responses](docs/chat.md#interactive-responses) |
+| Customize chat | [Chat and shortcuts](docs/chat.md) · [Projects](docs/chat.md#projects) · [Memories](docs/chat.md#personal-memory) · [Attachments](docs/chat.md#attachments) · [Interactive responses](docs/chat.md#interactive-responses) |
 | Manage models | [Local downloads and storage](docs/local-models.md) · [Hugging Face import](docs/local-models.md#import-from-hugging-face) · [Remote providers](docs/providers.md) · [Decision models](docs/decision-models.md) |
 | Work with other apps | [Connected apps and messaging](docs/connected-apps.md) · [Web search and browsing](docs/browser.md) |
 | Use Fritz on iPhone | [iPhone setup and sharing Mac models](docs/iphone.md) · [Privacy](docs/ios-privacy.md) |

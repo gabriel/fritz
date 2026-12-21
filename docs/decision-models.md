@@ -4,12 +4,15 @@
 
 ## Decisions in chat
 
-Click the branching arrow beside **Remote Models** in the chat toolbar or
-model picker to open **Orchestration**. This window and **Settings → Orchestration**
-share the same decision model, skill and worker settings.
+Open **Settings → Tools** for the chat decision tool.
+In a project, click the free-memory indicator at the top right and choose
+**Orchestration** to open [**Project Settings**](chat.md#projects). The
+branching arrow in the model picker opens the same form. Global Chat uses one
+chat model and omits the Decision Tool. [Automatic memories](chat.md#automatic-memories)
+remain a separate preference.
 
-In **Advanced**, turn on **Enable Decision Tool** to show the **Chat Decision Model** picker. The tool starts
-off in new workspaces. Turning it off keeps your
+In **Settings → Tools**, turn on **Enable Decision Tool** to show the **Chat Decision Model** picker. The tool starts
+off. Turning it off keeps your
 model choice and removes the tool from subsequent chat requests. The Decision
 Model switch in Chat Context controls the same setting.
 
@@ -18,7 +21,7 @@ decision provider with a key, tool-capable chat models can call
 `evaluate_decision` for a probability, a choice among named options, or a score
 over ordered levels.
 
-In **Settings → Orchestration → Advanced**, leave **Automatic** selected to use the running
+In **Settings → Tools**, leave **Automatic** selected to use the running
 local decision model first, then the smallest installed local decision model,
 then the first dedicated remote decision connection. Shared OpenAI chat
 connections require explicit selection. Remote decision providers
@@ -50,11 +53,14 @@ loaded for one judgment disappears when its process exits.
 
 ## Worker routing
 
-During Get Started or in **Orchestration → Simple → Set Up Task Routing**,
-review the models before approving delegation. The Plan Model follows your
-chat selection. Worker and Fast suggestions use the same connection as Plan.
+In **New Project**, turn on **Enable Orchestration** and choose
+a Plan Model. Once the provider is configured, you can review routing on the
+same screen or later in **Project Settings**.
+The Plan Model is the project default for new chats and follows your selection
+in each chat. Worker and Fast suggestions use the same connection as Plan.
+Choosing a Decision Model for routing leaves the chat decision tool unchanged.
 
-For OpenAI, Get Started recommends **GPT-6.3 Astra** for chat and Plan.
+For OpenAI, New Project recommends **GPT-6.3 Astra** for chat and Plan.
 **GPT-6.2 Sol** handles Worker tasks. **GPT-6 Luna** routes tasks through
 OpenAI Decisions and handles Fast tasks through the chat API. If the
 connection lacks Sol, the proposal uses Plan for Worker. If it lacks chat
@@ -73,11 +79,11 @@ and output rate for equal token counts. Rates are estimates.
 | Worker Model | Handles general or uncertain tasks and tasks without an eligible specialist |
 | Fast Model | Handles routine lookups, extraction, formatting and short summaries |
 
-In **Advanced → Model Roles**, changing Plan changes the current chat model.
+Changing **Plan Model** in **Project Settings** updates the project’s current and future chats.
 Choose a Decision Model for routing, a Worker Model and optionally a separate
 Fast Model. Enable **Route Tasks with Decision Model** and **Worker Agents**.
 With routing off, all delegated tasks use Worker. The chat decision tool can
-stay off or use a different connection. Existing workspaces with a separate
+stay off or use a different connection. Existing configurations with a separate
 reasoning worker keep it under **Complex Tasks** until you choose **Plan Model**.
 
 For example, ask Fritz to delegate extracting dates from notes and comparing
@@ -120,7 +126,7 @@ for examples of low confidence and role selection.
 ## OpenAI Decisions
 
 In **Remote Models**, set up **OpenAI** once. Choose **GPT-6 Luna**
-(`gpt-6-luna`) in **Orchestration → Advanced** for the Decision Tool or worker routing.
+(`gpt-6-luna`) in **Settings → Tools** for the Decision Tool or **Project Settings** for worker routing.
 Fritz uses the same Keychain entry for chat and the beta Decisions API.
 Your account needs access to Decisions. Choosing Luna for decisions leaves
 the chat model unchanged. Only standard OpenAI connections at
@@ -162,7 +168,7 @@ exceeding the model context.
 **PPLX Decider Flash v1.2 (Q8_0)** is a 5.16 GB download from Perplexity's pinned
 GGUF release. Fritz uses Metal for local text-only Noul, Choice, and Score
 judgments with a 4,096-token combined state and question budget. Install it in
-**Local Models**, then choose it in **Settings → Orchestration → Advanced**. **Start** keeps it
+**Local Models**, then choose it in **Settings → Tools**. **Start** keeps it
 loaded for successive judgments. The catalog recommends 12 GiB of system RAM.
 
 ## CLI

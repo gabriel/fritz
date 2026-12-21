@@ -75,6 +75,8 @@ extension ChatToolActivity {
         case "worker_read": "doc.text.magnifyingglass"
         case "load_skill": "books.vertical"
         case "search_past_chats": "clock.arrow.circlepath"
+        case "list_projects", "inspect_project": "folder"
+        case "search_project_chats": "text.magnifyingglass"
         case "read_calendar_events": "calendar"
         case "evaluate_decision": "checkmark.diamond"
         default: "wrench"

@@ -20,9 +20,19 @@ import ToastUI
     var settingsTab: FritzSettingsTab {
         FritzSettingsTab(rawValue: settings.selectedTab) ?? .general
     }
-    var showsGettingStarted = false
+    var projectEditor: ProjectEditorRequest?
+    private var checkedInitialProject = false
+
+    func offerFirstProject() {
+        guard !checkedInitialProject, workspace.canSwitchChat else { return }
+        checkedInitialProject = true
+        if workspace.projects.isEmpty, projectEditor == nil {
+            projectEditor = ProjectEditorRequest(suggestedName: "First Project")
+        }
+    }
+
     init() {
-        let environment = Workspaces.shared.current.environment(in: FritzPaths.root)
+        let environment = LegacyProfiles.shared.current.environment(in: FritzPaths.root)
         let executable = Bundle.main.resourceURL?.appendingPathComponent("fritz")
         let agent = AgentClient(executableURL: executable, environment: environment)
         self.agent = agent
@@ -37,6 +47,7 @@ import ToastUI
         let runtime = localChat
         let settings = settings
         let providers = providers
+        workspace.defaultChatModel = { providers.defaultChatModel }
         settings.workerModels = {
             let installed = providers.installedLocalModelIDs
             return providers.pickerModels.filter {
@@ -61,7 +72,6 @@ import ToastUI
             stop: runtime.stop
         ))
         runtime.sharedChatStopped = { [weak localModels] id in localModels?.sharedChatStopped(id) }
-        showsGettingStarted = Workspaces.shared.current.isPrimary && workspace.database.isNew && settings.error == nil
     }
 
     private static func confirmModelSwitch(from current: String, to next: String, reply: @escaping (Bool) -> Void) {
@@ -180,7 +190,7 @@ import ToastUI
     func applicationWillTerminate(_ notification: Notification) {
         FritzState.shared.localModels.stopAll()
         FritzState.shared.agent.stop()
-        Workspaces.shared.reopenIfNeeded()
+        LegacyProfiles.shared.reopenIfNeeded()
     }
 }
 
@@ -192,7 +202,7 @@ enum FritzMain {
         #if FRITZ_CHROMIUM
         FritzChromiumApplication.prepare()
         let directory = FritzPaths.data.appendingPathComponent("Chromium", isDirectory: true)
-        let profile = Workspaces.shared.current
+        let profile = LegacyProfiles.shared.current
         _ = FritzChromiumApplication.startBrowser(dataDirectory: directory, workspace: profile.isPrimary ? nil : profile.id)
         #endif
         FritzApp.main()
@@ -249,7 +259,7 @@ struct FritzApp: App {
         return image
     }()
 
-    private let preferences = Workspaces.shared.current.preferencesSuite
+    private let preferences = LegacyProfiles.shared.current.preferencesSuite
         .flatMap(UserDefaults.init(suiteName:)) ?? .standard
     @NSApplicationDelegateAdaptor(FritzAppDelegate.self) private var delegate
     @State private var state = FritzState.shared
@@ -274,7 +284,7 @@ struct FritzApp: App {
                 }
         }
         .defaultAppStorage(preferences)
-        .defaultSize(width: ChatVisualStyle.minimumWindowWidth, height: 760)
+        .defaultSize(width: 960, height: 760)
         .fritzWindowStyle()
         .commands {
             CommandGroup(replacing: .appInfo) {
@@ -292,25 +302,32 @@ struct FritzApp: App {
                     Task { await state.workspace.switchChat() }
                 }
                 .keyboardShortcut("n")
-                .disabled(state.showsGettingStarted || !state.workspace.canStartChat)
+                .disabled(!state.workspace.canStartChat || state.projectEditor != nil)
+                Button("New Project…") {
+                    openWindow(id: "main")
+                    state.projectEditor = ProjectEditorRequest()
+                }
+                .keyboardShortcut("n", modifiers: [.command, .shift])
+                .disabled(!state.workspace.canSwitchChat || state.projectEditor != nil)
+                if LegacyProfiles.shared.all.count > 1 {
+                    Menu("Open Legacy Data") {
+                        ForEach(LegacyProfiles.shared.all) { profile in
+                            Button(profile.name) {
+                                let profiles = LegacyProfiles.shared
+                                profiles.perform { try profiles.select(profile.id) }
+                            }
+                            .disabled(profile == LegacyProfiles.shared.current)
+                        }
+                    }
+                }
                 Divider()
                 Button("New Local Model") { openWindow(id: "local-models") }
                 Button("New Remote Model") { openWindow(id: "remote-models") }
-            }
-            CommandGroup(after: .help) {
-                Button("Get Started with Fritz") {
-                    state.showsGettingStarted = true
-                    openWindow(id: "main")
-                }
-                .disabled(!state.workspace.canSwitchChat)
             }
             CommandMenu("Chat") {
                 Button("Show Chat") { openWindow(id: "main") }.keyboardShortcut("1")
                 Button("Stop Response") { state.workspace.selectedChat?.stopByUser() }.keyboardShortcut(".")
                     .disabled(state.workspace.selectedChat?.isResponding != true)
-            }
-            if Workspaces.shared.enabled {
-                CommandMenu("Workspaces") { WorkspaceChoices() }
             }
             CommandMenu("Models") {
                 Button("Local Models…") { openWindow(id: "local-models") }
@@ -396,17 +413,6 @@ struct FritzApp: App {
         .windowStyle(.titleBar)
         .windowToolbarStyle(.unified(showsTitle: true))
 
-        Window("Orchestration", id: FritzOrchestrationWindow.id) {
-            FritzOrchestrationWindow(state: state)
-                .frame(minWidth: 480, minHeight: 320)
-                .fritzWindowBackground(resizable: true)
-        }
-        .defaultAppStorage(preferences)
-        .defaultSize(width: 540, height: 400)
-        .defaultLaunchBehavior(.suppressed)
-        .windowResizability(.contentMinSize)
-        .fritzWindowStyle()
-
         Settings {
             FritzSettingsView(state: state, updater: updater)
         }
@@ -418,9 +424,6 @@ struct FritzApp: App {
         MenuBarExtra(isInserted: $settings.showsMenuBarExtra) {
             Button("Show Fritz") { showWindow("main") }
             Button("Show Browser", action: showBrowser)
-            if Workspaces.shared.enabled {
-                Menu("Workspaces") { WorkspaceChoices() }
-            }
 
             Divider()
 
@@ -467,7 +470,10 @@ private struct FritzWorkspaceView: View {
             .fritzWindowBackground()
             .frame(minWidth: ChatVisualStyle.minimumWindowWidth, minHeight: 440)
             .toastHost(state.workspace.errorToasts)
-            .task { await state.workspace.restoreConversation() }
+            .task {
+                await state.workspace.restoreConversation()
+                state.offerFirstProject()
+            }
             .task(id: state.agent.isRunning) { await watchLocalDecisions() }
             .task { await state.calendar.refresh() }
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -475,6 +481,9 @@ private struct FritzWorkspaceView: View {
             }
             .onChange(of: browserTabs.mentionItems, initial: true) { _, items in
                 browserTabs.updateMentionRegistry(items)
+            }
+            .sheet(item: $state.projectEditor) { request in
+                ProjectEditor(state: state, request: request)
             }
             .sheet(item: $memories) { request in
                 FritzMemorySettingsView(agent: state.agent, generation: state.settings.memoryGeneration, request: request)
@@ -492,22 +501,30 @@ private struct FritzWorkspaceView: View {
             }
     }
 
-    @ViewBuilder private var content: some View {
-        if state.showsGettingStarted, let chat = state.workspace.selectedChat {
-            GettingStartedView(chat: chat, providers: state.providers, localModels: state.localModels,
-                               settings: state.settings) { state.showsGettingStarted = false }
-                .background(FritzWindowStyle.contentBackground, in: .rect(cornerRadius: FritzWindowStyle.cornerRadius))
-                .padding(8)
-        } else {
-            workspace
+    private var content: some View {
+        NavigationSplitView {
+            ProjectsSidebar(workspace: state.workspace, editor: $state.projectEditor)
+                .navigationSplitViewColumnWidth(min: 180, ideal: 240, max: 360)
+        } detail: {
+            workspace.frame(minWidth: ChatVisualStyle.minimumWindowWidth)
         }
+        .navigationSplitViewStyle(.balanced)
+    }
+
+    private func openModels(_ location: ModelsLocation) {
+        openWindow(id: location == .local ? "local-models" : "remote-models")
+    }
+
+    private var configureOrchestration: (() -> Void)? {
+        guard let project = state.workspace.selectedChat?.project else { return nil }
+        return { state.projectEditor = ProjectEditorRequest(project: project) }
     }
 
     private var workspace: some View {
         Group {
             if let chat = state.workspace.selectedChat {
                 ChatView(store: chat, providers: state.providers, localModels: state.localModels,
-                         openModels: { openWindow(id: $0 == .local ? "local-models" : "remote-models") },
+                         openModels: openModels, configureOrchestration: configureOrchestration,
                          browserTabs: browserTabs, calendar: state.calendar, integrations: state.integrations,
                          showMemories: { memories = $0 })
                     .id(chat.threadID)
@@ -541,21 +558,11 @@ private struct FritzWorkspaceView: View {
                 Button("Browser", systemImage: "safari") { openWindow(id: "browser") }
                     .help("Browser")
             }
-            ToolbarItemGroup(placement: .principal) {
-                Button("Local Models", systemImage: "cpu") { openWindow(id: "local-models") }
-                    .labelStyle(.iconOnly).help("Local Models")
-                Button("Remote Models", systemImage: "cloud") { openWindow(id: "remote-models") }
-                    .labelStyle(.iconOnly).help("Remote Models")
-                OrchestrationButton { openWindow(id: FritzOrchestrationWindow.id) }
-            }
             ToolbarItemGroup(placement: .primaryAction) {
-                if Workspaces.shared.enabled {
-                    Menu("Workspaces", systemImage: "square.stack.3d.up") { WorkspaceChoices() }
-                        .help("Workspace · " + Workspaces.shared.current.name)
-                }
                 let instances = localModelInstances
                 ModelStatusButton(models: activeLocalModels(instances), chatModel: state.localChat.current?.status,
-                                  modelWeights: modelWeightBytes(instances)) {
+                                  modelWeights: modelWeightBytes(instances), openModels: openModels,
+                                  configureOrchestration: configureOrchestration) {
                     selectedModelStatus = $0
                 }
             }
@@ -686,6 +693,8 @@ private struct ModelStatusButton: View {
     let models: [LocalModelStatus]
     let chatModel: LocalModelStatus?
     let modelWeights: UInt64?
+    let openModels: (ModelsLocation) -> Void
+    let configureOrchestration: (() -> Void)?
     let selectModel: (LocalModelStatus) -> Void
     @State private var freeMemory: UInt64?
     private let totalMemory = ProcessInfo.processInfo.physicalMemory
@@ -760,6 +769,15 @@ private struct ModelStatusButton: View {
                 if let weights {
                     LabeledContent("Model weights", value: "\(weights)G")
                 }
+                Divider()
+                VStack(spacing: 4) {
+                    shortcut("Local Models", systemImage: "cpu") { openModels(.local) }
+                    shortcut("Remote Models", systemImage: "cloud") { openModels(.remote) }
+                    if let configureOrchestration {
+                        shortcut("Orchestration", systemImage: OrchestrationButton.systemImage, action: configureOrchestration)
+                            .accessibilityHint("Opens Project Settings")
+                    }
+                }
             }
             .monospacedDigit()
             .frame(minWidth: 270, idealWidth: 320, maxWidth: 380)
@@ -771,6 +789,20 @@ private struct ModelStatusButton: View {
                 try? await Task.sleep(for: .seconds(2))
             }
         }
+    }
+
+    private func shortcut(_ title: LocalizedStringKey, systemImage: String, action: @escaping () -> Void) -> some View {
+        Button {
+            showingDetails = false
+            action()
+        } label: {
+            Label(title, systemImage: systemImage)
+                .labelStyle(.titleAndIcon)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 4)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(FritzButtonStyle(.panel))
     }
 
     private func gibibytes(_ bytes: UInt64) -> String {

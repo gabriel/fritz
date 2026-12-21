@@ -2,6 +2,12 @@ import Foundation
 import Fritz
 import FritzUI
 
+enum ProjectTool: String, CaseIterable, Sendable {
+    case list = "list_projects"
+    case inspect = "inspect_project"
+    case chats = "search_project_chats"
+}
+
 enum ChatToolGroup: String, Codable, CaseIterable {
     case skills, questions, history, web, browser, calendar, integrations, decision
 
@@ -88,6 +94,8 @@ struct ContextHistoryEdits: Equatable, Sendable {
 
 /// Capture preferences before suspending so an edit applies to the next turn.
 struct ChatContextOptions: Equatable {
+    let globalChat: Bool
+    var canInspectProjects: Bool { globalChat && !disabled.contains(.history) }
     let instructions: String?
     let compactionInstructions: String?
     let harness: HarnessSettings
@@ -139,7 +147,7 @@ struct ChatContextOptions: Equatable {
             params["folderPath"] = folder.path
             params["folderAccess"] = "readOnly"
         }
-        if !disabled.contains(.decision) { params["decisionToolModel"] = decisionModel }
+        if !globalChat, !disabled.contains(.decision) { params["decisionToolModel"] = decisionModel }
         if !disabled.contains(.browser), let browser, !browser.tabs.isEmpty {
             params["browserTabs"] = browser.descriptors
         }
@@ -151,6 +159,7 @@ struct ChatContextOptions: Equatable {
         }
         if !disabled.contains(.questions) { tools.append("ask_user") }
         if !disabled.contains(.history) { tools.append("search_past_chats") }
+        if canInspectProjects { tools += ProjectTool.allCases.map(\.rawValue) }
         if !disabled.contains(.web) { tools += WebResearch.Tool.allCases.map(\.rawValue) }
         if !disabled.contains(.integrations), let integrations {
             tools += integrations.tools.map(\.rawValue)
@@ -173,6 +182,7 @@ struct ChatContextPreview: Decodable {
             case "load_skill": .skills
             case "ask_user": .questions
             case "search_past_chats": .history
+            case _ where ProjectTool(rawValue: name) != nil: .history
             case "read_calendar_events": .calendar
             case "evaluate_decision": .decision
             case _ where WebResearch.Tool(rawValue: name) != nil: .web
