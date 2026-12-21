@@ -36,7 +36,11 @@ the following surfaces, include these behaviors:
   in the pickers. Check Opus / Sonnet / Haiku for Anthropic and OpenRouter
   and Carbon / Hydrogen / Flash for Gemini. Check duplicate connection names,
   missing models and keyboard disclosure. Verify there is no Optimization
-  picker in setup or Advanced.
+  picker in setup or Advanced. Compare the same four editable rows in
+  Advanced → Model Roles before and after connecting a provider. Edit Plan
+  and Fast in Advanced, then Worker and Decision in the main form. Reopen
+  Advanced and verify all four choices match. Check decision setup and
+  cancellation from each view. Verify opening Advanced leaves workers off.
 - **Window and toolbar:** traffic lights, drag regions, resize/minimum width,
   and Settings opening with Command-comma. Verify one chat detail and a collapsible sidebar.
   Widen the sidebar, then narrow the window to its minimum and expand it again.

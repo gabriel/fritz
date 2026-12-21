@@ -375,23 +375,34 @@ import FritzUpdates
             .init(id: "local:laya-en", name: "Laya English", modelId: "laya-en"),
             .init(id: decisionID, name: connection.name, modelId: "gpt-6-luna"),
         ])
-        var draft = OrchestrationSetup()
-        draft.enabled = true
-        let controls = OrchestrationControls(settings: settings, setup: .constant(draft), plan: plan,
-                                             inventory: inventory, catalog: RemoteModelCatalog())
+        @Bindable var request = ProjectEditorRequest(newProjectWith: settings)
+        let controls = OrchestrationControls(settings: settings, setup: $request.draft.configuration.orchestration,
+                                             plan: plan, inventory: inventory, catalog: RemoteModelCatalog(),
+                                             usesFixedWorker: $request.usesFixedWorker)
         settings.workerModels = { [plan, other] }
         let limited = controls.proposal
         XCTAssertEqual(limited.defaultModel?.id, plan.id)
         XCTAssertNil(limited.fast, "Luna belongs to a different connection")
         settings.workerModels = { models }
-        draft.routing = controls.proposal
-        XCTAssertTrue(controls.ready(draft.routing))
-        draft.workers = true
+        let advanced = controls.advancedPolicy
+        XCTAssertEqual(advanced.wrappedValue.routing, controls.proposal)
+        XCTAssertNil(request.draft.configuration.orchestration.routing.defaultModel)
+        request.draft.configuration.orchestration.routing.fast = .from(mini)
+        XCTAssertEqual(advanced.wrappedValue.routing.fast?.id, mini.id)
+        advanced.wrappedValue.routing.fast = .from(fast)
+        XCTAssertEqual(controls.proposal.fast?.id, fast.id)
+        advanced.wrappedValue.routing.enabled = false
+        XCTAssertFalse(controls.proposal.enabled)
+        advanced.wrappedValue.routing.enabled = true
+        XCTAssertTrue(controls.ready(controls.proposal))
+        XCTAssertFalse(request.draft.configuration.orchestration.workers)
+        advanced.wrappedValue.workers = true
         XCTAssertFalse(settings.decisionToolEnabled)
-        let balanced = try XCTUnwrap(draft.routing.parameters(for: plan))
+        let balanced = try XCTUnwrap(controls.proposal.parameters(for: plan))
         XCTAssertEqual(balanced["optimization"] as? String, "balanced")
         XCTAssertEqual(balanced["defaultModel"] as? [String: String], ["connectionId": connection.id.uuidString, "model": worker.modelID])
-        draft.routing.defaultModel = .from(mini)
+        advanced.wrappedValue.routing.defaultModel = .from(mini)
+        var draft = request.draft.configuration.orchestration
         draft.routing.optimization = .cost
 
         var restored = try JSONDecoder().decode(OrchestrationSetup.self, from: JSONEncoder().encode(draft))

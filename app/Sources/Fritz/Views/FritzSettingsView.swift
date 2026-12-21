@@ -230,11 +230,10 @@ struct DecisionModelInventory: Decodable {
     }
 }
 
-struct DecisionModelField: View {
+private struct DecisionModelField: View {
     let state: FritzState
     @Binding var selection: String
     @Binding var setup: ChatModelOption?
-    var routing = false
     @State private var inventory: DecisionModelInventory?
     @State private var error: String?
     @State private var refresh = UUID()
@@ -244,9 +243,9 @@ struct DecisionModelField: View {
         Section {
             if let inventory, error == nil {
                 ModelPickerField(
-                    routing ? "Decision Model" : "Chat Decision Model", models: inventory.pickerItems,
+                    "Chat Decision Model", models: inventory.pickerItems,
                     selectedModelID: selection, placeholder: selection.isEmpty ? "Choose Model…" : "Unavailable Model",
-                    defaultModel: routing ? nil : .init(id: AppSettings.automaticDecisionModel,
+                    defaultModel: .init(id: AppSettings.automaticDecisionModel,
                         value: .select(AppSettings.automaticDecisionModel), displayName: "Automatic",
                         modelID: AppSettings.automaticDecisionModel, provider: .init(.ollaya))
                 ) { choice in
@@ -261,10 +260,8 @@ struct DecisionModelField: View {
                 Text(error).foregroundStyle(.red)
                 Button("Retry") { refresh = UUID() }
             } else if let inventory {
-                if routing && inventory.routingItems.isEmpty {
-                    Text("Choose a Decision Model to set it up for routing.")
-                } else if !selection.isEmpty, selection != AppSettings.automaticDecisionModel,
-                          !inventory.routingItems.contains(where: { $0.id == selection }) {
+                if !selection.isEmpty, selection != AppSettings.automaticDecisionModel,
+                   !inventory.routingItems.contains(where: { $0.id == selection }) {
                     Text("The selected decision model is unavailable. Choose another model.")
                 }
             } else {

@@ -92,8 +92,9 @@ to detach it permanently.
 If a folder goes missing you can still read the transcript and edit the project.
 
 With Orchestration enabled, expand **Models** to change the Plan, Worker,
-Fast and Decision models. Collapse the row to see the selected chat models.
-**Advanced** includes worker access and source restrictions. Turning
+Fast and Decision models. **Advanced → Model Roles** edits the same choices.
+Changes in either view stay in the draft until you save the project.
+**Advanced** also includes worker access and source restrictions. Turning
 Orchestration off hides those controls and shows **Default Model**.
 Projects that previously used app defaults keep those choices in their own
 settings after upgrading.
@@ -257,8 +258,8 @@ and previous conversations intact.
 ## Worker agents
 
 In **New Project** or **Project Settings** with Orchestration on, open
-**Advanced**, choose a **Worker Model**, then turn on **Worker Agents**. Selecting
-**None** clears the default and turns workers off. If a selected worker model
+**Advanced**, choose a **Worker Model**, then turn on **Worker Agents**.
+Turn off **Worker Agents** to stop delegation while keeping your choices. If a selected worker model
 becomes unavailable, Fritz keeps ordinary chat available without delegation.
 
 With a chat model that supports tools, try asking
