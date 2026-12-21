@@ -48,7 +48,7 @@ struct FritzProject: Identifiable, Equatable, Sendable {
                 }
             }
             guard try folder.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true else {
-                throw AgentFailure(message: "Choose an available folder or select No Folder.")
+                throw AgentFailure(message: "Choose an available directory or select No Directory.")
             }
             result.folder = folder.resolvingSymlinksInPath().standardizedFileURL
         }

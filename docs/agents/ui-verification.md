@@ -12,7 +12,7 @@ the following surfaces, include these behaviors:
 
 - **First launch and New Project** — Check in-window onboarding at the default and
   minimum window sizes in both appearances. With no projects, verify that launch
-  shows Get Started with Fritz and suggests First Project. Cancel, reopen the window and confirm onboarding
+  shows Get Started and suggests First Project. Cancel, reopen the window and confirm onboarding
   stays closed until the next launch. Create a project and relaunch into chat.
   Open New Project from the sidebar, File menu and ⇧⌘N. Each should start with
   name and optional folder in the main window. Verify Continue checks the name
@@ -75,10 +75,11 @@ the following surfaces, include these behaviors:
   model picker when Orchestration is off.
   Check Project Settings for the active and an inactive project. Verify both show
   the saved choices and no instructions field. In New Project and Project Settings,
-  check that a single Project Folder menu shows the current path. Choose a long
+  check that a single Directory menu shows the current path. Choose a long
   path, verify the full path on hover and cancel a second folder selection.
-  Select No Folder and confirm the path and warning disappear. Switch to Default
-  Folder, rename the draft and reselect the earlier path before saving. Turn off
+  Select No Directory directly from the menu and verify the path clears. Check
+  that no folder description appears below the row. Switch to Default Directory,
+  rename the draft and reselect the earlier path before saving. Turn off
   Orchestration and verify routing, optimization and Advanced disappear and the
   Default Model remains. Verify a saved model change applies only to that
   project’s current and new chats. Check the read-only folder in Context and a

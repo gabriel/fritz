@@ -15,7 +15,7 @@ a folder to allow listing and reading while the chat is open. Its path, root
 `AGENTS.md` and requested content can reach the selected model, including a
 remote provider. Remove the folder above the composer or switch chats to
 end temporary access. To detach a saved folder across visits, select
-**Project Settings → Project Folder → No Folder** and save. Earlier results
+**Project Settings → Directory → No Directory** and save. Earlier results
 can remain in conversation history.
 
 For a single CLI request, attach a folder with `--folder` and choose the allowed actions with `--folder-access`.

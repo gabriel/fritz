@@ -54,15 +54,15 @@ in Global Chat and turn off **Search Chats and Inspect Projects**.
 
 ## Projects
 
-When you launch Fritz without any projects, **Get Started with Fritz** opens in the main window.
+When you launch Fritz without any projects, **Get Started** opens in the main window.
 Keep the suggested name **First Project** or enter another. Cancel to continue
 in **Global Chat**. Fritz asks again on the next launch if you have no projects.
 
 Choose **File → New Project** (⇧⌘N) or the folder-plus button in the sidebar
 to open the same guided setup for another project.
-The **Project Folder** menu shows the current path. **Default Folder** follows
+The **Directory** menu shows the current path. **Default Directory** follows
 the name you type. For example, “Spring Trip” creates `~/Documents/Fritz/Spring-Trip`
-when you save. Select **Choose Folder…** to use an existing folder or **No Folder**
+when you save. Select **Choose Directory…** to use an existing folder or **No Directory**
 to work without one.
 
 Click **Continue** to choose a provider and **Default Model**, or turn on
@@ -86,7 +86,7 @@ without switching to it.
 Renaming a project leaves its folder in place. A saved [folder](folder-actions.md) gives
 each chat read-only access when opened. Its path, instructions and requested
 files can reach the model. Removing the folder above the composer applies
-until you reopen the chat. Select **No Folder** in **Project Folder** and save
+until you reopen the chat. Select **No Directory** in **Directory** and save
 to detach it permanently.
 If a folder goes missing you can still read the transcript and edit the project.
 

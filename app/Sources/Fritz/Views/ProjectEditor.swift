@@ -111,6 +111,37 @@ extension WorkerRouting {
     }
 }
 
+struct ProjectDirectoryMenu: View {
+    let request: ProjectEditorRequest
+    let chooseDirectory: () -> Void
+
+    var body: some View {
+        let path = request.selectedFolder?.path
+        let title = path.map { ($0 as NSString).abbreviatingWithTildeInPath } ?? "No Directory"
+        Menu {
+            actions
+        } label: {
+            Text(title).lineLimit(1).truncationMode(.middle)
+        }
+        .menuOrder(.fixed)
+        .menuStyle(.borderlessButton)
+        .frame(maxWidth: 300, alignment: .trailing)
+        .help(path ?? title)
+        .accessibilityLabel("Directory")
+        .accessibilityValue(path ?? title)
+    }
+
+    @ViewBuilder var actions: some View {
+        Button("No Directory") { request.folderChoice = .none }
+        Button("Default Directory") { request.folderChoice = .suggested }
+        if let folder = request.draft.folder {
+            Button((folder.path as NSString).abbreviatingWithTildeInPath) { request.folderChoice = .existing }
+        }
+        Divider()
+        Button("Choose Directory…", action: chooseDirectory)
+    }
+}
+
 struct ProjectEditor: View {
     let state: FritzState
     @Bindable var request: ProjectEditorRequest
@@ -268,7 +299,7 @@ struct ProjectEditor: View {
                     Image(nsImage: NSApplication.shared.applicationIconImage)
                         .resizable().scaledToFit().frame(width: 128, height: 128)
                         .accessibilityHidden(true)
-                    Text(state.workspace.projects.isEmpty ? "Get Started with Fritz" : "New Project")
+                    Text(state.workspace.projects.isEmpty ? "Get Started" : "New Project")
                         .font(.system(size: 32, weight: .bold))
                         .accessibilityAddTraits(.isHeader)
                 }
@@ -394,38 +425,10 @@ struct ProjectEditor: View {
                     .labelsHidden()
                     .textFieldStyle(.roundedBorder)
             }
-            FormRow("Project Folder") { folderMenu }
-        } footer: {
-            if request.selectedFolder != nil {
-                Text("Chats in this project have read-only access. Folder instructions and requested files can reach the model.")
+            FormRow("Directory") {
+                ProjectDirectoryMenu(request: request) { choosingFolder = true }
             }
         }
-    }
-
-    private var folderMenu: some View {
-        let path = request.selectedFolder?.path
-        let title = path.map { ($0 as NSString).abbreviatingWithTildeInPath } ?? "No Folder"
-        return Menu {
-            Picker("Project Folder", selection: $request.folderChoice) {
-                Text("No Folder").tag(ProjectEditorRequest.FolderChoice.none)
-                Text("Default Folder").tag(ProjectEditorRequest.FolderChoice.suggested)
-                if let folder = request.draft.folder {
-                    Text((folder.path as NSString).abbreviatingWithTildeInPath)
-                        .tag(ProjectEditorRequest.FolderChoice.existing)
-                }
-            }
-            .pickerStyle(.inline)
-            .labelsHidden()
-            Divider()
-            Button("Choose Folder…") { choosingFolder = true }
-        } label: {
-            Text(title).lineLimit(1).truncationMode(.middle)
-        }
-        .menuStyle(.borderlessButton)
-        .frame(maxWidth: 300, alignment: .trailing)
-        .help(path ?? title)
-        .accessibilityLabel("Project Folder")
-        .accessibilityValue(path ?? title)
     }
 
     private func loadModel() async {

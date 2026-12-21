@@ -33,7 +33,12 @@ import FritzUpdates
         XCTAssertNotNil(request.error)
 
         request.draft.name = "  Trips  "
-        request.folderChoice = .none
+        let directoryMenu = ProjectDirectoryMenu(request: request) { XCTFail("Unexpected directory chooser") }
+        let menu = NSHostingMenu(rootView: directoryMenu.actions)
+        menu.update()
+        let noDirectory = try XCTUnwrap(menu.item(withTitle: "No Directory"))
+        XCTAssertTrue(noDirectory.isEnabled)
+        menu.performActionForItem(at: menu.index(of: noDirectory))
         request.continueToModel(among: existing)
         XCTAssertTrue(request.choosingModel)
         XCTAssertNil(request.error)
