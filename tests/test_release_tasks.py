@@ -381,9 +381,11 @@ else:
 args = sys.argv[1:]
 path = pathlib.Path('github.json')
 state = json.loads(path.read_text()) if path.exists() else None
-if os.environ.get('GH_FAILURE'):
-    print('authentication failed (HTTP 403)', file=sys.stderr)
-    sys.exit(1)
+failure = pathlib.Path('gh-failure')
+if failure.exists():
+    message = failure.read_text()
+    failure.unlink()
+    raise SystemExit(message)
 if args[0] == 'api':
     if args[1] == 'repos/gabriel/fritz':
         print(json.dumps({'permissions': {'push': True}}))
@@ -408,7 +410,7 @@ elif args[:2] == ['release', 'create']:
     state = {'tagName': args[2], 'targetCommitish': args[args.index('--target') + 1],
              'isDraft': True, 'isPrerelease': '--prerelease=true' in args, 'assets': []}
 elif args[:2] == ['release', 'upload']:
-    if os.environ.get('GH_UPLOAD_FAILURE'):
+    if os.environ.get('GH_UPLOAD_FAILURE') == 'before':
         raise SystemExit('upload interrupted')
     for filename in args[3:args.index('--repo')]:
         file = pathlib.Path(filename)
@@ -422,7 +424,10 @@ else:
     raise SystemExit(f'unexpected gh command: {args}')
 if state:
     path.write_text(json.dumps(state))
+if args[:2] == ['release', 'upload'] and os.environ.get('GH_UPLOAD_FAILURE') == 'after':
+    raise SystemExit('HTTP 502: Bad Gateway')
 ''')
+            failure = root / 'gh-failure'
             original_archive = archive.read_bytes()
             for invocation in ("publish-staging", "publish-beta", "promote", "retry-promote"):
                 with self.subTest(invocation=invocation):
@@ -439,10 +444,13 @@ if state:
                     if invocation == 'publish-beta':
                         # An interrupted first upload leaves a draft; the real retry resumes it.
                         result = subprocess.run([sys.executable, str(scripts / 'publish-github-release.py'), 'beta'],
-                            cwd=root, env=dict(environment, GH_UPLOAD_FAILURE='1'), capture_output=True, text=True)
+                            cwd=root, env=dict(environment, GH_UPLOAD_FAILURE='before'), capture_output=True, text=True)
                         self.assertIn('upload interrupted', result.stderr)
                         self.assertTrue(json.loads(github_state.read_text())['isDraft'])
-                    result = subprocess.run(["/bin/bash", *args], env=environment,
+                        # The access check fails once, then GitHub accepts the upload but loses the reply.
+                        failure.write_text('gh: No server is currently available (HTTP 503)')
+                    env = dict(environment, GH_UPLOAD_FAILURE='after') if invocation == 'publish-beta' else environment
+                    result = subprocess.run(["/bin/bash", *args], env=env,
                                             capture_output=True, text=True)
                     self.assertEqual(result.returncode, 0, result.stderr)
                     channel = invocation.removeprefix("publish-") if invocation.startswith("publish-") else "release"
@@ -483,8 +491,9 @@ if state:
             archive.write_bytes(original_archive)
             # GitHub auth failures must stop before publishing an update feed.
             commands.unlink()
+            failure.write_text('authentication failed (HTTP 403)')
             result = subprocess.run(['/bin/bash', str(scripts / 'publish-update.sh'), 'release'],
-                                    env=dict(environment, GH_FAILURE='1'), capture_output=True, text=True)
+                                    env=environment, capture_output=True, text=True)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn('HTTP 403', result.stderr)
             self.assertFalse(commands.exists())
