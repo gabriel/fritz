@@ -53,23 +53,27 @@ loaded for one judgment disappears when its process exits.
 
 ## Worker routing
 
-In **New Project**, choose a Plan Model with Orchestration enabled. Once the provider is configured, you can review routing on the
-same screen or later in **Project Settings**.
-The Plan Model is the project default for new chats and follows your selection
-in each chat. Worker and Fast suggestions use the same connection as Plan.
-Choosing a Decision Model for routing leaves the chat decision tool unchanged.
+In **New Project** or **Project Settings**, expand **Models** to change the
+Plan, Worker, Fast and Decision models. The collapsed row shows each chat
+model once. Choosing a Decision Model for routing leaves the chat decision
+tool unchanged.
 
-For OpenAI, New Project recommends **GPT-6.3 Astra** for chat and Plan.
-**GPT-6.2 Sol** handles Worker tasks. **GPT-6 Luna** routes tasks through
-OpenAI Decisions and handles Fast tasks through the chat API. If the
-connection lacks Sol, the proposal uses Plan for Worker. If it lacks chat
-Luna, Fast shares Worker. To reduce costs, choose different models in
-**Advanced → Model Roles**. Changing **Optimization** adjusts how often
-Fritz uses each role and leaves your model choices in place.
+| Provider | Plan | Worker | Fast |
+| --- | --- | --- | --- |
+| OpenAI | GPT-6.3 Astra | GPT-6.2 Sol | GPT-6 Luna |
+| Anthropic or OpenRouter | Claude Opus 5.5 | Claude Sonnet 5.5 | Claude Haiku 5.5 |
+| Gemini | Gemini 4 Carbon | Gemini 4 Hydrogen | Gemini 3.8 Flash |
 
-For other providers, Fritz suggests a general-purpose worker and, where
-available, a tool-capable Fast model with the lowest combined catalog input
-and output rate for equal token counts. Rates are estimates.
+Fritz previews these defaults before setup. Once connected, Worker and Fast
+suggestions use the same connection as Plan. If a suggested Worker is
+unavailable, Fritz uses Plan. If Fast is unavailable, it shares Worker.
+For other providers, Fritz suggests Plan for Worker and can suggest a
+tool-capable Fast model based on available catalog pricing.
+
+For standard OpenAI connections, Luna handles decisions through OpenAI
+Decisions and Fast tasks through the chat API. Other providers can use
+a compatible local or remote Decision Model. Review the selection before
+approving routing.
 
 | Role | Responsibility |
 | --- | --- |
@@ -106,15 +110,10 @@ default directly. An ineligible default stops the plan. Custom endpoints with
 unknown capabilities can still fail during execution. Expand the monitor
 to see why Fritz selected each worker.
 
-Both the probability of the chosen class and the Decision Model’s confidence
-must meet the threshold below. Otherwise Fritz uses Worker. These preferences
-change routing thresholds only. They do not guarantee cost or answer quality.
-
-| Optimization | Fast task | Complex task |
-| --- | --- | --- |
-| Quality | 90% | 60% |
-| Balanced (default) | 75% | 75% |
-| Cost | 60% | 90% |
+New projects use a 75% threshold for both Fast and complex tasks. Both the
+probability of the chosen class and the Decision Model’s confidence must
+meet the threshold. Otherwise Fritz uses Worker. Existing projects retain
+their saved routing thresholds.
 
 Actual classification accuracy can vary. A missing connection or a failed
 judgment stops delegation. Choose another available model or turn routing off

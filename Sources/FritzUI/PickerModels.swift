@@ -163,6 +163,7 @@ public struct ModelPickerLabel: View {
 public struct ModelPickerField<Value>: View {
   let label: LocalizedStringKey
   let placeholder: String
+  let selectedTitle: String?
   let models: [ModelPickerItem<Value>]
   let recentModels: [ModelPickerItem<Value>]
   let selectedModelID: String?
@@ -175,13 +176,14 @@ public struct ModelPickerField<Value>: View {
 
   public init(
     _ label: LocalizedStringKey, models: [ModelPickerItem<Value>], selectedModelID: String?,
-    placeholder: String = "Choose Model…", recentModels: [ModelPickerItem<Value>] = [],
+    selectedTitle: String? = nil, placeholder: String = "Choose Model…", recentModels: [ModelPickerItem<Value>] = [],
     defaultModel: ModelPickerItem<Value>? = nil, showsFilters: Bool = true,
     configureModels: (() -> Void)? = nil, configureLocalModels: (() -> Void)? = nil,
     selectModel: @escaping (Value) -> Void
   ) {
     self.label = label
     self.placeholder = placeholder
+    self.selectedTitle = selectedTitle
     self.models = models
     self.recentModels = recentModels
     self.selectedModelID = selectedModelID
@@ -200,7 +202,8 @@ public struct ModelPickerField<Value>: View {
       Button {
         isPresented = true
       } label: {
-        ModelPickerLabel(title: title)
+        ModelPickerLabel(title: selectedTitle ?? title)
+          .help(title)
       }
       .buttonStyle(.plain)
       .accessibilityLabel(Text(label))

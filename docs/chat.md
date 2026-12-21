@@ -91,7 +91,8 @@ until you reopen the chat. Select **No Directory** in **Directory** and save
 to detach it permanently.
 If a folder goes missing you can still read the transcript and edit the project.
 
-With Orchestration enabled, you can review model roles, routing and optimization.
+With Orchestration enabled, expand **Models** to change the Plan, Worker,
+Fast and Decision models. Collapse the row to see the selected chat models.
 **Advanced** includes worker access and source restrictions. Turning
 Orchestration off hides those controls and shows **Default Model**.
 Projects that previously used app defaults keep those choices in their own
@@ -196,9 +197,8 @@ Context while preserving individual selections.
 
 Orchestration lets the chat model use the built-in skill to plan a request.
 You can toggle it in **New Project** or **Project Settings**. In both forms,
-the **Default Model** picker becomes **Plan Model**. On the same screen,
-review the [four model roles](decision-models.md#worker-routing) and select
-**Enable Routing & Create** or **Enable Routing & Save** to approve delegation.
+expand **Models** to review the [four model roles](decision-models.md#worker-routing).
+Select **Enable Routing & Create** or **Enable Routing & Save** to approve delegation.
 If the roles are incomplete, you can still save planning alone.
 Worker providers can receive assignments,
 reports and data from enabled sources. Extra requests may cost more.

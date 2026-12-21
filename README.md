@@ -59,11 +59,10 @@ follow-up questions, time calculations, file actions and reminder intent.
    the assembled prompt and token estimate. Click the free-memory indicator
    at the top right to open **Local Models** or **Remote Models**. In a project,
    choose **Orchestration** there to open **Project Settings**.
-   Review the Plan, Decision, Worker and Fast models before enabling
-   [read-only workers](docs/chat.md#worker-agents). **Balanced** is the default
-   routing preference. For OpenAI, Fritz recommends GPT-6.3 Astra for Plan,
-   GPT-6.2 Sol for Worker and GPT-6 Luna for both Decision and Fast.
-   You can choose lower-cost models in **Advanced → Model Roles**.
+   Expand **Models** to review or change the Plan, Worker, Fast and Decision
+   models before enabling [read-only workers](docs/chat.md#worker-agents).
+   For OpenAI, **Astra / Sol / Luna** means GPT-6.3 Astra for Plan,
+   GPT-6.2 Sol for Worker and GPT-6 Luna for both Fast and Decision.
    **Advanced** has separate controls for the [orchestration skill](docs/chat.md#orchestration-skill),
    model roles, worker access and [task routing](docs/decision-models.md#worker-routing).
    [Monitor workers](docs/chat.md#monitor-a-plan) in the reply as they run or

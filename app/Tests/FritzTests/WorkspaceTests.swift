@@ -375,11 +375,15 @@ import FritzUpdates
             .init(id: "local:laya-en", name: "Laya English", modelId: "laya-en"),
             .init(id: decisionID, name: connection.name, modelId: "gpt-6-luna"),
         ])
-        settings.workerModels = { models }
         var draft = OrchestrationSetup()
         draft.enabled = true
         let controls = OrchestrationControls(settings: settings, setup: .constant(draft), plan: plan,
                                              inventory: inventory, catalog: RemoteModelCatalog())
+        settings.workerModels = { [plan, other] }
+        let limited = controls.proposal
+        XCTAssertEqual(limited.defaultModel?.id, plan.id)
+        XCTAssertNil(limited.fast, "Luna belongs to a different connection")
+        settings.workerModels = { models }
         draft.routing = controls.proposal
         XCTAssertTrue(controls.ready(draft.routing))
         draft.workers = true

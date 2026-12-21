@@ -24,14 +24,19 @@ the following surfaces, include these behaviors:
   Pick different models for two projects on a mock provider. Verify new chats
   use each chosen model after relaunch and the app default is unchanged.
   Toggle orchestration on and off. Verify Default Model and Plan Model keep
-  the same selection. Check that routing controls appear on the same screen
-  once connected. Create a project with planning alone, then another with
-  four roles and Balanced selected. Neither should enable the separate
+  an explicit selection. Check that Models starts collapsed. Switch providers
+  before and after setup, expand Models and edit Plan, Worker, Fast and Decision
+  in that order. Collapse, expand again and verify the choices persist.
+  Create a project with planning alone, then another with all four roles
+  and routing enabled. Neither should enable the separate
   chat decision tool. With OpenAI, verify GPT-6.3 Astra for Plan, GPT-6.2 Sol
   for Worker, GPT-6 Luna through Decisions for routing and chat Luna for Fast.
   Change Worker and Fast, approve routing and verify the choices after relaunch.
-  In Simple, check aligned roles and connection names on hover. In Advanced,
-  verify that duplicate choices show distinct connection names.
+  Verify Astra / Sol / Luna appears when collapsed, with full model names
+  in the pickers. Check Opus / Sonnet / Haiku for Anthropic and OpenRouter
+  and Carbon / Hydrogen / Flash for Gemini. Check duplicate connection names,
+  missing models and keyboard disclosure. Verify there is no Optimization
+  picker in setup or Advanced.
 - **Window and toolbar:** traffic lights, drag regions, resize/minimum width,
   and Settings opening with Command-comma. Verify one chat detail and a collapsible sidebar.
   Widen the sidebar, then narrow the window to its minimum and expand it again.
@@ -80,7 +85,7 @@ the following surfaces, include these behaviors:
   Select No Directory directly from the menu and verify the path clears. Check
   that no folder description appears below the row. Switch to Default Directory,
   rename the draft and reselect the earlier path before saving. Turn off
-  Orchestration and verify routing, optimization and Advanced disappear and the
+  Orchestration and verify Models and Advanced disappear and the
   Default Model remains. Verify a saved model change applies only to that
   project’s current and new chats. Check the read-only folder in Context and a
   mock request. Compare a temporary detach to removing
@@ -221,7 +226,6 @@ the following surfaces, include these behaviors:
   and no recommendation badge appears. Toggle Orchestration before and after
   connecting a chat provider. Check planning alone, approve routing and switch
   Orchestration off. Verify it stays off after saving and relaunching.
-  Verify Quality, Balanced and Cost persist by project after relaunch.
   Change Plan and verify only the selected project changes.
   Configure a routing Decision Model with the chat decision tool off and
   confirm that cancelling setup preserves both choices. Check that
