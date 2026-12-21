@@ -48,7 +48,7 @@ struct FritzProject: Identifiable, Equatable, Sendable {
                 }
             }
             guard try folder.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true else {
-                throw AgentFailure(message: "Choose an available folder or turn off Project Folder.")
+                throw AgentFailure(message: "Choose an available folder or select No Folder.")
             }
             result.folder = folder.resolvingSymlinksInPath().standardizedFileURL
         }

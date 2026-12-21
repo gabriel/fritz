@@ -60,9 +60,10 @@ in **Global Chat**. Fritz asks again on the next launch if you have no projects.
 
 Choose **File → New Project** (⇧⌘N) or the folder-plus button in the sidebar
 to open the same guided setup for another project.
-The suggested folder follows the name you type. For example, “Spring Trip”
-creates `~/Documents/Fritz/Spring-Trip` when you save. Choose an existing folder
-explicitly with **Choose…** or turn off **Project Folder**.
+The **Project Folder** menu shows the current path. **Default Folder** follows
+the name you type. For example, “Spring Trip” creates `~/Documents/Fritz/Spring-Trip`
+when you save. Select **Choose Folder…** to use an existing folder or **No Folder**
+to work without one.
 
 Click **Continue** to choose a provider and **Default Model**, or turn on
 **Enable Orchestration** to choose a **Plan Model** and review task routing.
@@ -85,7 +86,8 @@ without switching to it.
 Renaming a project leaves its folder in place. A saved [folder](folder-actions.md) gives
 each chat read-only access when opened. Its path, instructions and requested
 files can reach the model. Removing the folder above the composer applies
-until you reopen the chat. Turn off **Project Folder** to detach it permanently.
+until you reopen the chat. Select **No Folder** in **Project Folder** and save
+to detach it permanently.
 If a folder goes missing you can still read the transcript and edit the project.
 
 Turn on **Enable Orchestration** to see model roles, routing and optimization.

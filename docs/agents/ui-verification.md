@@ -73,9 +73,12 @@ the following surfaces, include these behaviors:
   New Chat remembers each explicit model choice. Check the compact Astra / Sol /
   Luna label, hover details, planning alone and shared roles. Check the regular
   model picker when Orchestration is off.
-  Check Project Settings for the active and an inactive project. Verify both use
-  the creation form with the saved choices and no instructions field. Turn off
-  Project Folder and confirm the path, picker and warning disappear. Turn off
+  Check Project Settings for the active and an inactive project. Verify both show
+  the saved choices and no instructions field. In New Project and Project Settings,
+  check that a single Project Folder menu shows the current path. Choose a long
+  path, verify the full path on hover and cancel a second folder selection.
+  Select No Folder and confirm the path and warning disappear. Switch to Default
+  Folder, rename the draft and reselect the earlier path before saving. Turn off
   Orchestration and verify routing, optimization and Advanced disappear and the
   Default Model remains. Verify a saved model change applies only to that
   project’s current and new chats. Check the read-only folder in Context and a

@@ -24,7 +24,7 @@ import FritzUpdates
         let request = try XCTUnwrap(state.projectEditor)
         XCTAssertTrue(request.creating)
         XCTAssertEqual(request.draft.name, "First Project")
-        XCTAssertTrue(request.usesFolder)
+        XCTAssertEqual(request.selectedFolder?.lastPathComponent, "First-Project")
 
         let existing = [FritzProject(name: "Work")]
         request.draft.name = " work "
@@ -33,7 +33,7 @@ import FritzUpdates
         XCTAssertNotNil(request.error)
 
         request.draft.name = "  Trips  "
-        request.usesFolder = false
+        request.folderChoice = .none
         request.continueToModel(among: existing)
         XCTAssertTrue(request.choosingModel)
         XCTAssertNil(request.error)
@@ -41,7 +41,7 @@ import FritzUpdates
         request.back()
         XCTAssertFalse(request.choosingModel)
         XCTAssertEqual(request.draft.name, "Trips")
-        XCTAssertFalse(request.usesFolder)
+        XCTAssertNil(request.selectedFolder)
         request.continueToModel(among: existing)
         XCTAssertTrue(request.choosingModel)
         XCTAssertTrue(request.draft.configuration.orchestration.enabled)
@@ -52,6 +52,26 @@ import FritzUpdates
         XCTAssertTrue(state.workspace.projects.isEmpty)
         XCTAssertTrue(chat === state.workspace.selectedChat)
         XCTAssertEqual(chat.draft, "Keep my draft")
+    }
+
+    func testProjectFolderChoiceFollowsTheNameOnlyForTheDefault() throws {
+        let folder = try directory()
+        let request = ProjectEditorRequest()
+        request.chooseFolder(folder)
+        XCTAssertEqual(request.draft.name, folder.lastPathComponent)
+        XCTAssertEqual(request.selectedFolder, folder)
+        request.folderChoice = .none
+        XCTAssertNil(request.selectedFolder)
+        request.folderChoice = .suggested
+        request.draft.name = "Spring Trip"
+        XCTAssertEqual(request.selectedFolder?.lastPathComponent, "Spring-Trip")
+        request.folderChoice = .existing
+        XCTAssertEqual(request.selectedFolder, folder)
+
+        let settings = ProjectEditorRequest(project: FritzProject(name: "Trip", folder: folder))
+        settings.draft.name = "Renamed"
+        XCTAssertEqual(settings.selectedFolder, folder)
+        XCTAssertNil(ProjectEditorRequest(project: FritzProject(name: "Notes")).selectedFolder)
     }
 
     func testResizingKeepsBothProjectColumnsInsideTheWindow() async throws {

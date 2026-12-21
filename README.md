@@ -77,7 +77,7 @@ follow-up questions, time calculations, file actions and reminder intent.
    up a previous discussion in the same project.
    A model with tool support can read matching messages on demand.
 6. Choose [**New Project**](docs/chat.md#projects) (⇧⌘N) to add a project to the sidebar.
-   Use the suggested folder, choose another or turn off **Project Folder**.
+   In **Project Folder**, keep the suggested path, choose a folder or select **No Folder**.
    Open **Project Settings** beside a project to update its default model,
    folder or Orchestration. Each project opens its current chat in the same window.
    Find earlier conversations in **Previous Chats** in the toolbar. Choosing a

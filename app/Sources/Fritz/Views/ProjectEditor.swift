@@ -66,17 +66,35 @@ extension WorkerRouting {
 }
 
 @MainActor @Observable final class ProjectEditorRequest: Identifiable {
+    enum FolderChoice { case none, suggested, existing }
+
     let id = UUID()
     let creating: Bool
     var draft: FritzProject
-    var usesFolder: Bool
+    var folderChoice: FolderChoice
     var error: String?
     private(set) var choosingModel = false
 
     init(project: FritzProject? = nil, suggestedName: String = "") {
         creating = project == nil
         draft = project ?? FritzProject(name: suggestedName)
-        usesFolder = project == nil || project?.folder != nil
+        folderChoice = project == nil ? .suggested : (project?.folder == nil ? .none : .existing)
+    }
+
+    // Keep the last explicit choice in the draft while trying other menu options.
+    var selectedFolder: URL? {
+        switch folderChoice {
+        case .none: nil
+        case .suggested: FritzProject.defaultFolder(name: draft.name)
+        case .existing: draft.folder
+        }
+    }
+
+    func chooseFolder(_ folder: URL) {
+        draft.folder = folder
+        folderChoice = .existing
+        if draft.name.isEmpty { draft.name = folder.lastPathComponent }
+        error = nil
     }
 
     func continueToModel(among projects: [FritzProject]) {
@@ -176,12 +194,8 @@ struct ProjectEditor: View {
         }
         .disabled(saving)
         .fileImporter(isPresented: $choosingFolder, allowedContentTypes: [.folder]) { result in
-            do {
-                let folder = try result.get()
-                request.draft.folder = folder
-                if request.draft.name.isEmpty { request.draft.name = folder.lastPathComponent }
-                request.error = nil
-            } catch { request.error = error.localizedDescription }
+            do { request.chooseFolder(try result.get()) }
+            catch { request.error = error.localizedDescription }
         }
         .task(id: providers.hasLoadedModels) {
             guard providers.hasLoadedModels, !modelLoaded else { return }
@@ -380,24 +394,38 @@ struct ProjectEditor: View {
                     .labelsHidden()
                     .textFieldStyle(.roundedBorder)
             }
-            FormToggle("Project Folder", isOn: $request.usesFolder)
-            if request.usesFolder {
-                let path = (request.draft.folder ?? FritzProject.defaultFolder(name: request.draft.name)).path
-                HStack {
-                    Text((path as NSString).abbreviatingWithTildeInPath)
-                        .lineLimit(1).truncationMode(.middle).help(path)
-                    Spacer()
-                    if request.draft.folder != nil {
-                        Button("Use Default") { request.draft.folder = nil }
-                    }
-                    Button("Choose…") { choosingFolder = true }
-                }
-            }
+            FormRow("Project Folder") { folderMenu }
         } footer: {
-            if request.usesFolder {
+            if request.selectedFolder != nil {
                 Text("Chats in this project have read-only access. Folder instructions and requested files can reach the model.")
             }
         }
+    }
+
+    private var folderMenu: some View {
+        let path = request.selectedFolder?.path
+        let title = path.map { ($0 as NSString).abbreviatingWithTildeInPath } ?? "No Folder"
+        return Menu {
+            Picker("Project Folder", selection: $request.folderChoice) {
+                Text("No Folder").tag(ProjectEditorRequest.FolderChoice.none)
+                Text("Default Folder").tag(ProjectEditorRequest.FolderChoice.suggested)
+                if let folder = request.draft.folder {
+                    Text((folder.path as NSString).abbreviatingWithTildeInPath)
+                        .tag(ProjectEditorRequest.FolderChoice.existing)
+                }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+            Divider()
+            Button("Choose Folder…") { choosingFolder = true }
+        } label: {
+            Text(title).lineLimit(1).truncationMode(.middle)
+        }
+        .menuStyle(.borderlessButton)
+        .frame(maxWidth: 300, alignment: .trailing)
+        .help(path ?? title)
+        .accessibilityLabel("Project Folder")
+        .accessibilityValue(path ?? title)
     }
 
     private func loadModel() async {
@@ -535,8 +563,8 @@ struct ProjectEditor: View {
 
     private func save(_ model: ChatModelOption?, approvedRouting: WorkerRouting? = nil) {
         var project = request.draft
-        let createFolder = request.usesFolder && project.folder == nil
-        project.folder = request.usesFolder ? project.folder ?? FritzProject.defaultFolder(name: project.name) : nil
+        let createFolder = request.folderChoice == .suggested
+        project.folder = request.selectedFolder
         if let approvedRouting {
             project.configuration.orchestration.routing = approvedRouting
             project.configuration.orchestration.workers = true
