@@ -44,9 +44,11 @@ struct ProjectsSplitView<Detail: View>: View {
             }
         }
         .toolbar {
-            Button("New Project", systemImage: "folder.badge.plus") { editor = ProjectEditorRequest() }
-                .help("New Project (⇧⌘N)")
-                .disabled(!workspace.canSwitchChat)
+            Button("New Project", systemImage: "folder.badge.plus") {
+                editor = ProjectEditorRequest(newProjectWith: workspace.appSettings)
+            }
+            .help("New Project (⇧⌘N)")
+            .disabled(!workspace.canSwitchChat)
         }
     }
 

@@ -65,12 +65,13 @@ the name you type. For example, “Spring Trip” creates `~/Documents/Fritz/Spr
 when you save. Select **Choose Directory…** to use an existing folder or **No Directory**
 to work without one.
 
-Click **Continue** to choose a provider and **Default Model**, or turn on
-**Enable Orchestration** to choose a **Plan Model** and review task routing.
+Click **Continue** to choose a provider and **Plan Model**. New projects
+start with Orchestration enabled for planning when the built-in skill is
+available. Worker routing requires separate approval. Turn off **Enable
+Orchestration** to choose a **Default Model**.
 Use **Back** to change the name or folder without losing your model choices.
 **Cancel** returns to your current chat.
-Orchestration starts off for each new project. Changes apply only to this
-project. If there is no default model, **Create Without Model** lets you connect
+Changes apply only to this project. If there is no default model, **Create Without Model** lets you connect
 one later in the composer. Provider connections are shared across projects.
 
 Each sidebar row opens one current chat. Fritz remembers where you left off in
@@ -90,7 +91,7 @@ until you reopen the chat. Select **No Directory** in **Directory** and save
 to detach it permanently.
 If a folder goes missing you can still read the transcript and edit the project.
 
-Turn on **Enable Orchestration** to see model roles, routing and optimization.
+With Orchestration enabled, you can review model roles, routing and optimization.
 **Advanced** includes worker access and source restrictions. Turning
 Orchestration off hides those controls and shows **Default Model**.
 Projects that previously used app defaults keep those choices in their own
@@ -193,8 +194,8 @@ Context while preserving individual selections.
 
 ### Orchestration skill
 
-Choose **Enable Orchestration** in **New Project** or **Project Settings**.
-It lets the chat model use the built-in skill to plan a request. In both forms,
+Orchestration lets the chat model use the built-in skill to plan a request.
+You can toggle it in **New Project** or **Project Settings**. In both forms,
 the **Default Model** picker becomes **Plan Model**. On the same screen,
 review the [four model roles](decision-models.md#worker-routing) and select
 **Enable Routing & Create** or **Enable Routing & Save** to approve delegation.
@@ -255,7 +256,7 @@ and previous conversations intact.
 
 ## Worker agents
 
-In **New Project** or **Project Settings**, enable Orchestration, open
+In **New Project** or **Project Settings** with Orchestration on, open
 **Advanced**, choose a **Worker Model**, then turn on **Worker Agents**. Selecting
 **None** clears the default and turns workers off. If a selected worker model
 becomes unavailable, Fritz keeps ordinary chat available without delegation.

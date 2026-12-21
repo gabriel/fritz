@@ -43,10 +43,10 @@ follow-up questions, time calculations, file actions and reminder intent.
    eject the disk image and open Fritz.
 2. **Get Started** opens in the main window when you have no projects.
    Keep **First Project** or enter another name, choose whether to use a folder,
-   then click **Continue**. Leave **Enable Orchestration** off to choose a
-   **Default Model**, or turn it on to choose a **Plan Model** and review
-   [task routing](docs/decision-models.md#worker-routing). Every new project
-   has the same setup. Remote providers receive the content you send them.
+   then click **Continue**. New projects start with Orchestration enabled
+   for planning. Choose a **Plan Model** and review [task routing](docs/decision-models.md#worker-routing),
+   or turn off **Enable Orchestration** to choose a **Default Model**.
+   Remote providers receive the content you send them.
    You can cancel to use [**Global Chat**](docs/chat.md#global-chat).
 3. To choose a model later, click **Choose Model…** in the composer. Select **Local** to
    [download a model](docs/local-models.md) without an API key, or **Remote**
@@ -59,8 +59,7 @@ follow-up questions, time calculations, file actions and reminder intent.
    the assembled prompt and token estimate. Click the free-memory indicator
    at the top right to open **Local Models** or **Remote Models**. In a project,
    choose **Orchestration** there to open **Project Settings**.
-   Turn on **Enable Orchestration** in **New Project** or **Project Settings**
-   for planning. Review the Plan, Decision, Worker and Fast models before enabling
+   Review the Plan, Decision, Worker and Fast models before enabling
    [read-only workers](docs/chat.md#worker-agents). **Balanced** is the default
    routing preference. For OpenAI, Fritz recommends GPT-6.3 Astra for Plan,
    GPT-6.2 Sol for Worker and GPT-6 Luna for both Decision and Fast.

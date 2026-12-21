@@ -216,9 +216,12 @@ the following surfaces, include these behaviors:
   edge of the detail column.
   Verify there is no Orchestration page in Settings or standalone window in
   the Window menu. A saved selection of the former page should open General.
-  In New Project, verify Orchestration starts off. Enable it before and after
+  In New Project, verify Orchestration starts on with workers off. Check that
+  Advanced sits outside the grouped rows, the footer shows one short sentence
+  and no recommendation badge appears. Toggle Orchestration before and after
   connecting a chat provider. Check planning alone, approve routing and switch
-  it off. Verify Quality, Balanced and Cost persist by project after relaunch.
+  Orchestration off. Verify it stays off after saving and relaunching.
+  Verify Quality, Balanced and Cost persist by project after relaunch.
   Change Plan and verify only the selected project changes.
   Configure a routing Decision Model with the chat decision tool off and
   confirm that cancelling setup preserves both choices. Check that

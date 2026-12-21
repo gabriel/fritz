@@ -75,10 +75,19 @@ extension WorkerRouting {
     var error: String?
     private(set) var choosingModel = false
 
-    init(project: FritzProject? = nil, suggestedName: String = "") {
-        creating = project == nil
-        draft = project ?? FritzProject(name: suggestedName)
-        folderChoice = project == nil ? .suggested : (project?.folder == nil ? .none : .existing)
+    init(newProjectWith settings: AppSettings, suggestedName: String = "") {
+        creating = true
+        draft = FritzProject(name: suggestedName)
+        folderChoice = .suggested
+        if settings.orchestrationSkillIssue != nil {
+            draft.configuration.orchestration.enabled = false
+        }
+    }
+
+    init(project: FritzProject) {
+        creating = false
+        draft = project
+        folderChoice = project.folder == nil ? .none : .existing
     }
 
     // Keep the last explicit choice in the draft while trying other menu options.
@@ -204,6 +213,7 @@ struct ProjectEditor: View {
         let controls = OrchestrationControls(settings: settings, setup: $request.draft.configuration.orchestration,
                                              plan: model, inventory: inventory, catalog: providers.modelCatalog)
         let proposal = controls.proposal
+        let needsDecisions = (!creating || request.choosingModel) && orchestration.enabled && model?.connectionID != nil
         Group {
             if creating {
                 onboarding(choices, model: model, controls: controls, proposal: proposal)
@@ -215,6 +225,10 @@ struct ProjectEditor: View {
                     }
                     saveError
                 } actions: {
+                    if modelLoaded && orchestration.enabled {
+                        advancedButton
+                        Spacer(minLength: 0)
+                    }
                     cancel
                     actions(model, controls: controls, proposal: proposal)
                 }
@@ -247,8 +261,8 @@ struct ProjectEditor: View {
         }
         .onChange(of: providers.modelDownloads.completedDownloads) { refresh = UUID() }
         .onChange(of: providers.connections) { refresh = UUID() }
-        .task(id: orchestration.enabled && model?.connectionID != nil ? refresh : nil) {
-            guard orchestration.enabled, model?.connectionID != nil else { return }
+        .task(id: needsDecisions ? refresh : nil) {
+            guard needsDecisions else { return }
             await loadDecisions()
         }
         .sheet(item: $setup, onDismiss: { refresh = UUID() }) { selection in
@@ -266,6 +280,11 @@ struct ProjectEditor: View {
                 modelEdited = true
             }
         }
+    }
+
+    private var advancedButton: some View {
+        Button("Advanced…") { showingAdvanced = true }
+            .buttonStyle(FritzButtonStyle(.floating))
     }
 
     private var cancel: some View {
@@ -314,17 +333,8 @@ struct ProjectEditor: View {
                 // Scroll the entire onboarding page together at small window heights.
                 .fixedSize(horizontal: false, vertical: true)
                 .scrollBounceBehavior(.basedOnSize)
-                if request.choosingModel, modelLoaded, let suggestion = ProjectModelRecommendations.chat(for: provider, in: choices) {
-                    if suggestion.modelID == model?.modelID {
-                        Label("Recommended for everyday chat and tools", systemImage: "checkmark.circle.fill")
-                            .foregroundStyle(.tint)
-                    } else {
-                        Button("Use recommended model · \(suggestion.displayName)") {
-                            chatID = suggestion.id
-                            modelEdited = true
-                        }
-                        .buttonStyle(FritzButtonStyle(.link))
-                    }
+                if request.choosingModel, modelLoaded, orchestration.enabled {
+                    advancedButton
                 }
                 saveError
 
@@ -380,40 +390,38 @@ struct ProjectEditor: View {
                     if model?.connectionID != nil {
                         routingChoices(proposal)
                     }
-                    Button("Advanced…") { showingAdvanced = true }
                 }
             }
         } footer: {
-            VStack(alignment: .leading, spacing: 5) {
-                if let unavailableModel, !modelEdited {
-                    Text("Unavailable model: \(unavailableModel)").foregroundStyle(.red)
+            if let unavailableModel, !modelEdited {
+                Text("Unavailable model: \(unavailableModel)").foregroundStyle(.red)
+            } else if !modelLoaded {
+                if let modelLoadError {
+                    Text(modelLoadError).foregroundStyle(.red)
+                    Button("Retry") { Task { await loadModel() } }
+                } else if let error = providers.error {
+                    Text(error).foregroundStyle(.red)
+                    Button("Retry") { Task { await providers.refresh() } }
+                } else {
+                    ProgressView("Loading Providers")
                 }
-                if !modelLoaded {
-                    if let modelLoadError {
-                        Text(modelLoadError).foregroundStyle(.red)
-                        Button("Retry") { Task { await loadModel() } }
-                    } else if let error = providers.error {
-                        Text(error).foregroundStyle(.red)
-                        Button("Retry") { Task { await providers.refresh() } }
-                    } else {
-                        ProgressView("Loading Providers")
-                    }
-                } else if orchestration.enabled {
-                    Text(OrchestrationControls.summary)
-                    if model?.connectionID != nil {
-                        if let inventoryError {
-                            Text(inventoryError).foregroundStyle(.red)
-                            Button("Retry") { refresh = UUID() }
-                        } else if inventory == nil {
-                            ProgressView("Loading Decision Models")
-                        } else {
-                            controls.feedback(proposal)
-                        }
-                    }
+            } else if let issue = settings.orchestrationSkillIssue {
+                Text(issue).foregroundStyle(.red)
+            } else if orchestration.enabled {
+                if let error = settings.error {
+                    Text(error).foregroundStyle(.red)
+                } else if model?.connectionID == nil {
+                    Text("The Plan Model breaks your request into tasks.")
+                } else if let inventoryError {
+                    Text(inventoryError).foregroundStyle(.red)
+                    Button("Retry") { refresh = UUID() }
+                } else if inventory == nil {
+                    ProgressView("Loading Decision Models")
+                } else {
+                    Text(controls.summary(proposal))
                 }
-                if providers.hasLoadedModels && !provider.provider.isNative {
-                    Text("Your provider receives your messages and shared context. Fritz stores keys in Keychain.")
-                }
+            } else if !provider.provider.isNative {
+                Text("Your provider receives messages and shared context.")
             }
         }
     }
@@ -586,8 +594,6 @@ struct ProjectEditor: View {
 
 @MainActor
 struct OrchestrationControls {
-    static let summary = "Your chat model plans the work and writes the answer. The Decision Model routes each task to Plan, Worker or Fast."
-
     let settings: AppSettings
     @Binding var setup: OrchestrationSetup
     let plan: ChatModelOption?
@@ -632,20 +638,13 @@ struct OrchestrationControls {
         return routing.available(in: settings.workerModels())
     }
 
-    @ViewBuilder func feedback(_ routing: WorkerRouting) -> some View {
-        if let error = settings.error { Text(error).foregroundStyle(.red) }
-        if let issue = settings.orchestrationSkillIssue { Text(issue).foregroundStyle(.red) }
-        if setup.enabled {
-            if !routing.enabled {
-                Text("Workers use one fixed model. Configure task routing in Advanced.")
-            } else if plan?.provider.isNative == true && !routing.includeLocalChats {
-                Text("Routing for local chats is off. Review Worker Access in Advanced.")
-            } else if !ready(routing) {
-                Text("Routing needs an available chat, decision and worker model. Planning can run on its own.")
-            } else {
-                Text("The Decision Model receives task excerpts. Workers can receive tasks, reports and data from enabled sources. Additional charges may apply.")
-            }
+    func summary(_ routing: WorkerRouting) -> LocalizedStringKey {
+        if !routing.enabled { return "Workers use one fixed model." }
+        if plan?.provider.isNative == true && !routing.includeLocalChats {
+            return "Routing is off for local chats."
         }
+        if !ready(routing) { return "Planning works without worker routing." }
+        return "Routing shares task data with models and may cost extra."
     }
 }
 

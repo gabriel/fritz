@@ -27,7 +27,7 @@ import ToastUI
         guard !checkedInitialProject, workspace.canSwitchChat else { return }
         checkedInitialProject = true
         if workspace.projects.isEmpty, projectEditor == nil {
-            projectEditor = ProjectEditorRequest(suggestedName: "First Project")
+            projectEditor = ProjectEditorRequest(newProjectWith: settings, suggestedName: "First Project")
         }
     }
 
@@ -306,7 +306,7 @@ struct FritzApp: App {
                 .disabled(!state.workspace.canStartChat || state.projectEditor != nil)
                 Button("New Project…") {
                     openWindow(id: "main")
-                    state.projectEditor = ProjectEditorRequest()
+                    state.projectEditor = ProjectEditorRequest(newProjectWith: state.settings)
                 }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
                 .disabled(!state.workspace.canSwitchChat || state.projectEditor != nil)

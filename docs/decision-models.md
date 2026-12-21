@@ -53,8 +53,7 @@ loaded for one judgment disappears when its process exits.
 
 ## Worker routing
 
-In **New Project**, turn on **Enable Orchestration** and choose
-a Plan Model. Once the provider is configured, you can review routing on the
+In **New Project**, choose a Plan Model with Orchestration enabled. Once the provider is configured, you can review routing on the
 same screen or later in **Project Settings**.
 The Plan Model is the project default for new chats and follows your selection
 in each chat. Worker and Fast suggestions use the same connection as Plan.

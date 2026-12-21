@@ -42,14 +42,16 @@ import FritzUpdates
         request.continueToModel(among: existing)
         XCTAssertTrue(request.choosingModel)
         XCTAssertNil(request.error)
-        request.draft.configuration.orchestration.enabled = true
+        XCTAssertTrue(request.draft.configuration.orchestration.enabled)
+        XCTAssertFalse(request.draft.configuration.orchestration.workers)
+        request.draft.configuration.orchestration.enabled = false
         request.back()
         XCTAssertFalse(request.choosingModel)
         XCTAssertEqual(request.draft.name, "Trips")
         XCTAssertNil(request.selectedFolder)
         request.continueToModel(among: existing)
         XCTAssertTrue(request.choosingModel)
-        XCTAssertTrue(request.draft.configuration.orchestration.enabled)
+        XCTAssertFalse(request.draft.configuration.orchestration.enabled)
 
         state.projectEditor = nil
         state.offerFirstProject()
@@ -61,7 +63,7 @@ import FritzUpdates
 
     func testProjectFolderChoiceFollowsTheNameOnlyForTheDefault() throws {
         let folder = try directory()
-        let request = ProjectEditorRequest()
+        let request = ProjectEditorRequest(newProjectWith: AppSettings(database: AppDatabase(directory: try directory())))
         request.chooseFolder(folder)
         XCTAssertEqual(request.draft.name, folder.lastPathComponent)
         XCTAssertEqual(request.selectedFolder, folder)
@@ -270,7 +272,7 @@ import FritzUpdates
         await workspace.shutdown()
     }
 
-    func testBundledOrchestrationIsOptInAndIndependentOfWorkerAccess() async throws {
+    func testNewProjectsOfferBundledOrchestrationWithoutWorkerAccess() async throws {
         let root = try directory()
         let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
         await workspace.restoreConversation()
@@ -285,16 +287,16 @@ import FritzUpdates
         let skill = try ChatSkill.orchestration.get()
         XCTAssertEqual(settings.skills, [.morningBriefing])
         XCTAssertThrowsError(try settings.setSkills([skill]))
-        XCTAssertNil(try parameters()["skills"])
-        XCTAssertNotNil(chat.contextOptions.loadSkill(request)["error"])
+        let initial = try parameters()
+        XCTAssertEqual(initial["skills"] as? [String: String], ["orchestration": skill.description])
+        XCTAssertNil(initial["workerAgents"])
+        XCTAssertNil(initial["workerRouting"])
 
         var morning = ChatSkill.morningBriefing
         morning.enabled = true
         try settings.setSkills([morning])
         settings.disabledToolGroups.insert(.skills)
         var project = try XCTUnwrap(chat.project)
-        project.configuration.orchestration.skill = true
-        try await workspace.saveProject(project, creatingFolder: false)
         let snapshot = chat.contextOptions
         let enabled = try parameters()
         XCTAssertEqual(enabled["skills"] as? [String: String], ["orchestration": skill.description])
@@ -323,6 +325,7 @@ import FritzUpdates
         workspace.appSettings.workerModels = { [model] }
         workspace.appSettings.decisionToolEnabled = true
         var project = FritzProject(name: "Planning")
+        project.configuration.orchestration.enabled = false
         project.configuration.orchestration.routing.restrictSource("mail", local: true)
         try await workspace.saveProject(project, creatingFolder: false)
         let chat = try XCTUnwrap(workspace.selectedChat)
@@ -423,6 +426,7 @@ import FritzUpdates
         let existing = AppSettings(database: other)
         XCTAssertTrue(existing.hasOrchestrationConflict)
         XCTAssertEqual(existing.skills, [custom])
+        XCTAssertFalse(ProjectEditorRequest(newProjectWith: existing).draft.configuration.orchestration.enabled)
         XCTAssertTrue(existing.activeSkills(for: existing.legacyOrchestration).isEmpty)
     }
 

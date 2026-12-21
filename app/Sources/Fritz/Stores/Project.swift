@@ -3,7 +3,7 @@ import Fritz
 
 struct FritzProject: Identifiable, Equatable, Sendable {
     struct Configuration: Codable, Equatable, Sendable {
-        var orchestration = OrchestrationSetup()
+        var orchestration = OrchestrationSetup(skill: true)
     }
 
     var id = UUID()

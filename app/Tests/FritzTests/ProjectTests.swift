@@ -106,7 +106,8 @@ import Fritz
         XCTAssertNotEqual(next.threadID, first.threadID)
         XCTAssertEqual(next.contextOptions, snapshot)
         XCTAssertEqual(next.draft, "")
-        let notes = FritzProject(name: "Notes")
+        var notes = FritzProject(name: "Notes")
+        notes.configuration.orchestration.enabled = false
         try await workspace.saveProject(notes, creatingFolder: false)
         let other = try XCTUnwrap(workspace.selectedChat)
         XCTAssertNil(other.contextFolder)
@@ -211,7 +212,8 @@ import Fritz
         let astra = ChatModelOption(connection: connection)
         let sol = ChatModelOption(connection: connection, model: .init(id: "gpt-6.2-sol", displayName: "Sol"))
         let models = [astra, sol]
-        let first = FritzProject(name: "First", folder: try directory())
+        var first = FritzProject(name: "First", folder: try directory())
+        first.configuration.orchestration.enabled = false
         let second = FritzProject(name: "Second")
         workspace.defaultChatModel = { astra }
         await workspace.restoreConversation()
@@ -269,6 +271,7 @@ import Fritz
         reopened.selectedChat?.synchronizeModel(models: models)
         XCTAssertEqual(reopened.selectedChat?.selectedModel?.id, sol.id)
         XCTAssertEqual(reopened.selectedChat?.draft, "Keep me")
+        XCTAssertEqual(reopened.selectedChat?.orchestrationSetup?.enabled, false)
         let persisted = try await reopened.projectModel(for: first.id)
         XCTAssertEqual(persisted?.modelID, sol.modelID)
         await reopened.shutdown()
@@ -279,7 +282,8 @@ import Fritz
         let first = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
         await first.restoreConversation()
         let inherited = FritzProject(name: "Inherited")
-        let disabled = FritzProject(name: "Disabled")
+        var disabled = FritzProject(name: "Disabled")
+        disabled.configuration.orchestration.enabled = false
         try await first.saveProject(disabled, creatingFolder: false)
         try await first.saveProject(inherited, creatingFolder: false)
         first.selectedChat?.draft = "Saved draft"
@@ -308,8 +312,10 @@ import Fritz
         XCTAssertTrue(upgraded.selectedChat?.contextOptions.workerAgentsEnabled == true)
         await upgraded.switchProject(to: disabled.id)
         XCTAssertEqual(upgraded.selectedChat?.orchestrationSetup, OrchestrationSetup())
+        let saved = try XCTUnwrap(upgraded.selectedChat?.project)
+        XCTAssertFalse(ProjectEditorRequest(project: saved).draft.configuration.orchestration.enabled)
         try await upgraded.saveProject(FritzProject(name: "New"), creatingFolder: false)
-        XCTAssertEqual(upgraded.selectedChat?.orchestrationSetup, OrchestrationSetup())
+        XCTAssertEqual(upgraded.selectedChat?.orchestrationSetup, OrchestrationSetup(skill: true))
         await upgraded.shutdown()
 
         try first.database.set(false, for: "workerAgentsEnabled")
