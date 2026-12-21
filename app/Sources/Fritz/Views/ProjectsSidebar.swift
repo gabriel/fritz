@@ -17,9 +17,11 @@ struct ProjectsSplitView<Detail: View>: View {
         .frame(minWidth: ChatVisualStyle.minimumWindowWidth, minHeight: 440)
     }
 
+    private var selectedProjectID: UUID? { workspace.selectedChat?.project?.id }
+
     private var selection: Binding<UUID?> {
-        Binding(get: { workspace.selectedChat?.projectID }, set: { id in
-            guard let id, id != workspace.selectedChat?.projectID else { return }
+        Binding(get: { selectedProjectID }, set: { id in
+            guard let id, id != selectedProjectID else { return }
             Task { await workspace.switchProject(to: id) }
         })
     }
@@ -27,10 +29,6 @@ struct ProjectsSplitView<Detail: View>: View {
     private var sidebar: some View {
         ScrollViewReader { proxy in
             List(selection: selection) {
-                Label("Global Chat", systemImage: "globe")
-                    .help("Ask about projects and their chats")
-                    .tag(ChatRepository.standaloneID)
-                    .id(ChatRepository.standaloneID)
                 if !workspace.projects.isEmpty {
                     Section("Projects") {
                         ForEach(workspace.projects) { project in
@@ -41,8 +39,8 @@ struct ProjectsSplitView<Detail: View>: View {
             }
             .listStyle(.sidebar)
             .disabled(!workspace.canSwitchChat)
-            .onChange(of: workspace.selectedChat?.projectID, initial: true) {
-                if let id = workspace.selectedChat?.projectID { proxy.scrollTo(id) }
+            .onChange(of: selectedProjectID, initial: true) { _, id in
+                if let id { proxy.scrollTo(id) }
             }
         }
         .toolbar {

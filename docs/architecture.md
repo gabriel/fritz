@@ -51,9 +51,9 @@ APIs, ownership and the planned REL adoption.
 ## Projects and chat selection
 
 The main window hosts a single chat detail. Each project has one sidebar row and
-a current chat. The **Global Chat** row uses a reserved folderless parent. Selecting a
-chat updates the project’s current chat and the global navigation record in one
-SQLite transaction. Projects without a saved selection resume their most recent
+a current chat. Global Chat uses a reserved folderless parent and leaves the
+sidebar selection empty. Selecting a chat updates the project’s current chat
+and the global navigation record in one SQLite transaction. Projects without a saved selection resume their most recent
 unarchived chat, or start a new one if none remain. Previous Chats loads only
 the selected project’s history when opened. Global Chat can request read-only
 project summaries and unarchived message text through the history tools.

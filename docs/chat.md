@@ -30,10 +30,13 @@ initial conversation context.
 
 ## Global Chat
 
-Select **Global Chat** above the projects in the sidebar. Choose one model in
-the composer. Fritz remembers that choice for new global conversations. Global
-Chat skips the Orchestration skill, workers, routing and the Decision Tool,
-even when they’re enabled for projects.
+Cancel first-project setup to use **Global Chat**. Fritz also restores it if
+it was your last open chat. The sidebar lists only projects. Once you open a
+project, the sidebar has no shortcut back to Global Chat.
+
+Choose one model in the composer. Fritz remembers that choice for new global
+conversations. Global Chat skips the Orchestration skill, workers, routing and
+the Decision Tool, even when they’re enabled for projects.
 
 Try asking “What did
 we decide about travel dates across my projects?” or “Which projects use
@@ -70,7 +73,7 @@ project. If there is no default model, **Create Without Model** lets you connect
 one later in the composer. Provider connections are shared across projects.
 
 Each sidebar row opens one current chat. Fritz remembers where you left off in
-each project across launches. Select **Global Chat** for conversations outside projects.
+each project across launches.
 Use **New Chat** (⌘N) in the main window to start fresh. The previous conversation
 stays in **Previous Chats** for that project.
 

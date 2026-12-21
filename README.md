@@ -47,7 +47,7 @@ follow-up questions, time calculations, file actions and reminder intent.
    **Default Model**, or turn it on to choose a **Plan Model** and review
    [task routing](docs/decision-models.md#worker-routing). Every new project
    has the same setup. Remote providers receive the content you send them.
-   You can cancel to use **Global Chat**.
+   You can cancel to use [**Global Chat**](docs/chat.md#global-chat).
 3. To choose a model later, click **Choose Model…** in the composer. Select **Local** to
    [download a model](docs/local-models.md) without an API key, or **Remote**
    to [connect a provider](docs/providers.md) such as OpenAI, Anthropic,
@@ -74,9 +74,7 @@ follow-up questions, time calculations, file actions and reminder intent.
    You can enable [automatic memories](docs/chat.md#automatic-memories) separately in **Settings → Memory**.
 5. Start a **New Chat** with ⌘N. Open [**Previous Chats**](docs/chat.md#previous-chats)
    to resume, archive or delete a conversation. You can also ask Fritz to look
-   up a previous discussion in the same project. Select [**Global Chat**](docs/chat.md#global-chat)
-   in the sidebar to compare projects or ask about their current and earlier
-   conversations. Global Chat remembers one model and skips Orchestration.
+   up a previous discussion in the same project.
    A model with tool support can read matching messages on demand.
 6. Choose [**New Project**](docs/chat.md#projects) (⇧⌘N) to add a project to the sidebar.
    Use the suggested folder, choose another or turn off **Project Folder**.

@@ -35,7 +35,7 @@ the following surfaces, include these behaviors:
 - **Window and toolbar:** traffic lights, drag regions, resize/minimum width,
   and Settings opening with Command-comma. Verify one chat detail and a collapsible sidebar.
   Widen the sidebar, then narrow the window to its minimum and expand it again.
-  Check that the Global Chat icon and the full Send button stay visible with a long
+  Check that the project folder icon and the full Send button stay visible with a long
   model name. Collapse and reopen the sidebar at the narrow width and repeat after relaunch.
   Start a new chat with ⌘N, switch models, then reopen the first chat from
   Previous Chats. Check each draft and transcript after relaunch. Verify title
@@ -54,18 +54,21 @@ the following surfaces, include these behaviors:
   one with a chosen test folder and one without a folder. Check duplicate names,
   collisions with existing directories, Cancel, Escape and Quit. Check that each
   project has one selectable row without thread titles or a disclosure arrow.
-  Switch between projects and Global Chat with keyboard and mouse. Use New Chat,
+  Check that the sidebar lists only projects and has no rows after cancelling
+  first-project setup. Switch between projects with keyboard and mouse. Use New Chat,
   resume an older chat, switch projects and relaunch. Verify each project restores
   its current chat, draft and model. Check that Previous Chats and Archived show
   only the selected project’s history. Archive and restore from the toolbar.
-  Enable Orchestration in a project and the Decision Tool in Settings → Tools. Check that Global Chat
+  Restore a fixture with Global Chat active, Orchestration enabled in a project
+  and the Decision Tool enabled in Settings → Tools. Check that the sidebar
+  has no selection and Global Chat
   has a single model with no Orchestration shortcut in Model Status or the picker. Verify
   Context omits worker and decision controls. Pick a different model and check
-  that a new global conversation uses it after relaunch. Switch to a project
-  and confirm its own model and Orchestration settings are intact.
+  that a new global conversation uses it after relaunch.
   From Global Chat, have a mock provider list projects, inspect one and look up
   messages across both. Verify the tools disappear when chat search is disabled
-  or when switching into a project. Check that activity omits message text.
+  or when switching into a project. Confirm the project's own model and
+  Orchestration settings are intact. Check that activity omits message text.
   Pick different models in two projects, reopen older conversations, and verify
   New Chat remembers each explicit model choice. Check the compact Astra / Sol /
   Luna label, hover details, planning alone and shared roles. Check the regular
