@@ -11,8 +11,8 @@ Mail search requires macOS Automation permission. The selected model sees
 results used in the current chat. WhatsApp and Telegram remote turns use the
 default API-based model for standalone messages.
 
-If access is denied, check the message beside the switch. Select the info
-icon for the full instructions. For Contacts, Reminders, and Calendars, open
+If access is denied, check the message beside the switch. Hover over a
+shortened message for the full instructions. For Contacts, Reminders, and Calendars, open
 **System Settings → Privacy & Security**, choose the app, and allow Fritz.
 Return to Connected Apps and turn on the switch if it is still off.
 
@@ -80,8 +80,8 @@ mailbox or Drive. It cannot send Gmail or edit Google files.
    [Desktop app OAuth client](https://developers.google.com/identity/protocols/oauth2/native-app)
    for Fritz. Select [Use this client for an AI-powered agent](https://developers.google.com/workspace/guides/create-credentials#desktop-app)
    if offered. Download the JSON file and keep it private.
-4. In Fritz, select the apps, choose **Connect Google…**, then select the
-   JSON file. Sign in through your browser and approve the selected permissions.
+4. In Fritz, select the apps and choose **Connect Google…** below the
+   Google group. Select the JSON file. Sign in through your browser and approve the selected permissions.
    Return to Fritz and check the account shown in Settings.
 
 Try “Find my latest flight confirmation in Gmail” or “Find the trip budget in

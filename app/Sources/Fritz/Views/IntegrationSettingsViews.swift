@@ -45,7 +45,6 @@ struct IntegrationApprovalView: View {
 
 struct ConnectionFeedback: View {
     let issue: ConnectedAppIssue
-    @State private var showingDetails = false
 
     private var details: String {
         switch issue {
@@ -57,32 +56,18 @@ struct ConnectionFeedback: View {
     }
 
     var body: some View {
-        Button {
-            showingDetails = true
-        } label: {
-            HStack(spacing: 4) {
-                ViewThatFits(in: .horizontal) {
-                    if case .denied = issue {
-                        Text(details).fixedSize()
-                        Text("Access denied. Allow Fritz in Privacy & Security.").fixedSize()
-                    }
-                    Text(details).lineLimit(1)
-                }
-                Image(systemName: "info.circle")
+        ViewThatFits(in: .horizontal) {
+            if case .denied = issue {
+                Text(details).fixedSize()
+                Text("Access denied. Allow Fritz in Privacy & Security.").fixedSize()
             }
-            .font(.footnote)
-            .foregroundStyle(.red)
+            Text(details).lineLimit(1)
         }
-        .buttonStyle(.plain)
+        .font(.footnote)
+        .foregroundStyle(.red)
+        .textSelection(.enabled)
         .accessibilityLabel(details)
         .help(details)
-        .popover(isPresented: $showingDetails) {
-            Text(details)
-                .textSelection(.enabled)
-                .frame(width: 280, alignment: .leading)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding()
-        }
     }
 }
 
@@ -150,35 +135,14 @@ struct PersonalIntegrationsSettingsView: View {
             Section {
                 if let email = google.email {
                     LabeledContent("Account") { Text(email).textSelection(.enabled) }
+                } else if let error = google.error {
+                    LabeledContent("Account") { ConnectionFeedback(issue: .failure(error)) }
                 }
                 ForEach(GoogleWorkspace.Service.allCases) { service in
                     if google.error == nil && (google.email == nil || google.granted.contains(service)) {
                         ConnectedAppRow(service.title, isOn: googleAccess(service),
                                         issue: serviceErrors[service].map(ConnectedAppIssue.failure))
                             .disabled(signIn != nil)
-                    }
-                }
-                HStack {
-                    if google.email != nil || google.error != nil {
-                        Button("Disconnect Google", role: .destructive) {
-                            do {
-                                try google.disconnect()
-                                selected = []
-                                serviceErrors = [:]
-                                googleError = nil
-                            } catch { googleError = error.localizedDescription }
-                        }
-                    } else if let signIn {
-                        LabeledContent("Signing in…") {
-                            Button("Cancel") { signIn.cancel() }
-                        }
-                    } else {
-                        Button("Connect Google…") { choosingClient = true }
-                            .disabled(selected.isEmpty)
-                    }
-                    if let error = googleError ?? google.error {
-                        Spacer()
-                        ConnectionFeedback(issue: .failure(error))
                     }
                 }
             } header: {
@@ -188,6 +152,7 @@ struct PersonalIntegrationsSettingsView: View {
                     Text("Select apps and choose your Google Cloud Desktop app OAuth client JSON file. [Setup guide](https://github.com/gabriel/fritz/blob/main/docs/connected-apps.md#google)")
                 }
                 Text("Access is read-only. Your selected model receives the results used in chat.")
+                googleActions
             }
         }
         .task(id: phase) {
@@ -212,6 +177,32 @@ struct PersonalIntegrationsSettingsView: View {
             operation?.cancel()
             signIn?.cancel()
         }
+    }
+
+    private var googleActions: some View {
+        HStack {
+            if let error = googleError { ConnectionFeedback(issue: .failure(error)) }
+            Spacer(minLength: 0)
+            if let signIn {
+                ProgressView().controlSize(.small)
+                Text("Signing in…")
+                FritzButton("Cancel") { signIn.cancel() }
+            } else if google.email != nil || google.error != nil {
+                FritzButton("Disconnect Google", role: .destructive) {
+                    do {
+                        try google.disconnect()
+                        selected = []
+                        serviceErrors = [:]
+                        googleError = nil
+                    } catch { googleError = error.localizedDescription }
+                }
+            } else {
+                FritzButton("Connect Google…", isPrimary: true) { choosingClient = true }
+                    .disabled(selected.isEmpty)
+            }
+        }
+        .font(.body)
+        .foregroundStyle(.primary)
     }
 
     private var calendarAccess: Binding<Bool> {
@@ -276,18 +267,9 @@ struct TelegramSettingsView: View {
                         get: { channel.remoteEnabled },
                         set: { enabled in perform { try channel.setRemoteEnabled(enabled) } }
                     ))
-                    Button("Send Test Notification") {
-                        perform {
-                            guard let destination = try await channel.destinations().first else { return }
-                            try await channel.send("This is a test notification from Fritz.", to: destination)
-                            feedback = "Test notification sent."
-                        }
-                    }
-                    Button("Disconnect Telegram", role: .destructive) { perform { try channel.disconnect() } }
                 } else if let command = channel.pairingCommand, let bot = channel.pairingBot {
                     LabeledContent("Bot", value: "@\(bot)")
                     LabeledContent("Pairing Command") { Text(command).textSelection(.enabled) }
-                    Button("Cancel Pairing") { operation?.cancel() }
                 } else {
                     LabeledContent("Bot Token") {
                         SecureField("Bot Token", text: $token)
@@ -295,12 +277,6 @@ struct TelegramSettingsView: View {
                             .frame(maxWidth: 240)
                             .disabled(operation != nil)
                     }
-                    Button("Connect Telegram") {
-                        let entered = token
-                        token = ""
-                        perform { try await channel.connect(token: entered) }
-                    }
-                    .disabled(token.isEmpty || operation != nil)
                 }
             } footer: {
                 if channel.connected {
@@ -310,8 +286,37 @@ struct TelegramSettingsView: View {
                 } else {
                     Text("Enter a bot token from @BotFather to connect a dedicated Telegram bot.")
                 }
-                if let feedback { Text(feedback).textSelection(.enabled) }
-                if let error = channel.error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
+                HStack {
+                    if let error = channel.error {
+                        ConnectionFeedback(issue: .failure(error))
+                    } else if let feedback {
+                        Text(feedback).font(.footnote).lineLimit(1).help(feedback)
+                    }
+                    Spacer(minLength: 0)
+                    if channel.connectedName != nil {
+                        FritzButton("Send Test Notification") {
+                            perform {
+                                guard let destination = try await channel.destinations().first else { return }
+                                try await channel.send("This is a test notification from Fritz.", to: destination)
+                                feedback = "Test notification sent."
+                            }
+                        }
+                        .disabled(operation != nil)
+                        FritzButton("Disconnect Telegram", role: .destructive) { perform { try channel.disconnect() } }
+                            .disabled(operation != nil)
+                    } else if channel.pairingCommand != nil && channel.pairingBot != nil {
+                        FritzButton("Cancel Pairing") { operation?.cancel() }
+                    } else {
+                        FritzButton("Connect Telegram", isPrimary: true) {
+                            let entered = token
+                            token = ""
+                            perform { try await channel.connect(token: entered) }
+                        }
+                        .disabled(token.isEmpty || operation != nil)
+                    }
+                }
+                .font(.body)
+                .foregroundStyle(.primary)
             }
         }
         .onDisappear { operation?.cancel(); token = "" }

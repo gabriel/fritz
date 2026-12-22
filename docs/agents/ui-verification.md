@@ -237,12 +237,18 @@ the following surfaces, include these behaviors:
   disconnecting. Deny Contacts and check that the row explains how to restore
   access without moving the switches or the Google section. Change another
   switch, restore access in System Settings, then return and retry. Check long
-  errors and their full details by keyboard at minimum width in both appearances.
+  errors, hover help and VoiceOver at minimum width in both appearances.
+  Confirm that Connect Google sits below the group, starts disabled and enables
+  when you select a service. Check cancellation, account access errors and
+  Disconnect Google. Check that Telegram and WhatsApp connection, pairing,
+  refresh and test actions appear outside filled rows. Verify Liquid Glass
+  on macOS 26 and later and native buttons on earlier versions.
 - **Remote speech and language tools** — Search Remote Models for “TTS”,
   “translation” and a voice name in both appearances. Check capability filters,
   column sorting, and that filtering to LLMs or Decision Models hides these tools.
   Open setup from the toolbar, double-click and context menu. With fixtures only,
-  check loading and cancellation, voice refresh, pause and relaunch, key
+  check loading and cancellation, Refresh Voices beside the sheet actions,
+  pause and relaunch, key
   replacement during approval and removal confirmation. Confirm that a paused
   provider disappears from the chat tool schema and that tool providers never
   appear in the chat picker. Check Quit during setup.

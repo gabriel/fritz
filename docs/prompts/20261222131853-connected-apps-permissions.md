@@ -21,3 +21,13 @@ But put all the model providers for TTS and other apis that use models into the 
 ## Delegated prompt for the updated PR
 
 Monitor PR #379 again through all checks on the new head, including the Mac mini. Diagnose and fix failures on this branch, commit and push any fixes, and monitor the latest head again. Follow AGENTS.md, use runner-ci for tests, preserve unrelated work, and do not merge. Report the head, results, and blockers.
+
+## Follow-up request
+
+I see buttons in row UI.. I don't want this.. also not liquid glass buttons which i think we should be using
+
+The screenshot shows Connect Google inside a filled Connected Apps row.
+
+## Delegated prompt for the glass button update
+
+Monitor PR #379 again for the updated integration actions through completion of all checks on the latest head. Follow AGENTS.md, use the automatic runner-ci run, diagnose and fix failures, commit and push necessary fixes and monitor any new head. Preserve unrelated work and do not merge. Report results and blockers.

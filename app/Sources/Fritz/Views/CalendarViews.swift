@@ -19,6 +19,7 @@ struct CalendarSelectionMenu: View {
                 let count = calendar.calendars.filter { calendar.selected.contains($0.id) }.count
                 Text(count == 0 ? "Choose Calendars" : "Allowed Calendars (\(count))")
             }
+            .menuStyle(.borderlessButton)
             .fixedSize()
             .controlSize(.small)
         }

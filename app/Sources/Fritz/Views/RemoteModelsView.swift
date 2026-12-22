@@ -127,19 +127,20 @@ private struct ToolModelEditor: View {
                                     ForEach(audio.voices) { Text($0.name).tag($0.id) }
                                 }
                                 .labelsHidden()
-                                Button("Refresh Voices") { loadVoices() }
                             }
-                        } else if model.loadError == nil {
+                        } else if let error = model.loadError {
+                            LabeledContent("Keychain") { ConnectionFeedback(issue: .failure(error)) }
+                        } else {
                             FormRow(model.connected ? "Replacement Key" : "API Key") {
                                 SecureField("API Key", text: $key).frame(maxWidth: 260)
                             }
                         }
-                        if let url = URL(string: model.documentation) {
-                            Link("API Documentation", destination: url)
-                        }
                     } header: {
                         Text(model.summary)
                     } footer: {
+                        if let url = URL(string: model.documentation) {
+                            Link("API Documentation", destination: url).buttonStyle(.link)
+                        }
                         if case .elevenLabs = model {
                             Text("The key needs voice access. Generating an MP3 shares approved text with ElevenLabs and uses credits.")
                         } else {
@@ -179,7 +180,10 @@ private struct ToolModelEditor: View {
                 if canRemove {
                     FritzButton("Remove Key…") { removing = true }
                 }
-                if let message = error ?? model.loadError {
+                if case .elevenLabs = model, model.connected {
+                    FritzButton("Refresh Voices") { loadVoices() }
+                }
+                if let message = error {
                     ConnectionFeedback(issue: .failure(message))
                 }
                 Spacer()
