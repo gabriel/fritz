@@ -1,6 +1,7 @@
 import FritzUI
 import SettingsUI
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct IntegrationApprovalView: View {
     let approval: IntegrationApproval
@@ -45,6 +46,12 @@ struct IntegrationApprovalView: View {
 struct PersonalIntegrationsSettingsView: View {
     let integrations: DesktopIntegrations
     @State private var operation: Task<Void, Never>?
+    @State private var selected: Set<GoogleWorkspace.Service> = []
+    @State private var choosingClient = false
+    @State private var signIn: Task<Void, Never>?
+    @State private var googleError: String?
+
+    private var google: GoogleWorkspace { integrations.google }
 
     var body: some View {
         SettingsForm {
@@ -61,12 +68,84 @@ struct PersonalIntegrationsSettingsView: View {
                     ))
                     .disabled(operation != nil)
                 }
+            } header: {
+                Text("Apple")
             } footer: {
                 Text("Allow Fritz chats to look up contacts, read reminders, or search Apple Mail. Fritz asks before creating a reminder or opening a mail draft. Results used in a chat are shared with its selected model.")
                 if let error = integrations.error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
             }
+            Section {
+                if let email = google.email {
+                    LabeledContent("Account") { Text(email).textSelection(.enabled) }
+                }
+                ForEach(GoogleWorkspace.Service.allCases) { service in
+                    if google.error == nil && (google.email == nil || google.granted.contains(service)) {
+                        Toggle(service.title, isOn: googleAccess(service))
+                            .disabled(signIn != nil)
+                    }
+                }
+                if google.email != nil || google.error != nil {
+                    Button("Disconnect Google", role: .destructive) {
+                        do {
+                            try google.disconnect()
+                            selected = []
+                            googleError = nil
+                        } catch { googleError = error.localizedDescription }
+                    }
+                } else if let signIn {
+                    LabeledContent("Signing in…") {
+                        Button("Cancel") { signIn.cancel() }
+                    }
+                } else {
+                    Button("Connect Google…") { choosingClient = true }
+                        .disabled(selected.isEmpty)
+                }
+            } header: {
+                Text("Google")
+            } footer: {
+                if google.email == nil && google.error == nil {
+                    Text("Select apps and choose your Google Cloud Desktop app OAuth client JSON file. [Setup guide](https://github.com/gabriel/fritz/blob/main/docs/connected-apps.md#google)")
+                }
+                Text("Access is read-only. Your selected model receives the results used in chat.")
+                if let error = googleError ?? google.error {
+                    Text(error).foregroundStyle(.red).textSelection(.enabled)
+                }
+            }
         }
-        .onDisappear { operation?.cancel() }
+        .fileImporter(isPresented: $choosingClient, allowedContentTypes: [.json]) { result in
+            switch result {
+            case .success(let url):
+                googleError = nil
+                signIn = Task {
+                    defer { signIn = nil }
+                    do { try await google.connect(file: url, services: selected, open: NSWorkspace.shared.open) }
+                    catch { if !Task.isCancelled { googleError = error.localizedDescription } }
+                }
+            case .failure:
+                googleError = "Could not open the Google client file."
+            }
+        }
+        .onDisappear {
+            operation?.cancel()
+            signIn?.cancel()
+        }
+    }
+
+    private func googleAccess(_ service: GoogleWorkspace.Service) -> Binding<Bool> {
+        Binding(
+            get: { (google.email == nil ? selected : google.enabled).contains(service) },
+            set: { enabled in
+                googleError = nil
+                if google.email != nil {
+                    do { try google.set(service, enabled: enabled) }
+                    catch { googleError = error.localizedDescription }
+                } else if enabled {
+                    selected.insert(service)
+                } else {
+                    selected.remove(service)
+                }
+            }
+        )
     }
 }
 

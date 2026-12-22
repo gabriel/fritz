@@ -53,6 +53,7 @@ final class AppDialogSnapshots: XCTestCase {
         let root = try temporaryDirectory()
         let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
         await workspace.restoreConversation()
+        try await workspace.saveProject(FritzProject(name: "Fixture"), creatingFolder: false)
         let thread = try XCTUnwrap(workspace.selectedChat?.threadID)
         let body = "This is the stored body of a sample message.\n\nIt contains multiple paragraphs."
         let model = ChatModelOption(connection: ProviderConnection(name: "Example", provider: .openAICompatible, modelID: "fixture"))

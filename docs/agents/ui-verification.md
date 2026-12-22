@@ -13,7 +13,9 @@ the following surfaces, include these behaviors:
 - **First launch and New Project** — Check in-window onboarding at the default and
   minimum window sizes in both appearances. With no projects, verify that launch
   shows Get Started and suggests First Project. Cancel, reopen the window and confirm onboarding
-  stays closed until the next launch. Create a project and relaunch into chat.
+  stays closed until the next launch. Verify the composer is absent, New Chat,
+  Previous Chats and Context are disabled, and the New Project button opens setup.
+  Create a project and relaunch into chat.
   Open New Project from the sidebar, File menu and ⇧⌘N. Each should start with
   name and optional folder in the main window. Verify Continue checks the name
   before showing model and orchestration controls. Go Back and check that all
@@ -54,7 +56,11 @@ the following surfaces, include these behaviors:
   search, archive, restore, delete cancellation and confirmed deletion. Check
   that a mock history lookup excludes archived and deleted messages.
   Confirm New Chat, Previous Chats, Context and Browser are grouped on the left,
-  the center is clear and Model Status is on the right. Open Chat Context with the brain button.
+  the selected project name is centered and Model Status is on the right. Check
+  a long project name, rename the project and verify the title follows the
+  selection even with the sidebar collapsed. Check that the name appears without
+  a directory too. Hover for the attached folder path and check that there is no
+  removable folder above the composer. Open Chat Context with the brain button.
   Confirm the composer no longer shows a separate info button.
   Check the resizable Settings sidebar and keyboard selection in both
   appearances. Reopen Context and confirm a single window follows the selected
@@ -71,24 +77,30 @@ the following surfaces, include these behaviors:
   resume an older chat, switch projects and relaunch. Verify each project restores
   its current chat, draft and model. Check that Previous Chats and Archived show
   only the selected project’s history. Archive and restore from the toolbar.
-  Restore a fixture with Global Chat active, Orchestration enabled in a project
-  and the Decision Tool enabled in Settings → Tools. Check that the sidebar
-  has no selection and Global Chat
-  has a single model with no Orchestration shortcut in Model Status or the picker. Verify
-  Context omits worker and decision controls. Pick a different model and check
-  that a new global conversation uses it after relaunch.
-  From Global Chat, have a mock provider list projects, inspect one and look up
-  messages across both. Verify the tools disappear when chat search is disabled
-  or when switching into a project. Confirm the project's own model and
-  Orchestration settings are intact. Check that activity omits message text.
+  Restore a fixture with Global Chat active and verify that Fritz opens the
+  first sidebar project with its saved draft and model. Check that Global Chat
+  history stays separate. With no saved projects, verify setup opens instead.
+  Confirm clicking empty sidebar space or Command-clicking the selected row
+  keeps the current project selected. Verify history tools are scoped to that
+  project and activity omits message text.
   Pick different models in two projects, reopen older conversations, and verify
   New Chat remembers each explicit model choice. Check the compact Astra / Sol /
-  Luna label, hover details, planning alone and shared roles. Check the regular
-  model picker when Orchestration is off.
+  Luna label, hover details, planning alone and shared roles. Click the names
+  or Choose Models with no Plan selected. Check that Orchestration Models
+  shows Plan, Worker, Fast and Decision in order, without a disclosure or
+  project details. Try search, recents, Thinking and Speed under Plan. Change
+  all four roles, compare Advanced and cancel. Check the chat draft, models
+  and worker access are unchanged. Save edits to an older chat's Worker only
+  and verify New Chat uses the previous project default. Verify Save keeps
+  workers off and Set Up Orchestration requires an explicit choice. Check
+  that fixed workers disable Fast and Decision. Test unavailable decisions,
+  retry, provider setup and local downloads. Switch off Orchestration and
+  verify the composer opens the single-model list directly.
   In both appearances, check that the action buttons in New Project, Project
-  Settings and Advanced use Liquid Glass on macOS 26 and later. Check that
-  Cancel matches Advanced and only the primary action is tinted when Save
-  appears alongside setup or routing. Verify Retry and disabled buttons.
+  Settings, Orchestration Models and Advanced use Liquid Glass on macOS 26
+  and later. Check that Cancel matches Advanced and only the primary action
+  is tinted when Save appears alongside setup or routing. Verify Retry and
+  disabled buttons.
   Check Project Settings for the active and an inactive project. Verify both show
   the saved choices and no instructions field. In New Project and Project Settings,
   check that a single Directory menu shows the current path. Choose a long
@@ -99,7 +111,7 @@ the following surfaces, include these behaviors:
   Orchestration and verify Models and Advanced disappear and the
   Default Model remains. Verify a saved model change applies only to that
   project’s current and new chats. Check the read-only folder in Context and a
-  mock request. Compare a temporary detach to removing
+  mock request. Compare turning off Context → Filesystem to removing
   the project folder, and reopen a chat with a missing folder. Customize routing
   in one project, switch projects and inspect mock requests. Verify that Cancel
   discards edits. Upgrade projects with inherited and explicit settings and
@@ -358,7 +370,7 @@ the following surfaces, include these behaviors:
   Expand and collapse Advanced. Verify the form fits without scrolling, including
   the last field, and that the sheet shrinks again. Check that long errors can
   still scroll while the action buttons remain visible.
-  The composer always offers Choose Model; Local and Remote filters precede
+  In the single-model list and Plan picker, Local and Remote filters precede
   providers and filter without opening setup. In the chat picker,
   verify that Local shows Fritz-managed models and Ollama remains a separate
   provider filter. Select an installed model before loading it. Verify it appears
@@ -369,7 +381,7 @@ the following surfaces, include these behaviors:
   to the last model without a visible scroll bar. In mixed Recent
   results, check that installed Fritz models
   show the drive icon alone and Ollama models show the provider name once.
-  In a project, verify the chip, cloud and branching arrow beside search match
+  With Orchestration off, verify the chip, cloud and branching arrow beside search match
   the actions in Model Status. Each should dismiss the picker and open Local Models, Remote Models
   or Project Settings. In both appearances, select Advanced and expand
   Local-Only Worker Sources and check switch alignment and keyboard access.

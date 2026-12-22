@@ -5,8 +5,7 @@ import FritzState
 /// The actor owns the only writable connection for this workspace. Transaction
 /// bodies are synchronous so a suspend cannot expose an intermediate state.
 actor ChatRepository {
-    // The existing thread schema requires a parent. This reserved, folderless
-    // parent provides storage for chats created outside a user project.
+    // Older Global Chat sessions remain under this reserved, folderless parent.
     static let standaloneID = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1))
 
     static let transcriptPageSize = 40
@@ -189,7 +188,7 @@ actor ChatRepository {
                     INSERT INTO projects(name, directory, instructions, configuration, id, created_at)
                     VALUES (?, ?, ?, ?, ?, unixepoch())
                     """, values)
-                _ = try insertSession(UUID(), projectID: project.id, preferences: firstChat)
+                _ = try insertSession(projectID: project.id, preferences: firstChat)
             } else {
                 try database.execute("""
                     UPDATE projects SET name = ?, directory = ?, instructions = ?, configuration = ? WHERE id = ?
@@ -207,42 +206,32 @@ actor ChatRepository {
         }
     }
 
-    func conversation() throws -> UUID {
-        let database = try db()
-        return try database.transaction {
-            if let current = try database.query("""
-                SELECT id FROM threads WHERE session = 1 AND archived = 0
-                ORDER BY id IS (SELECT thread_id FROM navigation) DESC, updated_at DESC, position DESC LIMIT 1
-                """).first {
-                let id = try current.id("id")
-                try recordSelection(id)
-                return id
-            }
-            try database.execute("""
-                INSERT INTO projects(id, name, created_at) VALUES (?, 'No project', unixepoch())
-                ON CONFLICT(id) DO NOTHING
-                """, [.id(Self.standaloneID)])
-            return try insertSession(Self.originalID, projectID: Self.standaloneID)
-        }
+    func selectedSession() throws -> (projectID: UUID, threadID: UUID)? {
+        try db().query("""
+            SELECT t.project_id, t.id FROM navigation n
+            JOIN threads t ON t.id = n.thread_id
+            JOIN projects p ON p.id = t.project_id
+            WHERE t.session = 1 AND t.archived = 0 AND p.configuration IS NOT NULL
+            """).first.map { try ($0.id("project_id"), $0.id("id")) }
     }
 
-    private func insertSession(_ id: UUID, projectID: UUID, preferences: ChatPreferences? = nil) throws -> UUID {
+    private func insertSession(projectID: UUID, preferences: ChatPreferences) throws -> UUID {
+        let id = UUID()
         try db().execute("""
             INSERT INTO threads(id, project_id, title, created_at, updated_at, instructions, session)
             VALUES (?, ?, 'New Chat', unixepoch(), unixepoch(), '', 1)
             """, [.id(id), .id(projectID)])
-        if let preferences { try save(preferences: preferences, for: id) }
+        try save(preferences: preferences, for: id)
         try recordSelection(id)
         return id
     }
 
-    func newSession(preferences: ChatPreferences, projectID: UUID = standaloneID) throws -> UUID {
+    func newSession(preferences: ChatPreferences, projectID: UUID) throws -> UUID {
         try db().transaction {
-            if projectID != Self.standaloneID,
-               try db().query("SELECT 1 FROM projects WHERE id = ? AND configuration IS NOT NULL", [.id(projectID)]).isEmpty {
+            if try db().query("SELECT 1 FROM projects WHERE id = ? AND configuration IS NOT NULL", [.id(projectID)]).isEmpty {
                 throw AgentFailure(message: "This project is unavailable.")
             }
-            return try insertSession(UUID(), projectID: projectID, preferences: preferences)
+            return try insertSession(projectID: projectID, preferences: preferences)
         }
     }
 
