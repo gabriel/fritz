@@ -8,25 +8,45 @@ from pathlib import Path
 import plistlib
 import re
 import subprocess
+import sys
 import tempfile
+import time
 
 
 REPOSITORY = "gabriel/fritz"
 VERSION_PATTERN = r"[0-9]+\.[0-9]+\.[0-9]+(?:-beta\.[1-9][0-9]*)?"
 
 
-def gh(*args):
-    return subprocess.check_output(["gh", *args], text=True).strip()
+class GitHubUnavailable(RuntimeError):
+    """GitHub returned a transient server error, possibly after applying a write."""
+
+
+def retry_github(action, *args):
+    for delay in (1, 2, 4):
+        try:
+            return action(*args)
+        except GitHubUnavailable as error:
+            print(f"{error}\nRetrying in {delay}s.", file=sys.stderr)
+            time.sleep(delay)
+    return action(*args)
+
+
+def gh(*args, missing=None):
+    result = subprocess.run(["gh", *args], text=True, capture_output=True)
+    if not result.returncode:
+        return result.stdout
+    message = result.stderr.strip()
+    if missing and re.search(missing, message):
+        return None
+    operation = " ".join(args[:2])
+    if re.search(r"\bHTTP (?:500|502|503|504)\b", message):
+        raise GitHubUnavailable(f"gh {operation} failed: {message}")
+    raise RuntimeError(f"gh {operation} failed: {message or result.returncode}")
 
 
 def api(path):
-    result = subprocess.run(["gh", "api", f"repos/{REPOSITORY}/{path}".rstrip("/")],
-                            text=True, capture_output=True)
-    if result.returncode:
-        if "(HTTP 404)" in result.stderr:
-            return None
-        raise RuntimeError(result.stderr.strip())
-    return json.loads(result.stdout)
+    data = gh("api", f"repos/{REPOSITORY}/{path}".rstrip("/"), missing=r"\(HTTP 404\)")
+    return json.loads(data) if data is not None else None
 
 
 def check_access():
@@ -36,14 +56,9 @@ def check_access():
 
 
 def find_release(tag):
-    result = subprocess.run(["gh", "release", "view", tag, "--repo", REPOSITORY,
-                             "--json", "isDraft,isPrerelease,targetCommitish,assets"],
-                            text=True, capture_output=True)
-    if result.returncode:
-        if result.stderr.strip() == "release not found":
-            return None
-        raise RuntimeError(result.stderr.strip())
-    return json.loads(result.stdout)
+    data = gh("release", "view", tag, "--repo", REPOSITORY,
+              "--json", "isDraft,isPrerelease,targetCommitish,assets", missing=r"^release not found$")
+    return json.loads(data) if data is not None else None
 
 
 def file_digest(path):
@@ -102,13 +117,16 @@ def publish(channel):
         missing = [str(file) for file in files if file.name not in existing]
         if missing:
             gh("release", "upload", tag, *missing, "--repo", REPOSITORY)
-        uploaded = {asset['name']: asset for asset in find_release(tag)['assets']}
+        verified = find_release(tag)
+        if not verified:
+            raise ValueError(f"Could not find GitHub release {tag} after upload; retry publication.")
+        uploaded = {asset['name']: asset for asset in verified['assets']}
         for file in files:
             if uploaded.get(file.name, {}).get('digest') != 'sha256:' + file_digest(file):
                 raise ValueError(f"GitHub upload verification failed for {file.name}; retry publication.")
-        # Retrying a completed Release must neither demote it nor change latest selection.
-        if release and not release["isDraft"] and not release["isPrerelease"]:
-            print(f"GitHub {tag} is already a Release; verified its assets.")
+        # Only a draft or a Beta being promoted still needs an edit.
+        if not verified["isDraft"] and (channel == "beta" or not verified["isPrerelease"]):
+            print(f"GitHub {tag} is already published; verified its assets.")
             return
         gh("release", "edit", tag, "--repo", REPOSITORY, "--draft=false",
            f"--prerelease={'true' if channel == 'beta' else 'false'}",
@@ -117,8 +135,8 @@ def publish(channel):
 
 
 def inventory():
-    pages = json.loads(gh("api", "--paginate", "--slurp",
-                          f"repos/{REPOSITORY}/releases?per_page=100"))
+    pages = json.loads(retry_github(gh, "api", "--paginate", "--slurp",
+                                    f"repos/{REPOSITORY}/releases?per_page=100"))
     records = []
     for page in pages:
         for release in page:
@@ -128,8 +146,8 @@ def inventory():
             filename = f"Fritz-{tag[1:]}.source.json"
             if not any(asset['name'] == filename for asset in release['assets']):
                 raise ValueError(f"GitHub {tag} has no {filename}; finish or reconcile that release before building another Beta.")
-            source = json.loads(gh('release', 'download', tag, '--repo', REPOSITORY,
-                                   '--pattern', filename, '--output', '-'))
+            source = json.loads(retry_github(gh, 'release', 'download', tag, '--repo', REPOSITORY,
+                                             '--pattern', filename, '--output', '-'))
             if source['version'] != tag[1:]:
                 raise ValueError(f"GitHub {tag} source metadata has a different version.")
             records.append(source)
@@ -142,15 +160,26 @@ def main():
     parser.add_argument("--check", action="store_true", help="Check GitHub access before building or publishing.")
     parser.add_argument("--inventory", type=Path, help="Save published GitHub versions/builds for version selection.")
     args = parser.parse_args()
-    check_access()
-    if args.inventory:
-        args.inventory.write_text(json.dumps(inventory()) + '\n')
-    elif not args.check:
-        publish(args.channel)
+    try:
+        retry_github(check_access)
+        if args.inventory:
+            args.inventory.write_text(json.dumps(inventory()) + '\n')
+        elif not args.check:
+            # A failed response can hide a successful write. Recheck the tag,
+            # draft and asset digests before issuing any more writes.
+            retry_github(publish, args.channel)
+    except GitHubUnavailable as error:
+        if args.inventory:
+            raise
+        raise RuntimeError(
+            f"{error}\n"
+            f"Keep dist/ intact. If no newer update has gone live, retry with mise publish-{args.channel} "
+            "from this checkout when GitHub is available."
+        ) from error
 
 
 if __name__ == "__main__":
     try:
         main()
-    except (OSError, ValueError, KeyError, RuntimeError, subprocess.CalledProcessError) as error:
+    except (OSError, ValueError, KeyError, RuntimeError) as error:
         raise SystemExit(f"GitHub release publication failed: {error}")

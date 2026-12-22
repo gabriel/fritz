@@ -293,6 +293,10 @@ Beta and Release publications also publish the same notarized DMG and
 Staging stays on the Fritz update service. Authenticate GitHub CLI with
 `gh auth login` using an account with write access to `gabriel/fritz` before
 running `mise beta`, `mise publish-beta`, or `mise promote`.
+On another Mac or over SSH, check access from the account and shell that
+run the release. From the checkout, run
+`mise exec -- python3 scripts/publish-github-release.py beta --check`.
+This checks repository write permission without building or publishing.
 
 Beta version selection includes GitHub releases as well as local artifacts and
 the published appcast, preventing reuse of GitHub-only versions and build numbers.
@@ -312,8 +316,18 @@ The DMG is Developer ID signed before notarization.
 `v0.1.23-beta.2`. `mise promote` publishes a separate stable tag such as
 `v0.1.23` and marks it latest. Legacy numeric Betas keep their existing tag
 when promoted. GitHub publication follows verification of the live Fritz
-appcast. If the GitHub step fails, retry the matching publication target
-with the prepared files intact.
+appcast. If GitHub returns HTTP 500, 502, 503, or 504, the helper retries
+after 1, 2, and 4 seconds. It retries individual inventory reads and access
+checks. During publication it rechecks the tag, draft, and uploaded assets
+before writing again. Authentication errors and conflicting assets stop
+publication immediately.
+
+If the service remains unavailable, keep `dist/` intact. Check the
+[live appcast](https://getfritz.app/appcast.xml) before retrying. If no
+newer update has gone live, run `make publish-beta` or `make publish-release`
+in the checkout that prepared the update. These targets republish the staged
+appcast, so running them after another machine has published a newer build
+would roll the feed back.
 
 GitHub uploads are prepared as a draft and verified before publication. Retries
 resume missing assets and check existing asset checksums and the tag's source
