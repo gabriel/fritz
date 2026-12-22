@@ -166,7 +166,7 @@ struct TelegramSettingsView: View {
                     ))
                     Button("Send Test Notification") {
                         perform {
-                            guard let destination = try await channel.destination() else { return }
+                            guard let destination = try await channel.destinations().first else { return }
                             try await channel.send("This is a test notification from Fritz.", to: destination)
                             feedback = "Test notification sent."
                         }

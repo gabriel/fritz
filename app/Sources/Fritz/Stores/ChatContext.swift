@@ -167,7 +167,7 @@ struct ChatContextOptions: Equatable {
                 params["desktopAPIs"] = Dictionary(grouping: integrations.apiGrants, by: { $0.value.tool.rawValue })
                     .mapValues { $0.map(\.key).sorted() }
             }
-            params["desktopChannels"] = integrations.destinations.keys.map(\.rawValue).sorted()
+            params["desktopChannels"] = integrations.writableChannels
         }
         if !tools.isEmpty { params["desktopTools"] = tools.sorted() }
         return params

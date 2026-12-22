@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import XCTest
 import Fritz
 @testable import FritzApp
@@ -258,7 +259,10 @@ import Fritz
         let picker = try XCTUnwrap(ProjectEditorRequest(composer: restored))
         XCTAssertEqual(picker.composerPlan?.model?.id, sol.id)
         picker.draft.configuration.orchestration.routing.defaultModel = .from(astra)
-        let changedPlan = try await picker.save(in: workspace)
+        let proposal = OrchestrationControls(settings: workspace.appSettings,
+            setup: .constant(picker.draft.configuration.orchestration), plan: sol,
+            inventory: .init(models: []), catalog: RemoteModelCatalog()).proposal
+        let changedPlan = try await picker.save(in: workspace, orchestration: proposal)
         XCTAssertNil(changedPlan)
         XCTAssertEqual(restored.orchestrationSetup?.routing.defaultModel?.id, astra.id)
         XCTAssertEqual(restored.orchestrationSetup?.workers, false)
@@ -438,7 +442,14 @@ import Fritz
         picker.composerPlan?.effort = .high
         chat.draft = "Keep my draft"
         XCTAssertNil(chat.selectedModel)
-        let saved = try await picker.save(in: workspace)
+        func proposal(for editor: ProjectEditorRequest) -> OrchestrationSetup {
+            let inventory = DecisionModelInventory(models: [
+                .init(id: "remote:\(connection.id.uuidString.lowercased())", name: connection.name, modelId: fast.modelID)
+            ])
+            return OrchestrationControls(settings: workspace.appSettings, setup: .constant(editor.draft.configuration.orchestration),
+                                         plan: editor.composerPlan?.model, inventory: inventory, catalog: RemoteModelCatalog()).proposal
+        }
+        let saved = try await picker.save(in: workspace, orchestration: proposal(for: picker))
         XCTAssertEqual(saved?.id, plan.id)
         XCTAssertEqual(chat.effort, .high)
         XCTAssertEqual(chat.draft, "Keep my draft")
@@ -450,7 +461,7 @@ import Fritz
         let changes = try XCTUnwrap(ProjectEditorRequest(composer: chat))
         changes.draft.configuration.orchestration.routing.fast = .from(worker)
         XCTAssertEqual(summary()?.title, "Astra / Sol / Luna")
-        _ = try await changes.save(in: workspace)
+        _ = try await changes.save(in: workspace, orchestration: proposal(for: changes))
         XCTAssertEqual(summary()?.title, "Astra / Sol")
         XCTAssertEqual(chat.effort, .high)
         setup.workers = false

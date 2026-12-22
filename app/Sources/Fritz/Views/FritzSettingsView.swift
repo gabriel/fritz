@@ -126,7 +126,7 @@ struct FritzSettingsView: View {
         case .whatsapp:
             WhatsAppSettingsView(
                 client: IntegrationClient(transport: state.agent), appName: "Fritz",
-                capabilities: "Send /fritz followed by a message from the linked account. While Fritz is open, your default API-based chat model answers in the selected group.",
+                capabilities: "In groups with Read and Write access, send /fritz followed by a message from the linked account. While Fritz is open, your default API-based chat model replies in the same group.",
                 contentBackground: .clear,
                 testNotification: "This is a test notification from Fritz.",
                 showsPageTitle: false

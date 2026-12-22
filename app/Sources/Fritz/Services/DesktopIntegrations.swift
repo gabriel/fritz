@@ -55,6 +55,8 @@ struct IntegrationApproval: Identifiable, Codable {
         case npm = "search_npm"
         case stackOverflow = "search_stack_overflow"
         case hackerNews = "search_hacker_news"
+        case listWhatsAppGroups = "list_whatsapp_groups"
+        case readWhatsAppMessages = "read_whatsapp_messages"
         case sendMessage = "channel_send"
         case contacts = "find_contacts"
         case reminders = "list_reminders"
@@ -77,12 +79,18 @@ struct IntegrationApproval: Identifiable, Codable {
 
     struct Scope {
         let tools: Set<Tool>
-        let destinations: [Channel: ChannelDestination]
+        let destinations: [Channel: [ChannelDestination]]
         let revisions: [Access: UUID]
         let googleRevision: UUID
         let apiGrants: [String: APIConnections.Grant]
         let audioRevision: UUID
         let searchRevision: UUID
+
+        var writableChannels: [String] {
+            destinations.compactMap { channel, groups in
+                groups.contains(where: \.write) ? channel.rawValue : nil
+            }.sorted()
+        }
     }
 
     let apiConnections = APIConnections(keychainService: LegacyProfiles.shared.current.keychainService, configuration: .ephemeral)
@@ -176,13 +184,16 @@ struct IntegrationApproval: Identifiable, Codable {
 
     func scope() async -> Scope {
         var tools: Set<Tool> = []
-        var destinations: [Channel: ChannelDestination] = [:]
+        var destinations: [Channel: [ChannelDestination]] = [:]
         for channel in Channel.allCases {
-            if let destination = try? await service(for: channel).destination() {
-                destinations[channel] = destination
+            guard let groups = try? await service(for: channel).destinations(), !groups.isEmpty else { continue }
+            destinations[channel] = groups
+            if groups.contains(where: \.write) { tools.insert(.sendMessage) }
+            if channel == .whatsapp {
+                tools.insert(.listWhatsAppGroups)
+                if groups.contains(where: \.read) { tools.insert(.readWhatsAppMessages) }
             }
         }
-        if !destinations.isEmpty { tools.insert(.sendMessage) }
         if access.contains(.contacts), MacPersonalData.contactsAllowed { tools.insert(.contacts) }
         if access.contains(.reminders), MacPersonalData.remindersAllowed { tools.formUnion([.reminders, .createReminder]) }
         if access.contains(.mail) { tools.formUnion([.searchMail, .draftMail]) }
@@ -211,17 +222,41 @@ struct IntegrationApproval: Identifiable, Codable {
                 let file = try await elevenLabs.generate(text: text, effect: effect, revision: scope.audioRevision,
                                                         directory: .downloadsDirectory, approve: approve)
                 return ["saved": true, "folder": "Downloads", "filename": file.lastPathComponent]
+            case .listWhatsAppGroups:
+                let groups = try await whatsapp.destinations()
+                guard groups == scope.destinations[.whatsapp] else {
+                    throw AgentFailure(message: "WhatsApp access changed. Start a new turn.")
+                }
+                return ["groups": groups.map { group -> [String: Any] in
+                    ["groupId": group.id, "name": group.name, "read": group.read, "write": group.write]
+                }]
+            case .readWhatsAppMessages:
+                let id = try required(args, "groupId", limit: 128)
+                guard let group = scope.destinations[.whatsapp]?.first(where: { $0.id == id && $0.read }) else {
+                    throw AgentFailure(message: "Choose a WhatsApp group with read access.")
+                }
+                let messages = try await whatsapp.messages(in: group)
+                return ["groupId": id, "messages": messages.map { message -> [String: Any] in
+                    ["timestamp": Date(timeIntervalSince1970: message.timestamp).ISO8601Format(),
+                     "fromMe": message.fromMe, "text": message.text]
+                }]
             case .sendMessage:
                 let text = try required(args, "text", limit: 4096)
                 guard let name = args["channel"], let channel = Channel(rawValue: name),
-                      let destination = scope.destinations[channel] else {
+                      let groups = scope.destinations[channel] else {
                     throw AgentFailure(message: "Choose a connected messaging channel.")
                 }
+                let groupID = try optional(args, "groupId", limit: 128)
+                let writable = groups.filter { $0.write && (groupID == nil || (channel == .whatsapp && $0.id == groupID)) }
+                guard writable.count == 1, let destination = writable.first else {
+                    throw AgentFailure(message: "Choose one writable destination. For WhatsApp use groupId from list_whatsapp_groups.")
+                }
                 let service = service(for: channel)
-                guard try await service.destination() == destination else {
+                guard try await service.destinations().contains(destination) else {
                     throw AgentFailure(message: "The messaging destination changed. Try again in a new turn.")
                 }
-                guard await approve(.init(title: "Send Message?", destination: "\(channel.title) · \(destination.name)", content: text, action: "Send")) else {
+                let label = channel == .whatsapp ? "\(destination.name) (\(destination.id))" : destination.name
+                guard await approve(.init(title: "Send Message?", destination: "\(channel.title) · \(label)", content: text, action: "Send")) else {
                     return ["error": "The message was not approved. Do not retry."]
                 }
                 try Task.checkCancellation()

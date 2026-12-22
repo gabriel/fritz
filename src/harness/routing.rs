@@ -127,13 +127,13 @@ impl Settings {
         id.strip_prefix("remote:")
             .and_then(|id| Uuid::parse_str(id).ok())
             .map(|id| format!("remote:{id}"))
-            .context("Choose an installed local or configured remote routing model in Project Settings → Advanced.")
+            .context("Choose an installed local or configured remote routing model in Project Settings → Models.")
     }
 
     fn resolve(&self, parent: &super::Input) -> Result<BTreeMap<String, WorkerModel>> {
         ensure!(
             self.configured(),
-            "Choose worker models in Project Settings → Advanced."
+            "Choose worker models in Project Settings → Models."
         );
         self.limits.validate()?;
         if self.routed() {
@@ -155,22 +155,29 @@ impl Settings {
                 .iter()
                 .find(|c| c.id == target.connection_id)
                 .with_context(|| {
-                    format!("Choose a new {role} model in Project Settings → Advanced.")
+                    format!("Choose a new {role} model in Project Settings → Models.")
                 })?;
             ensure!(
                 connection.provider.category() == ModelCategory::Llm
                     && (!connection.provider.is_native()
-                        || (matches!(role, "default" | "reasoning") && same))
+                        || match role {
+                            "default" => same || parent.connection.provider != ProviderKind::Fritz,
+                            "fast" => true,
+                            "reasoning" => same,
+                            _ => false,
+                        })
                     && !target.model.trim().is_empty()
                     && target.model.len() <= 512,
-                "Choose an available {role} worker model in Project Settings → Advanced."
+                "Choose an available {role} worker model in Project Settings → Models."
             );
             models.insert(
                 role.into(),
                 WorkerModel {
                     connection: connection.clone(),
                     model: target.model.clone(),
-                    api_key: if same {
+                    api_key: if connection.provider.is_native() {
+                        None
+                    } else if same {
                         parent.api_key.clone()
                     } else {
                         provider::credential(connection, None)?

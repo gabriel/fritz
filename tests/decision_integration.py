@@ -50,6 +50,12 @@ class DecisionEndpoint(CodingProvider):
             result = json.loads(results[-1]["content"])
             if "error" in result:
                 return None, result["error"]
+            if prompt == "hybrid":
+                workers = result["workers"]
+                assert workers["compare"]["status"] == "blocked"
+                for task in ("lookup", "unsure", "weak"):
+                    assert workers[task]["status"] == "failed" and "not installed" in workers[task]["error"], workers
+                return None, "Local weights missing."
             if prompt == "fixed":
                 assert result["workers"]["fixed"]["report"].strip() == "workers-route-default"
                 return None, "Fixed selection."
@@ -409,7 +415,8 @@ def chat_decision_tool(url):
                 assert {worker["workerId"]: worker["role"] for worker in workers} == {
                     "lookup": "fast", "compare": "plan", "unsure": borderline[0], "weak": borderline[1],
                 }
-            local_worker_routing(request, params, env)
+            local_id = save("Local", "fritz", "", "inkling-2-mini-iq4_nl")
+            local_worker_routing(request, params, env, local_id)
             memory_generation(agent, request, options[1]["id"])
             request("providers.remove", {"id": decision_ids.pop()})
             first = len(DecisionEndpoint.requests)
@@ -440,7 +447,7 @@ def chat_decision_tool(url):
     print("PASS: decision tool availability, automatic and explicit selection, and removal")
 
 
-def local_worker_routing(request, params, env):
+def local_worker_routing(request, params, env, local_id):
     # Keep the real agent, chat harness and mock chat endpoints. Only stand in for native weights.
     model = "pplx-decider-flash-v1.2-q8_0"
     params = dict(params, workerRouting=dict(params["workerRouting"], decisionModel=f"local:{model}"))
@@ -482,6 +489,24 @@ print(json.dumps(dict(type="result", result=dict(model=request["model"], answers
             assert any(e["type"] == "usage" and e.get("provider") == "ollaya"
                        and e.get("modelId") == model for e in events), events
             assert "Original chat synthesis." in "".join(e.get("text", "") for e in events)
+
+            # A remote Plan can classify locally and dispatch both native targets.
+            # With no chat weights installed, no assignment may retry remotely.
+            policy = dict(defaultModel=dict(connectionId=local_id, model="inkling-2-mini-iq4_nl"),
+                          fast=dict(connectionId=local_id, model="qwen2.5-1.5b-instruct-q4_k_m"),
+                          decisionModel=f"local:{model}")
+            first = len(DecisionEndpoint.requests)
+            events = request("chat", dict(params, workerRouting=policy,
+                                          messages=[dict(role="user", content="hybrid")]), client=client)
+            calls = DecisionEndpoint.requests[first:]
+            assert [call["model"] for call in calls] == ["workers-route-chat", "workers-route-chat"], calls
+            assert "Local weights missing." in "".join(e.get("text", "") for e in events), events
+            workers = [json.loads(e["details"]) for e in events
+                       if e["type"] == "tool_start" and e["name"] == "run_workers"]
+            assert {w["workerId"]: w["modelId"] for w in workers} == {
+                "lookup": "qwen2.5-1.5b-instruct-q4_k_m", "compare": "inkling-2-mini-iq4_nl",
+                "unsure": "inkling-2-mini-iq4_nl", "weak": "inkling-2-mini-iq4_nl",
+            }, workers
         finally:
             client.finish()
 

@@ -9,10 +9,35 @@ public struct WhatsAppGroup: Codable, Identifiable, Equatable, Sendable {
   public let name: String
 }
 
+public struct WhatsAppGroupAccess: Decodable, Identifiable, Equatable, Sendable {
+  public let id: String
+  public let name: String
+  public let read: Bool
+  public let write: Bool
+
+  public init(id: String, name: String, read: Bool, write: Bool) {
+    self.id = id
+    self.name = name
+    self.read = read
+    self.write = write
+  }
+}
+
+public struct WhatsAppMessage: Decodable, Sendable {
+  public let timestamp: TimeInterval
+  public let fromMe: Bool
+  public let text: String
+
+  enum CodingKeys: String, CodingKey {
+    case timestamp, text
+    case fromMe = "from_me"
+  }
+}
+
 public struct WhatsAppConnection: Decodable, Equatable, Sendable {
   public init(
     phase: String = "disconnected", saved: Bool = false, enabled: Bool = true, qr: String? = nil,
-    expiresAt: TimeInterval? = nil, message: String? = nil, destination: WhatsAppGroup? = nil,
+    expiresAt: TimeInterval? = nil, message: String? = nil, groupAccess: [WhatsAppGroupAccess] = [],
     remoteEnabled: Bool? = nil, remoteEpoch: String? = nil
   ) {
     self.phase = phase
@@ -21,7 +46,7 @@ public struct WhatsAppConnection: Decodable, Equatable, Sendable {
     self.qr = qr
     self.expiresAt = expiresAt
     self.message = message
-    self.destination = destination
+    self.groupAccess = groupAccess
     self.remoteEnabled = remoteEnabled
     self.remoteEpoch = remoteEpoch
   }
@@ -31,12 +56,13 @@ public struct WhatsAppConnection: Decodable, Equatable, Sendable {
   public var qr: String?
   public var expiresAt: TimeInterval?
   public var message: String?
-  public var destination: WhatsAppGroup?
+  public var groupAccess: [WhatsAppGroupAccess]
   public var remoteEnabled: Bool?
   public var remoteEpoch: String?
 
   enum CodingKeys: String, CodingKey {
-    case phase, saved, enabled, qr, message, destination
+    case phase, saved, enabled, qr, message
+    case groupAccess = "group_access"
     case expiresAt = "expires_at"
     case remoteEnabled = "remote_enabled"
     case remoteEpoch = "remote_epoch"

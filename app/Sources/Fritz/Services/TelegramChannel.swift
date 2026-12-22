@@ -134,8 +134,10 @@ private final class TelegramRedirectPolicy: NSObject, URLSessionTaskDelegate {
         restartPolling()
     }
 
-    func destination() async throws -> ChannelDestination? {
-        connection.map { ChannelDestination(id: String($0.chatID), name: $0.name, revision: $0.revision) }
+    func destinations() async throws -> [ChannelDestination] {
+        guard let connection else { return [] }
+        return [ChannelDestination(id: String(connection.chatID), name: connection.name,
+                                   revision: connection.revision, read: false, write: true)]
     }
 
     func send(_ text: String, to destination: ChannelDestination) async throws {

@@ -547,8 +547,8 @@ chat response. Never replay failed reads or provider errors automatically.
 Worker ends carry `workerOutcome` and `corrected` for replay in the monitor.
 A `failed` entry has
 an error. A `blocked` task skips inference after dependency failure. Only
-direct dependencies supply reports. Provider requests overlap up to two
-at a time, or one on the resident Fritz engine. Reads share the parent's
+direct dependencies supply reports. Up to two remote worker requests can
+overlap when all chat models are remote. Reads share the parent's
 registry and run serially, preserving single-call host relay and Calendar limits.
 Each worker has up to four model rounds and four tool calls within the parent's
 `maxTurns`, 64 tool calls and ten-minute deadline. One round remains reserved
@@ -556,8 +556,8 @@ for the coordinator. Closing or cancelling the turn drops all worker futures.
 
 Hosts may lower the ceilings with `workerRouting.limits`, for example
 `{"maxConcurrency":1,"maxToolCalls":16}`. Defaults are 2 and 64 respectively.
-The tool limit includes the coordinator and all workers. Resident plans always
-run serially. Invalid limits disable delegation. The scheduler admits a queued
+The tool limit includes the coordinator and all workers. A resident chat
+or any Fritz worker target makes the plan run serially. Invalid limits disable delegation. The scheduler admits a queued
 task once its dependencies have terminal results. Only running tasks can finish.
 A failed dependency blocks the task before inference.
 
@@ -614,12 +614,20 @@ Routing does not accept `automatic`.
 }}
 ```
 
-The app omits workers when selected models are unavailable. A native default
-must match the resident chat connection and model. Remote workers or routing
-on a native chat require `includeLocalChats: true`. The app uses the chat
-connection and model for the Plan role in `reasoning` when the user approves
-that role. It can reuse the same resident model. Fast and any separately
-configured reasoning worker require saved remote LLMs. The agent resolves connections by UUID and supplies
+The app omits workers when selected models are unavailable. In a native
+chat a native default must match the resident connection and model. Remote
+workers or routing in that chat require `includeLocalChats: true`. A remote
+chat can explicitly target a native default. Previous local-only approvals
+do not authorize this pairing. Fast can be local in either case. Matching
+models reuse the resident engine. Otherwise the chat harness lazily loads
+one additional local worker model at a time and releases it after the turn.
+Local targets receive no API keys.
+
+The app sends the chat connection and model in `reasoning` only when the
+user approves that role. A separate reasoning worker must be remote. The
+local and mixed presets omit `reasoning`, so complex assignments use
+`defaultModel`. A remote coordinator still receives reports and writes
+the answer. The agent resolves connections by UUID and supplies
 credentials only through private harness input. The harness verifies each
 role against the configured connection and model. An unavailable worker
 connection disables delegation for the turn. Plan follows the current chat.
@@ -666,7 +674,11 @@ events in the same sequence. Missing prices leave the combined cost unavailable.
 The macOS app passes `desktopTools` with the permitted tool names for this turn.
 The harness exposes only the supplied names and relays calls over the same
 private host pipe as Calendar. The app supplies `desktopChannels` to limit the
-`channel_send` tool to the connected destinations for this turn. The app validates the current account or
+`channel_send` tool to writable channels for this turn. `list_whatsapp_groups`
+returns only permitted groups with their `groupId`, name and access flags.
+`read_whatsapp_messages` requires a readable `groupId`. `channel_send` accepts
+`channel`, `text` and a WhatsApp `groupId`, required for multiple writable groups.
+The app validates the current account or
 permission again when it handles a call. Sending a message, creating a reminder,
 and opening a mail draft wait for approval in the desktop chat. Integration
 tool activity omits the arguments and returned data. Channel chat requests

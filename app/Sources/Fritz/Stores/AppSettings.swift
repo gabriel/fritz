@@ -35,6 +35,8 @@ struct WorkerRouting: Codable, Equatable, Sendable {
         set { preference = newValue }
     }
     var includeLocalChats = false
+    // Older local worker approvals covered only the matching resident chat.
+    var allowRemotePlan: Bool?
     var localOnlySources: Set<String>?
 
     mutating func restrictSource(_ source: String, local: Bool) {
@@ -43,38 +45,51 @@ struct WorkerRouting: Codable, Equatable, Sendable {
         localOnlySources = sources.isEmpty ? nil : sources
     }
 
+    // When Plan is reserved for chat, complex tasks stay with Worker. If Fast
+    // also shares Worker, send its explicit target to the classifier.
+    var workerHandlesComplexTasks: Bool { usePlanModel == false && reasoning == nil }
+    private var fastTarget: Target? { fast ?? (workerHandlesComplexTasks ? defaultModel : nil) }
+
     mutating func enableRouting(decision: String) {
         enabled = true
-        if reasoning == nil { usePlanModel = true }
-        if decisionModel == nil && decision != AppSettings.automaticDecisionModel {
+        // Local presets keep complex delegated tasks on the Worker.
+        let localWorker = workerHandlesComplexTasks && defaultModel?.local == true
+        reasoning = nil
+        usePlanModel = !localWorker
+        if decisionModel == nil && decision != AppSettings.automaticDecisionModel && !localWorker {
             decisionModel = decision
         }
     }
 
     func available(in models: [ChatModelOption]) -> Bool {
         guard configured else { return false }
-        let available = Set(models.map(\.id))
         let targets = enabled ? [defaultModel, fast, usePlanModel == true ? nil : reasoning] : [defaultModel]
-        return targets.compactMap { $0 }.allSatisfy { available.contains($0.id) }
+        return targets.compactMap { $0 }.allSatisfy { target in
+            models.contains { $0.id == target.id && (target.local == nil || target.local == $0.provider.isNative) }
+        }
     }
 
     var configured: Bool {
         guard defaultModel != nil else { return false }
         guard enabled else { return true }
-        guard let decisionModel, fast != nil || reasoning != nil || usePlanModel == true else { return false }
+        guard let decisionModel, fastTarget != nil || reasoning != nil || usePlanModel == true else { return false }
         if decisionModel.hasPrefix("remote:") { return decisionModel.count > "remote:".count }
         return NativeModelDescriptor.decisionCatalog.contains { decisionModel == "local:\($0.id)" }
     }
 
+    func matchesPlan(_ model: ChatModelOption) -> Bool {
+        guard let defaultModel, defaultModel.local == true else { return true }
+        return model.provider.isNative ? defaultModel.id == model.id : allowRemotePlan == true
+    }
+
     func parameters(for model: ChatModelOption?) -> [String: Any]? {
-        guard configured, let defaultModel, let model else { return nil }
-        if defaultModel.local == true && defaultModel.id != model.id { return nil }
+        guard configured, let defaultModel, let model, matchesPlan(model) else { return nil }
         if model.provider.isNative && (enabled || defaultModel.id != model.id) && !includeLocalChats { return nil }
         var parameters: [String: Any] = ["defaultModel": defaultModel.parameters, "includeLocalChats": includeLocalChats]
         parameters["localOnlySources"] = localOnlySources?.sorted()
         if enabled {
             parameters["decisionModel"] = decisionModel
-            parameters["fast"] = fast?.parameters
+            parameters["fast"] = fastTarget?.parameters
             parameters["optimization"] = optimization.rawValue
             if usePlanModel == true {
                 guard let plan = Target.from(model) else { return nil }
@@ -229,8 +244,11 @@ struct HarnessSettings: Codable, Equatable, Sendable {
                let index = skills.firstIndex(where: {
                    guard $0.name == bundled.name, $0.description == bundled.description else { return false }
                    let previous = bundled.instructions.replacingOccurrences(
+                       of: "Project Settings → Enable Orchestration and review Models",
+                       with: "Project Settings → Advanced → Model Roles and Worker Agents")
+                   let original = previous.replacingOccurrences(
                        of: "Project Settings → Advanced → Model Roles", with: "Settings → Orchestration → Advanced → Model Roles")
-                   return $0.instructions == bundled.instructions || $0.instructions == previous
+                   return [bundled.instructions, previous, original].contains($0.instructions)
                }) {
                 let old = skills.remove(at: index)
                 if saved == nil {
