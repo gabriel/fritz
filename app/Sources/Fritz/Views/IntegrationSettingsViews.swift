@@ -5,7 +5,6 @@ import SwiftUI
 struct IntegrationApprovalView: View {
     let approval: IntegrationApproval
     var answer: ((String) -> Void)? = nil
-    var usesGlass = false
     let resolve: (Bool) -> Void
     @State private var response = ""
 
@@ -27,15 +26,15 @@ struct IntegrationApprovalView: View {
             }
             HStack {
                 Spacer()
-                Button("Decline") { resolve(false) }
-                Button(approval.action) {
+                FritzButton("Decline") { resolve(false) }
+                FritzButton(isPrimary: true) {
                     if approval.isQuestion { answer?(reply) }
                     else { resolve(true) }
+                } label: {
+                    Text(approval.action)
                 }
-                .buttonStyle(FritzButtonStyle(usesGlass ? .floatingPrimary : .primary))
                 .disabled(approval.isQuestion && (reply.isEmpty || reply.utf8.count > 8_000))
             }
-            .buttonStyle(FritzButtonStyle(usesGlass ? .floating : .content))
         }
         .padding(12)
         .background(ChatVisualStyle.pageBackground, in: RoundedRectangle(cornerRadius: ChatVisualStyle.composerCornerRadius))

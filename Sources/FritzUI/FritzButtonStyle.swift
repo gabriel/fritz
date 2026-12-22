@@ -1,16 +1,16 @@
 import SwiftUI
 
-/// Choose by placement, not by appearance. Content and cell actions use regular
-/// controls; management header actions, floating controls, and the chat Send/Stop
-/// action opt into Liquid Glass.
-/// Keep native roles, focus, keyboard activation, tint and disabled rendering.
+/// Low-level styles for embedded controls. Use FritzButton or FritzIconButton
+/// for standalone actions so glass, emphasis and the older macOS fallback stay together.
 public struct FritzButtonStyle: PrimitiveButtonStyle {
   @Environment(\.controlSize) private var inheritedSize
   @Environment(\.fritzButtonControlSize) private var preferredSize
   public enum Context {
     case content
     case primary
+    @available(*, deprecated, message: "Use FritzButton or FritzIconButton")
     case floating
+    @available(*, deprecated, message: "Use FritzButton or FritzIconButton with isPrimary: true")
     case floatingPrimary
     case inline
     case link
@@ -44,18 +44,9 @@ public struct FritzButtonStyle: PrimitiveButtonStyle {
     case .primary:
       button(configuration).buttonStyle(.borderedProminent).controlSize(controlSize)
     case .floating:
-      if #available(macOS 26.0, *) {
-        button(configuration).buttonStyle(.glass).buttonBorderShape(shape).controlSize(controlSize)
-      } else {
-        button(configuration).buttonStyle(.bordered).controlSize(controlSize)
-      }
+      button(configuration).modifier(FritzActionStyle(isPrimary: false, shape: shape)).controlSize(controlSize)
     case .floatingPrimary:
-      if #available(macOS 26.0, *) {
-        button(configuration).buttonStyle(.glassProminent).buttonBorderShape(shape).controlSize(
-          controlSize)
-      } else {
-        button(configuration).buttonStyle(.borderedProminent).controlSize(controlSize)
-      }
+      button(configuration).modifier(FritzActionStyle(isPrimary: true, shape: shape)).controlSize(controlSize)
     case .inline:
       button(configuration).buttonStyle(.plain)
     case .link:

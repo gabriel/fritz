@@ -1,0 +1,92 @@
+import SwiftUI
+
+/// A standalone action. Emphasis is independent of keyboard shortcuts and button roles.
+public struct FritzButton<Label: View>: View {
+    private let button: Button<Label>
+    private let isPrimary: Bool
+
+    public init(_ title: LocalizedStringKey, isPrimary: Bool = false, role: ButtonRole? = nil,
+                action: @escaping () -> Void) where Label == Text {
+        self.init(isPrimary: isPrimary, role: role, action: action) { Text(title) }
+    }
+
+    public init(isPrimary: Bool = false, role: ButtonRole? = nil,
+                action: @escaping () -> Void, @ViewBuilder label: () -> Label) {
+        self.isPrimary = isPrimary
+        button = Button(role: role, action: action, label: label)
+    }
+
+    public var body: some View {
+        button.modifier(FritzActionStyle(isPrimary: isPrimary, shape: .capsule))
+    }
+}
+
+/// A circular action with a required accessible name and a matching default tooltip.
+public struct FritzIconButton<Icon: View>: View {
+    private let title: LocalizedStringKey
+    private let help: LocalizedStringKey
+    private let isPrimary: Bool
+    private let button: Button<Icon>
+
+    public init(_ title: LocalizedStringKey, systemImage: String, isPrimary: Bool = false,
+                role: ButtonRole? = nil, action: @escaping () -> Void) where Icon == Image {
+        self.init(title, isPrimary: isPrimary, role: role, action: action) {
+            Image(systemName: systemImage)
+        }
+    }
+
+    public init(_ title: LocalizedStringKey, help: LocalizedStringKey? = nil, isPrimary: Bool = false,
+                role: ButtonRole? = nil, action: @escaping () -> Void, @ViewBuilder icon: () -> Icon) {
+        self.title = title
+        self.help = help ?? title
+        self.isPrimary = isPrimary
+        button = Button(role: role, action: action, label: icon)
+    }
+
+    public var body: some View {
+        button
+            .modifier(FritzActionStyle(isPrimary: isPrimary, shape: .circle))
+            .accessibilityLabel(title)
+            .help(help)
+    }
+}
+
+/// A standalone menu that sits alongside circular actions. Menu items stay native.
+public struct FritzIconMenu<Content: View>: View {
+    private let title: LocalizedStringKey
+    private let systemImage: String
+    private let content: Content
+
+    public init(_ title: LocalizedStringKey, systemImage: String, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.systemImage = systemImage
+        self.content = content()
+    }
+
+    public var body: some View {
+        Menu(title, systemImage: systemImage) { content }
+            .labelStyle(.iconOnly)
+            .menuIndicator(.hidden)
+            .modifier(FritzActionStyle(isPrimary: false, shape: .circle))
+            .help(title)
+    }
+}
+
+struct FritzActionStyle: ViewModifier {
+    let isPrimary: Bool
+    let shape: ButtonBorderShape
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if #available(macOS 26.0, *) {
+            if isPrimary {
+                content.buttonStyle(.glassProminent).buttonBorderShape(shape)
+            } else {
+                content.buttonStyle(.glass).buttonBorderShape(shape)
+            }
+        } else if isPrimary {
+            content.buttonStyle(.borderedProminent)
+        } else {
+            content.buttonStyle(.bordered)
+        }
+    }
+}

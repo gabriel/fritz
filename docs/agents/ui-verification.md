@@ -412,6 +412,23 @@ unrelated desktop keyboard input, and a common-mode watchdog bounds the modal
 session. The fixture restores the prior activation policy on teardown.
 Keep the environment and behavior assertions when changing keyboard handling.
 
+## Standalone actions
+
+Use `FritzButton` for standalone actions, `FritzIconButton` for circular icon
+actions and `FritzIconMenu` for menus beside them. Set `isPrimary: true` for
+the emphasized button. Set keyboard shortcuts, roles and disabled states
+independently. The shared style in `Sources/FritzUI/FritzButton.swift` owns
+Liquid Glass and the native fallback. Keep system dialogs, toolbar commands,
+menu items and full-row disclosures native.
+
+Review uses with `rg 'Fritz(Button|IconButton|IconMenu)\(' Sources/FritzUI app/Sources/Fritz`.
+In both appearances, check the primary tint, disabled states, keyboard
+activation, and the accessible names and help of icon controls. In chat,
+check Attach, local model controls, Send and Stop at minimum width, Jump
+after scrolling up, and both actions on an approval request. In the shared
+Models header, verify Import and Export opens a menu and Export requires a
+selection.
+
 ## Shared UI snapshots
 
 `tests/FritzUISnapshotTests` compares the public FritzUI controls using

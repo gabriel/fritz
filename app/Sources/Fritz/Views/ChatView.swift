@@ -261,7 +261,7 @@ struct ChatView: View {
     @ViewBuilder
     private var jumpToLatestButton: some View {
         if !scrollState.followsLatest {
-            Button {
+            FritzButton {
                 historyAnchor = nil
                 Task {
                     await store.latest()
@@ -275,7 +275,6 @@ struct ChatView: View {
                     .foregroundStyle(.primary)
                     .contentShape(Capsule())
             }
-            .buttonStyle(FritzButtonStyle(.floating))
             .padding(.bottom, composerHeight + 24)
         }
     }

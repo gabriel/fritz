@@ -382,8 +382,7 @@ struct FritzMemorySettingsView: View {
                     content.padding(.horizontal, 24)
                 } actions: {
                     let editingInPlace = editing != nil && list != nil
-                    Button("Done") { dismiss() }
-                        .buttonStyle(FritzButtonStyle(.floating))
+                    FritzButton("Done") { dismiss() }
                         .keyboardShortcut(editingInPlace ? nil : .cancelAction)
                         .disabled(mutation != nil || editingInPlace)
                 }
@@ -458,8 +457,7 @@ struct FritzMemorySettingsView: View {
             } description: {
                 Text(error).textSelection(.enabled)
             } actions: {
-                Button("Try Again") { Task { await load() } }
-                    .buttonStyle(FritzButtonStyle(.floating))
+                FritzButton("Try Again") { Task { await load() } }
             }
         } else {
             ProgressView("Loading Memories").controlSize(.small)
@@ -494,16 +492,16 @@ struct FritzMemorySettingsView: View {
                 field.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18))
             }
             if editing != nil {
-                Button("Cancel") {
+                FritzButton("Cancel") {
                     editing = nil
                     error = nil
                     editorFocused = true
                 }
-                .buttonStyle(FritzButtonStyle(.floating, size: .large))
+                .controlSize(.large)
                 .keyboardShortcut(.cancelAction)
             }
-            Button(editing == nil ? "Add" : "Save", action: save)
-                .buttonStyle(FritzButtonStyle(.floatingPrimary, size: .large))
+            FritzButton(editing == nil ? "Add" : "Save", isPrimary: true, action: save)
+                .controlSize(.large)
                 .disabled(!canSave)
         }
         .modifier(FritzGlassControlGroup())

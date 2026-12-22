@@ -75,17 +75,11 @@ public struct ModelsView<ProviderID: Hashable, SessionID: Hashable, TransferActi
         if page == .providers {
           transferActions
         }
-        Button("Download Models", systemImage: "arrow.down", action: downloadModels)
-          .labelStyle(.iconOnly)
-          .buttonStyle(FritzButtonStyle(.floating, shape: .circle))
+        FritzIconButton("Download Models", systemImage: "arrow.down", action: downloadModels)
           .controlSize(actionControlSize)
-          .help("Download Models")
         if page == .providers {
-          Button("Add Provider", systemImage: "plus", action: addProvider)
-            .labelStyle(.iconOnly)
-            .buttonStyle(FritzButtonStyle(.floating, shape: .circle))
+          FritzIconButton("Add Provider", systemImage: "plus", action: addProvider)
             .controlSize(actionControlSize)
-            .help("Add Provider")
         }
       }
       if showsLocalModels {

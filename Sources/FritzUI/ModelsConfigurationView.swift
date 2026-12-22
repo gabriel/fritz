@@ -68,24 +68,12 @@ public struct ModelsConfigurationView<Store: ModelsProviderStore, Runtime: Model
         .buttonStyle(FritzButtonStyle())
     }
 
-    @ViewBuilder private var transferMenu: some View {
-        if #available(macOS 26.0, *) {
-            transferMenuContent.buttonStyle(.glass).buttonBorderShape(.circle)
-        } else {
-            transferMenuContent
-        }
-    }
-
-    private var transferMenuContent: some View {
-        Menu {
+    private var transferMenu: some View {
+        FritzIconMenu("Import and Export", systemImage: "ellipsis") {
             Button("Import…", systemImage: "square.and.arrow.down") { isImporting = true }
             Button("Export…", systemImage: "square.and.arrow.up") { prepareExport(selectedIDs) }
                 .disabled(selectedIDs.isEmpty)
-        } label: {
-            Label("Import and Export", systemImage: "ellipsis")
         }
-        .labelStyle(.iconOnly).menuIndicator(.hidden)
-        .help("Import and Export")
     }
 
     private var providerItems: [ModelProviderItem<UUID>] {
