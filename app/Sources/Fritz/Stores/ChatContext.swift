@@ -163,6 +163,10 @@ struct ChatContextOptions: Equatable {
         if !disabled.contains(.web) { tools += WebResearch.Tool.allCases.map(\.rawValue) }
         if !disabled.contains(.integrations), let integrations {
             tools += integrations.tools.map(\.rawValue)
+            if !integrations.apiGrants.isEmpty {
+                params["desktopAPIs"] = Dictionary(grouping: integrations.apiGrants, by: { $0.value.tool.rawValue })
+                    .mapValues { $0.map(\.key).sorted() }
+            }
             params["desktopChannels"] = integrations.writableChannels
         }
         if !tools.isEmpty { params["desktopTools"] = tools.sorted() }

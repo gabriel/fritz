@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		0482B75354A7C7F558191547 /* ProjectsSidebar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20DCA850CBC772CA88EBED2E /* ProjectsSidebar.swift */; };
 		06B2825B81BBF840C5206E2C /* SettingsUI in Frameworks */ = {isa = PBXBuildFile; productRef = 7B90B2F22E1258A3A6FBAE1C /* SettingsUI */; };
+		07EE557574FBF8BFC848EC6D /* PublicSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EEECF2A6F845BA320D7DACD /* PublicSearch.swift */; };
 		0CB014CFB5A65695333A30C7 /* ChatAttachment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A75B5EBDA383812FA8D2402 /* ChatAttachment.swift */; };
 		12A033895AC8BB3E499DC179 /* FritzUI in Frameworks */ = {isa = PBXBuildFile; productRef = CD984C7CD5D7BE181952065F /* FritzUI */; };
 		1318D52072F2F1637DA25D1D /* FritzRaven.icns in Resources */ = {isa = PBXBuildFile; fileRef = 8DC560381A84A305A2AD006D /* FritzRaven.icns */; };
@@ -57,9 +58,11 @@
 		8BA7EDDB56FD40F8551A97FD /* AppleMail.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7316C8F4B22E505E76EAA6A1 /* AppleMail.swift */; };
 		8BD55ECBB8B01F2A3A85EFE9 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 07D6C984CDE46507DBCE9A8E /* Assets.xcassets */; };
 		8C12BFAD632AEF894CC90356 /* AppleMessagesHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44450FE21882895579ED11AA /* AppleMessagesHistory.swift */; };
+		8C63068A096C630C05765D6B /* APISettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19B258B548195380AC6A8D6B /* APISettingsView.swift */; };
 		8DDFD3E78BC0C05278E5EBC0 /* Inferno in Frameworks */ = {isa = PBXBuildFile; productRef = B3FD16680C7450D449DF981B /* Inferno */; };
 		8E36AA332873BDD28F6A7C46 /* GoogleOAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A974665999313B6F5275207 /* GoogleOAuth.swift */; };
 		8F147A4C15E74308B8D82119 /* FritzUpdates in Frameworks */ = {isa = PBXBuildFile; productRef = 63772291272E2EF06FD92CDD /* FritzUpdates */; };
+		954A23A013C0D78E2A91F96E /* APITransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F783A23303D0C66147DBC3A /* APITransport.swift */; };
 		955EF7C684AAAAFCB7FA6A07 /* CommandLineInstaller.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B28E9C6CBBF8379A7819249 /* CommandLineInstaller.swift */; };
 		95B1765A6F0F3FFE60E1140C /* SystemConfiguration.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 818953B3A2C3F09A1DB117E7 /* SystemConfiguration.framework */; };
 		96B2733558D4D8B162F3402F /* ChatRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E67DFD2F9C8BF9D1083CA81 /* ChatRepository.swift */; };
@@ -72,6 +75,7 @@
 		A9DC89871E2233A53A80AC96 /* Skills in Resources */ = {isa = PBXBuildFile; fileRef = 37AAB8110563296A36A7DA54 /* Skills */; };
 		ADA324D42A95BD9DE5734FEB /* ToastUI in Frameworks */ = {isa = PBXBuildFile; productRef = C590B302447652898A88764A /* ToastUI */; };
 		BCAAD1194A2B092EF0D33F7A /* BrowserWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B14486279C5BFB5215EA2CF /* BrowserWindow.swift */; };
+		C0DAC7B42902A1213B5CB0B3 /* APIConnections.swift in Sources */ = {isa = PBXBuildFile; fileRef = 793D89013BF36EED27467B72 /* APIConnections.swift */; };
 		C6844D12C15024684446D17B /* ProvidersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF39ADA66DA5656596D52643 /* ProvidersView.swift */; };
 		C71B617D145CC9D5D2F540C2 /* ProjectEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA6004FC94A04B6F4C0DA594 /* ProjectEditor.swift */; };
 		CDD5ED6B822EA484C1C8DF65 /* FritzListSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B3713CACF28037690000DB8 /* FritzListSurface.swift */; };
@@ -80,10 +84,12 @@
 		D6ADF64B38D8E11EE66A80FB /* CalendarViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8976D9D4D646214AA7D2ADF5 /* CalendarViews.swift */; };
 		D9ECB4417618872910AD12E5 /* ChatStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C95F7C244264BD851D76DA67 /* ChatStore.swift */; };
 		DA3DEE02D495420A574CB073 /* ChatResponseClipboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8486BEE467ADCDE588332B2 /* ChatResponseClipboard.swift */; };
+		DCDEA3BAF124C1ABF15CC362 /* KeyedAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6EFF43D247B56BA5E17DFF04 /* KeyedAPI.swift */; };
 		DE58148FF62D8E3D5F596A63 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = EA728D38332E507D0E303E88 /* PrivacyInfo.xcprivacy */; };
 		E312BADCB3BC49E34E62555A /* BrowserImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6E101476811BD21DF541E81 /* BrowserImport.swift */; };
 		E6BB7F585FA085DA240B681F /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2EA14759ABA74D8311285BC6 /* ChatView.swift */; };
 		E6BEAD3F9AB633444F29F637 /* BrowserPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C551E85ADE69D850FE126F68 /* BrowserPage.swift */; };
+		EB7CA0777DE6E6E58CE046C7 /* ElevenLabs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75E396D9DA0D0FEE6821BEC0 /* ElevenLabs.swift */; };
 		F0BA81F78DB6FF75B6ECE009 /* FritzButtonStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50410FFF06500B44E0F9CF17 /* FritzButtonStyle.swift */; };
 		F4B85D56E6B4DE46F1B8625F /* CalendarAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C9C59196277DCB111A0D10F /* CalendarAccess.swift */; };
 		F75256561CE3D2A4BFF23FFA /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 927F749415B684965089C7C9 /* Security.framework */; };
@@ -110,7 +116,9 @@
 		0A974665999313B6F5275207 /* GoogleOAuth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoogleOAuth.swift; sourceTree = "<group>"; };
 		0C2B1E9029E8D6CA09B8B42B /* ChatStartScreenLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatStartScreenLayout.swift; sourceTree = "<group>"; };
 		18739264547CAB0D6256B2E5 /* ProvidersView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProvidersView.swift; sourceTree = "<group>"; };
+		19B258B548195380AC6A8D6B /* APISettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APISettingsView.swift; sourceTree = "<group>"; };
 		1AB65E88BEA21E9ECFE860AE /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
+		1EEECF2A6F845BA320D7DACD /* PublicSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PublicSearch.swift; sourceTree = "<group>"; };
 		20DCA850CBC772CA88EBED2E /* ProjectsSidebar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectsSidebar.swift; sourceTree = "<group>"; };
 		2449C729E0450165B195C266 /* ChatComposer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatComposer.swift; sourceTree = "<group>"; };
 		2C97B8262888D82DF4146DA5 /* ChatContextView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatContextView.swift; sourceTree = "<group>"; };
@@ -133,13 +141,17 @@
 		5A75B5EBDA383812FA8D2402 /* ChatAttachment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatAttachment.swift; sourceTree = "<group>"; };
 		5C9C59196277DCB111A0D10F /* CalendarAccess.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarAccess.swift; sourceTree = "<group>"; };
 		5D889D2A5A39ECE1194232E5 /* ChatAssistantMessage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatAssistantMessage.swift; sourceTree = "<group>"; };
+		5F783A23303D0C66147DBC3A /* APITransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APITransport.swift; sourceTree = "<group>"; };
+		6EFF43D247B56BA5E17DFF04 /* KeyedAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyedAPI.swift; sourceTree = "<group>"; };
 		719A85DBFDE6DF38AB9624B4 /* ChatScrollState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatScrollState.swift; sourceTree = "<group>"; };
 		7316C8F4B22E505E76EAA6A1 /* AppleMail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleMail.swift; sourceTree = "<group>"; };
 		73835E7146A92557D60E42ED /* WorkspaceStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceStore.swift; sourceTree = "<group>"; };
 		74990B208F4DECE87FAFA68C /* ChatOrchestrationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatOrchestrationView.swift; sourceTree = "<group>"; };
+		75E396D9DA0D0FEE6821BEC0 /* ElevenLabs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ElevenLabs.swift; sourceTree = "<group>"; };
 		763BFEFEDC9ED3D7920497C4 /* ProviderConfigurationTransfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProviderConfigurationTransfer.swift; sourceTree = "<group>"; };
 		765DE77A462F25AD536EEF6E /* FritzIOSBridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = FritzIOSBridge.h; sourceTree = "<group>"; };
 		78D7DBE3E7DAFEF77840DCA3 /* LocalModelDownloadSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalModelDownloadSheet.swift; sourceTree = "<group>"; };
+		793D89013BF36EED27467B72 /* APIConnections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIConnections.swift; sourceTree = "<group>"; };
 		7A40E9554C2E589413F72E2A /* GoogleAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoogleAPI.swift; sourceTree = "<group>"; };
 		7B14486279C5BFB5215EA2CF /* BrowserWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserWindow.swift; sourceTree = "<group>"; };
 		7E67DFD2F9C8BF9D1083CA81 /* ChatRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatRepository.swift; sourceTree = "<group>"; };
@@ -275,6 +287,7 @@
 		3CB81FAA60F778389A4B0C5B /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				19B258B548195380AC6A8D6B /* APISettingsView.swift */,
 				8976D9D4D646214AA7D2ADF5 /* CalendarViews.swift */,
 				5D889D2A5A39ECE1194232E5 /* ChatAssistantMessage.swift */,
 				37A70DD8998C4DB53EEA1333 /* ChatCompletedWorkDisclosure.swift */,
@@ -377,6 +390,8 @@
 			isa = PBXGroup;
 			children = (
 				A74C73F26BCE7EB0C9D206AD /* AgentClient.swift */,
+				793D89013BF36EED27467B72 /* APIConnections.swift */,
+				5F783A23303D0C66147DBC3A /* APITransport.swift */,
 				7316C8F4B22E505E76EAA6A1 /* AppleMail.swift */,
 				44450FE21882895579ED11AA /* AppleMessagesHistory.swift */,
 				5A75B5EBDA383812FA8D2402 /* ChatAttachment.swift */,
@@ -384,11 +399,14 @@
 				D026EC974F24AC928354DDBA /* ChatSkill.swift */,
 				8B28E9C6CBBF8379A7819249 /* CommandLineInstaller.swift */,
 				02EA134F571522FD186E450D /* DesktopIntegrations.swift */,
+				75E396D9DA0D0FEE6821BEC0 /* ElevenLabs.swift */,
 				7A40E9554C2E589413F72E2A /* GoogleAPI.swift */,
 				0A974665999313B6F5275207 /* GoogleOAuth.swift */,
 				F14D6F611608DF79C5AD6801 /* GoogleWorkspace.swift */,
+				6EFF43D247B56BA5E17DFF04 /* KeyedAPI.swift */,
 				EC01842A906EBD2F8AD8A0A6 /* MacPersonalData.swift */,
 				58FE6739A8E6B64854F3719E /* MessagingChannels.swift */,
+				1EEECF2A6F845BA320D7DACD /* PublicSearch.swift */,
 				FF609FE7352628B899BDEED6 /* TelegramChannel.swift */,
 			);
 			path = Services;
@@ -612,6 +630,9 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C0DAC7B42902A1213B5CB0B3 /* APIConnections.swift in Sources */,
+				8C63068A096C630C05765D6B /* APISettingsView.swift in Sources */,
+				954A23A013C0D78E2A91F96E /* APITransport.swift in Sources */,
 				5D714DF35471FD2F6C3B8675 /* AgentClient.swift in Sources */,
 				5A6A40D152E72C6769B8CB16 /* AppDatabase.swift in Sources */,
 				73708C3CA525811DAD5DABDE /* AppSettings.swift in Sources */,
@@ -644,6 +665,7 @@
 				22DD5AE77EBAC5227AF1EB05 /* ChatVisualStyle.swift in Sources */,
 				955EF7C684AAAAFCB7FA6A07 /* CommandLineInstaller.swift in Sources */,
 				19C94A7B35671356FDCBD42B /* DesktopIntegrations.swift in Sources */,
+				EB7CA0777DE6E6E58CE046C7 /* ElevenLabs.swift in Sources */,
 				4414AEF0602C46E8DDF68E5B /* FritzApp.swift in Sources */,
 				F0BA81F78DB6FF75B6ECE009 /* FritzButtonStyle.swift in Sources */,
 				CDD5ED6B822EA484C1C8DF65 /* FritzListSurface.swift in Sources */,
@@ -654,6 +676,7 @@
 				8E36AA332873BDD28F6A7C46 /* GoogleOAuth.swift in Sources */,
 				57A154BFCEF4D2BAB61B3C88 /* GoogleWorkspace.swift in Sources */,
 				A4D6B2FD2B5C2FF3BE409AEF /* IntegrationSettingsViews.swift in Sources */,
+				DCDEA3BAF124C1ABF15CC362 /* KeyedAPI.swift in Sources */,
 				31276D96DF41D67B36B8E1E1 /* LegacyProfiles.swift in Sources */,
 				7168C2B2CF92A715B4B2061B /* LocalModelDownloadSheet.swift in Sources */,
 				36F4A560A30974915C4101A1 /* LocalModelRuntimeStore.swift in Sources */,
@@ -665,6 +688,7 @@
 				D639AECA5A25873C26188693 /* ProviderConfigurationTransfer.swift in Sources */,
 				59B71A94F4501F11D9835AB4 /* ProviderStore.swift in Sources */,
 				89B6D813E2FBEBA2A97810EB /* ProvidersView.swift in Sources */,
+				07EE557574FBF8BFC848EC6D /* PublicSearch.swift in Sources */,
 				1818701700634E3925E90D01 /* TelegramChannel.swift in Sources */,
 				CFD80F6E7035CEF8F77DA8A5 /* WebKitPageReader.swift in Sources */,
 				3198BAEAFCDDB45458676410 /* WebPreview.swift in Sources */,
@@ -1029,7 +1053,7 @@
 			repositoryURL = "https://github.com/gabriel/swift-forms-ui.git";
 			requirement = {
 				kind = revision;
-				revision = 2f9de4955e35597c0ae1817977deee22e2071d57;
+				revision = 5e31d464141e9e1037fb8adc91d1a4c541dd707a;
 			};
 		};
 		95774701E0DAEBF5DE3569E8 /* XCRemoteSwiftPackageReference "Inferno" */ = {

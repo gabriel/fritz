@@ -54,6 +54,13 @@ struct GeneralPreferences: View {
 - Use `FormRow` for a trailing value, control or action. Row, toggle and picker accept an optional `subtitle:` immediately after the title.
 - `FormShortcut` displays keycaps. Supply a localized spoken label and handle shortcut registration or editing in the app.
 
+## Inline search
+
+Use `FormSearchField("Search cities", text: $query)` when the host owns the
+toolbar. Place the field above the form to keep it visible while scrolling.
+The host owns the query, filtering, and empty results. Use a descriptive prompt
+as the field's accessibility label. Fritz pins a revision with this control.
+
 ## Expandable rows
 
 Check the resolved package before using disclosures. Version 0.1.0 predates these controls. Use a release that contains them or pin the [disclosure revision](https://github.com/gabriel/swift-forms-ui/commit/2f9de4955e35597c0ae1817977deee22e2071d57) with `revision: "2f9de4955e35597c0ae1817977deee22e2071d57"` in place of the version requirement.

@@ -77,6 +77,11 @@ editor, configuration transfers, model storage progress, and Ollama download
 dialogs in `FritzUI` also use `FormsUI`. The iOS provider and model screens
 use the same package with native grouped forms.
 
+API, memory, and model searches use `FormSearchField` from `FormsUI`.
+The field updates its bound query as the user types or clears it. Each screen
+owns filtering, focus, and empty results. `FritzUI.FritzSearchField` remains
+available as a type alias.
+
 Use `FormDisclosure` from `FormsUI` for inline details such as skill instructions
 and tool parameters. The provider editor uses `FormDisclosureButton` with a
 binding so each Advanced field remains a separate form row. Swift Forms UI

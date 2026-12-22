@@ -311,6 +311,32 @@ def main():
             if expected:
                 task = json.loads(plans[0]["parameters"])["properties"]["tasks"]["items"]
                 assert set(task["properties"]["source"]["enum"]) == {"none", "mail"}
+        # Desktop API grants are independent. Never give the model a key, URL, voice ID or path field.
+        service.send({"id": "preview-apis", "method": "chat.preview", "params": request(
+            folderPath=None, desktopTools=["elevenlabs_speech", "elevenlabs_sound_effect", "search_open_library",
+                                           "api_lookup", "api_translate", "api_speech"],
+            desktopAPIs={"api_lookup": ["brave_web", "notion_titles"], "api_translate": ["deepl_free"],
+                         "api_speech": ["deepgram"]},
+        )})
+        tools = {tool["name"]: json.loads(tool["parameters"]) for tool in service.receive()["result"]["tools"]}
+        assert "search_github" not in tools
+        for name, field, limit in [("elevenlabs_speech", "text", 2500), ("elevenlabs_sound_effect", "text", 450),
+                                   ("search_open_library", "query", 200)]:
+            schema = tools[name]
+            assert schema["required"] == [field] and set(schema["properties"]) == {field}
+            assert schema["properties"][field]["maxLength"] == limit and not schema["additionalProperties"]
+        for name, services, fields in [
+            ("api_lookup", ["brave_web", "notion_titles"], {"service", "query"}),
+            ("api_translate", ["deepl_free"], {"service", "target", "text"}),
+            ("api_speech", ["deepgram"], {"service", "text"}),
+        ]:
+            schema = tools[name]
+            assert set(schema["required"]) == set(schema["properties"]) == fields
+            assert schema["properties"]["service"]["enum"] == services and not schema["additionalProperties"]
+        service.send({"id": "missing-grant", "method": "chat.preview", "params": request(
+            folderPath=None, desktopTools=["api_lookup"],
+        )})
+        assert "No enabled API" in service.receive()["message"]
         # Drive-only consent should not expose Gmail or give workers a new source.
         service.send({"id": "preview-drive", "method": "chat.preview", "params": request(
             folderPath=None, workerAgents=True, workerRouting={"defaultModel": default},

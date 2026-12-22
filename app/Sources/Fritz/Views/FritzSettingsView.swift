@@ -17,6 +17,7 @@ enum FritzSettingsTab: String, Identifiable {
     case whatsapp
     case telegram
     case integrations
+    case apis
     case tools
     case service
     case openUI
@@ -33,6 +34,7 @@ enum FritzSettingsTab: String, Identifiable {
         case .calendar: "Calendar"
         case .whatsapp: "WhatsApp"
         case .telegram: "Telegram"
+        case .apis: "APIs"
         case .integrations: "Connected Apps"
         case .tools: "Tools"
         case .service: "Service"
@@ -49,6 +51,7 @@ enum FritzSettingsTab: String, Identifiable {
         case .calendar: "calendar"
         case .whatsapp: "phone.bubble"
         case .telegram: "paperplane"
+        case .apis: "network"
         case .integrations: "app.connected.to.app.below.fill"
         case .tools: "wrench.and.screwdriver"
         case .service: "gearshape.2"
@@ -78,7 +81,7 @@ struct FritzSettingsView: View {
                 settingsRows([.harness, .memory, .tools])
             }
             Section("Integrations") {
-                settingsRows([.integrations, .calendar, .whatsapp, .telegram])
+                settingsRows([.apis, .integrations, .calendar, .whatsapp, .telegram])
             }
             Section("Advanced") {
                 settingsRows([.service, .openUI, .debug])
@@ -138,6 +141,8 @@ struct FritzSettingsView: View {
             CalendarSettingsView(calendar: state.calendar)
         case .telegram:
             TelegramSettingsView(channel: state.integrations.telegram)
+        case .apis:
+            APISettingsView(state: state)
         case .integrations:
             PersonalIntegrationsSettingsView(integrations: state.integrations)
         case .tools:
@@ -438,7 +443,7 @@ struct FritzMemorySettingsView: View {
                 }
                 if !list.entries.isEmpty {
                     HStack(spacing: 12) {
-                        FritzSearchField("Search memories", text: $search)
+                        FormSearchField("Search memories", text: $search)
                         Text("\(list.entries.count) of \(MemoryList.entryLimit) memories")
                             .font(.callout).foregroundStyle(.secondary).monospacedDigit()
                             .accessibilityValue("\(list.usedBytes) of \(MemoryList.storageLimit) bytes")
