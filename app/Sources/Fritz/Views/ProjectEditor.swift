@@ -75,8 +75,6 @@ enum ProjectModelRecommendations {
     var folderChoice: FolderChoice
     var error: String?
     private(set) var choosingModel = false
-    // Respect an explicit choice to turn off task routing while editing the proposed roles.
-    var usesFixedWorker = false
 
     init(newProjectWith settings: AppSettings, suggestedName: String = "") {
         creating = true
@@ -120,13 +118,10 @@ enum ProjectModelRecommendations {
     }
 
     func save(in workspace: WorkspaceStore, model: ChatModelOption? = nil,
-              approvedRouting: WorkerRouting? = nil) async throws -> ChatModelOption? {
+              orchestration: OrchestrationSetup) async throws -> ChatModelOption? {
         var project = draft
         project.folder = selectedFolder
-        if let approvedRouting {
-            project.configuration.orchestration.routing = approvedRouting
-            project.configuration.orchestration.workers = true
-        }
+        project.configuration.orchestration = orchestration
         var selection = model
         if let composerPlan {
             guard let chat = workspace.selectedChat, chat.threadID == composerPlan.threadID else {
@@ -221,7 +216,6 @@ struct ProjectEditor: View {
     @State private var initialModelID: String?
     @State private var unavailableModel: String?
     @State private var showingAdvanced = false
-    @State private var advancedSetup: ChatModelOption?
     @State private var modelsExpanded = false
     @State private var catalogWorker: ChatModelOption?
     @State private var catalogFast: ChatModelOption?
@@ -276,10 +270,9 @@ struct ProjectEditor: View {
         let choices = pickingRoles ? [] : chatChoices
         let model = pickingRoles ? request.composerPlan?.model : selected(in: choices)
         let controls = OrchestrationControls(settings: settings, setup: $request.draft.configuration.orchestration,
-                                             plan: model, inventory: inventory, catalog: providers.modelCatalog,
-                                             usesFixedWorker: $request.usesFixedWorker)
+                                             plan: model, inventory: inventory, catalog: providers.modelCatalog)
         let proposal = controls.proposal
-        let needsDecisions = pickingRoles || ((!creating || request.choosingModel) && orchestration.enabled && model != nil)
+        let needsDecisions = (!creating || request.choosingModel) && orchestration.enabled
         Group {
             if creating {
                 onboarding(choices, model: model, controls: controls, proposal: proposal)
@@ -291,16 +284,16 @@ struct ProjectEditor: View {
                     }
                     saveError
                 } actions: {
-                    if modelLoaded && orchestration.enabled {
+                    if !pickingRoles && modelLoaded && orchestration.enabled {
                         advancedButton
                         Spacer(minLength: 0)
                     }
                     cancel
-                    actions(model, controls: controls, proposal: proposal)
+                    actions(model, proposal: proposal)
                 }
                 .interactiveDismissDisabled(saving)
                 .padding(.top, 12)
-                .frame(width: 540, height: pickingRoles ? 360 : (orchestration.enabled ? 620 : 460))
+                .frame(width: 540, height: pickingRoles ? 400 : (orchestration.enabled ? 620 : 460))
             }
         }
         .disabled(saving || preparingPlan != nil)
@@ -311,7 +304,6 @@ struct ProjectEditor: View {
                 let ready = try await providers.prepareLocalModel(model)
                 try Task.checkCancellation()
                 if let ready { selectPlan(ready) }
-                else if showingAdvanced { advancedSetup = model }
                 else { setup = model }
             } catch {
                 if !Task.isCancelled { request.error = error.localizedDescription }
@@ -325,34 +317,15 @@ struct ProjectEditor: View {
             guard providers.hasLoadedModels, !modelLoaded else { return }
             await loadModel()
         }
-        .sheet(isPresented: $showingAdvanced, onDismiss: { refresh = UUID() }) {
+        .sheet(isPresented: $showingAdvanced) {
             FritzDialog("Advanced Orchestration", separatesActions: true) {
-                ProjectOrchestrationView(settings: settings, policy: controls.advancedPolicy) {
-                    if let plan = request.composerPlan {
-                        composerRoles(plan, proposal: proposal, setup: $advancedSetup)
-                    } else {
-                        modelRoles(choices, model: model, proposal: proposal, advanced: true)
-                    }
-                } feedback: {
-                    if preparingPlan != nil {
-                        ProgressView("Setting Up Model")
-                    } else if let error = request.error {
-                        Text(error).foregroundStyle(.red)
-                    } else if let inventoryError {
-                        Text(inventoryError).foregroundStyle(.red)
-                        FritzButton("Retry") { refresh = UUID() }
-                    } else if !pickingRoles && needsDecisions && inventory == nil {
-                        ProgressView("Loading Decision Models")
-                    }
-                }
+                OrchestrationAccess(routing: $request.draft.configuration.orchestration.routing)
             } actions: {
                 FritzButton("Done", isPrimary: true) { showingAdvanced = false }
                     .keyboardShortcut(.defaultAction)
             }
             .padding(.top, 12)
-            .frame(width: 520, height: 540)
-            .disabled(preparingPlan != nil)
-            .sheet(item: $advancedSetup, onDismiss: { refresh = UUID() }, content: providerEditor)
+            .frame(width: 520, height: 460)
         }
         .onChange(of: providers.modelDownloads.completedDownloads) { refresh = UUID() }
         .onChange(of: providers.connections) { refresh = UUID() }
@@ -394,7 +367,7 @@ struct ProjectEditor: View {
     }
 
     private func onboarding(_ choices: [ChatModelOption], model: ChatModelOption?,
-                            controls: OrchestrationControls, proposal: WorkerRouting) -> some View {
+                            controls: OrchestrationControls, proposal: OrchestrationSetup) -> some View {
         ScrollView {
             VStack(spacing: 16) {
                 if request.choosingModel {
@@ -437,7 +410,7 @@ struct ProjectEditor: View {
                 HStack(spacing: 12) {
                     if request.choosingModel {
                         FritzIconButton("Back", systemImage: "arrow.left", action: request.back)
-                        actions(model, controls: controls, proposal: proposal)
+                        actions(model, proposal: proposal)
                     } else {
                         FritzButton(isPrimary: true) {
                             request.continueToModel(among: state.workspace.projects)
@@ -457,7 +430,7 @@ struct ProjectEditor: View {
                 HStack(spacing: 8) {
                     if request.choosingModel, model?.connectionID == nil, providers.defaultChatModel == nil,
                        modelLoaded || providers.error != nil {
-                        FritzButton("Create Without Model") { save(nil) }
+                        FritzButton("Create Without Model") { save(nil, orchestration: orchestration) }
                             .disabled(!canSave)
                     }
                     cancel
@@ -472,15 +445,15 @@ struct ProjectEditor: View {
     }
 
     private func modelSection(_ choices: [ChatModelOption], model: ChatModelOption?,
-                              controls: OrchestrationControls, proposal: WorkerRouting) -> some View {
+                              controls: OrchestrationControls, proposal: OrchestrationSetup) -> some View {
         Section {
             if let plan = request.composerPlan {
-                composerRoles(plan, proposal: proposal, setup: $setup)
+                composerRoles(plan, proposal: proposal.routing)
                     .disabled(!modelLoaded)
             } else {
                 controls.toggle
                 if modelLoaded {
-                    modelChoices(choices, selected: model, proposal: proposal)
+                    modelChoices(choices, selected: model, proposal: proposal.routing)
                 }
             }
         } footer: {
@@ -510,8 +483,6 @@ struct ProjectEditor: View {
                     Text("The Plan Model breaks your request into tasks.")
                 } else if inventory != nil {
                     controls.summary(proposal)
-                } else if request.composerPlan == nil {
-                    ProgressView("Loading Decision Models")
                 }
             } else if !provider.provider.isNative {
                 Text("Your provider receives messages and shared context.")
@@ -597,7 +568,7 @@ struct ProjectEditor: View {
             manualID = ""
             catalogWorker = nil
             catalogFast = nil
-            if creating && !orchestration.workers {
+            if creating {
                 orchestration.routing.defaultModel = nil
                 orchestration.routing.fast = nil
                 orchestration.routing.decisionModel = nil
@@ -608,14 +579,13 @@ struct ProjectEditor: View {
             }
         }
         if orchestration.enabled {
-            modelRoles(choices, model: model, proposal: proposal, advanced: false)
+            modelRoles(choices, model: model, proposal: proposal)
         } else {
             planPicker(choices, model: model, label: "Default Model")
         }
     }
 
-    @ViewBuilder private func composerRoles(_ plan: ProjectEditorRequest.ComposerPlan, proposal: WorkerRouting,
-                                             setup: Binding<ChatModelOption?>) -> some View {
+    @ViewBuilder private func composerRoles(_ plan: ProjectEditorRequest.ComposerPlan, proposal: WorkerRouting) -> some View {
         FormRow("Plan Model") {
             ChatModelPicker(
                 providers: providers,
@@ -628,7 +598,7 @@ struct ProjectEditor: View {
                     if choice.provider == .fritz {
                         preparingPlan = choice
                     } else if choice.connectionID == nil {
-                        setup.wrappedValue = choice
+                        setup = choice
                     } else {
                         selectPlan(choice)
                     }
@@ -642,9 +612,12 @@ struct ProjectEditor: View {
             .accessibilityLabel("Plan Model")
         }
         routingChoices(proposal, workers: settings.workerModels())
+        decisionRow(proposal)
+    }
+
+    @ViewBuilder private func decisionRow(_ proposal: WorkerRouting) -> some View {
         if let inventory {
-            decisionPicker(proposal, inventory: inventory, setup: setup)
-                .disabled(!proposal.enabled)
+            decisionPicker(proposal, inventory: inventory)
         } else {
             FormRow("Decision Model") {
                 if inventoryError != nil {
@@ -657,7 +630,7 @@ struct ProjectEditor: View {
     }
 
     @ViewBuilder private func modelRoles(_ choices: [ChatModelOption], model: ChatModelOption?,
-                                         proposal: WorkerRouting, advanced: Bool) -> some View {
+                                         proposal: WorkerRouting) -> some View {
         let workers = settings.workerModels()
         let preview = model.flatMap { plan in
             plan.connectionID == nil && proposal.defaultModel == nil && !plan.provider.isNative && !choices.isEmpty
@@ -665,23 +638,17 @@ struct ProjectEditor: View {
         }
         let worker = preview.map { catalogWorker ?? $0.worker } ?? workers.first { $0.id == proposal.defaultModel?.id }
         let fast = preview.flatMap { catalogFast ?? $0.fast } ?? workers.first { $0.id == proposal.fast?.id }
-        if !advanced {
-            modelsDisclosure([model, worker, proposal.enabled ? fast : nil].compactMap { $0 })
-        }
-        if advanced || modelsExpanded {
+        modelsDisclosure([model, worker, fast].compactMap { $0 })
+        if modelsExpanded {
             planPicker(choices, model: model, label: "Plan Model")
             if preview != nil {
                 let catalog = choices.filter { $0.connectionID == nil }
                 catalogPicker("Worker Model", choices: catalog, selected: worker) { catalogWorker = $0 }
-                if proposal.enabled {
-                    catalogPicker("Fast Model", choices: catalog, selected: fast ?? worker) { catalogFast = $0 }
-                }
-            } else if model?.connectionID != nil || proposal.defaultModel != nil {
+                catalogPicker("Fast Model", choices: catalog, selected: fast ?? worker) { catalogFast = $0 }
+            } else {
                 routingChoices(proposal, workers: workers)
             }
-            if proposal.enabled, let inventory {
-                decisionPicker(proposal, inventory: inventory, setup: advanced ? $advancedSetup : $setup)
-            }
+            decisionRow(proposal)
         }
     }
 
@@ -735,8 +702,7 @@ struct ProjectEditor: View {
            showsFilters: false, selectModel: select)
     }
 
-    private func decisionPicker(_ proposal: WorkerRouting, inventory: DecisionModelInventory,
-                                setup: Binding<ChatModelOption?>) -> some View {
+    private func decisionPicker(_ proposal: WorkerRouting, inventory: DecisionModelInventory) -> some View {
         let selected = inventory.models.first { $0.id == proposal.decisionModel }
         let decision = ProviderStore.decisionCatalog.first { $0.modelID == selected?.modelId }
         let preferred = ProjectModelRecommendations.decision(for: request.composerPlan?.model?.provider ?? provider.provider, hardware: .current)
@@ -749,7 +715,7 @@ struct ProjectEditor: View {
                                 placeholder: proposal.decisionModel == nil ? placeholder : "Unavailable Model") { choice in
             switch choice {
             case .select(let id): orchestration.routing.decisionModel = id
-            case .setup(let model): setup.wrappedValue = model
+            case .setup(let model): setup = model
             }
         }
     }
@@ -761,29 +727,25 @@ struct ProjectEditor: View {
                 orchestration.routing.defaultModel = target
                 orchestration.routing.fast = proposal.fast
             }
-        ), required: true, emptyTitle: nil, compact: true)
+        ), required: true)
         .disabled(workers.isEmpty)
-        if proposal.enabled || request.composerPlan != nil {
-            workerModelPicker("Fast Model", models: workers, selection: Binding(
-                get: { proposal.fast },
-                set: { target in
-                    orchestration.routing.defaultModel = proposal.defaultModel
-                    orchestration.routing.fast = target
-                }
-            ), compact: true)
-            .disabled(!proposal.enabled || workers.isEmpty)
-        }
+        workerModelPicker("Fast Model", models: workers, selection: Binding(
+            get: { proposal.fast },
+            set: { target in
+                orchestration.routing.defaultModel = proposal.defaultModel
+                orchestration.routing.fast = target
+            }
+        ))
+        .disabled(workers.isEmpty)
     }
 
-    @ViewBuilder private func actions(_ model: ChatModelOption?, controls: OrchestrationControls,
-                                      proposal: WorkerRouting) -> some View {
-        let offerRouting = orchestration.enabled && !orchestration.workers && controls.ready(proposal)
+    @ViewBuilder private func actions(_ model: ChatModelOption?, proposal: OrchestrationSetup) -> some View {
         let changedModel = modelEdited && model?.id != initialModelID
         let needsSetup = model?.connectionID == nil
         let waiting = orchestration.enabled && !needsSetup && inventory == nil && inventoryError == nil
         if needsSetup {
             if !creating && !modelEdited {
-                FritzButton("Save", isPrimary: model == nil) { save(nil) }
+                FritzButton("Save", isPrimary: model == nil) { save(nil, orchestration: proposal) }
                     .disabled(!canSave || !modelLoaded)
             }
             if model != nil || creating || modelEdited {
@@ -795,18 +757,11 @@ struct ProjectEditor: View {
             }
         } else {
             let choice = creating || changedModel ? model : nil
-            if offerRouting {
-                FritzButton("Set Up Orchestration", isPrimary: creating) {
-                    save(choice, approvedRouting: proposal)
-                }
-                .disabled(!canSave || !modelLoaded)
-                .keyboardShortcut(creating ? .defaultAction : nil)
+            FritzButton(creating ? "Create Project" : "Save", isPrimary: true) {
+                save(choice, orchestration: proposal)
             }
-            if !offerRouting || !creating {
-                FritzButton(creating ? "Create Project" : "Save", isPrimary: true) { save(choice) }
-                    .disabled(!canSave || !modelLoaded || waiting)
-                    .keyboardShortcut(.defaultAction)
-            }
+            .disabled(!canSave || !modelLoaded || waiting)
+            .keyboardShortcut(.defaultAction)
         }
     }
 
@@ -822,12 +777,12 @@ struct ProjectEditor: View {
         }
     }
 
-    private func save(_ model: ChatModelOption?, approvedRouting: WorkerRouting? = nil) {
+    private func save(_ model: ChatModelOption?, orchestration: OrchestrationSetup) {
         saving = true
         Task {
             defer { saving = false }
             do {
-                if let saved = try await request.save(in: state.workspace, model: model, approvedRouting: approvedRouting) {
+                if let saved = try await request.save(in: state.workspace, model: model, orchestration: orchestration) {
                     state.providers.record(saved)
                 }
                 state.projectEditor = nil
@@ -843,33 +798,18 @@ struct OrchestrationControls {
     let plan: ChatModelOption?
     let inventory: DecisionModelInventory?
     let catalog: RemoteModelCatalog
-    @Binding var usesFixedWorker: Bool
-
-    // Opening Advanced previews the same roles without pinning suggestions to the project.
-    var advancedPolicy: Binding<OrchestrationSetup> {
-        Binding(get: {
-            var policy = setup
-            policy.routing = proposal
-            return policy
-        }, set: { value in
-            if value.routing.enabled != proposal.enabled { usesFixedWorker = !value.routing.enabled }
-            var policy = value
-            if !policy.routing.configured { policy.workers = false }
-            setup = policy
-        })
-    }
 
     var toggle: some View {
         FormToggle("Enable Orchestration", isOn: $setup.enabled)
             .disabled(!setup.enabled && settings.orchestrationSkillIssue != nil)
     }
 
-    /// Show the exact proposal before granting worker access. Never replace a saved target.
-    var proposal: WorkerRouting {
+    // Preview and save the same roles. Keep partial choices without authorizing delegation.
+    var proposal: OrchestrationSetup {
+        guard setup.enabled else { return setup }
         var routing = setup.routing
-        guard setup.enabled, !setup.workers else { return routing }
-        if !usesFixedWorker { routing.enableRouting(decision: settings.decisionModel) }
-        if routing.enabled, routing.decisionModel == nil, let inventory {
+        routing.enableRouting(decision: settings.decisionModel)
+        if routing.decisionModel == nil, let inventory {
             let preferred = ProjectModelRecommendations.decision(for: plan?.provider, hardware: .current)
             let ready = inventory.routingItems
             let shared = plan?.connectionID.map { "remote:\($0.uuidString.lowercased())" }
@@ -883,135 +823,62 @@ struct OrchestrationControls {
             routing.defaultModel = .from(roles.worker)
             if routing.fast == nil { routing.fast = roles.fast.flatMap(WorkerRouting.Target.from) }
         }
-        return routing
+        let ready = settings.error == nil && settings.orchestrationSkillIssue == nil && routing.parameters(for: plan) != nil
+            && inventory?.routingItems.contains(where: { $0.id == routing.decisionModel }) == true
+            && routing.available(in: settings.workerModels())
+        return OrchestrationSetup(skill: true, workers: ready, routing: routing)
     }
 
-    func ready(_ routing: WorkerRouting) -> Bool {
-        guard routing.enabled, routing.parameters(for: plan) != nil,
-              inventory?.routingItems.contains(where: { $0.id == routing.decisionModel }) == true else { return false }
-        return routing.available(in: settings.workerModels())
-    }
-
-    @ViewBuilder func summary(_ routing: WorkerRouting) -> some View {
-        if !routing.enabled {
-            Text("Workers use one fixed model.")
-        } else if plan?.provider.isNative == true && !routing.includeLocalChats {
-            Text("Routing is off for local chats.")
-        } else if routing.configured && !routing.available(in: settings.workerModels()) {
-            Text("Choose available models to enable routing.")
-        } else if !ready(routing) {
-            Text("Planning works without worker routing.")
-        } else {
+    @ViewBuilder func summary(_ proposal: OrchestrationSetup) -> some View {
+        if setup.routing.reasoning != nil {
+            Text("Saving replaces the separate complex task model with the Plan Model.")
+        }
+        if proposal.workers {
+            Text("The Decision Model receives task excerpts. Workers may receive reports and data from enabled sources. Extra charges may apply.")
             Link("How orchestration works", destination: URL(string: "https://getfritz.app/architecture/#orchestration")!)
+        } else if plan?.provider.isNative == true && !proposal.routing.includeLocalChats {
+            Text("Routing is off for local chats.")
+        } else {
+            Text("Planning only. Choose available models to route tasks.")
         }
     }
 }
 
-private struct ProjectOrchestrationView<Roles: View, Feedback: View>: View {
-    let settings: AppSettings
-    @Binding var policy: OrchestrationSetup
-    @ViewBuilder let modelRoles: () -> Roles
-    @ViewBuilder let feedback: () -> Feedback
-
-    private var canEnableWorkers: Bool { policy.routing.available(in: settings.workerModels()) }
+private struct OrchestrationAccess: View {
+    @Binding var routing: WorkerRouting
 
     var body: some View {
         GroupedForm {
-            orchestrationSkillSection
-            workerSections
-        }
-    }
-
-    private var orchestrationSkillSection: some View {
-        Section {
-            switch ChatSkill.orchestration {
-            case .success(let skill):
-                FormToggle("Orchestration Skill", isOn: $policy.skill)
-                    .disabled(settings.hasOrchestrationConflict)
-                FormDisclosure("Instructions") {
-                    Text(verbatim: skill.instructions)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .textSelection(.enabled)
-                }
-            case .failure:
-                FormToggle("Orchestration Skill", isOn: .constant(false)).disabled(true)
-            }
-        } footer: {
-            if let issue = settings.orchestrationSkillIssue {
-                Text(issue).foregroundStyle(.red)
-            } else {
-                Text("The chat model can load /orchestration to plan and review delegated tasks.")
-            }
-        }
-    }
-
-    private var routingEnabled: Bool { policy.routing.enabled }
-    @ViewBuilder private var workerSections: some View {
-        let models = settings.workerModels()
-        Section {
-            modelRoles()
-            if policy.routing.reasoning != nil {
-                workerModelPicker("Complex Tasks", models: models, selection: Binding(
-                    get: { policy.routing.reasoning },
-                    set: { target in
-                        var routing = policy.routing
-                        routing.reasoning = target
-                        routing.usePlanModel = target == nil
-                        policy.routing = routing
+            if case .success(let skill) = ChatSkill.orchestration {
+                Section {
+                    FormDisclosure("Instructions") {
+                        Text(verbatim: skill.instructions)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .textSelection(.enabled)
                     }
-                ), emptyTitle: "Plan Model")
-            }
-        } header: {
-            Text("Model Roles")
-        } footer: {
-            feedback()
-        }
-        Section {
-            FormToggle("Route Tasks with Decision Model", isOn: Binding(
-                get: { routingEnabled },
-                set: { enabled in
-                    var routing = policy.routing
-                    if enabled { routing.enableRouting(decision: settings.decisionModel) }
-                    else { routing.enabled = false }
-                    policy.routing = routing
                 }
-            ))
-            FormToggle("Worker Agents", isOn: Binding(
-                get: { policy.workers && canEnableWorkers },
-                set: { policy.workers = $0 && canEnableWorkers }
-            ))
-                .disabled(!canEnableWorkers)
-        } header: {
-            Text("Delegation")
-        } footer: {
-            if !canEnableWorkers {
-                Text(routingEnabled ? "Choose available worker and decision models to enable routing."
-                     : "Choose an available worker model to enable workers.")
             }
-            if policy.routing.defaultModel?.local == true {
-                Text("Local workers run only in chats using the same model.")
-            }
-            if routingEnabled { Text("The Decision Model receives short excerpts of worker assignments.") }
-            Text("Worker providers can receive tasks, reports and data from enabled sources. Additional charges may apply.")
+            accessSection
         }
+    }
+
+    private var accessSection: some View {
         Section {
-            if policy.routing.defaultModel?.local == false || routingEnabled {
-                FormToggle("Include Local Chats", isOn: $policy.routing.includeLocalChats)
-            }
+            FormToggle("Include Local Chats", isOn: $routing.includeLocalChats)
             FormDisclosure("Local-Only Worker Sources") {
                 ForEach(["calendar", "reminders", "mail", "history", "folder"], id: \.self) { source in
                     let title = source == "history" ? "Past Chats" : source.capitalized
                     FormToggle("\(title)", isOn: Binding(
-                        get: { policy.routing.localOnlySources?.contains(source) == true },
-                        set: { policy.routing.restrictSource(source, local: $0) }
+                        get: { routing.localOnlySources?.contains(source) == true },
+                        set: { routing.restrictSource(source, local: $0) }
                     ))
                 }
             }
         } header: {
             Text("Worker Access")
         } footer: {
-            if policy.routing.localOnlySources?.isEmpty == false {
-                Text("Selected worker sources require a local chat, local routing if enabled, and local workers for derived reports. Web workers cannot receive these reports. Ordinary chat tools are unaffected.")
+            if routing.localOnlySources?.isEmpty == false {
+                Text("Selected sources require a local chat, Decision Model and workers. Web workers cannot receive these reports. Ordinary chat tools are unaffected.")
             }
         }
     }
@@ -1025,8 +892,7 @@ private func duplicateModelNames(in models: [ChatModelOption]) -> Set<String> {
 
 @MainActor
 private func workerModelPicker(_ label: LocalizedStringKey, models: [ChatModelOption],
-                       selection: Binding<WorkerRouting.Target?>, required: Bool = false,
-                       emptyTitle: String? = "Worker Model", compact: Bool = false) -> some View {
+                               selection: Binding<WorkerRouting.Target?>, required: Bool = false) -> some View {
     let eligible = required ? models : models.filter { !$0.provider.isNative }
     let duplicates = duplicateModelNames(in: eligible)
     let choices = eligible.compactMap { model -> ModelPickerItem<WorkerRouting.Target?>? in
@@ -1039,11 +905,9 @@ private func workerModelPicker(_ label: LocalizedStringKey, models: [ChatModelOp
     }
     return ModelPickerField(
         label, models: choices, selectedModelID: selection.wrappedValue?.id ?? "none",
-        selectedTitle: compact ? eligible.first { $0.id == selection.wrappedValue?.id }?.orchestrationName : nil,
+        selectedTitle: eligible.first { $0.id == selection.wrappedValue?.id }?.orchestrationName,
         placeholder: selection.wrappedValue == nil ? "Choose Model…" : "Unavailable Model",
-        defaultModel: emptyTitle.map {
-            .init(id: "none", value: nil, displayName: required ? "None" : $0,
-                  modelID: "none", provider: .init(.fritz))
-        }
+        defaultModel: required ? nil : .init(id: "none", value: nil, displayName: "Worker Model",
+                                            modelID: "none", provider: .init(.fritz))
     ) { selection.wrappedValue = $0 }
 }

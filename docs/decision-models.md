@@ -73,7 +73,7 @@ tool-capable Fast model based on available catalog pricing.
 For standard OpenAI connections, Luna handles decisions through OpenAI
 Decisions and Fast tasks through the chat API. Other providers can use
 a compatible local or remote Decision Model. Review the selection before
-approving routing.
+saving the project.
 
 | Role | Responsibility |
 | --- | --- |
@@ -83,11 +83,15 @@ approving routing.
 | Fast Model | Handles routine lookups, extraction, formatting and short summaries |
 
 Changing **Plan Model** in **Project Settings** updates the project’s current and future chats.
-Choose a Decision Model for routing, a Worker Model and optionally a separate
-Fast Model. Enable **Route Tasks with Decision Model** and **Worker Agents**.
-With routing off, all delegated tasks use Worker. The chat decision tool can
-stay off or use a different connection. Existing configurations with a separate
-reasoning worker keep it under **Complex Tasks** until you choose **Plan Model**.
+With **Enable Orchestration** on, saving the project applies planning,
+routing and worker access together. Fast can share the Worker Model.
+If the required models are missing, planning remains available. Finish
+model setup and save again to enable delegation. The chat decision tool
+can stay off or use a different connection.
+
+Existing projects keep their saved behavior until edited. Saving with
+orchestration enabled replaces a separate complex-task model with the
+Plan Model and uses automatic routing when available.
 
 For example, ask Fritz to delegate extracting dates from notes and comparing
 the dates for conflicts. The original chat model plans the tasks and writes
@@ -100,7 +104,7 @@ dependency count. Assignments can contain private details. The selected worker
 providers receive the full assignments, declared dependency reports and data
 from each worker’s enabled source. Extra requests can increase latency and cost.
 A local router classifies on this Mac. A separate Fast Model uses a remote
-provider. The Plan Model can reuse the resident chat model. **Include Local Chats** is required for any routing in a
+provider. The Plan Model can reuse the resident chat model. **Advanced → Include Local Chats** is required for any routing in a
 Fritz-managed local chat. If the selected local model is already running,
 Fritz reuses it. Stop a different running decision model before routing locally.
 
@@ -116,8 +120,8 @@ meet the threshold. Otherwise Fritz uses Worker. Existing projects retain
 their saved routing thresholds.
 
 Actual classification accuracy can vary. A missing connection or a failed
-judgment stops delegation. Choose another available model or turn routing off
-to use the default worker model for every task. See the
+judgment stops delegation. Choose an available model in **Models** and save
+the project to restore routing. See the
 [synthetic routing comparison](../evals/results/2026-12-17-worker-routing.md)
 for examples of low confidence and role selection.
 

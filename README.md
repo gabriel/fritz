@@ -44,8 +44,9 @@ follow-up questions, time calculations, file actions and reminder intent.
 2. **Get Started** opens in the main window when you have no projects.
    Keep **First Project** or enter another name, choose whether to use a folder,
    then click **Continue**. New projects start with Orchestration enabled
-   for planning. Choose a **Plan Model** and review [task routing](docs/decision-models.md#worker-routing),
-   or turn off **Enable Orchestration** to choose a **Default Model**.
+   for planning and [task routing](docs/decision-models.md#worker-routing).
+   Review the models before creating the project, or turn off **Enable
+   Orchestration** to choose a **Default Model**.
    Remote providers receive the content you send them.
    Chat requires a project. If you cancel, choose **New Project** to resume setup.
 3. Click the model name in the composer to change models. With Orchestration
@@ -63,11 +64,12 @@ follow-up questions, time calculations, file actions and reminder intent.
    at the top right to open **Local Models** or **Remote Models**. In a project,
    choose **Orchestration** there to open **Project Settings**.
    Expand **Models** to review or change the Plan, Worker, Fast and Decision
-   models before enabling [read-only workers](docs/chat.md#worker-agents).
+   models. Saving enables [read-only workers](docs/chat.md#worker-agents)
+   when the roles are available. Otherwise the Plan Model works alone.
    For OpenAI, **Astra / Sol / Luna** means GPT-6.3 Astra for Plan,
    GPT-6.2 Sol for Worker and GPT-6 Luna for both Fast and Decision.
-   **Advanced** has separate controls for the [orchestration skill](docs/chat.md#orchestration-skill),
-   model roles, worker access and [task routing](docs/decision-models.md#worker-routing).
+   **Advanced** contains the [planning instructions](docs/chat.md#orchestration-skill)
+   and worker privacy settings.
    [Monitor workers](docs/chat.md#monitor-a-plan) in the reply as they run or
    expand the reply’s work summary afterward.
    To let project chats consult a [decision model](docs/decision-models.md), turn on

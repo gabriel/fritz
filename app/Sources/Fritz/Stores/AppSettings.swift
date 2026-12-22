@@ -45,7 +45,9 @@ struct WorkerRouting: Codable, Equatable, Sendable {
 
     mutating func enableRouting(decision: String) {
         enabled = true
-        if reasoning == nil { usePlanModel = true }
+        // The four-role editor assigns complex tasks to the current chat model.
+        reasoning = nil
+        usePlanModel = true
         if decisionModel == nil && decision != AppSettings.automaticDecisionModel {
             decisionModel = decision
         }
@@ -229,8 +231,11 @@ struct HarnessSettings: Codable, Equatable, Sendable {
                let index = skills.firstIndex(where: {
                    guard $0.name == bundled.name, $0.description == bundled.description else { return false }
                    let previous = bundled.instructions.replacingOccurrences(
+                       of: "Project Settings → Enable Orchestration and review Models",
+                       with: "Project Settings → Advanced → Model Roles and Worker Agents")
+                   let original = previous.replacingOccurrences(
                        of: "Project Settings → Advanced → Model Roles", with: "Settings → Orchestration → Advanced → Model Roles")
-                   return $0.instructions == bundled.instructions || $0.instructions == previous
+                   return [bundled.instructions, previous, original].contains($0.instructions)
                }) {
                 let old = skills.remove(at: index)
                 if saved == nil {

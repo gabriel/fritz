@@ -337,31 +337,36 @@ private extension WorkspaceStore {
         await workspace.shutdown()
     }
 
-    func testProjectOrchestrationRequiresExplicitDelegationAndRevokesUnavailableWorkers() async throws {
+    func testProjectEditorSavesOrchestrationAndRevokesUnavailableWorkers() async throws {
         let root = try directory()
         let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
         await workspace.restoreConversation()
         let model = ChatModelOption(connection: ProviderConnection(name: "Worker", provider: .openAICompatible, modelID: "worker"))
         workspace.appSettings.workerModels = { [model] }
         workspace.appSettings.decisionToolEnabled = true
-        var project = FritzProject(name: "Planning")
-        project.configuration.orchestration.enabled = false
-        project.configuration.orchestration.routing.restrictSource("mail", local: true)
-        try await workspace.saveProject(project, creatingFolder: false)
+        let decisionID = "remote:\(UUID().uuidString.lowercased())"
+        let inventory = DecisionModelInventory(models: [
+            .init(id: decisionID, name: "Decision", modelId: "gpt-6-luna")
+        ])
+        @Bindable var editor = ProjectEditorRequest(newProjectWith: workspace.appSettings, suggestedName: "Planning")
+        editor.folderChoice = .none
+        editor.draft.configuration.orchestration.routing.restrictSource("mail", local: true)
+        let controls = OrchestrationControls(settings: workspace.appSettings, setup: $editor.draft.configuration.orchestration,
+                                             plan: model, inventory: inventory, catalog: RemoteModelCatalog())
+        _ = try await editor.save(in: workspace, model: model, orchestration: controls.proposal)
         let chat = try XCTUnwrap(workspace.selectedChat)
-        project.configuration.orchestration.enabled = true
-        project.configuration.orchestration.routing.defaultModel = .from(model)
-        project.configuration.orchestration.workers = true
-        XCTAssertTrue(chat.contextOptions.skills.isEmpty)
-        XCTAssertFalse(chat.contextOptions.workerAgentsEnabled)
-        try await workspace.saveProject(project, creatingFolder: false)
+        let params = try chat.contextOptions.parameters(model: model, messages: [], browser: nil, calendar: nil, integrations: nil)
+        XCTAssertEqual((params["workerRouting"] as? [String: Any])?["decisionModel"] as? String, decisionID)
         XCTAssertEqual(chat.contextOptions.skills.map(\.name), ["orchestration"])
         XCTAssertTrue(chat.contextOptions.workerAgentsEnabled)
         workspace.appSettings.workerModels = { [] }
         XCTAssertFalse(chat.contextOptions.workerAgentsEnabled)
         XCTAssertEqual(chat.orchestrationSetup?.workers, true)
-        project.configuration.orchestration.enabled = false
-        try await workspace.saveProject(project, creatingFolder: false)
+        @Bindable var edit = ProjectEditorRequest(project: try XCTUnwrap(chat.project))
+        let change = OrchestrationControls(settings: workspace.appSettings, setup: $edit.draft.configuration.orchestration,
+                                           plan: model, inventory: inventory, catalog: RemoteModelCatalog())
+        edit.draft.configuration.orchestration.enabled = false
+        _ = try await edit.save(in: workspace, orchestration: change.proposal)
         await workspace.shutdown()
 
         let restored = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
@@ -373,10 +378,15 @@ private extension WorkspaceStore {
         XCTAssertTrue(restored.appSettings.decisionToolEnabled)
         XCTAssertEqual(resumed.contextOptions.workerRouting.defaultModel, WorkerRouting.Target.from(model))
         XCTAssertEqual(resumed.contextOptions.workerRouting.localOnlySources, ["mail"])
-        project.configuration.orchestration.enabled = true
-        try await restored.saveProject(project, creatingFolder: false)
-        XCTAssertEqual(resumed.contextOptions.skills.map(\.name), ["orchestration"])
+        @Bindable var reopen = ProjectEditorRequest(project: try XCTUnwrap(resumed.project))
+        reopen.draft.configuration.orchestration.enabled = true
+        let enabled = OrchestrationControls(settings: restored.appSettings, setup: $reopen.draft.configuration.orchestration,
+                                            plan: model, inventory: inventory, catalog: RemoteModelCatalog())
         XCTAssertFalse(resumed.contextOptions.workerAgentsEnabled)
+        _ = try await reopen.save(in: restored, orchestration: enabled.proposal)
+        XCTAssertEqual(resumed.contextOptions.skills.map(\.name), ["orchestration"])
+        XCTAssertTrue(resumed.contextOptions.workerAgentsEnabled)
+        XCTAssertEqual(resumed.contextOptions.workerRouting.localOnlySources, ["mail"])
         await restored.shutdown()
     }
 
@@ -397,33 +407,29 @@ private extension WorkspaceStore {
         ])
         @Bindable var request = ProjectEditorRequest(newProjectWith: settings)
         let controls = OrchestrationControls(settings: settings, setup: $request.draft.configuration.orchestration,
-                                             plan: plan, inventory: inventory, catalog: RemoteModelCatalog(),
-                                             usesFixedWorker: $request.usesFixedWorker)
+                                             plan: plan, inventory: inventory, catalog: RemoteModelCatalog())
         settings.workerModels = { [plan, other] }
-        let limited = controls.proposal
+        let limited = controls.proposal.routing
         XCTAssertEqual(limited.defaultModel?.id, plan.id)
         XCTAssertNil(limited.fast, "Luna belongs to a different connection")
         settings.workerModels = { models }
-        let advanced = controls.advancedPolicy
-        XCTAssertEqual(advanced.wrappedValue.routing, controls.proposal)
         XCTAssertNil(request.draft.configuration.orchestration.routing.defaultModel)
         request.draft.configuration.orchestration.routing.fast = .from(mini)
-        XCTAssertEqual(advanced.wrappedValue.routing.fast?.id, mini.id)
-        advanced.wrappedValue.routing.fast = .from(fast)
-        XCTAssertEqual(controls.proposal.fast?.id, fast.id)
-        advanced.wrappedValue.routing.enabled = false
-        XCTAssertFalse(controls.proposal.enabled)
-        advanced.wrappedValue.routing.enabled = true
-        XCTAssertTrue(controls.ready(controls.proposal))
-        XCTAssertFalse(request.draft.configuration.orchestration.workers)
-        advanced.wrappedValue.workers = true
+        XCTAssertEqual(controls.proposal.routing.fast?.id, mini.id)
+        request.draft.configuration.orchestration.routing.fast = .from(fast)
+        let unavailable = OrchestrationControls(settings: settings, setup: $request.draft.configuration.orchestration,
+                                                plan: plan, inventory: .init(models: []), catalog: RemoteModelCatalog())
+        XCTAssertTrue(unavailable.proposal.skill)
+        XCTAssertFalse(unavailable.proposal.workers)
         XCTAssertFalse(settings.decisionToolEnabled)
-        let balanced = try XCTUnwrap(controls.proposal.parameters(for: plan))
+        let balanced = try XCTUnwrap(controls.proposal.routing.parameters(for: plan))
         XCTAssertEqual(balanced["optimization"] as? String, "balanced")
         XCTAssertEqual(balanced["defaultModel"] as? [String: String], ["connectionId": connection.id.uuidString, "model": worker.modelID])
-        advanced.wrappedValue.routing.defaultModel = .from(mini)
-        var draft = request.draft.configuration.orchestration
-        draft.routing.optimization = .cost
+        // An older project could have a separately pinned complex-task model.
+        request.draft.configuration.orchestration.routing.reasoning = .from(worker)
+        request.draft.configuration.orchestration.routing.defaultModel = .from(mini)
+        request.draft.configuration.orchestration.routing.optimization = .cost
+        let draft = controls.proposal
 
         var restored = try JSONDecoder().decode(OrchestrationSetup.self, from: JSONEncoder().encode(draft))
         XCTAssertTrue(restored.workers)
@@ -445,15 +451,17 @@ private extension WorkspaceStore {
     func testOrchestrationMovesOnlyBundledCopiesAndPreservesImports() throws {
         var bundled = try ChatSkill.orchestration.get()
         bundled.enabled = true
-        let database = AppDatabase(directory: try directory())
-        let previous = ChatSkill(name: bundled.name, description: bundled.description, instructions:
-            bundled.instructions.replacingOccurrences(of: "Project Settings → Advanced → Model Roles",
-                                                      with: "Settings → Orchestration → Advanced → Model Roles"), enabled: true)
-        try database.set([previous], for: "skills")
-        let migrated = AppSettings(database: database)
-        XCTAssertTrue(migrated.skills.isEmpty)
-        XCTAssertEqual(migrated.activeSkills(for: migrated.legacyOrchestration), [bundled])
-        XCTAssertTrue(AppSettings(database: database).legacyOrchestration.skill)
+        for path in ["Project Settings → Advanced", "Settings → Orchestration → Advanced"] {
+            let database = AppDatabase(directory: try directory())
+            let previous = ChatSkill(name: bundled.name, description: bundled.description, instructions:
+                bundled.instructions.replacingOccurrences(of: "Project Settings → Enable Orchestration and review Models",
+                                                          with: "\(path) → Model Roles and Worker Agents"), enabled: true)
+            try database.set([previous], for: "skills")
+            let migrated = AppSettings(database: database)
+            XCTAssertTrue(migrated.skills.isEmpty)
+            XCTAssertEqual(migrated.activeSkills(for: migrated.legacyOrchestration), [bundled])
+            XCTAssertTrue(AppSettings(database: database).legacyOrchestration.skill)
+        }
 
         let custom = ChatSkill(name: bundled.name, description: "Custom", instructions: "Plan only.")
         let other = AppDatabase(directory: try directory())
