@@ -58,6 +58,34 @@ Plan, Worker, Fast and Decision models. With Orchestration enabled, click
 the model names in the composer to open the four pickers directly. Choosing
 a Decision Model for routing leaves the chat decision tool unchanged.
 
+Use **Preset** in either form or the composer’s **Orchestration Models**
+sheet to fill the roles. Install a chat model in **Local Models** first.
+
+| Preset | Plan | Worker | Fast | Decision |
+| --- | --- | --- | --- | --- |
+| Local | Local chat model | Same as Plan | Off | Off |
+| Local with Routing | Local chat model | Same as Plan | Smallest installed chat model | Installed local router |
+| Remote Plan + Local Workers | Connected remote model | Local chat model | Local when routing | Local when installed |
+
+Fritz keeps the selected local Plan or Worker when available. Otherwise it
+suggests the largest installed chat model for Worker. For a remote Plan, Fritz prefers the current connection and its recommended planning
+model. The remote provider receives your messages, shared context and worker
+reports and writes the final answer. Complex delegated tasks stay with the
+local Worker. Local-only sources still require a local Plan.
+
+**Local with Routing** requires a local Decision Model. The mixed preset
+uses one fixed local worker if no local Decision Model is available. When
+routing, Fritz prefers an installed PPLX Decider Flash and selects Fast by
+download size. Fast can share Worker. A distinct Fast model may require
+additional memory while the local Plan model is loaded.
+
+Review the editable choices before saving. Applying a preset keeps source
+restrictions and leaves worker access unchanged. **Set Up Orchestration**
+approves delegation. If a selected worker fails, Fritz reports the failure
+without retrying it on the remote planner.
+
+Without a preset, Fritz suggests roles based on the provider.
+
 | Provider | Plan | Worker | Fast |
 | --- | --- | --- | --- |
 | OpenAI | GPT-6.3 Astra | GPT-6.2 Sol | GPT-6 Luna |
@@ -99,8 +127,8 @@ assignment, a truncation marker if needed, its source category and its
 dependency count. Assignments can contain private details. The selected worker
 providers receive the full assignments, declared dependency reports and data
 from each worker’s enabled source. Extra requests can increase latency and cost.
-A local router classifies on this Mac. A separate Fast Model uses a remote
-provider. The Plan Model can reuse the resident chat model. **Include Local Chats** is required for any routing in a
+A local router classifies on this Mac. Fast can use a local or remote chat
+model. A matching local worker reuses the resident chat model. **Include Local Chats** is required for any routing in a
 Fritz-managed local chat. If the selected local model is already running,
 Fritz reuses it. Stop a different running decision model before routing locally.
 

@@ -160,7 +160,12 @@ impl Settings {
             ensure!(
                 connection.provider.category() == ModelCategory::Llm
                     && (!connection.provider.is_native()
-                        || (matches!(role, "default" | "reasoning") && same))
+                        || match role {
+                            "default" => same || parent.connection.provider != ProviderKind::Fritz,
+                            "fast" => true,
+                            "reasoning" => same,
+                            _ => false,
+                        })
                     && !target.model.trim().is_empty()
                     && target.model.len() <= 512,
                 "Choose an available {role} worker model in Project Settings → Advanced."
@@ -170,7 +175,9 @@ impl Settings {
                 WorkerModel {
                     connection: connection.clone(),
                     model: target.model.clone(),
-                    api_key: if same {
+                    api_key: if connection.provider.is_native() {
+                        None
+                    } else if same {
                         parent.api_key.clone()
                     } else {
                         provider::credential(connection, None)?

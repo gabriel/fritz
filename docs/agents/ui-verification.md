@@ -41,7 +41,14 @@ the following surfaces, include these behaviors:
   in the pickers. Check Opus / Sonnet / Haiku for Anthropic and OpenRouter
   and Carbon / Hydrogen / Flash for Gemini. Check duplicate connection names,
   missing models and keyboard disclosure. Verify there is no Optimization
-  picker in setup or Advanced. Compare the same four editable rows in
+  picker in setup or Advanced. In setup, Project Settings and the composer,
+  apply Local, Local with Routing and Remote Plan + Local Workers. Check
+  missing downloads and connections, a shared or separate Fast model,
+  switching remote providers, Cancel, Save and explicit worker approval.
+  Verify local-only source restrictions survive each preset. Reopen the
+  project and compare the saved roles. With a remote planner, check that
+  complex assignments stay local and protected sources remain blocked.
+  Compare the same four editable rows in
   Advanced → Model Roles before and after connecting a provider. Edit Plan
   and Fast in Advanced, then Worker and Decision in the main form. Reopen
   Advanced and verify all four choices match. Check decision setup and
