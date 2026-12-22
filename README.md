@@ -63,9 +63,13 @@ follow-up questions, time calculations, file actions and reminder intent.
    the assembled prompt and token estimate. Click the free-memory indicator
    at the top right to open **Local Models** or **Remote Models**. In a project,
    choose **Orchestration** there to open **Project Settings**.
-   Expand **Models** to review or change the Plan, Worker, Fast and Decision
-   models. Saving enables [read-only workers](docs/chat.md#worker-agents)
-   when the roles are available. Otherwise the Plan Model works alone.
+   Use **Preset** to start with **Local**, **Local with Routing**, or
+   **Remote Plan + Local Workers**. The remote planner receives your messages
+   and worker reports and writes the final answer. Review the
+   [preset requirements](docs/decision-models.md#worker-routing) and expand
+   **Models** to edit Plan, Worker, Fast and Decision. Saving enables
+   [read-only workers](docs/chat.md#worker-agents) when the required roles
+   are available. Otherwise the Plan Model works alone.
    For OpenAI, **Astra / Sol / Luna** means GPT-6.3 Astra for Plan,
    GPT-6.2 Sol for Worker and GPT-6 Luna for both Fast and Decision.
    **Advanced** contains the [planning instructions](docs/chat.md#orchestration-skill)

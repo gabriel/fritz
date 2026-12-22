@@ -179,7 +179,9 @@ async fn chat_process(
     decisions: &DecisionSessions,
     emit: impl Fn(Value),
 ) -> Result<()> {
-    let is_local = input.input.connection.provider == config::ProviderKind::Fritz;
+    let is_local = input.input.connection.provider == config::ProviderKind::Fritz
+        || matches!(&input.worker_models, Some(harness::routing::Prepared::Ready(models))
+            if models.values().any(|m| m.connection.provider == config::ProviderKind::Fritz));
     if is_local {
         memory::Pressure::read()?.ensure_start()?;
     }

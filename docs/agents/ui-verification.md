@@ -45,6 +45,13 @@ the following surfaces, include these behaviors:
   picker in setup or Advanced. Verify that Advanced shows Instructions
   and worker access only. Check decision setup and cancellation. Verify the
   role choices survive opening and closing Advanced.
+  In setup, Project Settings and the composer, apply Local, Local with
+  Routing and Remote Plan + Local Workers. Check missing downloads and
+  connections, a shared or separate Fast model, switching remote providers,
+  Cancel and Save. Verify local-only source restrictions survive each preset.
+  Reopen the project and compare the saved roles. With a remote planner,
+  check that complex assignments stay local and protected sources remain blocked.
+  With no local router, verify the mixed preset runs a fixed local worker.
 - **Window and toolbar:** traffic lights, drag regions, resize/minimum width,
   and Settings opening with Command-comma. Verify one chat detail and a collapsible sidebar.
   Widen the sidebar, then narrow the window to its minimum and expand it again.

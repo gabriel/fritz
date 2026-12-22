@@ -390,6 +390,86 @@ private extension WorkspaceStore {
         await restored.shutdown()
     }
 
+    func testLocalPresetsKeepDelegatedRolesOnDeviceAcrossSaves() throws {
+        let settings = AppSettings(database: AppDatabase(directory: try directory()))
+        let remote = ProviderConnection(name: "Remote", provider: .openAI, modelID: "gpt-6.2-sol")
+        let sol = ChatModelOption(connection: remote)
+        let astra = ChatModelOption(connection: remote, model: .init(id: "gpt-6.3-astra", displayName: "Astra"))
+        let local = ChatModelOption(connection: ProviderConnection(name: "Local", provider: .fritz,
+                                                                   modelID: "inkling-2-mini-iq4_nl"))
+        let small = ChatModelOption(connection: ProviderConnection(name: "Small", provider: .fritz,
+                                                                   modelID: "qwen2.5-1.5b-instruct-q4_k_m"))
+        let models = [sol, local, small, astra]
+        settings.workerModels = { models }
+        settings.decisionModel = "remote:\(remote.id)"
+        let inventory = DecisionModelInventory(models: [
+            .init(id: settings.decisionModel, name: "Remote", modelId: "gpt-6-luna"),
+            .init(id: "local:laya-en", name: "Laya English", modelId: "laya-en"),
+        ])
+        let presets = OrchestrationPresets(plan: sol, workerID: local.id, models: models,
+                                           catalog: NativeModelDescriptor.catalog, inventory: inventory)
+        @Bindable var request = ProjectEditorRequest(newProjectWith: settings)
+        request.draft.configuration.orchestration.routing.restrictSource("mail", local: true)
+        request.draft.configuration.orchestration.routing.reasoning = .from(sol)
+        let selections = try [(XCTUnwrap(presets.hybrid), astra, true), (XCTUnwrap(presets.routed), local, true),
+                              (XCTUnwrap(presets.local), local, false)]
+        for (preset, plan, routed) in selections {
+            XCTAssertEqual(preset.plan.id, plan.id)
+            request.apply(preset)
+            let controls = OrchestrationControls(settings: settings, setup: $request.draft.configuration.orchestration,
+                                                 plan: preset.plan, inventory: inventory, catalog: RemoteModelCatalog())
+            XCTAssertFalse(request.draft.configuration.orchestration.workers)
+            let saved = try JSONDecoder().decode(OrchestrationSetup.self, from: JSONEncoder().encode(controls.proposal))
+            XCTAssertTrue(saved.workers)
+            let reopened = OrchestrationControls(settings: settings, setup: .constant(saved),
+                                                 plan: preset.plan, inventory: inventory, catalog: RemoteModelCatalog())
+            XCTAssertEqual(reopened.proposal, saved)
+            let params = try XCTUnwrap(saved.routing.parameters(for: preset.plan))
+            XCTAssertEqual(params["localOnlySources"] as? [String], ["mail"])
+            XCTAssertEqual((params["defaultModel"] as? [String: String])?["model"], local.modelID)
+            XCTAssertNil(params["reasoning"], "Complex work must stay with the local worker")
+            if plan.id == local.id { XCTAssertNil(saved.routing.parameters(for: astra)) }
+            if !routed {
+                XCTAssertNil(params["decisionModel"])
+                XCTAssertNil(params["fast"])
+            } else {
+                XCTAssertEqual(params["decisionModel"] as? String, "local:laya-en")
+                XCTAssertEqual((params["fast"] as? [String: String])?["model"], small.modelID)
+                XCTAssertFalse(saved.routing.available(in: [local, astra]))
+            }
+        }
+        XCTAssertFalse(settings.decisionToolEnabled)
+    }
+
+    func testHybridWithoutLocalRouterUsesFixedWorkersEvenWithRemoteDecisions() throws {
+        let remote = ChatModelOption(connection: ProviderConnection(name: "Remote", provider: .anthropic, modelID: "custom"))
+        let local = ChatModelOption(connection: ProviderConnection(name: "Local", provider: .fritz, modelID: "installed"))
+        let inventory = DecisionModelInventory(models: [.init(id: "remote:test", name: "Luna", modelId: "gpt-6-luna")])
+        let presets = OrchestrationPresets(plan: local, workerID: nil, models: [remote, local],
+                                           catalog: [], inventory: inventory)
+        XCTAssertNil(presets.routed)
+        let hybrid = try XCTUnwrap(presets.hybrid)
+        XCTAssertNil(hybrid.decision)
+        XCTAssertNil(hybrid.fast)
+        XCTAssertEqual(hybrid.worker.id, local.id)
+        XCTAssertEqual(hybrid.plan.id, remote.id)
+        let settings = AppSettings(database: AppDatabase(directory: try directory()))
+        settings.workerModels = { [remote, local] }
+        @Bindable var request = ProjectEditorRequest(newProjectWith: settings)
+        request.apply(hybrid)
+        let setup = OrchestrationControls(settings: settings, setup: $request.draft.configuration.orchestration,
+                                          plan: remote, inventory: inventory, catalog: RemoteModelCatalog()).proposal
+        XCTAssertTrue(setup.workers)
+        let params = try XCTUnwrap(setup.routing.parameters(for: remote))
+        XCTAssertNil(params["decisionModel"])
+        XCTAssertNil(params["reasoning"])
+        let catalogOnly = ChatModelOption(id: "catalog:local", displayName: "Local", provider: .fritz, modelID: "local")
+        let uninstalled = OrchestrationPresets(plan: remote, workerID: nil, models: [remote, catalogOnly],
+                                               catalog: [], inventory: inventory)
+        XCTAssertNil(uninstalled.hybrid)
+        XCTAssertNil(uninstalled.local)
+    }
+
     func testRoutedPlanFollowsChatWithoutChangingApprovedWorkers() throws {
         let database = AppDatabase(directory: try directory())
         let settings = AppSettings(database: database)

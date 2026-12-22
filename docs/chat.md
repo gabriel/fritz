@@ -72,7 +72,8 @@ you reopen the chat. To detach it permanently, choose **No Directory** under
 **Project Settings → Directory** and save.
 If a folder goes missing you can still read the transcript and edit the project.
 
-With Orchestration enabled, expand **Models** to change the Plan, Worker,
+With Orchestration enabled, choose a [preset](decision-models.md#worker-routing)
+or expand **Models** to change the Plan, Worker,
 Fast and Decision models. Changes stay in the draft until you save the project.
 **Advanced** includes worker access and source restrictions. Turning
 Orchestration off hides those controls and shows **Default Model**.
@@ -262,16 +263,18 @@ Give me one plan for the day.” [Connect those sources](connected-apps.md) firs
 
 The chat model decides when to delegate. It can plan up to four tasks for a
 message and give each worker a separate assignment. Two independent requests
-can run at once with a remote provider. Local workers take turns on the loaded
-model. Workers can use the results of earlier tasks, and Fritz skips a task if
+can run at once when the planner and workers are all remote. With a local
+planner or worker, tasks run one at a time. Workers can use the results of earlier tasks, and Fritz skips a task if
 one of its dependencies fails. The original chat combines the findings.
 
 - The Plan Model follows the chat selection and can also perform complex
   tasks as an isolated worker. Switching chats leaves the approved
   Worker, Fast and Decision models unchanged.
-- A Fritz-managed local default can run workers only in chats using that same
-  local model. Using remote workers or automatic routing in a local chat requires
-  **Advanced → Include Local Chats**.
+- **Local** and **Local with Routing** use the same local model for Plan
+  and Worker. **Remote Plan + Local Workers** sends the conversation and
+  reports to a remote planner. Its workers and any routing stay on this Mac.
+  The remote planner also writes the answer. In a local chat, remote workers
+  or automatic routing require **Advanced → Include Local Chats**.
 - **Advanced → Local-Only Worker Sources** restricts delegation for Calendar, Reminders,
   Mail, Past Chats or Folder. Protected tasks require a Fritz local chat and
   matching default worker, plus a local router if routing is enabled. Reports
