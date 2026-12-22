@@ -9,6 +9,7 @@ use whatsapp_rust::wacore::store::DevicePropsOverride;
 use whatsapp_rust::wacore::store::traits::DeviceStore;
 use whatsapp_rust::waproto::whatsapp::device_props::PlatformType;
 
+mod groups;
 mod remote;
 mod store;
 
@@ -25,7 +26,7 @@ struct Status {
     qr: Option<String>,
     expires_at: Option<u64>,
     message: Option<String>,
-    destination: Option<Destination>,
+    group_access: Vec<groups::GroupAccess>,
     remote_enabled: bool,
     remote_epoch: String,
     #[serde(skip)]
@@ -44,7 +45,7 @@ impl Default for Status {
             qr: None,
             expires_at: None,
             message: None,
-            destination: None,
+            group_access: Vec::new(),
             remote_enabled: false,
             remote_epoch: Uuid::new_v4().to_string(),
             remote: remote::Inbox::default(),
@@ -199,34 +200,9 @@ fn request_result(owner: &WhatsAppService, request: &AgentHttpRequest) -> Result
                 .sort_by(|a, b| a.name.cmp(&b.name).then(a.id.cmp(&b.id)));
             Ok(json!({"groups": service.groups}))
         }
-        ("POST", "/v1/whatsapp/destination") => {
-            service.connected_client()?;
-            #[derive(serde::Deserialize)]
-            #[serde(deny_unknown_fields)]
-            struct Selection {
-                id: String,
-            }
-            let selection: Selection = serde_json::from_slice(&request.body)
-                .map_err(|_| Error::usage("Choose a WhatsApp group."))?;
-            let destination = service
-                .groups
-                .iter()
-                .find(|g| g.id == selection.id)
-                .cloned()
-                .ok_or_else(|| Error::usage("Refresh groups and choose a listed group."))?;
-            let bytes = serde_json::to_vec(&destination)
-                .map_err(|_| failure("Could not encode the group selection."))?;
-            security_framework::passwords::set_generic_password(
-                &service.keychain_service,
-                "destination-v1",
-                &bytes,
-            )
-            .map_err(|_| failure("Could not save the group selection in Keychain."))?;
-            let mut status = service.status.lock().unwrap();
-            status.destination = Some(destination);
-            remote::invalidate(&mut status);
-            drop(status);
-            service.snapshot()
+        ("POST", "/v1/whatsapp/groups/access") => service.set_group_access(&request.body),
+        ("POST", "/v1/whatsapp/groups/messages") => {
+            groups::read_messages(&service.status.lock().unwrap(), &request.body)
         }
         _ => Err(Error::usage("Unknown WhatsApp route or method.")),
     }
@@ -267,23 +243,22 @@ fn prepare_send(status: &Status, body: &[u8]) -> Result<(whatsapp_rust::Jid, Str
             "Connect an account in Settings → WhatsApp before sending.",
         ));
     }
-    let destination = status
-        .destination
-        .as_ref()
-        .ok_or_else(|| Error::usage("Choose a notification group in Settings → WhatsApp."))?;
     if request
-        .expected_destination_id
+        .expected_epoch
         .as_ref()
-        .is_some_and(|id| id != &destination.id)
-        || request
-            .expected_epoch
-            .as_ref()
-            .is_some_and(|epoch| epoch != &status.remote_epoch)
+        .is_some_and(|epoch| epoch != &status.remote_epoch)
     {
         return Err(Error::usage(
-            "The WhatsApp connection or destination changed. Review the message again.",
+            "WhatsApp access changed. Review the message again.",
         ));
     }
+    let mut writable = status.group_access.iter().filter(|g| g.write);
+    let destination = match request.expected_destination_id {
+        Some(id) => writable.find(|g| g.group.id == id),
+        None => writable.next().filter(|_| writable.next().is_none()),
+    }
+    .map(|g| &g.group)
+    .ok_or_else(|| Error::usage("Choose one WhatsApp group with write access."))?;
     let jid: whatsapp_rust::Jid = destination.id.parse().map_err(|_| {
         Error::usage("The saved WhatsApp group is invalid. Choose it again in Settings → WhatsApp.")
     })?;
@@ -339,19 +314,7 @@ impl Service {
         if !status.enabled {
             status.phase = "disabled".into();
         }
-        match security_framework::passwords::get_generic_password(
-            &keychain_service,
-            "destination-v1",
-        ) {
-            Ok(bytes) => {
-                status.destination = Some(
-                    serde_json::from_slice(&bytes)
-                        .map_err(|_| failure("Saved WhatsApp group is invalid."))?,
-                )
-            }
-            Err(e) if e.code() == security_framework_sys::base::errSecItemNotFound => {}
-            Err(_) => return Err(failure("Could not read WhatsApp settings from Keychain.")),
-        }
+        status.group_access = groups::load(&keychain_service)?;
         status.remote_enabled = remote::load_enabled(&keychain_service)?;
         let backend = store::KeychainBackend::open(keychain_service.clone())
             .map_err(|_| failure("Could not read WhatsApp connection from Keychain."))?;
@@ -415,6 +378,9 @@ impl Service {
         {
             let mut status = self.status.lock().unwrap();
             status.enabled = enabled;
+            for group in &mut status.group_access {
+                group.clear();
+            }
             remote::invalidate(&mut status);
             status.qr = None;
             status.expires_at = None;
@@ -441,6 +407,7 @@ impl Service {
             return Ok(());
         }
         self.stop()?;
+        self.groups.clear();
         let backend = store::KeychainBackend::open(self.keychain_service.clone())
             .map_err(|_| failure("Could not read WhatsApp connection from Keychain."))?;
         {
@@ -468,7 +435,20 @@ impl Service {
             })
             .on_qr_code(move |code, validity| {
                 let status = qr_status.clone();
-                async move { let mut s = status.lock().unwrap(); if !s.enabled { return; } s.phase = "pairing".into(); s.qr = Some(code); s.expires_at = Some(now() + validity.as_secs()); s.message = None; }
+                async move {
+                    let mut s = status.lock().unwrap();
+                    if !s.enabled { return; }
+                    // A new account must never inherit the previous device's permissions.
+                    if !s.group_access.is_empty() || s.remote_enabled {
+                        s.phase = "error".into();
+                        s.message = Some("Remove the saved WhatsApp connection before pairing again.".into());
+                        return;
+                    }
+                    s.phase = "pairing".into();
+                    s.qr = Some(code);
+                    s.expires_at = Some(now() + validity.as_secs());
+                    s.message = None;
+                }
             })
             .on_connected(move |_| {
                 let status = connected_status.clone();
@@ -483,7 +463,7 @@ impl Service {
                     match &*event {
                         Event::Disconnected(_) if s.phase == "connected" => { s.phase = "connecting".into(); reconnect_started.store(now(), std::sync::atomic::Ordering::Relaxed); },
                         Event::PairingQrCodesExhausted(_) => { s.phase = "expired".into(); s.qr = None; s.expires_at = None; s.message = Some("Pairing expired. Request a new QR code.".into()); },
-                        Event::LoggedOut(_) => { s.phase = "error".into(); s.qr = None; s.expires_at = None; s.message = Some("This device was unlinked. Remove the saved connection and pair again.".into()); },
+                        Event::LoggedOut(_) => { remote::invalidate(&mut s); for group in &mut s.group_access { group.clear(); } s.saved = false; s.phase = "error".into(); s.qr = None; s.expires_at = None; s.message = Some("This device was unlinked. Remove the saved connection and pair again.".into()); },
                         Event::PairError(_) => { s.phase = "error".into(); s.qr = None; s.expires_at = None; s.message = Some("Pairing failed. Try again.".into()); },
                         _ => {},
                     }
@@ -632,7 +612,10 @@ mod tests {
         assert_eq!(snapshot["connection"]["remote_enabled"], true);
         assert_eq!(snapshot["connection"]["phase"], "disabled");
         assert_eq!(snapshot["connection"]["saved"], true);
-        assert_eq!(snapshot["connection"]["destination"]["id"], "fixture@g.us");
+        assert_eq!(
+            snapshot["connection"]["group_access"],
+            json!([{"id":"fixture@g.us","name":"Fritz","read":false,"write":true}])
+        );
         assert!(restored.handle.is_none());
         assert_eq!(
             security_framework::passwords::get_generic_password(&fixture.0, "session-v1").unwrap(),
@@ -655,13 +638,96 @@ mod tests {
     }
 
     #[test]
-    fn sending_uses_only_the_saved_group_and_preserves_text() {
+    fn access_changes_require_listed_groups_and_allow_offline_revocation() {
+        let fixture = Fixture(format!("dev.fritz.whatsapp.tests.{}", uuid::Uuid::new_v4()));
+        let config = Config {
+            keychain_service: fixture.0.clone(),
+            app_name: "Fritz".into(),
+            reply_name: "Fritz".into(),
+            command_prefix: "/fritz".into(),
+        };
+        let mut service = Service::with_config(config.clone()).unwrap();
+        {
+            let mut status = service.status.lock().unwrap();
+            status.saved = true;
+            status.phase = "connected".into();
+        }
+        for id in ["1@g.us", "2@g.us"] {
+            service.groups.push(Destination {
+                id: id.into(),
+                name: "Team".into(),
+            });
+        }
+        let change = |service: &Service, id: &str, read: bool, write: bool| {
+            let epoch = service.status.lock().unwrap().remote_epoch.clone();
+            serde_json::to_vec(&json!({"id":id,"read":read,"write":write,"expectedEpoch":epoch}))
+                .unwrap()
+        };
+        assert!(
+            service
+                .set_group_access(&change(&service, "3@g.us", true, true))
+                .is_err()
+        );
+        let first = change(&service, "1@g.us", true, false);
+        service.set_group_access(&first).unwrap();
+        assert!(service.set_group_access(&first).is_err());
+        let result = service
+            .set_group_access(&change(&service, "2@g.us", false, true))
+            .unwrap();
+        assert_eq!(
+            result["connection"]["group_access"],
+            json!([
+                {"id":"1@g.us","name":"Team","read":true,"write":false},
+                {"id":"2@g.us","name":"Team","read":false,"write":true}
+            ])
+        );
+        service.status.lock().unwrap().group_access[0].record("msg", now() + 1, false, "Sensitive");
+        service
+            .set_group_access(&change(&service, "1@g.us", false, false))
+            .unwrap();
+        service
+            .set_group_access(&change(&service, "1@g.us", true, false))
+            .unwrap();
+        {
+            let status = service.status.lock().unwrap();
+            let body =
+                serde_json::to_vec(&json!({"id":"1@g.us","expectedEpoch":status.remote_epoch}))
+                    .unwrap();
+            assert_eq!(
+                groups::read_messages(&status, &body).unwrap(),
+                json!({"messages":[]})
+            );
+        }
+        service.set_enabled(false).unwrap();
+        service.groups.clear();
+        assert!(
+            service
+                .set_group_access(&change(&service, "1@g.us", true, true))
+                .is_err()
+        );
+        service
+            .set_group_access(&change(&service, "1@g.us", false, false))
+            .unwrap();
+        drop(service);
+        let restored = Service::with_config(config).unwrap();
+        assert_eq!(
+            restored.snapshot().unwrap()["connection"]["group_access"],
+            json!([{"id":"2@g.us","name":"Team","read":false,"write":true}])
+        );
+    }
+
+    #[test]
+    fn sending_requires_one_writable_group_and_preserves_text() {
         let mut status = Status {
             saved: true,
-            destination: Some(Destination {
-                id: "123456@g.us".into(),
-                name: "Fritz".into(),
-            }),
+            group_access: vec![groups::GroupAccess::new(
+                Destination {
+                    id: "123456@g.us".into(),
+                    name: "Fritz".into(),
+                },
+                false,
+                true,
+            )],
             ..Status::default()
         };
         let (jid, text) =
@@ -687,9 +753,19 @@ mod tests {
         }))
         .unwrap();
         assert!(prepare_send(&status, &approved).is_ok());
-        status.destination.as_mut().unwrap().id = "654321@g.us".into();
+        let mut second = status.group_access[0].clone();
+        second.group.id = "654321@g.us".into();
+        status.group_access.push(second);
+        assert!(prepare_send(&status, br#"{"text":"ambiguous"}"#).is_err());
+        assert_eq!(
+            prepare_send(&status, &approved).unwrap().0.to_string(),
+            "123456@g.us"
+        );
+        status.group_access[0].write = false;
+        status.group_access[0].read = true;
         assert!(prepare_send(&status, &approved).is_err());
-        status.destination.as_mut().unwrap().id = "123456@g.us".into();
+        status.group_access.remove(1);
+        status.group_access[0].write = true;
         remote::invalidate(&mut status);
         assert!(prepare_send(&status, &approved).is_err());
         let body = br#"{"text":"Final response"}"#;
@@ -699,9 +775,9 @@ mod tests {
         status.saved = false;
         assert!(prepare_send(&status, body).is_err());
         status.saved = true;
-        status.destination.as_mut().unwrap().id = "123@s.whatsapp.net".into();
+        status.group_access[0].group.id = "123@s.whatsapp.net".into();
         assert!(prepare_send(&status, body).is_err());
-        status.destination = None;
+        status.group_access.clear();
         assert!(prepare_send(&status, body).is_err());
     }
 

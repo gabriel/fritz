@@ -42,9 +42,10 @@ when you save. Select **Choose Directory…** to use an existing folder or **No 
 to work without one.
 
 Click **Continue** to choose a provider and **Plan Model**. New projects
-start with Orchestration enabled for planning when the built-in skill is
-available. Worker routing requires separate approval. Turn off **Enable
-Orchestration** to choose a **Default Model**.
+start with Orchestration enabled when the built-in skill is available.
+Review the models before clicking **Create Project**. Fritz can delegate
+tasks to the selected providers, which may charge for additional requests.
+Turn off **Enable Orchestration** to choose a **Default Model**.
 Use **Back** to change the name or folder without losing your model choices.
 If you already have a project, **Cancel** returns to its current chat.
 Changes apply only to this project. If there is no default model, **Create Without Model** lets you connect
@@ -71,10 +72,10 @@ you reopen the chat. To detach it permanently, choose **No Directory** under
 **Project Settings → Directory** and save.
 If a folder goes missing you can still read the transcript and edit the project.
 
-With Orchestration enabled, expand **Models** to change the Plan, Worker,
-Fast and Decision models. **Advanced → Model Roles** edits the same choices.
-Changes in either view stay in the draft until you save the project.
-**Advanced** also includes worker access and source restrictions. Turning
+With Orchestration enabled, choose a [preset](decision-models.md#worker-routing)
+or expand **Models** to change the Plan, Worker,
+Fast and Decision models. Changes stay in the draft until you save the project.
+**Advanced** includes worker access and source restrictions. Turning
 Orchestration off hides those controls and shows **Default Model**.
 Projects that previously used app defaults keep those choices in their own
 settings after upgrading.
@@ -115,12 +116,10 @@ composer to open **Orchestration Models**. The four roles are already expanded.
 - **Plan Model** opens the chat model list, including Thinking and Speed when supported.
   The picker starts with the open chat’s model, even in an older conversation.
 - **Worker Model**, **Fast Model** and **Decision Model** use the project’s
-  [routing settings](decision-models.md#worker-routing). With a fixed worker,
-  Fast and Decision are disabled. Open **Advanced** to change routing.
+  [routing settings](decision-models.md#worker-routing).
 
 **Save** applies your edits. Changing only worker or routing choices leaves the
-chat model and the project’s default chat model alone. If workers are off,
-**Set Up Orchestration** approves routing. **Cancel** discards the role edits.
+chat model and the project’s default chat model alone. **Cancel** discards the role edits.
 
 With Orchestration off, the composer opens the chat model list directly.
 The list includes model search, provider filtering, recent selections, and
@@ -190,23 +189,24 @@ Context while preserving individual selections.
 
 ### Orchestration skill
 
-Orchestration lets the chat model use the built-in skill to plan a request.
-You can toggle it in **New Project** or **Project Settings**. In both forms,
-expand **Models** to review the [four model roles](decision-models.md#worker-routing).
+**Enable Orchestration** in **New Project** or **Project Settings** controls
+planning, routing and read-only delegation together. Expand **Models** to
+review the [four roles](decision-models.md#worker-routing). Simple requests
+can go straight to the Plan Model. For more involved work, Fritz can send
+task excerpts to the Decision Model and assignments, reports and data from
+enabled sources to worker providers. Extra requests may cost more.
+
+**Create Project** or **Save** enables delegation when the selected models
+are available and permitted. Otherwise, the Plan Model can still work alone.
 Select [How orchestration works](https://getfritz.app/architecture/#orchestration)
-to learn how Fritz divides tasks among models. **Set Up Orchestration** saves
-the project and lets Fritz route tasks to workers.
-If the roles are incomplete, you can still save planning alone.
-Worker providers can receive assignments,
-reports and data from enabled sources. Extra requests may cost more.
+to learn how Fritz divides tasks among models.
 
-Turning off orchestration disables both the built-in skill and worker agents.
-Fritz keeps your model and routing choices in **Advanced**. Turning orchestration
-back on starts with planning only. The decision tool is independent.
+Turning orchestration off stops planning with the built-in skill and disables
+delegation. Fritz keeps the role selections and privacy settings for when you
+turn it back on. The chat decision tool is independent.
 
-In **Advanced**, review **Instructions** and control **Orchestration Skill**
-and **Worker Agents** separately. The skill grants no access to sources and
-works independently of **Context → Skills**. If you previously imported a
+Review the built-in **Instructions** in **Advanced**. The skill grants no access
+to sources and works independently of **Context → Skills**. If you previously imported a
 skill named `orchestration`, Fritz keeps it. Remove that copy before enabling
 the built-in skill.
 
@@ -249,14 +249,13 @@ and previous conversations intact.
 - Import only trusted instructions. Keep secrets out of both the header and
   body. A skill grants no access to folders or apps. Scripts, companion files,
   and external runtimes are outside the skill format Fritz supports. Skills can
-  request workers only if you enable them separately.
+  request workers only when the project allows delegation through Orchestration.
 
 ## Worker agents
 
-In **New Project** or **Project Settings** with Orchestration on, open
-**Advanced**, choose a **Worker Model**, then turn on **Worker Agents**.
-Turn off **Worker Agents** to stop delegation while keeping your choices. If a selected worker model
-becomes unavailable, Fritz keeps ordinary chat available without delegation.
+To delegate tasks, turn on **Enable Orchestration**, review **Models** and
+save the project. If a selected worker model becomes unavailable, ordinary
+chat remains available. Review the roles and save again after setup.
 
 With a chat model that supports tools, try asking
 “Use one worker to check tomorrow’s calendar and another to review my reminders.
@@ -264,18 +263,19 @@ Give me one plan for the day.” [Connect those sources](connected-apps.md) firs
 
 The chat model decides when to delegate. It can plan up to four tasks for a
 message and give each worker a separate assignment. Two independent requests
-can run at once with a remote provider. Local workers take turns on the loaded
-model. Workers can use the results of earlier tasks, and Fritz skips a task if
+can run at once when the planner and workers are all remote. With a local
+planner or worker, tasks run one at a time. Workers can use the results of earlier tasks, and Fritz skips a task if
 one of its dependencies fails. The original chat combines the findings.
 
-- The Plan Model follows the chat selection. When you approve
-  [task routing](decision-models.md#worker-routing), that model can also perform
-  complex tasks as an isolated worker. Switching chats leaves the approved
+- The Plan Model follows the chat selection and can also perform complex
+  tasks as an isolated worker. Switching chats leaves the approved
   Worker, Fast and Decision models unchanged.
-- A Fritz-managed local default can run workers only in chats using that same
-  local model. Using remote workers or automatic routing in a local chat requires
-  **Include Local Chats**.
-- **Local-Only Worker Sources** restricts delegation for Calendar, Reminders,
+- **Local** and **Local with Routing** use the same local model for Plan
+  and Worker. **Remote Plan + Local Workers** sends the conversation and
+  reports to a remote planner. Its workers and any routing stay on this Mac.
+  The remote planner also writes the answer. In a local chat, remote workers
+  or automatic routing require **Advanced → Include Local Chats**.
+- **Advanced → Local-Only Worker Sources** restricts delegation for Calendar, Reminders,
   Mail, Past Chats or Folder. Protected tasks require a Fritz local chat and
   matching default worker, plus a local router if routing is enabled. Reports
   passed through other workers retain the restriction. Web workers cannot

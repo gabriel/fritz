@@ -151,12 +151,11 @@ struct ChatComposer: View {
 }
 
 private struct ChatLocalModelButton: View {
-    @Environment(\.isEnabled) private var isEnabled
     let status: ModelsRuntimeSession.Status
     let modelName: String
     let action: () -> Void
 
-    private var title: String {
+    private var title: LocalizedStringKey {
         switch status {
         case .starting: "Cancel Start of \(modelName)"
         case .running: "Stop \(modelName)"
@@ -166,29 +165,10 @@ private struct ChatLocalModelButton: View {
     }
 
     var body: some View {
-        Button(action: action) {
-            Image(systemName: status == .stopped || status == .failed ? "play.fill" : "xmark")
-                .font(.system(size: 10, weight: .semibold))
-                .frame(width: 26, height: 26)
-                .contentShape(Circle())
-                .modifier(ChatLocalModelButtonSurface(isEnabled: isEnabled))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(title)
-        .help(title)
-    }
-}
-
-private struct ChatLocalModelButtonSurface: ViewModifier {
-    let isEnabled: Bool
-
-    func body(content: Content) -> some View {
-        let label = content.opacity(isEnabled ? 1 : 0.45)
-        if #available(macOS 26.0, *) {
-            label.glassEffect(.regular.interactive(isEnabled), in: Circle())
-        } else {
-            label.background(.quaternary, in: Circle())
-        }
+        FritzIconButton(title, systemImage: status == .stopped || status == .failed ? "play.fill" : "xmark",
+                        action: action)
+            .font(.system(size: 10, weight: .semibold))
+            .controlSize(.small)
     }
 }
 

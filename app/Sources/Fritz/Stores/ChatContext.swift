@@ -163,7 +163,7 @@ struct ChatContextOptions: Equatable {
         if !disabled.contains(.web) { tools += WebResearch.Tool.allCases.map(\.rawValue) }
         if !disabled.contains(.integrations), let integrations {
             tools += integrations.tools.map(\.rawValue)
-            params["desktopChannels"] = integrations.destinations.keys.map(\.rawValue).sorted()
+            params["desktopChannels"] = integrations.writableChannels
         }
         if !tools.isEmpty { params["desktopTools"] = tools.sorted() }
         return params

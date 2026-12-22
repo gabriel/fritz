@@ -50,8 +50,23 @@ public struct IntegrationClient: Sendable {
     let response: WhatsAppGroupsData = try await request("whatsapp/groups")
     return response.groups
   }
-  public func selectWhatsAppGroup(_ id: String) async throws -> WhatsAppConnection {
-    try await connection("destination", body: json(["id": id]))
+  public func setWhatsAppGroupAccess(_ id: String, read: Bool, write: Bool, expectedEpoch: String)
+    async throws -> WhatsAppConnection
+  {
+    struct Change: Encodable {
+      let id: String
+      let read: Bool
+      let write: Bool
+      let expectedEpoch: String
+    }
+    let change = Change(id: id, read: read, write: write, expectedEpoch: expectedEpoch)
+    return try await connection("groups/access", body: json(change))
+  }
+  public func whatsAppMessages(_ id: String, expectedEpoch: String) async throws -> [WhatsAppMessage] {
+    struct Response: Decodable { let messages: [WhatsAppMessage] }
+    let response: Response = try await request(
+      "whatsapp/groups/messages", method: "POST", body: json(["id": id, "expectedEpoch": expectedEpoch]))
+    return response.messages
   }
   public func setWhatsAppRemoteEnabled(_ enabled: Bool) async throws -> WhatsAppConnection {
     try await connection("remote/enabled", body: json(["enabled": enabled]))

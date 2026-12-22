@@ -146,15 +146,8 @@ public struct ChatComposer<Models: View>: View {
 
             HStack(spacing: 6) {
                 if let attach {
-                    Button(action: attach) {
-                        Image(systemName: "paperclip")
-                            .frame(width: 28, height: 28)
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Attach Files…")
-                    .help("Attach Files…")
-                    .disabled(!canAttach)
+                    FritzIconButton("Attach Files…", systemImage: "paperclip", action: attach)
+                        .disabled(!canAttach)
                 }
 
                 leadingAccessory
@@ -162,17 +155,17 @@ public struct ChatComposer<Models: View>: View {
 
                 models()
 
-                Button(action: performPrimaryAction) {
+                FritzIconButton(isResponding ? "Stop" : "Send",
+                                help: isResponding ? "Stop Agent" : "Send Message",
+                                isPrimary: true, action: performPrimaryAction) {
                     Image(systemName: isResponding ? "stop.fill" : "arrow.up")
                         .font(isResponding ? .callout.weight(.bold) : .system(size: 15, weight: .regular))
                         .frame(width: 28, height: 28)
                         .contentShape(Circle())
                 }
-                .buttonStyle(FritzButtonStyle(.floatingPrimary, size: .regular, shape: .circle))
-                .accessibilityLabel(isResponding ? "Stop" : "Send")
+                .controlSize(.regular)
                 .disabled(!isResponding && !canSend)
                 .keyboardShortcut(isResponding ? .cancelAction : .defaultAction)
-                .help(isResponding ? "Stop Agent" : "Send Message")
             }
             .modifier(FritzGlassControlGroup())
             .frame(maxWidth: .infinity, alignment: .trailing)

@@ -105,11 +105,24 @@ Fritz uses EventKit for read access only.
 
 Open **Settings → WhatsApp**, choose **Connect WhatsApp**, and scan the QR code
 from **WhatsApp → Settings → Linked Devices → Link a Device** on your phone.
-Select a group and use **Send Test Notification** to verify delivery. Fritz stores
-its linked-device credentials in macOS Keychain.
+Under **Group access**, search for groups and set **Read** and **Write**
+independently for each one. New groups start with both off. Fritz stores the
+permissions and linked-device credentials in macOS Keychain.
 
-Enable **Remote control** to send `/fritz <message>` from the linked account in
-that group while Fritz is open. Each message starts a separate chat with the
+- **Read** lets you ask about new group texts in desktop chat. The selected
+  model can see up to 20 recent excerpts per group (512 characters each).
+  Fritz starts collecting while connected after you grant access. It does
+  not import older history. Pausing WhatsApp, turning off Read or quitting
+  clears the relevant in-memory buffer. This does not erase earlier chat replies.
+- **Write** lets you send messages to the group. Choose a writable group under
+  **Send Test Notification** to verify delivery.
+
+If you previously selected one notification group, it keeps Write access.
+Enable Read explicitly to use that group for reading or remote commands.
+
+**Remote control** applies only to groups with both permissions. Send
+`/fritz <message>` from the linked account while Fritz is open. Each message
+starts a separate chat with the
 default API-based model configured in Fritz. The selected model receives the
 message and its reply is visible to the group. Chat history, personal memory,
 and app tools are unavailable over WhatsApp. Send `/fritz cancel` to stop
@@ -126,8 +139,8 @@ without a webhook or another app polling its updates.
 
 ## Send a message from chat
 
-In desktop chat, ask Fritz to send a message to the WhatsApp group or
-Telegram chat selected in Settings. Review the destination and message in
-the chat before sending. Integrated sends do not require remote control.
+In desktop chat, name the writable WhatsApp group or the linked Telegram
+chat. Review the destination and message before sending. Each send goes to
+one destination. For similar group names, check the WhatsApp group ID. Integrated sends do not require remote control.
 
 See [integration services](integrations.md) for the underlying APIs.

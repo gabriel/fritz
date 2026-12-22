@@ -193,7 +193,7 @@
         <dl class="stores">
           <dt>Parent turn</dt><dd><code>maxTurns</code> accepts 1–40 rounds, default 24. The shared ceilings are 64 tool calls and 600 seconds. Compaction, provider retries and the routing judgment can add requests beyond the round count.</dd>
           <dt>Worker</dt><dd>Up to four rounds and four tool calls per task, including any corrective attempt. The shared budget can cut either allowance short.</dd>
-          <dt>Concurrency</dt><dd>Up to two worker sessions overlap in a remote chat. A resident chat runs one at a time. A shared mutex serializes worker reads in both modes.</dd>
+          <dt>Concurrency</dt><dd>Up to two worker sessions overlap when all chat models are remote. A local chat or worker model limits execution to one worker at a time. A shared mutex serializes worker reads in both modes.</dd>
         </dl>
         <p>Inside <code>workerRouting.limits</code>, hosts can lower <code>maxConcurrency</code> to 1 or set <code>maxToolCalls</code> to 1–64 for the whole turn. The <a href="#config">request example</a> lowers both. Invalid limits disable delegation.</p>
         <details>
@@ -245,7 +245,7 @@
       </header>
       <div>
         <h3>Filter candidates before classification</h3>
-        <p>The agent resolves the user’s explicit Default, Fast and Reasoning targets. A native Default must match the resident chat connection and model. Fast and Reasoning require saved remote LLMs. A local chat requires <code>includeLocalChats</code> to use routing or remote workers.</p>
+        <p>The agent resolves the user’s explicit Default, Fast and Reasoning targets. Local presets share the resident Plan model with Default. With Remote Plan + Local Workers, the remote model plans and writes the answer from local reports. Fast can use a separate local model. Complex assignments stay with Default in these presets. A local chat requires <code>includeLocalChats</code> to use routing or remote workers.</p>
         <p>The harness builds a <code>Capabilities</code> snapshot per role. <code>Candidates::resolve</code> checks residency, text output, tool support for a named source and estimated input size. The harness accepts supported tool emulation. Custom endpoints with unknown capabilities can still fail at runtime.</p>
         <p>The estimate includes the worker system prompt, source tool schemas and assignment with empty reports. The reservation for output reduces the input budget. Execution checks the actual context again with dependency reports. A worker reuses the chat’s reported limits only when its connection and model both match.</p>
         <h3>Classify the remaining choices</h3>
