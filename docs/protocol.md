@@ -706,17 +706,15 @@ The desktop host grants `elevenlabs_speech(text)` (2,500 characters) and
 `elevenlabs_sound_effect(text)` (450 characters) when ElevenLabs is enabled.
 The host chooses the saved voice, endpoint and output location. A successful
 result contains `saved`, `folder` and `filename`. Audio and the API key stay
-out of the relay. Each enabled [public search](connected-apps.md#public-searches)
-adds a separate `search_…(query)` tool (200 characters) returning `source`
-and up to five projected `results`. The tool name fixes the service. Neither
-tool family accepts a URL, headers, path or credentials from the model.
+out of the relay. Neither tool accepts a URL, headers, path or credentials
+from the model.
 Every call waits for desktop approval before submission. Changes to access
 invalidate pending authorizations. Workers and channel chats lack these grants.
 
-For [service keys](connected-apps.md#service-keys-and-access-tokens), `chat` and
+For [speech and language tools](providers.md#speech-and-language-tools), `chat` and
 `chat.preview` pair each active operation in `desktopTools` with a nonempty
 array of enabled service IDs in `desktopAPIs`. For example,
-`{"api_lookup":["notion_titles","tavily_web"],"api_speech":["deepgram"]}`
+`{"api_translate":["deepl_free"],"api_speech":["deepgram"]}`
 restricts each tool’s required `service` enum independently. The harness
 accepts up to 128 IDs per operation with 1–64 lowercase ASCII letters,
 digits or underscores. The desktop host checks each ID against the catalog,
@@ -724,7 +722,7 @@ operation, turn grant and current revision.
 
 | Operation | Other string arguments | Result |
 | --- | --- | --- |
-| `api_lookup` | `query` up to 200 characters | `source` and up to five `results` |
+| `api_detect_language` | `text` up to 200 characters | `source` and up to five language detection `results` |
 | `api_translate` | `text` up to 1,500 characters and `target` language code | `source` and `translation` |
 | `api_speech` | `text` up to 1,500 characters | `saved`, `folder` and `filename` |
 

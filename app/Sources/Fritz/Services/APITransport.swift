@@ -14,20 +14,6 @@ struct APITransport: Sendable {
         session = URLSession(configuration: configuration, delegate: RejectAPIRedirects(), delegateQueue: nil)
     }
 
-    static func request(_ endpoint: String, parameter: String? = nil, query: String = "") throws -> URLRequest {
-        guard var components = URLComponents(string: endpoint), components.scheme == "https",
-              components.host != nil else { throw AgentFailure(message: "Invalid API endpoint.") }
-        if let parameter {
-            components.queryItems = (components.queryItems ?? []) + [URLQueryItem(name: parameter, value: query)]
-            components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
-        }
-        guard let url = components.url else { throw AgentFailure(message: "Invalid API query.") }
-        var request = URLRequest(url: url)
-        request.setValue("Fritz/1.0 (https://github.com/gabriel/fritz)", forHTTPHeaderField: "User-Agent")
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        return request
-    }
-
     static func isMP3(_ data: Data) -> Bool {
         data.starts(with: "ID3".utf8) || (data.count > 2 && data[0] == 0xff && data[1] & 0xe0 == 0xe0)
     }

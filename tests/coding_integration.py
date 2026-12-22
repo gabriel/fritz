@@ -313,28 +313,31 @@ def main():
                 assert set(task["properties"]["source"]["enum"]) == {"none", "mail"}
         # Desktop API grants are independent. Never give the model a key, URL, voice ID or path field.
         service.send({"id": "preview-apis", "method": "chat.preview", "params": request(
-            folderPath=None, desktopTools=["elevenlabs_speech", "elevenlabs_sound_effect", "search_open_library",
-                                           "api_lookup", "api_translate", "api_speech"],
-            desktopAPIs={"api_lookup": ["brave_web", "notion_titles"], "api_translate": ["deepl_free"],
+            folderPath=None, desktopTools=["elevenlabs_speech", "elevenlabs_sound_effect",
+                                           "api_detect_language", "api_translate", "api_speech"],
+            desktopAPIs={"api_detect_language": ["detect_language"], "api_translate": ["deepl_free"],
                          "api_speech": ["deepgram"]},
         )})
         tools = {tool["name"]: json.loads(tool["parameters"]) for tool in service.receive()["result"]["tools"]}
-        assert "search_github" not in tools
-        for name, field, limit in [("elevenlabs_speech", "text", 2500), ("elevenlabs_sound_effect", "text", 450),
-                                   ("search_open_library", "query", 200)]:
+        for name, field, limit in [("elevenlabs_speech", "text", 2500), ("elevenlabs_sound_effect", "text", 450)]:
             schema = tools[name]
             assert schema["required"] == [field] and set(schema["properties"]) == {field}
             assert schema["properties"][field]["maxLength"] == limit and not schema["additionalProperties"]
         for name, services, fields in [
-            ("api_lookup", ["brave_web", "notion_titles"], {"service", "query"}),
+            ("api_detect_language", ["detect_language"], {"service", "text"}),
             ("api_translate", ["deepl_free"], {"service", "target", "text"}),
             ("api_speech", ["deepgram"], {"service", "text"}),
         ]:
             schema = tools[name]
             assert set(schema["required"]) == set(schema["properties"]) == fields
             assert schema["properties"]["service"]["enum"] == services and not schema["additionalProperties"]
+        for removed in ["api_lookup", "search_open_library"]:
+            service.send({"id": "removed-tool", "method": "chat.preview", "params": request(
+                folderPath=None, desktopTools=[removed],
+            )})
+            assert "Unknown desktop tool" in service.receive()["message"]
         service.send({"id": "missing-grant", "method": "chat.preview", "params": request(
-            folderPath=None, desktopTools=["api_lookup"],
+            folderPath=None, desktopTools=["api_speech"],
         )})
         assert "No enabled API" in service.receive()["message"]
         # Drive-only consent should not expose Gmail or give workers a new source.

@@ -7,7 +7,7 @@ Choose **Models → Remote Models…** or click the free-memory indicator at the
 including Ollama on this Mac. For downloads managed by Fritz, open
 [Local Models](local-models.md).
 
-## Connect a provider
+## Connect a chat provider
 
 1. Select a provider and choose **Set Up Provider**. To use a custom endpoint
    or model ID, choose **New Remote Model…**.
@@ -28,13 +28,62 @@ to search by name or ID and see available context limits, capabilities and
 release dates.
 
 Above the table, select **LLMs** or **Decision Models** to filter by type.
-Click the selected model type again to show both types. Select any combination
+Click the selected model type again to show all providers. Select any combination
 of capability buttons to require all of them on the same model. Click a selected
 capability to remove it or **Clear** to reset the filters without changing the search.
 
 [Decision models](decision-models.md)
 provide separate judgments. Choose one in **Settings → Tools** or leave
 the selection on **Automatic**.
+
+## Speech and language tools
+
+Choose **Models → Remote Models…** and search for a provider or select
+**Text to Speech**, **Translation** or **Language Detection** above the table.
+Clear any LLM or Decision Models filter first. These providers add tools to
+desktop chat. Keep a tool-capable chat model selected for the conversation.
+
+| Tool | Providers |
+| --- | --- |
+| Text to speech | ElevenLabs, Deepgram, Fish Audio, Mistral Voxtral, Speechify, Cartesia |
+| Sound effects | ElevenLabs |
+| Translation | DeepL Free, DeepL Pro, Google Cloud Translation |
+| Language detection | Detect Language |
+
+Double-click a provider or select it and choose **Set Up Provider**. Enter
+the API key and choose **Save and Enable**. Fritz stores the key in Keychain.
+[ElevenLabs](#elevenlabs) loads voices during setup. Other providers check
+the key on the first approved request. Reopen setup to pause **Enable in Chat**,
+replace a key or remove it. For ElevenLabs, remove the key before adding a new one.
+
+Try “Translate ‘Welcome home’ into German with DeepL” or “Use Deepgram to
+say ‘Welcome home’.” Review the text and provider before approving a request.
+The provider receives the approved text and may charge for the request.
+The chat model receives the translated text, language results or the name
+of the MP3 saved to Downloads. Speech and translation accept up to 1,500
+characters per call, with separate limits for ElevenLabs. Detect Language
+accepts up to 200 characters.
+
+### ElevenLabs
+
+1. Open **Models → Remote Models…** and double-click **ElevenLabs**. Enter an
+   [ElevenLabs API key](https://elevenlabs.io/docs/api-reference/authentication)
+   with access to list voices and generate speech or sound effects. Choose
+   **Save and Enable**. Fritz stores the key and your voice selection in macOS Keychain.
+2. Choose a voice. **Refresh Voices** loads the first page of voices from
+   ElevenLabs, requesting up to 100. After relaunch, Fritz shows your saved
+   voice until you refresh.
+3. In desktop chat with a tool-capable model, try “Use ElevenLabs to say
+   ‘Welcome to the show’” or “Generate a sound effect of rain on a tin roof.”
+   Review the text and choose **Generate MP3**. ElevenLabs receives the
+   approved text and generation uses account credits. Fritz saves each MP3 in
+   **Downloads** and reports the filename to the chat model.
+
+Speech uses [Multilingual v2](https://elevenlabs.io/docs/api-reference/text-to-speech/convert)
+with up to 2,500 characters. [Sound effects](https://elevenlabs.io/docs/api-reference/text-to-sound-effects/convert)
+accept a description up to 450 characters. Turn off **Enable in Chat** to pause access
+or choose **Remove Key…** to remove the local key. Cancelling after
+submission may still use credits. Existing downloads remain on disk.
 
 ## Endpoints and model IDs
 

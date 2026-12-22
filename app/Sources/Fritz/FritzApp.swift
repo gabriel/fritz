@@ -17,8 +17,6 @@ import ToastUI
     let calendar: CalendarAccess
     let browserTabs: BrowserTabs
     let integrations: DesktopIntegrations
-    var apiSearch = ""
-    var apiFilter = APIEntry.Filter.all
     var settingsTab: FritzSettingsTab {
         FritzSettingsTab(rawValue: settings.selectedTab) ?? .general
     }
@@ -332,7 +330,6 @@ struct FritzApp: App {
                 Button("Stop Response") { state.workspace.selectedChat?.stopByUser() }.keyboardShortcut(".")
                     .disabled(state.workspace.selectedChat?.isResponding != true)
             }
-            CommandMenu("APIs") { APIMenu(state: state) }
             CommandMenu("Models") {
                 Button("Local Models…") { openWindow(id: "local-models") }
                 Button("Remote Models…") { openWindow(id: "remote-models") }
@@ -412,7 +409,7 @@ struct FritzApp: App {
         .windowToolbarStyle(.unified(showsTitle: true))
 
         Window("Remote Models", id: "remote-models") {
-            ModelsCatalogView(store: state.providers, runtime: state.localModels, location: .remote)
+            RemoteModelsView(state: state)
                 .frame(minWidth: 800, minHeight: 520)
         }
         .defaultAppStorage(preferences)

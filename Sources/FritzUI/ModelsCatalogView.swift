@@ -10,12 +10,40 @@ public enum ModelsLocation: String, CaseIterable, Identifiable {
     }
 }
 
+/// A remote model used by a chat tool, with setup and credentials owned by the host.
+public struct RemoteToolProvider: Identifiable {
+    public let id: String
+    public let name: String
+    public let models: String
+    public let capabilities: [String]
+    public let status: String
+    let setup: @MainActor () -> Void
+
+    public init(id: String, name: String, models: String, capabilities: [String], status: String,
+                setup: @escaping @MainActor () -> Void) {
+        self.id = id
+        self.name = name
+        self.models = models
+        self.capabilities = capabilities
+        self.status = status
+        self.setup = setup
+    }
+
+    func matches(_ query: String, category: AIModelCategory?, requiredCapabilities: Set<String>) -> Bool {
+        guard category == nil, requiredCapabilities.isSubset(of: capabilities) else { return false }
+        let terms = [name, models] + capabilities + (capabilities.contains("Text to Speech") ? ["TTS"] : [])
+        let text = terms.joined(separator: " ")
+        return query.split { $0.isWhitespace || $0 == "-" }.allSatisfy { text.localizedStandardContains(String($0)) }
+    }
+}
+
 /// One catalog list per location. Catalog membership never implies readiness.
 public struct ModelsCatalogView: View {
     @Environment(\.openURL) private var openURL
     @Bindable private var store: ModelsStore
     @Bindable private var runtime: ModelsLocalRuntime
     let location: ModelsLocation
+    let toolProviders: [RemoteToolProvider]
     @Binding private var decisionFilterRequest: UUID?
     let automaticContextFits: [Bool: [String: UInt32]]
     let quantizedKVCacheModelIDs: Binding<Set<String>>?
@@ -48,11 +76,13 @@ public struct ModelsCatalogView: View {
     @State private var removing: ProviderConnection?
 
     public init(store: ModelsStore, runtime: ModelsLocalRuntime, location: ModelsLocation,
+                toolProviders: [RemoteToolProvider] = [],
                 decisionFilterRequest: Binding<UUID?> = .constant(nil),
                 automaticContextFits: [Bool: [String: UInt32]] = [:],
                 quantizedKVCacheModelIDs: Binding<Set<String>>? = nil, modelSettingsError: String? = nil,
                 onUseModel: ((ChatModelOption) -> Void)? = nil) {
         self.store = store; self.runtime = runtime; self.location = location
+        self.toolProviders = toolProviders
         self._decisionFilterRequest = decisionFilterRequest
         self.automaticContextFits = automaticContextFits
         self.quantizedKVCacheModelIDs = quantizedKVCacheModelIDs
@@ -298,19 +328,34 @@ public struct ModelsCatalogView: View {
     }
 
     struct RemoteProviderRow: Identifiable {
-        let preset: AIProviderPreset
+        let id: String
+        let name: String
+        let preset: AIProviderPreset?
+        let toolProvider: RemoteToolProvider?
         let connection: ProviderConnection?
         let models: [ChatModelOption]
         let modelNames: String
         let latestRelease: String?
         let status: String
 
-        var id: String { connection?.id.uuidString ?? "provider:\(preset.id)" }
-        var name: String { connection?.name ?? preset.displayName }
+        init(tool: RemoteToolProvider) {
+            id = "tool:\(tool.id)"
+            name = tool.name
+            preset = nil
+            toolProvider = tool
+            connection = nil
+            models = []
+            modelNames = tool.models
+            latestRelease = nil
+            status = tool.status
+        }
 
         init(preset: AIProviderPreset, connection: ProviderConnection?, models: [ChatModelOption],
              discoveryErrors: [UUID: String], releaseDate: (String) -> String?) {
+            id = connection?.id.uuidString ?? "provider:\(preset.id)"
+            name = connection?.name ?? preset.displayName
             self.preset = preset
+            toolProvider = nil
             self.connection = connection
             self.models = models
             modelNames = models.map(\.displayName).joined(separator: ", ")
@@ -379,14 +424,25 @@ public struct ModelsCatalogView: View {
                 : rows.contains { $0.preset == preset }
             if !configured { rows.append(row(preset, connection: nil)) }
         }
-        let matching = rows.filter { row in
+        var matching = rows.filter { row in
             (requiredCapabilities.isEmpty || !row.models.isEmpty)
-                && (category == nil || row.preset.category == category || !row.models.isEmpty) && (query.isEmpty
+                && (category == nil || row.preset?.category == category || !row.models.isEmpty) && (query.isEmpty
                 || row.name.localizedStandardContains(query)
-                || row.preset.displayName.localizedStandardContains(query)
+                || row.preset?.displayName.localizedStandardContains(query) == true
                 || row.models.contains { $0.displayName.localizedStandardContains(query) || $0.modelID.localizedStandardContains(query) })
         }
+        for tool in toolProviders {
+            capabilities.formUnion(tool.capabilities)
+            if tool.matches(query, category: category, requiredCapabilities: requiredCapabilities) {
+                matching.append(RemoteProviderRow(tool: tool))
+            }
+        }
         return (remoteSortOrder.isEmpty ? matching : matching.sorted(using: remoteSortOrder), capabilities.sorted())
+    }
+
+    private func setUpProvider(_ row: RemoteProviderRow) {
+        if let tool = row.toolProvider { tool.setup() }
+        else { providerSetup = row }
     }
 
     private func remoteProviderTable(_ rows: [RemoteProviderRow]) -> some View {
@@ -396,9 +452,9 @@ public struct ModelsCatalogView: View {
             }.width(min: 160, ideal: 200, max: 240)
             TableColumn("Models", sortUsing: RemoteProviderSort(column: .models)) { row in
                 Text(row.modelNames).lineLimit(1).truncationMode(.tail)
-                    .help(row.models.map { model in
+                    .help(row.toolProvider?.models ?? row.models.map { model in
                         let context = model.context?.summary ?? "Context limit unknown"
-                        let date = store.modelCatalog.releaseDate(provider: row.preset, modelID: model.modelID)
+                        let date = store.modelCatalog.releaseDate(provider: model.displayProvider, modelID: model.modelID)
                         let tags = remoteTags(model).filter { $0 != "Tools" }.map { " · " + $0 }.joined()
                         return "\(model.displayName) · \(context)" + tags + (date.map { " · Released \($0)" } ?? "")
                     }.joined(separator: "\n"))
@@ -414,8 +470,10 @@ public struct ModelsCatalogView: View {
         .accessibilityLabel("Remote Providers")
         .contextMenu(forSelectionType: String.self) { ids in
             if let row = rows.first(where: { ids.contains($0.id) }) {
-                Button("Show Models…") { providerModels = row }.disabled(row.models.isEmpty)
-                Button("Set Up Provider…") { providerSetup = row }
+                if row.toolProvider == nil {
+                    Button("Show Models…") { providerModels = row }.disabled(row.models.isEmpty)
+                }
+                Button("Set Up Provider…") { setUpProvider(row) }
                 if let connection = row.connection {
                     Button("Export Provider…", systemImage: "square.and.arrow.up") { providerExport = connection }
                 }
@@ -428,7 +486,7 @@ public struct ModelsCatalogView: View {
                 }
             }
         } primaryAction: { ids in
-            providerSetup = rows.first { ids.contains($0.id) }
+            if let row = rows.first(where: { ids.contains($0.id) }) { setUpProvider(row) }
         }
     }
 
@@ -792,7 +850,7 @@ public struct ModelsCatalogView: View {
                     if location == .local {
                         if let listing { ollamaDetails = listing }
                         else if let selected { presentSetup(for: selected) }
-                    } else { providerSetup = selectedProvider }
+                    } else if let selectedProvider { setUpProvider(selectedProvider) }
                 }
                 .disabled(location == .local ? selected == nil && listing == nil : selectedProvider == nil)
                 .help(setupTitle)
@@ -822,12 +880,14 @@ public struct ModelsCatalogView: View {
             OllamaListingDetails(listing: listing, store: store) { ollamaDetails = nil }
         }
         .sheet(item: $providerModels) { row in
-            ProviderModelsSheet(
-                models: row.models.map { DiscoveredAIModel(id: $0.modelID, displayName: $0.displayName, context: $0.context) },
-                recentModelIDs: store.recentIDs, connectionID: row.connection?.id, title: row.name, provider: row.preset,
-                releaseDate: row.latestRelease == nil ? nil : { store.modelCatalog.releaseDate(provider: row.preset, modelID: $0) },
-                capabilities: { id in row.models.first { $0.modelID == id }.map { remoteTags($0).filter { $0 != "Tools" } } ?? [] }
-            )
+            if let preset = row.preset {
+                ProviderModelsSheet(
+                    models: row.models.map { DiscoveredAIModel(id: $0.modelID, displayName: $0.displayName, context: $0.context) },
+                    recentModelIDs: store.recentIDs, connectionID: row.connection?.id, title: row.name, provider: preset,
+                    releaseDate: row.latestRelease == nil ? nil : { store.modelCatalog.releaseDate(provider: preset, modelID: $0) },
+                    capabilities: { id in row.models.first { $0.modelID == id }.map { remoteTags($0).filter { $0 != "Tools" } } ?? [] }
+                )
+            }
         }
         .sheet(item: $providerSetup) { row in
             ModelsProviderEditor(store: store, localModels: runtime, existing: row.connection,

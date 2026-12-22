@@ -11,3 +11,13 @@ The attached screenshot shows the Apple section of Connected Apps with “Access
 ## Delegated prompt
 
 Monitor the ready PR for codex/connected-apps-permissions through completion of all checks on the latest head. Use the automatic PR run on runner-ci for tests. Diagnose and fix failures, commit and push any necessary fixes on this branch, and monitor again after changes. Follow AGENTS.md, preserve unrelated work, and do not merge. Report the head, check results, and any blockers.
+
+## Follow-up request
+
+Remove the APIs.. it's too much.
+
+But put all the model providers for TTS and other apis that use models into the Remote Models UI.
+
+## Delegated prompt for the updated PR
+
+Monitor PR #379 again through all checks on the new head, including the Mac mini. Diagnose and fix failures on this branch, commit and push any fixes, and monitor the latest head again. Follow AGENTS.md, use runner-ci for tests, preserve unrelated work, and do not merge. Report the head, results, and blockers.

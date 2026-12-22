@@ -231,26 +231,21 @@ the following surfaces, include these behaviors:
   shared persisted default across windows/relaunch, chooser cancellation, empty storage,
   Move Models/Keep Existing/Cancel with existing files, actual installed folder display,
   progress cancellation/retry, conflict and active-use errors, and Quit during a move.
-- **Connected Apps** — Open Apple Calendar from APIs and check that Connected Apps
-  opens with Calendar in the Apple group. Check a new connection, an empty
+- **Connected Apps** — Open Settings → Connected Apps and check that Calendar
+  appears in the Apple group. Check a new connection, an empty
   calendar list, selecting multiple calendars, restoring the selection and
   disconnecting. Deny Contacts and check that the row explains how to restore
   access without moving the switches or the Google section. Change another
   switch, restore access in System Settings, then return and retry. Check long
   errors and their full details by keyboard at minimum width in both appearances.
-- **APIs** — Open APIs → Search APIs and check the Settings sidebar selection.
-  Search for “speech”, “developer” and a missing service in both appearances.
-  Clear the search, navigate category menus and try a model editor and a
-  connected app. Cancel setup and check that Quit remains available. With
-  fixtures only, verify connection errors, voice refresh, selection restoration,
-  disconnection and public search toggles. In Chat Context compare enabled
-  tools before and after a change. Review and decline a query and a generation,
-  then approve a fixture generation and verify the MP3 in Downloads.
-  Compare All APIs, Service Keys and Saved Service Keys with no saved keys
-  and after adding a fixture credential. Check the Add Key sheet, cancellation,
-  duplicate names across categories, pause and relaunch, replacement while a
-  request awaits approval, removal confirmation and Quit. Confirm a paused
-  service remains in the saved list and disappears from the chat tool schema.
+- **Remote speech and language tools** — Search Remote Models for “TTS”,
+  “translation” and a voice name in both appearances. Check capability filters,
+  column sorting, and that filtering to LLMs or Decision Models hides these tools.
+  Open setup from the toolbar, double-click and context menu. With fixtures only,
+  check loading and cancellation, voice refresh, pause and relaunch, key
+  replacement during approval and removal confirmation. Confirm that a paused
+  provider disappears from the chat tool schema and that tool providers never
+  appear in the chat picker. Check Quit during setup.
 - **Settings:** exactly one app-menu Settings item and Command-comma reopening the
   selected page. Navigate the Chat, Integrations, and Advanced sidebar groups by
   keyboard and confirm the visible controls or empty state track the selection.

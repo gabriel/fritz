@@ -43,7 +43,7 @@ struct IntegrationApprovalView: View {
     }
 }
 
-private struct ConnectionFeedback: View {
+struct ConnectionFeedback: View {
     let issue: ConnectedAppIssue
     @State private var showingDetails = false
 

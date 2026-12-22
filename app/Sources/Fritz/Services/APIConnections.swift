@@ -99,7 +99,7 @@ import Security
         var result: CFTypeRef?
         guard SecItemCopyMatching(read as CFDictionary, &result) == errSecSuccess,
               let data = result as? Data, let key = String(data: data, encoding: .utf8), !key.isEmpty else {
-            throw AgentFailure(message: "Could not read the key. Check Keychain access in Settings → APIs.")
+            throw AgentFailure(message: "Could not read the key. Check Keychain permissions and the key in Remote Models.")
         }
         return key
     }
@@ -117,21 +117,20 @@ import Security
             }
         }
         try requireAccess()
-        let lookup = tool == .apiLookup
+        let detection = tool == .apiDetectLanguage
         let translation = tool == .apiTranslate
-        let field = lookup ? "query" : "text"
-        let limit = lookup ? 200 : 1500
-        guard let text = args[field], text.unicodeScalars.count <= limit,
+        let limit = detection ? 200 : 1500
+        guard let text = args["text"], text.unicodeScalars.count <= limit,
               !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               args.count == (translation ? 3 : 2) else {
-            throw AgentFailure(message: "Supply a valid \(field) of up to \(limit) characters.")
+            throw AgentFailure(message: "Supply text of up to \(limit) characters.")
         }
         let target = args["target"] ?? ""
         if translation, target.wholeMatch(of: /[A-Za-z]{2,3}(-[A-Za-z]{2,4})?/) == nil {
             throw AgentFailure(message: "Supply the target language code, such as DE or EN-US.")
         }
-        let title = lookup ? "Share Query?" : translation ? "Translate to \(target)?" : "Generate Speech?"
-        let action = lookup ? "Search" : translation ? "Translate" : "Generate MP3"
+        let title = detection ? "Identify Language?" : translation ? "Translate to \(target)?" : "Generate Speech?"
+        let action = detection ? "Identify Language" : translation ? "Translate" : "Generate MP3"
         let notice = tool == .apiSpeech ? "Uses credits · Saves to Downloads" : "May use credits · Results shared with chat model"
         guard await approve(.init(title: title, destination: "\(api.name) · \(notice)", content: text, action: action)) else {
             return ["error": "The request was declined. Do not retry."]
@@ -142,7 +141,7 @@ import Security
         let reply = try await api.run(text, target: target, key: secret(api), using: transport)
         try requireAccess()
         switch reply {
-        case .records(let rows): return ["source": api.name, "results": rows]
+        case .languages(let rows): return ["source": api.name, "results": rows]
         case .translation(let result): return ["source": api.name, "translation": result]
         case .audio(let data):
             let file = try APITransport.saveAudio(data, kind: "Speech", directory: directory)

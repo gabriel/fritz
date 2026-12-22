@@ -528,7 +528,11 @@ but cannot undo a command already executing. See
 `ModelsCatalogView(store:runtime:location:)` supplies separate Local Models and
 Remote Models lists in Fritz's model windows. Remote rows represent saved
 provider connections or unconfigured presets (including Ollama), with recent-first, comma-separated
-model summaries truncated at the tail. `ModelsStore.pickerModels` combines
+model summaries truncated at the tail. Hosts can also supply `toolProviders`
+to include remote speech and language tools in search, capability filters and
+sorting. Each `RemoteToolProvider` supplies a setup action and status. The host
+owns its credentials and execution. These rows stay out of the chat picker
+and provider export. `ModelsStore.pickerModels` combines
 ready connections with local downloads and the bundled remote chat catalog;
 unconfigured entries remain candidates, not usable connection identities.
 `ModelProviderEditor(title:primaryActionTitle:content:)` supplies native sheet
