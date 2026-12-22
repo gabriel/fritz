@@ -42,7 +42,8 @@ success JSON value or an error preserving input, service, I/O and JSON failures.
 | Pause or resume | `POST whatsapp/enabled` | `{enabled: boolean}` / `{connection: ...}` |
 | Remove account | `DELETE whatsapp/connection` | `{connection: ...}` |
 | Refresh groups | `GET whatsapp/groups` | `{groups: [{id, name}]}` |
-| Choose group | `POST whatsapp/destination` | `{id}` / `{connection: ...}` |
+| Set group access | `POST whatsapp/groups/access` | `{id, read, write, expectedEpoch}` / `{connection: ...}` |
+| Read recent text | `POST whatsapp/groups/messages` | `{id, expectedEpoch}` / `{messages: [{timestamp, from_me, text}]}` |
 | Remote commands | `POST whatsapp/remote/enabled` | `{enabled: boolean}` / `{connection: ...}` |
 | Claim command | `POST whatsapp/remote/claim` | `{}` / `{command: {id, text} or null, epoch}` |
 | Reply | `POST whatsapp/remote/reply` | `{id, epoch, text}` |
@@ -58,8 +59,17 @@ host agent, never accepted from a paired browser. The origin must be canonical
 HTTPS, with no path, credentials, query or fragment, and match the listener port.
 The host chooses routing; the library does not configure VPNs or expose ports.
 
-WhatsApp remote commands are accepted only from the linked account in the saved
-group, after remote control is enabled. History, future messages, stale commands,
+The WhatsApp connection returns `group_access` records with `id`, `name`, `read`
+and `write`. Use its `remote_epoch` as `expectedEpoch`. Grants require a group
+listed by the connected account. Both flags off removes an entry, even while
+paused. The original destination migrates as write-only. The message buffer
+is per readable group, in memory only, capped at 20 texts of 512 characters
+each with Unix timestamps in seconds. Sends target one writable group by ID.
+Omitting the ID works only with exactly one writable group.
+
+WhatsApp remote commands are accepted only from the linked account in groups
+with both permissions while remote control is enabled. Replies return to the
+originating group. History, future messages, stale commands,
 duplicates and other members are rejected. Changing authorization invalidates
 the inbox epoch. Claims are consumed before execution; uncertain sends are not
 retried. Removing the connection deletes the integration's Keychain records.

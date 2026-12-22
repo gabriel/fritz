@@ -15,6 +15,62 @@ import FritzUpdates
         return url
     }
 
+    func testWhatsAppToolsRespectGroupAccessAndApproveOneExactRecipient() async throws {
+        let script = #"""
+        import json, sys
+        groups = [
+            dict(id="1@g.us", name="Team", read=True, write=False),
+            dict(id="2@g.us", name="Team", read=False, write=True),
+            dict(id="3@g.us", name="Team", read=True, write=True),
+        ]
+        for line in sys.stdin:
+            request = json.loads(line)
+            params = request["params"]
+            if params["path"] == "whatsapp":
+                result = dict(connection=dict(phase="connected", enabled=True, saved=True,
+                                              group_access=groups, remote_epoch="revision"))
+            elif params["path"] == "whatsapp/groups/messages":
+                assert params["body"] == dict(id="1@g.us", expectedEpoch="revision")
+                result = dict(messages=[dict(timestamp=123, from_me=False, text="Team update")])
+            else:
+                assert params["path"] == "whatsapp/send"
+                assert params["body"] == dict(text="Thanks", expectedDestinationId="3@g.us", expectedEpoch="revision")
+                result = {}
+            print(json.dumps(dict(id=request["id"], type="result", result=result)), flush=True)
+        """#
+        let agent = AgentClient(executableURL: URL(fileURLWithPath: "/usr/bin/python3"),
+                                arguments: ["-u", "-c", script], environment: ["PATH": "/usr/bin:/bin"])
+        agent.start()
+        defer { agent.stop() }
+        let integrations = DesktopIntegrations(database: AppDatabase(directory: try directory()), agent: agent)
+        let scope = await integrations.scope()
+        var approvals: [IntegrationApproval] = []
+        func call(_ tool: DesktopIntegrations.Tool, _ details: String) async -> [String: Any] {
+            await integrations.execute(tool, details: details, scope: scope) { approval in
+                approvals.append(approval)
+                return true
+            }
+        }
+
+        let listing = await call(.listWhatsAppGroups, "{}")
+        let groups = try XCTUnwrap(listing["groups"] as? [[String: Any]])
+        XCTAssertEqual(groups.compactMap { $0["groupId"] as? String }, ["1@g.us", "2@g.us", "3@g.us"])
+        let read = await call(.readWhatsAppMessages, #"{"groupId":"1@g.us"}"#)
+        let messages = try XCTUnwrap(read["messages"] as? [[String: Any]])
+        XCTAssertEqual(messages.first?["text"] as? String, "Team update")
+        let denied = await call(.readWhatsAppMessages, #"{"groupId":"2@g.us"}"#)
+        XCTAssertNotNil(denied["error"])
+        for details in [#"{"channel":"whatsapp","text":"Thanks"}"#,
+                        #"{"channel":"whatsapp","groupId":"1@g.us","text":"Thanks"}"#] {
+            let blocked = await call(.sendMessage, details)
+            XCTAssertNotNil(blocked["error"])
+        }
+        XCTAssertTrue(approvals.isEmpty)
+        let sent = await call(.sendMessage, #"{"channel":"whatsapp","groupId":"3@g.us","text":"Thanks"}"#)
+        XCTAssertEqual(sent["sent"] as? Bool, true)
+        XCTAssertEqual(approvals.map(\.destination), ["WhatsApp · Team (3@g.us)"])
+    }
+
     func testFirstProjectKeepsEditsAcrossStepsAndDoesNotReopenAfterDismissal() async throws {
         let state = FritzState(profile: .primary, root: try directory())
         await state.workspace.restoreConversation()

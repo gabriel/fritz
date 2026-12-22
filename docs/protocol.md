@@ -666,7 +666,11 @@ events in the same sequence. Missing prices leave the combined cost unavailable.
 The macOS app passes `desktopTools` with the permitted tool names for this turn.
 The harness exposes only the supplied names and relays calls over the same
 private host pipe as Calendar. The app supplies `desktopChannels` to limit the
-`channel_send` tool to the connected destinations for this turn. The app validates the current account or
+`channel_send` tool to writable channels for this turn. `list_whatsapp_groups`
+returns only permitted groups with their `groupId`, name and access flags.
+`read_whatsapp_messages` requires a readable `groupId`. `channel_send` accepts
+`channel`, `text` and a WhatsApp `groupId`, required for multiple writable groups.
+The app validates the current account or
 permission again when it handles a call. Sending a message, creating a reminder,
 and opening a mail draft wait for approval in the desktop chat. Integration
 tool activity omits the arguments and returned data. Channel chat requests

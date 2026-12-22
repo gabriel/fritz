@@ -5,10 +5,9 @@ import SettingsUI
 import SwiftUI
 
 public struct WhatsAppSettingsView: View {
-  @Environment(\.font) private var rowFont
   @State private var connection: WhatsAppConnection
   @State private var groups: [WhatsAppGroup]
-  @State private var selectedGroupID = ""
+  @State private var search = ""
   @State private var feedback: String?
   @State private var isWorking = false
   @State private var showsRemoveConfirmation = false
@@ -37,7 +36,6 @@ public struct WhatsAppSettingsView: View {
     self.showsPageTitle = showsPageTitle
     _connection = State(initialValue: connection)
     _groups = State(initialValue: groups)
-    _selectedGroupID = State(initialValue: connection.destination?.id ?? "")
     self.refreshesOnAppear = refreshesOnAppear
   }
 
@@ -94,9 +92,9 @@ public struct WhatsAppSettingsView: View {
             }
           }
           if !connection.enabled {
-            Text("WhatsApp is paused. Your linked account and group are kept. Enable it to resume.")
+            Text("WhatsApp is paused. Your linked account and group permissions are kept. Enable it to resume.")
           } else if !connection.saved {
-            Text("Connect your WhatsApp account to choose a group for \(appName) notifications.")
+            Text("Connect your WhatsApp account to choose which groups \(appName) can access.")
           }
           if connection.isPairing {
             pairingContent
@@ -109,7 +107,13 @@ public struct WhatsAppSettingsView: View {
         }
       }
 
-      if connection.saved && connection.destination != nil {
+      if connection.isConnected || !connection.groupAccess.isEmpty {
+        groupSettings
+      }
+
+      if connection.saved
+        && (connection.remoteEnabled == true || connection.groupAccess.contains { $0.read && $0.write })
+      {
         Section {
           Toggle(
             "Remote control",
@@ -127,57 +131,6 @@ public struct WhatsAppSettingsView: View {
           Text(capabilities)
         }
       }
-
-      if connection.isConnected || connection.destination != nil {
-        Section {
-          HStack {
-            SettingsPicker(
-              "Group",
-              selection: Binding(
-                get: { selectedGroupID },
-                set: { id in saveGroup(id) }
-              )
-            ) {
-              if connection.destination == nil {
-                Text("Choose a group").font(rowFont).tag("")
-              }
-              if let saved = connection.destination, !groups.contains(where: { $0.id == saved.id })
-              {
-                Text(saved.name).font(rowFont).tag(saved.id)
-              }
-              ForEach(groups) { group in
-                Text(groupLabel(group)).font(rowFont).tag(group.id)
-              }
-            }
-            Button {
-              perform { try await refreshGroups() }
-            } label: {
-              Image(systemName: "arrow.clockwise")
-            }
-            .help("Refresh groups")
-            .accessibilityLabel("Refresh groups")
-          }
-          .disabled(isWorking || !connection.isConnected)
-          if let testNotification, connection.isConnected, connection.destination != nil {
-            Button("Send Test Notification") {
-              perform {
-                try await client.sendWhatsApp(text: testNotification)
-                feedback = "Test notification sent."
-              }
-            }
-            .disabled(isWorking)
-          }
-        } header: {
-          Text("Notification group")
-        } footer: {
-          VStack(alignment: .leading, spacing: 8) {
-            Text("Group changes save automatically.")
-            if connection.isConnected && groups.isEmpty {
-              Text("No groups loaded. Refresh to find your WhatsApp groups.")
-            }
-          }
-        }
-      }
     }
     .background(contentBackground)
     .fritzButtonSize(.regular)
@@ -187,13 +140,13 @@ public struct WhatsAppSettingsView: View {
         perform {
           connection = try await client.removeWhatsAppConnection()
           groups = []
-          selectedGroupID = ""
+          search = ""
           feedback =
             "Connection removed from \(appName). You can also remove \(appName) in WhatsApp’s Linked Devices."
         }
       }
     } message: {
-      Text("\(appName) will stop connecting and remove the saved account and group from this Mac.")
+      Text("\(appName) will stop connecting and remove the saved account and group permissions from this Mac.")
     }
     .task {
       guard refreshesOnAppear else { return }
@@ -254,23 +207,86 @@ public struct WhatsAppSettingsView: View {
     }
   }
 
-  private func groupLabel(_ group: WhatsAppGroup) -> String {
-    groups.filter { $0.name == group.name }.count > 1 ? "\(group.name) (\(group.id))" : group.name
+  private var groupSettings: some View {
+    let listed = Set(groups.map(\.id))
+    let saved = connection.groupAccess
+    let available = groups + saved.filter { !listed.contains($0.id) }.map {
+      WhatsAppGroup(id: $0.id, name: $0.name)
+    }
+    let byName = Dictionary(grouping: available, by: \.name)
+    let matches = available.filter { search.isEmpty || $0.name.localizedCaseInsensitiveContains(search) }
+    let writable = saved.filter(\.write)
+
+    return Section {
+      HStack {
+        TextField("Search groups", text: $search)
+          .textFieldStyle(.roundedBorder)
+        Button {
+          perform { try await refreshGroups() }
+        } label: {
+          Image(systemName: "arrow.clockwise")
+        }
+        .help("Refresh groups")
+        .accessibilityLabel("Refresh groups")
+        .disabled(isWorking || !connection.isConnected)
+      }
+      ForEach(matches) { group in
+        let access = saved.first { $0.id == group.id }
+        let label = byName[group.name]?.count == 1 ? group.name : "\(group.name) (\(group.id))"
+        let canGrant = listed.contains(group.id) && connection.isConnected
+        HStack(spacing: 16) {
+          Text(label)
+          Spacer()
+          Toggle("Read", isOn: Binding(
+            get: { access?.read == true },
+            set: { saveAccess(group.id, read: $0, write: access?.write == true) }
+          ))
+          .accessibilityLabel("Read in \(label)")
+          .disabled(!canGrant && access?.read != true)
+          Toggle("Write", isOn: Binding(
+            get: { access?.write == true },
+            set: { saveAccess(group.id, read: access?.read == true, write: $0) }
+          ))
+          .accessibilityLabel("Write in \(label)")
+          .disabled(!canGrant && access?.write != true)
+        }
+        .toggleStyle(.checkbox)
+        .disabled(isWorking || !connection.saved)
+      }
+      if let testNotification, connection.isConnected, !writable.isEmpty {
+        Menu("Send Test Notification") {
+          ForEach(writable) { group in
+            Button("\(group.name) (\(group.id))") {
+              perform {
+                try await client.sendWhatsApp(
+                  text: testNotification, expectedDestinationID: group.id,
+                  expectedEpoch: connection.remoteEpoch)
+                feedback = "Test notification sent to \(group.name)."
+              }
+            }
+          }
+        }
+        .disabled(isWorking)
+      }
+    } header: {
+      Text("Group access")
+    } footer: {
+      VStack(alignment: .leading, spacing: 8) {
+        if connection.isConnected && groups.isEmpty {
+          Text(isWorking ? "Loading groups…" : "No groups loaded. Refresh to find your WhatsApp groups.")
+        } else if matches.isEmpty && !search.isEmpty {
+          Text("No matching groups.")
+        }
+        Text("Read lets your chat model see recent texts received after you grant access. Write allows messages to be sent to the group.")
+      }
+    }
   }
 
-  private func saveGroup(_ id: String) {
-    guard !isWorking, !id.isEmpty, id != connection.destination?.id else { return }
-    selectedGroupID = id
+  private func saveAccess(_ id: String, read: Bool, write: Bool) {
+    guard let epoch = connection.remoteEpoch else { return }
     perform {
-      do {
-        let next = try await client.selectWhatsAppGroup(id)
-        guard !Task.isCancelled else { return }
-        connection = next
-        selectedGroupID = next.destination?.id ?? ""
-      } catch {
-        selectedGroupID = connection.destination?.id ?? ""
-        throw error
-      }
+      connection = try await client.setWhatsAppGroupAccess(
+        id, read: read, write: write, expectedEpoch: epoch)
     }
   }
 
@@ -297,8 +313,8 @@ public struct WhatsAppSettingsView: View {
       guard !Task.isCancelled, !isWorking, generation == refreshGeneration else { return }
       let becameConnected = next.isConnected && !connection.isConnected
       connection = next
-      selectedGroupID = next.destination?.id ?? ""
       if becameConnected {
+        groups = []
         isWorking = true
         defer { isWorking = false }
         do { try await refreshGroups() } catch {
@@ -317,6 +333,5 @@ public struct WhatsAppSettingsView: View {
     let next = try await client.whatsAppGroups()
     guard !Task.isCancelled else { return }
     groups = next
-    selectedGroupID = connection.destination?.id ?? ""
   }
 }

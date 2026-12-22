@@ -500,7 +500,7 @@ Application tool catalogs and executable entry points stay with their host.
 The standalone Rust crate `fritz-integrations` exports two feature-gated services:
 
 - `whatsapp::WhatsAppService` owns linked-device networking, QR expiry, group
-  selection, secure persistence, enable/disable/removal, outbound messages, and
+  permissions, recent text buffers, secure persistence, enable/disable/removal, outbound messages, and
   the owner-only command inbox. `Config` explicitly selects the Keychain service,
   linked-device app name, reply label, and slash-command prefix. The macOS Keychain snapshot
   commits before in-memory keys advance. No credentials enter Swift or SQLite.
