@@ -24,9 +24,10 @@ the Fritz Telegram Keychain record.
 Both channels send inbound questions through the same restricted FritzClaw
 turn. Desktop chats can instead request outbound sends through host tools.
 The app shows the exact destination and text and checks the destination again
-before committing delivery. The same approval flow handles reminders and mail
-drafts. Calendar, Contacts, Reminders, and Apple Mail expose separate tools
-through the app's host relay.
+before committing delivery. The same approval flow handles reminders and
+drafts in Apple Mail and Apple Messages. Messages uses the native macOS
+composer, where the user controls sending. Calendar, Contacts, Reminders,
+Mail, and Messages expose separate tools through the app's host relay.
 
 ## Local control contract
 

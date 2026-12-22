@@ -667,10 +667,17 @@ The macOS app passes `desktopTools` with the permitted tool names for this turn.
 The harness exposes only the supplied names and relays calls over the same
 private host pipe as Calendar. The app supplies `desktopChannels` to limit the
 `channel_send` tool to the connected destinations for this turn. The app validates the current account or
-permission again when it handles a call. Sending a message, creating a reminder,
-and opening a mail draft wait for approval in the desktop chat. Integration
-tool activity omits the arguments and returned data. Channel chat requests
-consume only the `text` parameter and do not advertise desktop tools.
+permission again when it handles a call. Sending a channel message, creating a
+reminder, and opening a Mail or Messages draft require approval in desktop chat.
+Integration tool activity omits the arguments and returned data. Channel chat
+requests consume only the `text` parameter and do not advertise desktop tools.
+
+With Messages enabled, `draft_message` accepts `to` (one email address or
+7–15 digits with an optional leading `+`) and `text` (1–4096 characters).
+After approval, the app rechecks access and requests the native Messages
+composer. The result `{"composerRequested":true}` confirms only that request.
+The user sends the draft in Messages. This tool is independent of
+`desktopChannels`.
 
 For `chat` and `chat.preview`, the Mac app pairs `load_skill` in `desktopTools`
 with a nonempty `skills` object mapping enabled names to descriptions.

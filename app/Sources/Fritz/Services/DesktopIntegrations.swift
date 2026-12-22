@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Fritz
 import Observation
@@ -16,6 +17,7 @@ struct IntegrationApproval: Identifiable, Codable {
         case "Answer": "Answer question"
         case "Create Reminder": "Review reminder"
         case "Open Draft": "Review mail draft"
+        case "Open in Messages": "Review message draft"
         default: "Review message"
         }
     }
@@ -26,6 +28,7 @@ struct IntegrationApproval: Identifiable, Codable {
         case contacts = "Contacts"
         case reminders = "Reminders"
         case mail = "Mail"
+        case messages = "Messages"
 
         var id: String { rawValue }
     }
@@ -37,6 +40,7 @@ struct IntegrationApproval: Identifiable, Codable {
         case createReminder = "create_reminder"
         case searchMail = "search_mail"
         case draftMail = "draft_mail"
+        case draftMessage = "draft_message"
     }
 
     enum Channel: String, CaseIterable {
@@ -103,7 +107,7 @@ struct IntegrationApproval: Identifiable, Codable {
                     guard try await personalData.requestReminders() else {
                         throw AgentFailure(message: "Allow Fritz in System Settings → Privacy & Security → Reminders.")
                     }
-                case .mail: break
+                case .mail, .messages: break
                 }
             }
             try Task.checkCancellation()
@@ -128,6 +132,7 @@ struct IntegrationApproval: Identifiable, Codable {
         if access.contains(.contacts), MacPersonalData.contactsAllowed { tools.insert(.contacts) }
         if access.contains(.reminders), MacPersonalData.remindersAllowed { tools.formUnion([.reminders, .createReminder]) }
         if access.contains(.mail) { tools.formUnion([.searchMail, .draftMail]) }
+        if access.contains(.messages) { tools.insert(.draftMessage) }
         return Scope(tools: tools, destinations: destinations, revisions: revisions)
     }
 
@@ -192,7 +197,7 @@ struct IntegrationApproval: Identifiable, Codable {
             case .draftMail:
                 try require(.mail, scope: scope)
                 let to = try required(args, "to", limit: 254)
-                guard to.wholeMatch(of: /[A-Za-z0-9.!#$%&'*+=?^_`{|}~-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/) != nil else {
+                guard isEmailAddress(to) else {
                     throw AgentFailure(message: "Supply one email address.")
                 }
                 let subject = try required(args, "subject", limit: 200)
@@ -204,6 +209,24 @@ struct IntegrationApproval: Identifiable, Codable {
                 try require(.mail, scope: scope)
                 try await AppleMail.openDraft(to: to, subject: subject, body: body)
                 return ["opened": true]
+            case .draftMessage:
+                try require(.messages, scope: scope)
+                let to = try required(args, "to", limit: 254)
+                guard isEmailAddress(to) || to.wholeMatch(of: /[+]?[0-9]{7,15}/) != nil else {
+                    throw AgentFailure(message: "Supply one email address or phone number with 7–15 digits and an optional leading +.")
+                }
+                let text = try required(args, "text", limit: 4096)
+                guard await approve(.init(title: "Open Draft in Messages?", destination: to,
+                                          content: text, action: "Open in Messages")) else {
+                    return ["error": "The draft was not approved. Do not retry."]
+                }
+                try require(.messages, scope: scope)
+                guard let service = NSSharingService(named: .composeMessage), service.canPerform(withItems: [text]) else {
+                    throw AgentFailure(message: "The Messages composer is unavailable. Check your Messages setup on this Mac.")
+                }
+                service.recipients = [to]
+                service.perform(withItems: [text])
+                return ["composerRequested": true]
             }
         } catch is CancellationError {
             return ["error": "The action was cancelled."]
@@ -224,6 +247,10 @@ struct IntegrationApproval: Identifiable, Codable {
         guard access.contains(permission), revisions[permission] == scope.revisions[permission] else {
             throw AgentFailure(message: "Integration access changed. Start a new turn.")
         }
+    }
+
+    private func isEmailAddress(_ value: String) -> Bool {
+        value.wholeMatch(of: /[A-Za-z0-9.!#$%&'*+=?^_`{|}~-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/) != nil
     }
 
     private func required(_ args: [String: String], _ key: String, limit: Int) throws -> String {

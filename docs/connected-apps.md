@@ -3,12 +3,25 @@
 [Back to README](../README.md)
 
 Use **Settings → Connected Apps** to enable Apple Contacts, Apple Reminders,
-or Apple Mail. Fritz can find contact names and email addresses, read incomplete
-reminders, and search the last 30 days of the Mail inbox by sender or subject.
-Fritz asks before creating a reminder or opening an unsent draft in Mail.
+Apple Mail, or Apple Messages. Fritz can find contact names and email addresses,
+read incomplete reminders, and search the last 30 days of the Mail inbox by
+sender or subject. Fritz asks before creating a reminder or opening a draft
+in Mail or Messages.
 Mail search requires macOS Automation permission. The selected model sees
 results used in the current chat. WhatsApp and Telegram remote turns use the
 default API-based model for standalone messages.
+
+## Apple Messages
+
+Turn on **Settings → Connected Apps → Messages**. In a desktop chat, try
+“Draft a message to +12025550123 saying I’ll be ten minutes late.” Use one
+phone number or email address. Review the recipient and text in Fritz, then
+choose **Open in Messages**. Check the draft in the Messages composer and
+send it there when you’re ready.
+
+Fritz does not read your Messages history or send messages automatically.
+Turning off Messages cancels access for pending proposals in Fritz. It leaves
+drafts already opened in Messages alone.
 
 ## Calendar
 

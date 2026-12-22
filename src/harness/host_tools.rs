@@ -208,6 +208,13 @@ const DESKTOP_TOOLS: &[DesktopTool] = &[
         &["to", "subject", "body"],
         95,
     ),
+    (
+        "draft_message",
+        "Propose an unsent Apple Messages draft for one recipient. Set `to` to an email address or a phone number (7–15 digits, optional leading +). The user reviews the draft and sends it in Messages. Never claim delivery.",
+        &[("to", 254), ("text", 4096)],
+        &["to", "text"],
+        75,
+    ),
 ];
 
 pub(crate) fn desktop_tool_catalog() -> Vec<Value> {

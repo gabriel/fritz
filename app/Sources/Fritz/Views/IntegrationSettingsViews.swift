@@ -63,7 +63,7 @@ struct PersonalIntegrationsSettingsView: View {
                     .disabled(operation != nil)
                 }
             } footer: {
-                Text("Allow Fritz chats to look up contacts, read reminders, or search Apple Mail. Fritz asks before creating a reminder or opening a mail draft. Results used in a chat are shared with its selected model.")
+                Text("Fritz shares results from Contacts, Reminders, and Mail with the model selected for your chat. Fritz asks before creating reminders or opening drafts in Mail or Messages. You decide when to send.")
                 if let error = integrations.error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
             }
         }
