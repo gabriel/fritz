@@ -178,7 +178,9 @@
         <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/src/harness/workers.rs">workers.rs ↗</a>
       </header>
       <div>
-        <p>The chat model coordinates a single plan. Each worker runs a fresh FritzClaw session inside the same chat harness, with its own provider history. A worker has no independent process, persistent identity or permission to delegate.</p>
+        <p>Orchestration lets your Plan Model split a request into tasks and combine the results into one reply. For example, one worker can check your calendar while another checks your reminders. The Plan Model can then flag deadlines that conflict with meetings.</p>
+        <p>With routing on, the Decision Model reviews task descriptions to help Fritz choose a model for each task. Worker models receive their assignments and can read data from sources you allow. Remote providers may charge for these extra requests.</p>
+        <p>Each worker runs a fresh FritzClaw session inside the same chat harness, with its own provider history. A worker has no independent process, persistent identity or permission to delegate.</p>
         <ol class="stages">
           <li><h3>Build the tool set</h3><p>Fritz advertises <code>run_workers</code> only with <code>workerAgents: true</code> and an explicit <code>workerRouting.defaultModel</code>. The optional <code>/orchestration</code> skill supplies planning and review instructions through <code>load_skill</code>. Loading it grants no tool permissions. The chat model can still answer directly.</p></li>
           <li><h3>Validate the dependency graph</h3><p>The coordinator submits one to four tasks. IDs must be unique and match <code>[A-Za-z0-9-]{1,40}</code>. Assignments must contain text and fit in 4,096 UTF-8 bytes. Each dependency must name a distinct earlier task. This gives a topological order and rules out cycles before any worker starts.</p></li>
