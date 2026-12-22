@@ -225,6 +225,14 @@ the following surfaces, include these behaviors:
   shared persisted default across windows/relaunch, chooser cancellation, empty storage,
   Move Models/Keep Existing/Cancel with existing files, actual installed folder display,
   progress cancellation/retry, conflict and active-use errors, and Quit during a move.
+- **APIs** — Open APIs → Search APIs and check the Settings sidebar selection.
+  Search for “speech”, “developer” and a missing service in both appearances.
+  Clear the search, navigate category menus and try a model editor and a
+  connected app. Cancel setup and check that Quit remains available. With
+  fixtures only, verify connection errors, voice refresh, selection restoration,
+  disconnection and public search toggles. In Chat Context compare enabled
+  tools before and after a change. Review and decline a query and a generation,
+  then approve a fixture generation and verify the MP3 in Downloads.
 - **Settings:** exactly one app-menu Settings item and Command-comma reopening the
   selected page. Navigate the Chat, Integrations, and Advanced sidebar groups by
   keyboard and confirm the visible controls or empty state track the selection.

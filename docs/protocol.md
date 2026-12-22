@@ -672,6 +672,17 @@ and opening a mail draft wait for approval in the desktop chat. Integration
 tool activity omits the arguments and returned data. Channel chat requests
 consume only the `text` parameter and do not advertise desktop tools.
 
+The desktop host grants `elevenlabs_speech(text)` (2,500 characters) and
+`elevenlabs_sound_effect(text)` (450 characters) when ElevenLabs is enabled.
+The host chooses the saved voice, endpoint and output location. A successful
+result contains `saved`, `folder` and `filename`. Audio and the API key stay
+out of the relay. Each enabled [public search](connected-apps.md#public-searches)
+adds a separate `search_…(query)` tool (200 characters) returning `source`
+and up to five projected `results`. The tool name fixes the service. Neither
+tool family accepts a URL, headers, path or credentials from the model.
+Every call waits for desktop approval before submission. Changes to access
+invalidate pending authorizations. Workers and channel chats lack these grants.
+
 Google tools are read-only and scoped to the connected account for the turn.
 Gmail enables `search_gmail(query)` and `read_gmail(id)`. Drive enables
 `search_google_drive(query)`, `read_google_document(id)` for Docs and Slides,

@@ -10,6 +10,56 @@ Mail search requires macOS Automation permission. The selected model sees
 results used in the current chat. WhatsApp and Telegram remote turns use the
 default API-based model for standalone messages.
 
+## APIs
+
+On Mac, choose **APIs → Search APIs…** or open **Settings → APIs**.
+Search by name, category or task, such as “speech”, “books” or “time zones”.
+Choose a service from a category in the APIs menu to filter the directory.
+Clear the search to return to all services. Existing connected apps, messaging
+channels and remote model providers use their usual setup and permissions.
+
+### ElevenLabs
+
+1. Open **APIs → Voice & Audio → ElevenLabs…**. Enter an
+   [ElevenLabs API key](https://elevenlabs.io/docs/api-reference/authentication)
+   with access to list voices and generate speech or sound effects. Choose
+   **Connect**. Fritz stores the key and your voice selection in macOS Keychain.
+2. Choose a voice. **Refresh Voices** loads the first page of voices from
+   ElevenLabs, requesting up to 100. After relaunch, Fritz shows your saved
+   voice until you refresh.
+3. In desktop chat with a tool-capable model, try “Use ElevenLabs to say
+   ‘Welcome to the show’” or “Generate a sound effect of rain on a tin roof.”
+   Review the text and choose **Generate MP3**. ElevenLabs receives the
+   approved text and generation uses account credits. Fritz saves each MP3 in
+   **Downloads** and reports the filename to the chat model.
+
+Speech uses [Multilingual v2](https://elevenlabs.io/docs/api-reference/text-to-speech/convert)
+with up to 2,500 characters. [Sound effects](https://elevenlabs.io/docs/api-reference/text-to-sound-effects/convert)
+accept a description up to 450 characters. Turn off ElevenLabs to pause access
+or choose **Disconnect ElevenLabs** to remove the local key. Cancelling after
+submission may still use credits. Existing downloads remain on disk.
+
+### Public searches
+
+Turn on individual searches in **Settings → APIs**. All start off and need
+no API key. For example, enable Open Library and ask “Search Open Library
+for books by Ursula K. Le Guin.” Review the service and query before sending.
+The service receives the approved query and your selected chat model receives
+up to five results. Use public search terms only.
+
+| Category | Available searches |
+| --- | --- |
+| Books & Reference | Wikipedia articles, Wikidata entities, Open Library books, Library of Congress collections |
+| Science & Research | Crossref publications, Europe PMC literature, GBIF species |
+| Places | Open-Meteo city coordinates and time zones |
+| Arts & Entertainment | Art Institute of Chicago artworks, iTunes media, TVmaze series, MusicBrainz artists |
+| Developer Tools | GitHub public repositories, npm packages, Stack Overflow questions, Hacker News stories via Algolia |
+
+These chat tools follow the **Connected Apps and Channels** switch in Chat
+Context. They are unavailable to workers and inbound messaging channels.
+Changing search permissions cancels active API searches. Start a new turn
+to use the updated selection.
+
 ## Google
 
 Connect one Google account in **Settings → Connected Apps → Google**.

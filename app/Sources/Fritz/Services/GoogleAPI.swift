@@ -1,14 +1,6 @@
 import Foundation
 import Fritz
 
-private final class GoogleRedirectPolicy: NSObject, URLSessionTaskDelegate {
-    func urlSession(_ session: URLSession, task: URLSessionTask,
-                    willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
-                    completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
-        completionHandler(nil)
-    }
-}
-
 struct GoogleAPI: Sendable {
     struct Token: Decodable {
         let access_token: String
@@ -23,7 +15,7 @@ struct GoogleAPI: Sendable {
         config.timeoutIntervalForRequest = 10
         config.timeoutIntervalForResource = 15
         config.httpShouldSetCookies = false
-        session = URLSession(configuration: config, delegate: GoogleRedirectPolicy(), delegateQueue: nil)
+        session = URLSession(configuration: config, delegate: RejectAPIRedirects(), delegateQueue: nil)
     }
 
     private func request(_ request: URLRequest) async throws -> Data {

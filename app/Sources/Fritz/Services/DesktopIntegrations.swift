@@ -15,6 +15,8 @@ struct IntegrationApproval: Identifiable, Codable {
         switch action {
         case "Answer": "Answer question"
         case "Create Reminder": "Review reminder"
+        case "Generate MP3": "Review audio"
+        case "Search": "Review search"
         case "Open Draft": "Review mail draft"
         default: "Review message"
         }
@@ -31,6 +33,24 @@ struct IntegrationApproval: Identifiable, Codable {
     }
 
     enum Tool: String, CaseIterable {
+        case speech = "elevenlabs_speech"
+        case soundEffect = "elevenlabs_sound_effect"
+        case wikipedia = "search_wikipedia"
+        case wikidata = "search_wikidata"
+        case openLibrary = "search_open_library"
+        case libraryOfCongress = "search_library_of_congress"
+        case crossref = "search_crossref"
+        case europePMC = "search_europe_pmc"
+        case gbif = "search_gbif"
+        case openMeteo = "search_open_meteo"
+        case artInstitute = "search_art_institute"
+        case itunes = "search_itunes"
+        case tvmaze = "search_tvmaze"
+        case musicBrainz = "search_music_brainz"
+        case github = "search_github"
+        case npm = "search_npm"
+        case stackOverflow = "search_stack_overflow"
+        case hackerNews = "search_hacker_news"
         case sendMessage = "channel_send"
         case contacts = "find_contacts"
         case reminders = "list_reminders"
@@ -56,8 +76,14 @@ struct IntegrationApproval: Identifiable, Codable {
         let destinations: [Channel: ChannelDestination]
         let revisions: [Access: UUID]
         let googleRevision: UUID
+        let audioRevision: UUID
+        let searchRevision: UUID
     }
 
+    let elevenLabs = ElevenLabs(keychainService: LegacyProfiles.shared.current.keychainService, configuration: .ephemeral)
+    private(set) var searches: Set<String> = []
+    private var searchRevision = UUID()
+    private var searchTransport = APITransport(configuration: .ephemeral)
     let google = GoogleWorkspace(keychainService: LegacyProfiles.shared.current.keychainService, configuration: .ephemeral)
     let telegram = TelegramChannel()
     private let whatsapp: WhatsAppChannel
@@ -72,6 +98,7 @@ struct IntegrationApproval: Identifiable, Codable {
         whatsapp = WhatsAppChannel(agent: agent)
         do {
             access = try database.setting("desktopIntegrationAccess") ?? []
+            searches = try database.setting("enabledAPISearches") ?? []
             revisions = Dictionary(uniqueKeysWithValues: Access.allCases.map { ($0, UUID()) })
         } catch { self.error = "Could not load integration settings." }
     }
@@ -90,10 +117,14 @@ struct IntegrationApproval: Identifiable, Codable {
         whatsapp.start(reply: reply)
         telegram.start(reply: reply)
         google.start()
+        elevenLabs.start()
     }
 
     func stop() {
         google.stop()
+        elevenLabs.stop()
+        searchRevision = UUID()
+        searchTransport.session.invalidateAndCancel()
         telegram.stop()
         whatsapp.stop()
     }
@@ -125,6 +156,16 @@ struct IntegrationApproval: Identifiable, Codable {
         } catch is CancellationError {} catch { self.error = error.localizedDescription }
     }
 
+    func set(_ api: PublicSearch, enabled: Bool) throws {
+        var next = searches
+        if enabled { next.insert(api.id.rawValue) } else { next.remove(api.id.rawValue) }
+        try database.set(next, for: "enabledAPISearches")
+        searches = next
+        searchRevision = UUID()
+        searchTransport.session.invalidateAndCancel()
+        searchTransport = APITransport(configuration: .ephemeral)
+    }
+
     func scope() async -> Scope {
         var tools: Set<Tool> = []
         var destinations: [Channel: ChannelDestination] = [:]
@@ -138,7 +179,10 @@ struct IntegrationApproval: Identifiable, Codable {
         if access.contains(.reminders), MacPersonalData.remindersAllowed { tools.formUnion([.reminders, .createReminder]) }
         if access.contains(.mail) { tools.formUnion([.searchMail, .draftMail]) }
         tools.formUnion(google.tools)
-        return Scope(tools: tools, destinations: destinations, revisions: revisions, googleRevision: google.revision)
+        if elevenLabs.enabled { tools.formUnion([.speech, .soundEffect]) }
+        for api in PublicSearch.all where searches.contains(api.id.rawValue) { tools.insert(api.id) }
+        return Scope(tools: tools, destinations: destinations, revisions: revisions, googleRevision: google.revision,
+                     audioRevision: elevenLabs.revision, searchRevision: searchRevision)
     }
 
     func execute(_ tool: Tool, details: String?, scope: Scope,
@@ -149,6 +193,12 @@ struct IntegrationApproval: Identifiable, Codable {
         }
         do {
             switch tool {
+            case .speech, .soundEffect:
+                let effect = tool == .soundEffect
+                let text = try required(args, "text", limit: effect ? 450 : 2500)
+                let file = try await elevenLabs.generate(text: text, effect: effect, revision: scope.audioRevision,
+                                                        directory: .downloadsDirectory, approve: approve)
+                return ["saved": true, "folder": "Downloads", "filename": file.lastPathComponent]
             case .sendMessage:
                 let text = try required(args, "text", limit: 4096)
                 guard let name = args["channel"], let channel = Channel(rawValue: name),
@@ -226,11 +276,32 @@ struct IntegrationApproval: Identifiable, Codable {
                 try require(.mail, scope: scope)
                 try await AppleMail.openDraft(to: to, subject: subject, body: body)
                 return ["opened": true]
+            default:
+                guard let api = PublicSearch.all.first(where: { $0.id == tool }) else {
+                    throw AgentFailure(message: "Unknown search service.")
+                }
+                let query = try required(args, "query", limit: 200)
+                try requireSearch(tool, scope)
+                guard await approve(.init(title: "Share Search Query?", destination: api.name,
+                                          content: query, action: "Search")) else {
+                    return ["error": "Search declined. Do not retry."]
+                }
+                try requireSearch(tool, scope)
+                let results = try await api.search(query, using: searchTransport)
+                try requireSearch(tool, scope)
+                return ["source": api.name, "results": results]
             }
         } catch is CancellationError {
             return ["error": "The action was cancelled."]
         } catch {
             return ["error": error.localizedDescription]
+        }
+    }
+
+    private func requireSearch(_ tool: Tool, _ scope: Scope) throws {
+        try Task.checkCancellation()
+        guard searchRevision == scope.searchRevision, searches.contains(tool.rawValue) else {
+            throw AgentFailure(message: "API access changed. Start a new turn.")
         }
     }
 

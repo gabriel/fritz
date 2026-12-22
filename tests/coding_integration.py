@@ -311,6 +311,17 @@ def main():
             if expected:
                 task = json.loads(plans[0]["parameters"])["properties"]["tasks"]["items"]
                 assert set(task["properties"]["source"]["enum"]) == {"none", "mail"}
+        # Desktop API grants are independent. Never give the model a key, URL, voice ID or path field.
+        service.send({"id": "preview-apis", "method": "chat.preview", "params": request(
+            folderPath=None, desktopTools=["elevenlabs_speech", "elevenlabs_sound_effect", "search_open_library"],
+        )})
+        tools = {tool["name"]: json.loads(tool["parameters"]) for tool in service.receive()["result"]["tools"]}
+        assert "search_github" not in tools
+        for name, field, limit in [("elevenlabs_speech", "text", 2500), ("elevenlabs_sound_effect", "text", 450),
+                                   ("search_open_library", "query", 200)]:
+            schema = tools[name]
+            assert schema["required"] == [field] and set(schema["properties"]) == {field}
+            assert schema["properties"][field]["maxLength"] == limit and not schema["additionalProperties"]
         # Drive-only consent should not expose Gmail or give workers a new source.
         service.send({"id": "preview-drive", "method": "chat.preview", "params": request(
             folderPath=None, workerAgents=True, workerRouting={"defaultModel": default},
