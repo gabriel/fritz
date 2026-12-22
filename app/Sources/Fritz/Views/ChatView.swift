@@ -77,17 +77,6 @@ struct ChatView: View {
                     }) { store.resolveIntegration(approval.id, approved: $0) }
                     .id(approval.id)
                 }
-                if let folder = store.contextFolder {
-                    HStack {
-                        Label(folder.lastPathComponent, systemImage: "folder")
-                            .lineLimit(1).help(folder.path)
-                        Button("Remove Folder", systemImage: "xmark.circle.fill") { store.contextFolder = nil }
-                            .labelStyle(.iconOnly).buttonStyle(FritzButtonStyle(.inline))
-                            .disabled(store.isResponding)
-                    }
-                    .font(.callout)
-                    .padding(.horizontal, 8)
-                }
                 composer.disabled(!store.isReady)
             }
             .frame(maxWidth: .infinity)

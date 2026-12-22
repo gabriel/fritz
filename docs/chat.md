@@ -9,7 +9,7 @@ share individual files. Use the sidebar to switch projects.
 ## Previous chats
 
 Choose **New Chat** (⌘N) to start with an empty transcript. Chats in a project
-use the model you picked in **New Project**. Choosing a model in the composer
+use the model you picked in **New Project**. Choosing a new chat or Plan model in the composer
 saves it as the default for future chats in that project. Reopening an older
 chat restores its own selection and leaves the project default alone. If a
 saved model becomes unavailable, select another in the composer.
@@ -28,35 +28,11 @@ chat?” Fritz can search message previews and read earlier messages in the same
 project on demand. Starting a new chat keeps earlier transcripts out of the
 initial conversation context.
 
-## Global Chat
-
-Cancel first-project setup to use **Global Chat**. Fritz also restores it if
-it was your last open chat. The sidebar lists only projects. Once you open a
-project, the sidebar has no shortcut back to Global Chat.
-
-Choose one model in the composer. Fritz remembers that choice for new global
-conversations. Global Chat skips the Orchestration skill, workers, routing and
-the Decision Tool, even when they’re enabled for projects.
-
-Try asking “What did
-we decide about travel dates across my projects?” or “Which projects use
-Orchestration?” A model with tool support can list projects, inspect their
-model and Orchestration settings, and search or read current and previous
-project conversations. Global Chat keeps its own draft and transcript.
-**Previous Chats** here shows earlier conversations outside projects.
-
-The tools are read-only. They skip archived chats, drafts, attachments and
-tool records. Inspecting a project shows whether it has a folder without
-revealing the path or granting access to files. The selected model, including
-a remote provider, receives retrieved data.
-To disable chat lookups across the app, open **Context → Tool Definitions**
-in Global Chat and turn off **Search Chats and Inspect Projects**.
-
 ## Projects
 
-When you launch Fritz without any projects, **Get Started** opens in the main window.
-Keep the suggested name **First Project** or enter another. Cancel to continue
-in **Global Chat**. Fritz asks again on the next launch if you have no projects.
+Chat requires a project. When you launch Fritz without any projects, **Get Started**
+opens in the main window. Keep the suggested name **First Project** or enter
+another. If you cancel, choose **New Project** to reopen setup.
 
 Choose **File → New Project** (⇧⌘N) or the folder-plus button in the sidebar
 to open the same guided setup for another project.
@@ -70,12 +46,15 @@ start with Orchestration enabled for planning when the built-in skill is
 available. Worker routing requires separate approval. Turn off **Enable
 Orchestration** to choose a **Default Model**.
 Use **Back** to change the name or folder without losing your model choices.
-**Cancel** returns to your current chat.
+If you already have a project, **Cancel** returns to its current chat.
 Changes apply only to this project. If there is no default model, **Create Without Model** lets you connect
 one later in the composer. Provider connections are shared across projects.
 
-Each sidebar row opens one current chat. Fritz remembers where you left off in
-each project across launches.
+Each sidebar row opens one current chat. The toolbar shows the selected project’s
+name in the center and **Model Status** on the right. Fritz remembers where you
+left off in each project across launches. If an older version last opened Global
+Chat, Fritz opens the first sidebar project instead. Earlier Global Chat data
+stays on disk and is unavailable in the project interface.
 Use **New Chat** (⌘N) in the main window to start fresh. The previous conversation
 stays in **Previous Chats** for that project.
 
@@ -86,9 +65,10 @@ without switching to it.
 
 Renaming a project leaves its folder in place. A saved [folder](folder-actions.md) gives
 each chat read-only access when opened. Its path, instructions and requested
-files can reach the model. Removing the folder above the composer applies
-until you reopen the chat. Select **No Directory** in **Directory** and save
-to detach it permanently.
+files can reach the model. Hover over the project name in the toolbar to see
+the attached folder’s path. Turn off **Context → Filesystem** to end access until
+you reopen the chat. To detach it permanently, choose **No Directory** under
+**Project Settings → Directory** and save.
 If a folder goes missing you can still read the transcript and edit the project.
 
 With Orchestration enabled, expand **Models** to change the Plan, Worker,
@@ -129,13 +109,27 @@ Use **Read Full Message** to open the paged text of an unusually large message.
 
 ## Model selection and keyboard shortcuts
 
-The composer includes model search, provider filtering, recent selections, and
+With Orchestration on, click the model names or **Choose Models…** in the
+composer to open **Orchestration Models**. The four roles are already expanded.
+
+- **Plan Model** opens the chat model list, including Thinking and Speed when supported.
+  The picker starts with the open chat’s model, even in an older conversation.
+- **Worker Model**, **Fast Model** and **Decision Model** use the project’s
+  [routing settings](decision-models.md#worker-routing). With a fixed worker,
+  Fast and Decision are disabled. Open **Advanced** to change routing.
+
+**Save** applies your edits. Changing only worker or routing choices leaves the
+chat model and the project’s default chat model alone. If workers are off,
+**Set Up Orchestration** approves routing. **Cancel** discards the role edits.
+
+With Orchestration off, the composer opens the chat model list directly.
+The list includes model search, provider filtering, recent selections, and
 reasoning/speed options for recognized OpenAI models. The selected model appears
 first under **Recent**, even before you send a message. If another local chat
 model is loaded, it appears second until you stop it. You can scroll through
 the rest of the list or select a provider to see its full catalog.
 
-Its text-only model selector shows friendly model names, the reasoning level, and any
+The single-model picker shows friendly model names, the reasoning level, and any
 nonstandard speed (Fast or Flex) beside the model name. The first chat defaults to Medium
 reasoning and Standard speed. None reasoning is offered only for models with confirmed
 support.
@@ -147,7 +141,7 @@ recommendations; retired models are unavailable for chat. Unknown model IDs rema
 selectable without extra controls until their capabilities are reviewed and added.
 
 Beside the model search field, the chip icon opens **Local Models** and the cloud
-icon opens **Remote Models**. In a project, the branching arrow opens
+icon opens **Remote Models**. With Orchestration off, the branching arrow opens
 [**Project Settings**](#projects) for Orchestration. Click the free-memory
 indicator at the top right for the same shortcuts in **Model Status**.
 Use the **Local** and **Remote** filters to narrow the list.
