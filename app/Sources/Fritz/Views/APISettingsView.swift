@@ -29,6 +29,7 @@ struct APIEntry: Identifiable {
         APIEntry(name: "Gmail", category: .productivity, keywords: "Google mail email", destination: .settings(.integrations)),
         APIEntry(name: "Google Drive", category: .productivity, keywords: "Docs Sheets Slides documents spreadsheets presentations",
                  destination: .settings(.integrations)),
+        APIEntry(name: "Apple Messages", category: .messaging, keywords: "iMessage history drafts", destination: .settings(.integrations)),
         APIEntry(name: "Telegram", category: .messaging, keywords: "bot notifications", destination: .settings(.telegram)),
         APIEntry(name: "WhatsApp", category: .messaging, keywords: "groups notifications", destination: .settings(.whatsapp)),
     ] + KeyedAPI.all.map {
