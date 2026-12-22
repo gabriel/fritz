@@ -340,13 +340,14 @@ struct ProjectEditor: View {
                         Text(error).foregroundStyle(.red)
                     } else if let inventoryError {
                         Text(inventoryError).foregroundStyle(.red)
-                        Button("Retry") { refresh = UUID() }
+                        FritzButton("Retry") { refresh = UUID() }
                     } else if !pickingRoles && needsDecisions && inventory == nil {
                         ProgressView("Loading Decision Models")
                     }
                 }
             } actions: {
-                Button("Done") { showingAdvanced = false }.keyboardShortcut(.defaultAction)
+                FritzButton("Done", isPrimary: true) { showingAdvanced = false }
+                    .keyboardShortcut(.defaultAction)
             }
             .padding(.top, 12)
             .frame(width: 520, height: 540)
@@ -378,12 +379,12 @@ struct ProjectEditor: View {
     }
 
     private var advancedButton: some View {
-        Button("Advanced…") { showingAdvanced = true }
-            .buttonStyle(FritzButtonStyle(.floating))
+        FritzButton("Advanced…") { showingAdvanced = true }
     }
 
     private var cancel: some View {
-        Button("Cancel") { state.projectEditor = nil }.keyboardShortcut(.cancelAction)
+        FritzButton("Cancel") { state.projectEditor = nil }
+            .keyboardShortcut(.cancelAction)
     }
 
     @ViewBuilder private var saveError: some View {
@@ -435,14 +436,10 @@ struct ProjectEditor: View {
 
                 HStack(spacing: 12) {
                     if request.choosingModel {
-                        Button("Back", systemImage: "arrow.left") {
-                            request.back()
-                        }
-                        .labelStyle(.iconOnly)
-                        .buttonStyle(FritzButtonStyle(.floating, size: .extraLarge, shape: .circle))
+                        FritzIconButton("Back", systemImage: "arrow.left", action: request.back)
                         actions(model, controls: controls, proposal: proposal)
                     } else {
-                        Button {
+                        FritzButton(isPrimary: true) {
                             request.continueToModel(among: state.workspace.projects)
                         } label: {
                             HStack {
@@ -456,15 +453,15 @@ struct ProjectEditor: View {
                         .keyboardShortcut(.defaultAction)
                     }
                 }
-                .buttonStyle(FritzButtonStyle(.floatingPrimary, size: .extraLarge))
-                HStack(spacing: 20) {
+                .controlSize(.extraLarge)
+                HStack(spacing: 8) {
                     if request.choosingModel, model?.connectionID == nil, providers.defaultChatModel == nil,
                        modelLoaded || providers.error != nil {
-                        Button("Create Without Model") { save(nil) }.disabled(!canSave)
+                        FritzButton("Create Without Model") { save(nil) }
+                            .disabled(!canSave)
                     }
                     cancel
                 }
-                .buttonStyle(FritzButtonStyle(.link))
             }
             .frame(maxWidth: 500)
             .padding(24)
@@ -494,10 +491,10 @@ struct ProjectEditor: View {
             } else if !modelLoaded {
                 if let modelLoadError {
                     Text(modelLoadError).foregroundStyle(.red)
-                    Button("Retry") { Task { await loadModel() } }
+                    FritzButton("Retry") { Task { await loadModel() } }
                 } else if let error = providers.error {
                     Text(error).foregroundStyle(.red)
-                    Button("Retry") { Task { await providers.refresh() } }
+                    FritzButton("Retry") { Task { await providers.refresh() } }
                 } else {
                     ProgressView("Loading Providers")
                 }
@@ -508,7 +505,7 @@ struct ProjectEditor: View {
                     Text(error).foregroundStyle(.red)
                 } else if let inventoryError {
                     Text(inventoryError).foregroundStyle(.red)
-                    Button("Retry") { refresh = UUID() }
+                    FritzButton("Retry") { refresh = UUID() }
                 } else if request.composerPlan == nil && model?.connectionID == nil {
                     Text("The Plan Model breaks your request into tasks.")
                 } else if inventory != nil {
@@ -786,24 +783,27 @@ struct ProjectEditor: View {
         let waiting = orchestration.enabled && !needsSetup && inventory == nil && inventoryError == nil
         if needsSetup {
             if !creating && !modelEdited {
-                Button("Save") { save(nil) }.disabled(!canSave || !modelLoaded)
+                FritzButton("Save", isPrimary: model == nil) { save(nil) }
+                    .disabled(!canSave || !modelLoaded)
             }
             if model != nil || creating || modelEdited {
-                Button(provider.provider.isNative ? "Set Up Model…" : "Set Up Provider…") { setup = model }
-                    .disabled(!modelLoaded || model == nil)
-                    .keyboardShortcut(.defaultAction)
+                FritzButton(provider.provider.isNative ? "Set Up Model…" : "Set Up Provider…", isPrimary: true) {
+                    setup = model
+                }
+                .disabled(!modelLoaded || model == nil)
+                .keyboardShortcut(.defaultAction)
             }
         } else {
             let choice = creating || changedModel ? model : nil
             if offerRouting {
-                Button("Set Up Orchestration") {
+                FritzButton("Set Up Orchestration", isPrimary: creating) {
                     save(choice, approvedRouting: proposal)
                 }
                 .disabled(!canSave || !modelLoaded)
                 .keyboardShortcut(creating ? .defaultAction : nil)
             }
             if !offerRouting || !creating {
-                Button(creating ? "Create Project" : "Save") { save(choice) }
+                FritzButton(creating ? "Create Project" : "Save", isPrimary: true) { save(choice) }
                     .disabled(!canSave || !modelLoaded || waiting)
                     .keyboardShortcut(.defaultAction)
             }

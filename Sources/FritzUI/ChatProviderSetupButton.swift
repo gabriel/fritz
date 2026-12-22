@@ -9,10 +9,9 @@ public struct ChatProviderSetupButton: View {
     }
 
     public var body: some View {
-        Button("Choose Model…", action: action)
+        FritzButton("Choose Model…", action: action)
             .font(.body)
             .controlSize(.regular)
-            .buttonStyle(FritzButtonStyle())
             .help("Choose Model…")
     }
 }

@@ -96,6 +96,11 @@ the following surfaces, include these behaviors:
   that fixed workers disable Fast and Decision. Test unavailable decisions,
   retry, provider setup and local downloads. Switch off Orchestration and
   verify the composer opens the single-model list directly.
+  In both appearances, check that the action buttons in New Project, Project
+  Settings, Orchestration Models and Advanced use Liquid Glass on macOS 26
+  and later. Check that Cancel matches Advanced and only the primary action
+  is tinted when Save appears alongside setup or routing. Verify Retry and
+  disabled buttons.
   Check Project Settings for the active and an inactive project. Verify both show
   the saved choices and no instructions field. In New Project and Project Settings,
   check that a single Directory menu shows the current path. Choose a long
@@ -421,6 +426,23 @@ A scoped event monitor excludes
 unrelated desktop keyboard input, and a common-mode watchdog bounds the modal
 session. The fixture restores the prior activation policy on teardown.
 Keep the environment and behavior assertions when changing keyboard handling.
+
+## Standalone actions
+
+Use `FritzButton` for standalone actions, `FritzIconButton` for circular icon
+actions and `FritzIconMenu` for menus beside them. Set `isPrimary: true` for
+the emphasized button. Set keyboard shortcuts, roles and disabled states
+independently. The shared style in `Sources/FritzUI/FritzButton.swift` owns
+Liquid Glass and the native fallback. Keep system dialogs, toolbar commands,
+menu items and full-row disclosures native.
+
+Review uses with `rg '\bFritz(Button|IconButton|IconMenu)\s*[({]' Sources/FritzUI app/Sources/Fritz`.
+In both appearances, check the primary tint, disabled states, keyboard
+activation, and the accessible names and help of icon controls. In chat,
+check Attach, local model controls, Send and Stop at minimum width, Jump
+after scrolling up, and both actions on an approval request. In the shared
+Models header, verify Import and Export opens a menu and Export requires a
+selection.
 
 ## Shared UI snapshots
 
