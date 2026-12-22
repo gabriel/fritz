@@ -443,7 +443,7 @@ struct FritzMemorySettingsView: View {
                 }
                 if !list.entries.isEmpty {
                     HStack(spacing: 12) {
-                        FritzSearchField("Search memories", text: $search)
+                        FormSearchField("Search memories", text: $search)
                         Text("\(list.entries.count) of \(MemoryList.entryLimit) memories")
                             .font(.callout).foregroundStyle(.secondary).monospacedDigit()
                             .accessibilityValue("\(list.usedBytes) of \(MemoryList.storageLimit) bytes")

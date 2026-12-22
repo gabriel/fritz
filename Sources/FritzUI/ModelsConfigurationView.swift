@@ -757,7 +757,7 @@ struct ProviderModelsSheet: View {
                     .lineLimit(1)
                     .help(title)
                 Spacer(minLength: 0)
-                FritzSearchField("Search Models", text: $searchText)
+                FormSearchField("Search Models", text: $searchText)
                     .frame(width: 200)
                 if releaseDate != nil {
                     ModelReleaseSortMenu(sort: $sort, defaultTitle: "Provider Order")

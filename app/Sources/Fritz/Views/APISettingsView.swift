@@ -130,7 +130,7 @@ struct APISettingsView: View {
         let count = groups.reduce(0) { $0 + $1.entries.count }
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
-                FritzSearchField("Search APIs and categories", text: $state.apiSearch)
+                FormSearchField("Search APIs and categories", text: $state.apiSearch)
                     .focused($searching)
                 Picker("Filter APIs", selection: $state.apiFilter) {
                     ForEach(APIEntry.Filter.allCases, id: \.self) { Text($0.rawValue).tag($0) }

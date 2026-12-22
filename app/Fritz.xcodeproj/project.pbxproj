@@ -1049,7 +1049,7 @@
 			repositoryURL = "https://github.com/gabriel/swift-forms-ui.git";
 			requirement = {
 				kind = revision;
-				revision = 2f9de4955e35597c0ae1817977deee22e2071d57;
+				revision = ebd486afa9bc7a531ef6be87fd7553b800b0a4eb;
 			};
 		};
 		95774701E0DAEBF5DE3569E8 /* XCRemoteSwiftPackageReference "Inferno" */ = {
