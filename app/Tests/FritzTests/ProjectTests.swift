@@ -255,6 +255,13 @@ import Fritz
         XCTAssertEqual(restored.selectedModel?.id, sol.id)
         let savedChoice = try await workspace.projectModel(for: first.id)
         XCTAssertEqual(savedChoice?.modelID, astra.modelID)
+        let picker = try XCTUnwrap(ProjectEditorRequest(composer: restored))
+        XCTAssertEqual(picker.composerPlan?.model?.id, sol.id)
+        picker.draft.configuration.orchestration.routing.defaultModel = .from(astra)
+        let changedPlan = try await picker.save(in: workspace)
+        XCTAssertNil(changedPlan)
+        XCTAssertEqual(restored.orchestrationSetup?.routing.defaultModel?.id, astra.id)
+        XCTAssertEqual(restored.orchestrationSetup?.workers, false)
         edited.name = "Renamed"
         try await workspace.saveProject(edited, creatingFolder: false)
         XCTAssertEqual(restored.selectedModel?.id, sol.id)
@@ -425,16 +432,27 @@ import Fritz
         project.configuration.orchestration = setup
         try await workspace.saveProject(project, creatingFolder: false)
         let chat = try XCTUnwrap(workspace.selectedChat)
-        chat.select(plan)
+        let picker = try XCTUnwrap(ProjectEditorRequest(composer: chat))
+        XCTAssertNotNil(picker.composerPlan)
+        picker.composerPlan?.select(plan)
+        picker.composerPlan?.effort = .high
+        chat.draft = "Keep my draft"
+        XCTAssertNil(chat.selectedModel)
+        let saved = try await picker.save(in: workspace)
+        XCTAssertEqual(saved?.id, plan.id)
+        XCTAssertEqual(chat.effort, .high)
+        XCTAssertEqual(chat.draft, "Keep my draft")
         func summary() -> ComposerOrchestration? {
             ComposerOrchestration(plan: chat.selectedModel, setup: chat.orchestrationSetup, models: models)
         }
         XCTAssertEqual(summary()?.title, "Astra / Sol / Luna")
         XCTAssertTrue(summary()?.roles.contains("GPT-6.3 Astra") == true)
-        setup.routing.fast = .from(worker)
-        project.configuration.orchestration = setup
-        try await workspace.saveProject(project, creatingFolder: false)
+        let changes = try XCTUnwrap(ProjectEditorRequest(composer: chat))
+        changes.draft.configuration.orchestration.routing.fast = .from(worker)
+        XCTAssertEqual(summary()?.title, "Astra / Sol / Luna")
+        _ = try await changes.save(in: workspace)
         XCTAssertEqual(summary()?.title, "Astra / Sol")
+        XCTAssertEqual(chat.effort, .high)
         setup.workers = false
         project.configuration.orchestration = setup
         try await workspace.saveProject(project, creatingFolder: false)
@@ -443,6 +461,7 @@ import Fritz
         project.configuration.orchestration = setup
         try await workspace.saveProject(project, creatingFolder: false)
         XCTAssertNil(summary())
+        XCTAssertNil(ProjectEditorRequest(composer: chat)?.composerPlan)
         XCTAssertEqual(chat.selectedModel?.id, plan.id)
         await workspace.shutdown()
     }

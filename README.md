@@ -48,7 +48,10 @@ follow-up questions, time calculations, file actions and reminder intent.
    or turn off **Enable Orchestration** to choose a **Default Model**.
    Remote providers receive the content you send them.
    Chat requires a project. If you cancel, choose **New Project** to resume setup.
-3. To choose a model later, click **Choose Model…** in the composer. Select **Local** to
+3. Click the model name in the composer to change models. With Orchestration
+   enabled, **Choose Models…** opens the Plan, Worker, Fast and Decision pickers.
+   Click **Plan Model** to choose the chat model. With Orchestration off,
+   **Choose Model…** opens the chat model list directly. Select **Local** to
    [download a model](docs/local-models.md) without an API key, or **Remote**
    to [connect a provider](docs/providers.md) such as OpenAI, Anthropic,
    Gemini, OpenRouter or Ollama. Fritz stores keys in macOS Keychain.
@@ -80,7 +83,7 @@ follow-up questions, time calculations, file actions and reminder intent.
    folder or Orchestration. The toolbar shows the selected project in the center
    and Model Status on the right.
    Find earlier conversations in **Previous Chats** in the toolbar. Choosing a
-   model in the composer sets that project’s default for new chats. With
+   chat or Plan model sets that project’s default for new chats. With
    Orchestration enabled, the composer shows short names such as **Astra / Sol / Luna**.
 
 <picture>

@@ -393,8 +393,12 @@ struct FritzApp: App {
                               quantizedKVCacheModelIDs: $settings.quantizedKVCacheModelIDs,
                               modelSettingsError: settings.error) { [weak chat] model in
                 guard let chat, chat.isReady, !chat.isResponding, state.workspace.selectedChat === chat else { return }
-                chat.select(model)
-                state.providers.record(model)
+                if let editor = state.projectEditor, editor.composerPlan?.threadID == chat.threadID {
+                    editor.composerPlan?.select(model)
+                } else {
+                    chat.select(model)
+                    state.providers.record(model)
+                }
             }
             .frame(minWidth: 860, minHeight: 400)
         }
@@ -525,7 +529,9 @@ private struct FritzWorkspaceView: View {
         Group {
             if let chat = state.workspace.selectedChat {
                 ChatView(store: chat, providers: state.providers, localModels: state.localModels,
-                         openModels: openModels, configureOrchestration: configureOrchestration,
+                         openModels: openModels, configureOrchestration: {
+                             state.projectEditor = ProjectEditorRequest(composer: chat)
+                         },
                          browserTabs: browserTabs, calendar: state.calendar, integrations: state.integrations,
                          showMemories: { memories = $0 })
                     .id(chat.threadID)

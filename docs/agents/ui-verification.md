@@ -82,8 +82,17 @@ the following surfaces, include these behaviors:
   project and activity omits message text.
   Pick different models in two projects, reopen older conversations, and verify
   New Chat remembers each explicit model choice. Check the compact Astra / Sol /
-  Luna label, hover details, planning alone and shared roles. Check the regular
-  model picker when Orchestration is off.
+  Luna label, hover details, planning alone and shared roles. Click the names
+  or Choose Models with no Plan selected. Check that Orchestration Models
+  shows Plan, Worker, Fast and Decision in order, without a disclosure or
+  project details. Try search, recents, Thinking and Speed under Plan. Change
+  all four roles, compare Advanced and cancel. Check the chat draft, models
+  and worker access are unchanged. Save edits to an older chat's Worker only
+  and verify New Chat uses the previous project default. Verify Save keeps
+  workers off and Enable Routing & Save requires an explicit choice. Check
+  that fixed workers disable Fast and Decision. Test unavailable decisions,
+  retry, provider setup and local downloads. Switch off Orchestration and
+  verify the composer opens the single-model list directly.
   Check Project Settings for the active and an inactive project. Verify both show
   the saved choices and no instructions field. In New Project and Project Settings,
   check that a single Directory menu shows the current path. Choose a long
@@ -353,7 +362,7 @@ the following surfaces, include these behaviors:
   Expand and collapse Advanced. Verify the form fits without scrolling, including
   the last field, and that the sheet shrinks again. Check that long errors can
   still scroll while the action buttons remain visible.
-  The composer always offers Choose Model; Local and Remote filters precede
+  In the single-model list and Plan picker, Local and Remote filters precede
   providers and filter without opening setup. In the chat picker,
   verify that Local shows Fritz-managed models and Ollama remains a separate
   provider filter. Select an installed model before loading it. Verify it appears
@@ -364,7 +373,7 @@ the following surfaces, include these behaviors:
   to the last model without a visible scroll bar. In mixed Recent
   results, check that installed Fritz models
   show the drive icon alone and Ollama models show the provider name once.
-  In a project, verify the chip, cloud and branching arrow beside search match
+  With Orchestration off, verify the chip, cloud and branching arrow beside search match
   the actions in Model Status. Each should dismiss the picker and open Local Models, Remote Models
   or Project Settings. In both appearances, select Advanced and expand
   Local-Only Worker Sources and check switch alignment and keyboard access.

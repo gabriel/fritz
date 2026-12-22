@@ -9,7 +9,7 @@ share individual files. Use the sidebar to switch projects.
 ## Previous chats
 
 Choose **New Chat** (⌘N) to start with an empty transcript. Chats in a project
-use the model you picked in **New Project**. Choosing a model in the composer
+use the model you picked in **New Project**. Choosing a new chat or Plan model in the composer
 saves it as the default for future chats in that project. Reopening an older
 chat restores its own selection and leaves the project default alone. If a
 saved model becomes unavailable, select another in the composer.
@@ -109,13 +109,27 @@ Use **Read Full Message** to open the paged text of an unusually large message.
 
 ## Model selection and keyboard shortcuts
 
-The composer includes model search, provider filtering, recent selections, and
+With Orchestration on, click the model names or **Choose Models…** in the
+composer to open **Orchestration Models**. The four roles are already expanded.
+
+- **Plan Model** opens the chat model list, including Thinking and Speed when supported.
+  The picker starts with the open chat’s model, even in an older conversation.
+- **Worker Model**, **Fast Model** and **Decision Model** use the project’s
+  [routing settings](decision-models.md#worker-routing). With a fixed worker,
+  Fast and Decision are disabled. Open **Advanced** to change routing.
+
+**Save** applies your edits. Changing only worker or routing choices leaves the
+chat model and the project’s default chat model alone. If workers are off,
+**Enable Routing & Save** approves routing. **Cancel** discards the role edits.
+
+With Orchestration off, the composer opens the chat model list directly.
+The list includes model search, provider filtering, recent selections, and
 reasoning/speed options for recognized OpenAI models. The selected model appears
 first under **Recent**, even before you send a message. If another local chat
 model is loaded, it appears second until you stop it. You can scroll through
 the rest of the list or select a provider to see its full catalog.
 
-Its text-only model selector shows friendly model names, the reasoning level, and any
+The single-model picker shows friendly model names, the reasoning level, and any
 nonstandard speed (Fast or Flex) beside the model name. The first chat defaults to Medium
 reasoning and Standard speed. None reasoning is offered only for models with confirmed
 support.
@@ -127,7 +141,7 @@ recommendations; retired models are unavailable for chat. Unknown model IDs rema
 selectable without extra controls until their capabilities are reviewed and added.
 
 Beside the model search field, the chip icon opens **Local Models** and the cloud
-icon opens **Remote Models**. In a project, the branching arrow opens
+icon opens **Remote Models**. With Orchestration off, the branching arrow opens
 [**Project Settings**](#projects) for Orchestration. Click the free-memory
 indicator at the top right for the same shortcuts in **Model Status**.
 Use the **Local** and **Remote** filters to narrow the list.
