@@ -39,6 +39,61 @@ accept a description up to 450 characters. Turn off ElevenLabs to pause access
 or choose **Disconnect ElevenLabs** to remove the local key. Cancelling after
 submission may still use credits. Existing downloads remain on disk.
 
+### Service keys and access tokens
+
+Select **Service Keys** in **Settings → APIs** to find chat integrations that
+accept credentials. **Saved Service Keys** includes paused connections.
+Model connections remain under **All APIs** and **Remote Models**.
+
+1. Choose **Add Key…** for a service. **API Documentation** opens that
+   provider’s guide. Use a restricted key or a read-only token for the operation
+   you need. Enter just the credential, without an authorization prefix.
+2. Choose **Save and Enable**. Fritz saves the credential in the current
+   profile’s Keychain namespace. The first approved call checks access.
+   Provider plans, quotas and token expiration apply. Replace expired tokens
+   manually under **Manage…**.
+3. In desktop chat with a tool-capable model, name the service and the task.
+   Try “Use Tomorrow.io for the current weather in Osaka”, “Find the launch
+   checklist in Notion”, or “Translate ‘Welcome home’ into German with DeepL”.
+   Review the recipient and exact text before approving. Each request can
+   incur charges. Your selected chat model receives matching records or the
+   translation. For audio it receives the filename in Downloads.
+4. Turn off a service to pause it. **Manage… → Remove Key…** deletes its local
+   credential. Pausing, replacing or removing a key cancels that service’s
+   active requests. A submitted request may already have used credits.
+   Start a new turn after changing access. Revoke tokens with the service
+   itself when needed. Previous chats and downloads are unchanged.
+
+| Category | Supported operations |
+| --- | --- |
+| Voice & Audio | MP3 speech with Deepgram, Fish Audio, Mistral Voxtral, Speechify or Cartesia using the preset shown in Settings. [ElevenLabs](#elevenlabs) also offers voice selection and sound effects. |
+| Languages | Translate with DeepL Free, DeepL Pro or Google Cloud Translation. Identify a language with Detect Language. |
+| Web Search | Search with Brave Search, Tavily, Exa, Perplexity Search, Firecrawl, Parallel, Valyu, Linkup, You.com or Serper. |
+| News | Find articles with NewsAPI, GNews, Currents or NewsData.io. |
+| Workspace | Find Notion page titles, Slack messages, Linear issues by title, Dropbox and Box files by name, HubSpot contacts or Todoist tasks by filter. |
+| Places | Google Places text search, Yelp businesses by location, Foursquare places near a city, US National Park Service parks and PredictHQ events. |
+| Weather | Current Tomorrow.io conditions by location in metric units. |
+| Food & Nutrition | Spoonacular recipes, USDA FoodData Central foods and API Ninjas nutrition by portion. |
+| Markets | Find symbols with Finnhub, Twelve Data or Massive and crypto assets with CoinGecko’s Demo API. |
+| Sports | NBA players with BALLDONTLIE and football teams with API-Football. |
+| Shopping | Find US listings with an eBay application token. |
+| Books & Reference | Find books by title or author with Google Books. |
+| Science & Research | Find papers with Semantic Scholar or CORE. |
+| Arts & Entertainment | Pexels photo links, TMDB titles and people, YouTube and Vimeo videos, Listen Notes podcasts and Spotify tracks in the US catalog. |
+| Developer Tools | Search GitLab.com projects or Hugging Face models. |
+
+For Slack use a user token with message search access. Linear takes a personal
+API key, GitLab a private token, and TMDB a read access token. Dropbox, Box,
+Spotify, Vimeo and eBay require access tokens. For Notion, share the pages
+you want to search with your integration. Fritz only requests matching
+records. It does not open file contents, send messages or edit workspace
+records through these keys.
+
+These lookups take up to 200 characters and return selected fields from up to
+five matches. The new speech and translation services accept up to 1,500
+characters. Choose the DeepL entry matching your API plan. Each Google API
+needs its own setup here, independent of Google Workspace sign-in.
+
 ### Public searches
 
 Turn on individual searches in **Settings → APIs**. All start off and need

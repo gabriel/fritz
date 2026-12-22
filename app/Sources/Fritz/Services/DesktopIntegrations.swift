@@ -16,6 +16,7 @@ struct IntegrationApproval: Identifiable, Codable {
         case "Answer": "Answer question"
         case "Create Reminder": "Review reminder"
         case "Generate MP3": "Review audio"
+        case "Translate": "Review translation"
         case "Search": "Review search"
         case "Open Draft": "Review mail draft"
         default: "Review message"
@@ -33,6 +34,9 @@ struct IntegrationApproval: Identifiable, Codable {
     }
 
     enum Tool: String, CaseIterable {
+        case apiSpeech = "api_speech"
+        case apiTranslate = "api_translate"
+        case apiLookup = "api_lookup"
         case speech = "elevenlabs_speech"
         case soundEffect = "elevenlabs_sound_effect"
         case wikipedia = "search_wikipedia"
@@ -76,10 +80,12 @@ struct IntegrationApproval: Identifiable, Codable {
         let destinations: [Channel: ChannelDestination]
         let revisions: [Access: UUID]
         let googleRevision: UUID
+        let apiGrants: [String: APIConnections.Grant]
         let audioRevision: UUID
         let searchRevision: UUID
     }
 
+    let apiConnections = APIConnections(keychainService: LegacyProfiles.shared.current.keychainService, configuration: .ephemeral)
     let elevenLabs = ElevenLabs(keychainService: LegacyProfiles.shared.current.keychainService, configuration: .ephemeral)
     private(set) var searches: Set<String> = []
     private var searchRevision = UUID()
@@ -118,11 +124,13 @@ struct IntegrationApproval: Identifiable, Codable {
         telegram.start(reply: reply)
         google.start()
         elevenLabs.start()
+        apiConnections.start()
     }
 
     func stop() {
         google.stop()
         elevenLabs.stop()
+        apiConnections.stop()
         searchRevision = UUID()
         searchTransport.session.invalidateAndCancel()
         telegram.stop()
@@ -179,10 +187,11 @@ struct IntegrationApproval: Identifiable, Codable {
         if access.contains(.reminders), MacPersonalData.remindersAllowed { tools.formUnion([.reminders, .createReminder]) }
         if access.contains(.mail) { tools.formUnion([.searchMail, .draftMail]) }
         tools.formUnion(google.tools)
+        tools.formUnion(apiConnections.grants.values.map(\.tool))
         if elevenLabs.enabled { tools.formUnion([.speech, .soundEffect]) }
         for api in PublicSearch.all where searches.contains(api.id.rawValue) { tools.insert(api.id) }
         return Scope(tools: tools, destinations: destinations, revisions: revisions, googleRevision: google.revision,
-                     audioRevision: elevenLabs.revision, searchRevision: searchRevision)
+                     apiGrants: apiConnections.grants, audioRevision: elevenLabs.revision, searchRevision: searchRevision)
     }
 
     func execute(_ tool: Tool, details: String?, scope: Scope,
@@ -193,6 +202,9 @@ struct IntegrationApproval: Identifiable, Codable {
         }
         do {
             switch tool {
+            case .apiLookup, .apiTranslate, .apiSpeech:
+                return try await apiConnections.execute(tool, args: args, scope: scope.apiGrants,
+                                                        directory: .downloadsDirectory, approve: approve)
             case .speech, .soundEffect:
                 let effect = tool == .soundEffect
                 let text = try required(args, "text", limit: effect ? 450 : 2500)

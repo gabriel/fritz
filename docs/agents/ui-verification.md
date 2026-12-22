@@ -233,6 +233,11 @@ the following surfaces, include these behaviors:
   disconnection and public search toggles. In Chat Context compare enabled
   tools before and after a change. Review and decline a query and a generation,
   then approve a fixture generation and verify the MP3 in Downloads.
+  Compare All APIs, Service Keys and Saved Service Keys with no saved keys
+  and after adding a fixture credential. Check the Add Key sheet, cancellation,
+  duplicate names across categories, pause and relaunch, replacement while a
+  request awaits approval, removal confirmation and Quit. Confirm a paused
+  service remains in the saved list and disappears from the chat tool schema.
 - **Settings:** exactly one app-menu Settings item and Command-comma reopening the
   selected page. Navigate the Chat, Integrations, and Advanced sidebar groups by
   keyboard and confirm the visible controls or empty state track the selection.

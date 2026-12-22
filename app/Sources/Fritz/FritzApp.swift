@@ -18,6 +18,7 @@ import ToastUI
     let browserTabs: BrowserTabs
     let integrations: DesktopIntegrations
     var apiSearch = ""
+    var apiFilter = APIEntry.Filter.all
     var settingsTab: FritzSettingsTab {
         FritzSettingsTab(rawValue: settings.selectedTab) ?? .general
     }

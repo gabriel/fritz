@@ -7,7 +7,10 @@ import XCTest
     func testSearchCombinesCategoryAndCapabilityAndOmitsEmptyGroups() {
         let groups = APIEntry.groups(matching: " TTS   audio ")
         XCTAssertEqual(groups.map(\.id), [.audio])
-        XCTAssertEqual(groups.first?.entries.map(\.name), ["ElevenLabs"])
+        let names = groups.flatMap(\.entries).map(\.name)
+        XCTAssertTrue(names.contains("ElevenLabs") && names.contains("Deepgram"))
+        XCTAssertFalse(names.contains("DeepL Free"))
+        XCTAssertTrue(APIEntry.groups(matching: "wikipedia", filter: .keys).isEmpty)
         XCTAssertEqual(APIEntry.groups(matching: "text-to-speech").first?.entries.first?.name, "ElevenLabs")
         XCTAssertEqual(APIEntry.groups(matching: "sheets").first?.entries.first?.name, "Google Drive")
         XCTAssertTrue(APIEntry.groups(matching: "no-such-api").isEmpty)
@@ -44,6 +47,112 @@ import XCTest
         let api = try XCTUnwrap(PublicSearch.all.first { $0.id == .npm })
         let results = try await api.search("c++ &size=100", using: transport)
         XCTAssertEqual(results, [["package.name": "example", "package.links.npm": "https://example.test/package"]])
+    }
+
+    func testSavedKeysAreIsolatedAndReplacementRevokesApproval() async throws {
+        let service = "dev.fritz.tests.keys.\(UUID())"
+        let root = try directory()
+        let owner = APIConnections(keychainService: service, configuration: configuration())
+        let notion = try XCTUnwrap(KeyedAPI.all.first { $0.id == "notion_titles" })
+        let brave = try XCTUnwrap(KeyedAPI.all.first { $0.id == "brave_web" })
+        defer {
+            try? owner.remove(notion)
+            try? owner.remove(brave)
+            owner.stop()
+        }
+        XCTAssertThrowsError(try owner.save(notion, key: "key\nsecond-header", enabled: true))
+        try owner.save(notion, key: "notion-fixture", enabled: true)
+        try owner.save(brave, key: "brave-fixture", enabled: false)
+        let restored = APIConnections(keychainService: service, configuration: configuration())
+        restored.start()
+        defer { restored.stop() }
+        let original = restored.grants
+        XCTAssertNil(original[brave.id])
+        let matches = APIEntry.groups(matching: "web", filter: .saved, saved: restored.saved)
+        XCTAssertEqual(matches.flatMap(\.entries).map(\.name), ["Brave Search"])
+        try restored.save(brave, key: "", enabled: true)
+        let args = ["service": notion.id, "query": "Trip"]
+        let pages = try await restored.execute(.apiLookup, args: args, scope: original, directory: root) { approval in
+            XCTAssertTrue(approval.destination.contains("Notion"))
+            XCTAssertEqual(approval.content, "Trip")
+            return true
+        }
+        XCTAssertEqual(pages["results"] as? [[String: String]], [["pageTitle": "Trip plans"]])
+        let web = try await restored.execute(.apiLookup, args: ["service": brave.id, "query": "C++"],
+                                             scope: restored.grants, directory: root) { _ in true }
+        XCTAssertEqual(web["results"] as? [[String: String]], [["title": "Compiler"]])
+        do {
+            _ = try await restored.execute(.apiLookup, args: args, scope: original, directory: root) { _ in
+                do { try restored.save(notion, key: "replacement", enabled: true) }
+                catch { XCTFail("Key replacement failed"); return false }
+                return true
+            }
+            XCTFail("A pending call must not inherit a new credential.")
+        } catch { XCTAssertTrue(error.localizedDescription.contains("changed")) }
+        try restored.remove(notion)
+        restored.start()
+        XCTAssertEqual(restored.saved, [brave.id])
+        XCTAssertNotNil(restored.grants[brave.id])
+    }
+
+    func testSpeechAndTranslationCannotUseEachOthersGrants() async throws {
+        let root = try directory()
+        let connections = APIConnections(keychainService: "dev.fritz.tests.keys.\(UUID())", configuration: configuration())
+        let translation = try XCTUnwrap(KeyedAPI.all.first { $0.id == "deepl_free" })
+        let speech = try XCTUnwrap(KeyedAPI.all.first { $0.id == "deepgram" })
+        defer {
+            try? connections.remove(translation)
+            try? connections.remove(speech)
+            connections.stop()
+        }
+        try connections.save(translation, key: "translation-fixture", enabled: true)
+        try connections.save(speech, key: "speech-fixture", enabled: true)
+        let scope = connections.grants
+        let args = ["service": translation.id, "text": "Hello", "target": "DE"]
+        do {
+            _ = try await connections.execute(.apiSpeech, args: args, scope: scope, directory: root) { _ in
+                XCTFail("Invalid service must be rejected before approval."); return false
+            }
+            XCTFail("Unexpected service accepted.")
+        } catch { XCTAssertTrue(error.localizedDescription.contains("enabled service")) }
+        let result = try await connections.execute(.apiTranslate, args: args, scope: scope, directory: root) { approval in
+            XCTAssertTrue(approval.title.contains("DE"))
+            return true
+        }
+        XCTAssertEqual(result["translation"] as? String, "Hallo")
+        let audio = try await connections.execute(.apiSpeech, args: ["service": speech.id, "text": "Hallo"],
+                                                  scope: scope, directory: root) { _ in true }
+        let filename = try XCTUnwrap(audio["filename"] as? String)
+        XCTAssertEqual(try Data(contentsOf: root.appendingPathComponent(filename)), Data("ID3voice".utf8))
+        XCTAssertFalse(String(describing: audio).contains("speech-fixture"))
+    }
+
+    func testVoxtralDecodesAudioFromJSONAndRejectsInvalidMP3() async throws {
+        let transport = APITransport(configuration: configuration())
+        defer { transport.session.invalidateAndCancel() }
+        let api = try XCTUnwrap(KeyedAPI.all.first { $0.id == "mistral_voxtral" })
+        guard case .audio(let bytes) = try await api.run("Hello", target: "", key: "voxtral-key", using: transport) else {
+            return XCTFail("Missing audio")
+        }
+        XCTAssertEqual(bytes, Data("ID3narration".utf8))
+        do {
+            _ = try await api.run("Hello", target: "", key: "invalid-audio", using: transport)
+            XCTFail("An error page cannot be saved as an MP3.")
+        } catch { XCTAssertTrue(error.localizedDescription.contains("unexpected response")) }
+    }
+
+    func testReflectedCredentialAndServerErrorsAreNotForwarded() async throws {
+        let transport = APITransport(configuration: configuration())
+        defer { transport.session.invalidateAndCancel() }
+        let api = try XCTUnwrap(KeyedAPI.all.first { $0.id == "slack_messages" })
+        for query in ["rejected", "reflected"] {
+            do {
+                _ = try await api.run(query, target: "", key: "private-token", using: transport)
+                XCTFail("Unsafe response forwarded.")
+            } catch {
+                XCTAssertFalse(error.localizedDescription.contains("private-token"))
+            }
+        }
     }
 
     func testElevenLabsVoicePersistenceApprovalAndRevocation() async throws {
@@ -123,6 +232,34 @@ private final class APIFixture: URLProtocol, @unchecked Sendable {
         var mime = "application/json"
         var status = 200
         switch (url.host, url.path) {
+        case ("api.notion.com", "/v1/search"):
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer notion-fixture")
+            XCTAssertNotNil(request.value(forHTTPHeaderField: "Notion-Version"))
+            XCTAssertNil(url.query)
+            body = #"{"results":[{"properties":{"Topic":{"title":[{"plain_text":"Trip "},{"plain_text":"plans"}]},"Secret":{"rich_text":"private"}}}]}"#
+        case ("api.search.brave.com", "/res/v1/web/search"):
+            XCTAssertEqual(request.value(forHTTPHeaderField: "X-Subscription-Token"), "brave-fixture")
+            XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
+            XCTAssertTrue(url.absoluteString.contains("q=C%2B%2B"))
+            XCTAssertFalse(url.absoluteString.contains("brave-fixture"))
+            body = #"{"web":{"results":[{"title":"Compiler","other":"hidden"}]}}"#
+        case ("api-free.deepl.com", "/v2/translate"):
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "DeepL-Auth-Key translation-fixture")
+            XCTAssertEqual(request.httpMethod, "POST")
+            body = #"{"translations":[{"text":"Hallo"}]}"#
+        case ("api.mistral.ai", "/v1/audio/speech"):
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Accept"), "application/json")
+            let content = request.value(forHTTPHeaderField: "Authorization") == "Bearer voxtral-key" ? "ID3narration" : "<html>"
+            body = #"{"audio_data":"\#(Data(content.utf8).base64EncodedString())"}"#
+        case ("api.deepgram.com", "/v1/speak"):
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Token speech-fixture")
+            XCTAssertEqual(request.httpMethod, "POST")
+            mime = "audio/mpeg"
+            body = "ID3voice"
+        case ("slack.com", "/api/search.messages"):
+            body = url.query?.contains("rejected") == true
+                ? #"{"ok":false,"error":"private-token"}"#
+                : #"{"ok":true,"messages":{"matches":[{"text":"private-token"}]}}"#
         case ("registry.npmjs.org", "/-/v1/search"):
             XCTAssertNil(request.value(forHTTPHeaderField: "xi-api-key"))
             let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems

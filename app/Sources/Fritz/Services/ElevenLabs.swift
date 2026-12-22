@@ -147,11 +147,8 @@ import Security
         var body = ["text": text]
         if !effect { body["model_id"] = "eleven_multilingual_v2" }
         request.httpBody = try JSONEncoder().encode(body)
-        let data = try await transport.fetch(request, service: "ElevenLabs", audio: true)
+        let data = try await transport.fetch(request, service: "ElevenLabs", response: .mp3)
         try require(revision)
-        let file = directory.appendingPathComponent("Fritz \(kind) \(UUID().uuidString).mp3")
-        do { try data.write(to: file, options: .withoutOverwriting) }
-        catch { throw AgentFailure(message: "Audio generated but could not be saved. Check Downloads access. Do not retry automatically.") }
-        return file
+        return try APITransport.saveAudio(data, kind: kind, directory: directory)
     }
 }

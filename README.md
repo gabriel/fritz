@@ -97,7 +97,7 @@ follow-up questions, time calculations, file actions and reminder intent.
 | --- | --- |
 | Customize chat | [Chat and shortcuts](docs/chat.md) · [Projects](docs/chat.md#projects) · [Memories](docs/chat.md#personal-memory) · [Attachments](docs/chat.md#attachments) · [Interactive responses](docs/chat.md#interactive-responses) |
 | Manage models | [Local downloads and storage](docs/local-models.md) · [Hugging Face import](docs/local-models.md#import-from-hugging-face) · [Remote providers](docs/providers.md) · [Decision models](docs/decision-models.md) |
-| Connect APIs | [Search the API menu, set up ElevenLabs and enable public searches](docs/connected-apps.md#apis) |
+| Connect APIs | [Search the API menu, connect ElevenLabs, add service keys and enable public searches](docs/connected-apps.md#apis) |
 | Work with other apps | [Connected apps and messaging](docs/connected-apps.md) · [Gmail, Drive, Docs, Sheets and Slides](docs/connected-apps.md#google) · [Web search and browsing](docs/browser.md) |
 | Use Fritz on iPhone | [iPhone setup and sharing Mac models](docs/iphone.md) · [Privacy](docs/ios-privacy.md) |
 | Update Fritz | [Mac updates and release channels](docs/updates.md) |

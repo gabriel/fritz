@@ -3,6 +3,15 @@ import Fritz
 
 enum APICategory: String, CaseIterable {
     case audio = "Voice & Audio"
+    case languages = "Languages"
+    case web = "Web Search"
+    case news = "News"
+    case workspace = "Workspace"
+    case weather = "Weather"
+    case food = "Food & Nutrition"
+    case finance = "Markets"
+    case sports = "Sports"
+    case shopping = "Shopping"
     case reference = "Books & Reference"
     case research = "Science & Research"
     case places = "Places"
@@ -77,30 +86,43 @@ struct PublicSearch: Identifiable {
     ]
 
     func search(_ query: String, using transport: APITransport) async throws -> [[String: String]] {
-        var components = URLComponents(string: endpoint)!
-        components.queryItems = (components.queryItems ?? []) + [URLQueryItem(name: parameter, value: query)]
-        components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
-        guard let url = components.url else { throw AgentFailure(message: "Invalid search query.") }
-        var request = URLRequest(url: url)
-        request.setValue("Fritz/1.0 (https://github.com/gabriel/fritz)", forHTTPHeaderField: "User-Agent")
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        let request = try APITransport.request(endpoint, parameter: parameter, query: query)
         let data = try await transport.fetch(request, service: name)
         let root = try? JSONSerialization.jsonObject(with: data)
         // Open-Meteo omits results for a search without matches.
         if id == .openMeteo, let object = root as? [String: Any],
            object["results"] == nil, object["generationtime_ms"] != nil { return [] }
-        guard let rows = value(results, in: root) as? [[String: Any]] else {
+        return try APIRecords(name: name, results: results, fields: fields).read(root)
+    }
+}
+
+struct APIRecords {
+    let name: String
+    let results: String
+    let fields: [String]
+
+    func read(_ root: Any?, single: Bool = false, excluding secret: String? = nil) throws -> [[String: String]] {
+        let records = Self.value(results, in: root)
+        let rows: [[String: Any]]
+        if single, let record = records as? [String: Any] {
+            rows = [record]
+        } else if let array = records as? [[String: Any]] {
+            rows = array
+        } else {
             throw AgentFailure(message: "\(name) returned an unexpected response.")
         }
         return try rows.prefix(5).map { row in
             var record: [String: String] = [:]
             for field in fields {
                 let text: String
-                switch value(field, in: row) {
+                switch Self.value(field, in: row) {
                 case let string as String: text = string
                 case let number as NSNumber: text = number.stringValue
                 case let strings as [String]: text = strings.prefix(5).joined(separator: ", ")
                 default: continue
+                }
+                if let secret, text.contains(secret) {
+                    throw AgentFailure(message: "The service returned sensitive information. The response was discarded.")
                 }
                 record[field] = String(text.unicodeScalars.prefix(350))
             }
@@ -109,7 +131,17 @@ struct PublicSearch: Identifiable {
         }
     }
 
-    private func value(_ path: String, in root: Any?) -> Any? {
-        path.split(separator: ".").reduce(root) { ($0 as? [String: Any])?[String($1)] }
+    static func value(_ path: String, in root: Any?) -> Any? {
+        // Notion's title property has a workspace-defined name.
+        if path == "pageTitle", let properties = (root as? [String: Any])?["properties"] as? [String: Any] {
+            let title = properties.values.compactMap { ($0 as? [String: Any])?["title"] as? [[String: Any]] }.first
+            return title?.compactMap { $0["plain_text"] as? String }.joined()
+        }
+        return path.split(separator: ".").reduce(root) { value, part in
+            if let array = value as? [Any], let index = Int(part), array.indices.contains(index) {
+                return array[index]
+            }
+            return (value as? [String: Any])?[String(part)]
+        }
     }
 }
