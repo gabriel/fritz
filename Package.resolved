@@ -1,5 +1,5 @@
 {
-  "originHash" : "b0935605fc20e46bbd41e7811a5bffb852bdd5c706669cda1ba124f4adf876e9",
+  "originHash" : "8568a4fa534d2447e59a6b185849ca43ddb27c3b042142e8a289bb51627f191b",
   "pins" : [
     {
       "identity" : "sparkle",
@@ -24,7 +24,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/gabriel/swift-forms-ui.git",
       "state" : {
-        "revision" : "ebd486afa9bc7a531ef6be87fd7553b800b0a4eb"
+        "revision" : "5e31d464141e9e1037fb8adc91d1a4c541dd707a"
       }
     },
     {
