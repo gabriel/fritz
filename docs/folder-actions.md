@@ -9,11 +9,11 @@ flowchart LR
     Harness --> Tools[Attached folder]
 ```
 
-Standalone chats start without folder access. [Project chats](chat.md#projects)
+[Project chats](chat.md#projects)
 open with the project’s optional read-only folder. In **Context → Filesystem**, choose
 a folder to allow listing and reading while the chat is open. Its path, root
 `AGENTS.md` and requested content can reach the selected model, including a
-remote provider. Remove the folder above the composer or switch chats to
+remote provider. Turn off **Filesystem** in **Context** or switch chats to
 end temporary access. To detach a saved folder across visits, select
 **Project Settings → Directory → No Directory** and save. Earlier results
 can remain in conversation history.

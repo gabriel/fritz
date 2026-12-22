@@ -48,7 +48,7 @@ struct ProjectsSplitView<Detail: View>: View {
                 editor = ProjectEditorRequest(newProjectWith: workspace.appSettings)
             }
             .help("New Project (⇧⌘N)")
-            .disabled(!workspace.canSwitchChat)
+            .disabled(!workspace.canEditProjects)
         }
     }
 

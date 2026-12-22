@@ -676,6 +676,13 @@ and opening a mail draft wait for approval in the desktop chat. Integration
 tool activity omits the arguments and returned data. Channel chat requests
 consume only the `text` parameter and do not advertise desktop tools.
 
+Google tools are read-only and scoped to the connected account for the turn.
+Gmail enables `search_gmail(query)` and `read_gmail(id)`. Drive enables
+`search_google_drive(query)`, `read_google_document(id)` for Docs and Slides,
+and `read_google_sheet(id, range?)` for tab metadata or an A1 range.
+The Mac host rechecks access before returning results. OAuth credentials
+stay in the host. Google tools are unavailable to workers and channel chats.
+
 For `chat` and `chat.preview`, the Mac app pairs `load_skill` in `desktopTools`
 with a nonempty `skills` object mapping enabled names to descriptions.
 The catalog accepts up to 32 imported or bundled skills plus the project’s optional
@@ -698,7 +705,8 @@ Send `chatId` without a query to read from the beginning or include the match
 at most 8 KiB of text in `messages`. Join parts by `sequence` in response order.
 For either operation, repeat the request with `nextCursor` as `cursor` to page.
 The app restricts every search, direct read and continuation to unarchived previous
-sessions in the current project. Global Chat has its own previous sessions.
+sessions in the current project. The macOS workspace requires a selected project.
+The following Global Chat protocol remains for legacy sessions only.
 
 Global Chat uses one selected model. Its preview and chat requests omit the
 Orchestration skill, `workerAgents`, `workerRouting` and `decisionToolModel`.

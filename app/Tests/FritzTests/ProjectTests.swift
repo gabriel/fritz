@@ -18,6 +18,7 @@ import Fritz
         let first = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
         XCTAssertTrue(first.database.isNew)
         await first.restoreConversation()
+        try await first.saveProject(FritzProject(name: "Home"), creatingFolder: false)
         first.selectedChat?.draft = "Private draft"
         try first.appSettings.setDefaultInstructions("Personal instructions")
         try first.database.set(["Contacts"], for: "desktopIntegrationAccess")
@@ -44,6 +45,7 @@ import Fritz
         XCTAssertEqual(environment["FRITZ_KEYCHAIN_SERVICE"], profile.keychainService)
         let work = WorkspaceStore(agent: AgentClient(), dataDirectory: directory)
         await work.restoreConversation()
+        try await work.saveProject(FritzProject(name: "Work"), creatingFolder: false)
         XCTAssertNil(work.error)
         XCTAssertEqual(work.selectedChat?.draft, "")
         XCTAssertEqual(work.appSettings.defaultInstructions, AppSettings.builtInInstructions)
@@ -80,6 +82,8 @@ import Fritz
         let root = try directory()
         let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
         await workspace.restoreConversation()
+        let home = FritzProject(name: "Home")
+        try await workspace.saveProject(home, creatingFolder: false)
         let personal = try XCTUnwrap(workspace.selectedChat)
         personal.draft = "private"
         try workspace.appSettings.setDefaultInstructions("General")
@@ -143,9 +147,9 @@ import Fritz
         trip.configuration.orchestration.skill = true
         try await reopened.saveProject(trip, creatingFolder: false)
         XCTAssertEqual(restored.contextOptions.skills.map(\.name), ["orchestration"])
-        await reopened.switchProject(to: ChatRepository.standaloneID)
+        await reopened.switchProject(to: home.id)
         XCTAssertEqual(reopened.selectedChat?.threadID, personal.threadID)
-        XCTAssertNil(reopened.selectedChat?.project)
+        XCTAssertEqual(reopened.selectedChat?.project?.id, home.id)
         XCTAssertEqual(reopened.selectedChat?.draft, "private")
         await reopened.switchProject(to: trip.id)
         XCTAssertEqual(reopened.selectedChat?.threadID, first.threadID)
@@ -251,6 +255,13 @@ import Fritz
         XCTAssertEqual(restored.selectedModel?.id, sol.id)
         let savedChoice = try await workspace.projectModel(for: first.id)
         XCTAssertEqual(savedChoice?.modelID, astra.modelID)
+        let picker = try XCTUnwrap(ProjectEditorRequest(composer: restored))
+        XCTAssertEqual(picker.composerPlan?.model?.id, sol.id)
+        picker.draft.configuration.orchestration.routing.defaultModel = .from(astra)
+        let changedPlan = try await picker.save(in: workspace)
+        XCTAssertNil(changedPlan)
+        XCTAssertEqual(restored.orchestrationSetup?.routing.defaultModel?.id, astra.id)
+        XCTAssertEqual(restored.orchestrationSetup?.workers, false)
         edited.name = "Renamed"
         try await workspace.saveProject(edited, creatingFolder: false)
         XCTAssertEqual(restored.selectedModel?.id, sol.id)
@@ -327,7 +338,23 @@ import Fritz
         await reopened.shutdown()
     }
 
-    func testGlobalChatRemembersOneModelAndIgnoresProjectOrchestration() async throws {
+    private func seedGlobalChat(in root: URL) throws -> UUID {
+        let id = UUID()
+        let seed = Process()
+        seed.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3")
+        seed.arguments = [root.appendingPathComponent("projects.sqlite").path, """
+            INSERT INTO projects(id, name, created_at) VALUES ('\(ChatRepository.standaloneID)', 'No project', 1);
+            INSERT INTO threads(id, project_id, title, created_at, updated_at, session)
+                VALUES ('\(id)', '\(ChatRepository.standaloneID)', 'Global', 1, 1, 1);
+            UPDATE navigation SET thread_id = '\(id)';
+            """]
+        try seed.run()
+        seed.waitUntilExit()
+        XCTAssertEqual(seed.terminationStatus, 0)
+        return id
+    }
+
+    func testLegacyGlobalChatStaysSeparateAndCannotReplaceProjectSelection() async throws {
         let root = try directory()
         let connection = ProviderConnection(name: "Fixture", provider: .openAICompatible, modelID: "plan")
         let plan = ChatModelOption(connection: connection)
@@ -346,9 +373,12 @@ import Fritz
         try settings.setSkills([morning])
         await workspace.restoreConversation()
 
-        let global = try XCTUnwrap(workspace.selectedChat)
+        let id = try seedGlobalChat(in: root)
+        let global = ChatStore(agent: AgentClient(), repository: workspace.repository, threadID: id, appSettings: settings)
+        await global.restore()
         global.select(single)
         global.draft = "Global draft"
+        await global.savePreferences()
         XCTAssertNil(global.orchestrationSetup)
         let options = global.contextOptions
         XCTAssertEqual(options.skills, [morning])
@@ -367,21 +397,22 @@ import Fritz
         XCTAssertEqual(project.selectedModel?.id, plan.id)
         XCTAssertTrue(project.contextOptions.workerAgentsEnabled)
         XCTAssertTrue(project.contextOptions.skills.contains { $0.name == ChatSkill.orchestrationName })
+        project.draft = "Project draft"
         await workspace.switchProject(to: ChatRepository.standaloneID)
+        XCTAssertTrue(workspace.selectedChat === project)
         await workspace.shutdown()
 
+        // Simulate the last selection from a version with Global Chat.
+        try await workspace.repository.selectSession(id)
         let reopened = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
-        reopened.defaultChatModel = { plan }
-        reopened.appSettings.workerModels = { models }
         await reopened.restoreConversation()
-        XCTAssertEqual(reopened.selectedChat?.draft, "Global draft")
-        await reopened.switchChat()
-        let next = try XCTUnwrap(reopened.selectedChat)
-        XCTAssertNotEqual(next.threadID, global.threadID)
-        next.synchronizeModel(models: models, defaultModel: plan)
-        XCTAssertEqual(next.selectedModel?.id, single.id)
-        XCTAssertNil(next.orchestrationSetup)
-        XCTAssertFalse(next.contextOptions.workerAgentsEnabled)
+        XCTAssertEqual(reopened.selectedChat?.project?.id, planning.id)
+        XCTAssertEqual(reopened.selectedChat?.draft, "Project draft")
+        let history = try await reopened.repository.previousSessions()
+        XCTAssertTrue(history.isEmpty)
+        let saved = try await reopened.repository.preferences(for: id)
+        XCTAssertEqual(saved?.draft, "Global draft")
+        XCTAssertEqual(saved?.modelID, single.modelID)
         await reopened.shutdown()
     }
 
@@ -401,16 +432,27 @@ import Fritz
         project.configuration.orchestration = setup
         try await workspace.saveProject(project, creatingFolder: false)
         let chat = try XCTUnwrap(workspace.selectedChat)
-        chat.select(plan)
+        let picker = try XCTUnwrap(ProjectEditorRequest(composer: chat))
+        XCTAssertNotNil(picker.composerPlan)
+        picker.composerPlan?.select(plan)
+        picker.composerPlan?.effort = .high
+        chat.draft = "Keep my draft"
+        XCTAssertNil(chat.selectedModel)
+        let saved = try await picker.save(in: workspace)
+        XCTAssertEqual(saved?.id, plan.id)
+        XCTAssertEqual(chat.effort, .high)
+        XCTAssertEqual(chat.draft, "Keep my draft")
         func summary() -> ComposerOrchestration? {
             ComposerOrchestration(plan: chat.selectedModel, setup: chat.orchestrationSetup, models: models)
         }
         XCTAssertEqual(summary()?.title, "Astra / Sol / Luna")
         XCTAssertTrue(summary()?.roles.contains("GPT-6.3 Astra") == true)
-        setup.routing.fast = .from(worker)
-        project.configuration.orchestration = setup
-        try await workspace.saveProject(project, creatingFolder: false)
+        let changes = try XCTUnwrap(ProjectEditorRequest(composer: chat))
+        changes.draft.configuration.orchestration.routing.fast = .from(worker)
+        XCTAssertEqual(summary()?.title, "Astra / Sol / Luna")
+        _ = try await changes.save(in: workspace)
         XCTAssertEqual(summary()?.title, "Astra / Sol")
+        XCTAssertEqual(chat.effort, .high)
         setup.workers = false
         project.configuration.orchestration = setup
         try await workspace.saveProject(project, creatingFolder: false)
@@ -419,6 +461,7 @@ import Fritz
         project.configuration.orchestration = setup
         try await workspace.saveProject(project, creatingFolder: false)
         XCTAssertNil(summary())
+        XCTAssertNil(ProjectEditorRequest(composer: chat)?.composerPlan)
         XCTAssertEqual(chat.selectedModel?.id, plan.id)
         await workspace.shutdown()
     }
@@ -427,6 +470,8 @@ import Fritz
         let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: try directory())
         await workspace.restoreConversation()
         let repository = workspace.repository
+        let home = FritzProject(name: "Home")
+        try await workspace.saveProject(home, creatingFolder: false)
         let personal = try XCTUnwrap(workspace.selectedChat)
         personal.draft = "personal"
         await workspace.switchChat()
@@ -441,7 +486,7 @@ import Fritz
         XCTAssertEqual(archived.map(\.id), [first.threadID])
         XCTAssertTrue(archived.first?.archived == true)
 
-        await workspace.switchProject(to: ChatRepository.standaloneID)
+        await workspace.switchProject(to: home.id)
         let outside = try await repository.previousSessions()
         XCTAssertEqual(outside.map(\.id), [personal.threadID])
         try await repository.updateSession(first.threadID, action: .delete)
@@ -458,6 +503,7 @@ import Fritz
     func testProjectHistorySearchAndExplicitReadsStayWithinTheProject() async throws {
         let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: try directory())
         await workspace.restoreConversation()
+        try await workspace.saveProject(FritzProject(name: "Home"), creatingFolder: false)
         let outside = try XCTUnwrap(workspace.selectedChat?.threadID)
         let project = FritzProject(name: "Trip", folder: try directory())
         try await workspace.saveProject(project, creatingFolder: false)
@@ -480,14 +526,16 @@ import Fritz
     }
 
     func testOnlyActiveGlobalChatCanInspectProjectsAndPageThroughTheirChats() async throws {
-        let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: try directory())
+        let root = try directory()
+        let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
         await workspace.restoreConversation()
-        let globalID = try XCTUnwrap(workspace.selectedChat?.threadID)
+        let globalID = try seedGlobalChat(in: root)
         let repository = workspace.repository
+        let global = ChatStore(agent: AgentClient(), repository: repository, threadID: globalID, appSettings: workspace.appSettings)
+        await global.restore()
         let model = ChatModelOption(connection: ProviderConnection(name: "Fixture", provider: .openAICompatible, modelID: "test"))
         let projectTools = Set(ProjectTool.allCases.map(\.rawValue))
-        func tools() throws -> Set<String> {
-            let chat = try XCTUnwrap(workspace.selectedChat)
+        func tools(_ chat: ChatStore) throws -> Set<String> {
             let params = try chat.contextOptions.parameters(model: model, messages: [], browser: nil, calendar: nil, integrations: nil)
             return Set(params["desktopTools"] as? [String] ?? [])
         }
@@ -497,8 +545,8 @@ import Fritz
         let notes = FritzProject(name: "Notes")
         func seedChat(in project: FritzProject) async throws -> UUID {
             try await workspace.saveProject(project, creatingFolder: false, model: model)
-            XCTAssertTrue(try tools().isDisjoint(with: projectTools))
             let chat = try XCTUnwrap(workspace.selectedChat)
+            XCTAssertTrue(try tools(chat).isDisjoint(with: projectTools))
             chat.synchronizeModel(models: [model])
             let turn = UUID()
             _ = try await repository.beginTurn(thread: chat.threadID, turn: turn, prompt: "Ferry for \(project.name)",
@@ -517,11 +565,10 @@ import Fritz
             XCTAssertNotNil(denied["error"])
         }
 
-        await workspace.switchProject(to: ChatRepository.standaloneID)
-        XCTAssertEqual(workspace.selectedChat?.threadID, globalID)
-        XCTAssertTrue(try tools().isSuperset(of: projectTools))
+        try await repository.selectSession(globalID)
+        XCTAssertTrue(try tools(global).isSuperset(of: projectTools))
         workspace.appSettings.disabledToolGroups.insert(.history)
-        XCTAssertTrue(try tools().isDisjoint(with: projectTools.union(["search_past_chats"])))
+        XCTAssertTrue(try tools(global).isDisjoint(with: projectTools.union(["search_past_chats"])))
         workspace.appSettings.disabledToolGroups.remove(.history)
 
         let list = await repository.projectTool(.list, details: #"{"query":"tri"}"#, from: globalID)
@@ -561,7 +608,7 @@ import Fritz
         await workspace.switchProject(to: trip.id)
         await workspace.switchChat()
         try await repository.updateSession(tripChat, action: .archive)
-        await workspace.switchProject(to: ChatRepository.standaloneID)
+        try await repository.selectSession(globalID)
         let archived = await repository.projectTool(.chats, details: next, from: globalID)
         XCTAssertNotNil(archived["error"])
         await workspace.shutdown()

@@ -10,6 +10,46 @@ Mail search requires macOS Automation permission. The selected model sees
 results used in the current chat. WhatsApp and Telegram remote turns use the
 default API-based model for standalone messages.
 
+## Google
+
+Connect one Google account in **Settings → Connected Apps → Google**.
+Choose Gmail, Google Drive, or both. Both start off. Desktop chat needs a
+model with tool support. The selected model, including a remote provider,
+receives the results it uses. Fritz requests read-only access to the selected
+mailbox or Drive. It cannot send Gmail or edit Google files.
+
+1. In your own [Google Cloud project](https://console.cloud.google.com/),
+   enable the [Gmail API](https://console.cloud.google.com/apis/library/gmail.googleapis.com)
+   for mail. For files, enable the [Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com)
+   and the [Sheets API](https://console.cloud.google.com/apis/library/sheets.googleapis.com).
+   Fritz reads Docs and Slides through Drive.
+2. Configure the [Google Auth Platform](https://console.cloud.google.com/auth/overview)
+   audience and consent screen. For an external project in testing, add your
+   account as a test user. Under **Data Access**, add the read-only scopes
+   `gmail.readonly` and/or `drive.readonly` for the apps you plan to use.
+3. In [Clients](https://console.cloud.google.com/auth/clients), create a
+   [Desktop app OAuth client](https://developers.google.com/identity/protocols/oauth2/native-app)
+   for Fritz. Select [Use this client for an AI-powered agent](https://developers.google.com/workspace/guides/create-credentials#desktop-app)
+   if offered. Download the JSON file and keep it private.
+4. In Fritz, select the apps, choose **Connect Google…**, then select the
+   JSON file. Sign in through your browser and approve the selected permissions.
+   Return to Fritz and check the account shown in Settings.
+
+Try “Find my latest flight confirmation in Gmail” or “Find the trip budget in
+Drive and read the total from the Expenses tab.” Gmail search returns up to
+five matches. Fritz can read inline plain text or show an excerpt for messages
+without a plain-text body. Attachments are excluded. Drive search returns up
+to ten files. Fritz can read text from Google Docs and Slides, list spreadsheet
+tabs and read a range such as `Expenses!A1:D20`. Text reads include up to
+10,000 Unicode scalars. Large items or ranges can exceed the response limit.
+
+Fritz stores the connection in macOS Keychain. Turn off a switch to pause
+access in Fritz. **Disconnect Google** removes the local connection. Reconnect
+to change accounts, grant another permission or renew expired access. To
+revoke the grant at Google, remove the client from your
+[Google Account connections](https://myaccount.google.com/connections).
+Disconnecting leaves results already saved in chats intact.
+
 ## Calendar
 
 Use **Settings → Calendar** to select calendars that Fritz can read when

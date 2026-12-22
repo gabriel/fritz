@@ -85,7 +85,7 @@ import XCTest
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
         let repository = ChatRepository(directory: root)
-        let thread = try await repository.conversation()
+        let thread = try await repository.createTestChat()
         let turn = UUID()
         let model = ChatModelOption(connection: ProviderConnection(name: "Fixture", provider: .ollama, modelID: "local"))
         _ = try await repository.beginTurn(thread: thread, turn: turn, prompt: "Check", preferences: .init(), model: model)

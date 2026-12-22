@@ -28,6 +28,12 @@ before committing delivery. The same approval flow handles reminders and mail
 drafts. Calendar, Contacts, Reminders, and Apple Mail expose separate tools
 through the app's host relay.
 
+[Google access](connected-apps.md#google) uses the same desktop relay.
+The Mac app handles browser consent with PKCE and a temporary loopback
+callback, keeps the desktop client and refresh token in the profile’s
+`.google` Keychain service and holds access tokens in memory. Changing
+permissions cancels active Google requests and invalidates the turn’s grant.
+
 ## Local control contract
 
 The shared client uses these relative paths under a host's versioned API. The

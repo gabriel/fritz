@@ -116,22 +116,36 @@ struct ChatComposer: View {
                                          action: toggleLocalModel)
                         .disabled(!canToggleLocalModel)
                 }
-                ChatModelPicker(
-                    providers: providers,
-                    runningLocalModelID: runningLocalModelID,
-                    selectedModel: selectedModel,
-                    orchestration: orchestration,
-                    selectedEffort: selectedEffort,
-                    selectedSpeed: selectedSpeed,
-                    selectModel: selectModel,
-                    selectEffort: selectEffort,
-                    selectSpeed: selectSpeed,
-                    configureModels: configureModels,
-                    configureLocalModels: configureLocalModels,
-                    configureOrchestration: configureOrchestration
-                )
-                .disabled(isResponding || isPreparingModel)
+                modelPicker
+                    .disabled(isResponding || isPreparingModel)
             }
+        }
+    }
+
+    @ViewBuilder private var modelPicker: some View {
+        if orchestration?.enabled == true, let configureOrchestration {
+            let summary = ComposerOrchestration(plan: selectedModel, setup: orchestration, models: providers.models)
+            Button(action: configureOrchestration) {
+                ModelPickerLabel(title: summary?.title ?? "Choose Models…")
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Orchestration Models")
+            .accessibilityValue(summary?.roles ?? "Choose Models")
+            .help(summary?.roles ?? "Orchestration Models")
+        } else {
+            ChatModelPicker(
+                providers: providers,
+                runningLocalModelID: runningLocalModelID,
+                selectedModel: selectedModel,
+                selectedEffort: selectedEffort,
+                selectedSpeed: selectedSpeed,
+                selectModel: selectModel,
+                selectEffort: selectEffort,
+                selectSpeed: selectSpeed,
+                configureModels: configureModels,
+                configureLocalModels: configureLocalModels,
+                configureOrchestration: configureOrchestration
+            )
         }
     }
 }
@@ -228,11 +242,10 @@ extension ChatModelOption {
     }
 }
 
-private struct ChatModelPicker: View {
+struct ChatModelPicker: View {
     let providers: ProviderStore
     let runningLocalModelID: String?
     let selectedModel: ChatModelOption?
-    let orchestration: OrchestrationSetup?
     let selectedEffort: ChatReasoningEffort
     let selectedSpeed: ChatSpeed
     let selectModel: (ChatModelOption) -> Void
@@ -244,20 +257,19 @@ private struct ChatModelPicker: View {
     @State private var isChoosingModel = false
 
     var body: some View {
-        let summary = ComposerOrchestration(plan: selectedModel, setup: orchestration, models: providers.models)
         Button {
             isChoosingModel = true
         } label: {
             FritzUI.ModelPickerLabel(
-                title: summary?.title ?? selectedModel?.displayName ?? "Choose Model…",
-                details: summary != nil ? [] : (selectedModel?.capabilities.supportsReasoningEffort == true
+                title: selectedModel?.displayName ?? "Choose Model…",
+                details: (selectedModel?.capabilities.supportsReasoningEffort == true
                     ? [selectedEffort.displayName] : []) + (speedTitle.map { [$0] } ?? [])
             )
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Choose Model…")
-        .accessibilityValue(summary?.roles ?? configurationSummary)
-        .help(summary?.roles ?? "Choose Model…")
+        .accessibilityValue(configurationSummary)
+        .help("Choose Model…")
         .popover(isPresented: $isChoosingModel, arrowEdge: .bottom) { configurationPopover }
     }
 
