@@ -424,7 +424,7 @@ independently. The shared style in `Sources/FritzUI/FritzButton.swift` owns
 Liquid Glass and the native fallback. Keep system dialogs, toolbar commands,
 menu items and full-row disclosures native.
 
-Review uses with `rg 'Fritz(Button|IconButton|IconMenu)\(' Sources/FritzUI app/Sources/Fritz`.
+Review uses with `rg '\bFritz(Button|IconButton|IconMenu)\s*[({]' Sources/FritzUI app/Sources/Fritz`.
 In both appearances, check the primary tint, disabled states, keyboard
 activation, and the accessible names and help of icon controls. In chat,
 check Attach, local model controls, Send and Stop at minimum width, Jump

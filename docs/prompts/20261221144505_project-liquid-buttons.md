@@ -21,3 +21,7 @@ Can we use a button component that enforces this style correctly. This makes it 
 ## Delegated verification
 
 Monitor PR #371 again for the shared button and icon components on the latest pushed head. Follow AGENTS.md, use runner-ci for tests, investigate failures and fix any caused by this change. Commit and push fixes and monitor each new head until green. Report the final SHA, checks and blockers. This prompt is logged. Do not merge.
+
+## Delegated follow-up
+
+Monitor the latest head of PR #371 including the documentation correction to the component search. Keep the same verification and failure-fix instructions. This prompt is logged.
