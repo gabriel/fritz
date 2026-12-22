@@ -29,6 +29,14 @@ drafts in Apple Mail and Apple Messages. Messages uses the native macOS
 composer, where the user controls sending. Calendar, Contacts, Reminders,
 Mail, and Messages expose separate tools through the app's host relay.
 
+Messages History has a separate opt-in. The Mac host reads the local
+`~/Library/Messages/chat.db` using read-only SQLite connections and active
+chat links. It reads plain text or the leading string from the
+[typedstream attributed body](https://github.com/Avtraang/imessage-chatdb/blob/main/docs/TYPEDSTREAM.md).
+It never unarchives objects. These database and archive formats are private
+to Apple and may change. Unsupported schemas fail at setup or lookup, and
+unreadable encoded bodies are counted in search results.
+
 ## Local control contract
 
 The shared client uses these relative paths under a host's versioned API. The

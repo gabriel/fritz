@@ -29,6 +29,9 @@ struct IntegrationApproval: Identifiable, Codable {
         case reminders = "Reminders"
         case mail = "Mail"
         case messages = "Messages"
+        case messagesHistory = "Messages History"
+
+        var title: String { self == .messages ? "Messages Drafts" : rawValue }
 
         var id: String { rawValue }
     }
@@ -41,6 +44,7 @@ struct IntegrationApproval: Identifiable, Codable {
         case searchMail = "search_mail"
         case draftMail = "draft_mail"
         case draftMessage = "draft_message"
+        case searchMessages = "search_messages"
     }
 
     enum Channel: String, CaseIterable {
@@ -58,13 +62,15 @@ struct IntegrationApproval: Identifiable, Codable {
 
     let telegram = TelegramChannel()
     private let whatsapp: WhatsAppChannel
+    private let messagesHistory: AppleMessagesHistory
     private let personalData = MacPersonalData()
     private let database: AppDatabase
     private var access: Set<Access> = []
     private var revisions: [Access: UUID] = [:]
     private(set) var error: String?
 
-    init(database: AppDatabase, agent: AgentClient) {
+    init(database: AppDatabase, agent: AgentClient, messagesHistory: AppleMessagesHistory = AppleMessagesHistory()) {
+        self.messagesHistory = messagesHistory
         self.database = database
         whatsapp = WhatsAppChannel(agent: agent)
         do {
@@ -107,6 +113,8 @@ struct IntegrationApproval: Identifiable, Codable {
                     guard try await personalData.requestReminders() else {
                         throw AgentFailure(message: "Allow Fritz in System Settings → Privacy & Security → Reminders.")
                     }
+                case .messagesHistory:
+                    try await messagesHistory.checkAccess()
                 case .mail, .messages: break
                 }
             }
@@ -133,6 +141,7 @@ struct IntegrationApproval: Identifiable, Codable {
         if access.contains(.reminders), MacPersonalData.remindersAllowed { tools.formUnion([.reminders, .createReminder]) }
         if access.contains(.mail) { tools.formUnion([.searchMail, .draftMail]) }
         if access.contains(.messages) { tools.insert(.draftMessage) }
+        if access.contains(.messagesHistory) { tools.insert(.searchMessages) }
         return Scope(tools: tools, destinations: destinations, revisions: revisions)
     }
 
@@ -209,6 +218,18 @@ struct IntegrationApproval: Identifiable, Codable {
                 try require(.mail, scope: scope)
                 try await AppleMail.openDraft(to: to, subject: subject, body: body)
                 return ["opened": true]
+            case .searchMessages:
+                try require(.messagesHistory, scope: scope)
+                let page = try await messagesHistory.search(
+                    query: optional(args, "query", limit: 120),
+                    chatID: optional(args, "chatId", limit: 19),
+                    cursor: optional(args, "cursor", limit: 64)
+                )
+                try require(.messagesHistory, scope: scope)
+                var result: [String: Any] = ["messages": page.messages]
+                result["nextCursor"] = page.nextCursor
+                if page.skippedBodies > 0 { result["skippedBodies"] = page.skippedBodies }
+                return result
             case .draftMessage:
                 try require(.messages, scope: scope)
                 let to = try required(args, "to", limit: 254)

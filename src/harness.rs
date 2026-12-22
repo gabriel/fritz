@@ -1450,6 +1450,7 @@ impl Host for WorkspaceHost {
                 "read_web_result" => "web result",
                 "read_calendar_events" => "Calendar events",
                 "draft_message" => "a message in Apple Messages",
+                "search_messages" => "Apple Messages",
                 crate::decision_client::TOOL_NAME => "decision model",
                 _ => &call.name,
             });
@@ -1466,7 +1467,9 @@ impl Host for WorkspaceHost {
             "click_element" => "Click",
             "fill_field" => "Fill",
             "read_web_result" => "Read",
-            "search_web" | "search_past_chats" | "search_project_chats" => "Search",
+            "search_web" | "search_past_chats" | "search_project_chats" | "search_messages" => {
+                "Search"
+            }
             "read_calendar_events" => "Read",
             "draft_message" => "Draft",
             crate::decision_client::TOOL_NAME => "Consult",

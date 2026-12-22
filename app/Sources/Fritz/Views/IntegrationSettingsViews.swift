@@ -51,7 +51,7 @@ struct PersonalIntegrationsSettingsView: View {
         SettingsForm {
             Section {
                 ForEach(DesktopIntegrations.Access.allCases) { access in
-                    Toggle(access.rawValue, isOn: Binding(
+                    Toggle(access.title, isOn: Binding(
                         get: { integrations.isEnabled(access) },
                         set: { enabled in
                             operation = Task {
@@ -63,7 +63,7 @@ struct PersonalIntegrationsSettingsView: View {
                     .disabled(operation != nil)
                 }
             } footer: {
-                Text("Fritz shares results from Contacts, Reminders, and Mail with the model selected for your chat. Fritz asks before creating reminders or opening drafts in Mail or Messages. You decide when to send.")
+                Text("Your selected model receives results from connected apps. Messages History includes message text and sender details from this Mac. Fritz asks before creating reminders or opening drafts in Mail or Messages. You decide when to send.")
                 if let error = integrations.error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
             }
         }
