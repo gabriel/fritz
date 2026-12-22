@@ -165,10 +165,13 @@ private struct ChatLocalModelButton: View {
     }
 
     var body: some View {
-        FritzIconButton(title, systemImage: status == .stopped || status == .failed ? "play.fill" : "xmark",
-                        action: action)
-            .font(.system(size: 10, weight: .semibold))
-            .controlSize(.small)
+        FritzIconButton(title, action: action) {
+            Image(systemName: status == .stopped || status == .failed ? "play.fill" : "xmark")
+                .font(.system(size: 10, weight: .semibold))
+                .frame(width: 20, height: 20)
+                .contentShape(Circle())
+        }
+        .controlSize(.small)
     }
 }
 
