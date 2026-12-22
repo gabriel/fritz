@@ -6,9 +6,9 @@
 
 Open **Settings → Tools** for the chat decision tool.
 In a project, click the free-memory indicator at the top right and choose
-**Orchestration** to open [**Project Settings**](chat.md#projects). The
-branching arrow in the model picker opens the same form. Global Chat uses one
-chat model and omits the Decision Tool. [Automatic memories](chat.md#automatic-memories)
+**Orchestration** to open [**Project Settings**](chat.md#projects). When Orchestration is off,
+the branching arrow in the model picker opens the same form.
+[Automatic memories](chat.md#automatic-memories)
 remain a separate preference.
 
 In **Settings → Tools**, turn on **Enable Decision Tool** to show the **Chat Decision Model** picker. The tool starts
@@ -54,9 +54,9 @@ loaded for one judgment disappears when its process exits.
 ## Worker routing
 
 In **New Project** or **Project Settings**, expand **Models** to change the
-Plan, Worker, Fast and Decision models. The collapsed row shows each chat
-model once. Choosing a Decision Model for routing leaves the chat decision
-tool unchanged.
+Plan, Worker, Fast and Decision models. With Orchestration enabled, click
+the model names in the composer to open the four pickers directly. Choosing
+a Decision Model for routing leaves the chat decision tool unchanged.
 
 | Provider | Plan | Worker | Fast |
 | --- | --- | --- | --- |

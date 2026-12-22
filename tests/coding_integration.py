@@ -311,6 +311,16 @@ def main():
             if expected:
                 task = json.loads(plans[0]["parameters"])["properties"]["tasks"]["items"]
                 assert set(task["properties"]["source"]["enum"]) == {"none", "mail"}
+        # Drive-only consent should not expose Gmail or give workers a new source.
+        service.send({"id": "preview-drive", "method": "chat.preview", "params": request(
+            folderPath=None, workerAgents=True, workerRouting={"defaultModel": default},
+            desktopTools=["search_google_drive", "read_google_document", "read_google_sheet"],
+        )})
+        tools = {tool["name"]: json.loads(tool["parameters"]) for tool in service.receive()["result"]["tools"]}
+        assert "search_gmail" not in tools and "read_gmail" not in tools
+        assert tools["read_google_sheet"]["required"] == ["id"] and "range" in tools["read_google_sheet"]["properties"]
+        task = tools["run_workers"]["properties"]["tasks"]["items"]
+        assert task["properties"]["source"]["enum"] == ["none"]
         service.send({"id": "workers", "method": "chat", "params": request(
             model="workers-stop", workerAgents=True, includeCalendar=True, folderPath=None,
             workerRouting={"defaultModel": {"connectionId": connection_id, "model": "workers-stop"}},

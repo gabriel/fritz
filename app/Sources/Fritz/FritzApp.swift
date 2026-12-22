@@ -24,7 +24,7 @@ import ToastUI
     private var checkedInitialProject = false
 
     func offerFirstProject() {
-        guard !checkedInitialProject, workspace.canSwitchChat else { return }
+        guard !checkedInitialProject, workspace.canEditProjects else { return }
         checkedInitialProject = true
         if workspace.projects.isEmpty, projectEditor == nil {
             projectEditor = ProjectEditorRequest(newProjectWith: settings, suggestedName: "First Project")
@@ -309,7 +309,7 @@ struct FritzApp: App {
                     state.projectEditor = ProjectEditorRequest(newProjectWith: state.settings)
                 }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
-                .disabled(!state.workspace.canSwitchChat || state.projectEditor != nil)
+                .disabled(!state.workspace.canEditProjects || state.projectEditor != nil)
                 if LegacyProfiles.shared.all.count > 1 {
                     Menu("Open Legacy Data") {
                         ForEach(LegacyProfiles.shared.all) { profile in
@@ -393,8 +393,12 @@ struct FritzApp: App {
                               quantizedKVCacheModelIDs: $settings.quantizedKVCacheModelIDs,
                               modelSettingsError: settings.error) { [weak chat] model in
                 guard let chat, chat.isReady, !chat.isResponding, state.workspace.selectedChat === chat else { return }
-                chat.select(model)
-                state.providers.record(model)
+                if let editor = state.projectEditor, editor.composerPlan?.threadID == chat.threadID {
+                    editor.composerPlan?.select(model)
+                } else {
+                    chat.select(model)
+                    state.providers.record(model)
+                }
             }
             .frame(minWidth: 860, minHeight: 400)
         }
@@ -525,13 +529,21 @@ private struct FritzWorkspaceView: View {
         Group {
             if let chat = state.workspace.selectedChat {
                 ChatView(store: chat, providers: state.providers, localModels: state.localModels,
-                         openModels: openModels, configureOrchestration: configureOrchestration,
+                         openModels: openModels, configureOrchestration: {
+                             state.projectEditor = ProjectEditorRequest(composer: chat)
+                         },
                          browserTabs: browserTabs, calendar: state.calendar, integrations: state.integrations,
                          showMemories: { memories = $0 })
                     .id(chat.threadID)
                     .disabled(state.workspace.isEditing)
             } else if state.workspace.isLoading {
                 ProgressView("Opening Chat")
+            } else if state.workspace.projects.isEmpty, state.workspace.canSave {
+                Button("New Project", systemImage: "folder.badge.plus") {
+                    state.projectEditor = ProjectEditorRequest(newProjectWith: state.settings, suggestedName: "First Project")
+                }
+                .buttonStyle(FritzButtonStyle(.floating))
+                .disabled(!state.workspace.canEditProjects)
             } else {
                 ContentUnavailableView("Chat Unavailable", systemImage: "exclamationmark.triangle",
                                        description: Text(state.workspace.error ?? "Could not open the conversation."))
@@ -559,7 +571,29 @@ private struct FritzWorkspaceView: View {
                 Button("Browser", systemImage: "safari") { openWindow(id: "browser") }
                     .help("Browser")
             }
-            ToolbarItemGroup(placement: .primaryAction) {
+            if let chat = state.workspace.selectedChat, let project = chat.project {
+                let title = ToolbarItem(placement: .principal) {
+                    HStack(spacing: 5) {
+                        if let folder = chat.contextFolder {
+                            Image(systemName: "folder")
+                                .accessibilityLabel("Read-only folder: \(folder.path)")
+                        }
+                        Text(project.name)
+                            .font(.headline)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            .accessibilityAddTraits(.isHeader)
+                    }
+                    .frame(maxWidth: 240)
+                    .help([project.name, chat.contextFolder?.path].compactMap { $0 }.joined(separator: "\n"))
+                }
+                if #available(macOS 26.0, *) {
+                    title.sharedBackgroundVisibility(.hidden)
+                } else {
+                    title
+                }
+            }
+            ToolbarItem(placement: .primaryAction) {
                 let instances = localModelInstances
                 ModelStatusButton(models: activeLocalModels(instances), chatModel: state.localChat.current?.status,
                                   modelWeights: modelWeightBytes(instances), openModels: openModels,

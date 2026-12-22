@@ -37,6 +37,12 @@ It never unarchives objects. These database and archive formats are private
 to Apple and may change. Unsupported schemas fail at setup or lookup, and
 unreadable encoded bodies are counted in search results.
 
+[Google access](connected-apps.md#google) uses the same desktop relay.
+The Mac app handles browser consent with PKCE and a temporary loopback
+callback, keeps the desktop client and refresh token in the profile’s
+`.google` Keychain service and holds access tokens in memory. Changing
+permissions cancels active Google requests and invalidates the turn’s grant.
+
 ## Local control contract
 
 The shared client uses these relative paths under a host's versioned API. The

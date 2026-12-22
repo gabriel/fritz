@@ -2,7 +2,11 @@
 .bail on
 PRAGMA foreign_keys = ON;
 BEGIN IMMEDIATE;
-UPDATE threads SET next_sequence = 100001 WHERE id = '00000000-0000-0000-0000-000000000002';
+INSERT INTO projects(id, name, created_at, configuration)
+VALUES ('10000000-0000-4000-8000-000000000001', 'Large workspace', 1, '{}');
+INSERT INTO threads(id, project_id, title, next_sequence, created_at, updated_at, session)
+VALUES ('00000000-0000-0000-0000-000000000002', '10000000-0000-4000-8000-000000000001',
+        'Large chat', 100001, 1, 1, 1);
 INSERT INTO preferences VALUES ('00000000-0000-0000-0000-000000000002',
     '{"draft":"Fixture draft","effort":"medium","speed":"standard"}');
 

@@ -51,11 +51,13 @@ APIs, ownership and the planned REL adoption.
 ## Projects and chat selection
 
 The main window hosts a single chat detail. Each project has one sidebar row and
-a current chat. Global Chat uses a reserved folderless parent and leaves the
-sidebar selection empty. Selecting a chat updates the project’s current chat
+a current chat. With no projects, the workspace has no selected chat and offers
+project creation. Legacy Global Chat sessions remain under a reserved folderless
+parent. When a saved selection is outside the sidebar, Fritz opens the first
+listed project. Selecting a chat updates the project’s current chat
 and the global navigation record in one SQLite transaction. Projects without a saved selection resume their most recent
 unarchived chat, or start a new one if none remain. Previous Chats loads only
-the selected project’s history when opened. Global Chat can request read-only
+the selected project’s history when opened. The legacy Global Chat protocol supports read-only
 project summaries and unarchived message text through the history tools.
 The repository checks the calling chat against the saved selection on each
 request. A non-null project configuration distinguishes current projects from
