@@ -82,6 +82,9 @@ pub(super) struct Pool {
     template: Input,
     context: ContextSettings,
     engine: Option<Arc<Engine>>,
+    // A remote planner or a distinct local Fast model needs a turn-scoped engine.
+    // Local tasks run serially, so retain at most one extra allocation.
+    worker_engine: tokio::sync::Mutex<Option<Arc<Engine>>>,
     relay: Arc<ToolRelay>,
     models: BTreeMap<String, WorkerModel>,
     registry: BTreeMap<String, Capabilities>,
@@ -110,7 +113,7 @@ impl Pool {
         );
         ensure!(
             models.contains_key("default"),
-            "Choose a default worker model in Project Settings → Advanced."
+            "Choose a default worker model in Project Settings → Models."
         );
         settings.limits.validate()?;
         let req = &parent.request;
@@ -131,11 +134,16 @@ impl Pool {
             has_previous_summary: false,
             ..context.unwrap_or_default()
         };
+        let serial = engine.is_some()
+            || models
+                .values()
+                .any(|m| m.connection.provider == ProviderKind::Fritz);
         Ok(Self {
             template,
             context,
-            budget: ExecutionBudget::new(req.max_turns, engine.is_some(), settings.limits),
+            budget: ExecutionBudget::new(req.max_turns, serial, settings.limits),
             engine,
+            worker_engine: Default::default(),
             relay,
             registry: models
                 .iter()
@@ -149,6 +157,26 @@ impl Pool {
             usage: AtomicUsize::new(0),
             reads: Default::default(),
         })
+    }
+
+    async fn local_engine(&self, model: &str) -> Result<Arc<Engine>> {
+        if let Some(engine) = &self.engine
+            && engine.model_id() == model
+        {
+            return Ok(engine.clone());
+        }
+        let mut slot = self.worker_engine.lock().await;
+        if let Some(engine) = slot.as_ref()
+            && engine.model_id() == model
+        {
+            return Ok(engine.clone());
+        }
+        *slot = None;
+        let store = crate::local::models::ModelStore::configured()?;
+        let engine =
+            Arc::new(Engine::for_chat(&store, model, self.context.context_tokens, false).await?);
+        *slot = Some(engine.clone());
+        Ok(engine)
     }
 
     pub(super) fn next_usage_index(&self) -> usize {
@@ -358,7 +386,21 @@ impl Pool {
                 request.effort = None;
                 request.speed = None;
                 context.reported_context = None;
-                (target.connection.clone(), target.api_key.clone(), None)
+                let engine = if target.connection.provider == ProviderKind::Fritz {
+                    match self.local_engine(&target.model).await {
+                        Ok(engine) => Some(engine),
+                        Err(error) => {
+                            let outcome = TaskResult::Failed {
+                                error: tools::bounded(&error.to_string(), 512),
+                            };
+                            activity.finish_worker(&outcome, false);
+                            return (task.id.clone(), outcome);
+                        }
+                    }
+                } else {
+                    None
+                };
+                (target.connection.clone(), target.api_key.clone(), engine)
             } else {
                 (
                     self.template.connection.clone(),

@@ -29,23 +29,29 @@ the following surfaces, include these behaviors:
   an explicit selection. Check that Models starts collapsed. Switch providers
   before and after setup, expand Models and edit Plan, Worker, Fast and Decision
   in that order. Collapse, expand again and verify the choices persist.
-  Create a project with planning alone, then another with all four roles
-  and routing enabled. Neither should enable the separate
+  Create a project without a Decision Model and check that planning works.
+  Create another with all four roles and verify that Create Project enables
+  routing without a second action. Neither should enable the separate
   chat decision tool. With OpenAI, verify GPT-6.3 Astra for Plan, GPT-6.2 Sol
   for Worker, GPT-6 Luna through Decisions for routing and chat Luna for Fast.
   Change Worker and Fast. In New Project and Project Settings, verify that
   **How orchestration works** opens the Orchestration section on getfritz.app
-  without changing the draft. Select **Set Up Orchestration** and verify the
+  without changing the draft. Save and verify the
   choices after relaunch.
   Verify Astra / Sol / Luna appears when collapsed, with full model names
   in the pickers. Check Opus / Sonnet / Haiku for Anthropic and OpenRouter
   and Carbon / Hydrogen / Flash for Gemini. Check duplicate connection names,
   missing models and keyboard disclosure. Verify there is no Optimization
-  picker in setup or Advanced. Compare the same four editable rows in
-  Advanced → Model Roles before and after connecting a provider. Edit Plan
-  and Fast in Advanced, then Worker and Decision in the main form. Reopen
-  Advanced and verify all four choices match. Check decision setup and
-  cancellation from each view. Verify opening Advanced leaves workers off.
+  picker in setup or Advanced. Verify that Advanced shows Instructions
+  and worker access only. Check decision setup and cancellation. Verify the
+  role choices survive opening and closing Advanced.
+  In setup, Project Settings and the composer, apply Local, Local with
+  Routing and Remote Plan + Local Workers. Check missing downloads and
+  connections, a shared or separate Fast model, switching remote providers,
+  Cancel and Save. Verify local-only source restrictions survive each preset.
+  Reopen the project and compare the saved roles. With a remote planner,
+  check that complex assignments stay local and protected sources remain blocked.
+  With no local router, verify the mixed preset runs a fixed local worker.
 - **Window and toolbar:** traffic lights, drag regions, resize/minimum width,
   and Settings opening with Command-comma. Verify one chat detail and a collapsible sidebar.
   Widen the sidebar, then narrow the window to its minimum and expand it again.
@@ -89,17 +95,17 @@ the following surfaces, include these behaviors:
   or Choose Models with no Plan selected. Check that Orchestration Models
   shows Plan, Worker, Fast and Decision in order, without a disclosure or
   project details. Try search, recents, Thinking and Speed under Plan. Change
-  all four roles, compare Advanced and cancel. Check the chat draft, models
+  all four roles and cancel. Check the chat draft, models
   and worker access are unchanged. Save edits to an older chat's Worker only
-  and verify New Chat uses the previous project default. Verify Save keeps
-  workers off and Set Up Orchestration requires an explicit choice. Check
-  that fixed workers disable Fast and Decision. Test unavailable decisions,
+  and verify New Chat uses the previous project default. Verify Save enables
+  routing with available models, including for a former fixed-worker project.
+  Check the notice for projects with a separate complex-task model. Test unavailable decisions,
   retry, provider setup and local downloads. Switch off Orchestration and
   verify the composer opens the single-model list directly.
   In both appearances, check that the action buttons in New Project, Project
   Settings, Orchestration Models and Advanced use Liquid Glass on macOS 26
   and later. Check that Cancel matches Advanced and only the primary action
-  is tinted when Save appears alongside setup or routing. Verify Retry and
+  is tinted when Save appears alongside setup. Verify Retry and
   disabled buttons.
   Check Project Settings for the active and an inactive project. Verify both show
   the saved choices and no instructions field. In New Project and Project Settings,
@@ -142,7 +148,7 @@ the following surfaces, include these behaviors:
   the focused row and that selecting expanded text keeps the row open.
   Check the same behavior for imported skill Instructions and tool Parameters
   in Chat Context. Change a Local-Only Worker Sources switch without closing
-  the section. Enable Orchestration Skill and verify Worker Agents remains off.
+  the section. Verify the access choices persist after saving.
   In Context → Skills verify only
   ordinary skills are listed. Pause Skills and reopen Fritz. Check
   the project preview still offers orchestration until its own toggle is off.
@@ -244,16 +250,16 @@ the following surfaces, include these behaviors:
   edge of the detail column.
   Verify there is no Orchestration page in Settings or standalone window in
   the Window menu. A saved selection of the former page should open General.
-  In New Project, verify Orchestration starts on with workers off. Check that
-  Advanced sits outside the grouped rows, the footer shows one short sentence
-  and no recommendation badge appears. Toggle Orchestration before and after
-  connecting a chat provider. Check planning alone, approve routing and switch
-  Orchestration off. Verify it stays off after saving and relaunching.
+  In New Project, verify Enable Orchestration starts on. Check that
+  Advanced sits outside the grouped rows and no recommendation badge appears.
+  Toggle Orchestration before and after connecting a chat provider. Verify
+  the provider data and cost notice when routing is ready. Turn orchestration
+  off, save and relaunch. Check that planning and delegation stay off.
   Change Plan and verify only the selected project changes.
   Configure a routing Decision Model with the chat decision tool off and
-  confirm that cancelling setup preserves both choices. Check that
-  Advanced retains worker models and source restrictions. Return to the project form and
-  re-enable planning without restarting workers. Verify the decision tool is
+  confirm that cancelling setup preserves both choices. Turn orchestration
+  back on, save and check that routing resumes with the saved models and
+  source restrictions. Verify the decision tool is
   unaffected. In Settings → Tools, check that Enable Decision Tool starts off in a new profile.
   Confirm the picker appears when enabled and retains the selection after toggling.
   Verify Chat Context reflects the switch and omits the tool and its instructions
