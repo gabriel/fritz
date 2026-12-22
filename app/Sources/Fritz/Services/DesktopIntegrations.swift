@@ -37,6 +37,11 @@ struct IntegrationApproval: Identifiable, Codable {
         case createReminder = "create_reminder"
         case searchMail = "search_mail"
         case draftMail = "draft_mail"
+        case searchGmail = "search_gmail"
+        case readGmail = "read_gmail"
+        case searchDrive = "search_google_drive"
+        case readDocument = "read_google_document"
+        case readSheet = "read_google_sheet"
     }
 
     enum Channel: String, CaseIterable {
@@ -50,8 +55,10 @@ struct IntegrationApproval: Identifiable, Codable {
         let tools: Set<Tool>
         let destinations: [Channel: ChannelDestination]
         let revisions: [Access: UUID]
+        let googleRevision: UUID
     }
 
+    let google = GoogleWorkspace(keychainService: LegacyProfiles.shared.current.keychainService, configuration: .ephemeral)
     let telegram = TelegramChannel()
     private let whatsapp: WhatsAppChannel
     private let personalData = MacPersonalData()
@@ -82,9 +89,11 @@ struct IntegrationApproval: Identifiable, Codable {
         }
         whatsapp.start(reply: reply)
         telegram.start(reply: reply)
+        google.start()
     }
 
     func stop() {
+        google.stop()
         telegram.stop()
         whatsapp.stop()
     }
@@ -128,7 +137,8 @@ struct IntegrationApproval: Identifiable, Codable {
         if access.contains(.contacts), MacPersonalData.contactsAllowed { tools.insert(.contacts) }
         if access.contains(.reminders), MacPersonalData.remindersAllowed { tools.formUnion([.reminders, .createReminder]) }
         if access.contains(.mail) { tools.formUnion([.searchMail, .draftMail]) }
-        return Scope(tools: tools, destinations: destinations, revisions: revisions)
+        tools.formUnion(google.tools)
+        return Scope(tools: tools, destinations: destinations, revisions: revisions, googleRevision: google.revision)
     }
 
     func execute(_ tool: Tool, details: String?, scope: Scope,
@@ -184,6 +194,18 @@ struct IntegrationApproval: Identifiable, Codable {
                 try require(.reminders, scope: scope)
                 try await personalData.createReminder(title: title, list: list, dueDate: date)
                 return ["created": true]
+            case .searchGmail:
+                return try await google.read(.gmail(required(args, "query", limit: 400)), revision: scope.googleRevision)
+            case .readGmail:
+                return try await google.read(.message(required(args, "id", limit: 256)), revision: scope.googleRevision)
+            case .searchDrive:
+                return try await google.read(.drive(required(args, "query", limit: 400)), revision: scope.googleRevision)
+            case .readDocument:
+                return try await google.read(.document(required(args, "id", limit: 256)), revision: scope.googleRevision)
+            case .readSheet:
+                let id = try required(args, "id", limit: 256)
+                let range = try optional(args, "range", limit: 200)
+                return try await google.read(.spreadsheet(id, range: range), revision: scope.googleRevision)
             case .searchMail:
                 try require(.mail, scope: scope)
                 let messages = try await AppleMail.search(required(args, "query", limit: 120))
