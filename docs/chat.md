@@ -120,7 +120,7 @@ composer to open **Orchestration Models**. The four roles are already expanded.
 
 **Save** applies your edits. Changing only worker or routing choices leaves the
 chat model and the project’s default chat model alone. If workers are off,
-**Enable Routing & Save** approves routing. **Cancel** discards the role edits.
+**Set Up Orchestration** approves routing. **Cancel** discards the role edits.
 
 With Orchestration off, the composer opens the chat model list directly.
 The list includes model search, provider filtering, recent selections, and
@@ -193,7 +193,9 @@ Context while preserving individual selections.
 Orchestration lets the chat model use the built-in skill to plan a request.
 You can toggle it in **New Project** or **Project Settings**. In both forms,
 expand **Models** to review the [four model roles](decision-models.md#worker-routing).
-Select **Enable Routing & Create** or **Enable Routing & Save** to approve delegation.
+Select [How orchestration works](https://getfritz.app/architecture/#orchestration)
+to learn how Fritz divides tasks among models. **Set Up Orchestration** saves
+the project and lets Fritz route tasks to workers.
 If the roles are incomplete, you can still save planning alone.
 Worker providers can receive assignments,
 reports and data from enabled sources. Extra requests may cost more.

@@ -33,7 +33,10 @@ the following surfaces, include these behaviors:
   and routing enabled. Neither should enable the separate
   chat decision tool. With OpenAI, verify GPT-6.3 Astra for Plan, GPT-6.2 Sol
   for Worker, GPT-6 Luna through Decisions for routing and chat Luna for Fast.
-  Change Worker and Fast, approve routing and verify the choices after relaunch.
+  Change Worker and Fast. In New Project and Project Settings, verify that
+  **How orchestration works** opens the Orchestration section on getfritz.app
+  without changing the draft. Select **Set Up Orchestration** and verify the
+  choices after relaunch.
   Verify Astra / Sol / Luna appears when collapsed, with full model names
   in the pickers. Check Opus / Sonnet / Haiku for Anthropic and OpenRouter
   and Carbon / Hydrogen / Flash for Gemini. Check duplicate connection names,
@@ -89,7 +92,7 @@ the following surfaces, include these behaviors:
   all four roles, compare Advanced and cancel. Check the chat draft, models
   and worker access are unchanged. Save edits to an older chat's Worker only
   and verify New Chat uses the previous project default. Verify Save keeps
-  workers off and Enable Routing & Save requires an explicit choice. Check
+  workers off and Set Up Orchestration requires an explicit choice. Check
   that fixed workers disable Fast and Decision. Test unavailable decisions,
   retry, provider setup and local downloads. Switch off Orchestration and
   verify the composer opens the single-model list directly.

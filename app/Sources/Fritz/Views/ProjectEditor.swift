@@ -509,14 +509,12 @@ struct ProjectEditor: View {
                 } else if let inventoryError {
                     Text(inventoryError).foregroundStyle(.red)
                     Button("Retry") { refresh = UUID() }
-                } else if request.composerPlan != nil {
-                    if inventory != nil { Text(controls.summary(proposal)) }
-                } else if model?.connectionID == nil {
+                } else if request.composerPlan == nil && model?.connectionID == nil {
                     Text("The Plan Model breaks your request into tasks.")
-                } else if inventory == nil {
+                } else if inventory != nil {
+                    controls.summary(proposal)
+                } else if request.composerPlan == nil {
                     ProgressView("Loading Decision Models")
-                } else {
-                    Text(controls.summary(proposal))
                 }
             } else if !provider.provider.isNative {
                 Text("Your provider receives messages and shared context.")
@@ -798,7 +796,7 @@ struct ProjectEditor: View {
         } else {
             let choice = creating || changedModel ? model : nil
             if offerRouting {
-                Button(creating ? "Enable Routing & Create" : "Enable Routing & Save") {
+                Button("Set Up Orchestration") {
                     save(choice, approvedRouting: proposal)
                 }
                 .disabled(!canSave || !modelLoaded)
@@ -894,16 +892,18 @@ struct OrchestrationControls {
         return routing.available(in: settings.workerModels())
     }
 
-    func summary(_ routing: WorkerRouting) -> LocalizedStringKey {
-        if !routing.enabled { return "Workers use one fixed model." }
-        if plan?.provider.isNative == true && !routing.includeLocalChats {
-            return "Routing is off for local chats."
+    @ViewBuilder func summary(_ routing: WorkerRouting) -> some View {
+        if !routing.enabled {
+            Text("Workers use one fixed model.")
+        } else if plan?.provider.isNative == true && !routing.includeLocalChats {
+            Text("Routing is off for local chats.")
+        } else if routing.configured && !routing.available(in: settings.workerModels()) {
+            Text("Choose available models to enable routing.")
+        } else if !ready(routing) {
+            Text("Planning works without worker routing.")
+        } else {
+            Link("How orchestration works", destination: URL(string: "https://getfritz.app/architecture/#orchestration")!)
         }
-        if routing.configured && !routing.available(in: settings.workerModels()) {
-            return "Choose available models to enable routing."
-        }
-        if !ready(routing) { return "Planning works without worker routing." }
-        return "Routing shares task data with models and may cost extra."
     }
 }
 
