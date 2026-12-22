@@ -57,7 +57,7 @@ struct PersonalIntegrationsSettingsView: View {
         SettingsForm {
             Section {
                 ForEach(DesktopIntegrations.Access.allCases) { access in
-                    Toggle(access.rawValue, isOn: Binding(
+                    Toggle(access.title, isOn: Binding(
                         get: { integrations.isEnabled(access) },
                         set: { enabled in
                             operation = Task {
@@ -71,7 +71,7 @@ struct PersonalIntegrationsSettingsView: View {
             } header: {
                 Text("Apple")
             } footer: {
-                Text("Allow Fritz chats to look up contacts, read reminders, or search Apple Mail. Fritz asks before creating a reminder or opening a mail draft. Results used in a chat are shared with its selected model.")
+                Text("Your selected model receives results from connected apps. Messages History includes message text and sender details from this Mac. Fritz asks before creating reminders or opening drafts in Mail or Messages. You decide when to send.")
                 if let error = integrations.error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
             }
             Section {

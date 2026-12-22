@@ -3,12 +3,53 @@
 [Back to README](../README.md)
 
 Use **Settings → Connected Apps** to enable Apple Contacts, Apple Reminders,
-or Apple Mail. Fritz can find contact names and email addresses, read incomplete
-reminders, and search the last 30 days of the Mail inbox by sender or subject.
-Fritz asks before creating a reminder or opening an unsent draft in Mail.
+Apple Mail, or Apple Messages. Fritz can find contact names and email addresses,
+read incomplete reminders, and search the last 30 days of the Mail inbox by
+sender or subject. Fritz asks before creating a reminder or opening a draft
+in Mail or Messages.
 Mail search requires macOS Automation permission. The selected model sees
 results used in the current chat. WhatsApp and Telegram remote turns use the
 default API-based model for standalone messages.
+
+## Apple Messages
+
+In **Settings → Connected Apps**, choose **Messages History** for reading
+or **Messages Drafts** for composing. You can enable either one or both.
+
+### Read and search
+
+Open Messages on your Mac first. Turn on **Messages History** and allow
+Fritz to access the Messages folder if macOS prompts you. If access is
+blocked, check **System Settings → Privacy & Security** and reopen Fritz
+before trying again. Prefer access to just the Messages folder when offered.
+On systems that require Full Disk Access, [review the broader access this
+grants](https://support.apple.com/en-us/149699) before enabling it for Fritz.
+
+In desktop chat, try “Search Messages for ‘train tickets’” or “Read the latest
+texts in that conversation.” Fritz searches the history on this Mac by text,
+sender phone number or email address, and chat title. It reads up to eight
+texts at a time, newest first, and can continue to older ones. Long texts
+appear as excerpts. Attachments and reactions are excluded. Fritz reports
+when it cannot decode a message body.
+
+While enabled, the selected model can request history without a separate
+prompt for each search. It receives matching text, chat names, sender details
+and timestamps. If you use a remote model, its provider receives this information.
+Fritz opens the local Messages database read-only for each request. It
+doesn't build an index or mark messages as read. Turning off **Messages
+History** stops new results from reaching the model. It leaves existing
+chat replies and macOS permissions in place.
+
+### Draft a message
+
+Turn on **Messages Drafts**. In a desktop chat, try
+“Draft a message to +12025550123 saying I’ll be ten minutes late.” Use one
+phone number or email address. Review the recipient and text in Fritz, then
+choose **Open in Messages**. Check the draft in the Messages composer and
+send it there when you’re ready.
+
+Fritz never sends drafts automatically. Turning off **Messages Drafts** blocks
+pending proposals in Fritz and leaves drafts already opened in Messages alone.
 
 ## Google
 
