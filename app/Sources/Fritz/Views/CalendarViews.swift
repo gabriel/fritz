@@ -1,44 +1,27 @@
-import SettingsUI
 import SwiftUI
 
-struct CalendarSettingsView: View {
+struct CalendarSelectionMenu: View {
     let calendar: CalendarAccess
-    @Environment(\.scenePhase) private var phase
 
     var body: some View {
-        SettingsForm {
-            Section {
-                if calendar.connected {
-                    LabeledContent("Calendar Access", value: calendar.authorized ? "Connected" : "Permission Required")
-                    if !calendar.authorized { connectButton("Request Access") }
-                    Button("Disconnect Calendar", role: .destructive) { calendar.disconnect() }
-                } else {
-                    connectButton("Connect Calendar…")
+        if calendar.calendars.isEmpty {
+            Text("No calendars available").font(.footnote).foregroundStyle(.secondary)
+        } else {
+            Menu {
+                ForEach(calendar.calendars) { option in
+                    Toggle("\(option.title) (\(option.account))", isOn: Binding(
+                        get: { calendar.selected.contains(option.id) },
+                        set: { calendar.select(option.id, enabled: $0) }
+                    ))
+                    .toggleStyle(.automatic)
                 }
-            } footer: {
-                Text("Fritz reads events from the calendars you select when you ask about your schedule in desktop chat.")
-                if let error = calendar.error {
-                    Text(error).foregroundStyle(.red).textSelection(.enabled)
-                }
+            } label: {
+                let count = calendar.calendars.filter { calendar.selected.contains($0.id) }.count
+                Text(count == 0 ? "Choose Calendars" : "Allowed Calendars (\(count))")
             }
-            if calendar.connected, calendar.authorized, !calendar.calendars.isEmpty {
-                Section("Allowed Calendars") {
-                    ForEach(calendar.calendars) { option in
-                        Toggle("\(option.title) (\(option.account))", isOn: Binding(
-                            get: { calendar.selected.contains(option.id) },
-                            set: { calendar.select(option.id, enabled: $0) }
-                        ))
-                        .toggleStyle(.checkbox)
-                    }
-                }
-            }
+            .fixedSize()
+            .controlSize(.small)
         }
-        .task(id: phase) { if phase == .active { await calendar.refresh() } }
-    }
-
-    private func connectButton(_ label: String) -> some View {
-        Button(label) { Task { await calendar.connect() } }
-            .disabled(calendar.isConnecting)
     }
 }
 

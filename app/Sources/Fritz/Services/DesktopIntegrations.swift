@@ -26,6 +26,11 @@ struct IntegrationApproval: Identifiable, Codable {
     }
 }
 
+enum ConnectedAppIssue: Equatable {
+    case denied(String)
+    case failure(String)
+}
+
 @MainActor @Observable final class DesktopIntegrations {
     enum Access: String, Codable, CaseIterable, Identifiable {
         case contacts = "Contacts"
@@ -114,7 +119,8 @@ struct IntegrationApproval: Identifiable, Codable {
     private let database: AppDatabase
     private var access: Set<Access> = []
     private var revisions: [Access: UUID] = [:]
-    private(set) var error: String?
+    private(set) var loadError: String?
+    private(set) var issues: [Access: ConnectedAppIssue] = [:]
 
     init(database: AppDatabase, agent: AgentClient, messagesHistory: AppleMessagesHistory = AppleMessagesHistory()) {
         self.messagesHistory = messagesHistory
@@ -124,7 +130,7 @@ struct IntegrationApproval: Identifiable, Codable {
             access = try database.setting("desktopIntegrationAccess") ?? []
             searches = try database.setting("enabledAPISearches") ?? []
             revisions = Dictionary(uniqueKeysWithValues: Access.allCases.map { ($0, UUID()) })
-        } catch { self.error = "Could not load integration settings." }
+        } catch { loadError = "Could not load integration settings. Reopen Fritz and try again." }
     }
 
     func start(agent: AgentClient) {
@@ -157,17 +163,32 @@ struct IntegrationApproval: Identifiable, Codable {
 
     func isEnabled(_ permission: Access) -> Bool { access.contains(permission) }
 
+    func refreshPermissions() {
+        for (permission, allowed) in [
+            (Access.contacts, MacPersonalData.contactsAllowed),
+            (.reminders, MacPersonalData.remindersAllowed),
+        ] {
+            if allowed {
+                if case .denied = issues[permission] { issues[permission] = nil }
+            } else if isEnabled(permission), issues[permission] == nil {
+                issues[permission] = .denied(permission.title)
+            }
+        }
+    }
+
     func set(_ permission: Access, enabled: Bool) async {
         do {
             if enabled {
                 switch permission {
                 case .contacts:
                     guard try await personalData.requestContacts() else {
-                        throw AgentFailure(message: "Allow Fritz in System Settings → Privacy & Security → Contacts.")
+                        issues[permission] = .denied(permission.title)
+                        return
                     }
                 case .reminders:
                     guard try await personalData.requestReminders() else {
-                        throw AgentFailure(message: "Allow Fritz in System Settings → Privacy & Security → Reminders.")
+                        issues[permission] = .denied(permission.title)
+                        return
                     }
                 case .messagesHistory:
                     try await messagesHistory.checkAccess()
@@ -180,8 +201,8 @@ struct IntegrationApproval: Identifiable, Codable {
             try database.set(updated, for: "desktopIntegrationAccess")
             access = updated
             revisions[permission] = UUID()
-            error = nil
-        } catch is CancellationError {} catch { self.error = error.localizedDescription }
+            issues[permission] = nil
+        } catch is CancellationError {} catch { issues[permission] = .failure(error.localizedDescription) }
     }
 
     func set(_ api: PublicSearch, enabled: Bool) throws {

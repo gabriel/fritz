@@ -24,8 +24,15 @@ actor MacPersonalData {
     private let reminders = EKEventStore()
     private let contacts = CNContactStore()
 
-    func requestContacts() async throws -> Bool { try await contacts.requestAccess(for: .contacts) }
-    func requestReminders() async throws -> Bool { try await reminders.requestFullAccessToReminders() }
+    func requestContacts() async throws -> Bool {
+        do { return try await contacts.requestAccess(for: .contacts) && Self.contactsAllowed }
+        catch where CNContactStore.authorizationStatus(for: .contacts) == .denied { return false }
+    }
+
+    func requestReminders() async throws -> Bool {
+        do { return try await reminders.requestFullAccessToReminders() && Self.remindersAllowed }
+        catch where EKEventStore.authorizationStatus(for: .reminder) == .denied { return false }
+    }
 
     static var contactsAllowed: Bool {
         CNContactStore.authorizationStatus(for: .contacts) == .authorized

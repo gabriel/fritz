@@ -2,14 +2,19 @@
 
 [Back to README](../README.md)
 
-Use **Settings → Connected Apps** to enable Apple Contacts, Apple Reminders,
-Apple Mail, or Apple Messages. Fritz can find contact names and email addresses,
+Use **Settings → Connected Apps** to enable Apple Calendar, Contacts, Reminders,
+Mail, or Messages. Fritz can find contact names and email addresses,
 read incomplete reminders, and search the last 30 days of the Mail inbox by
 sender or subject. Fritz asks before creating a reminder or opening a draft
 in Mail or Messages.
 Mail search requires macOS Automation permission. The selected model sees
 results used in the current chat. WhatsApp and Telegram remote turns use the
 default API-based model for standalone messages.
+
+If access is denied, check the message beside the switch. Select the info
+icon for the full instructions. For Contacts, Reminders, and Calendars, open
+**System Settings → Privacy & Security**, choose the app, and allow Fritz.
+Return to Connected Apps and turn on the switch if it is still off.
 
 ## APIs
 
@@ -198,10 +203,11 @@ Disconnecting leaves results already saved in chats intact.
 
 ## Calendar
 
-Use **Settings → Calendar** to select calendars that Fritz can read when
-you ask about your schedule in a desktop chat. Replies can link to the events
-they use. **Disconnect Calendar** disables
-those links.
+In **Settings → Connected Apps → Apple**, turn on **Calendar** and use
+**Choose Calendars** to select the calendars Fritz can read when you ask
+about your schedule in a desktop chat. No calendars are selected initially.
+Use **Allowed Calendars** to change your choices. Replies can link to the
+events they use. Turning off Calendar clears your choices and disables those links.
 You can also revoke macOS permission in **System Settings → Privacy & Security
 → Calendars**. macOS requires full events permission for Calendar reads.
 Fritz uses EventKit for read access only.

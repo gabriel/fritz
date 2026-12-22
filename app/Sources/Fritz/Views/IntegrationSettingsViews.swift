@@ -43,36 +43,109 @@ struct IntegrationApprovalView: View {
     }
 }
 
+private struct ConnectionFeedback: View {
+    let issue: ConnectedAppIssue
+    @State private var showingDetails = false
+
+    private var details: String {
+        switch issue {
+        case .denied(let pane):
+            "Access denied. Allow Fritz in System Settings → Privacy & Security → \(pane)."
+        case .failure(let message):
+            message
+        }
+    }
+
+    var body: some View {
+        Button {
+            showingDetails = true
+        } label: {
+            HStack(spacing: 4) {
+                ViewThatFits(in: .horizontal) {
+                    if case .denied = issue {
+                        Text(details).fixedSize()
+                        Text("Access denied. Allow Fritz in Privacy & Security.").fixedSize()
+                    }
+                    Text(details).lineLimit(1)
+                }
+                Image(systemName: "info.circle")
+            }
+            .font(.footnote)
+            .foregroundStyle(.red)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(details)
+        .help(details)
+        .popover(isPresented: $showingDetails) {
+            Text(details)
+                .textSelection(.enabled)
+                .frame(width: 280, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding()
+        }
+    }
+}
+
+struct ConnectedAppRow<Accessory: View>: View {
+    let title: String
+    @Binding var isOn: Bool
+    let issue: ConnectedAppIssue?
+    let accessory: Accessory
+
+    init(_ title: String, isOn: Binding<Bool>, issue: ConnectedAppIssue?,
+         @ViewBuilder accessory: () -> Accessory = { EmptyView() }) {
+        self.title = title
+        _isOn = isOn
+        self.issue = issue
+        self.accessory = accessory()
+    }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text(title).fixedSize().accessibilityHidden(true)
+            Spacer(minLength: 0)
+            if let issue { ConnectionFeedback(issue: issue) }
+            accessory
+            Toggle(title, isOn: $isOn).labelsHidden().fixedSize()
+        }
+    }
+}
+
 struct PersonalIntegrationsSettingsView: View {
     let integrations: DesktopIntegrations
+    let calendar: CalendarAccess
+    @Environment(\.scenePhase) private var phase
     @State private var operation: Task<Void, Never>?
     @State private var selected: Set<GoogleWorkspace.Service> = []
     @State private var choosingClient = false
     @State private var signIn: Task<Void, Never>?
     @State private var googleError: String?
+    @State private var serviceErrors: [GoogleWorkspace.Service: String] = [:]
 
     private var google: GoogleWorkspace { integrations.google }
 
     var body: some View {
         SettingsForm {
             Section {
+                ConnectedAppRow("Calendar", isOn: calendarAccess, issue: calendar.issue) {
+                    if calendar.connected && calendar.authorized && !calendar.isConnecting {
+                        CalendarSelectionMenu(calendar: calendar)
+                    }
+                }
+                .disabled(operation != nil || calendar.isConnecting)
                 ForEach(DesktopIntegrations.Access.allCases) { access in
-                    Toggle(access.title, isOn: Binding(
-                        get: { integrations.isEnabled(access) },
-                        set: { enabled in
-                            operation = Task {
-                                await integrations.set(access, enabled: enabled)
-                                operation = nil
-                            }
-                        }
-                    ))
-                    .disabled(operation != nil)
+                    ConnectedAppRow(access.title, isOn: appleAccess(access), issue: integrations.issues[access])
+                        .disabled(operation != nil)
                 }
             } header: {
-                Text("Apple")
+                HStack {
+                    Text("Apple")
+                    if let error = integrations.loadError {
+                        ConnectionFeedback(issue: .failure(error))
+                    }
+                }
             } footer: {
-                Text("Your selected model receives results from connected apps. Messages History includes message text and sender details from this Mac. Fritz asks before creating reminders or opening drafts in Mail or Messages. You decide when to send.")
-                if let error = integrations.error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
+                Text("Your selected model receives results from connected apps. Fritz reads events only from calendars you select. Messages History includes message text and sender details from this Mac. Fritz asks before creating reminders or opening drafts in Mail or Messages. You decide when to send.")
             }
             Section {
                 if let email = google.email {
@@ -80,25 +153,33 @@ struct PersonalIntegrationsSettingsView: View {
                 }
                 ForEach(GoogleWorkspace.Service.allCases) { service in
                     if google.error == nil && (google.email == nil || google.granted.contains(service)) {
-                        Toggle(service.title, isOn: googleAccess(service))
+                        ConnectedAppRow(service.title, isOn: googleAccess(service),
+                                        issue: serviceErrors[service].map(ConnectedAppIssue.failure))
                             .disabled(signIn != nil)
                     }
                 }
-                if google.email != nil || google.error != nil {
-                    Button("Disconnect Google", role: .destructive) {
-                        do {
-                            try google.disconnect()
-                            selected = []
-                            googleError = nil
-                        } catch { googleError = error.localizedDescription }
+                HStack {
+                    if google.email != nil || google.error != nil {
+                        Button("Disconnect Google", role: .destructive) {
+                            do {
+                                try google.disconnect()
+                                selected = []
+                                serviceErrors = [:]
+                                googleError = nil
+                            } catch { googleError = error.localizedDescription }
+                        }
+                    } else if let signIn {
+                        LabeledContent("Signing in…") {
+                            Button("Cancel") { signIn.cancel() }
+                        }
+                    } else {
+                        Button("Connect Google…") { choosingClient = true }
+                            .disabled(selected.isEmpty)
                     }
-                } else if let signIn {
-                    LabeledContent("Signing in…") {
-                        Button("Cancel") { signIn.cancel() }
+                    if let error = googleError ?? google.error {
+                        Spacer()
+                        ConnectionFeedback(issue: .failure(error))
                     }
-                } else {
-                    Button("Connect Google…") { choosingClient = true }
-                        .disabled(selected.isEmpty)
                 }
             } header: {
                 Text("Google")
@@ -107,10 +188,12 @@ struct PersonalIntegrationsSettingsView: View {
                     Text("Select apps and choose your Google Cloud Desktop app OAuth client JSON file. [Setup guide](https://github.com/gabriel/fritz/blob/main/docs/connected-apps.md#google)")
                 }
                 Text("Access is read-only. Your selected model receives the results used in chat.")
-                if let error = googleError ?? google.error {
-                    Text(error).foregroundStyle(.red).textSelection(.enabled)
-                }
             }
+        }
+        .task(id: phase) {
+            guard phase == .active else { return }
+            integrations.refreshPermissions()
+            await calendar.refresh()
         }
         .fileImporter(isPresented: $choosingClient, allowedContentTypes: [.json]) { result in
             switch result {
@@ -131,14 +214,43 @@ struct PersonalIntegrationsSettingsView: View {
         }
     }
 
+    private var calendarAccess: Binding<Bool> {
+        Binding(
+            get: { calendar.connected },
+            set: { enabled in
+                if enabled {
+                    operation = Task {
+                        defer { operation = nil }
+                        await calendar.connect()
+                    }
+                } else {
+                    calendar.disconnect()
+                }
+            }
+        )
+    }
+
+    private func appleAccess(_ access: DesktopIntegrations.Access) -> Binding<Bool> {
+        Binding(
+            get: { integrations.isEnabled(access) },
+            set: { enabled in
+                operation = Task {
+                    defer { operation = nil }
+                    await integrations.set(access, enabled: enabled)
+                }
+            }
+        )
+    }
+
     private func googleAccess(_ service: GoogleWorkspace.Service) -> Binding<Bool> {
         Binding(
             get: { (google.email == nil ? selected : google.enabled).contains(service) },
             set: { enabled in
                 googleError = nil
+                serviceErrors[service] = nil
                 if google.email != nil {
                     do { try google.set(service, enabled: enabled) }
-                    catch { googleError = error.localizedDescription }
+                    catch { serviceErrors[service] = error.localizedDescription }
                 } else if enabled {
                     selected.insert(service)
                 } else {

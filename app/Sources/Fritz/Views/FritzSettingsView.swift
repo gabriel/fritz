@@ -13,7 +13,6 @@ enum FritzSettingsTab: String, Identifiable {
     case general
     case harness
     case memory
-    case calendar
     case whatsapp
     case telegram
     case integrations
@@ -31,7 +30,6 @@ enum FritzSettingsTab: String, Identifiable {
         case .openUI: "OpenUI"
         case .harness: "Harness"
         case .memory: "Memory"
-        case .calendar: "Calendar"
         case .whatsapp: "WhatsApp"
         case .telegram: "Telegram"
         case .apis: "APIs"
@@ -48,7 +46,6 @@ enum FritzSettingsTab: String, Identifiable {
         case .openUI: "rectangle.3.group"
         case .harness: "slider.horizontal.3"
         case .memory: "brain"
-        case .calendar: "calendar"
         case .whatsapp: "phone.bubble"
         case .telegram: "paperplane"
         case .apis: "network"
@@ -81,7 +78,7 @@ struct FritzSettingsView: View {
                 settingsRows([.harness, .memory, .tools])
             }
             Section("Integrations") {
-                settingsRows([.apis, .integrations, .calendar, .whatsapp, .telegram])
+                settingsRows([.apis, .integrations, .whatsapp, .telegram])
             }
             Section("Advanced") {
                 settingsRows([.service, .openUI, .debug])
@@ -137,14 +134,12 @@ struct FritzSettingsView: View {
             FritzOpenUISettingsView(settings: state.settings)
         case .harness:
             FritzHarnessSettingsView(settings: state.settings)
-        case .calendar:
-            CalendarSettingsView(calendar: state.calendar)
         case .telegram:
             TelegramSettingsView(channel: state.integrations.telegram)
         case .apis:
             APISettingsView(state: state)
         case .integrations:
-            PersonalIntegrationsSettingsView(integrations: state.integrations)
+            PersonalIntegrationsSettingsView(integrations: state.integrations, calendar: state.calendar)
         case .tools:
             FritzToolsSettingsView(state: state, settings: state.settings, setup: $decisionSetup)
         case .service:

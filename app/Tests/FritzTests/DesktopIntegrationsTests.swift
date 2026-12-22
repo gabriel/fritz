@@ -1,10 +1,29 @@
 import Foundation
 import Fritz
 import SQLite3
+import SwiftUI
 import XCTest
 @testable import FritzApp
 
 @MainActor final class DesktopIntegrationsTests: XCTestCase {
+    func testConnectionFeedbackKeepsSwitchRowHeight() {
+        for scheme in [ColorScheme.light, .dark] {
+            for width: CGFloat in [460, 600] {
+                func height(_ issue: ConnectedAppIssue?) -> CGFloat {
+                    let row = ConnectedAppRow("Contacts", isOn: .constant(false), issue: issue)
+                        .toggleStyle(.switch)
+                        .environment(\.colorScheme, scheme)
+                        .frame(width: width)
+                    return NSHostingView(rootView: row).fittingSize.height
+                }
+                let normal = height(nil)
+                XCTAssertGreaterThan(normal, 0)
+                XCTAssertEqual(height(.denied("Contacts")), normal)
+                XCTAssertEqual(height(.failure("Could not save.\nCheck permissions and try again.")), normal)
+            }
+        }
+    }
+
     func testMessagesHistoryRequiresSeparateAccessAndReadsOnlyLiveTexts() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -16,7 +35,10 @@ import XCTest
         let drafts = await integrations.scope()
         XCTAssertFalse(drafts.tools.contains(.searchMessages))
         await integrations.set(.messagesHistory, enabled: true)
-        XCTAssertNotNil(integrations.error)
+        let failure = try XCTUnwrap(integrations.issues[.messagesHistory])
+        await integrations.set(.mail, enabled: true)
+        XCTAssertNil(integrations.issues[.mail])
+        XCTAssertEqual(integrations.issues[.messagesHistory], failure)
         XCTAssertFalse(integrations.isEnabled(.messagesHistory))
         XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
 
@@ -54,6 +76,7 @@ import XCTest
             """
         XCTAssertEqual(sqlite3_exec(db, sql, nil, nil, nil), SQLITE_OK)
         await integrations.set(.messagesHistory, enabled: true)
+        XCTAssertNil(integrations.issues[.messagesHistory])
         let scope = await integrations.scope()
         let tool = try XCTUnwrap(DesktopIntegrations.Tool(rawValue: "search_messages"))
         let result = await integrations.execute(tool, details: #"{"query":"CAFE%"}"#, scope: scope) { _ in false }

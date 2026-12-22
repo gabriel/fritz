@@ -231,6 +231,13 @@ the following surfaces, include these behaviors:
   shared persisted default across windows/relaunch, chooser cancellation, empty storage,
   Move Models/Keep Existing/Cancel with existing files, actual installed folder display,
   progress cancellation/retry, conflict and active-use errors, and Quit during a move.
+- **Connected Apps** — Open Apple Calendar from APIs and check that Connected Apps
+  opens with Calendar in the Apple group. Check a new connection, an empty
+  calendar list, selecting multiple calendars, restoring the selection and
+  disconnecting. Deny Contacts and check that the row explains how to restore
+  access without moving the switches or the Google section. Change another
+  switch, restore access in System Settings, then return and retry. Check long
+  errors and their full details by keyboard at minimum width in both appearances.
 - **APIs** — Open APIs → Search APIs and check the Settings sidebar selection.
   Search for “speech”, “developer” and a missing service in both appearances.
   Clear the search, navigate category menus and try a model editor and a

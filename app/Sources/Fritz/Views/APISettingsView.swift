@@ -22,7 +22,7 @@ struct APIEntry: Identifiable {
     static let all: [APIEntry] = [
         APIEntry(name: "ElevenLabs", category: .audio, keywords: "text to speech TTS voices sound effects MP3 API key",
                  destination: .elevenLabs),
-        APIEntry(name: "Apple Calendar", category: .productivity, keywords: "schedule events", destination: .settings(.calendar)),
+        APIEntry(name: "Apple Calendar", category: .productivity, keywords: "schedule events", destination: .settings(.integrations)),
         APIEntry(name: "Apple Contacts", category: .productivity, keywords: "names addresses", destination: .settings(.integrations)),
         APIEntry(name: "Apple Mail", category: .productivity, keywords: "email drafts", destination: .settings(.integrations)),
         APIEntry(name: "Apple Reminders", category: .productivity, keywords: "tasks lists", destination: .settings(.integrations)),
