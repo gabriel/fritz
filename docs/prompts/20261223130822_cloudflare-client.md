@@ -20,3 +20,7 @@ Monitor PR #386 at the new head through completion of all checks, including the 
 ## Follow-up monitoring
 
 Monitor PR #386 through all checks on its latest head. Use runner-ci only, no personal credentials, and do not merge. The original empty model picker snapshots have been restored because the same references passed on main and this feature does not change that control. Do not replace unrelated snapshots. If a snapshot mismatch recurs, inspect it and report back before changing files. Fix integration-related failures, commit and push fixes and monitor the new head. Report the final SHA, checks and blockers. This prompt is logged.
+
+## Follow-up failure fix
+
+DesktopIntegrations.scope() requests WhatsApp destinations through its own AgentClient. Keep that separate from the Cloudflare-only fixture agent by passing DesktopIntegrations an unavailable AgentClient, as on main, while injecting the fixture agent only into CloudflareSites. Preserve the strict Cloudflare request-history assertion and monitor the updated PR head through CI completion.

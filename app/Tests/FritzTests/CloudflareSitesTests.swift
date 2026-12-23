@@ -18,8 +18,8 @@ import XCTest
         defer { agent.stop() }
         let sites = CloudflareSites(keychainService: service, agent: agent)
         defer { try? sites.disconnect(); sites.stop() }
-        let integrations = DesktopIntegrations(database: AppDatabase(directory: root), agent: agent,
-                                               cloudflare: sites)
+        let integrations = DesktopIntegrations(database: AppDatabase(directory: root),
+                                               agent: AgentClient(executableURL: nil), cloudflare: sites)
         let initial = await integrations.scope()
         XCTAssertFalse(initial.tools.contains(.deploySite))
         try await sites.connect(account: "0123456789abcdef0123456789abcdef", token: "fixture-token")
