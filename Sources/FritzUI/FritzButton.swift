@@ -70,6 +70,7 @@ public struct FritzIconButton<Icon: View>: View {
 
 /// A standalone menu that sits alongside circular actions. Menu items stay native.
 public struct FritzIconMenu<Content: View>: View {
+    @Environment(\.fritzAllowsGlass) private var allowsGlass
     private let title: LocalizedStringKey
     private let systemImage: String
     private let content: Content
@@ -81,11 +82,18 @@ public struct FritzIconMenu<Content: View>: View {
     }
 
     public var body: some View {
-        Menu(title, systemImage: systemImage) { content }
+        let menu = Menu(title, systemImage: systemImage) { content }
             .labelStyle(.iconOnly)
             .menuIndicator(.hidden)
-            .modifier(FritzActionStyle(isPrimary: false, shape: .circle))
             .help(title)
+        if #available(macOS 26.0, *), allowsGlass {
+            // A native macOS menu draws its own bezel even with a glass button style.
+            menu.menuStyle(.borderlessButton)
+                .frame(minWidth: 24, minHeight: 24)
+                .glassEffect(.regular.interactive(), in: .circle)
+        } else {
+            menu.buttonStyle(.bordered)
+        }
     }
 }
 

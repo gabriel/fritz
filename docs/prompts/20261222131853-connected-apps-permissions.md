@@ -51,3 +51,11 @@ Monitor PR #379 again for the updated native control snapshot fixtures. Use runn
 ## Delegated prompt for the reviewed layout snapshots
 
 Monitor PR #379 on the new head with reviewed snapshots until all checks finish. Use runner-ci, diagnose failures, commit and push necessary fixes and monitor any new head. Do not change snapshot references without approval. Follow AGENTS.md and do not merge. Report final check names, results, head and any blockers.
+
+## Follow-up request
+
+Run the app locally and check the Liquid Glass buttons in Settings.. make sure they look right in both light and dark mode.
+
+## Delegated prompt for the live Settings check
+
+Monitor PR #379 again after the live Settings layout fix. Run checks through automatic runner-ci, investigate failures, push any necessary fixes and monitor the new head. Do not change snapshot references without approval. Follow AGENTS.md and do not merge. Report the final head and checks.

@@ -148,10 +148,6 @@ struct PersonalIntegrationsSettingsView: View {
             } header: {
                 Text("Google")
             } footer: {
-                if google.email == nil && google.error == nil {
-                    Text("Select apps and choose your Google Cloud Desktop app OAuth client JSON file. [Setup guide](https://github.com/gabriel/fritz/blob/main/docs/connected-apps.md#google)")
-                }
-                Text("Access is read-only. Your selected model receives the results used in chat.")
                 googleActions
             }
         }
@@ -180,9 +176,25 @@ struct PersonalIntegrationsSettingsView: View {
     }
 
     private var googleActions: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                if let error = googleError {
+                    ConnectionFeedback(issue: .failure(error))
+                } else if google.email == nil && google.error == nil {
+                    Text("Select apps and choose your desktop OAuth client JSON file. [Setup guide](https://github.com/gabriel/fritz/blob/main/docs/connected-apps.md#google)")
+                }
+                Text("Access is read-only. Your selected model receives the results used in chat.")
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            googleAction
+                .fixedSize()
+                .font(.body)
+                .foregroundStyle(.primary)
+        }
+    }
+
+    private var googleAction: some View {
         HStack {
-            if let error = googleError { ConnectionFeedback(issue: .failure(error)) }
-            Spacer(minLength: 0)
             if let signIn {
                 ProgressView().controlSize(.small)
                 Text("Signing in…")
@@ -201,8 +213,6 @@ struct PersonalIntegrationsSettingsView: View {
                     .disabled(selected.isEmpty)
             }
         }
-        .font(.body)
-        .foregroundStyle(.primary)
     }
 
     private var calendarAccess: Binding<Bool> {
