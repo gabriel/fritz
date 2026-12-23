@@ -21,6 +21,23 @@ public struct FritzButton<Label: View>: View {
     }
 }
 
+/// Trailing actions outside grouped rows, independent of the footer’s caption style.
+public struct FritzFormActions<Content: View>: View {
+    private let content: Content
+
+    public init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    public var body: some View {
+        HStack(spacing: 8) { content }
+            .modifier(FritzGlassControlGroup())
+            .font(.body)
+            .foregroundStyle(.primary)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+    }
+}
+
 /// A circular action with a required accessible name and a matching default tooltip.
 public struct FritzIconButton<Icon: View>: View {
     private let title: LocalizedStringKey

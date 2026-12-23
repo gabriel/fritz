@@ -9,18 +9,6 @@ import ToastUI
 private let settingsRowFontSize: CGFloat = 14
 private let settingsRowFont = Font.system(size: settingsRowFontSize)
 
-private struct SettingsActions<Content: View>: View {
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        HStack(spacing: 8) { content }
-            .modifier(FritzGlassControlGroup())
-            .font(.body)
-            .foregroundStyle(.primary)
-            .frame(maxWidth: .infinity, alignment: .trailing)
-    }
-}
-
 enum FritzSettingsTab: String, Identifiable {
     case general
     case harness
@@ -71,7 +59,7 @@ struct FritzSettingsView: View {
     @ObservedObject var updater: AppUpdater
     @Environment(\.colorScheme) private var colorScheme
     @State private var toasts = ToastCenter()
-    // Keep the setup choice when Change opens General → Model Storage.
+    // Keep the setup choice when Change Folder opens General → Model Storage.
     @State private var decisionSetup: ChatModelOption?
 
     var body: some View {
@@ -577,7 +565,7 @@ private struct FritzHarnessSettingsView: View {
                             options: [512, 1_024, 2_048, 4_096, 8_192, 16_384, 32_768])
             } footer: {
                 Text("For local chat, Automatic leaves Metal memory available for macOS and other apps when sizing the window. A fixed budget requests a specific window. For remote chat, Automatic uses the reported limit or the catalog. The reply reserve leaves room for generated text.")
-                SettingsActions {
+                FritzFormActions {
                     FritzButton("Edit Default Chat Instructions…") { editingInstructions = true }
                 }
             }
@@ -622,7 +610,7 @@ private struct FritzOpenUISettingsView: View {
             Section {
                 Toggle("Enable OpenUI", isOn: $settings.isOpenUIEnabled)
             } footer: {
-                SettingsActions {
+                FritzFormActions {
                     FritzButton("Edit OpenUI Prompt…") { editingInstructions = true }
                         .disabled(!settings.isOpenUIEnabled)
                 }
@@ -675,7 +663,7 @@ private struct FritzGeneralSettingsView: View {
                     Text("Downloads")
                 } footer: {
                     if modelStorage.error != nil && modelStorage.info == nil {
-                        SettingsActions {
+                        FritzFormActions {
                             FritzButton("Retry") { storageRefresh = UUID() }
                                 .disabled(modelStorage.isBusy)
                         }
@@ -690,7 +678,7 @@ private struct FritzGeneralSettingsView: View {
                 } header: {
                     Text("Maintenance")
                 } footer: {
-                    SettingsActions {
+                    FritzFormActions {
                         FritzButton("Licenses…") { showsLicenses = true }
                         FritzButton("Install Command Line") {
                             installResult = CommandLineInstaller().install()
@@ -856,7 +844,7 @@ private struct FritzToolsSettingsView: View {
             }
         } footer: {
             if let decisionError {
-                SettingsActions {
+                FritzFormActions {
                     Text(decisionError).font(.footnote).foregroundStyle(.red).textSelection(.enabled)
                     Spacer(minLength: 0)
                     FritzButton("Retry") { refresh = UUID() }
@@ -942,7 +930,7 @@ private struct FritzServiceSettingsView: View {
             } header: {
                 Text("Remote Model Access")
             } footer: {
-                SettingsActions {
+                FritzFormActions {
                     if remote.status == .running {
                         FritzButton("Copy Access Key") { localModels.copyRemoteModelKey() }
                         FritzButton("Stop Sharing") { localModels.disableRemoteModels() }

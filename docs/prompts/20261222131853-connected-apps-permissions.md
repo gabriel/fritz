@@ -39,3 +39,7 @@ Check the rest of Settings too.. make sure we don't have buttons in rows and we'
 ## Delegated prompt for the Settings audit
 
 Monitor PR #379 on the latest Settings update through all checks using runner-ci. Report intended UI snapshot mismatches with run and artifact links to me for review and wait for my instructions before updating snapshots. Diagnose and fix other failures, commit and push any fixes and monitor the new head. Follow AGENTS.md. Do not merge. Report the head, results, and blockers.
+
+## Delegated prompt for shared model sheets
+
+Monitor PR #379 again for the shared editor and download actions. Use runner-ci, report the latest run and screenshot artifact link for visual review, and leave snapshot updates to me. Fix any unrelated check failures caused by this PR, commit and push necessary fixes and monitor any new head. Follow AGENTS.md and do not merge.

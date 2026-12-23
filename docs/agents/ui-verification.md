@@ -227,7 +227,7 @@ the following surfaces, include these behaviors:
   Verify messages remain visible, the latest message stays above the composer
   when following, and scrolling reaches both ends without blank overscroll.
 - **Model storage:** native pop-up path control aligned at the trailing edge in General Settings; download setup
-  shows the destination and Change opens General directly at Model Storage,
+  shows the destination and Change Folder opens General directly at Model Storage,
   shared persisted default across windows/relaunch, chooser cancellation, empty storage,
   Move Models/Keep Existing/Cancel with existing files, actual installed folder display,
   progress cancellation/retry, conflict and active-use errors, and Quit during a move.
@@ -462,7 +462,8 @@ Keep the environment and behavior assertions when changing keyboard handling.
 
 Use `FritzButton` for standalone actions, `FritzIconButton` for circular icon
 actions and `FritzIconMenu` for menus beside them. Set `isPrimary: true` for
-the emphasized button. Set keyboard shortcuts, roles and disabled states
+the emphasized button. Use `FritzFormActions` in a section footer to keep actions
+outside filled rows. Set keyboard shortcuts, roles and disabled states
 independently. The shared style in `Sources/FritzUI/FritzButton.swift` owns
 Liquid Glass and the native fallback. Keep system dialogs, toolbar commands,
 menu items and full-row disclosures native.

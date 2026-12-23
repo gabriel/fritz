@@ -29,20 +29,8 @@ public struct ModelsDownloadSheet<Store: ModelsProviderStore>: View {
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                         if model.state != .installed {
-                            HStack {
-                                ModelStorageDestination(storage: storage)
-                                    .disabled(model.state.isBusy)
-                                    .layoutPriority(-1)
-                                Spacer(minLength: 0)
-                            }
-                            if model.isDownloading {
-                                Button("Stop Download") { model.stopDownload() }
-                                    .buttonStyle(FritzButtonStyle())
-                            } else {
-                                Button(downloadTitle) { model.install() }
-                                    .keyboardShortcut(.defaultAction)
-                                    .buttonStyle(FritzButtonStyle(.primary))
-                                    .disabled(model.state.isBusy || storage.isBusy)
+                            LabeledContent("Saving to") {
+                                ModelStorageDestinationLabel(storage: storage)
                             }
                         }
                     }
@@ -51,8 +39,23 @@ public struct ModelsDownloadSheet<Store: ModelsProviderStore>: View {
                 }
             }
         } actions: {
-            Button("Close") { dismiss() }
-            .keyboardShortcut(.cancelAction)
+            let canDownload = hasVisibleSelection && model.state != .installed
+            if canDownload {
+                ModelStorageSettingsButton(storage: storage)
+                    .disabled(model.state.isBusy)
+            }
+            Spacer(minLength: 0)
+            FritzButton("Close") { dismiss() }
+                .keyboardShortcut(.cancelAction)
+            if canDownload {
+                if model.isDownloading {
+                    FritzButton("Stop Download") { model.stopDownload() }
+                } else {
+                    FritzButton(isPrimary: true, action: { model.install() }) { Text(downloadTitle) }
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(model.state.isBusy || storage.isBusy)
+                }
+            }
         }
         .padding(.vertical, 12)
         .frame(width: 840, height: 540)
