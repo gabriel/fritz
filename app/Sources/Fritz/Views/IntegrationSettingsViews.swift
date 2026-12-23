@@ -107,6 +107,11 @@ struct PersonalIntegrationsSettingsView: View {
     @State private var googleError: String?
     @State private var serviceErrors: [GoogleWorkspace.Service: String] = [:]
 
+    @State private var cloudflareToken = ""
+    @State private var cloudflareAccount = ""
+    @State private var cloudflareError: String?
+    @State private var cloudflareOperation: Task<Void, Never>?
+
     private var google: GoogleWorkspace { integrations.google }
 
     var body: some View {
@@ -161,6 +166,7 @@ struct PersonalIntegrationsSettingsView: View {
                         .foregroundStyle(.primary)
                 }
             }
+            cloudflareSection
         }
         .task(id: phase) {
             guard phase == .active else { return }
@@ -183,6 +189,69 @@ struct PersonalIntegrationsSettingsView: View {
         .onDisappear {
             operation?.cancel()
             signIn?.cancel()
+            cloudflareOperation?.cancel()
+            cloudflareToken = ""
+        }
+    }
+
+    private var cloudflareSection: some View {
+        let sites = integrations.cloudflare
+        return Section {
+            if let subdomain = sites.subdomain {
+                LabeledContent("Subdomain") { Text("\(subdomain).workers.dev").textSelection(.enabled) }
+                ConnectedAppRow("Publish Sites", isOn: Binding(get: { sites.enabled }, set: { enabled in
+                    performCloudflare { try sites.set(enabled: enabled) }
+                }), issue: nil)
+            } else if sites.loadError == nil {
+                LabeledContent("Account ID") {
+                    TextField("Cloudflare Account ID", text: $cloudflareAccount).labelsHidden().frame(maxWidth: 280)
+                }
+                LabeledContent("API Token") {
+                    SecureField("Cloudflare API Token", text: $cloudflareToken).labelsHidden().frame(maxWidth: 280)
+                }
+            } else {
+                LabeledContent("Connection") { FritzButton("Retry") { sites.start() } }
+            }
+        } header: {
+            HStack {
+                Text("Cloudflare")
+                    .settingsInfo("Fritz stores your token in Keychain and asks before publishing a public static site. Disconnecting leaves published sites online.")
+                if let issue = sites.loadError ?? cloudflareError { ConnectionFeedback(issue: .failure(issue)) }
+            }
+        } footer: {
+            FritzFormActions {
+                Text("[Setup guide](https://github.com/gabriel/fritz/blob/main/docs/connected-apps.md#cloudflare)")
+                    .font(.footnote)
+                Spacer(minLength: 0)
+                if cloudflareOperation != nil {
+                    ProgressView().controlSize(.small)
+                } else if sites.subdomain != nil {
+                    FritzButton("Disconnect Cloudflare", role: .destructive) {
+                        performCloudflare { try sites.disconnect() }
+                    }
+                } else if sites.loadError == nil {
+                    FritzButton("Connect Cloudflare", isPrimary: true) {
+                        performCloudflare {
+                            try await sites.connect(account: cloudflareAccount, token: cloudflareToken)
+                            cloudflareToken = ""
+                            cloudflareAccount = ""
+                        }
+                    }
+                    .disabled(cloudflareAccount.isEmpty || cloudflareToken.isEmpty)
+                }
+            }
+        }
+        .disabled(cloudflareOperation != nil)
+    }
+
+    private func performCloudflare(_ action: @escaping @MainActor () async throws -> Void) {
+        guard cloudflareOperation == nil else { return }
+        cloudflareError = nil
+        cloudflareOperation = Task {
+            defer { cloudflareOperation = nil }
+            do { try await action() }
+            catch is CancellationError {}
+            catch { if !Task.isCancelled { cloudflareError = error.localizedDescription } }
         }
     }
 

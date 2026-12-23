@@ -251,6 +251,13 @@ const DESKTOP_TOOLS: &[DesktopTool] = &[
         35,
     ),
     (
+        "cloudflare_deploy_site",
+        "Use Cloudflare only when the user asks to publish a static website live. Supply a lowercase site name (letters, digits and interior hyphens). Reusing a Fritz site name replaces its contents. Supply exactly one of html (a complete self-contained page) or directory (a public build folder relative to the attached folder, with index.html, up to 200 files and 16 MiB). Requires approval. Never include secrets or retry automatically. Share the returned URL.",
+        &[("name", 63), ("html", 24000), ("directory", 512)],
+        &["name"],
+        180,
+    ),
+    (
         "api_detect_language",
         "Identify the language of the approved text with a connected language detection model. Never retry automatically.",
         &[("text", 200)],

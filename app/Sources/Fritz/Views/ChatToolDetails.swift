@@ -78,6 +78,7 @@ extension ChatToolActivity {
         case "list_projects", "inspect_project": "folder"
         case "search_project_chats": "text.magnifyingglass"
         case "read_calendar_events": "calendar"
+        case "cloudflare_deploy_site": "icloud.and.arrow.up"
         case "draft_message", "search_messages": "message"
         case "evaluate_decision": "checkmark.diamond"
         default: "wrench"
