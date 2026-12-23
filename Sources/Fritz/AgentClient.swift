@@ -116,7 +116,8 @@ public struct AgentEvent: Decodable, Sendable {
                 continuation.finish(throwing: AgentFailure(message: startupError ?? "The Fritz agent is not running.")); return
             }
             do {
-                var data = try JSONSerialization.data(withJSONObject: ["id": id, "method": method, "params": params])
+                var data = try JSONSerialization.data(withJSONObject: ["id": id, "method": method, "params": params],
+                                                      options: method == "cloudflare.deploy" ? [.withoutEscapingSlashes] : [])
                 data.append(10)
                 pending[id] = continuation
                 try input.write(contentsOf: data)
@@ -127,12 +128,12 @@ public struct AgentEvent: Decodable, Sendable {
         }
     }
 
-    public func request<T: Decodable>(_ method: String, params: [String: Any] = [:], as: T.Type = T.self) async throws -> T {
-        try JSONDecoder().decode(T.self, from: await requestData(method, params: params))
+    public func request<T: Decodable>(_ method: String, params: [String: Any] = [:], as: T.Type = T.self,
+                                      id: String = UUID().uuidString) async throws -> T {
+        try JSONDecoder().decode(T.self, from: await requestData(method, params: params, id: id))
     }
 
-    private func requestData(_ method: String, params: [String: Any]) async throws -> Data {
-        let id = UUID().uuidString
+    private func requestData(_ method: String, params: [String: Any], id: String = UUID().uuidString) async throws -> Data {
         return try await withTaskCancellationHandler {
             try Task.checkCancellation()
             for try await data in stream(method: method, params: params, id: id) {

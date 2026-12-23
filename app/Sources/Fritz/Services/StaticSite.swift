@@ -1,4 +1,3 @@
-import CryptoKit
 import Darwin
 import Foundation
 import Fritz
@@ -8,17 +7,6 @@ struct StaticSite: Sendable {
     struct Asset: Sendable {
         let data: Data
         let type: String
-        let hash: String
-
-        init(_ data: Data, type: String) {
-            self.data = data
-            self.type = type
-            // Cloudflare accepts up to 32 hex digits. Distinguish identical bytes served as different types.
-            var digest = SHA256()
-            digest.update(data: Data((type + "\0").utf8))
-            digest.update(data: data)
-            hash = digest.finalize().prefix(16).map { String(format: "%02x", $0) }.joined()
-        }
     }
 
     let files: [String: Asset]
@@ -38,7 +26,7 @@ struct StaticSite: Sendable {
         guard args.count == 2, args["name"] != nil else { throw invalidSource }
         if let html = args["html"], !html.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
            html.unicodeScalars.count <= 24_000 {
-            return StaticSite(files: ["/index.html": Asset(Data(html.utf8), type: types["html"]!)], review: html)
+            return StaticSite(files: ["/index.html": Asset(data: Data(html.utf8), type: types["html"]!)], review: html)
         }
         guard let directory = args["directory"], !directory.isEmpty, directory.utf8.count <= 512, let folder,
               directory == "." || directory.split(separator: "/", omittingEmptySubsequences: false).allSatisfy({ valid(String($0)) })
@@ -96,7 +84,7 @@ struct StaticSite: Sendable {
             catch { throw unavailable }
             guard data.count == status.st_size, files[path] == nil else { throw unavailable }
             remaining -= data.count
-            files[path] = Asset(data, type: type)
+            files[path] = Asset(data: data, type: type)
         }
         guard !failed else { throw unavailable }
         guard let index = files["/index.html"], !index.data.isEmpty else {

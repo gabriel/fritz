@@ -12,6 +12,15 @@ pipes and submits each chat message to its FritzClaw-backed harness. The
 Keychain service uses the Fritz build's credential namespace with a `.whatsapp`
 suffix.
 
+## Speech and language providers
+
+The Mac app calls the [Rust provider clients](libraries.md#speech-and-language-clients)
+through [private agent requests](protocol.md#speech-and-language-requests).
+Remote Models owns key setup and the selected ElevenLabs voice. The desktop
+host checks grants, requests approval, reads Keychain credentials, and saves
+completed audio to Downloads. Each provider crate handles its own API calls
+and returns only the fields needed by the host.
+
 ## Messaging channels and desktop tools
 
 The Mac host uses a common channel interface for WhatsApp, Telegram and Slack.

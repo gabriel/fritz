@@ -7,7 +7,8 @@ import Security
     struct Voice: Codable, Identifiable, Equatable {
         let id: String
         let name: String
-        enum CodingKeys: String, CodingKey { case id = "voice_id", name }
+        let isPremade: Bool?
+        enum CodingKeys: String, CodingKey { case id = "voice_id", name, isPremade = "is_premade" }
     }
 
     private struct Connection: Codable {
@@ -17,17 +18,15 @@ import Security
     }
 
     private let service: String
-    private let configuration: URLSessionConfiguration
-    private var transport: APITransport
+    private let transport: SpeechLanguageClient
     private var connection: Connection?
     private(set) var revision = UUID()
     private(set) var voices: [Voice] = []
     private(set) var error: String?
 
-    init(keychainService: String, configuration: URLSessionConfiguration) {
+    init(keychainService: String, agent: AgentClient) {
         service = keychainService + ".elevenlabs"
-        self.configuration = configuration
-        transport = APITransport(configuration: configuration)
+        transport = SpeechLanguageClient(agent: agent)
     }
 
     var voice: Voice? { connection?.voice }
@@ -55,7 +54,7 @@ import Security
 
     func stop() {
         revision = UUID()
-        transport.session.invalidateAndCancel()
+        transport.cancelAll()
     }
 
     func disconnect() throws {
@@ -64,7 +63,6 @@ import Security
             throw AgentFailure(message: "Could not remove ElevenLabs from Keychain.")
         }
         stop()
-        transport = APITransport(configuration: configuration)
         connection = nil
         voices = []
         error = nil
@@ -79,7 +77,6 @@ import Security
             throw AgentFailure(message: "Could not save ElevenLabs access in Keychain.")
         }
         stop()
-        transport = APITransport(configuration: configuration)
         connection = next
     }
 
@@ -96,26 +93,22 @@ import Security
     }
 
     func loadVoices(key input: String? = nil) async throws {
-        struct Page: Decodable { let voices: [Voice] }
         let current = revision
         guard let key = connection?.key ?? input?.trimmingCharacters(in: .whitespacesAndNewlines),
               !key.isEmpty, key.utf8.count <= 512, key.utf8.allSatisfy({ (33...126).contains($0) }) else {
             throw AgentFailure(message: "Enter a valid ElevenLabs API key.")
         }
-        var request = URLRequest(url: URL(string: "https://api.elevenlabs.io/v2/voices?page_size=100")!)
-        request.setValue(key, forHTTPHeaderField: "xi-api-key")
-        let data = try await transport.fetch(request, service: "ElevenLabs")
-        try require(current)
-        guard let page = try? JSONDecoder().decode(Page.self, from: data),
-              let first = page.voices.first, page.voices.allSatisfy({
-                  $0.id.wholeMatch(of: /[A-Za-z0-9_-]{1,128}/) != nil && !$0.name.isEmpty
-              }) else {
+        guard case .voices(let loaded) = try await transport.run(["operation": "elevenlabs_voices"], key: key),
+              let first = loaded.first else {
             throw AgentFailure(message: "No usable voices returned. Check ElevenLabs voice access.")
         }
+        try require(current)
         if connection == nil {
-            try save(Connection(key: key, voice: first, enabled: true))
+            // Discovery can include cloned voices the account cannot synthesize.
+            let initial = loaded.first { $0.isPremade == true } ?? first
+            try save(Connection(key: key, voice: initial, enabled: true))
         }
-        voices = page.voices
+        voices = loaded
         if let voice, !voices.contains(where: { $0.id == voice.id }) { voices.insert(voice, at: 0) }
     }
 
@@ -139,16 +132,13 @@ import Security
             throw AgentFailure(message: "Audio generation was declined. Do not retry.")
         }
         try require(revision)
-        let path = effect ? "sound-generation" : "text-to-speech/\(connection.voice.id)"
-        var request = URLRequest(url: URL(string: "https://api.elevenlabs.io/v1/\(path)?output_format=mp3_44100_128")!)
-        request.httpMethod = "POST"
-        request.setValue(connection.key, forHTTPHeaderField: "xi-api-key")
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        var body = ["text": text]
-        if !effect { body["model_id"] = "eleven_multilingual_v2" }
-        request.httpBody = try JSONEncoder().encode(body)
-        let data = try await transport.fetch(request, service: "ElevenLabs", response: .mp3)
+        let request = effect
+            ? ["operation": "elevenlabs_sound_effect", "text": text]
+            : ["operation": "elevenlabs_speech", "voice": connection.voice.id, "text": text]
+        guard case .audio(let data) = try await transport.run(request, key: connection.key) else {
+            throw AgentFailure(message: "Missing audio from ElevenLabs.")
+        }
         try require(revision)
-        return try APITransport.saveAudio(data, kind: kind, directory: directory)
+        return try SpeechLanguageClient.saveAudio(data, kind: kind, directory: directory)
     }
 }

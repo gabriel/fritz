@@ -4,17 +4,40 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.95"
 license = "AGPL-3.0-only"
-description = "Host-owned WhatsApp and remote-access integration services"
+description = "Host-owned integration services and speech and language clients"
 
 [features]
 default = ["remote-access", "whatsapp"]
-remote-access = ["dep:base64", "dep:getrandom", "dep:rustls", "dep:rustls-pemfile", "dep:sha2", "dep:url"]
-whatsapp = ["dep:whatsapp-rust", "dep:tokio", "dep:async-trait", "dep:async-lock", "dep:bytes", "dep:hashbrown", "dep:serde_cbor", "dep:security-framework", "dep:security-framework-sys"]
+remote-access = ["dep:uuid", "dep:base64", "dep:getrandom", "dep:rustls", "dep:rustls-pemfile", "dep:sha2", "dep:url"]
+whatsapp = ["dep:uuid", "dep:whatsapp-rust", "dep:tokio", "dep:async-trait", "dep:async-lock", "dep:bytes", "dep:hashbrown", "dep:serde_cbor", "dep:security-framework", "dep:security-framework-sys"]
+
+speech-language = [
+    "dep:fritz-integration-core",
+    "dep:fritz-deepl",
+    "dep:fritz-google-translate",
+    "dep:fritz-detect-language",
+    "dep:fritz-deepgram",
+    "dep:fritz-fish-audio",
+    "dep:fritz-mistral-audio",
+    "dep:fritz-speechify",
+    "dep:fritz-cartesia",
+    "dep:fritz-elevenlabs",
+]
 
 [dependencies]
+fritz-integration-core = { path = "../fritz-integration-core", optional = true }
+fritz-deepl = { path = "../fritz-deepl", optional = true }
+fritz-google-translate = { path = "../fritz-google-translate", optional = true }
+fritz-detect-language = { path = "../fritz-detect-language", optional = true }
+fritz-deepgram = { path = "../fritz-deepgram", optional = true }
+fritz-fish-audio = { path = "../fritz-fish-audio", optional = true }
+fritz-mistral-audio = { path = "../fritz-mistral-audio", optional = true }
+fritz-speechify = { path = "../fritz-speechify", optional = true }
+fritz-cartesia = { path = "../fritz-cartesia", optional = true }
+fritz-elevenlabs = { path = "../fritz-elevenlabs", optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-uuid = { version = "1", features = ["v4"] }
+uuid = { version = "1", features = ["v4"], optional = true }
 base64 = { version = "0.23", optional = true }
 getrandom = { version = "0.4", optional = true }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"], optional = true }
@@ -32,3 +55,8 @@ hashbrown = { version = "0.17", features = ["serde"], optional = true }
 serde_cbor = { version = "0.11", optional = true }
 security-framework = { version = "=3.7.0", optional = true }
 security-framework-sys = { version = "2", optional = true }
+
+[dev-dependencies]
+http = "1"
+reqwest = { version = "=0.13.5", default-features = false }
+tokio = { version = "1", features = ["rt", "macros"] }

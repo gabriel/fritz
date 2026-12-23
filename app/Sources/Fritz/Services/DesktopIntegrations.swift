@@ -100,8 +100,8 @@ enum ConnectedAppIssue: Equatable {
         }
     }
 
-    let apiConnections = APIConnections(keychainService: LegacyProfiles.shared.current.keychainService, configuration: .ephemeral)
-    let elevenLabs = ElevenLabs(keychainService: LegacyProfiles.shared.current.keychainService, configuration: .ephemeral)
+    let apiConnections: APIConnections
+    let elevenLabs: ElevenLabs
     let google = GoogleWorkspace(keychainService: LegacyProfiles.shared.current.keychainService, configuration: .ephemeral)
     let telegram = TelegramChannel()
     let cloudflare: CloudflareSites
@@ -116,8 +116,10 @@ enum ConnectedAppIssue: Equatable {
     private(set) var issues: [Access: ConnectedAppIssue] = [:]
 
     init(database: AppDatabase, agent: AgentClient, messagesHistory: AppleMessagesHistory = AppleMessagesHistory(),
-         slack: SlackChannel = SlackChannel(), cloudflare: CloudflareSites = CloudflareSites()) {
-        self.cloudflare = cloudflare
+         slack: SlackChannel = SlackChannel(), cloudflare: CloudflareSites? = nil) {
+        apiConnections = APIConnections(keychainService: LegacyProfiles.shared.current.keychainService, agent: agent)
+        elevenLabs = ElevenLabs(keychainService: LegacyProfiles.shared.current.keychainService, agent: agent)
+        self.cloudflare = cloudflare ?? CloudflareSites(agent: agent)
         self.slack = slack
         self.messagesHistory = messagesHistory
         self.database = database
