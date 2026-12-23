@@ -338,23 +338,8 @@ struct FritzApp: App {
             }
         }
         .commands {
-            BrowserCommands(showBrowser: showBrowser)
+            BrowserCommands(sidebar: state.browserTabs.sidebar, showBrowser: showBrowser)
         }
-
-        Window("Browser", id: "browser") {
-            BrowserPanel(tabs: state.browserTabs)
-                .onChange(of: state.browserTabs.selectedTab?.id, initial: true) {
-                    state.browserTabs.selectedTab?.activate()
-                }
-                .onChange(of: state.browserTabs.session) { state.browserTabs.saveSession() }
-                .clipShape(.rect(cornerRadius: FritzWindowStyle.cornerRadius))
-                .padding(8)
-                .frame(minWidth: 520, minHeight: 360)
-                .fritzWindowBackground()
-        }
-        .defaultSize(width: 960, height: 720)
-        .defaultLaunchBehavior(.suppressed)
-        .fritzWindowStyle()
 
         Window("Chat Context", id: "chat-context") {
             Group {
@@ -454,7 +439,8 @@ struct FritzApp: App {
     }
 
     private func showBrowser() {
-        showWindow("browser")
+        state.browserTabs.sidebar.show()
+        showWindow("main")
     }
 
     private func showWindow(_ id: String) {
@@ -473,9 +459,8 @@ private struct FritzWorkspaceView: View {
     @State private var evaluatingDecisionID: String?
 
     var body: some View {
-        content
+        BrowserWorkspace(tabs: browserTabs) { content.toastHost(state.workspace.errorToasts) }
             .fritzWindowBackground()
-            .toastHost(state.workspace.errorToasts)
             .task {
                 await state.workspace.restoreConversation()
                 state.offerFirstProject()
@@ -570,8 +555,9 @@ private struct FritzWorkspaceView: View {
                     .help(usage.map { "Context · " + $0 } ?? "Context")
                     .accessibilityValue(usage ?? "")
                     .disabled(state.workspace.selectedChat?.isReady != true || state.workspace.isEditing)
-                Button("Browser", systemImage: "safari") { openWindow(id: "browser") }
-                    .help("Browser")
+                let browserTitle = browserTabs.sidebar.isPresented ? "Hide Browser" : "Show Browser"
+                Button(browserTitle, systemImage: "safari") { browserTabs.sidebar.toggle() }
+                    .help(browserTitle + " (⌘2)")
             }
             if let chat = state.workspace.selectedChat, let project = chat.project {
                 let title = ToolbarItem(placement: .principal) {

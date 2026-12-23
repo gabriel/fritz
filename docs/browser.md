@@ -8,7 +8,7 @@ Ask a tool-capable chat model to “help me find new indie music on the web” o
 to look up museum hours. Fritz searches DuckDuckGo by default. Choose DuckDuckGo or Google
 in **Settings → General → Web Search → Search Engine**. Each new chat turn uses
 the selected engine in a temporary embedded WebKit session, even with the
-browser window closed. The selected engine receives the search terms. The selected model receives result titles and the
+browser panel hidden. The selected engine receives the search terms. The selected model receives result titles and the
 text and URLs of pages it reads. The session lasts one turn and uses its own
 website data. Pages that require sign-in, interactive verification, or scripts
 may be unreadable. To work with an already-open page, mention its tab.
@@ -19,16 +19,19 @@ The temporary view ends with the turn.
 
 ## Browse in Fritz
 
-Choose **Browser → Show Browser** (⌘2) for manual browsing. The chat preview
-can reopen the live tab after you close the window. Hide the preview with ×.
+Click the Browser button in the toolbar or press ⌘2 to show or hide the
+browser on the right. The window grows and shrinks on its right edge so
+your chat stays in place. In full screen or when the display edge limits
+expansion, the panel overlaps the chat as needed. Click the chat preview
+to reveal its live tab. Hide the preview with ×.
 Enter an HTTP or HTTPS address, use tabs to keep pages open, and
 navigate with Back, Forward, Reload, and Stop. The tab strip supports drag
 reordering and a More tabs menu when space is limited. Right-click a tab for
 close actions. Closing the last tab leaves a centered New Tab button
 for opening another tab. Use Control-Tab and Control-Shift-Tab to cycle tabs, ⌘T for a new tab, ⇧⌘W to
 close a tab, ⌘L to focus the address field, and ⌘R to reload. Tabs stay open when
-either window is closed. After restarting Fritz,
-open the browser window to recover the previous tabs in order with the previous
+you hide the panel or close the window. After restarting Fritz,
+show the browser panel to recover the previous tabs in order with the previous
 tab selected. Each page loads when you first select it. Website data persists
 within the app's browser profile.
 

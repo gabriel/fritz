@@ -42,26 +42,26 @@ struct WebPreview: View {
 
     var body: some View {
         if let research = chat.research {
-            preview(research.browser, title: "Web Research", window: "research")
+            preview(research.browser, title: "Web Research") { openWindow(id: "research") }
                 .id(ObjectIdentifier(research))
         } else if let tab = previewTab, let page = tab.page, let url = page.state.url,
                   hiddenPage != ObjectIdentifier(page) {
-            preview(page.view, title: url.host ?? "Browser", window: "browser", tab: tab)
-                .overlay(alignment: .topTrailing) {
-                    Button("Hide Preview", systemImage: "xmark.circle.fill") {
-                        hiddenPage = ObjectIdentifier(page)
-                    }
-                    .labelStyle(.iconOnly)
-                    .padding(6)
+            preview(page.view, title: url.host ?? "Browser") {
+                tabs.controller.selectTab(tab.id)
+                tabs.sidebar.show()
+            }
+            .overlay(alignment: .topTrailing) {
+                Button("Hide Preview", systemImage: "xmark.circle.fill") {
+                    hiddenPage = ObjectIdentifier(page)
                 }
+                .labelStyle(.iconOnly)
+                .padding(6)
+            }
         }
     }
 
-    private func preview(_ view: NSView, title: String, window: String, tab: BrowserTab? = nil) -> some View {
-        Button {
-            if let tab { tabs.controller.selectTab(tab.id) }
-            openWindow(id: window)
-        } label: {
+    private func preview(_ view: NSView, title: String, open: @escaping () -> Void) -> some View {
+        Button(action: open) {
             VStack(alignment: .leading, spacing: 0) {
                 ZStack {
                     Color(nsColor: .windowBackgroundColor)
