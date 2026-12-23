@@ -85,7 +85,7 @@ follow-up questions, time calculations, file actions and reminder intent.
    A model with tool support can read matching messages on demand.
 6. Choose [**New Project**](docs/chat.md#projects) (⇧⌘N) to add a project to the sidebar.
    In **Directory**, keep the suggested path, choose a folder or select **No Directory**.
-   With a folder attached, Fritz includes its [instruction file](docs/folder-actions.md#folder-instructions)
+   With a folder attached, Fritz includes its root [`AGENTS.md`](docs/folder-actions.md#folder-instructions)
    in the chat prompt. Review it in **Context → System Instructions**.
    Open **Project Settings** beside a project to update its default model,
    folder or Orchestration. The toolbar shows the selected project in the center

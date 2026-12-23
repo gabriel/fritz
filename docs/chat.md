@@ -407,8 +407,8 @@ by **Save** resets just that section.
 ### This chat
 
 - In **Filesystem**, choose a [read-only folder](folder-actions.md). Both
-  **System Instructions** and **Filesystem** show the selected
-  [instruction file](folder-actions.md#folder-instructions). Expand **Folder Instructions**
+  **System Instructions** and **Filesystem** show the folder’s root
+  [`AGENTS.md`](folder-actions.md#folder-instructions). Expand **Folder Instructions**
   to read it. You can edit the copy sent to the model or clear it to omit it
   for this chat. The file stays unchanged. Removing or replacing the folder
   clears this edit.

@@ -311,14 +311,12 @@ struct ChatContextView: View {
         }
         template("folder", "Filesystem Instructions", height: 280,
                  footer: "App template. {folder}, {access} and {maxTurns} use the current path, permissions and turn limit.")
-        template("folderHeader", "Folder Guidance Introduction", height: 70,
-                 footer: "App template. {filename} uses the selected instruction file’s name.")
+        template("folderHeader", "Folder Guidance Introduction", height: 70)
         folderGuidance
     }
 
     @ViewBuilder private var folderGuidance: some View {
-        if let filename = preview?.folderInstructionFile, let original = preview?.defaultFolderInstructions,
-           let folder = chat.contextFolder {
+        if let original = preview?.defaultFolderInstructions, let folder = chat.contextFolder {
             let text = chat.folderInstructions ?? original
             Section {
                 if !text.isEmpty {
@@ -327,7 +325,7 @@ struct ChatContextView: View {
                     }
                 }
                 Button("Edit…") {
-                    edit = Edit(title: filename, text: text, original: original,
+                    edit = Edit(title: "AGENTS.md", text: text, original: original,
                                 scope: "Only for this open chat. The file stays unchanged.") { text in
                         guard chat.contextFolder == folder else { throw AgentFailure(message: "The attached folder changed.") }
                         guard text == original || text.utf8.count <= 32 * 1024 else {
@@ -336,9 +334,9 @@ struct ChatContextView: View {
                         chat.folderInstructions = text == original ? nil : text
                     }
                 }
-                .accessibilityLabel("Edit \(filename)")
+                .accessibilityLabel("Edit AGENTS.md")
             } header: {
-                Text(filename)
+                Text("AGENTS.md")
             } footer: {
                 if text.isEmpty { Text("Omitted for this chat") }
             }

@@ -7,3 +7,12 @@
 ## Delegated prompt
 
 > Monitor the ready gabriel/fritz PR on codex/project-instructions through completion using automatic CI, including runner-ci. Follow AGENTS.md. Fix failures from this change, commit and push any fixes, and monitor each new head. Report the final SHA, checks, links and any blockers. Do not merge. This prompt is already logged.
+
+## Follow-up request
+
+> What about AGENTS.md files in subdirectories? Does it read those too?
+> Only do `AGENTS.md` , skip the other ones.
+
+## Delegated follow-up
+
+> Monitor the updated head of gabriel/fritz PR #385 on codex/project-instructions. Verify automatic CI including runner-ci, fix failures from this change, commit and push any fixes, and monitor each new head through completion. Report final SHA, checks, links and blockers. Follow AGENTS.md. Do not merge. This prompt is already logged.

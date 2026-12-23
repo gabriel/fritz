@@ -33,21 +33,17 @@ replace files atomically, preserving permissions; new-file creation never overwr
 
 ## Folder instructions
 
-For each preview and chat request, Fritz reads the first nonblank file at the
-attached folder’s root in this order.
+For each preview and chat request with folder access enabled, Fritz adds the
+attached folder’s root `AGENTS.md` to the system prompt alongside your chat
+instructions. It ignores missing or blank files and other instruction filenames.
+Only the first 32 KiB of text are included, with a marker if truncated. The file
+must be UTF-8 and at most 512 KiB. If Fritz cannot read it, it reports an error.
 
-1. `AGENTS.override.md`
-2. `AGENTS.md`
-3. `CLAUDE.md`
-4. `GEMINI.md`
-
-Fritz adds the selected file to the system prompt alongside your chat instructions.
-Only the first 32 KiB of text are included, with a marker if truncated. Files must
-be UTF-8 and at most 512 KiB. If Fritz cannot read a file, it reports an error.
-It does not search parent folders, expand imports or scan the folder tree.
-The default prompt asks the model to check nested instructions before making
-changes, giving closer guidance priority within its directory. Folder guidance
-cannot grant access or override your request or the tool rules.
+Fritz does not scan subdirectories or search above the attached folder. Before
+changing a file such as `src/ui/view.rs`, the default prompt asks the model to
+read `src/AGENTS.md` and `src/ui/AGENTS.md` if present. Each applies only to
+its directory and descendants. Closer guidance takes precedence. Folder
+instructions cannot grant access or override your request or the tool rules.
 
 ## File and process limits
 
