@@ -463,8 +463,32 @@ def provider_migration(endpoint):
             assert cli(target_env, "providers")["connections"][0]["modelId"] == duplicate["modelId"]
             # A new process authenticates using the destination namespace, and the
             # source still authenticates independently after copying.
-            assert len(cli(target_env, "models", "--connection", source["id"])) == 4
+            debug_env = dict(target_env, FRITZ_WORKSPACE_DIR=str(root / "debug"))
+            assert len(cli(debug_env, "models", "--connection", source["id"])) == 4
             assert len(cli(source_env, "models", "--connection", source["id"])) == 4
+
+            # Upgrade an old checkout into a fresh shared configuration. A
+            # subsequent removal must survive reopening the same checkout.
+            shared = dict(target_env, FRITZ_DATA_DIR=str(root / "shared"),
+                          FRITZ_WORKSPACE_DIR=source_env["FRITZ_DATA_DIR"],
+                          FRITZ_SESSION_KEYCHAIN_SERVICE=source_service,
+                          FRITZ_KEYCHAIN_SERVICE=f"dev.fritz.provider-credentials.test-{uuid.uuid4()}")
+            def list_after_upgrade():
+                result = subprocess.run([str(EXECUTABLE), "--agent"], env=shared, text=True, check=True,
+                                        input=json.dumps(dict(id="upgrade", method="providers.list", params={})) + "\n",
+                                        capture_output=True, timeout=15)
+                assert "synthetic-import-key" not in result.stdout
+                return json.loads(result.stdout)["result"]["connections"]
+
+            try:
+                assert list_after_upgrade() == [source]
+                assert len(cli(dict(shared, FRITZ_WORKSPACE_DIR=str(root / "beta")), "models",
+                               "--connection", source["id"])) == 4
+                cli(shared, "remove-provider", source["id"])
+                assert not list_after_upgrade()
+            finally:
+                for item in cli(shared, "providers")["connections"]:
+                    cli(shared, "remove-provider", item["id"])
             cli(target_env, "default-provider", other["id"])
             assert migrate(request)["result"] == event["result"]
             assert cli(target_env, "providers")["defaultConnectionId"] == other["id"]
@@ -487,7 +511,8 @@ def main():
     provider_migration(endpoint)
     with tempfile.TemporaryDirectory(prefix="fritz-test-") as directory:
         keychain_service = f"dev.fritz.provider-credentials.test-{uuid.uuid4()}"
-        env = dict(os.environ, FRITZ_DATA_DIR=directory, FRITZ_MODELS_DIR=str(Path(directory) / "Models"), FRITZ_KEYCHAIN_SERVICE=keychain_service)
+        env = dict(os.environ, FRITZ_DATA_DIR=directory, FRITZ_WORKSPACE_DIR=str(Path(directory) / "workspace"),
+                   FRITZ_MODELS_DIR=str(Path(directory) / "Models"), FRITZ_KEYCHAIN_SERVICE=keychain_service)
 
         def cli(*args, success=True):
             result = subprocess.run([str(EXECUTABLE), *args], text=True, capture_output=True, env=env, timeout=15)
@@ -579,6 +604,8 @@ def main():
         context_discovery(send, receive, endpoint)
         context_management(send, receive, connection["id"])
         personal_memory(send, receive, connection["id"])
+        assert Path(env["FRITZ_WORKSPACE_DIR"], "personal-memory").is_dir()
+        assert not Path(directory, "personal-memory").exists()
         # Imported configurations may omit keys, but malformed batches write nothing.
         imported = dict(id=str(uuid.uuid4()), name="TypeSafe", provider="jev", modelId="jev-latest")
         invalid = dict(imported, id=str(uuid.uuid4()), baseUrl="https://example.com")

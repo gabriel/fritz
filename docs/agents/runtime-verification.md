@@ -91,8 +91,13 @@ WebKit debug builds share bundle ID `dev.fritz.FritzDebug` and executable name
 `FRITZ_CODE_SIGN_IDENTITY` to your exact Apple Development certificate name or
 fingerprint when using a different identity. Keep using the same signing team
 for permission testing. CI explicitly uses ad hoc signing for packaging checks.
-The checkout path scopes app data, credentials, app preferences and the WebKit
-website data store. Chromium keeps its checkout-specific bundle ID. Model weights are shared by all Debug
+The checkout path scopes projects, memories, browser data, linked messaging
+sessions and window preferences. Chromium keeps its checkout-specific bundle ID.
+Signed builds use the regular app’s default configuration and provider Keychain
+service. `mise beta-build` stages the optimized standalone `dist/Fritz Beta.app`.
+Check its name, ID `dev.fritz.app.beta`, configuration and workspace paths with
+`plutil -p` on its Info.plist. Compare `codesign -dr -` on each bundled
+`Contents/Resources/fritz` to check the team-bound agent requirement. Model weights are shared by all Debug
 apps and the regular app at `~/Models/`; chat GGUFs and decision artifacts use
 that same flat directory. The first download creates it; listing models does not.
 `FRITZ_MODELS_DIR` selects the initial default for isolated model tests. A saved
@@ -138,11 +143,11 @@ For repeated live integration testing, configure an Apple Development signing
 identity once on the Mac. Run `security find-identity -v -p codesigning` and save
 the certificate fingerprint for the intended identity as a single line in
 `${XDG_CONFIG_HOME:-$HOME/.config}/fritz/debug-signing-identity`. This file holds
-a public certificate identifier. Debug builds use it across worktrees and let
-`codesign` derive the bundled agent's designated requirement from that
-identity. A change from ad hoc signing may require one Keychain approval or
-reconnection. Future builds signed with the same identity can reuse that
-approval within the same worktree's Keychain namespace. An explicit
+a public certificate identifier. Local builds use it across worktrees. The Rust agent uses the login Keychain.
+Its designated requirement checks the agent identifier, Apple signature and signing
+team so Apple Development and Developer ID builds can use the same provider keys.
+Swift integrations and explicit exports may need a separate Keychain approval
+for each app identity. Website passwords and linked-device sessions remain separate. An explicit
 `FRITZ_CODE_SIGN_IDENTITY` takes precedence. Use the value `-` for ad hoc
 signing. Distribution uses its existing signing configuration.
 
@@ -382,9 +387,10 @@ instance and stop the mock server with Ctrl-C in its terminal.
 `FRITZ_DATA_DIR` isolates provider metadata, chat history, and drafts for
 Release and Debug apps. It does **not** isolate its Keychain service
 `dev.fritz.provider-credentials`, macOS/Sparkle-managed window and update-engine preferences. Use newly created, keyless mock connections for Release app tests.
-Debug apps use a worktree-specific data directory, provider Keychain service and app preferences. The bundled CLI needs `FRITZ_DATA_DIR`,
-`FRITZ_MODELS_DIR`, and `FRITZ_KEYCHAIN_SERVICE` set explicitly to use that Debug
-identity and model storage outside the app. For isolated Debug app verification,
+An explicit data override isolates both configuration and workspace files.
+Ad hoc Debug and standalone Beta builds keep their own provider service and configuration.
+For CLI tests set `FRITZ_KEYCHAIN_SERVICE` to a fresh synthetic Fritz service.
+The CLI does not read the containing app’s plist. For isolated Debug app verification,
 launch with `open -n --env "FRITZ_DATA_DIR=$fritz_test_data" --env "FRITZ_MODELS_DIR=$fritz_test_data/Models"` and use the
 same explicit override for its bundled CLI; this avoids reading shared weights.
 

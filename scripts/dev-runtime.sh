@@ -28,10 +28,16 @@ if [[ -n "$branch" && "$branch" != main && ( "$debug_name" == FritzDebug || "$gi
   fi
 fi
 data_directory="$HOME/Library/Application Support/FritzDebug-$path_hash/Data"
-keychain_service="dev.fritz.provider-credentials.$path_hash"
+configuration_directory='~/Library/Application Support/Fritz/Data'
+keychain_service=dev.fritz.provider-credentials
+session_service="$keychain_service.$path_hash"
+if [[ "${BROWSER_ENGINE:-webkit}" == chromium ]]; then
+  data_directory="${data_directory%/Data}-Chromium/Data"
+  session_service+=".chromium"
+fi
 models_directory="$HOME/Models"
 
 if [[ "${1:-}" == "--print" ]]; then
-  printf 'app_name=%s\nbundle_id=%s\ndata_directory=%s\nkeychain_service=%s\nmodels_directory=%s\n' \
-    "$app_name" "$bundle_id" "$data_directory" "$keychain_service" "$models_directory"
+  printf 'app_name=%s\nbundle_id=%s\ndata_directory=%s\nconfiguration_directory=%s\nkeychain_service=%s\nsession_service=%s\nmodels_directory=%s\n' \
+    "$app_name" "$bundle_id" "$data_directory" "$configuration_directory" "$keychain_service" "$session_service" "$models_directory"
 fi

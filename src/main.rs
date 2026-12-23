@@ -186,6 +186,12 @@ async fn dispatch(
     ) {
         return personal_memory::dispatch(request.method.clone(), params.clone()).await;
     }
+    #[cfg(target_os = "macos")]
+    if request.method == "providers.list" {
+        config::migration::import_workspace_providers().context(
+            "Could not import this build's previous providers. Check Keychain access and retry.",
+        )?;
+    }
     if let Some(result) = models_service()?
         .dispatch(&request.method, params, &emit)
         .await?

@@ -7,7 +7,8 @@ import SwiftUI
 import ToastUI
 
 @MainActor @Observable final class FritzState {
-    static let shared = FritzState(profile: LegacyProfiles.shared.current, root: FritzPaths.root)
+    static let shared = FritzState(profile: LegacyProfiles.shared.current, root: FritzPaths.root,
+                                   configurationRoot: FritzPaths.configurationRoot)
     let agent: AgentClient
     let providers: ProviderStore
     let workspace: WorkspaceStore
@@ -31,15 +32,16 @@ import ToastUI
         }
     }
 
-    init(profile: DataProfile, root: URL) {
-        let environment = profile.environment(in: root)
+    init(profile: DataProfile, root: URL, configurationRoot: URL? = nil) {
+        let environment = profile.environment(in: root, configurationRoot: configurationRoot)
         let executable = Bundle.main.resourceURL?.appendingPathComponent("fritz")
         let agent = AgentClient(executableURL: executable, environment: environment)
         self.agent = agent
         let modelSlot = LocalModelSlot()
         localChat = LocalChatRuntime(agent: agent, slot: modelSlot, shareLocalAPI: true)
-        workspace = WorkspaceStore(agent: agent, dataDirectory: profile.directory(in: root), localChat: localChat)
-        providers = ProviderStore(agent: agent, preferences: workspace.database, keychainService: profile.keychainService,
+        workspace = WorkspaceStore(agent: agent, dataDirectory: profile.directory(in: root),
+                                   configurationDirectory: profile.isPrimary ? configurationRoot : nil, localChat: localChat)
+        providers = ProviderStore(agent: agent, preferences: workspace.configuration, keychainService: profile.keychainService,
                                   modelCatalog: workspace.modelCatalog)
         settings = workspace.appSettings
         browserTabs = BrowserTabs(database: workspace.database)

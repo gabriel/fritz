@@ -32,7 +32,10 @@ checkout on any branch, or on `main` in a linked worktree, without a PR lookup. 
 linked branches use `dist/FritzDebug{PR number}.app` when GitHub CLI can resolve a PR;
 linked branches without a resolvable PR and all detached checkouts use
 `dist/FritzDebug{checkout hash}.app`. Chromium uses the same naming rules with
-the `FritzCrDebug` prefix. Each checkout has its own data directory, Keychain service and UserDefaults domain.
+the `FritzCrDebug` prefix. Each checkout has its own workspace and UserDefaults domain. Signed builds share
+the default profile’s provider registry, Keychain service and general settings.
+`mise beta-build` stages `dist/Fritz Beta.app` with ID `dev.fritz.app.beta` for
+side-by-side use. This local build does not publish an update.
 WebKit Debug builds share a bundle ID and Apple Development signing identity
 so macOS can recognize them across rebuilds. Set `FRITZ_CODE_SIGN_IDENTITY`
 to your Apple Development certificate name if you build with a different identity.
@@ -56,7 +59,7 @@ artifact.
 If Fritz reports a newer state database schema, reopen the profile with the Fritz
 build that last used it or a later compatible build. Keep the database files to
 preserve your saved state. For local development, `mise dev-open` uses a Debug
-profile specific to the checkout. When testing a local Release build, set
+workspace specific to the checkout. When testing any build, set
 `FRITZ_DATA_DIR` to an isolated directory to protect your regular profile from
 schema upgrades.
 
@@ -78,8 +81,7 @@ when running the Chromium build. The bridge builds against the supplied headers
 and the app bundles the matching framework. The build uses the distribution’s `CEFPreferenceDefaults.json` when present.
 To override its request-context preferences, set `FRITZ_CEF_PREFERENCES` to a JSON object mapping
 preference names to their typed defaults. Fritz bundles this file at build time. The optimized app stages
-at `dist/Fritz Chromium.app`. Chromium has its own app identity, settings, and
-website data. Each Chromium Debug or ad-hoc rebuild receives its own encrypted
+at `dist/Fritz Chromium.app`. Chromium has its own app identity, workspace and website data. Each Chromium Debug or ad-hoc rebuild receives its own encrypted
 browser profile and Keychain namespace. A certificate-signed Release build uses
 a stable Fritz Chromium namespace across updates.
 

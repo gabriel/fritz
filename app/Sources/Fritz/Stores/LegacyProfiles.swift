@@ -23,6 +23,12 @@ struct DataProfile: Identifiable, Codable, Equatable, Sendable {
         return "dev.fritz.provider-credentials.workspace.\(id.uuidString)"
     }
 
+    // Linked devices and bot polling must have a single owning workspace.
+    var sessionKeychainService: String {
+        guard isPrimary else { return keychainService }
+        return Bundle.main.object(forInfoDictionaryKey: "FritzSessionKeychainService") as? String ?? keychainService
+    }
+
     var preferencesSuite: String? {
         isPrimary ? Bundle.main.object(forInfoDictionaryKey: "FritzPreferencesSuite") as? String
             : "dev.fritz.workspace.\(id.uuidString)"
@@ -33,9 +39,13 @@ struct DataProfile: Identifiable, Codable, Equatable, Sendable {
         return base.map { $0 + "." + id.uuidString }
     }
 
-    func environment(in root: URL) -> [String: String] {
+    func environment(in root: URL, configurationRoot: URL? = nil) -> [String: String] {
         var result = ProcessInfo.processInfo.environment
-        result["FRITZ_DATA_DIR"] = directory(in: root).path
+        let workspace = directory(in: root)
+        let configuration = isPrimary ? configurationRoot ?? workspace : workspace
+        result["FRITZ_DATA_DIR"] = configuration.path
+        result["FRITZ_WORKSPACE_DIR"] = workspace.path
+        result["FRITZ_SESSION_KEYCHAIN_SERVICE"] = sessionKeychainService
         result["FRITZ_KEYCHAIN_SERVICE"] = keychainService
         if !isPrimary {
             result["FRITZ_MODELS_DIR"] = directory(in: root).appending(path: "Models").path

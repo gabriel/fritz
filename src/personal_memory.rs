@@ -193,7 +193,7 @@ fn entries(memory: &PersonalMemory) -> Result<Vec<Entry>> {
 
 // Serialize read/modify/write limits across agents using the same profile.
 fn open() -> Result<(File, PersonalMemory)> {
-    let root = config::data_dir().join("personal-memory");
+    let root = config::workspace_dir().join("personal-memory");
     DirBuilder::new()
         .recursive(true)
         .mode(0o700)

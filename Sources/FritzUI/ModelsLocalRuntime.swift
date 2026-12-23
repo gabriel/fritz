@@ -83,17 +83,9 @@ import Security
 
     public convenience init(agent: AgentClient, modelSlot: LocalModelSlot = LocalModelSlot(),
                             sharedChat: SharedChat? = nil) {
-        var environment = ProcessInfo.processInfo.environment
-        if environment["FRITZ_DATA_DIR"] == nil,
-           let directory = Bundle.main.object(forInfoDictionaryKey: "FritzDataDirectory") as? String {
-            environment["FRITZ_DATA_DIR"] = NSString(string: directory).expandingTildeInPath
-        }
-        if environment["FRITZ_MODELS_DIR"] == nil, let directory = Bundle.main.object(forInfoDictionaryKey: "FritzModelsDirectory") as? String {
-            environment["FRITZ_MODELS_DIR"] = NSString(string: directory).expandingTildeInPath
-        }
         self.init(agent: agent,
             executableURL: Bundle.main.resourceURL?.appendingPathComponent("fritz"),
-            environment: environment, modelSlot: modelSlot, sharedChat: sharedChat)
+            environment: AgentClient.bundledEnvironment(.main), modelSlot: modelSlot, sharedChat: sharedChat)
     }
     public init(agent: AgentClient, executableURL: URL?, environment: [String: String], arguments: [String] = ["local-models", "serve", "--port", "0", "--managed"],
                 modelSlot: LocalModelSlot = LocalModelSlot(), sharedChat: SharedChat? = nil) {

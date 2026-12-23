@@ -99,6 +99,22 @@ follow-up questions, time calculations, file actions and reminder intent.
   <img src="docs/screenshots/chat-light.png" alt="Fritz compares basil, mint and thyme for a balcony garden. The follow-up draft asks about morning sun." width="600">
 </picture>
 
+## Using multiple Mac builds
+
+Fritz, Fritz Beta and signed Debug builds share provider connections, saved API keys,
+model storage and general settings for the default profile. Changes and removals
+apply across builds. Reopen an app to pick up settings changed in another copy.
+macOS may prompt you to allow Keychain access on first use.
+
+Each app keeps its own projects, chats, memories, browser state and active sessions.
+When an older Debug checkout first loads its providers, Fritz imports connections
+and their keys if the name, ID and endpoint are all new. Existing Fritz connections
+take priority. The original Debug records remain in place.
+
+Choose the **Fritz-Beta-** installer from a [Beta release](https://github.com/gabriel/fritz/releases)
+to run Fritz Beta alongside Fritz. [Update channels](docs/updates.md) in the regular
+app continue to update that app in place.
+
 ## Guides
 
 | Task | Guides |

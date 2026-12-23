@@ -391,16 +391,27 @@ fn write_registry(transaction: &rusqlite::Connection, registry: &Registry) -> Re
 const KEYCHAIN_SERVICE: &str = "dev.fritz.provider-credentials";
 
 pub fn keychain_service() -> String {
-    std::env::var("FRITZ_KEYCHAIN_SERVICE")
-        .ok()
-        .filter(|value| {
-            value.starts_with("dev.fritz.provider-credentials.")
-                && value.len() <= 100
-                && value
-                    .bytes()
-                    .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-'))
-        })
-        .unwrap_or_else(|| KEYCHAIN_SERVICE.to_owned())
+    service_override("FRITZ_KEYCHAIN_SERVICE").unwrap_or_else(|| KEYCHAIN_SERVICE.to_owned())
+}
+
+pub fn workspace_dir() -> PathBuf {
+    std::env::var_os("FRITZ_WORKSPACE_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(data_dir)
+}
+
+pub fn session_keychain_service() -> String {
+    service_override("FRITZ_SESSION_KEYCHAIN_SERVICE").unwrap_or_else(keychain_service)
+}
+
+fn service_override(name: &str) -> Option<String> {
+    std::env::var(name).ok().filter(|value| {
+        value.starts_with("dev.fritz.provider-credentials.")
+            && value.len() <= 100
+            && value
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-'))
+    })
 }
 
 /// Explicit Keychain namespace for a host application; credentials never enter the registry.

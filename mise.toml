@@ -37,6 +37,10 @@ description = "Build, stage, and sign the macOS app"
 shell = "{{ vars.locked_shell }}"
 run = "./scripts/build-app.sh"
 
+[tasks.beta-build]
+description = "Stage a standalone optimized Fritz Beta without publishing"
+run = "CONFIGURATION=beta mise build"
+
 [tasks.release-build]
 description = "Stage an optimized local macOS app"
 run = "CONFIGURATION=release mise build"

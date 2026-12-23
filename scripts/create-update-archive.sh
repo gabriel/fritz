@@ -3,6 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export FRITZ_DISTRIBUTION=1
 source scripts/release-config.sh
+output=dist/updates
 case "${1:-webkit}" in
   webkit)
     name=Fritz
@@ -10,13 +11,22 @@ case "${1:-webkit}" in
     suffix=
     source_record=dist/release-source.json
     ;;
+  beta)
+    # Sparkle scans every DMG in its input directory. Keep the independent
+    # app out of that directory so it cannot replace the in-place updater.
+    output=dist/standalone
+    name="Fritz Beta"
+    filename=Fritz-Beta
+    suffix=
+    source_record=dist/beta-release-source.json
+    ;;
   chromium)
     name="Fritz Chromium"
     filename=Fritz-Chromium
     suffix="-$(uname -m)"
     source_record=dist/chromium-release-source.json
     ;;
-  *) echo "error: expected webkit or chromium" >&2; exit 64 ;;
+  *) echo "error: expected webkit, beta or chromium" >&2; exit 64 ;;
 esac
 app="dist/$name.app"
 test -d "$app" || { echo "error: build the Release app first" >&2; exit 1; }
@@ -31,8 +41,8 @@ if [[ ! "$version" =~ $fritz_version_pattern || ! "$build" =~ ^[1-9][0-9]*$ ]]; 
   echo "error: set FRITZ_VERSION and a monotonic FRITZ_BUILD_NUMBER" >&2
   exit 1
 fi
-mkdir -p dist/updates
-archive="dist/updates/$filename-$version$suffix.dmg"
+mkdir -p "$output"
+archive="$output/$filename-$version$suffix.dmg"
 if [[ -e "$archive" ]]; then
   echo "error: update archive already exists at $archive" >&2
   exit 1
@@ -57,7 +67,7 @@ if ! cmp -s "$requirements" "$tools/.requirements"; then
     --require-hashes --only-binary=:all: -r "$requirements"
   cp "$requirements" "$tools/.requirements"
 fi
-work="$(mktemp -d "$PWD/dist/updates/.dmg.XXXXXX")"
+work="$(mktemp -d "$PWD/$output/.dmg.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
