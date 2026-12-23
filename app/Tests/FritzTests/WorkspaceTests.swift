@@ -201,13 +201,14 @@ private extension WorkspaceStore {
         let chat = try XCTUnwrap(workspace.selectedChat)
         chat.select(ChatModelOption(id: "test", displayName: "Qwen4 35B-A3B (IQ3_XXS)", provider: .fritz, modelID: "test"))
         let database = workspace.database
+        let tabs = BrowserTabs(database: database)
         let detail = ChatView(store: chat, providers: ProviderStore(agent: agent, database: database),
                               localModels: LocalModelRuntimeStore(agent: agent), openModels: { _ in },
-                              configureOrchestration: nil, browserTabs: BrowserTabs(database: database),
+                              configureOrchestration: nil, browserTabs: tabs,
                               calendar: CalendarAccess(database: database),
                               integrations: DesktopIntegrations(database: database, agent: agent), showMemories: { _ in })
-        let host = NSHostingView(rootView: ProjectsSplitView(workspace: workspace, editor: .constant(nil)) {
-            detail
+        let host = NSHostingView(rootView: BrowserWorkspace(tabs: tabs) {
+            ProjectsSplitView(workspace: workspace, editor: .constant(nil)) { detail }
         }.fritzWindowBackground())
         host.sizingOptions = []
         let window = NSWindow(contentRect: NSRect(x: -10_000, y: -10_000, width: 960, height: 680),
@@ -240,6 +241,46 @@ private extension WorkspaceStore {
             // The native detail background can extend under the sidebar.
             let visibleChatWidth = min(width, right.maxX) - max(left.maxX, right.minX)
             XCTAssertGreaterThanOrEqual(visibleChatWidth, 320, "Composer squeezed at \(width)")
+        }
+
+        tabs.newTab()
+        defer { tabs.shutDown() }
+        let page = try XCTUnwrap(tabs.selectedTab?.page)
+        func layoutUntilTabVisible(_ visible: Bool) async throws {
+            let deadline = ContinuousClock.now + .seconds(2)
+            repeat {
+                host.layoutSubtreeIfNeeded()
+                if (page.view.window != nil) == visible { return }
+                try await Task.sleep(for: .milliseconds(10))
+            } while ContinuousClock.now < deadline
+            XCTFail("Browser tab visibility did not change to \(visible)")
+        }
+
+        for width: CGFloat in [960, 720] {
+            window.setContentSize(NSSize(width: width, height: 680))
+            host.layoutSubtreeIfNeeded()
+            let original = window.frame
+            let projects = sidebar.convert(sidebar.bounds, to: host)
+            let conversation = chatPane.convert(chatPane.bounds, to: host)
+
+            tabs.sidebar.show()
+            try await layoutUntilTabVisible(true)
+            let expanded = window.frame
+            XCTAssertGreaterThan(expanded.width, original.width)
+            XCTAssertEqual(expanded.origin, original.origin)
+            XCTAssertEqual(expanded.height, original.height)
+            XCTAssertEqual(sidebar.convert(sidebar.bounds, to: host), projects)
+            XCTAssertEqual(chatPane.convert(chatPane.bounds, to: host), conversation)
+            XCTAssertTrue(page.view.window === window)
+            tabs.sidebar.show()
+            XCTAssertEqual(window.frame, expanded, "Opening a preview must not grow the window twice")
+
+            tabs.sidebar.toggle()
+            try await layoutUntilTabVisible(false)
+            XCTAssertEqual(window.frame, original)
+            XCTAssertEqual(sidebar.convert(sidebar.bounds, to: host), projects)
+            XCTAssertEqual(chatPane.convert(chatPane.bounds, to: host), conversation)
+            XCTAssertNil(page.view.window)
         }
     }
 

@@ -220,15 +220,20 @@ the following surfaces, include these behaviors:
   and Send with a different model. Check that Cancel keeps the existing
   worker and draft, and that confirming releases the previous worker.
 - **Browser:** Run the same flow in the staged default and
-  `BROWSER_ENGINE=chromium` apps. Open Browser with Command-2, visit an HTTP or
+  `BROWSER_ENGINE=chromium` apps. Toggle the right panel with the toolbar and
+  Command-2. Check that the window grows and shrinks on the right, preserving
+  the sidebar, transcript position, draft and composer width. Resize while open,
+  then hide and reopen. Repeat against the screen edge and in full screen,
+  where the browser can overlap the chat. Check the menu bar Show Browser
+  command with the main window closed. Visit an HTTP or
   HTTPS test page, follow a link, and exercise back, forward, reload, and stop.
   During a slow load, verify the progress overlay stays inside the address field
   without shifting the page and clears after completion, Stop, or an error.
-  Click the picture-in-picture preview to reopen a live page. Verify closing
-  the window during web research leaves the turn running and the preview visible.
+  Click the picture-in-picture preview to reveal a live tab, including when the
+  panel is already open. Verify closing the Web Research window leaves the turn running and the preview visible.
   Close the last tab and confirm a centered New Tab button on the native
   selected-tab background with no tab strip or +, including after hiding and
-  reopening the window. Check focused tab shortcuts, history and session persistence.
+  reopening the panel. Check focused tab shortcuts, history and session persistence.
   Quit with several tabs open, then relaunch and open the browser. Verify the tab order and
   selection, and use a local HTTP fixture to confirm each page loads only when
   first shown. Close a tab and repeat the restart to verify it stays closed. Check a refused

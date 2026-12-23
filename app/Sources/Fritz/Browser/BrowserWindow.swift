@@ -20,6 +20,7 @@ final class BrowserTabs: @preconcurrency BonsplitDelegate {
     private var isShuttingDown = false
     private(set) var sessionError: String?
 
+    let sidebar = BrowserSidebar()
     let mentionRegistry = ChatMentionRegistry()
     private static let mentionSource = "Browser"
 
@@ -165,6 +166,109 @@ final class BrowserTabs: @preconcurrency BonsplitDelegate {
     func splitTabBar(_ controller: BonsplitController, didCloseTab id: TabID, fromPane pane: PaneID) {
         guard let tab = pages.removeValue(forKey: id) else { return }
         tab.page?.close()
+    }
+}
+
+/// The browser borrows only the space the window actually gained. At the
+/// screen edge (or in full screen) its remaining width overlays the workspace.
+@MainActor @Observable
+final class BrowserSidebar {
+    private(set) var isPresented = false
+    private var expansion: CGFloat = 0
+    private var isFullScreen = false
+    @ObservationIgnored weak var window: NSWindow?
+
+    var reservedWidth: CGFloat { isPresented && !isFullScreen ? expansion : 0 }
+    var panelWidth: CGFloat { max(320, reservedWidth) }
+
+    func toggle() {
+        isPresented.toggle()
+        resizeWindow()
+    }
+
+    func show() {
+        if !isPresented { toggle() }
+    }
+
+    func resizeWindow() {
+        guard let window else { return }
+        // Keep the windowed expansion until AppKit restores that frame on exit.
+        isFullScreen = window.styleMask.contains(.fullScreen)
+        guard !isFullScreen else { return }
+
+        let frame = window.frame
+        var target = frame
+        if isPresented {
+            guard expansion == 0, let screen = window.screen ?? NSScreen.main else { return }
+            target.size.width += min(520, max(0, screen.visibleFrame.maxX - frame.maxX))
+        } else {
+            guard expansion > 0 else { return }
+            target.size.width = max(ChatVisualStyle.minimumWindowWidth, frame.width - expansion)
+        }
+        if target != frame { window.setFrame(target, display: false) }
+        expansion = isPresented ? max(0, window.frame.width - frame.width) : 0
+    }
+}
+
+struct BrowserWorkspace<Content: View>: View {
+    let tabs: BrowserTabs
+    @ViewBuilder let content: () -> Content
+    private var sidebar: BrowserSidebar { tabs.sidebar }
+
+    var body: some View {
+        GeometryReader { geometry in
+            content()
+                .frame(width: max(ChatVisualStyle.minimumWindowWidth, geometry.size.width - sidebar.reservedWidth),
+                       height: geometry.size.height)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .overlay(alignment: .trailing) {
+                    if sidebar.isPresented {
+                        BrowserPanel(tabs: tabs)
+                            .clipShape(.rect(cornerRadius: FritzWindowStyle.cornerRadius))
+                            .padding([.horizontal, .bottom], 8)
+                            .frame(width: sidebar.panelWidth)
+                            .background(FritzWindowStyle.workspaceBackground)
+                            .onChange(of: tabs.selectedTab?.id, initial: true) { tabs.selectedTab?.activate() }
+                    }
+                }
+        }
+        .frame(minWidth: ChatVisualStyle.minimumWindowWidth, minHeight: 440)
+        .background(BrowserWindowAnchor(sidebar: sidebar))
+        .onChange(of: tabs.session) { tabs.saveSession() }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)) { event in
+            if event.object as? NSWindow === sidebar.window { sidebar.resizeWindow() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) { event in
+            if event.object as? NSWindow === sidebar.window { sidebar.resizeWindow() }
+        }
+    }
+}
+
+private struct BrowserWindowAnchor: NSViewRepresentable {
+    let sidebar: BrowserSidebar
+
+    func makeNSView(context: Context) -> Anchor {
+        let view = Anchor()
+        view.sidebar = sidebar
+        return view
+    }
+
+    func updateNSView(_ view: Anchor, context: Context) {}
+
+    final class Anchor: NSView {
+        weak var sidebar: BrowserSidebar?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            guard let sidebar else { return }
+            sidebar.window = window
+            guard window != nil else { return }
+            // A menu command can request the panel before the window exists.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.window != nil else { return }
+                self.sidebar?.resizeWindow()
+            }
+        }
     }
 }
 
@@ -427,13 +531,16 @@ extension FocusedValues {
 }
 
 struct BrowserCommands: Commands {
+    let sidebar: BrowserSidebar
     let showBrowser: () -> Void
     @FocusedValue(\.browserActions) private var browser
 
     var body: some Commands {
         CommandMenu("Browser") {
-            Button("Show Browser", action: showBrowser)
-                .keyboardShortcut("2")
+            Button(browser == nil ? "Show Browser" : "Hide Browser") {
+                if browser == nil { showBrowser() } else { sidebar.toggle() }
+            }
+            .keyboardShortcut("2")
             Divider()
             Button("New Tab") { browser?.newTab() }
                 .keyboardShortcut("t")
