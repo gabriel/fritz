@@ -3,6 +3,16 @@ import XCTest
 @testable import FritzUI
 
 final class RemoteProviderTableTests: XCTestCase {
+    func testSpeechSearchRespectsCapabilitiesAndModelType() {
+        let provider = RemoteToolProvider(id: "voice", name: "Narrator", models: "Story",
+                                          capabilities: ["Audio", "Text to Speech"], status: "Paused") {}
+        XCTAssertTrue(provider.matches(" TTS  story ", category: nil, requiredCapabilities: ["Audio"]))
+        XCTAssertTrue(provider.matches("text-to-speech", category: nil, requiredCapabilities: []))
+        XCTAssertFalse(provider.matches("Narrator", category: nil, requiredCapabilities: ["Translation"]))
+        XCTAssertFalse(provider.matches("", category: .llm, requiredCapabilities: []))
+        XCTAssertFalse(provider.matches("", category: .decision, requiredCapabilities: []))
+    }
+
     func testLatestReleaseSortKeepsRecentModelOrderAndUndatedProvidersLast() {
         let dates = ["older": "2025-12-12", "newest": "2026-03-01", "middle": "2026-02"]
         func row(_ provider: AIProviderKind, _ ids: [String]) -> ModelsCatalogView.RemoteProviderRow {

@@ -333,6 +333,8 @@ final class SharedControlSnapshots: XCTestCase {
                     .environment(\.colorScheme, scheme)
                     .environment(\.locale, Locale(identifier: "en_US"))
                     .environment(\.controlActiveState, .key)
+                    // cacheDisplay cannot read WindowServer glass. Capture the opaque controls.
+                    .environment(\.fritzAllowsGlass, false)
                     // Suppress indicators before initial layout so a legacy
                     // scrollbar preference cannot reserve document width.
                     .scrollIndicators(.never)

@@ -1,7 +1,6 @@
 import Foundation
 import Fritz
 import Observation
-import Security
 
 private final class TelegramRedirectPolicy: NSObject, URLSessionTaskDelegate {
     func urlSession(_ session: URLSession, task: URLSessionTask,
@@ -45,7 +44,7 @@ private final class TelegramRedirectPolicy: NSObject, URLSessionTaskDelegate {
     @ObservationIgnored private var executionID: UUID?
     @ObservationIgnored private var reply: ChannelReply?
     private let session: URLSession
-    private let keychainService: String
+    private let store: ChannelKeychain<Connection>
 
     init() {
         let config = URLSessionConfiguration.ephemeral
@@ -53,7 +52,7 @@ private final class TelegramRedirectPolicy: NSObject, URLSessionTaskDelegate {
         config.timeoutIntervalForResource = 25
         session = URLSession(configuration: config, delegate: TelegramRedirectPolicy(), delegateQueue: nil)
         let namespace = LegacyProfiles.shared.current.keychainService
-        keychainService = namespace + ".telegram"
+        store = ChannelKeychain(service: namespace, channel: .telegram)
     }
 
     var connected: Bool { connection != nil }
@@ -63,7 +62,7 @@ private final class TelegramRedirectPolicy: NSObject, URLSessionTaskDelegate {
     func start(reply: @escaping ChannelReply) {
         self.reply = reply
         do {
-            connection = try load()
+            connection = try store.load()
             restartPolling()
         } catch { self.error = error.localizedDescription }
     }
@@ -106,7 +105,7 @@ private final class TelegramRedirectPolicy: NSObject, URLSessionTaskDelegate {
                 let name = message.chat.first_name.map { "\($0) via @\(username)" } ?? "@\(username)"
                 let next = Connection(token: token, chatID: message.chat.id, name: name,
                                       revision: UUID().uuidString, remoteEnabled: false)
-                try save(next)
+                try store.save(next)
                 connection = next
                 error = nil
                 return
@@ -116,10 +115,7 @@ private final class TelegramRedirectPolicy: NSObject, URLSessionTaskDelegate {
     }
 
     func disconnect() throws {
-        let result = SecItemDelete(keychainQuery as CFDictionary)
-        guard result == errSecSuccess || result == errSecItemNotFound else {
-            throw AgentFailure(message: "Could not remove Telegram from Fritz’s Keychain.")
-        }
+        try store.remove()
         connection = nil
         error = nil
         restartPolling()
@@ -128,7 +124,7 @@ private final class TelegramRedirectPolicy: NSObject, URLSessionTaskDelegate {
     func setRemoteEnabled(_ enabled: Bool) throws {
         guard var next = connection else { return }
         next.remoteEnabled = enabled
-        try save(next)
+        try store.save(next)
         connection = next
         error = nil
         restartPolling()
@@ -253,34 +249,6 @@ private final class TelegramRedirectPolicy: NSObject, URLSessionTaskDelegate {
             let message = method == "sendMessage" ? "Telegram delivery is uncertain. Check the chat before trying again."
                 : "Could not reach Telegram. Check your connection and try again."
             throw AgentFailure(message: message)
-        }
-    }
-
-    private var keychainQuery: [String: Any] {
-        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: keychainService,
-         kSecAttrAccount as String: "connection-v1"]
-    }
-
-    private func load() throws -> Connection? {
-        var query = keychainQuery
-        query[kSecReturnData as String] = true
-        var item: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &item)
-        if status == errSecItemNotFound { return nil }
-        guard status == errSecSuccess, let data = item as? Data,
-              let connection = try? JSONDecoder().decode(Connection.self, from: data) else {
-            throw AgentFailure(message: "Could not read Telegram from Fritz’s Keychain.")
-        }
-        return connection
-    }
-
-    private func save(_ connection: Connection) throws {
-        let values = [kSecValueData as String: try JSONEncoder().encode(connection)]
-        let updated = SecItemUpdate(keychainQuery as CFDictionary, values as CFDictionary)
-        let status = updated == errSecItemNotFound
-            ? SecItemAdd(keychainQuery.merging(values) { _, value in value } as CFDictionary, nil) : updated
-        guard status == errSecSuccess else {
-            throw AgentFailure(message: "Could not save Telegram in Fritz’s Keychain.")
         }
     }
 }

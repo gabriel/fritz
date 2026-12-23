@@ -56,23 +56,6 @@ public struct WhatsAppSettingsView: View {
           )
         )
         .disabled(isWorking)
-        if connection.hasConnection {
-          Button("Remove Connection…", role: .destructive) { showsRemoveConfirmation = true }
-            .disabled(isWorking)
-        } else if connection.enabled {
-          Button("Connect WhatsApp") {
-            perform { connection = try await client.connectWhatsApp() }
-          }
-          .disabled(isWorking)
-        }
-        if connection.enabled && connection.hasConnection && !connection.isConnected
-          && !connection.isConnecting && !connection.isPairing
-        {
-          Button(connection.phase == "expired" ? "New QR Code" : "Connect WhatsApp") {
-            perform { connection = try await client.connectWhatsApp() }
-          }
-          .disabled(isWorking)
-        }
       } header: {
         if showsPageTitle {
           IntegrationSettingsPageTitle("WhatsApp")
@@ -90,20 +73,20 @@ public struct WhatsAppSettingsView: View {
               )
               .foregroundStyle(connection.isConnected ? Color.green : Color.secondary)
             }
+            SettingsInfo(
+              "This connection uses an unofficial WhatsApp client. WhatsApp may interrupt the connection or restrict your account."
+            )
+            Spacer(minLength: 0)
+            connectionActions
           }
           if !connection.enabled {
-            Text("WhatsApp is paused. Your linked account and group permissions are kept. Enable it to resume.")
-          } else if !connection.saved {
-            Text("Connect your WhatsApp account to choose which groups \(appName) can access.")
+            Text("Enable WhatsApp to resume with your saved account and group permissions.")
           }
           if connection.isPairing {
             pairingContent
           }
           if let message = connection.message { Text(message).textSelection(.enabled) }
           if let feedback { Text(feedback).textSelection(.enabled) }
-          Text(
-            "This connection uses an unofficial WhatsApp client. WhatsApp changes may interrupt the connection or restrict your account."
-          )
         }
       }
 
@@ -126,23 +109,18 @@ public struct WhatsAppSettingsView: View {
           )
           .disabled(isWorking || !connection.enabled)
         } header: {
-          Text("Use \(appName) remotely")
-        } footer: {
-          Text(capabilities)
+          Text("Use \(appName) remotely").settingsInfo(capabilities)
         }
       }
     }
     .background(contentBackground)
-    .fritzButtonSize(.regular)
-    .buttonStyle(FritzButtonStyle())
     .confirmationDialog("Remove WhatsApp connection?", isPresented: $showsRemoveConfirmation) {
       Button("Remove Connection", role: .destructive) {
         perform {
           connection = try await client.removeWhatsAppConnection()
           groups = []
           search = ""
-          feedback =
-            "Connection removed from \(appName). You can also remove \(appName) in WhatsApp’s Linked Devices."
+          feedback = "You can also remove \(appName) from Linked Devices in WhatsApp."
         }
       }
     } message: {
@@ -161,6 +139,24 @@ public struct WhatsAppSettingsView: View {
     }
   }
 
+  private var connectionActions: some View {
+    HStack {
+      if connection.hasConnection {
+        FritzButton("Remove Connection…", role: .destructive) { showsRemoveConfirmation = true }
+      }
+      if connection.enabled && (!connection.hasConnection ||
+        (!connection.isConnected && !connection.isConnecting && !connection.isPairing))
+      {
+        FritzButton(connection.phase == "expired" ? "New QR Code" : "Connect WhatsApp", isPrimary: true) {
+          perform { connection = try await client.connectWhatsApp() }
+        }
+      }
+    }
+    .font(.body)
+    .foregroundStyle(.primary)
+    .disabled(isWorking)
+  }
+
   @ViewBuilder private var pairingContent: some View {
     TimelineView(.periodic(from: .now, by: 1)) { context in
       if let expires = connection.expiresAt, expires > context.date.timeIntervalSince1970,
@@ -173,11 +169,8 @@ public struct WhatsAppSettingsView: View {
             .padding(12)
             .background(.white, in: RoundedRectangle(cornerRadius: 8))
             .accessibilityLabel("WhatsApp pairing QR code. Scan with your phone.")
-          Text(
-            "On your phone, open WhatsApp → Settings → Linked Devices → Link a Device, then scan this code."
-          )
-          Text("Keep this panel open while pairing. The code refreshes automatically.")
-            .foregroundStyle(.secondary)
+          Text("In WhatsApp, open Settings → Linked Devices → Link a Device and scan this code.")
+            .settingsInfo("Keep this panel open while pairing. The code refreshes automatically.")
         }
       } else {
         Text("Waiting for a fresh QR code…")
@@ -218,18 +211,8 @@ public struct WhatsAppSettingsView: View {
     let writable = saved.filter(\.write)
 
     return Section {
-      HStack {
-        TextField("Search groups", text: $search)
-          .textFieldStyle(.roundedBorder)
-        Button {
-          perform { try await refreshGroups() }
-        } label: {
-          Image(systemName: "arrow.clockwise")
-        }
-        .help("Refresh groups")
-        .accessibilityLabel("Refresh groups")
-        .disabled(isWorking || !connection.isConnected)
-      }
+      TextField("Search groups", text: $search)
+        .textFieldStyle(.roundedBorder)
       ForEach(matches) { group in
         let access = saved.first { $0.id == group.id }
         let label = byName[group.name]?.count == 1 ? group.name : "\(group.name) (\(group.id))"
@@ -253,6 +236,25 @@ public struct WhatsAppSettingsView: View {
         .toggleStyle(.checkbox)
         .disabled(isWorking || !connection.saved)
       }
+    } header: {
+      HStack {
+        Text("Group access")
+          .settingsInfo(
+            "Read lets your chat model see recent texts received after you grant access. Write allows messages to be sent to the group."
+          )
+        Spacer()
+        FritzIconButton("Refresh groups", systemImage: "arrow.clockwise") {
+          perform { try await refreshGroups() }
+        }
+        .help("Refresh groups")
+        .disabled(isWorking || !connection.isConnected)
+      }
+    } footer: {
+      if connection.isConnected && groups.isEmpty {
+        Text(isWorking ? "Loading groups…" : "Refresh to load your WhatsApp groups.")
+      } else if matches.isEmpty && !search.isEmpty {
+        Text("No matching groups.")
+      }
       if let testNotification, connection.isConnected, !writable.isEmpty {
         Menu("Send Test Notification") {
           ForEach(writable) { group in
@@ -266,18 +268,12 @@ public struct WhatsAppSettingsView: View {
             }
           }
         }
+        .modifier(FritzActionStyle(isPrimary: false, shape: .capsule))
+        .font(.body)
+        .foregroundStyle(.primary)
+        .fixedSize()
+        .frame(maxWidth: .infinity, alignment: .trailing)
         .disabled(isWorking)
-      }
-    } header: {
-      Text("Group access")
-    } footer: {
-      VStack(alignment: .leading, spacing: 8) {
-        if connection.isConnected && groups.isEmpty {
-          Text(isWorking ? "Loading groups…" : "No groups loaded. Refresh to find your WhatsApp groups.")
-        } else if matches.isEmpty && !search.isEmpty {
-          Text("No matching groups.")
-        }
-        Text("Read lets your chat model see recent texts received after you grant access. Write allows messages to be sent to the group.")
       }
     }
   }

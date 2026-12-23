@@ -3,6 +3,27 @@ import XCTest
 @testable import FritzApp
 
 @MainActor final class CalendarAccessTests: XCTestCase {
+    func testDeniedCalendarAccessPreservesSavedChoicesWithoutGrantingAccess() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let database = AppDatabase(directory: root)
+        let denied = CalendarAccess(database: database, reader: CalendarFixture(authorized: false))
+        await denied.connect()
+        XCTAssertEqual(denied.issue, .denied("Calendars"))
+        XCTAssertFalse(denied.connected)
+
+        let allowed = CalendarAccess(database: database, reader: CalendarFixture())
+        await allowed.connect()
+        allowed.select("allowed", enabled: true)
+        let revoked = CalendarAccess(database: database, reader: CalendarFixture(authorized: false))
+        await revoked.refresh()
+        XCTAssertEqual(revoked.issue, .denied("Calendars"))
+        XCTAssertNil(revoked.scope())
+        XCTAssertEqual(revoked.selected, ["allowed"])
+        revoked.disconnect()
+        XCTAssertNil(revoked.issue)
+    }
+
     func testSelectedCalendarAndDateScopeAndSourceRevocation() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -43,9 +64,9 @@ import XCTest
 }
 
 private struct CalendarFixture: CalendarReading {
-    let authorized = true
+    var authorized = true
 
-    func requestAccess() async throws -> Bool { true }
+    func requestAccess() async throws -> Bool { authorized }
     func calendars() async -> [CalendarOption] {
         [
             CalendarOption(id: "allowed", title: "Allowed", account: "On My Mac"),

@@ -71,12 +71,14 @@ struct ModelStoragePathControl: NSViewRepresentable {
 public struct ModelStorageLocation: View {
     @Bindable private var storage: ModelStorage
     private let pathFontSize: CGFloat?
+    private let refreshID: UUID?
     @State private var destination: URL?
     @State private var previous = ""
     @State private var confirmsMove = false
     @State private var showsProgress = false
     @State private var task: Task<Void, Never>?
-    public init(storage: ModelStorage, pathFontSize: CGFloat? = nil) {
+    public init(storage: ModelStorage, pathFontSize: CGFloat? = nil, refreshID: UUID? = nil) {
+        self.refreshID = refreshID
         self.storage = storage
         self.pathFontSize = pathFontSize
     }
@@ -95,11 +97,10 @@ public struct ModelStorageLocation: View {
             }
             if let error = storage.error {
                 Text(error).foregroundStyle(.red).font(.callout).textSelection(.enabled)
-                if storage.info == nil { Button("Retry") { task = Task { await storage.refresh() } } }
             }
             if let warning = storage.info?.warning { Text(warning).foregroundStyle(.secondary).font(.callout).textSelection(.enabled) }
         }
-        .task { await storage.refresh() }
+        .task(id: refreshID) { await storage.refresh() }
         .onDisappear { task?.cancel() }
         .onChange(of: storage.isBusy) { _, busy in
             if !busy && storage.error == nil && storage.info?.warning == nil {
@@ -159,7 +160,7 @@ struct ModelStorageMoveSheet: View {
                 }
             }
         } actions: {
-            Button("Cancel", action: cancel).keyboardShortcut(.cancelAction)
+            FritzButton("Cancel", action: cancel).keyboardShortcut(.cancelAction)
         }
         .padding(.vertical, 12)
         .frame(width: 460, height: 220)
@@ -169,26 +170,44 @@ struct ModelStorageMoveSheet: View {
 /// Download surfaces expose the saved destination; editing belongs exclusively to Settings.
 public struct ModelStorageDestination: View {
     @Bindable private var storage: ModelStorage
-    @Environment(\.openSettings) private var openSettings
     public init(storage: ModelStorage) { self.storage = storage }
     public var body: some View {
+        LabeledContent("Saving to") {
+            HStack {
+                ModelStorageDestinationLabel(storage: storage)
+                ModelStorageSettingsButton(storage: storage)
+            }
+        }
+    }
+}
+
+struct ModelStorageDestinationLabel: View {
+    let storage: ModelStorage
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            LabeledContent("Saving to") {
-                HStack {
-                    if let info = storage.info {
-                        Label(NSString(string: info.directory).abbreviatingWithTildeInPath, systemImage: "folder")
-                            .lineLimit(1).truncationMode(.middle).help(info.directory)
-                    } else { ProgressView().controlSize(.small) }
-                    Button("Change…") {
-                        storage.settingsRequestID = UUID()
-                        openSettings()
-                    }
-                    .help("Open Model Storage in Settings")
-                    .accessibilityLabel("Open Model Storage Settings")
-                }
+            if let info = storage.info {
+                Label(NSString(string: info.directory).abbreviatingWithTildeInPath, systemImage: "folder")
+                    .lineLimit(1).truncationMode(.middle).help(info.directory)
+            } else if storage.error == nil {
+                ProgressView().controlSize(.small)
             }
             if let error = storage.error { Text(error).foregroundStyle(.red).font(.callout).textSelection(.enabled) }
         }
         .task { await storage.refresh() }
+    }
+}
+
+struct ModelStorageSettingsButton: View {
+    let storage: ModelStorage
+    @Environment(\.openSettings) private var openSettings
+
+    var body: some View {
+        FritzButton("Change Folder…") {
+            storage.settingsRequestID = UUID()
+            openSettings()
+        }
+        .help("Open Model Storage in Settings")
+        .accessibilityLabel("Open Model Storage Settings")
     }
 }

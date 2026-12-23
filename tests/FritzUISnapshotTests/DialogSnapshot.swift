@@ -1,4 +1,5 @@
 import AppKit
+@testable import FritzUI
 import SnapshotTesting
 import SwiftUI
 import XCTest
@@ -39,6 +40,8 @@ enum DialogSnapshot {
                         .environment(\.colorScheme, appearance)
                         .environment(\.locale, Locale(identifier: "en_US"))
                         .environment(\.controlActiveState, .key)
+                        // cacheDisplay cannot read WindowServer glass. Capture the opaque controls.
+                        .environment(\.fritzAllowsGlass, false)
                         .scrollIndicators(.never)
                         .tint(.blue)
                 }

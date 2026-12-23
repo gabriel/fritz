@@ -226,7 +226,8 @@ struct HarnessSettings: Codable, Equatable, Sendable {
             let savedChannel: String? = try database.setting("updateChannel")
             updateChannel = (savedChannel.flatMap(AppUpdateChannel.init(rawValue:)) ?? .release).rawValue
             let savedTab: String? = try database.setting("settingsTab")
-            selectedTab = savedTab.flatMap(FritzSettingsTab.init(rawValue:))?.rawValue ?? FritzSettingsTab.general.rawValue
+            let tab = savedTab == "calendar" ? FritzSettingsTab.integrations : savedTab.flatMap(FritzSettingsTab.init(rawValue:))
+            selectedTab = (tab ?? .general).rawValue
             showsMenuBarExtra = try database.setting("showsMenuBarExtra") ?? false
             decisionModel = try database.setting("decisionModel") ?? Self.automaticDecisionModel
             automaticMemories = try database.setting("automaticMemories") ?? false

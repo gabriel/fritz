@@ -58,11 +58,8 @@ struct LocalModelSetupSheet<Feedback: View>: View {
                     }
                     if state != .installed {
                         GridRow {
-                            Text("Saving to").foregroundStyle(.secondary).accessibilityHidden(true)
-                            ModelStorageDestination(storage: storage)
-                                .labelsHidden()
-                                .accessibilityElement(children: .contain)
-                                .disabled(state.isBusy || isSaving)
+                            Text("Saving to").foregroundStyle(.secondary)
+                            ModelStorageDestinationLabel(storage: storage)
                         }
                     }
                     if state == .installed, let installedDirectory {
@@ -104,23 +101,26 @@ struct LocalModelSetupSheet<Feedback: View>: View {
                         .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
                 }
                 feedback
-                if isSaving {
-                    ProgressView().controlSize(.small).accessibilityLabel("Saving model")
-                } else if isDownloading {
-                    Button("Stop Download", action: stopDownload)
-                        .buttonStyle(FritzButtonStyle())
-                } else {
-                    Button(primaryActionTitle, action: submit)
-                        .keyboardShortcut(.defaultAction)
-                        .buttonStyle(FritzButtonStyle(.primary))
-                        .disabled(!canSubmit)
-                }
             }
             .padding(.horizontal, 24)
         } actions: {
-            Button("Close", action: close)
+            if state != .installed {
+                ModelStorageSettingsButton(storage: storage)
+                    .disabled(state.isBusy || isSaving)
+            }
+            Spacer(minLength: 0)
+            FritzButton("Close", action: close)
                 .keyboardShortcut(.cancelAction)
                 .disabled(isSaving)
+            if isSaving {
+                ProgressView().controlSize(.small).accessibilityLabel("Saving model")
+            } else if isDownloading {
+                FritzButton("Stop Download", action: stopDownload)
+            } else {
+                FritzButton(isPrimary: true, action: submit) { Text(primaryActionTitle) }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(!canSubmit)
+            }
         }
         .accessibilityElement(children: .contain)
         .padding(.top, 12)

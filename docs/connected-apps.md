@@ -2,8 +2,8 @@
 
 [Back to README](../README.md)
 
-Use **Settings → Connected Apps** to enable Apple Contacts, Apple Reminders,
-Apple Mail, or Apple Messages. Fritz can find contact names and email addresses,
+Use **Settings → Connected Apps** to enable Apple Calendar, Contacts, Reminders,
+Mail, or Messages. Fritz can find contact names and email addresses,
 read incomplete reminders, and search the last 30 days of the Mail inbox by
 sender or subject. Fritz asks before creating a reminder or opening a draft
 in Mail or Messages.
@@ -11,110 +11,13 @@ Mail search requires macOS Automation permission. The selected model sees
 results used in the current chat. WhatsApp and Telegram remote turns use the
 default API-based model for standalone messages.
 
-## APIs
+If access is denied, check the message beside the switch. Hover over a
+shortened message for the full instructions. For Contacts, Reminders, and Calendars, open
+**System Settings → Privacy & Security**, choose the app, and allow Fritz.
+Return to Connected Apps and turn on the switch if it is still off.
 
-On Mac, choose **APIs → Search APIs…** or open **Settings → APIs**.
-Search by name, category or task, such as “speech”, “books” or “time zones”.
-Choose a service from a category in the APIs menu to filter the directory.
-Clear the search to return to all services. Existing connected apps, messaging
-channels and remote model providers use their usual setup and permissions.
-
-### ElevenLabs
-
-1. Open **APIs → Voice & Audio → ElevenLabs…**. Enter an
-   [ElevenLabs API key](https://elevenlabs.io/docs/api-reference/authentication)
-   with access to list voices and generate speech or sound effects. Choose
-   **Connect**. Fritz stores the key and your voice selection in macOS Keychain.
-2. Choose a voice. **Refresh Voices** loads the first page of voices from
-   ElevenLabs, requesting up to 100. After relaunch, Fritz shows your saved
-   voice until you refresh.
-3. In desktop chat with a tool-capable model, try “Use ElevenLabs to say
-   ‘Welcome to the show’” or “Generate a sound effect of rain on a tin roof.”
-   Review the text and choose **Generate MP3**. ElevenLabs receives the
-   approved text and generation uses account credits. Fritz saves each MP3 in
-   **Downloads** and reports the filename to the chat model.
-
-Speech uses [Multilingual v2](https://elevenlabs.io/docs/api-reference/text-to-speech/convert)
-with up to 2,500 characters. [Sound effects](https://elevenlabs.io/docs/api-reference/text-to-sound-effects/convert)
-accept a description up to 450 characters. Turn off ElevenLabs to pause access
-or choose **Disconnect ElevenLabs** to remove the local key. Cancelling after
-submission may still use credits. Existing downloads remain on disk.
-
-### Service keys and access tokens
-
-Select **Service Keys** in **Settings → APIs** to find chat integrations that
-accept credentials. **Saved Service Keys** includes paused connections.
-Model connections remain under **All APIs** and **Remote Models**.
-
-1. Choose **Add Key…** for a service. **API Documentation** opens that
-   provider’s guide. Use a restricted key or a read-only token for the operation
-   you need. Enter just the credential, without an authorization prefix.
-2. Choose **Save and Enable**. Fritz saves the credential in the current
-   profile’s Keychain namespace. The first approved call checks access.
-   Provider plans, quotas and token expiration apply. Replace expired tokens
-   manually under **Manage…**.
-3. In desktop chat with a tool-capable model, name the service and the task.
-   Try “Use Tomorrow.io for the current weather in Osaka”, “Find the launch
-   checklist in Notion”, or “Translate ‘Welcome home’ into German with DeepL”.
-   Review the recipient and exact text before approving. Each request can
-   incur charges. Your selected chat model receives matching records or the
-   translation. For audio it receives the filename in Downloads.
-4. Turn off a service to pause it. **Manage… → Remove Key…** deletes its local
-   credential. Pausing, replacing or removing a key cancels that service’s
-   active requests. A submitted request may already have used credits.
-   Start a new turn after changing access. Revoke tokens with the service
-   itself when needed. Previous chats and downloads are unchanged.
-
-| Category | Supported operations |
-| --- | --- |
-| Voice & Audio | MP3 speech with Deepgram, Fish Audio, Mistral Voxtral, Speechify or Cartesia using the preset shown in Settings. [ElevenLabs](#elevenlabs) also offers voice selection and sound effects. |
-| Languages | Translate with DeepL Free, DeepL Pro or Google Cloud Translation. Identify a language with Detect Language. |
-| Web Search | Search with Brave Search, Tavily, Exa, Perplexity Search, Firecrawl, Parallel, Valyu, Linkup, You.com or Serper. |
-| News | Find articles with NewsAPI, GNews, Currents or NewsData.io. |
-| Workspace | Find Notion page titles, Slack messages, Linear issues by title, Dropbox and Box files by name, HubSpot contacts or Todoist tasks by filter. |
-| Places | Google Places text search, Yelp businesses by location, Foursquare places near a city, US National Park Service parks and PredictHQ events. |
-| Weather | Current Tomorrow.io conditions by location in metric units. |
-| Food & Nutrition | Spoonacular recipes, USDA FoodData Central foods and API Ninjas nutrition by portion. |
-| Markets | Find symbols with Finnhub, Twelve Data or Massive and crypto assets with CoinGecko’s Demo API. |
-| Sports | NBA players with BALLDONTLIE and football teams with API-Football. |
-| Shopping | Find US listings with an eBay application token. |
-| Books & Reference | Find books by title or author with Google Books. |
-| Science & Research | Find papers with Semantic Scholar or CORE. |
-| Arts & Entertainment | Pexels photo links, TMDB titles and people, YouTube and Vimeo videos, Listen Notes podcasts and Spotify tracks in the US catalog. |
-| Developer Tools | Search GitLab.com projects or Hugging Face models. |
-
-For Slack use a user token with message search access. Linear takes a personal
-API key, GitLab a private token, and TMDB a read access token. Dropbox, Box,
-Spotify, Vimeo and eBay require access tokens. For Notion, share the pages
-you want to search with your integration. Fritz only requests matching
-records. It does not open file contents, send messages or edit workspace
-records through these keys.
-
-These lookups take up to 200 characters and return selected fields from up to
-five matches. The new speech and translation services accept up to 1,500
-characters. Choose the DeepL entry matching your API plan. Each Google API
-needs its own setup here, independent of Google Workspace sign-in.
-
-### Public searches
-
-Turn on individual searches in **Settings → APIs**. All start off and need
-no API key. For example, enable Open Library and ask “Search Open Library
-for books by Ursula K. Le Guin.” Review the service and query before sending.
-The service receives the approved query and your selected chat model receives
-up to five results. Use public search terms only.
-
-| Category | Available searches |
-| --- | --- |
-| Books & Reference | Wikipedia articles, Wikidata entities, Open Library books, Library of Congress collections |
-| Science & Research | Crossref publications, Europe PMC literature, GBIF species |
-| Places | Open-Meteo city coordinates and time zones |
-| Arts & Entertainment | Art Institute of Chicago artworks, iTunes media, TVmaze series, MusicBrainz artists |
-| Developer Tools | GitHub public repositories, npm packages, Stack Overflow questions, Hacker News stories via Algolia |
-
-These chat tools follow the **Connected Apps and Channels** switch in Chat
-Context. They are unavailable to workers and inbound messaging channels.
-Changing search permissions cancels active API searches. Start a new turn
-to use the updated selection.
+For speech, sound effects, translation and language detection, see
+[Remote Models](providers.md#speech-and-language-tools).
 
 ## Apple Messages
 
@@ -177,8 +80,8 @@ mailbox or Drive. It cannot send Gmail or edit Google files.
    [Desktop app OAuth client](https://developers.google.com/identity/protocols/oauth2/native-app)
    for Fritz. Select [Use this client for an AI-powered agent](https://developers.google.com/workspace/guides/create-credentials#desktop-app)
    if offered. Download the JSON file and keep it private.
-4. In Fritz, select the apps, choose **Connect Google…**, then select the
-   JSON file. Sign in through your browser and approve the selected permissions.
+4. In Fritz, select the apps and choose **Connect Google…** below the
+   Google group. Select the JSON file. Sign in through your browser and approve the selected permissions.
    Return to Fritz and check the account shown in Settings.
 
 Try “Find my latest flight confirmation in Gmail” or “Find the trip budget in
@@ -198,17 +101,18 @@ Disconnecting leaves results already saved in chats intact.
 
 ## Calendar
 
-Use **Settings → Calendar** to select calendars that Fritz can read when
-you ask about your schedule in a desktop chat. Replies can link to the events
-they use. **Disconnect Calendar** disables
-those links.
+In **Settings → Connected Apps → Apple**, turn on **Calendar** and use
+**Choose Calendars** to select the calendars Fritz can read when you ask
+about your schedule in a desktop chat. No calendars are selected initially.
+Use **Allowed Calendars** to change your choices. Replies can link to the
+events they use. Turning off Calendar clears your choices and disables those links.
 You can also revoke macOS permission in **System Settings → Privacy & Security
 → Calendars**. macOS requires full events permission for Calendar reads.
 Fritz uses EventKit for read access only.
 
 ## WhatsApp
 
-Open **Settings → WhatsApp**, choose **Connect WhatsApp**, and scan the QR code
+Open **Settings → Communications → WhatsApp**, choose **Connect WhatsApp**, and scan the QR code
 from **WhatsApp → Settings → Linked Devices → Link a Device** on your phone.
 Under **Group access**, search for groups and set **Read** and **Write**
 independently for each one. New groups start with both off. Fritz stores the
@@ -235,17 +139,34 @@ pending work, or turn off **Remote control** to revoke command access.
 
 ## Telegram
 
-Create a dedicated Telegram bot with BotFather. In **Settings → Telegram**,
+Create a dedicated Telegram bot with BotFather. In **Settings → Communications → Telegram**,
 enter the bot token, then send the displayed pairing command in a private chat
 with the bot. Fritz stores the connection in Keychain. Use **Send
 Test Notification** to check delivery. Enable **Remote control** to use
 `/fritz <message>` from that chat while Fritz is open. Use a dedicated bot
 without a webhook or another app polling its updates.
 
+## Slack
+
+Fritz sends approved messages to one Slack channel. It does not read Slack
+history or accept remote commands.
+
+1. Create a [Slack app](https://api.slack.com/apps) for your workspace. Under
+   **OAuth & Permissions**, add the [`chat:write` bot scope](https://docs.slack.dev/reference/methods/chat.postMessage/)
+   and [`channels:read` for a public channel or `groups:read` for a private channel](https://docs.slack.dev/reference/methods/conversations.info/).
+2. Install the app in the workspace and invite the bot to the channel. Copy
+   the channel ID from the channel details in Slack.
+3. In **Settings → Communications → Slack**, enter the bot token and channel ID.
+   Choose **Connect Slack**. Fritz verifies the workspace and channel membership
+   before saving the connection in Keychain.
+4. Check the displayed workspace, channel name and ID. **Send Test Notification**
+   posts a real message to that channel. **Disconnect Slack** removes the
+   local connection. To change destinations, disconnect and reconnect.
+
 ## Send a message from chat
 
-In desktop chat, name the writable WhatsApp group or the linked Telegram
-chat. Review the destination and message before sending. Each send goes to
+In desktop chat, name the writable WhatsApp group, linked Telegram chat
+or configured Slack channel. Review the destination and message before sending. Each send goes to
 one destination. For similar group names, check the WhatsApp group ID. Integrated sends do not require remote control.
 
 See [integration services](integrations.md) for the underlying APIs.

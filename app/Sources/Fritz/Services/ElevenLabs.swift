@@ -130,7 +130,7 @@ import Security
                   approve: @MainActor (IntegrationApproval) async -> Bool) async throws -> URL {
         try require(revision)
         guard let connection, enabled else {
-            throw AgentFailure(message: "Enable ElevenLabs in Settings → APIs.")
+            throw AgentFailure(message: "Enable ElevenLabs in Remote Models.")
         }
         let kind = effect ? "Sound Effect" : "Speech"
         let destination = effect ? "ElevenLabs" : "ElevenLabs · \(connection.voice.name)"

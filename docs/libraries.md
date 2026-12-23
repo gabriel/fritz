@@ -528,7 +528,11 @@ but cannot undo a command already executing. See
 `ModelsCatalogView(store:runtime:location:)` supplies separate Local Models and
 Remote Models lists in Fritz's model windows. Remote rows represent saved
 provider connections or unconfigured presets (including Ollama), with recent-first, comma-separated
-model summaries truncated at the tail. `ModelsStore.pickerModels` combines
+model summaries truncated at the tail. Hosts can also supply `toolProviders`
+to include remote speech and language tools in search, capability filters and
+sorting. Each `RemoteToolProvider` supplies a setup action and status. The host
+owns its credentials and execution. These rows stay out of the chat picker
+and provider export. `ModelsStore.pickerModels` combines
 ready connections with local downloads and the bundled remote chat catalog;
 unconfigured entries remain candidates, not usable connection identities.
 `ModelProviderEditor(title:primaryActionTitle:content:)` supplies native sheet
@@ -678,8 +682,9 @@ hosts supply their own catalogs and send policy.
 instance backed by the host's event stream and cancellation callback. Fritz uses
 its private agent transport. `ModelStorageLocation(storage:)` renders the native
 pop-up path control in Settings, stages selections, asks Move Models / Keep Existing
-/ Cancel when needed, and presents native cancellable progress.
-`ModelStorageDestination(storage:)` shows a read-only destination and Change button
+/ Cancel when needed, and presents native cancellable progress. Hosts can pass
+a new `refreshID` to retry loading the location from a separate action.
+`ModelStorageDestination(storage:)` shows a read-only destination and Change Folder button
 in download/setup views. It uses the native openSettings action and sets
 `settingsRequestID`; the host selects General, reveals its storage preference, and consumes the request
 so ordinary Settings commands retain the selected page. `ModelProviderEditor` takes

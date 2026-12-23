@@ -21,6 +21,23 @@ public struct FritzButton<Label: View>: View {
     }
 }
 
+/// Trailing actions outside grouped rows, independent of the footer’s caption style.
+public struct FritzFormActions<Content: View>: View {
+    private let content: Content
+
+    public init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    public var body: some View {
+        HStack(spacing: 8) { content }
+            .modifier(FritzGlassControlGroup())
+            .font(.body)
+            .foregroundStyle(.primary)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+    }
+}
+
 /// A circular action with a required accessible name and a matching default tooltip.
 public struct FritzIconButton<Icon: View>: View {
     private let title: LocalizedStringKey
@@ -53,6 +70,7 @@ public struct FritzIconButton<Icon: View>: View {
 
 /// A standalone menu that sits alongside circular actions. Menu items stay native.
 public struct FritzIconMenu<Content: View>: View {
+    @Environment(\.fritzAllowsGlass) private var allowsGlass
     private let title: LocalizedStringKey
     private let systemImage: String
     private let content: Content
@@ -64,20 +82,33 @@ public struct FritzIconMenu<Content: View>: View {
     }
 
     public var body: some View {
-        Menu(title, systemImage: systemImage) { content }
+        let menu = Menu(title, systemImage: systemImage) { content }
             .labelStyle(.iconOnly)
             .menuIndicator(.hidden)
-            .modifier(FritzActionStyle(isPrimary: false, shape: .circle))
             .help(title)
+        if #available(macOS 26.0, *), allowsGlass {
+            // A native macOS menu draws its own bezel even with a glass button style.
+            menu.menuStyle(.borderlessButton)
+                .frame(minWidth: 24, minHeight: 24)
+                .glassEffect(.regular.interactive(), in: .circle)
+        } else {
+            menu.buttonStyle(.bordered)
+        }
     }
 }
 
+extension EnvironmentValues {
+    /// A host can require opaque controls for its entire subtree, including glass groups.
+    @Entry var fritzAllowsGlass = true
+}
+
 struct FritzActionStyle: ViewModifier {
+    @Environment(\.fritzAllowsGlass) private var allowsGlass
     let isPrimary: Bool
     let shape: ButtonBorderShape
 
     @ViewBuilder func body(content: Content) -> some View {
-        if #available(macOS 26.0, *) {
+        if #available(macOS 26.0, *), allowsGlass {
             if isPrimary {
                 content.buttonStyle(.glassProminent).buttonBorderShape(shape)
             } else {

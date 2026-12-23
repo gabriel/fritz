@@ -84,10 +84,11 @@ extension View {
 }
 
 public struct FritzGlassControlGroup: ViewModifier {
+  @Environment(\.fritzAllowsGlass) private var allowsGlass
   public init() {}
   @ViewBuilder
   public func body(content: Content) -> some View {
-    if #available(macOS 26.0, *) {
+    if #available(macOS 26.0, *), allowsGlass {
       GlassEffectContainer(spacing: 6) {
         content
       }

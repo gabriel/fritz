@@ -308,14 +308,18 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
                     }
                     if nativeModel.state == .installed {
                         if let url = nativeModel.installedURL {
-                            installedFileRow(url)
+                            LabeledContent("Installed at") {
+                                Text((url.path as NSString).abbreviatingWithTildeInPath)
+                                    .lineLimit(1).truncationMode(.middle).help(url.path).textSelection(.enabled)
+                            }
                         } else if let directory = nativeModel.downloadDirectory {
                             LabeledContent("Stored in", value: (directory.path as NSString).abbreviatingWithTildeInPath)
                         }
                     }
                     if initialModel == nil && nativeModel.state != .installed {
-                        ModelStorageDestination(storage: store.modelStorage)
-                            .disabled(nativeModel.state.isBusy)
+                        LabeledContent("Saving to") {
+                            ModelStorageDestinationLabel(storage: store.modelStorage)
+                        }
                     }
                 } footer: {
                     if initialModel != nil {
@@ -334,10 +338,28 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
                     if let duplicateConnection {
                         duplicateWarning(duplicateConnection)
                     }
-                    if nativeModel.isDownloading {
-                        Button("Stop Download") { nativeModel.stopDownload() }.padding(.top, 6)
-                    } else if !nativeModel.state.isBusy && nativeModel.state != .installed {
-                        Button("Download") { nativeModel.install() }.padding(.top, 6)
+                    if nativeModel.state == .installed {
+                        if let url = nativeModel.installedURL {
+                            FritzFormActions {
+                                FritzIconButton("Copy Path", systemImage: "doc.on.doc") {
+                                    NSPasteboard.general.clearContents()
+                                    NSPasteboard.general.setString(url.path, forType: .string)
+                                }
+                                FritzIconButton("Show in Finder", systemImage: "folder") {
+                                    NSWorkspace.shared.activateFileViewerSelecting([url])
+                                }
+                            }
+                        }
+                    } else {
+                        FritzFormActions {
+                            ModelStorageSettingsButton(storage: store.modelStorage)
+                                .disabled(nativeModel.state.isBusy)
+                            if nativeModel.isDownloading {
+                                FritzButton("Stop Download") { nativeModel.stopDownload() }
+                            } else if !nativeModel.state.isBusy {
+                                FritzButton("Download") { nativeModel.install() }
+                            }
+                        }
                     }
                     if let error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
                 }
@@ -374,26 +396,6 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
         preset.provider == .fritz
     }
 
-    private func installedFileRow(_ url: URL) -> some View {
-        LabeledContent("Installed at") {
-            HStack(spacing: 8) {
-                Text((url.path as NSString).abbreviatingWithTildeInPath)
-                    .lineLimit(1).truncationMode(.middle).help(url.path).textSelection(.enabled)
-                Button("Copy Path", systemImage: "doc.on.doc") {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(url.path, forType: .string)
-                }
-                .help("Copy Path")
-                Button("Show in Finder", systemImage: "folder") {
-                    NSWorkspace.shared.activateFileViewerSelecting([url])
-                }
-                .help("Show in Finder")
-            }
-            .labelStyle(.iconOnly)
-            .buttonStyle(.borderless)
-        }
-    }
-
     private var localRuntimeSection: some View {
         let status = localSession.status
         return Section {
@@ -410,15 +412,6 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
                             .frame(width: 80)
                             .accessibilityHidden(true)
                     }
-                    if status == .running || status == .starting || status == .stopping {
-                        Button("Stop") { localModels.stop(nativeModel.selectedModelID) }
-                            .disabled(status == .stopping)
-                    } else {
-                        Button("Start") { localModels.start(nativeModel.selectedModelID) }
-                            .disabled(nativeModel.state != .installed || (managesLocalAPI && (
-                                localModels.isLoading || !localModels.installedIDs.contains(nativeModel.selectedModelID)
-                            )))
-                    }
                 }
             }
             if managesLocalAPI, let address = localModels.service.address {
@@ -430,6 +423,17 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
         } header: {
             Text(managesLocalAPI ? "Local API" : "Decision Model")
         } footer: {
+            FritzFormActions {
+                if status == .running || status == .starting || status == .stopping {
+                    FritzButton("Stop") { localModels.stop(nativeModel.selectedModelID) }
+                        .disabled(status == .stopping)
+                } else {
+                    FritzButton("Start") { localModels.start(nativeModel.selectedModelID) }
+                        .disabled(nativeModel.state != .installed || (managesLocalAPI && (
+                            localModels.isLoading || !localModels.installedIDs.contains(nativeModel.selectedModelID)
+                        )))
+                }
+            }
             if let error = localSession.error ?? (managesLocalAPI ? localModels.service.error ?? localModels.error : nil) {
                 Text(error).foregroundStyle(.red).textSelection(.enabled)
             }
@@ -449,11 +453,10 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
                         }
                     }
                     .labelsHidden().privacySensitive().accessibilityLabel(apiKeyTitle)
-                    Button(isAPIKeyVisible ? "Hide API Key" : "Show API Key", systemImage: isAPIKeyVisible ? "eye.slash" : "eye") {
-                        isAPIKeyVisible.toggle()
-                    }
-                    .labelStyle(.iconOnly).frame(width: 24, height: 20).disabled(apiKey.isEmpty)
-                    .help(isAPIKeyVisible ? "Hide API Key" : "Show API Key")
+                    Toggle("Show", isOn: $isAPIKeyVisible)
+                        .toggleStyle(.checkbox)
+                        .accessibilityLabel("Show API Key")
+                        .disabled(apiKey.isEmpty && !isAPIKeyVisible)
                 }
             }
             if let model = preset.provider.decisionModel {
@@ -463,22 +466,25 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
                 if usesBedrockProfile {
                     providerField("Inference Profile ID", text: $modelID)
                         .autocorrectionDisabled()
-                } else { LabeledContent("Models") {
-                    HStack(spacing: 8) {
+                } else {
+                    LabeledContent("Models") {
                         Text(isDiscovering ? "Loading…" : "\(models.count) available").foregroundStyle(.secondary)
-                        Button("Show Models") { showsModels = true }
-                            .disabled(models.isEmpty)
-                            .sheet(isPresented: $showsModels) {
-                                ProviderModelsSheet(models: models, recentModelIDs: store.recentIDs, connectionID: id, provider: preset)
-                            }
-                        Button("Refresh Models", systemImage: "arrow.clockwise") { refreshID += 1 }
-                            .labelStyle(.iconOnly).frame(width: 24, height: 20).help("Refresh Models")
-                            .disabled(isDiscovering).opacity(isDiscovering ? 0 : 1)
-                            .overlay { if isDiscovering { ProgressView().controlSize(.small) } }
-                    }.frame(minHeight: 20)
-                } }
+                    }
+                }
             }
         } footer: {
+            if preset.provider.decisionModel == nil && initialModel == nil && !usesBedrockProfile {
+                FritzFormActions {
+                    FritzButton("Show Models") { showsModels = true }
+                        .disabled(models.isEmpty)
+                        .sheet(isPresented: $showsModels) {
+                            ProviderModelsSheet(models: models, recentModelIDs: store.recentIDs, connectionID: id, provider: preset)
+                        }
+                    FritzIconButton("Refresh Models", systemImage: "arrow.clockwise") { refreshID += 1 }
+                        .disabled(isDiscovering).opacity(isDiscovering ? 0 : 1)
+                        .overlay { if isDiscovering { ProgressView().controlSize(.small) } }
+                }
+            }
             if let duplicateConnection {
                 duplicateWarning(duplicateConnection)
             }
@@ -795,7 +801,7 @@ struct ProviderModelsSheet: View {
                 if matches.isEmpty { ContentUnavailableView.search(text: searchText) }
             }
         } actions: {
-            Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
+            FritzButton("Done") { dismiss() }.keyboardShortcut(.cancelAction)
         }
         .padding(.top, 12)
         .frame(width: 520)

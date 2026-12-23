@@ -38,7 +38,8 @@ private actor EventKitCalendarReader: CalendarReading {
     nonisolated var authorized: Bool { EKEventStore.authorizationStatus(for: .event) == .fullAccess }
 
     func requestAccess() async throws -> Bool {
-        try await store.requestFullAccessToEvents()
+        do { return try await store.requestFullAccessToEvents() }
+        catch where EKEventStore.authorizationStatus(for: .event) == .denied { return false }
     }
 
     func calendars() -> [CalendarOption] {
@@ -93,7 +94,7 @@ private actor EventKitCalendarReader: CalendarReading {
     private(set) var selected: Set<String> = []
     private(set) var authorized = false
     private(set) var isConnecting = false
-    private(set) var error: String?
+    private(set) var issue: ConnectedAppIssue?
     private var revision = UUID()
     private let database: AppDatabase
     private let reader: any CalendarReading
@@ -108,7 +109,7 @@ private actor EventKitCalendarReader: CalendarReading {
                 connected = true
             }
         } catch {
-            self.error = error.localizedDescription
+            issue = .failure(error.localizedDescription)
         }
     }
 
@@ -125,6 +126,11 @@ private actor EventKitCalendarReader: CalendarReading {
         } else {
             calendars = []
         }
+        if authorized {
+            if case .denied = issue { issue = nil }
+        } else if connected, issue == nil {
+            issue = .denied("Calendars")
+        }
     }
 
     func connect() async {
@@ -138,14 +144,17 @@ private actor EventKitCalendarReader: CalendarReading {
                 guard revision == self.revision else { return }
                 guard granted, reader.authorized else {
                     authorized = false
-                    error = "Allow Fritz in System Settings → Privacy & Security → Calendars."
+                    issue = .denied("Calendars")
                     return
                 }
             }
+            try Task.checkCancellation()
             if !connected { try setSelection([]) }
             await refresh()
+        } catch is CancellationError {
+            return
         } catch {
-            if revision == self.revision { self.error = error.localizedDescription }
+            if revision == self.revision { issue = .failure(error.localizedDescription) }
         }
     }
 
@@ -154,7 +163,7 @@ private actor EventKitCalendarReader: CalendarReading {
         var ids = selected
         if enabled { ids.insert(id) } else { ids.remove(id) }
         do { try setSelection(ids) }
-        catch { self.error = error.localizedDescription }
+        catch { issue = .failure(error.localizedDescription) }
     }
 
     func disconnect() {
@@ -164,9 +173,9 @@ private actor EventKitCalendarReader: CalendarReading {
         calendars = []
         do {
             try database.disconnectCalendar()
-            error = nil
+            issue = nil
         } catch {
-            self.error = error.localizedDescription
+            issue = .failure(error.localizedDescription)
         }
     }
 
@@ -175,7 +184,7 @@ private actor EventKitCalendarReader: CalendarReading {
         revision = UUID()
         selected = ids
         connected = true
-        error = nil
+        issue = nil
     }
 
     func scope() -> Scope? {

@@ -132,8 +132,8 @@ the following surfaces, include these behaviors:
   mention, a connected app and a read-only test folder. Remove the folder and
   confirm it stays detached on chat switch. Disable memory sharing, check the
   next request, then re-enable it. Open Manage with no saved entries.
-  Check the compact sheet, Liquid Glass controls and sharing notice in both
-  appearances. Add a synthetic fact with Return, then another with Add. Check
+  Check the compact sheet and Liquid Glass controls in both appearances. Hover
+  over the info icon beside Done to read the sharing notice. Add a synthetic fact with Return, then another with Add. Check
   sheet resizing, search, and the empty state after deleting the last entry.
   Confirm /remember prefills the field for review, check /memories, and compare
   Chat Context with a mock request after compaction. Verify /forget
@@ -227,37 +227,61 @@ the following surfaces, include these behaviors:
   Verify messages remain visible, the latest message stays above the composer
   when following, and scrolling reaches both ends without blank overscroll.
 - **Model storage:** native pop-up path control aligned at the trailing edge in General Settings; download setup
-  shows the destination and Change opens General directly at Model Storage,
+  shows the destination and Change Folder opens General directly at Model Storage,
   shared persisted default across windows/relaunch, chooser cancellation, empty storage,
   Move Models/Keep Existing/Cancel with existing files, actual installed folder display,
   progress cancellation/retry, conflict and active-use errors, and Quit during a move.
-- **APIs** — Open APIs → Search APIs and check the Settings sidebar selection.
-  Search for “speech”, “developer” and a missing service in both appearances.
-  Clear the search, navigate category menus and try a model editor and a
-  connected app. Cancel setup and check that Quit remains available. With
-  fixtures only, verify connection errors, voice refresh, selection restoration,
-  disconnection and public search toggles. In Chat Context compare enabled
-  tools before and after a change. Review and decline a query and a generation,
-  then approve a fixture generation and verify the MP3 in Downloads.
-  Compare All APIs, Service Keys and Saved Service Keys with no saved keys
-  and after adding a fixture credential. Check the Add Key sheet, cancellation,
-  duplicate names across categories, pause and relaunch, replacement while a
-  request awaits approval, removal confirmation and Quit. Confirm a paused
-  service remains in the saved list and disappears from the chat tool schema.
+- **Connected Apps** — Open Settings → Connected Apps and check that Calendar
+  appears in the Apple group. Check a new connection, an empty
+  calendar list, selecting multiple calendars, restoring the selection and
+  disconnecting. Deny Contacts and check that the row explains how to restore
+  access without moving the switches or the Google section. Change another
+  switch, restore access in System Settings, then return and retry. Check long
+  errors, hover help and VoiceOver at minimum width in both appearances.
+  Confirm that Connect Google sits below the group, starts disabled and enables
+  when you select a service. Check cancellation, account access errors and
+  Disconnect Google.
+- **Communications** — Check WhatsApp, Telegram and Slack as separate sidebar
+  selections, including restoring the previously selected service. In Slack,
+  verify masked input, empty fields, invalid IDs and denied access. Check that
+  errors fit beside Connection and that the guide and actions stay in place.
+  With a test workspace, verify the exact destination in the approval, decline
+  a send, disconnect and confirm that a pending approval cannot send.
+  Check that Telegram and WhatsApp connection, pairing,
+  refresh and test actions appear outside filled rows. Verify Liquid Glass
+  on macOS 26 and later and native buttons on earlier versions.
+- **Remote speech and language tools** — Search Remote Models for “TTS”,
+  “translation” and a voice name in both appearances. Check capability filters,
+  column sorting, and that filtering to LLMs or Decision Models hides these tools.
+  Open setup from the toolbar, double-click and context menu. With fixtures only,
+  check loading and cancellation, Refresh Voices beside the sheet actions,
+  pause and relaunch, key
+  replacement during approval and removal confirmation. Confirm that a paused
+  provider disappears from the chat tool schema and that tool providers never
+  appear in the chat picker. Check Quit during setup.
 - **Settings:** exactly one app-menu Settings item and Command-comma reopening the
-  selected page. Navigate the Chat, Integrations, and Advanced sidebar groups by
+  selected page. Navigate the Chat, Integrations, Communications and Advanced sidebar groups by
   keyboard and confirm the visible controls or empty state track the selection.
   OpenUI appears under Advanced. Check the shared title-free
   unified toolbar, native traffic lights, a
   persistent sidebar without a toggle, and a detail background that fills its
   column in light/dark appearance. Verify that pane names appear in the sidebar
   and each detail starts with its controls or status. Check the row spacing
-  and borderless group fills. General appearance,
-  update channel, and CLI install feedback. Click the label, blank space, and
-  chevron in General’s Licenses row. Verify the sheet scrolls through the local
+  and borderless group fills. Hover over the info icons in Connected Apps,
+  WhatsApp, Memory, Harness, Tools and Service. Verify that the explanations
+  appear without moving controls, that VoiceOver reads them, and that errors
+  and setup links stay visible without hovering.
+  Check each pane for standalone actions outside
+  filled rows, including Retry in Downloads and Tools. Check Liquid Glass on
+  macOS 26 and the native fallback on older systems. Verify the prompt editors,
+  sharing controls and Debug test toasts. In General, check appearance,
+  update channel, and CLI install feedback. Open Licenses from Maintenance.
+  Verify the sheet scrolls through the local
   model licenses and Ollama link and closes with Done. In Memory, verify inline
   entry in both empty and populated states. Check blank and oversized input,
-  search, double-click editing, Cancel, and deletion from the row menu. Confirm
+  search, double-click editing, Cancel, and deletion from the context menu.
+  Check that Memory Actions beside search targets the selected memory and
+  disables when the selection is filtered out or an edit is in progress. Confirm
   an unfinished addition survives editing another memory. In long Settings
   pages, check that overlay and always-visible scrollbars stay on the right
   edge of the detail column.
@@ -297,10 +321,9 @@ the following surfaces, include these behaviors:
   owns these actions and includes API services such as Ollama. Model licenses are
   under Settings → General → Licenses, with no license links in setup/download sheets.
   A selected local model opens a content-sized native sheet with a leading-aligned
-  details grid, consistent row spacing and outer margins. Model/download/memory
-  records and Saving to sit inline beside Change; no grouped
-  record card, redundant Not installed status, fixed-height empty area, or separate
-  destination footer. Check long names, wrapped errors, linear progress, memory
+  details grid, consistent row spacing and outer margins. Saving to belongs in
+  the grid with the other model details. Verify Change Folder appears in the
+  action area with Close and the current download action until installation. Check long names, wrapped errors, linear progress, memory
   warnings, Settings navigation, Escape, and Command-Q after presentation updates.
   With fresh preferences, Local Models selects Local and sorts the flat table
   by release date, newest first. Verify standalone Ollama Library entries are
@@ -450,7 +473,8 @@ Keep the environment and behavior assertions when changing keyboard handling.
 
 Use `FritzButton` for standalone actions, `FritzIconButton` for circular icon
 actions and `FritzIconMenu` for menus beside them. Set `isPrimary: true` for
-the emphasized button. Set keyboard shortcuts, roles and disabled states
+the emphasized button. Use `FritzFormActions` in a section footer to keep actions
+outside filled rows. Set keyboard shortcuts, roles and disabled states
 independently. The shared style in `Sources/FritzUI/FritzButton.swift` owns
 Liquid Glass and the native fallback. Keep system dialogs, toolbar commands,
 menu items and full-row disclosures native.
@@ -555,9 +579,10 @@ Coverage includes model search, empty/no-results, recents/selection, badges,
 Bedrock and generic adapter separation, horizontal provider filters, provider
 categories/search, and enabled/disabled content, primary, inline, link, panel,
 and toolbar buttons in
-both color schemes. Floating Liquid Glass styles produce incomplete transparent
-readbacks with this renderer on macOS 26; verify those styles in the staged app
-instead of committing blank baselines. App-specific loading/error, streaming,
+both color schemes. On macOS 26, capturing Liquid Glass with `cacheDisplay`
+can leave the entire sheet transparent. Both FritzUI snapshot hosts request
+the native opaque controls used by dialogs with Reduce Transparency enabled.
+Verify glass, tint and focus in the staged app. Never accept blank baselines. App-specific loading/error, streaming,
 keyboard routing, and persistence
 still require the native workflow checks above. Hosted form fixtures cover form content. Use the attached-sheet fixtures for
 actual sheet sizing, and check shortcuts and modal shutdown in the staged app. Snapshot comparisons

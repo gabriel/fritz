@@ -18,12 +18,17 @@ struct IntegrationApproval: Identifiable, Codable {
         case "Create Reminder": "Review reminder"
         case "Generate MP3": "Review audio"
         case "Translate": "Review translation"
-        case "Search": "Review search"
+        case "Identify Language": "Review language detection"
         case "Open Draft": "Review mail draft"
         case "Open in Messages": "Review message draft"
         default: "Review message"
         }
     }
+}
+
+enum ConnectedAppIssue: Equatable {
+    case denied(String)
+    case failure(String)
 }
 
 @MainActor @Observable final class DesktopIntegrations {
@@ -42,25 +47,9 @@ struct IntegrationApproval: Identifiable, Codable {
     enum Tool: String, CaseIterable {
         case apiSpeech = "api_speech"
         case apiTranslate = "api_translate"
-        case apiLookup = "api_lookup"
+        case apiDetectLanguage = "api_detect_language"
         case speech = "elevenlabs_speech"
         case soundEffect = "elevenlabs_sound_effect"
-        case wikipedia = "search_wikipedia"
-        case wikidata = "search_wikidata"
-        case openLibrary = "search_open_library"
-        case libraryOfCongress = "search_library_of_congress"
-        case crossref = "search_crossref"
-        case europePMC = "search_europe_pmc"
-        case gbif = "search_gbif"
-        case openMeteo = "search_open_meteo"
-        case artInstitute = "search_art_institute"
-        case itunes = "search_itunes"
-        case tvmaze = "search_tvmaze"
-        case musicBrainz = "search_music_brainz"
-        case github = "search_github"
-        case npm = "search_npm"
-        case stackOverflow = "search_stack_overflow"
-        case hackerNews = "search_hacker_news"
         case listWhatsAppGroups = "list_whatsapp_groups"
         case readWhatsAppMessages = "read_whatsapp_messages"
         case sendMessage = "channel_send"
@@ -81,8 +70,15 @@ struct IntegrationApproval: Identifiable, Codable {
     enum Channel: String, CaseIterable {
         case whatsapp
         case telegram
+        case slack
 
-        var title: String { self == .whatsapp ? "WhatsApp" : "Telegram" }
+        var title: String {
+            switch self {
+            case .whatsapp: "WhatsApp"
+            case .telegram: "Telegram"
+            case .slack: "Slack"
+            }
+        }
     }
 
     struct Scope {
@@ -92,7 +88,6 @@ struct IntegrationApproval: Identifiable, Codable {
         let googleRevision: UUID
         let apiGrants: [String: APIConnections.Grant]
         let audioRevision: UUID
-        let searchRevision: UUID
 
         var writableChannels: [String] {
             destinations.compactMap { channel, groups in
@@ -103,28 +98,28 @@ struct IntegrationApproval: Identifiable, Codable {
 
     let apiConnections = APIConnections(keychainService: LegacyProfiles.shared.current.keychainService, configuration: .ephemeral)
     let elevenLabs = ElevenLabs(keychainService: LegacyProfiles.shared.current.keychainService, configuration: .ephemeral)
-    private(set) var searches: Set<String> = []
-    private var searchRevision = UUID()
-    private var searchTransport = APITransport(configuration: .ephemeral)
     let google = GoogleWorkspace(keychainService: LegacyProfiles.shared.current.keychainService, configuration: .ephemeral)
     let telegram = TelegramChannel()
+    let slack: SlackChannel
     private let whatsapp: WhatsAppChannel
     private let messagesHistory: AppleMessagesHistory
     private let personalData = MacPersonalData()
     private let database: AppDatabase
     private var access: Set<Access> = []
     private var revisions: [Access: UUID] = [:]
-    private(set) var error: String?
+    private(set) var loadError: String?
+    private(set) var issues: [Access: ConnectedAppIssue] = [:]
 
-    init(database: AppDatabase, agent: AgentClient, messagesHistory: AppleMessagesHistory = AppleMessagesHistory()) {
+    init(database: AppDatabase, agent: AgentClient, messagesHistory: AppleMessagesHistory = AppleMessagesHistory(),
+         slack: SlackChannel = SlackChannel()) {
+        self.slack = slack
         self.messagesHistory = messagesHistory
         self.database = database
         whatsapp = WhatsAppChannel(agent: agent)
         do {
             access = try database.setting("desktopIntegrationAccess") ?? []
-            searches = try database.setting("enabledAPISearches") ?? []
             revisions = Dictionary(uniqueKeysWithValues: Access.allCases.map { ($0, UUID()) })
-        } catch { self.error = "Could not load integration settings." }
+        } catch { loadError = "Could not load integration settings. Reopen Fritz and try again." }
     }
 
     func start(agent: AgentClient) {
@@ -140,6 +135,7 @@ struct IntegrationApproval: Identifiable, Codable {
         }
         whatsapp.start(reply: reply)
         telegram.start(reply: reply)
+        slack.start()
         google.start()
         elevenLabs.start()
         apiConnections.start()
@@ -149,13 +145,25 @@ struct IntegrationApproval: Identifiable, Codable {
         google.stop()
         elevenLabs.stop()
         apiConnections.stop()
-        searchRevision = UUID()
-        searchTransport.session.invalidateAndCancel()
+        slack.stop()
         telegram.stop()
         whatsapp.stop()
     }
 
     func isEnabled(_ permission: Access) -> Bool { access.contains(permission) }
+
+    func refreshPermissions() {
+        for (permission, allowed) in [
+            (Access.contacts, MacPersonalData.contactsAllowed),
+            (.reminders, MacPersonalData.remindersAllowed),
+        ] {
+            if allowed {
+                if case .denied = issues[permission] { issues[permission] = nil }
+            } else if isEnabled(permission), issues[permission] == nil {
+                issues[permission] = .denied(permission.title)
+            }
+        }
+    }
 
     func set(_ permission: Access, enabled: Bool) async {
         do {
@@ -163,11 +171,13 @@ struct IntegrationApproval: Identifiable, Codable {
                 switch permission {
                 case .contacts:
                     guard try await personalData.requestContacts() else {
-                        throw AgentFailure(message: "Allow Fritz in System Settings → Privacy & Security → Contacts.")
+                        issues[permission] = .denied(permission.title)
+                        return
                     }
                 case .reminders:
                     guard try await personalData.requestReminders() else {
-                        throw AgentFailure(message: "Allow Fritz in System Settings → Privacy & Security → Reminders.")
+                        issues[permission] = .denied(permission.title)
+                        return
                     }
                 case .messagesHistory:
                     try await messagesHistory.checkAccess()
@@ -180,18 +190,8 @@ struct IntegrationApproval: Identifiable, Codable {
             try database.set(updated, for: "desktopIntegrationAccess")
             access = updated
             revisions[permission] = UUID()
-            error = nil
-        } catch is CancellationError {} catch { self.error = error.localizedDescription }
-    }
-
-    func set(_ api: PublicSearch, enabled: Bool) throws {
-        var next = searches
-        if enabled { next.insert(api.id.rawValue) } else { next.remove(api.id.rawValue) }
-        try database.set(next, for: "enabledAPISearches")
-        searches = next
-        searchRevision = UUID()
-        searchTransport.session.invalidateAndCancel()
-        searchTransport = APITransport(configuration: .ephemeral)
+            issues[permission] = nil
+        } catch is CancellationError {} catch { issues[permission] = .failure(error.localizedDescription) }
     }
 
     func scope() async -> Scope {
@@ -214,9 +214,8 @@ struct IntegrationApproval: Identifiable, Codable {
         tools.formUnion(google.tools)
         tools.formUnion(apiConnections.grants.values.map(\.tool))
         if elevenLabs.enabled { tools.formUnion([.speech, .soundEffect]) }
-        for api in PublicSearch.all where searches.contains(api.id.rawValue) { tools.insert(api.id) }
         return Scope(tools: tools, destinations: destinations, revisions: revisions, googleRevision: google.revision,
-                     apiGrants: apiConnections.grants, audioRevision: elevenLabs.revision, searchRevision: searchRevision)
+                     apiGrants: apiConnections.grants, audioRevision: elevenLabs.revision)
     }
 
     func execute(_ tool: Tool, details: String?, scope: Scope,
@@ -227,7 +226,7 @@ struct IntegrationApproval: Identifiable, Codable {
         }
         do {
             switch tool {
-            case .apiLookup, .apiTranslate, .apiSpeech:
+            case .apiDetectLanguage, .apiTranslate, .apiSpeech:
                 return try await apiConnections.execute(tool, args: args, scope: scope.apiGrants,
                                                         directory: .downloadsDirectory, approve: approve)
             case .speech, .soundEffect:
@@ -367,20 +366,6 @@ struct IntegrationApproval: Identifiable, Codable {
                 service.recipients = [to]
                 service.perform(withItems: [text])
                 return ["composerRequested": true]
-            default:
-                guard let api = PublicSearch.all.first(where: { $0.id == tool }) else {
-                    throw AgentFailure(message: "Unknown search service.")
-                }
-                let query = try required(args, "query", limit: 200)
-                try requireSearch(tool, scope)
-                guard await approve(.init(title: "Share Search Query?", destination: api.name,
-                                          content: query, action: "Search")) else {
-                    return ["error": "Search declined. Do not retry."]
-                }
-                try requireSearch(tool, scope)
-                let results = try await api.search(query, using: searchTransport)
-                try requireSearch(tool, scope)
-                return ["source": api.name, "results": results]
             }
         } catch is CancellationError {
             return ["error": "The action was cancelled."]
@@ -389,17 +374,11 @@ struct IntegrationApproval: Identifiable, Codable {
         }
     }
 
-    private func requireSearch(_ tool: Tool, _ scope: Scope) throws {
-        try Task.checkCancellation()
-        guard searchRevision == scope.searchRevision, searches.contains(tool.rawValue) else {
-            throw AgentFailure(message: "API access changed. Start a new turn.")
-        }
-    }
-
     private func service(for channel: Channel) -> any MessagingChannel {
         switch channel {
         case .whatsapp: whatsapp
         case .telegram: telegram
+        case .slack: slack
         }
     }
 

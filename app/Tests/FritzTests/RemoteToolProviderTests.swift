@@ -3,96 +3,47 @@ import Fritz
 import XCTest
 @testable import FritzApp
 
-@MainActor final class APIDirectoryTests: XCTestCase {
-    func testSearchCombinesCategoryAndCapabilityAndOmitsEmptyGroups() {
-        let groups = APIEntry.groups(matching: " TTS   audio ")
-        XCTAssertEqual(groups.map(\.id), [.audio])
-        let names = groups.flatMap(\.entries).map(\.name)
-        XCTAssertTrue(names.contains("ElevenLabs") && names.contains("Deepgram"))
-        XCTAssertFalse(names.contains("DeepL Free"))
-        XCTAssertTrue(APIEntry.groups(matching: "wikipedia", filter: .keys).isEmpty)
-        XCTAssertEqual(APIEntry.groups(matching: "text-to-speech").first?.entries.first?.name, "ElevenLabs")
-        XCTAssertEqual(APIEntry.groups(matching: "sheets").first?.entries.first?.name, "Google Drive")
-        XCTAssertTrue(APIEntry.groups(matching: "no-such-api").isEmpty)
-    }
-
-    func testRevokingSearchDuringApprovalInvalidatesTheTurnEvenAfterReenabling() async throws {
-        let root = try directory()
-        let database = AppDatabase(directory: root)
-        let api = try XCTUnwrap(PublicSearch.all.first { $0.id == .github })
-        let owner = DesktopIntegrations(database: database, agent: AgentClient())
-        defer { owner.stop() }
-        let before = await owner.scope()
-        XCTAssertFalse(before.tools.contains(.github))
-        try owner.set(api, enabled: true)
-        let restored = DesktopIntegrations(database: database, agent: AgentClient())
-        defer { restored.stop() }
-        let scope = await restored.scope()
-        XCTAssertTrue(scope.tools.contains(.github))
-        let result = await restored.execute(.github, details: #"{"query":"Swift"}"#, scope: scope) { approval in
-            XCTAssertEqual(approval.content, "Swift")
-            XCTAssertEqual(approval.destination, "GitHub")
-            do {
-                try restored.set(api, enabled: false)
-                try restored.set(api, enabled: true)
-            } catch { XCTFail("Could not change search access"); return false }
-            return true
-        }
-        XCTAssertTrue((result["error"] as? String)?.contains("changed") == true)
-    }
-
-    func testSearchEscapesQueryAndProjectsNestedRecords() async throws {
-        let transport = APITransport(configuration: configuration())
-        defer { transport.session.invalidateAndCancel() }
-        let api = try XCTUnwrap(PublicSearch.all.first { $0.id == .npm })
-        let results = try await api.search("c++ &size=100", using: transport)
-        XCTAssertEqual(results, [["package.name": "example", "package.links.npm": "https://example.test/package"]])
-    }
-
+@MainActor final class RemoteToolProviderTests: XCTestCase {
     func testSavedKeysAreIsolatedAndReplacementRevokesApproval() async throws {
         let service = "dev.fritz.tests.keys.\(UUID())"
         let root = try directory()
         let owner = APIConnections(keychainService: service, configuration: configuration())
-        let notion = try XCTUnwrap(KeyedAPI.all.first { $0.id == "notion_titles" })
-        let brave = try XCTUnwrap(KeyedAPI.all.first { $0.id == "brave_web" })
+        let detection = try XCTUnwrap(KeyedAPI.all.first { $0.id == "detect_language" })
+        let translation = try XCTUnwrap(KeyedAPI.all.first { $0.id == "deepl_free" })
         defer {
-            try? owner.remove(notion)
-            try? owner.remove(brave)
+            try? owner.remove(detection)
+            try? owner.remove(translation)
             owner.stop()
         }
-        XCTAssertThrowsError(try owner.save(notion, key: "key\nsecond-header", enabled: true))
-        try owner.save(notion, key: "notion-fixture", enabled: true)
-        try owner.save(brave, key: "brave-fixture", enabled: false)
+        XCTAssertThrowsError(try owner.save(detection, key: "key\nsecond-header", enabled: true))
+        try owner.save(detection, key: "detection-fixture", enabled: true)
+        try owner.save(translation, key: "translation-fixture", enabled: false)
         let restored = APIConnections(keychainService: service, configuration: configuration())
         restored.start()
         defer { restored.stop() }
         let original = restored.grants
-        XCTAssertNil(original[brave.id])
-        let matches = APIEntry.groups(matching: "web", filter: .saved, saved: restored.saved)
-        XCTAssertEqual(matches.flatMap(\.entries).map(\.name), ["Brave Search"])
-        try restored.save(brave, key: "", enabled: true)
-        let args = ["service": notion.id, "query": "Trip"]
-        let pages = try await restored.execute(.apiLookup, args: args, scope: original, directory: root) { approval in
-            XCTAssertTrue(approval.destination.contains("Notion"))
-            XCTAssertEqual(approval.content, "Trip")
+        XCTAssertNil(original[translation.id])
+        XCTAssertTrue(restored.saved.contains(translation.id))
+        try restored.save(translation, key: "", enabled: true)
+        let args = ["service": detection.id, "text": "Bonjour"]
+        let languages = try await restored.execute(.apiDetectLanguage, args: args, scope: original, directory: root) { approval in
+            XCTAssertTrue(approval.destination.contains("Detect Language"))
+            XCTAssertEqual(approval.content, "Bonjour")
             return true
         }
-        XCTAssertEqual(pages["results"] as? [[String: String]], [["pageTitle": "Trip plans"]])
-        let web = try await restored.execute(.apiLookup, args: ["service": brave.id, "query": "C++"],
-                                             scope: restored.grants, directory: root) { _ in true }
-        XCTAssertEqual(web["results"] as? [[String: String]], [["title": "Compiler"]])
+        XCTAssertEqual(languages["results"] as? [[String: String]], [["language": "fr", "score": "0.95"]])
         do {
-            _ = try await restored.execute(.apiLookup, args: args, scope: original, directory: root) { _ in
-                do { try restored.save(notion, key: "replacement", enabled: true) }
+            _ = try await restored.execute(.apiDetectLanguage, args: args, scope: original, directory: root) { _ in
+                do { try restored.save(detection, key: "replacement", enabled: true) }
                 catch { XCTFail("Key replacement failed"); return false }
                 return true
             }
             XCTFail("A pending call must not inherit a new credential.")
         } catch { XCTAssertTrue(error.localizedDescription.contains("changed")) }
-        try restored.remove(notion)
+        try restored.remove(detection)
         restored.start()
-        XCTAssertEqual(restored.saved, [brave.id])
-        XCTAssertNotNil(restored.grants[brave.id])
+        XCTAssertEqual(restored.saved, [translation.id])
+        XCTAssertNotNil(restored.grants[translation.id])
     }
 
     func testSpeechAndTranslationCannotUseEachOthersGrants() async throws {
@@ -144,10 +95,10 @@ import XCTest
     func testReflectedCredentialAndServerErrorsAreNotForwarded() async throws {
         let transport = APITransport(configuration: configuration())
         defer { transport.session.invalidateAndCancel() }
-        let api = try XCTUnwrap(KeyedAPI.all.first { $0.id == "slack_messages" })
-        for query in ["rejected", "reflected"] {
+        let api = try XCTUnwrap(KeyedAPI.all.first { $0.id == "deepl_free" })
+        for key in ["rejected", "private-token"] {
             do {
-                _ = try await api.run(query, target: "", key: "private-token", using: transport)
+                _ = try await api.run("Hello", target: "DE", key: key, using: transport)
                 XCTFail("Unsafe response forwarded.")
             } catch {
                 XCTAssertFalse(error.localizedDescription.contains("private-token"))
@@ -232,17 +183,15 @@ private final class APIFixture: URLProtocol, @unchecked Sendable {
         var mime = "application/json"
         var status = 200
         switch (url.host, url.path) {
-        case ("api.notion.com", "/v1/search"):
-            XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer notion-fixture")
-            XCTAssertNotNil(request.value(forHTTPHeaderField: "Notion-Version"))
-            XCTAssertNil(url.query)
-            body = #"{"results":[{"properties":{"Topic":{"title":[{"plain_text":"Trip "},{"plain_text":"plans"}]},"Secret":{"rich_text":"private"}}}]}"#
-        case ("api.search.brave.com", "/res/v1/web/search"):
-            XCTAssertEqual(request.value(forHTTPHeaderField: "X-Subscription-Token"), "brave-fixture")
-            XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
-            XCTAssertTrue(url.absoluteString.contains("q=C%2B%2B"))
-            XCTAssertFalse(url.absoluteString.contains("brave-fixture"))
-            body = #"{"web":{"results":[{"title":"Compiler","other":"hidden"}]}}"#
+        case ("ws.detectlanguage.com", "/v3/detect"):
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer detection-fixture")
+            XCTAssertEqual(request.httpMethod, "POST")
+            body = #"[{"language":"fr","score":0.95,"private":"ignored"}]"#
+        case ("api-free.deepl.com", "/v2/translate") where request.value(forHTTPHeaderField: "Authorization") == "DeepL-Auth-Key private-token":
+            body = #"{"translations":[{"text":"private-token"}]}"#
+        case ("api-free.deepl.com", "/v2/translate") where request.value(forHTTPHeaderField: "Authorization") == "DeepL-Auth-Key rejected":
+            status = 403
+            body = "private-token"
         case ("api-free.deepl.com", "/v2/translate"):
             XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "DeepL-Auth-Key translation-fixture")
             XCTAssertEqual(request.httpMethod, "POST")
@@ -256,16 +205,6 @@ private final class APIFixture: URLProtocol, @unchecked Sendable {
             XCTAssertEqual(request.httpMethod, "POST")
             mime = "audio/mpeg"
             body = "ID3voice"
-        case ("slack.com", "/api/search.messages"):
-            body = url.query?.contains("rejected") == true
-                ? #"{"ok":false,"error":"private-token"}"#
-                : #"{"ok":true,"messages":{"matches":[{"text":"private-token"}]}}"#
-        case ("registry.npmjs.org", "/-/v1/search"):
-            XCTAssertNil(request.value(forHTTPHeaderField: "xi-api-key"))
-            let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
-            XCTAssertEqual(items?.first { $0.name == "text" }?.value, "c++ &size=100")
-            XCTAssertTrue(url.absoluteString.contains("c%2B%2B"))
-            body = #"{"objects":[{"package":{"name":"example","links":{"npm":"https://example.test/package"},"maintainers":["private"]}}]}"#
         case ("api.elevenlabs.io", "/v2/voices") where request.value(forHTTPHeaderField: "xi-api-key") == "rejected":
             status = 401
             body = "sensitive server error"
