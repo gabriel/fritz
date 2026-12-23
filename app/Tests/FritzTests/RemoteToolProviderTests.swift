@@ -115,7 +115,10 @@ import XCTest
             XCTAssertFalse(client.enabled)
         }
         try await client.loadVoices(key: "fixture-key")
+        XCTAssertEqual(client.voice?.id, "stock")
         try client.select("narrator")
+        try await client.loadVoices()
+        XCTAssertEqual(client.voice?.id, "narrator")
         client.stop()
 
         let restored = ElevenLabs(keychainService: service, agent: agent)
@@ -213,7 +216,9 @@ import XCTest
                     emit("error", message="Access denied.")
                     continue
                 assert key == "fixture-key"
-                result = dict(voices=[dict(voice_id="first", name="Morgan"), dict(voice_id="narrator", name="Robin")])
+                result = dict(voices=[dict(voice_id="first", name="Morgan", is_premade=False),
+                                      dict(voice_id="stock", name="Sky", is_premade=True),
+                                      dict(voice_id="narrator", name="Robin")])
             else:
                 if request["operation"] == "speech":
                     assert request["service"] == "deepgram" and key == "speech-fixture"

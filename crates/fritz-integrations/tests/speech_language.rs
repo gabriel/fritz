@@ -174,7 +174,9 @@ async fn elevenlabs_validates_voice_paths_and_distinguishes_effects() {
             "https://api.elevenlabs.io/v2/voices?page_size=100"
         );
         assert_eq!(r.headers()["xi-api-key"], "fixture-key");
-        json_response(json!({"voices":[{"voice_id":"speaker-1","name":"Robin"}]}))
+        json_response(
+            json!({"voices":[{"voice_id":"speaker-1","name":"Robin","category":"premade"}]}),
+        )
     })
     .await
     .unwrap();
@@ -182,6 +184,7 @@ async fn elevenlabs_validates_voice_paths_and_distinguishes_effects() {
         panic!("missing voices")
     };
     assert_eq!(rows[0].voice_id, "speaker-1");
+    assert_eq!(json!(rows[0])["is_premade"], true);
     let invalid = run(voices, |_| {
         json_response(json!({"voices":[{"voice_id":"../other","name":"Bad"}]}))
     })

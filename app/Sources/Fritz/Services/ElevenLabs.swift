@@ -7,7 +7,8 @@ import Security
     struct Voice: Codable, Identifiable, Equatable {
         let id: String
         let name: String
-        enum CodingKeys: String, CodingKey { case id = "voice_id", name }
+        let isPremade: Bool?
+        enum CodingKeys: String, CodingKey { case id = "voice_id", name, isPremade = "is_premade" }
     }
 
     private struct Connection: Codable {
@@ -103,7 +104,9 @@ import Security
         }
         try require(current)
         if connection == nil {
-            try save(Connection(key: key, voice: first, enabled: true))
+            // Discovery can include cloned voices the account cannot synthesize.
+            let initial = loaded.first { $0.isPremade == true } ?? first
+            try save(Connection(key: key, voice: initial, enabled: true))
         }
         voices = loaded
         if let voice, !voices.contains(where: { $0.id == voice.id }) { voices.insert(voice, at: 0) }

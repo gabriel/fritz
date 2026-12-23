@@ -9,6 +9,16 @@ use serde_json::json;
 pub struct Voice {
     pub voice_id: String,
     pub name: String,
+    #[serde(
+        default,
+        rename(deserialize = "category"),
+        deserialize_with = "is_premade"
+    )]
+    pub is_premade: bool,
+}
+
+fn is_premade<'de, D: serde::Deserializer<'de>>(d: D) -> std::result::Result<bool, D::Error> {
+    Ok(Option::<String>::deserialize(d)?.as_deref() == Some("premade"))
 }
 
 #[derive(Deserialize)]
