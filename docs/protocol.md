@@ -73,6 +73,11 @@ The app sends readable activity when a provider/model changes, when an exact
 record is unavailable, or when the adapter requires opaque signatures (Gemini).
 Workspace tool events may include `historyDetails`, the full event payload
 as a string up to 128 KiB. `details` remains the bounded display field.
+A successful `read_file` of a nested `AGENTS.md` adds `folderInstructionPath`
+to the `tool_end` event, including for `worker_read`. The path is relative to
+the attached folder, with redundant separators and `.` components removed.
+The app uses it for the open chat’s Context window. Worker events still omit
+the file contents. This field does not add another copy to the model prompt.
 
 Model discovery returns a `context` object for each model. `windowTokens`
 is the advertised model window, `inputTokens` and `outputTokens` are separate
@@ -139,7 +144,8 @@ Only applicable sections are included. The harness expands `{date}` in
 `calendar` and `web`, and `{folder}`, `{access}` and `{maxTurns}` in `folder`.
 Tool names, parameter schemas, registration and permissions remain host-owned.
 The separate optional `folderInstructions` string replaces the attached root
-`AGENTS.md` text for this turn only (32 KiB maximum, empty to omit).
+`AGENTS.md` text for this turn only (32 KiB maximum, empty to omit). It has no effect
+without a nonblank root file.
 The app applies temporary history edits to the outgoing message copies
 before preview and send. It skips saving derived summaries while edits are active.
 

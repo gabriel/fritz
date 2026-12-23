@@ -1456,6 +1456,62 @@ private extension WorkspaceStore {
         XCTAssertFalse(saved.available(in: [chat]))
     }
 
+    func testNestedGuidanceTracksSuccessfulReadsAndRechecksOpenDestination() async throws {
+        let root = try directory()
+        let folder = root.appending(path: "project", directoryHint: .isDirectory)
+        let notes = folder.appending(path: "notes", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: notes, withIntermediateDirectories: true)
+        let file = notes.appending(path: "AGENTS.md")
+        try Data("Current on disk".utf8).write(to: file)
+        let script = #"""
+        import json, sys
+        for line in sys.stdin:
+            request = json.loads(line)
+            def emit(**event):
+                print(json.dumps(dict(event, id=request["id"])), flush=True)
+            for index, (name, path, text) in enumerate([
+                ("read_file", "notes/AGENTS.md", "First read"),
+                ("worker_read", "other/AGENTS.md", "Read completed."),
+                ("read_file", "notes/AGENTS.md", "Latest excerpt"),
+                ("read_file", "missing/AGENTS.md", None),
+            ]):
+                emit(type="tool_start", toolCallId=str(index), name=name, details="{}")
+                emit(type="tool_end", toolCallId=str(index), name=name, success=text is not None,
+                     folderInstructionPath=path, details=json.dumps(dict(text=text)))
+            emit(type="delta", text="Done")
+            emit(type="result", result={})
+        """#
+        let agent = AgentClient(executableURL: URL(fileURLWithPath: "/usr/bin/python3"),
+                                arguments: ["-u", "-c", script], environment: ["PATH": "/usr/bin:/bin"])
+        agent.start()
+        defer { agent.stop() }
+        let workspace = WorkspaceStore(agent: agent, dataDirectory: root)
+        try await workspace.openTestProject()
+        let chat = try XCTUnwrap(workspace.selectedChat)
+        chat.contextFolder = folder
+        chat.select(ChatModelOption(connection: ProviderConnection(name: "Fixture",
+            provider: .openAICompatible, modelID: "fixture")))
+        chat.draft = "Review the notes"
+        let completed = expectation(description: "Chat completes")
+        chat.onIdle = { completed.fulfill() }
+        chat.send()
+        await fulfillment(of: [completed], timeout: 5)
+        XCTAssertEqual(chat.nestedInstructions.map(\.path), ["notes/AGENTS.md", "other/AGENTS.md"])
+        let read = try XCTUnwrap(chat.nestedInstructions.first)
+        let excerpt = try await read.excerpt(in: chat.repository)
+        XCTAssertEqual(excerpt, "Latest excerpt")
+        XCTAssertEqual(chat.nestedInstructions.last?.worker, true)
+        XCTAssertEqual(try FolderInstructionFile.url(read.path, in: folder).path, file.resolvingSymlinksInPath().path)
+
+        let outside = root.appending(path: "AGENTS.md")
+        try Data("Outside".utf8).write(to: outside)
+        try FileManager.default.removeItem(at: file)
+        try FileManager.default.createSymbolicLink(at: file, withDestinationURL: outside)
+        XCTAssertThrowsError(try FolderInstructionFile.url(read.path, in: folder))
+        chat.contextFolder = root
+        XCTAssertTrue(chat.nestedInstructions.isEmpty)
+    }
+
     func testContextPreferencesApplyToPreviewAndSendAfterReopeningWorkspace() async throws {
         let root = try directory()
         let settings = AppSettings(database: AppDatabase(directory: root))

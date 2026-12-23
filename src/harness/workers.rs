@@ -546,13 +546,14 @@ impl Host for WorkerHost<'_> {
             &self.failed
         };
         counter.fetch_add(1, Ordering::Relaxed);
-        activity.finish(
-            success,
-            if success {
-                "Read completed."
-            } else {
-                "Read failed."
-            },
+        let details = if success {
+            "Read completed."
+        } else {
+            "Read failed."
+        };
+        self.host.emit_tool_end(
+            call,
+            json!({"type":"tool_end","toolCallId":activity.id,"name":READ,"success":success,"details":details}),
         );
         result
     }

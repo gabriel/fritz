@@ -406,9 +406,18 @@ by **Save** resets just that section.
 
 ### This chat
 
-- In **Filesystem**, choose a [read-only folder](folder-actions.md). You can
-  edit the copy of its root `AGENTS.md` sent to the model. The file stays
-  unchanged. Removing or replacing the folder clears this edit.
+- In **Filesystem**, choose a [read-only folder](folder-actions.md). Both
+  **System Instructions** and **Filesystem** show the folder’s root
+  [`AGENTS.md`](folder-actions.md#folder-instructions). Expand **Folder Instructions**
+  to read it. You can edit the copy sent to the model or clear it to omit it
+  for this chat. The file stays unchanged. Removing or replacing the folder
+  clears this edit.
+- Both panes show each nested `AGENTS.md` separately after a successful file
+  read, labeled by its path relative to the attached folder. **Last Read** shows
+  the latest excerpt returned to chat, which can be part of a file. Worker reads
+  show the path only. **Open** opens the on-disk file in your default Markdown
+  app, including for the root file. Editing the file leaves earlier tool results
+  unchanged. The list resets when you clear or switch chats or change folders.
 - In **Conversation**, edit earlier messages, tool arguments and results.
   Edit an existing summary under **Compaction**. These changes affect the
   context sent while the chat is open. **Restore Original History** clears

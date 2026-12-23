@@ -191,12 +191,17 @@ impl Workspace {
         String::from_utf8(bytes).context("This file is not UTF-8 text.")
     }
     pub fn instructions(&self) -> Result<Option<String>> {
-        match self.resolve("AGENTS.md", false) {
-            Ok(path) => Ok(Some(bounded(&self.read(&path)?, OUTPUT_LIMIT))),
-            Err(_) if !self.root.join("AGENTS.md").exists() => Ok(None),
-            Err(e) => Err(e),
-        }
+        match fs::symlink_metadata(self.root.join("AGENTS.md")) {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            result => result.context("Cannot inspect AGENTS.md.")?,
+        };
+        let text = self
+            .resolve("AGENTS.md", false)
+            .and_then(|path| self.read(&path))
+            .map_err(|error| anyhow::anyhow!("Cannot read AGENTS.md. {error}"))?;
+        Ok((!text.trim().is_empty()).then(|| bounded(&text, OUTPUT_LIMIT)))
     }
+
     pub async fn execute(&self, name: &str, args: Value) -> Result<Value> {
         match name {
             "list_files" => {

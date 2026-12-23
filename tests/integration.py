@@ -135,7 +135,13 @@ def personal_memory(send, receive, connection_id):
     chat(False, [])
     chat(True, [entry["text"]])
     with tempfile.TemporaryDirectory() as folder:
-        Path(folder, "AGENTS.md").write_text("Keep filenames intact.")
+        guidance = Path(folder, "AGENTS.md")
+        guidance.write_text("Keep filenames intact.")
+        for name in ("AGENTS.override.md", "CLAUDE.md", "GEMINI.md"):
+            Path(folder, name).write_text("Unrelated instructions.")
+        nested = Path(folder, "reports")
+        nested.mkdir()
+        (nested / "AGENTS.md").write_text("Only for reports.")
         history = [dict(role="user", content="Last week"), dict(role="assistant", content="Monday")]
         params = dict(connectionId=connection_id, model="fritz-test", instructions="Be brief.",
                       openUIInstructions="Use forms.", includePersonalMemory=True, desktopTools=["ask_user"],
@@ -153,6 +159,7 @@ def personal_memory(send, receive, connection_id):
         actual = Provider.requests[-1]
         assert preview["system"] == actual["messages"][0]["content"]
         assert all(text in preview["system"] for text in ("Be brief.", "Use forms.", entry["text"], "Keep filenames intact."))
+        assert "Unrelated instructions." not in preview["system"] and "Only for reports." not in preview["system"]
         expected = {item["function"]["name"]: item["function"] for item in actual["tools"]}
         assert {"ask_user", "read_file", "read_page"} <= expected.keys() and "edit_file" not in expected
         assert {tool["name"]: dict(tool, parameters=json.loads(tool["parameters"])) for tool in preview["tools"]} == expected
@@ -179,6 +186,16 @@ def personal_memory(send, receive, connection_id):
         assert {item["function"]["name"]: item["function"] for item in sent["tools"]} == expected
         assert request("chat.preview", params)["system"] == preview["system"]
         request("chat.preview", dict(params, promptSections={"browser": "é" * 8193}), success=False)
+
+        guidance.write_text("  \n")
+        blank = request("chat.preview", params)
+        assert blank["defaultFolderInstructions"] is None
+        guidance.unlink()
+        assert request("chat.preview", params)["system"] == blank["system"]
+        assert request("chat.preview", dict(params, folderPath=str(nested)))["defaultFolderInstructions"] == "Only for reports."
+        guidance.symlink_to("missing-target")
+        request("chat.preview", params, success=False)
+        assert request("chat.preview", dict(params, folderAccess="disabled"))["defaultFolderInstructions"] is None
 
     updated = dict(entry, text="I prefer afternoon appointments.")
     assert request("memory.save", updated)["entries"] == [updated]
