@@ -16,3 +16,11 @@
 ## Delegated follow-up
 
 > Monitor the updated head of gabriel/fritz PR #385 on codex/project-instructions. Verify automatic CI including runner-ci, fix failures from this change, commit and push any fixes, and monitor each new head through completion. Report final SHA, checks, links and blockers. Follow AGENTS.md. Do not merge. This prompt is already logged.
+
+## Context UI question
+
+> this gets included in the context UI too?
+
+## Delegated verification
+
+> Verify the final prompt-log update on gabriel/fritz PR #385. Monitor CI including runner-ci on the latest head, fix any failures from this PR, and report checks and blockers. Follow AGENTS.md. Do not merge. This prompt is already logged.
