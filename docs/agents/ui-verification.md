@@ -45,6 +45,15 @@ the following surfaces, include these behaviors:
   picker in setup or Advanced. Verify that Advanced shows Instructions
   and worker access only. Check decision setup and cancellation. Verify the
   role choices survive opening and closing Advanced.
+  In setup, Project Settings and the composer, apply OpenAI, Anthropic,
+  Google and OpenRouter from Preset. Check the roles above before and after
+  provider setup. Try two connections for one provider and verify Plan, Worker
+  and Fast stay on the selected connection. Cancel setup from the composer
+  and check the draft is unchanged. Switch from Local to a provider preset
+  and check the Decision choice and local-only source restrictions. Choose
+  Custom and confirm the roles stay editable, including Provider in setup
+  and Project Settings. Save, reopen and check Custom even when the roles
+  match a preset. Change Fast alone and verify the preset reads Custom.
   In setup, Project Settings and the composer, apply Local, Local with
   Routing and Remote Plan + Local Workers. Check missing downloads and
   connections, a shared or separate Fast model, switching remote providers,

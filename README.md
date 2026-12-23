@@ -63,8 +63,10 @@ follow-up questions, time calculations, file actions and reminder intent.
    the assembled prompt and token estimate. Click the free-memory indicator
    at the top right to open **Local Models** or **Remote Models**. In a project,
    choose **Orchestration** there to open **Project Settings**.
-   Use **Preset** to start with **Local**, **Local with Routing**, or
-   **Remote Plan + Local Workers**. The remote planner receives your messages
+   In **Preset**, choose **OpenAI**, **Anthropic**, **Google** (Gemini) or
+   **OpenRouter** for recommended models. Choose **Custom** to pick a provider
+   and edit each role. You can also start with **Local**, **Local with Routing**
+   or **Remote Plan + Local Workers**. A remote planner receives your messages
    and worker reports and writes the final answer. Review the
    [preset requirements](docs/decision-models.md#worker-routing) and expand
    **Models** to edit Plan, Worker, Fast and Decision. Saving enables
