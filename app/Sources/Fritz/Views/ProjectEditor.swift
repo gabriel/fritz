@@ -129,12 +129,14 @@ struct OrchestrationPresets {
     let id = UUID()
     let creating: Bool
     var draft: FritzProject
+    private var suggestedName: String?
     var folderChoice: FolderChoice
     var error: String?
     private(set) var choosingModel = false
 
     init(newProjectWith settings: AppSettings, suggestedName: String = "") {
         creating = true
+        self.suggestedName = suggestedName
         draft = FritzProject(name: suggestedName)
         folderChoice = .suggested
         if settings.orchestrationSkillIssue != nil {
@@ -236,7 +238,22 @@ struct OrchestrationPresets {
     func chooseFolder(_ folder: URL) {
         draft.folder = folder
         folderChoice = .existing
-        if draft.name.isEmpty { draft.name = folder.lastPathComponent }
+        let name = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if name.isEmpty || name == suggestedName {
+            useFolderName()
+        }
+        error = nil
+    }
+
+    var folderName: String? {
+        guard creating, folderChoice == .existing else { return nil }
+        return draft.folder?.lastPathComponent.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    func useFolderName() {
+        guard let folderName else { return }
+        draft.name = folderName
+        suggestedName = folderName
         error = nil
     }
 
@@ -278,10 +295,13 @@ struct ProjectDirectoryMenu: View {
         Button("No Directory") { request.folderChoice = .none }
         Button("Default Directory") { request.folderChoice = .suggested }
         if let folder = request.draft.folder {
-            Button((folder.path as NSString).abbreviatingWithTildeInPath) { request.folderChoice = .existing }
+            Button((folder.path as NSString).abbreviatingWithTildeInPath) { request.chooseFolder(folder) }
         }
         Divider()
         Button("Choose Directory…", action: chooseDirectory)
+        if let folderName = request.folderName, request.draft.name != folderName {
+            Button("Use Folder Name", action: request.useFolderName)
+        }
     }
 }
 

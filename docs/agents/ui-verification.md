@@ -84,8 +84,13 @@ the following surfaces, include these behaviors:
   Check that temporary changes reach the model, preserve the saved transcript
   and clear on chat switch. Check invalid tool JSON and Restore Original History.
 - **Projects** — Create a project with the suggested name-based folder,
-  one with a chosen test folder and one without a folder. Check duplicate names,
-  collisions with existing directories, Cancel, Escape and Quit. Check that each
+  one with a chosen test folder and one without a folder. In Get Started and
+  New Project, choose two folders in succession and verify the name follows
+  each selection. Type a custom name, change folders and check that the name
+  stays put. Select Directory → Use Folder Name and verify the saved name and
+  folder. Changing folders in Project Settings should keep the project name.
+  Check duplicate names, collisions with existing directories, Cancel, Escape
+  and Quit. Check that each
   project has one selectable row without thread titles or a disclosure arrow.
   Check that the sidebar lists only projects and has no rows after cancelling
   first-project setup. Switch between projects with keyboard and mouse. Use New Chat,
