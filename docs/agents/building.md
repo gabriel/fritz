@@ -7,7 +7,8 @@
 Requires macOS 15+, full Xcode with Swift 6.3+, and [mise](https://mise.jdx.dev/getting-started.html). `mise.toml` is the
 source of truth for development tasks as well as Rust (including rustfmt and Clippy), Python, CMake, Node/npm,
 XcodeGen, GitHub CLI, sccache, and the checksum-verified llama.cpp source archive.
-`mise setup` installs these versions before resolving dependencies. Xcode
+On first use or after a pin changes, run `mise install` before `mise setup`
+so mise can resolve the llama.cpp source path when it loads the task environment. Xcode
 supplies Swift, Apple SDKs, signing, and packaging tools.
 
 Mise tasks activate the pinned tools, so shell activation is optional. Use
@@ -19,6 +20,7 @@ Node includes npm; website dependencies such as Wrangler stay in
 
 ```sh
 mise trust mise.toml
+mise install
 mise setup     # check tools and resolve committed dependency versions
 mise dev-open
 ```
@@ -87,7 +89,7 @@ In-app automatic updates are available for the default WebKit edition.
 
 ## Build caches
 
-`mise setup` installs the tool versions pinned in `mise.toml`. Compiler caches and immutable
+`mise install` installs the tool versions pinned in `mise.toml`. Compiler caches and immutable
 native Metal libraries live under `~/Builds/Machine/Fritz/compiler-cache/`. Unchanged
 local builds reuse the signed app after checking source bytes, build settings, toolchain
 identity, bundled file hashes, and signatures. No compiler daemon starts on a reuse hit.
