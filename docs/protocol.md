@@ -677,7 +677,9 @@ private host pipe as Calendar. The app supplies `desktopChannels` to limit the
 `channel_send` tool to writable channels for this turn. `list_whatsapp_groups`
 returns only permitted groups with their `groupId`, name and access flags.
 `read_whatsapp_messages` requires a readable `groupId`. `channel_send` accepts
-`channel`, `text` and a WhatsApp `groupId`, required for multiple writable groups.
+`channel` (`whatsapp`, `telegram` or `slack`) and `text`. Only WhatsApp accepts
+`groupId`, required for multiple writable groups. Slack uses a single configured
+channel, and Telegram uses the paired chat. The Mac keeps bot credentials private.
 The app validates the current account or
 permission again when it handles a call. Sending a channel message, creating a
 reminder, and opening a Mail or Messages draft require approval in desktop chat.

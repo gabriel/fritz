@@ -67,3 +67,11 @@ Remove overly verbose multi sentence footer text. Any disclaimer text can be in 
 ## Delegated prompt for Settings hover help
 
 Monitor PR #379 again for the Settings hover help update through all checks on the latest head. Use automatic runner-ci, diagnose failures, commit and push necessary fixes and monitor any new head. Do not change snapshot references without approval. Follow AGENTS.md and do not merge. Report final head, checks and blockers.
+
+## Follow-up request
+
+Move WhatsApp and Telegram into a Communications section. Have subnav for each one. Add Slack integration to it.
+
+## Delegated prompt for Communications and Slack
+
+Monitor PR #379 again for the Communications and Slack update through all checks on the latest head. Use automatic runner-ci, diagnose failures, commit and push necessary fixes and monitor any new head. Do not change snapshot references without approval. Follow AGENTS.md and do not merge. Report final head, checks and blockers.

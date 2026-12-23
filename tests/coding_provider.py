@@ -273,7 +273,7 @@ class CodingProvider(Provider):
             advertised = {tool["function"]["name"] for tool in payload.get("tools", [])}
             assert advertised == {"read_calendar_events", "channel_send", "draft_message", "search_messages", "search_past_chats", "load_skill"}, advertised
             send_tool = next(tool["function"] for tool in payload["tools"] if tool["function"]["name"] == "channel_send")
-            assert send_tool["parameters"]["properties"]["channel"]["enum"] == ["whatsapp"]
+            assert send_tool["parameters"]["properties"]["channel"]["enum"] == ["whatsapp", "telegram", "slack"]
             if n == 0:
                 skill = next(tool["function"] for tool in payload["tools"] if tool["function"]["name"] == "load_skill")
                 assert skill["parameters"]["properties"]["name"]["enum"] == ["daily-plan"]

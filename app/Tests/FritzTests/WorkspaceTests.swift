@@ -1594,6 +1594,14 @@ private extension WorkspaceStore {
         await sendAndExpect("No OpenUI prompt")
     }
 
+    func testCommunicationsPagesRestoreIndependently() throws {
+        let database = AppDatabase(directory: try directory())
+        for page in ["whatsapp", "telegram", "slack"] {
+            try database.set(page, for: "settingsTab")
+            XCTAssertEqual(AppSettings(database: database).selectedTab, page)
+        }
+    }
+
     func testRemovedSettingsPagesRestoreTheirCurrentDestinations() throws {
         let database = AppDatabase(directory: try directory())
         try database.set("decision", for: "settingsTab")

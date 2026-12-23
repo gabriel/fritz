@@ -70,8 +70,15 @@ enum ConnectedAppIssue: Equatable {
     enum Channel: String, CaseIterable {
         case whatsapp
         case telegram
+        case slack
 
-        var title: String { self == .whatsapp ? "WhatsApp" : "Telegram" }
+        var title: String {
+            switch self {
+            case .whatsapp: "WhatsApp"
+            case .telegram: "Telegram"
+            case .slack: "Slack"
+            }
+        }
     }
 
     struct Scope {
@@ -93,6 +100,7 @@ enum ConnectedAppIssue: Equatable {
     let elevenLabs = ElevenLabs(keychainService: LegacyProfiles.shared.current.keychainService, configuration: .ephemeral)
     let google = GoogleWorkspace(keychainService: LegacyProfiles.shared.current.keychainService, configuration: .ephemeral)
     let telegram = TelegramChannel()
+    let slack: SlackChannel
     private let whatsapp: WhatsAppChannel
     private let messagesHistory: AppleMessagesHistory
     private let personalData = MacPersonalData()
@@ -102,7 +110,9 @@ enum ConnectedAppIssue: Equatable {
     private(set) var loadError: String?
     private(set) var issues: [Access: ConnectedAppIssue] = [:]
 
-    init(database: AppDatabase, agent: AgentClient, messagesHistory: AppleMessagesHistory = AppleMessagesHistory()) {
+    init(database: AppDatabase, agent: AgentClient, messagesHistory: AppleMessagesHistory = AppleMessagesHistory(),
+         slack: SlackChannel = SlackChannel()) {
+        self.slack = slack
         self.messagesHistory = messagesHistory
         self.database = database
         whatsapp = WhatsAppChannel(agent: agent)
@@ -125,6 +135,7 @@ enum ConnectedAppIssue: Equatable {
         }
         whatsapp.start(reply: reply)
         telegram.start(reply: reply)
+        slack.start()
         google.start()
         elevenLabs.start()
         apiConnections.start()
@@ -134,6 +145,7 @@ enum ConnectedAppIssue: Equatable {
         google.stop()
         elevenLabs.stop()
         apiConnections.stop()
+        slack.stop()
         telegram.stop()
         whatsapp.stop()
     }
@@ -366,6 +378,7 @@ enum ConnectedAppIssue: Equatable {
         switch channel {
         case .whatsapp: whatsapp
         case .telegram: telegram
+        case .slack: slack
         }
     }
 

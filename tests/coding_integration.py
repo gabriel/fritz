@@ -558,7 +558,7 @@ def main():
         # The host's decline is returned to the model and message text is absent from activity.
         service.send({"id": "integrations", "method": "chat", "params": request(
             model="integration-tools", folderPath=None, includeCalendar=True,
-            desktopTools=["channel_send", "draft_message", "search_messages", "search_past_chats", "load_skill"], desktopChannels=["whatsapp"],
+            desktopTools=["channel_send", "draft_message", "search_messages", "search_past_chats", "load_skill"], desktopChannels=["whatsapp", "telegram", "slack"],
             skills={"daily-plan": "Review the daily itinerary."}, messages=[
                 {"role": "user", "content": "Check our previous plans and Messages for the venue, draft tomorrow's summary in Messages to +12025550123 and send it to WhatsApp."}
             ],

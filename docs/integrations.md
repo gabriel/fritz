@@ -14,14 +14,18 @@ suffix.
 
 ## Messaging channels and desktop tools
 
-The Mac host adapts WhatsApp and Telegram to a common channel interface for
-configured destinations, sends, and authorized inbound messages. Telegram
-polls the Bot API for `/fritz` commands from the configured private chat. Polling
+The Mac host uses a common channel interface for WhatsApp, Telegram and Slack.
+Slack supports outbound messages to one channel. The Mac saves the bot token,
+workspace name, channel identity and connection revision in its own `.slack`
+Keychain record. Before sending, it checks membership, channel name and
+external sharing status against the approved destination.
+
+Telegram polls the Bot API for `/fritz` commands from the configured private chat. Polling
 begins when Remote control is enabled, ignores older messages, and handles one
 inbound reply at a time. Telegram settings and the bot token are stored in
 the Fritz Telegram Keychain record.
 
-Both channels send inbound questions through the same restricted FritzClaw
+WhatsApp and Telegram send inbound questions through the same restricted FritzClaw
 turn. Desktop chats can instead request outbound sends through host tools.
 The app shows the exact destination and text and checks the destination again
 before committing delivery. The same approval flow handles reminders and

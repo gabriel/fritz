@@ -240,7 +240,14 @@ the following surfaces, include these behaviors:
   errors, hover help and VoiceOver at minimum width in both appearances.
   Confirm that Connect Google sits below the group, starts disabled and enables
   when you select a service. Check cancellation, account access errors and
-  Disconnect Google. Check that Telegram and WhatsApp connection, pairing,
+  Disconnect Google.
+- **Communications** — Check WhatsApp, Telegram and Slack as separate sidebar
+  selections, including restoring the previously selected service. In Slack,
+  verify masked input, empty fields, invalid IDs and denied access. Check that
+  errors fit beside Connection and that the guide and actions stay in place.
+  With a test workspace, verify the exact destination in the approval, decline
+  a send, disconnect and confirm that a pending approval cannot send.
+  Check that Telegram and WhatsApp connection, pairing,
   refresh and test actions appear outside filled rows. Verify Liquid Glass
   on macOS 26 and later and native buttons on earlier versions.
 - **Remote speech and language tools** — Search Remote Models for “TTS”,
@@ -253,7 +260,7 @@ the following surfaces, include these behaviors:
   provider disappears from the chat tool schema and that tool providers never
   appear in the chat picker. Check Quit during setup.
 - **Settings:** exactly one app-menu Settings item and Command-comma reopening the
-  selected page. Navigate the Chat, Integrations, and Advanced sidebar groups by
+  selected page. Navigate the Chat, Integrations, Communications and Advanced sidebar groups by
   keyboard and confirm the visible controls or empty state track the selection.
   OpenUI appears under Advanced. Check the shared title-free
   unified toolbar, native traffic lights, a

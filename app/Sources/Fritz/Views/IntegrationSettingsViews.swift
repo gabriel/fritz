@@ -337,3 +337,90 @@ struct TelegramSettingsView: View {
         }
     }
 }
+
+struct SlackSettingsView: View {
+    let channel: SlackChannel
+    @State private var token = ""
+    @State private var channelID = ""
+    @State private var feedback: String?
+    @State private var error: String?
+    @State private var operation: Task<Void, Never>?
+
+    var body: some View {
+        SettingsForm {
+            Section {
+                if let destination = channel.destination {
+                    LabeledContent("Destination") {
+                        Text(destination.name).textSelection(.enabled)
+                    }
+                } else {
+                    LabeledContent("Bot Token") {
+                        SecureField("Bot Token", text: $token, prompt: Text("xoxb-…"))
+                            .labelsHidden()
+                            .frame(maxWidth: 240)
+                    }
+                    LabeledContent("Channel ID") {
+                        TextField("Channel ID", text: $channelID, prompt: Text("C0123456789"))
+                            .labelsHidden()
+                            .frame(maxWidth: 240)
+                    }
+                }
+            } header: {
+                HStack {
+                    Text("Connection")
+                        .settingsInfo("Fritz stores your bot token in Keychain and asks before sending chat messages to this channel. It doesn’t read Slack history.")
+                    Spacer(minLength: 0)
+                    if let issue = channel.loadError ?? error {
+                        ConnectionFeedback(issue: .failure(issue))
+                    } else if let feedback {
+                        Text(feedback).font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
+            } footer: {
+                FritzFormActions {
+                    Text("[Setup guide](https://github.com/gabriel/fritz/blob/main/docs/connected-apps.md#slack)")
+                        .font(.footnote)
+                    Spacer(minLength: 0)
+                    if let destination = channel.destination {
+                        FritzButton("Send Test Notification") {
+                            perform {
+                                try await channel.send("This is a test notification from Fritz.", to: destination)
+                                feedback = "Test notification sent."
+                            }
+                        }
+                        FritzButton("Disconnect Slack", role: .destructive) {
+                            perform { try channel.disconnect() }
+                        }
+                    } else if channel.loadError != nil {
+                        FritzButton("Retry") { channel.start() }
+                    } else {
+                        FritzButton("Connect Slack", isPrimary: true) {
+                            let entered = token
+                            let id = channelID
+                            perform {
+                                try await channel.connect(token: entered, channelID: id)
+                                token = ""
+                                channelID = ""
+                            }
+                        }
+                        .disabled(token.isEmpty || channelID.isEmpty)
+                    }
+                }
+            }
+            .disabled(operation != nil)
+        }
+        .onDisappear { operation?.cancel(); token = "" }
+    }
+
+    private func perform(_ action: @escaping @MainActor () async throws -> Void) {
+        guard operation == nil else { return }
+        feedback = nil
+        error = nil
+        operation = Task {
+            defer { operation = nil }
+            do { try await action() }
+            catch is CancellationError {}
+            catch { if !Task.isCancelled { self.error = error.localizedDescription } }
+        }
+    }
+}

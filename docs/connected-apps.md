@@ -112,7 +112,7 @@ Fritz uses EventKit for read access only.
 
 ## WhatsApp
 
-Open **Settings → WhatsApp**, choose **Connect WhatsApp**, and scan the QR code
+Open **Settings → Communications → WhatsApp**, choose **Connect WhatsApp**, and scan the QR code
 from **WhatsApp → Settings → Linked Devices → Link a Device** on your phone.
 Under **Group access**, search for groups and set **Read** and **Write**
 independently for each one. New groups start with both off. Fritz stores the
@@ -139,17 +139,34 @@ pending work, or turn off **Remote control** to revoke command access.
 
 ## Telegram
 
-Create a dedicated Telegram bot with BotFather. In **Settings → Telegram**,
+Create a dedicated Telegram bot with BotFather. In **Settings → Communications → Telegram**,
 enter the bot token, then send the displayed pairing command in a private chat
 with the bot. Fritz stores the connection in Keychain. Use **Send
 Test Notification** to check delivery. Enable **Remote control** to use
 `/fritz <message>` from that chat while Fritz is open. Use a dedicated bot
 without a webhook or another app polling its updates.
 
+## Slack
+
+Fritz sends approved messages to one Slack channel. It does not read Slack
+history or accept remote commands.
+
+1. Create a [Slack app](https://api.slack.com/apps) for your workspace. Under
+   **OAuth & Permissions**, add the [`chat:write` bot scope](https://docs.slack.dev/reference/methods/chat.postMessage/)
+   and [`channels:read` for a public channel or `groups:read` for a private channel](https://docs.slack.dev/reference/methods/conversations.info/).
+2. Install the app in the workspace and invite the bot to the channel. Copy
+   the channel ID from the channel details in Slack.
+3. In **Settings → Communications → Slack**, enter the bot token and channel ID.
+   Choose **Connect Slack**. Fritz verifies the workspace and channel membership
+   before saving the connection in Keychain.
+4. Check the displayed workspace, channel name and ID. **Send Test Notification**
+   posts a real message to that channel. **Disconnect Slack** removes the
+   local connection. To change destinations, disconnect and reconnect.
+
 ## Send a message from chat
 
-In desktop chat, name the writable WhatsApp group or the linked Telegram
-chat. Review the destination and message before sending. Each send goes to
+In desktop chat, name the writable WhatsApp group, linked Telegram chat
+or configured Slack channel. Review the destination and message before sending. Each send goes to
 one destination. For similar group names, check the WhatsApp group ID. Integrated sends do not require remote control.
 
 See [integration services](integrations.md) for the underlying APIs.

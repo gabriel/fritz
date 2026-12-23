@@ -1,5 +1,6 @@
 import Foundation
 import Fritz
+import Security
 
 struct ChannelDestination: Equatable {
     let id: String
@@ -11,11 +12,10 @@ struct ChannelDestination: Equatable {
 
 typealias ChannelReply = @MainActor (String) async throws -> String
 
-/// A channel owns delivery and inbound authorization. The app supplies turn policy.
+/// Only channels with inbound support receive the app’s reply handler.
 @MainActor protocol MessagingChannel {
     func destinations() async throws -> [ChannelDestination]
     func send(_ text: String, to destination: ChannelDestination) async throws
-    func start(reply: @escaping ChannelReply)
     func stop()
 }
 
@@ -47,4 +47,44 @@ typealias ChannelReply = @MainActor (String) async throws -> String
 
     func start(reply: @escaping ChannelReply) { worker.start(execute: reply) }
     func stop() { worker.stop() }
+}
+
+struct ChannelKeychain<Connection: Codable> {
+    let service: String
+    let channel: DesktopIntegrations.Channel
+
+    func remove() throws {
+        let result = SecItemDelete(keychainQuery as CFDictionary)
+        guard result == errSecSuccess || result == errSecItemNotFound else {
+            throw AgentFailure(message: "Could not remove \(channel.title) from Fritz’s Keychain.")
+        }
+    }
+
+    private var keychainQuery: [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service + "." + channel.rawValue,
+         kSecAttrAccount as String: "connection-v1"]
+    }
+
+    func load() throws -> Connection? {
+        var query = keychainQuery
+        query[kSecReturnData as String] = true
+        var item: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &item)
+        if status == errSecItemNotFound { return nil }
+        guard status == errSecSuccess, let data = item as? Data,
+              let connection = try? JSONDecoder().decode(Connection.self, from: data) else {
+            throw AgentFailure(message: "Could not read \(channel.title) from Fritz’s Keychain.")
+        }
+        return connection
+    }
+
+    func save(_ connection: Connection) throws {
+        let values = [kSecValueData as String: try JSONEncoder().encode(connection)]
+        let updated = SecItemUpdate(keychainQuery as CFDictionary, values as CFDictionary)
+        let status = updated == errSecItemNotFound
+            ? SecItemAdd(keychainQuery.merging(values) { _, value in value } as CFDictionary, nil) : updated
+        guard status == errSecSuccess else {
+            throw AgentFailure(message: "Could not save \(channel.title) in Fritz’s Keychain.")
+        }
+    }
 }

@@ -182,7 +182,7 @@ const DESKTOP_TOOLS: &[DesktopTool] = &[
     ),
     (
         "channel_send",
-        "Propose sending text for user review. For WhatsApp use a writable groupId from list_whatsapp_groups. Omit it only for a single destination. Ask if ambiguous.",
+        "Propose sending text for user review. For WhatsApp use a writable groupId from list_whatsapp_groups. Omit groupId for a single destination, including the configured Slack channel or paired Telegram chat. Ask if ambiguous.",
         &[("text", 4096), ("groupId", 128)],
         &["channel", "text"],
         110,
@@ -348,10 +348,10 @@ pub(super) fn register_desktop_tools(
         );
     }
     ensure!(
-        channels.len() <= 2
+        channels.len() <= 3
             && channels
                 .iter()
-                .all(|name| matches!(name.as_str(), "whatsapp" | "telegram")),
+                .all(|name| matches!(name.as_str(), "whatsapp" | "telegram" | "slack")),
         "Unknown messaging channel."
     );
     ensure!(

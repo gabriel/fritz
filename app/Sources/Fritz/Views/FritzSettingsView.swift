@@ -15,6 +15,7 @@ enum FritzSettingsTab: String, Identifiable {
     case memory
     case whatsapp
     case telegram
+    case slack
     case integrations
     case tools
     case service
@@ -31,6 +32,7 @@ enum FritzSettingsTab: String, Identifiable {
         case .memory: "Memory"
         case .whatsapp: "WhatsApp"
         case .telegram: "Telegram"
+        case .slack: "Slack"
         case .integrations: "Connected Apps"
         case .tools: "Tools"
         case .service: "Service"
@@ -46,6 +48,7 @@ enum FritzSettingsTab: String, Identifiable {
         case .memory: "brain"
         case .whatsapp: "phone.bubble"
         case .telegram: "paperplane"
+        case .slack: "number"
         case .integrations: "app.connected.to.app.below.fill"
         case .tools: "wrench.and.screwdriver"
         case .service: "gearshape.2"
@@ -75,7 +78,10 @@ struct FritzSettingsView: View {
                 settingsRows([.harness, .memory, .tools])
             }
             Section("Integrations") {
-                settingsRows([.integrations, .whatsapp, .telegram])
+                settingsRows([.integrations])
+            }
+            Section("Communications") {
+                settingsRows([.whatsapp, .telegram, .slack])
             }
             Section("Advanced") {
                 settingsRows([.service, .openUI, .debug])
@@ -132,6 +138,8 @@ struct FritzSettingsView: View {
             FritzHarnessSettingsView(settings: state.settings)
         case .telegram:
             TelegramSettingsView(channel: state.integrations.telegram)
+        case .slack:
+            SlackSettingsView(channel: state.integrations.slack)
         case .integrations:
             PersonalIntegrationsSettingsView(integrations: state.integrations, calendar: state.calendar)
         case .tools:

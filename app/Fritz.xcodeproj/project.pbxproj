@@ -70,6 +70,7 @@
 		9CE52D82C7FF3C4602E3CAC9 /* Bonsplit in Frameworks */ = {isa = PBXBuildFile; productRef = DF707874F5442E6BB1553D9D /* Bonsplit */; };
 		A119187DC9710AD1F7984FB6 /* Workspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = B34C3C261EFEADF89CB437D3 /* Workspace.swift */; };
 		A4D6B2FD2B5C2FF3BE409AEF /* IntegrationSettingsViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF105703E3167511E632E8D4 /* IntegrationSettingsViews.swift */; };
+		A5DF9E419D7D5CFE352BAAF5 /* SlackChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 763D779FD8777553188A4210 /* SlackChannel.swift */; };
 		A8BDF4E8FA544859D0934804 /* Textual in Frameworks */ = {isa = PBXBuildFile; productRef = F8FC8A9558DA38A6831276EC /* Textual */; };
 		A9DC89871E2233A53A80AC96 /* Skills in Resources */ = {isa = PBXBuildFile; fileRef = 37AAB8110563296A36A7DA54 /* Skills */; };
 		ADA324D42A95BD9DE5734FEB /* ToastUI in Frameworks */ = {isa = PBXBuildFile; productRef = C590B302447652898A88764A /* ToastUI */; };
@@ -147,6 +148,7 @@
 		74990B208F4DECE87FAFA68C /* ChatOrchestrationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatOrchestrationView.swift; sourceTree = "<group>"; };
 		75E396D9DA0D0FEE6821BEC0 /* ElevenLabs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ElevenLabs.swift; sourceTree = "<group>"; };
 		763BFEFEDC9ED3D7920497C4 /* ProviderConfigurationTransfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProviderConfigurationTransfer.swift; sourceTree = "<group>"; };
+		763D779FD8777553188A4210 /* SlackChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SlackChannel.swift; sourceTree = "<group>"; };
 		765DE77A462F25AD536EEF6E /* FritzIOSBridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = FritzIOSBridge.h; sourceTree = "<group>"; };
 		78D7DBE3E7DAFEF77840DCA3 /* LocalModelDownloadSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalModelDownloadSheet.swift; sourceTree = "<group>"; };
 		793D89013BF36EED27467B72 /* APIConnections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIConnections.swift; sourceTree = "<group>"; };
@@ -404,6 +406,7 @@
 				6EFF43D247B56BA5E17DFF04 /* KeyedAPI.swift */,
 				EC01842A906EBD2F8AD8A0A6 /* MacPersonalData.swift */,
 				58FE6739A8E6B64854F3719E /* MessagingChannels.swift */,
+				763D779FD8777553188A4210 /* SlackChannel.swift */,
 				FF609FE7352628B899BDEED6 /* TelegramChannel.swift */,
 			);
 			path = Services;
@@ -685,6 +688,7 @@
 				59B71A94F4501F11D9835AB4 /* ProviderStore.swift in Sources */,
 				89B6D813E2FBEBA2A97810EB /* ProvidersView.swift in Sources */,
 				687837338D31DE817331A340 /* RemoteModelsView.swift in Sources */,
+				A5DF9E419D7D5CFE352BAAF5 /* SlackChannel.swift in Sources */,
 				1818701700634E3925E90D01 /* TelegramChannel.swift in Sources */,
 				CFD80F6E7035CEF8F77DA8A5 /* WebKitPageReader.swift in Sources */,
 				3198BAEAFCDDB45458676410 /* WebPreview.swift in Sources */,
