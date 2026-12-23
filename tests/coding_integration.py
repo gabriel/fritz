@@ -340,12 +340,15 @@ def main():
             folderPath=None, desktopTools=["api_speech"],
         )})
         assert "No enabled API" in service.receive()["message"]
-        # Drive-only consent should not expose Gmail or give workers a new source.
+        # Drive and publishing grants must not expose Gmail or give workers a new source.
         service.send({"id": "preview-drive", "method": "chat.preview", "params": request(
             folderPath=None, workerAgents=True, workerRouting={"defaultModel": default},
-            desktopTools=["search_google_drive", "read_google_document", "read_google_sheet"],
+            desktopTools=["search_google_drive", "read_google_document", "read_google_sheet", "cloudflare_deploy_site"],
         )})
         tools = {tool["name"]: json.loads(tool["parameters"]) for tool in service.receive()["result"]["tools"]}
+        deploy = tools["cloudflare_deploy_site"]
+        assert deploy["required"] == ["name"] and not deploy["additionalProperties"]
+        assert set(deploy["properties"]) == {"name", "html", "directory"}
         assert "search_gmail" not in tools and "read_gmail" not in tools
         assert tools["read_google_sheet"]["required"] == ["id"] and "range" in tools["read_google_sheet"]["properties"]
         task = tools["run_workers"]["properties"]["tasks"]["items"]

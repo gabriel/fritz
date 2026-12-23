@@ -446,6 +446,53 @@ private extension WorkspaceStore {
         await restored.shutdown()
     }
 
+    func testProviderPresetReplacesLocalRolesOnOneConnectionAndPreservesCustomChoice() throws {
+        let settings = AppSettings(database: AppDatabase(directory: try directory()))
+        let connection = ProviderConnection(name: "Work", provider: .openAI, modelID: "gpt-6.2-sol")
+        let worker = ChatModelOption(connection: connection)
+        let plan = ChatModelOption(connection: connection, model: .init(id: "gpt-6.3-astra", displayName: "Astra"))
+        let fast = ChatModelOption(connection: connection, model: .init(id: "gpt-6-luna", displayName: "Luna"))
+        let other = ChatModelOption(connection: ProviderConnection(name: "Personal", provider: .openAI, modelID: plan.modelID))
+        let local = ChatModelOption(connection: ProviderConnection(name: "Local", provider: .fritz, modelID: "installed"))
+        let models = [other, local, worker, plan, fast]
+        settings.workerModels = { models }
+        let decision = "remote:\(connection.id.uuidString.lowercased())"
+        let inventory = DecisionModelInventory(models: [
+            .init(id: "local:laya-en", name: "Laya", modelId: "laya-en"),
+            .init(id: decision, name: connection.name, modelId: fast.modelID)
+        ])
+        @Bindable var request = ProjectEditorRequest(newProjectWith: settings)
+        request.draft.configuration.orchestration.routing.restrictSource("mail", local: true)
+        request.apply(.init(plan: local, worker: local, fast: local, decision: "local:laya-en"))
+        let selected = try XCTUnwrap(OrchestrationPresets.providerPlan(for: .adapter(.openAI), current: worker, in: models))
+        XCTAssertEqual(selected.id, plan.id)
+        request.applyProviderPreset()
+        let controls = OrchestrationControls(settings: settings, setup: $request.draft.configuration.orchestration,
+                                             plan: selected, inventory: inventory, catalog: RemoteModelCatalog())
+        let proposed = controls.proposal
+        XCTAssertEqual(controls.providerPreset(for: proposed.routing, in: models), .adapter(.openAI))
+        XCTAssertTrue(proposed.workers)
+        XCTAssertEqual(proposed.routing.defaultModel?.id, worker.id)
+        XCTAssertEqual(proposed.routing.fast?.id, fast.id)
+        XCTAssertEqual(proposed.routing.decisionModel, decision)
+        XCTAssertEqual(proposed.routing.localOnlySources, ["mail"])
+        let params = try XCTUnwrap(proposed.routing.parameters(for: selected))
+        XCTAssertEqual((params["reasoning"] as? [String: String])?["model"], plan.modelID)
+        XCTAssertNil(proposed.routing.parameters(for: local))
+
+        request.draft.configuration.orchestration = proposed
+        request.draft.configuration.orchestration.routing.fast = .from(other)
+        XCTAssertNil(controls.providerPreset(for: controls.proposal.routing, in: models))
+        request.draft.configuration.orchestration = proposed
+        request.draft.configuration.orchestration.customPreset = true
+        let saved = try JSONEncoder().encode(controls.proposal)
+        let restored = try JSONDecoder().decode(OrchestrationSetup.self, from: saved)
+        let reopened = OrchestrationControls(settings: settings, setup: .constant(restored),
+                                             plan: selected, inventory: inventory, catalog: RemoteModelCatalog())
+        XCTAssertNil(reopened.providerPreset(for: reopened.proposal.routing, in: models))
+        XCTAssertEqual(reopened.proposal.routing, proposed.routing)
+    }
+
     func testLocalPresetsKeepDelegatedRolesOnDeviceAcrossSaves() throws {
         let settings = AppSettings(database: AppDatabase(directory: try directory()))
         let remote = ProviderConnection(name: "Remote", provider: .openAI, modelID: "gpt-6.2-sol")

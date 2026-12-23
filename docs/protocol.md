@@ -696,6 +696,19 @@ reminder, and opening a Mail or Messages draft require approval in desktop chat.
 Integration tool activity omits the arguments and returned data. Channel chat
 requests consume only the `text` parameter and do not advertise desktop tools.
 
+[Cloudflare](connected-apps.md#cloudflare) enables `cloudflare_deploy_site` for
+desktop chat. It takes a DNS label `name` (lowercase, up to 63 characters)
+and exactly one of `html` (self-contained page, up to 24,000 characters)
+or `directory` (relative to this turn’s attached folder, up to 512 bytes).
+The desktop integration limit of 30,000 bytes for encoded arguments applies.
+The host snapshots public assets, obtains approval for creation or replacement,
+checks the connection revision and workers.dev destination, and uses the
+[direct upload API](https://developers.cloudflare.com/workers/static-assets/direct-upload/).
+Only a confirmed [version deployment](https://developers.cloudflare.com/api/workers/versions/methods/create/)
+returns `{"deployed":true,"url":"https://hello.example.workers.dev"}`.
+No account token, upload token, or folder contents are returned. Never retry
+a declined or uncertain deployment automatically.
+
 With Messages History enabled, `search_messages` reads recent texts on this Mac.
 Optional string arguments are `query` (up to 120 characters, literal text,
 sender address or chat title), `chatId` (a returned decimal ID) and `cursor`

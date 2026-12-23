@@ -63,8 +63,10 @@ follow-up questions, time calculations, file actions and reminder intent.
    the assembled prompt and token estimate. Click the free-memory indicator
    at the top right to open **Local Models** or **Remote Models**. In a project,
    choose **Orchestration** there to open **Project Settings**.
-   Use **Preset** to start with **Local**, **Local with Routing**, or
-   **Remote Plan + Local Workers**. The remote planner receives your messages
+   In **Preset**, choose **OpenAI**, **Anthropic**, **Google** (Gemini) or
+   **OpenRouter** for recommended models. Choose **Custom** to pick a provider
+   and edit each role. You can also start with **Local**, **Local with Routing**
+   or **Remote Plan + Local Workers**. A remote planner receives your messages
    and worker reports and writes the final answer. Review the
    [preset requirements](docs/decision-models.md#worker-routing) and expand
    **Models** to edit Plan, Worker, Fast and Decision. Saving enables
@@ -120,6 +122,7 @@ app continue to update that app in place.
 | Customize chat | [Chat and shortcuts](docs/chat.md) · [Projects](docs/chat.md#projects) · [Memories](docs/chat.md#personal-memory) · [Attachments](docs/chat.md#attachments) · [Interactive responses](docs/chat.md#interactive-responses) |
 | Manage models | [Local downloads and storage](docs/local-models.md) · [Hugging Face import](docs/local-models.md#import-from-hugging-face) · [Remote providers](docs/providers.md) · [Decision models](docs/decision-models.md) |
 | Generate audio or translate text | [Speech, sound effects, translation and language detection in Remote Models](docs/providers.md#speech-and-language-tools) |
+| Publish a static site | [Connect Cloudflare and publish from chat](docs/connected-apps.md#cloudflare) |
 | Work with other apps | [Connected apps and messaging](docs/connected-apps.md) · [Slack](docs/connected-apps.md#slack) · [Calendar](docs/connected-apps.md#calendar) · [Apple Messages](docs/connected-apps.md#apple-messages) · [Gmail, Drive, Docs, Sheets and Slides](docs/connected-apps.md#google) · [Web search and browsing](docs/browser.md) |
 | Use Fritz on iPhone | [iPhone setup and sharing Mac models](docs/iphone.md) · [Privacy](docs/ios-privacy.md) |
 | Update Fritz | [Mac updates and release channels](docs/updates.md) |

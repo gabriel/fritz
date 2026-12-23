@@ -44,7 +44,7 @@ private final class TelegramRedirectPolicy: NSObject, URLSessionTaskDelegate {
     @ObservationIgnored private var executionID: UUID?
     @ObservationIgnored private var reply: ChannelReply?
     private let session: URLSession
-    private let store: ChannelKeychain<Connection>
+    private let store: ConnectionKeychain<Connection>
 
     init() {
         let config = URLSessionConfiguration.ephemeral
@@ -52,7 +52,7 @@ private final class TelegramRedirectPolicy: NSObject, URLSessionTaskDelegate {
         config.timeoutIntervalForResource = 25
         session = URLSession(configuration: config, delegate: TelegramRedirectPolicy(), delegateQueue: nil)
         let namespace = LegacyProfiles.shared.current.sessionKeychainService
-        store = ChannelKeychain(service: namespace, channel: .telegram)
+        store = ConnectionKeychain(service: namespace, channel: .telegram)
     }
 
     var connected: Bool { connection != nil }

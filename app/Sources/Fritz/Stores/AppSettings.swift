@@ -107,6 +107,8 @@ struct OrchestrationSetup: Codable, Equatable, Sendable {
     var skill = false
     var workers = false
     var routing = WorkerRouting()
+    // Keep an explicit Custom choice even when its roles match a preset.
+    var customPreset: Bool?
 
     var enabled: Bool {
         get { skill || workers }

@@ -31,7 +31,7 @@ final class ModelTests: XCTestCase {
             (.gemini, "Carbon / Hydrogen / Flash"),
         ]
         for (provider, title) in previews {
-            let plan = try XCTUnwrap(ProjectModelRecommendations.plan(for: .adapter(provider), in: models))
+            let plan = try XCTUnwrap(OrchestrationPresets.providerPlan(for: .adapter(provider), current: nil, in: models))
             let roles = ProjectModelRecommendations.workers(for: plan, in: models, catalog: catalog)
             let team = [plan, roles.worker, try XCTUnwrap(roles.fast)]
             XCTAssertEqual(ChatModelOption.orchestrationTitle(team), title, provider.name)

@@ -33,7 +33,7 @@ import Observation
     private struct Receipt: Decodable { let channel: String; let ts: String }
     private struct Status: Decodable { let ok: Bool; let error: String? }
 
-    private let store: ChannelKeychain<Connection>
+    private let store: ConnectionKeychain<Connection>
     private let transport: APITransport
     private var connection: Connection?
     private(set) var loadError: String?
@@ -41,7 +41,7 @@ import Observation
 
     init(keychainService: String = LegacyProfiles.shared.current.keychainService,
          configuration: URLSessionConfiguration = .ephemeral) {
-        store = ChannelKeychain(service: keychainService, channel: .slack)
+        store = ConnectionKeychain(service: keychainService, channel: .slack)
         transport = APITransport(configuration: configuration)
     }
 

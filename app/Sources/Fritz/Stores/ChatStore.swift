@@ -668,7 +668,7 @@ private struct CompactionReceipt: Decodable {
                 }
                 onFirstPrompt?()
                 if !stopRequested {
-                    let integrationScope = options.disabled.contains(.integrations) ? nil : await integrations?.scope()
+                    let integrationScope = options.disabled.contains(.integrations) ? nil : await integrations?.scope(folder: options.folder)
                     try Task.checkCancellation()
                     guard !stopRequested else { throw CancellationError() }
                     var params = try options.parameters(model: model, messages: prepared.context, browser: browserScope,
