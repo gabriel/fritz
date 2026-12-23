@@ -44,16 +44,19 @@ struct StaticSite: Sendable {
               directory == "." || directory.split(separator: "/", omittingEmptySubsequences: false).allSatisfy({ valid(String($0)) })
         else { throw invalidSource }
 
-        let base = folder.resolvingSymlinksInPath()
-        let root = directory == "." ? base : base.appendingPathComponent(directory, isDirectory: true)
+        // Resolve only the user-selected root. macOS can spell it through a system
+        // symlink (e.g. /var). Never follow a link in a model-supplied path.
+        let base = open(folder.path, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
+        guard base >= 0 else { throw AgentFailure(message: "Reattach a readable project folder.") }
+        defer { close(base) }
+        let fd = openat(base, directory, O_RDONLY | O_DIRECTORY | O_NOFOLLOW_ANY | O_CLOEXEC)
+        guard fd >= 0 else { throw AgentFailure(message: "Choose a readable site directory without symbolic links.") }
+        defer { close(fd) }
+        let root = directory == "." ? folder : folder.appendingPathComponent(directory, isDirectory: true)
         var files: [String: Asset] = [:]
         var remaining = 16 * 1_048_576
         var entries = 0
         let unavailable = AgentFailure(message: "Use a readable, built site folder without links or special files.")
-        // Reject symlinks in the supplied directory as well as every file opened below it.
-        let fd = open(root.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW_ANY | O_CLOEXEC)
-        guard fd >= 0 else { throw unavailable }
-        close(fd)
         var failed = false
         guard let items = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
             options: [.skipsHiddenFiles], errorHandler: { _, _ in failed = true; return false }) else { throw unavailable }
@@ -63,22 +66,27 @@ struct StaticSite: Sendable {
             guard entries <= 400, items.level <= 16 else {
                 throw AgentFailure(message: "Limit the site to 400 entries and 16 directory levels.")
             }
-            guard valid(url.lastPathComponent),
-                  let info = try? url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
-                  info.isSymbolicLink == false else { throw unavailable }
+            guard valid(url.lastPathComponent) else {
+                throw AgentFailure(message: "Use web-safe file names and exclude node_modules from the public folder.")
+            }
+            guard let info = try? url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
+                  info.isSymbolicLink == false else {
+                throw AgentFailure(message: "Remove symbolic links and unreadable entries from the site.")
+            }
             if info.isDirectory == true { continue }
             guard let type = types[url.pathExtension.lowercased()],
                   !["package.json", "package-lock.json", "wrangler.json"].contains(url.lastPathComponent.lowercased()) else {
                 throw AgentFailure(message: "The folder contains unsupported files. Use a build folder with only public web assets.")
             }
-            let path = "/" + url.pathComponents.suffix(items.level).joined(separator: "/")
-            let descriptor = open(url.path, O_RDONLY | O_NOFOLLOW_ANY | O_NONBLOCK | O_CLOEXEC)
+            let relative = url.pathComponents.suffix(items.level).joined(separator: "/")
+            let path = "/" + relative
+            let descriptor = openat(fd, relative, O_RDONLY | O_NOFOLLOW_ANY | O_NONBLOCK | O_CLOEXEC)
             guard descriptor >= 0 else { throw unavailable }
             let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
             defer { try? handle.close() }
             var status = stat()
             guard fstat(descriptor, &status) == 0, status.st_mode & S_IFMT == S_IFREG, status.st_nlink == 1 else {
-                throw unavailable
+                throw AgentFailure(message: "Only regular files without hard links can be published.")
             }
             guard files.count < 200, status.st_size <= remaining else {
                 throw AgentFailure(message: "Limit the public site to 200 files and 16 MiB total.")
