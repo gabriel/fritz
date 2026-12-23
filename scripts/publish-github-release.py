@@ -93,11 +93,18 @@ def publish(channel):
     release = find_release(tag)
     if release and release["isDraft"] and not tagged and release["targetCommitish"] != commit:
         raise ValueError(f"GitHub draft {tag} targets a different source commit.")
-    digest = file_digest(archive)
+    installers = [archive]
+    if channel == "beta" and "-beta." in version:
+        standalone = Path(f"dist/standalone/Fritz-Beta-{version}.dmg")
+        if json.loads(standalone.with_suffix(".source.json").read_text()) != source:
+            raise ValueError("The standalone Beta must match the update build and source commit.")
+        subprocess.run(["codesign", "--verify", "--strict", str(standalone)], check=True)
+        subprocess.run(["xcrun", "stapler", "validate", str(standalone)], check=True)
+        installers.append(standalone)
     with tempfile.TemporaryDirectory(prefix="fritz-github-release-") as directory:
         checksum = Path(directory) / "SHA256SUMS.txt"
-        checksum.write_text(f"{digest}  {archive.name}\n")
-        files = [archive, checksum, archive.with_suffix(".source.json")]
+        checksum.write_text("".join(f"{file_digest(file)}  {file.name}\n" for file in installers))
+        files = [*installers, checksum, archive.with_suffix(".source.json")]
         existing = {asset["name"]: asset for asset in release["assets"]} if release else {}
         for file in files:
             if file.name in existing:
@@ -106,11 +113,14 @@ def publish(channel):
                     raise ValueError(f"GitHub asset {file.name} differs from the prepared artifact; refusing to overwrite it.")
         if not release:
             notes = Path(directory) / "notes.md"
+            beta_note = ("Choose `Fritz-Beta-` to install Fritz Beta alongside Fritz. "
+                         "Download new standalone builds here. The regular installer updates Fritz in place.\n\n"
+                         if len(installers) > 1 else "")
             notes.write_text(
                 f"Fritz {version} (build {build}). Source: `{commit}`.\n\n"
-                "Download the Developer ID signed, notarized DMG and drag Fritz to Applications. "
+                f"{beta_note}Download the Developer ID signed, notarized DMG and drag the app to Applications. "
                 "Requires macOS 15 or later on Apple silicon. Model weights download separately on request.\n\n"
-                "`SHA256SUMS.txt` contains the installer checksum.\n")
+                "`SHA256SUMS.txt` contains the installer checksums.\n")
             gh("release", "create", tag, "--repo", REPOSITORY, "--draft", "--target", commit,
                "--title", f"Fritz {version}", "--notes-file", str(notes),
                f"--prerelease={'true' if channel == 'beta' else 'false'}")
@@ -181,5 +191,5 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (OSError, ValueError, KeyError, RuntimeError) as error:
+    except (OSError, ValueError, KeyError, RuntimeError, subprocess.CalledProcessError) as error:
         raise SystemExit(f"GitHub release publication failed: {error}")

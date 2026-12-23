@@ -26,7 +26,7 @@ pub async fn request(params: Value) -> Result<Value> {
     tokio::task::spawn_blocking(move || {
         let service = SERVICE.get_or_init(|| {
             WhatsAppService::new(Config {
-                keychain_service: format!("{}.whatsapp", config::keychain_service()),
+                keychain_service: format!("{}.whatsapp", config::session_keychain_service()),
                 app_name: "Fritz".into(),
                 reply_name: "Fritz".into(),
                 command_prefix: "/fritz".into(),

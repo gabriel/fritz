@@ -58,7 +58,7 @@ class DevRuntimeTests(unittest.TestCase):
         self.assertEqual(detached.returncode, 0, detached.stderr)
         self.assertRegex(detached.stdout, r"(?m)^app_name=FritzDebug[0-9a-f]{8}$")
 
-    def test_linked_main_uses_plain_debug_name(self):
+    def test_linked_main_shares_configuration_but_owns_its_sessions(self):
         primary = self.resolve()
         self.git("switch", "-c", "feature")
         self.use_linked_worktree("main")
@@ -68,7 +68,11 @@ class DevRuntimeTests(unittest.TestCase):
         original = dict(line.split("=", 1) for line in primary.stdout.splitlines())
         linked = dict(line.split("=", 1) for line in result.stdout.splitlines())
         self.assertEqual(original["bundle_id"], linked["bundle_id"])
-        for key in ("keychain_service", "data_directory"):
+        for runtime in (original, linked):
+            self.assertEqual(runtime["keychain_service"], "dev.fritz.provider-credentials")
+            self.assertEqual(Path(runtime["configuration_directory"]).expanduser(),
+                             Path.home() / "Library/Application Support/Fritz/Data")
+        for key in ("session_service", "data_directory"):
             self.assertNotEqual(original[key], linked[key])
         for output in (primary.stdout, result.stdout):
             self.assertIn(f"models_directory={Path.home() / 'Models'}\n", output)

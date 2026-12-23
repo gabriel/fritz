@@ -11,15 +11,26 @@ case "$configuration" in
   debug)
     source scripts/dev-runtime.sh
     cargo_args=(build --locked --bin fritz)
+    cargo_profile=debug
     xcode_configuration=Debug
     ;;
-  release)
+  release|beta)
     cargo_args=(build --locked --release --bin fritz)
+    cargo_profile=release
     xcode_configuration=Release
     app_name=Fritz
     bundle_id=dev.fritz.app
+    if [[ "$configuration" == beta ]]; then
+      app_name="Fritz Beta"
+      bundle_id+=".beta"
+      data_directory='~/Library/Application Support/Fritz Beta/Data'
+      configuration_directory='~/Library/Application Support/Fritz/Data'
+      models_directory='~/Models'
+      keychain_service=dev.fritz.provider-credentials
+      session_service="$keychain_service.beta"
+    fi
     ;;
-  *) echo "CONFIGURATION must be debug or release" >&2; exit 1 ;;
+  *) echo "CONFIGURATION must be debug, beta or release" >&2; exit 1 ;;
 esac
 
 browser_engine="${BROWSER_ENGINE:-webkit}"
@@ -28,16 +39,15 @@ case "$browser_engine" in
   webkit) ;;
   chromium)
     source scripts/chromium-build.sh
-    if [[ "$configuration" == release ]]; then
+    if [[ "$configuration" != debug ]]; then
       bundle_id+=".chromium"
-      app_name="Fritz Chromium"
-      data_directory='~/Library/Application Support/Fritz Chromium/Data'
+      app_name+=" Chromium"
+      data_directory="~/Library/Application Support/$app_name/Data"
+      configuration_directory='~/Library/Application Support/Fritz/Data'
       models_directory='~/Models'
       keychain_service="dev.fritz.provider-credentials"
-    else
-      data_directory="${data_directory%/Data}-Chromium/Data"
+      session_service="${session_service:-$keychain_service}.chromium"
     fi
-    keychain_service+=".chromium"
     browser_build_settings=(
       'FRITZ_BROWSER_SWIFT_CONDITIONS=FRITZ_CHROMIUM'
       'FRITZ_BROWSER_BRIDGING_HEADER=Chromium/Chromium.h'
@@ -50,7 +60,7 @@ esac
 
 feed_url="${FRITZ_SPARKLE_FEED_URL:-}"
 public_key="${FRITZ_SPARKLE_PUBLIC_ED_KEY:-}"
-if [[ "$configuration" == debug || "$browser_engine" == chromium ]]; then
+if [[ "$configuration" != release || "$browser_engine" == chromium ]]; then
   feed_url=""
   public_key=""
 fi
@@ -72,15 +82,19 @@ mkdir -p dist
 app_bundle="$PWD/dist/$app_name.app"
 signing_identity="${FRITZ_CODE_SIGN_IDENTITY:-}"
 debug_signing_config="${XDG_CONFIG_HOME:-$HOME/.config}/fritz/debug-signing-identity"
-if [[ "$configuration" == debug && -z "$signing_identity" && -f "$debug_signing_config" ]]; then
+if [[ "${FRITZ_DISTRIBUTION:-0}" != 1 && -z "$signing_identity" && -f "$debug_signing_config" ]]; then
   signing_identity="$(<"$debug_signing_config")"
 fi
 product_name="$app_name"
 if [[ "$configuration" == debug && "$browser_engine" == webkit ]]; then
   product_name=FritzDebug
-  signing_identity="${signing_identity:-Apple Development: Gabriel Handford (EUSN2DQKGH)}"
 fi
-signing_identity="${signing_identity:--}"
+signing_identity="${signing_identity:-Apple Development: Gabriel Handford (EUSN2DQKGH)}"
+# Ad hoc development bundles have no stable signing identity.
+if [[ "$signing_identity" == - && -n "${session_service:-}" ]]; then
+  configuration_directory=""
+  keychain_service="$session_service"
+fi
 
 quit_staged_app() {
   if [[ "${1:-}" == --open ]]; then
@@ -103,7 +117,7 @@ reuse_settings=("configuration=$configuration" "name=$app_name" "executable=$pro
   "version=$FRITZ_VERSION" "build_number=$FRITZ_BUILD_NUMBER" "identity=$signing_identity"
   "feed=$feed_url" "public_key=$public_key" "data=${data_directory:-}"
   "models=${models_directory:-}" "keychain=${keychain_service:-}"
-  "browser=$browser_engine")
+  "browser=$browser_engine" "config=${configuration_directory:-}" "session=${session_service:-}")
 if [[ "$browser_engine" == chromium && -n "${FRITZ_CEF_ROOT:-}" ]]; then
   reuse_settings+=("cef_root=$cef_root" "cef_digest=$cef_digest")
   if [[ -z "${FRITZ_CEF_PREFERENCES:-}" && -f "$cef_root/CEFPreferenceDefaults.json" ]]; then
@@ -173,12 +187,12 @@ test -d "$xcode_bundle" || { echo "error: missing $xcode_bundle" >&2; exit 1; }
 quit_staged_app "$@"
 if [ -d "$app_bundle" ]; then rm -rf "$app_bundle"; fi
 ditto "$xcode_bundle" "$app_bundle"
-cp "$CARGO_TARGET_DIR/$configuration/fritz" "$app_bundle/Contents/Resources/fritz"
+cp "$CARGO_TARGET_DIR/$cargo_profile/fritz" "$app_bundle/Contents/Resources/fritz"
 # Separate harness processes share one on-disk inference runtime. Relative
 # aliases survive installation, DMG copying, and Sparkle updates.
 ln -s fritz "$app_bundle/Contents/Resources/fritz-harness"
 ln -s fritz "$app_bundle/Contents/Resources/fritz-decision-harness"
-if [[ "$configuration" == release ]]; then
+if [[ "$configuration" != debug ]]; then
   # Strip staged copies only, before signing; preserve shared Cargo outputs.
   strip -x "$app_bundle/Contents/Resources/fritz"
   strip -x "$app_bundle/Contents/MacOS/$app_name"
@@ -210,12 +224,16 @@ if [[ "$browser_engine" == chromium ]]; then
   plutil -insert FritzBrowserKeychainService -string "$bundle_id.browser.$browser_storage_id" "$plist"
   plutil -insert FritzBrowserKeychainAccount -string "$bundle_id.browser.$browser_storage_id" "$plist"
 fi
-if [[ "$configuration" == debug || "$browser_engine" == chromium ]]; then
+if [[ -n "${session_service:-}" ]]; then
   plutil -replace CFBundleName -string "$app_name" "$plist"
   plutil -replace CFBundleDisplayName -string "$app_name" "$plist"
   plutil -insert FritzDataDirectory -string "$data_directory" "$plist"
   plutil -insert FritzModelsDirectory -string "$models_directory" "$plist"
   plutil -insert FritzKeychainService -string "$keychain_service" "$plist"
+  plutil -insert FritzSessionKeychainService -string "$session_service" "$plist"
+  if [[ -n "$configuration_directory" ]]; then
+    plutil -insert FritzConfigurationDirectory -string "$configuration_directory" "$plist"
+  fi
 fi
 if [[ "$configuration" == debug ]]; then
   plutil -insert FritzReplacesRunningDebugApp -bool true "$plist"
@@ -246,8 +264,12 @@ sparkle="$app_bundle/Contents/Frameworks/Sparkle.framework"
 test -d "$sparkle" || { echo "error: Sparkle.framework was not embedded" >&2; exit 1; }
 codesign --force --deep "${sign_options[@]}" "$sparkle"
 agent_requirements=()
-if [[ "$configuration" != debug ]]; then
-  agent_requirements=(--requirements '=designated => identifier "dev.fritz.agent"')
+if [[ "$signing_identity" != - ]]; then
+  # Login Keychain ACLs use the reader's designated requirement. Bind the
+  # common agent identity to the signing team across Development and Developer ID.
+  team="$(codesign -dvv "$sparkle" 2>&1 | sed -n 's/^TeamIdentifier=//p')"
+  [[ "$team" =~ ^[A-Z0-9]{10}$ ]] || { echo "error: signing team is required" >&2; exit 1; }
+  agent_requirements=(--requirements "=designated => identifier \"dev.fritz.agent\" and anchor apple generic and certificate leaf[subject.OU] = \"$team\"")
 fi
 codesign --force "${sign_options[@]}" --identifier dev.fritz.agent \
   ${agent_requirements[@]+"${agent_requirements[@]}"} "$app_bundle/Contents/Resources/fritz"
@@ -260,6 +282,7 @@ fi
 printf '%s\n' "$app_bundle" > dist/.last-built-app
 if [[ "${FRITZ_DISTRIBUTION:-0}" == 1 ]]; then
   source_record=dist/release-source.json
+  if [[ "$configuration" == beta ]]; then source_record=dist/beta-release-source.json; fi
   if [[ "$browser_engine" == chromium ]]; then source_record=dist/chromium-release-source.json; fi
   python3 - "$source_record" "$FRITZ_VERSION" "$FRITZ_BUILD_NUMBER" "$distribution_commit" <<'PYSOURCE'
 import json

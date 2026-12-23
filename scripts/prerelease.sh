@@ -127,11 +127,19 @@ if [[ "$authority" != "Developer ID Application:"* ]]; then
   exit 1
 fi
 ./scripts/create-update-archive.sh
-fritz_open_release_keychain
-xcrun notarytool submit "$archive" --keychain-profile "$FRITZ_NOTARY_PROFILE" \
-  ${fritz_release_keychain_options[@]+"${fritz_release_keychain_options[@]}"} --wait
-xcrun stapler staple "$archive"
-xcrun stapler validate "$archive"
+notarize_installer() {
+  fritz_open_release_keychain
+  xcrun notarytool submit "$1" --keychain-profile "$FRITZ_NOTARY_PROFILE" \
+    ${fritz_release_keychain_options[@]+"${fritz_release_keychain_options[@]}"} --wait
+  xcrun stapler staple "$1"
+  xcrun stapler validate "$1"
+}
+notarize_installer "$archive"
+if [[ "$channel" == beta ]]; then
+  CONFIGURATION=beta ./scripts/build-app.sh
+  ./scripts/create-update-archive.sh beta
+  notarize_installer "dist/standalone/Fritz-Beta-$FRITZ_VERSION.dmg"
+fi
 ./scripts/prepare-update.sh "$channel"
 ./scripts/publish-update.sh "$channel"
 echo "Fritz $FRITZ_VERSION $channel is published at $FRITZ_SPARKLE_FEED_URL."

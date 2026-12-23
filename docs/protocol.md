@@ -2,6 +2,16 @@
 
 The app launches the bundled `fritz --agent`. Each stdin line is a JSON request with a unique `id`, `method`, and `params`. Each stdout line is an event carrying the same request `id`. No network listener is opened. The process exits when stdin closes.
 
+The Mac host passes the provider and model configuration directory in
+`FRITZ_DATA_DIR` and its workspace in `FRITZ_WORKSPACE_DIR` for personal memory.
+`FRITZ_KEYCHAIN_SERVICE` selects provider credentials. `FRITZ_SESSION_KEYCHAIN_SERVICE`
+selects the WhatsApp session. Without separate workspace or session settings
+the CLI uses its data directory and provider service for both.
+On the first `providers.list` for a formerly isolated workspace, the agent imports
+distinct connections and copies their keys within Keychain. Conflicting names,
+identities and targets keep the shared record. A transaction records completion
+so removing an imported provider does not repeat the import on restart.
+
 | Method | Parameters | Result |
 | --- | --- | --- |
 | `health` | `{}` | Agent name and version |

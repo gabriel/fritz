@@ -12,6 +12,32 @@ import Fritz
         return root
     }
 
+    func testBuildsShareConfigurationWithoutTakingOverTheOtherWorkspace() async throws {
+        let regular = try directory()
+        let debug = try directory()
+        let first = FritzState(profile: .primary, root: regular)
+        try first.settings.setDefaultInstructions("Shared instructions")
+        first.settings.updateChannel = "staging"
+        try first.workspace.database.set(["Contacts"], for: "desktopIntegrationAccess")
+        await first.workspace.restoreConversation()
+        try await first.workspace.saveProject(FritzProject(name: "Private project"), creatingFolder: false)
+
+        let second = FritzState(profile: .primary, root: debug, configurationRoot: regular)
+        await second.workspace.restoreConversation()
+        XCTAssertNil(second.workspace.error)
+        XCTAssertTrue(second.workspace.projects.isEmpty)
+        XCTAssertEqual(second.settings.defaultInstructions, "Shared instructions")
+        XCTAssertEqual(second.settings.updateChannel, "release")
+        XCTAssertNil(try second.workspace.database.setting("desktopIntegrationAccess", as: [String].self))
+        try second.settings.setDefaultInstructions("Updated from Debug")
+        XCTAssertEqual(AppSettings(database: first.workspace.database).defaultInstructions, "Updated from Debug")
+        let environment = DataProfile.primary.environment(in: debug, configurationRoot: regular)
+        XCTAssertEqual(environment["FRITZ_DATA_DIR"], regular.path)
+        XCTAssertEqual(environment["FRITZ_WORKSPACE_DIR"], debug.path)
+        await second.workspace.shutdown()
+        await first.workspace.shutdown()
+    }
+
     func testLegacyDataRemainsAccessibleWithSeparateCredentialsAndDrafts() async throws {
         let root = try directory()
         let original = try LegacyProfiles(root: root)
@@ -39,7 +65,7 @@ import Fritz
         XCTAssertLessThanOrEqual(profile.keychainService.count, 100)
         XCTAssertNotEqual(profile.preferencesSuite, original.current.preferencesSuite)
         XCTAssertNotEqual(profile.scopedService("browser"), original.current.scopedService("browser"))
-        let environment = profile.environment(in: root)
+        let environment = profile.environment(in: root, configurationRoot: try directory())
         let directory = profile.directory(in: root)
         XCTAssertEqual(environment["FRITZ_DATA_DIR"], directory.path)
         XCTAssertEqual(environment["FRITZ_MODELS_DIR"], directory.appending(path: "Models").path)

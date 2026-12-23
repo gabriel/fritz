@@ -10,11 +10,19 @@ immediately and stays available when an update is found, including critical upda
 **Fritz → Check for Updates** opens Sparkle's update UI. Settings also includes
 Models, bundled Service status, and Debug.
 
+## Run Fritz Beta alongside Fritz
+
+The standalone `Fritz-Beta-<version>.dmg` installs **Fritz Beta** with its own
+app identity. Download subsequent standalone builds from GitHub Releases.
+Fritz Beta shares the regular app’s configuration and API keys. Its chats and
+browser sessions stay separate. The regular `Fritz-<version>.dmg` and the Beta
+channel in Fritz continue to update **Fritz** in place.
+
 ## Build configuration
 
 The source version is `0.1.1` in `Cargo.toml` and `app/project.yml`, with Sparkle build
 number `2`. Release builds use those values by default. Ordinary local builds have no
-update feed; distribution targets embed Fritz's Sparkle public key and the feed URL
+update feed. Standalone Beta has no Sparkle feed. In-place updates use Fritz's Sparkle public key and the feed URL
 configured in `scripts/release-config.sh`. The private key remains in the macOS Keychain
 under the `fritz` Sparkle account.
 

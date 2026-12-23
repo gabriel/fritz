@@ -225,6 +225,12 @@ layout locally without publishing. `scripts/dmg-settings.py` controls the
 Finder window and icon positions; the artwork and export instructions live in
 [`design/dmg/`](../../design/dmg/README.md).
 
+For Beta, the regular DMG remains the in-place Sparkle update. The same release
+task also builds and notarizes `dist/standalone/Fritz-Beta-<version>.dmg` with
+`Fritz Beta.app`. Keep that installer and its source record for publication retries.
+GitHub receives both installers and their checksums. Only the regular installer
+enters the Sparkle input directory and appcast. Standalone Beta updates are manual.
+
 Archive creation installs the hash-locked `dmgbuild`, `ds_store`, and `mac_alias`
 release tools into a Python virtual environment under the build cache on first
 use. These tools write the Finder metadata directly and are never bundled into

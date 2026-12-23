@@ -155,6 +155,68 @@ fn read_migration(database: &rusqlite::Connection, id: &str) -> Result<Option<Mi
         .transpose()
 }
 
+/// Import an older build's distinct providers once, without changing an existing
+/// endpoint, default or credential. The old registry and Keychain items stay intact.
+#[cfg(target_os = "macos")]
+pub fn import_workspace_providers() -> Result<()> {
+    let workspace = workspace_dir();
+    let service = session_keychain_service();
+    if workspace == data_dir()
+        || service == keychain_service()
+        || !workspace.join("providers.sqlite").try_exists()?
+    {
+        return Ok(());
+    }
+    let destination = RegistryStore::new(data_dir());
+    let migration_id = format!("shared-configuration-v1.{service}");
+    if destination.migration_result(&migration_id)?.is_some() {
+        return Ok(());
+    }
+    let previous = RegistryStore::new(workspace).load()?;
+    let credentials = CredentialStore::new(keychain_service())?;
+    let old_credentials = CredentialStore::new(service)?;
+    // Check conflicts and commit completion under the same write lock. Two
+    // checkouts can start at the same time with different keys for one endpoint.
+    destination.transaction(|transaction| {
+        if read_migration(transaction, &migration_id)?.is_some() {
+            return Ok(());
+        }
+        let mut current = read_registry(transaction)?;
+        let mut connection_ids = HashMap::new();
+        for old in previous.connections {
+            if current.connections.iter().any(|saved| {
+                saved.id == old.id
+                    || saved.has_same_target(&old)
+                    || saved.name.eq_ignore_ascii_case(&old.name)
+            }) {
+                continue;
+            }
+            if !old.provider.is_native()
+                && !credentials.has_key(old.id)?
+                && let Some(key) = old_credentials.key(old.id)?
+            {
+                credentials.set_key(old.id, &key)?;
+            }
+            connection_ids.insert(old.id, old.id);
+            current.connections.push(old);
+        }
+        if current.default_connection_id.is_none() {
+            current.default_connection_id = previous
+                .default_connection_id
+                .filter(|id| connection_ids.contains_key(id));
+        }
+        if !connection_ids.is_empty() {
+            write_registry(transaction, &current)?;
+        }
+        let result = MigrationResult { connection_ids };
+        transaction.execute(
+            "INSERT INTO provider_migrations VALUES (?1, ?2)",
+            params![migration_id, serde_json::to_string(&result)?],
+        )?;
+        Ok(())
+    })
+}
+
 #[cfg(target_os = "macos")]
 pub fn migrate(request: MigrationRequest) -> Result<MigrationResult> {
     RegistryStore::new(data_dir()).migrate(request, &CredentialStore::new(keychain_service())?)

@@ -1121,6 +1121,14 @@ private struct CompactionReceipt: Decodable {
 enum FritzPaths {
     @MainActor static var data: URL { LegacyProfiles.shared.current.directory(in: root) }
 
+    // An explicit data override always isolates both stores, including tests.
+    static var configurationRoot: URL? {
+        guard ProcessInfo.processInfo.environment["FRITZ_DATA_DIR"] == nil,
+              let path = Bundle.main.object(forInfoDictionaryKey: "FritzConfigurationDirectory") as? String
+        else { return nil }
+        return URL(fileURLWithPath: NSString(string: path).expandingTildeInPath)
+    }
+
     static var root: URL {
         if let configured = ProcessInfo.processInfo.environment["FRITZ_DATA_DIR"]
             ?? Bundle.main.object(forInfoDictionaryKey: "FritzDataDirectory") as? String {

@@ -20,18 +20,21 @@ import ToastUI
     }
 
     let database: AppDatabase
+    let configuration: AppDatabase
     let appSettings: AppSettings
     let repository: ChatRepository
     let modelCatalog: RemoteModelCatalog
     @ObservationIgnored private let agent: AgentClient
     private let localChat: LocalChatRuntime
 
-    init(agent: AgentClient, dataDirectory: URL = FritzPaths.data, localChat: LocalChatRuntime? = nil) {
+    init(agent: AgentClient, dataDirectory: URL = FritzPaths.data,
+         configurationDirectory: URL? = nil, localChat: LocalChatRuntime? = nil) {
         self.agent = agent
         self.localChat = localChat ?? LocalChatRuntime(agent: agent)
         let database = AppDatabase(directory: dataDirectory)
         self.database = database
-        appSettings = AppSettings(database: database)
+        configuration = configurationDirectory.map(AppDatabase.init(directory:)) ?? database
+        appSettings = AppSettings(database: configuration, workspace: database)
         repository = ChatRepository(directory: dataDirectory)
         modelCatalog = RemoteModelCatalog(cacheURL: dataDirectory.appendingPathComponent("model-catalog-cache.json"))
     }

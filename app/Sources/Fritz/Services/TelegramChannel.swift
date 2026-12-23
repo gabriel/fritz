@@ -51,7 +51,7 @@ private final class TelegramRedirectPolicy: NSObject, URLSessionTaskDelegate {
         config.timeoutIntervalForRequest = 20
         config.timeoutIntervalForResource = 25
         session = URLSession(configuration: config, delegate: TelegramRedirectPolicy(), delegateQueue: nil)
-        let namespace = LegacyProfiles.shared.current.keychainService
+        let namespace = LegacyProfiles.shared.current.sessionKeychainService
         store = ChannelKeychain(service: namespace, channel: .telegram)
     }
 

@@ -152,11 +152,11 @@ struct HarnessSettings: Codable, Equatable, Sendable {
     }
 
     func projectModel(for id: UUID) throws -> ChatPreferences? {
-        try database.setting("projectModel.\(id.uuidString)")
+        try workspace.setting("projectModel.\(id.uuidString)")
     }
 
     func rememberModel(_ model: ChatModelOption, for id: UUID) throws {
-        try database.set(ChatPreferences.defaults(for: model), for: "projectModel.\(id.uuidString)")
+        try workspace.set(ChatPreferences.defaults(for: model), for: "projectModel.\(id.uuidString)")
     }
 
     var workerModels: () -> [ChatModelOption] = { [] }
@@ -193,8 +193,8 @@ struct HarnessSettings: Codable, Equatable, Sendable {
     var isOpenUIEnabled = true { didSet { save(isOpenUIEnabled, key: "openUIEnabled") } }
     var appearance = AppAppearance.system.rawValue { didSet { save(appearance, key: "appearance") } }
     var webSearchEngine = WebSearchEngine.duckDuckGo { didSet { save(webSearchEngine.rawValue, key: "webSearchEngine") } }
-    var updateChannel = AppUpdateChannel.release.rawValue { didSet { save(updateChannel, key: "updateChannel") } }
-    var selectedTab = FritzSettingsTab.general.rawValue { didSet { save(selectedTab, key: "settingsTab") } }
+    var updateChannel = AppUpdateChannel.release.rawValue { didSet { save(updateChannel, key: "updateChannel", to: workspace) } }
+    var selectedTab = FritzSettingsTab.general.rawValue { didSet { save(selectedTab, key: "settingsTab", to: workspace) } }
     var showsMenuBarExtra = false { didSet { save(showsMenuBarExtra, key: "showsMenuBarExtra") } }
     let memoryGeneration = MemoryGeneration()
     var automaticMemories = false {
@@ -216,16 +216,19 @@ struct HarnessSettings: Codable, Equatable, Sendable {
     private(set) var error: String?
     private var canSave = true
     private let database: AppDatabase
+    private let workspace: AppDatabase
 
-    init(database: AppDatabase) {
+    init(database: AppDatabase, workspace: AppDatabase? = nil) {
+        let workspace = workspace ?? database
+        self.workspace = workspace
         self.database = database
         do {
             appearance = try database.setting("appearance") ?? AppAppearance.system.rawValue
             let savedEngine: String? = try database.setting("webSearchEngine")
             webSearchEngine = savedEngine.flatMap(WebSearchEngine.init(rawValue:)) ?? .duckDuckGo
-            let savedChannel: String? = try database.setting("updateChannel")
+            let savedChannel: String? = try workspace.setting("updateChannel")
             updateChannel = (savedChannel.flatMap(AppUpdateChannel.init(rawValue:)) ?? .release).rawValue
-            let savedTab: String? = try database.setting("settingsTab")
+            let savedTab: String? = try workspace.setting("settingsTab")
             let tab = savedTab == "calendar" ? FritzSettingsTab.integrations : savedTab.flatMap(FritzSettingsTab.init(rawValue:))
             selectedTab = (tab ?? .general).rawValue
             showsMenuBarExtra = try database.setting("showsMenuBarExtra") ?? false
@@ -328,9 +331,9 @@ struct HarnessSettings: Codable, Equatable, Sendable {
         return instructions
     }
 
-    private func save(_ value: some Encodable, key: String) {
+    private func save(_ value: some Encodable, key: String, to store: AppDatabase? = nil) {
         guard canSave else { return }
-        do { try database.set(value, for: key); error = nil }
+        do { try (store ?? database).set(value, for: key); error = nil }
         catch { self.error = "Could not save settings: \(error.localizedDescription)" }
     }
 }

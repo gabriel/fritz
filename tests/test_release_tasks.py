@@ -532,6 +532,11 @@ if args[:2] == ['release', 'upload'] and os.environ.get('GH_UPLOAD_FAILURE') == 
                     fresh_archive.with_suffix(".source.json").write_text(json.dumps({
                         "version": version, "build": build, "commit": "a" * 40,
                     }))
+                    if channel == "beta":
+                        standalone = root / "dist/standalone" / f"Fritz-Beta-{version}.dmg"
+                        standalone.parent.mkdir()
+                        standalone.write_bytes(b"standalone beta")
+                        shutil.copyfile(fresh_archive.with_suffix(".source.json"), standalone.with_suffix(".source.json"))
                     appcast.write_text(f"""<rss xmlns:sparkle="{release.SPARKLE}"><channel><item>
 <sparkle:channel>{channel}</sparkle:channel><sparkle:version>{build}</sparkle:version>
 <sparkle:shortVersionString>{version}</sparkle:shortVersionString>
@@ -548,6 +553,11 @@ if args[:2] == ['release', 'upload'] and os.environ.get('GH_UPLOAD_FAILURE') == 
                     self.assertEqual(github["tagName"], f"v{version}")
                     self.assertEqual(github["isPrerelease"], channel == "beta")
                     self.assertEqual(github["latest"], channel == "release")
+                    installers = {asset["name"] for asset in github["assets"] if asset["name"].endswith(".dmg")}
+                    expected = {fresh_archive.name}
+                    if channel == "beta":
+                        expected.add(standalone.name)
+                    self.assertEqual(installers, expected)
 
 
 if __name__ == "__main__":
