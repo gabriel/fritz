@@ -449,11 +449,10 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
                         }
                     }
                     .labelsHidden().privacySensitive().accessibilityLabel(apiKeyTitle)
-                    Button(isAPIKeyVisible ? "Hide API Key" : "Show API Key", systemImage: isAPIKeyVisible ? "eye.slash" : "eye") {
-                        isAPIKeyVisible.toggle()
-                    }
-                    .labelStyle(.iconOnly).frame(width: 24, height: 20).disabled(apiKey.isEmpty)
-                    .help(isAPIKeyVisible ? "Hide API Key" : "Show API Key")
+                    Toggle("Show", isOn: $isAPIKeyVisible)
+                        .toggleStyle(.checkbox)
+                        .accessibilityLabel("Show API Key")
+                        .disabled(apiKey.isEmpty && !isAPIKeyVisible)
                 }
             }
             if let model = preset.provider.decisionModel {

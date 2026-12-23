@@ -260,12 +260,17 @@ the following surfaces, include these behaviors:
   persistent sidebar without a toggle, and a detail background that fills its
   column in light/dark appearance. Verify that pane names appear in the sidebar
   and each detail starts with its controls or status. Check the row spacing
-  and borderless group fills. General appearance,
-  update channel, and CLI install feedback. Click the label, blank space, and
-  chevron in General’s Licenses row. Verify the sheet scrolls through the local
+  and borderless group fills. Check each pane for standalone actions outside
+  filled rows, including Retry in Downloads and Tools. Check Liquid Glass on
+  macOS 26 and the native fallback on older systems. Verify the prompt editors,
+  sharing controls and Debug test toasts. In General, check appearance,
+  update channel, and CLI install feedback. Open Licenses from Maintenance.
+  Verify the sheet scrolls through the local
   model licenses and Ollama link and closes with Done. In Memory, verify inline
   entry in both empty and populated states. Check blank and oversized input,
-  search, double-click editing, Cancel, and deletion from the row menu. Confirm
+  search, double-click editing, Cancel, and deletion from the context menu.
+  Check that Memory Actions beside search targets the selected memory and
+  disables when the selection is filtered out or an edit is in progress. Confirm
   an unfinished addition survives editing another memory. In long Settings
   pages, check that overlay and always-visible scrollbars stay on the right
   edge of the detail column.
@@ -305,10 +310,9 @@ the following surfaces, include these behaviors:
   owns these actions and includes API services such as Ollama. Model licenses are
   under Settings → General → Licenses, with no license links in setup/download sheets.
   A selected local model opens a content-sized native sheet with a leading-aligned
-  details grid, consistent row spacing and outer margins. Model/download/memory
-  records and Saving to sit inline beside Change; no grouped
-  record card, redundant Not installed status, fixed-height empty area, or separate
-  destination footer. Check long names, wrapped errors, linear progress, memory
+  details grid, consistent row spacing and outer margins. Saving to belongs in
+  the grid with the other model details. Verify Change Folder appears in the
+  action area with Close and the current download action until installation. Check long names, wrapped errors, linear progress, memory
   warnings, Settings navigation, Escape, and Command-Q after presentation updates.
   With fresh preferences, Local Models selects Local and sorts the flat table
   by release date, newest first. Verify standalone Ollama Library entries are

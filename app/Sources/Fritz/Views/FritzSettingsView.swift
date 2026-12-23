@@ -9,6 +9,18 @@ import ToastUI
 private let settingsRowFontSize: CGFloat = 14
 private let settingsRowFont = Font.system(size: settingsRowFontSize)
 
+private struct SettingsActions<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        HStack(spacing: 8) { content }
+            .modifier(FritzGlassControlGroup())
+            .font(.body)
+            .foregroundStyle(.primary)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+    }
+}
+
 enum FritzSettingsTab: String, Identifiable {
     case general
     case harness
@@ -140,11 +152,10 @@ struct FritzSettingsView: View {
         case .service:
             FritzServiceSettingsView(agent: state.agent, localModels: state.localModels)
         case .debug:
-            SettingsForm {
-                Section("Toasts") {
-                    Button("Add Test Toasts", action: addTestToasts)
-                }
-            }
+            FritzButton("Add Test Toasts", action: addTestToasts)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 16)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
         }
     }
 
@@ -220,69 +231,6 @@ struct DecisionModelInventory: Decodable {
                     ? option.displayName : "\(option.displayName) · \(model.name)"
                 return .init(id: model.id, value: .select(model.id), displayName: name,
                              modelID: model.modelId, provider: provider, isInstalled: local)
-            }
-        }
-    }
-}
-
-private struct DecisionModelField: View {
-    let state: FritzState
-    @Binding var selection: String
-    @Binding var setup: ChatModelOption?
-    @State private var inventory: DecisionModelInventory?
-    @State private var error: String?
-    @State private var refresh = UUID()
-
-    var body: some View {
-        let providers = state.providers
-        Section {
-            if let inventory, error == nil {
-                ModelPickerField(
-                    "Chat Decision Model", models: inventory.pickerItems,
-                    selectedModelID: selection, placeholder: selection.isEmpty ? "Choose Model…" : "Unavailable Model",
-                    defaultModel: .init(id: AppSettings.automaticDecisionModel,
-                        value: .select(AppSettings.automaticDecisionModel), displayName: "Automatic",
-                        modelID: AppSettings.automaticDecisionModel, provider: .init(.ollaya))
-                ) { choice in
-                    switch choice {
-                    case .select(let id): selection = id
-                    case .setup(let model): setup = model
-                    }
-                }
-            }
-        } footer: {
-            if let error {
-                Text(error).foregroundStyle(.red)
-                Button("Retry") { refresh = UUID() }
-            } else if let inventory {
-                if !selection.isEmpty, selection != AppSettings.automaticDecisionModel,
-                   !inventory.routingItems.contains(where: { $0.id == selection }) {
-                    Text("The selected decision model is unavailable. Choose another model.")
-                }
-            } else {
-                ProgressView("Loading Decision Models")
-            }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
-            refresh = UUID()
-        }
-        .onChange(of: providers.modelDownloads.completedDownloads) { refresh = UUID() }
-        .sheet(item: $setup, onDismiss: { refresh = UUID() }) { request in
-            ModelsProviderEditor(store: providers, localModels: state.localModels,
-                                 existing: providers.setupConnection(for: request), initialModel: request,
-                                 decisionSelection: $selection)
-        }
-        .onChange(of: providers.agent.isRunning) { refresh = UUID() }
-        .task(id: refresh) {
-            do {
-                let result: DecisionModelInventory = try await providers.agent.request("decisions.models")
-                try Task.checkCancellation()
-                inventory = result
-                error = nil
-            } catch is CancellationError {
-            } catch {
-                guard !Task.isCancelled else { return }
-                self.error = error.localizedDescription
             }
         }
     }
@@ -433,11 +381,16 @@ struct FritzMemorySettingsView: View {
                 }
                 if !list.entries.isEmpty {
                     HStack(spacing: 12) {
+                        let selected = visibleEntries.first { $0.id == selection }
                         FormSearchField("Search memories", text: $search)
                         Text("\(list.entries.count) of \(MemoryList.entryLimit) memories")
                             .font(.callout).foregroundStyle(.secondary).monospacedDigit()
                             .accessibilityValue("\(list.usedBytes) of \(MemoryList.storageLimit) bytes")
                             .help("\(list.usedBytes) of \(MemoryList.storageLimit) bytes")
+                        FritzIconMenu("Memory Actions", systemImage: "ellipsis") {
+                            if let selected { actions(for: selected) }
+                        }
+                        .disabled(!canEdit || editing != nil || selected == nil)
                     }
                     memoryList
                         .frame(idealHeight: 220)
@@ -517,12 +470,6 @@ struct FritzMemorySettingsView: View {
                         .foregroundStyle(.secondary)
                         .help("Saved automatically from chat")
                 }
-                Menu("Memory Actions", systemImage: "ellipsis") { actions(for: entry) }
-                    .labelStyle(.iconOnly)
-                    .menuStyle(.borderlessButton)
-                    .menuIndicator(.hidden)
-                    .fixedSize()
-                    .help("Memory Actions")
             }
             .padding(.vertical, 7)
             .frame(minHeight: 34)
@@ -624,18 +571,15 @@ private struct FritzHarnessSettingsView: View {
     var body: some View {
         SettingsForm {
             Section {
-                LabeledContent("Default Chat Instructions") {
-                    Button("Edit…") { editingInstructions = true }
-                        .accessibilityLabel("Edit Default Chat Instructions")
-                }
-            }
-            Section {
                 tokenPicker("Context Budget", selection: $settings.harness.contextTokens,
                             options: [4_096, 8_192, 16_384, 32_768, 65_536, 131_072, 262_144, 524_288, 1_048_576])
                 tokenPicker("Reply Reserve", selection: $settings.harness.reserveTokens,
                             options: [512, 1_024, 2_048, 4_096, 8_192, 16_384, 32_768])
             } footer: {
                 Text("For local chat, Automatic leaves Metal memory available for macOS and other apps when sizing the window. A fixed budget requests a specific window. For remote chat, Automatic uses the reported limit or the catalog. The reply reserve leaves room for generated text.")
+                SettingsActions {
+                    FritzButton("Edit Default Chat Instructions…") { editingInstructions = true }
+                }
             }
             Section {
                 Toggle("Automatically Compact History", isOn: $settings.harness.automaticCompaction)
@@ -677,11 +621,11 @@ private struct FritzOpenUISettingsView: View {
         SettingsForm {
             Section {
                 Toggle("Enable OpenUI", isOn: $settings.isOpenUIEnabled)
-                LabeledContent("Prompt to Include") {
-                    Button("Edit…") { editingInstructions = true }
-                        .accessibilityLabel("Edit OpenUI Prompt")
+            } footer: {
+                SettingsActions {
+                    FritzButton("Edit OpenUI Prompt…") { editingInstructions = true }
+                        .disabled(!settings.isOpenUIEnabled)
                 }
-                .disabled(!settings.isOpenUIEnabled)
             }
         }
         .sheet(isPresented: $editingInstructions) {
@@ -704,6 +648,7 @@ private struct FritzGeneralSettingsView: View {
     let modelStorage: ModelStorage
     @State private var installResult: CommandLineInstaller.InstallResult?
     @State private var showsLicenses = false
+    @State private var storageRefresh = UUID()
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -723,9 +668,18 @@ private struct FritzGeneralSettingsView: View {
                         }
                     }
                 }
-                Section("Downloads") {
-                    ModelStorageLocation(storage: modelStorage, pathFontSize: settingsRowFontSize)
+                Section {
+                    ModelStorageLocation(storage: modelStorage, pathFontSize: settingsRowFontSize, refreshID: storageRefresh)
                         .id("model-storage")
+                } header: {
+                    Text("Downloads")
+                } footer: {
+                    if modelStorage.error != nil && modelStorage.info == nil {
+                        SettingsActions {
+                            FritzButton("Retry") { storageRefresh = UUID() }
+                                .disabled(modelStorage.isBusy)
+                        }
+                    }
                 }
                 Section {
                     SettingsPicker("Update Channel", selection: $settings.updateChannel) {
@@ -733,27 +687,19 @@ private struct FritzGeneralSettingsView: View {
                             Text(option.title).font(settingsRowFont).tag(option.rawValue)
                         }
                     }
-                    LabeledContent("Fritz Command Line") {
-                        Button("Install Command Line") {
-                            installResult = CommandLineInstaller().install()
-                        }
-                    }
                 } header: {
                     Text("Maintenance")
                 } footer: {
+                    SettingsActions {
+                        FritzButton("Licenses…") { showsLicenses = true }
+                        FritzButton("Install Command Line") {
+                            installResult = CommandLineInstaller().install()
+                        }
+                    }
                     if let installResult {
                         Label(installResult.message, systemImage: installResult.systemImage)
                             .textSelection(.enabled)
                     }
-                }
-                Section {
-                    Button {
-                        showsLicenses = true
-                    } label: {
-                        settingsActionLabel("Licenses", systemImage: "chevron.right")
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
                 }
             }
             .sheet(isPresented: $showsLicenses) {
@@ -798,7 +744,7 @@ private struct FritzModelLicensesView: View {
             .listStyle(.inset)
             .frame(height: 330)
         } actions: {
-            Button("Done") { dismiss() }
+            FritzButton("Done", isPrimary: true) { dismiss() }
                 .keyboardShortcut(.defaultAction)
         }
         .frame(width: 480)
@@ -806,24 +752,20 @@ private struct FritzModelLicensesView: View {
 
     private func licenseLink(_ title: String, destination: URL) -> some View {
         Link(destination: destination) {
-            settingsActionLabel(title, systemImage: "arrow.up.right")
-                .padding(.horizontal, 12)
-                .frame(minHeight: 28)
-                .contentShape(Rectangle())
+            HStack(spacing: 12) {
+                Text(title)
+                Spacer(minLength: 0)
+                Image(systemName: "arrow.up.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, 12)
+            .frame(minHeight: 28)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .listRowInsets(EdgeInsets())
-    }
-}
-
-private func settingsActionLabel(_ title: String, systemImage: String) -> some View {
-    HStack(spacing: 12) {
-        Text(title)
-        Spacer(minLength: 0)
-        Image(systemName: systemImage)
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(.secondary)
-            .accessibilityHidden(true)
     }
 }
 
@@ -845,6 +787,9 @@ private struct FritzToolsSettingsView: View {
     @Binding var setup: ChatModelOption?
     @State private var catalog: Catalog?
     @State private var catalogError: String?
+    @State private var inventory: DecisionModelInventory?
+    @State private var decisionError: String?
+    @State private var refresh = UUID()
 
     var body: some View {
         Group {
@@ -858,7 +803,7 @@ private struct FritzToolsSettingsView: View {
                         Text("Project chats and automatic memories use this model. Automatic prefers a local model, then a dedicated remote connection. Remote providers receive the evidence for each decision.")
                     }
                     if settings.decisionToolEnabled || settings.automaticMemories {
-                        DecisionModelField(state: state, selection: $settings.decisionModel, setup: $setup)
+                        decisionModelSection
                     }
                     if settings.decisionToolEnabled {
                         toolSection("Decision Tool", tools: catalog.decision, availability: "Available to tool-capable project chat models when a decision model is installed or configured.")
@@ -881,6 +826,68 @@ private struct FritzToolsSettingsView: View {
             } catch is CancellationError {
             } catch {
                 catalogError = error.localizedDescription
+            }
+        }
+    }
+
+    private var decisionModelSection: some View {
+        let selection = settings.decisionModel
+        let providers = state.providers
+        return Section {
+            if let inventory, decisionError == nil {
+                ModelPickerField(
+                    "Chat Decision Model", models: inventory.pickerItems,
+                    selectedModelID: selection, placeholder: selection.isEmpty ? "Choose Model…" : "Unavailable Model",
+                    defaultModel: .init(id: AppSettings.automaticDecisionModel,
+                        value: .select(AppSettings.automaticDecisionModel), displayName: "Automatic",
+                        modelID: AppSettings.automaticDecisionModel, provider: .init(.ollaya))
+                ) { choice in
+                    switch choice {
+                    case .select(let id): settings.decisionModel = id
+                    case .setup(let model): setup = model
+                    }
+                }
+            } else if decisionError != nil {
+                LabeledContent("Chat Decision Model", value: "Unavailable")
+            } else {
+                LabeledContent("Chat Decision Model") {
+                    ProgressView().controlSize(.small).accessibilityLabel("Loading Decision Models")
+                }
+            }
+        } footer: {
+            if let decisionError {
+                SettingsActions {
+                    Text(decisionError).font(.footnote).foregroundStyle(.red).textSelection(.enabled)
+                    Spacer(minLength: 0)
+                    FritzButton("Retry") { refresh = UUID() }
+                }
+            } else if let inventory {
+                if !selection.isEmpty, selection != AppSettings.automaticDecisionModel,
+                   !inventory.routingItems.contains(where: { $0.id == selection }) {
+                    Text("The selected decision model is unavailable. Choose another model.")
+                }
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
+            refresh = UUID()
+        }
+        .onChange(of: providers.modelDownloads.completedDownloads) { refresh = UUID() }
+        .sheet(item: $setup, onDismiss: { refresh = UUID() }) { request in
+            ModelsProviderEditor(store: providers, localModels: state.localModels,
+                                 existing: providers.setupConnection(for: request), initialModel: request,
+                                 decisionSelection: $settings.decisionModel)
+        }
+        .onChange(of: providers.agent.isRunning) { refresh = UUID() }
+        .task(id: refresh) {
+            do {
+                let result: DecisionModelInventory = try await providers.agent.request("decisions.models")
+                try Task.checkCancellation()
+                inventory = result
+                decisionError = nil
+            } catch is CancellationError {
+            } catch {
+                guard !Task.isCancelled else { return }
+                decisionError = error.localizedDescription
             }
         }
     }
@@ -926,23 +933,25 @@ private struct FritzServiceSettingsView: View {
                     Text("Fritz supervises its bundled agent. Remote turns use separate harness processes. Local turns can share a loaded model.")
                 }
             }
+            let remote = localModels.remoteService
             Section {
-                let remote = localModels.remoteService
                 LabeledContent("Status", value: remote.status.title)
                 if let address = remote.address {
                     LabeledContent("Tunnel Target") { Text(address).textSelection(.enabled) }
                 }
-                if remote.status == .running {
-                    Button("Copy Access Key") { localModels.copyRemoteModelKey() }
-                    Button("Stop Sharing") { localModels.disableRemoteModels() }
-                } else {
-                    Button("Share Local Models") { localModels.enableRemoteModels() }
-                        .disabled(remote.status == .starting || remote.status == .stopping)
-                }
             } header: {
                 Text("Remote Model Access")
             } footer: {
-                if let error = localModels.remoteService.error {
+                SettingsActions {
+                    if remote.status == .running {
+                        FritzButton("Copy Access Key") { localModels.copyRemoteModelKey() }
+                        FritzButton("Stop Sharing") { localModels.disableRemoteModels() }
+                    } else {
+                        FritzButton("Share Local Models", isPrimary: true) { localModels.enableRemoteModels() }
+                            .disabled(remote.status == .starting || remote.status == .stopping)
+                    }
+                }
+                if let error = remote.error {
                     Text(error).foregroundStyle(.orange).textSelection(.enabled)
                 }
                 Text("Use a private HTTPS tunnel to connect Fritz on iPhone. Stopping sharing or quitting Fritz revokes the access key.")
@@ -1008,12 +1017,12 @@ struct ChatInstructionsSheet: View {
             .disabled(saving)
         } actions: {
             if let resetValue {
-                Button(resetValue.isEmpty ? "Clear" : "Restore Default") { instructions = resetValue }
+                FritzButton(resetValue.isEmpty ? "Clear" : "Restore Default") { instructions = resetValue }
                     .disabled(saving || instructions == resetValue)
             }
             Spacer()
-            Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).disabled(saving)
-            Button("Save", action: commit).keyboardShortcut(.defaultAction).disabled(saving)
+            FritzButton("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).disabled(saving)
+            FritzButton("Save", isPrimary: true, action: commit).keyboardShortcut(.defaultAction).disabled(saving)
         }
         .padding(.vertical, 12)
         .frame(width: 490)

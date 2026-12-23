@@ -682,8 +682,9 @@ hosts supply their own catalogs and send policy.
 instance backed by the host's event stream and cancellation callback. Fritz uses
 its private agent transport. `ModelStorageLocation(storage:)` renders the native
 pop-up path control in Settings, stages selections, asks Move Models / Keep Existing
-/ Cancel when needed, and presents native cancellable progress.
-`ModelStorageDestination(storage:)` shows a read-only destination and Change button
+/ Cancel when needed, and presents native cancellable progress. Hosts can pass
+a new `refreshID` to retry loading the location from a separate action.
+`ModelStorageDestination(storage:)` shows a read-only destination and Change Folder button
 in download/setup views. It uses the native openSettings action and sets
 `settingsRequestID`; the host selects General, reveals its storage preference, and consumes the request
 so ordinary Settings commands retain the selected page. `ModelProviderEditor` takes

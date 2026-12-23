@@ -52,7 +52,7 @@ public struct ModelProviderEditor<Content: View>: View {
                                 .layoutPriority(-1)
                         }
                         if let downloadModels {
-                            Button("Download Models", action: downloadModels).disabled(isSaving)
+                            FritzButton("Download Models", action: downloadModels).disabled(isSaving)
                         }
                         Spacer(minLength: 0)
                     }
@@ -64,13 +64,13 @@ public struct ModelProviderEditor<Content: View>: View {
                 ProgressView().controlSize(.small).accessibilityLabel("Saving model")
                 Spacer()
             } else if let exportProvider {
-                Button("Export Saved Provider…", action: exportProvider)
+                FritzButton("Export Saved Provider…", action: exportProvider)
                 Spacer()
             }
-            Button("Cancel", action: cancel)
+            FritzButton("Cancel", action: cancel)
                 .keyboardShortcut(.cancelAction)
                 .disabled(isSaving)
-            Button(primaryActionTitle, action: save)
+            FritzButton(isPrimary: true, action: save) { Text(primaryActionTitle) }
                 .keyboardShortcut(.defaultAction)
                 .disabled(!canSave || isSaving)
         }

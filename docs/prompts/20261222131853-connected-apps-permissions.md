@@ -31,3 +31,11 @@ The screenshot shows Connect Google inside a filled Connected Apps row.
 ## Delegated prompt for the glass button update
 
 Monitor PR #379 again for the updated integration actions through completion of all checks on the latest head. Follow AGENTS.md, use the automatic runner-ci run, diagnose and fix failures, commit and push necessary fixes and monitor any new head. Preserve unrelated work and do not merge. Report results and blockers.
+
+## Follow-up request
+
+Check the rest of Settings too.. make sure we don't have buttons in rows and we're using Liquid Glass buttons everywhere.
+
+## Delegated prompt for the Settings audit
+
+Monitor PR #379 on the latest Settings update through all checks using runner-ci. Report intended UI snapshot mismatches with run and artifact links to me for review and wait for my instructions before updating snapshots. Diagnose and fix other failures, commit and push any fixes and monitor the new head. Follow AGENTS.md. Do not merge. Report the head, results, and blockers.
