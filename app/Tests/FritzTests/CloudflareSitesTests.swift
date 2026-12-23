@@ -74,34 +74,39 @@ import XCTest
         import json, sys, base64
         history = []
         worker = "abcdef0123456789abcdef0123456789"
-        for line in sys.stdin:
-            call = json.loads(line)
+        def handle(call):
             method, params = call["method"], call["params"]
             def reply(result):
                 print(json.dumps(dict(id=call["id"], type="result", result=result)), flush=True)
             if method == "history":
                 reply(history)
-                continue
+                return
             history.append(method)
             assert params["account"] == "0123456789abcdef0123456789abcdef"
             assert params["token"] == "fixture-token"
             if method == "cloudflare.subdomain":
                 reply(dict(subdomain="example"))
-                continue
+                return
             assert params["name"] == "hello" and params["subdomain"] == "example"
             if method == "cloudflare.create":
                 reply(dict(worker=worker))
-                continue
+                return
             assert method == "cloudflare.deploy" and params["worker"] == worker
             files = {k: base64.b64decode(v["data"]) for k,v in params["files"].items()}
             if files == {"/index.html": b"Unconfirmed"}:
                 print(json.dumps(dict(id=call["id"],type="error",message="Deployment unconfirmed.")), flush=True)
-                continue
+                return
             expected = {"/index.html": b"Hello"}
             if history.count(method) == 1:
                 expected["/css/main.css"] = b"body{}"
             assert files == expected
             reply(dict(deployed=True))
+        for line in sys.stdin:
+            call = json.loads(line)
+            try:
+                handle(call)
+            except Exception as error:
+                print(json.dumps(dict(id=call["id"], type="error", message=f"Fixture request failed: {error}")), flush=True)
         """#
         let agent = AgentClient(executableURL: URL(fileURLWithPath: "/usr/bin/python3"),
                                 arguments: ["-u", "-c", script], environment: ["PATH": "/usr/bin:/bin"])
