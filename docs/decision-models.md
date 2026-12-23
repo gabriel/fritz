@@ -59,7 +59,30 @@ the model names in the composer to open the four pickers directly. Choosing
 a Decision Model for routing leaves the chat decision tool unchanged.
 
 Use **Preset** in either form or the composer’s **Orchestration Models**
-sheet to fill the roles. Install a chat model in **Local Models** first.
+sheet to fill the roles. Choose **Custom** to keep the current choices and
+edit them individually. In New Project and Project Settings, **Custom** shows
+the **Provider** picker. In the composer, choose a provider through **Plan Model**.
+
+Provider presets suggest these models.
+
+| Provider | Plan | Worker | Fast |
+| --- | --- | --- | --- |
+| OpenAI | GPT-6.3 Astra | GPT-6.2 Sol | GPT-6 Luna |
+| Anthropic or OpenRouter | Claude Opus 5.5 | Claude Sonnet 5.5 | Claude Haiku 5.5 |
+| Google (Gemini) | Gemini 4 Carbon | Gemini 4 Hydrogen | Gemini 3.8 Flash |
+
+Fritz previews these defaults before setup. Once connected, Worker and Fast
+suggestions use the same connection as Plan. If a suggested Worker is
+unavailable, Fritz uses Plan. If Fast is unavailable, it shares Worker.
+For other providers, Fritz suggests Plan for Worker and can suggest a
+tool-capable Fast model based on available catalog pricing.
+
+For standard OpenAI connections, Luna handles decisions through OpenAI
+Decisions and Fast tasks through the chat API. Other providers can use
+a compatible local or remote Decision Model. Review the selection before
+saving the project.
+
+For the following presets, install a chat model in **Local Models** first.
 
 | Preset | Plan | Worker | Fast | Decision |
 | --- | --- | --- | --- | --- |
@@ -83,25 +106,6 @@ Review the editable choices before saving. Applying a preset keeps source
 restrictions. **Create Project** or **Save** applies the preset and enables
 delegation when the required models are available. If a selected worker fails, Fritz reports the failure
 without retrying it on the remote planner.
-
-Without a preset, Fritz suggests roles based on the provider.
-
-| Provider | Plan | Worker | Fast |
-| --- | --- | --- | --- |
-| OpenAI | GPT-6.3 Astra | GPT-6.2 Sol | GPT-6 Luna |
-| Anthropic or OpenRouter | Claude Opus 5.5 | Claude Sonnet 5.5 | Claude Haiku 5.5 |
-| Gemini | Gemini 4 Carbon | Gemini 4 Hydrogen | Gemini 3.8 Flash |
-
-Fritz previews these defaults before setup. Once connected, Worker and Fast
-suggestions use the same connection as Plan. If a suggested Worker is
-unavailable, Fritz uses Plan. If Fast is unavailable, it shares Worker.
-For other providers, Fritz suggests Plan for Worker and can suggest a
-tool-capable Fast model based on available catalog pricing.
-
-For standard OpenAI connections, Luna handles decisions through OpenAI
-Decisions and Fast tasks through the chat API. Other providers can use
-a compatible local or remote Decision Model. Review the selection before
-saving the project.
 
 | Role | Responsibility |
 | --- | --- |
