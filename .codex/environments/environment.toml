@@ -2,7 +2,7 @@ version = 1
 name = "Fritz"
 
 [setup]
-script = "mise trust mise.toml && mise setup"
+script = "mise trust mise.toml && mise install && mise setup"
 
 [[actions]]
 name = "Run Fritz"

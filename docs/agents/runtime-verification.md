@@ -3,17 +3,17 @@
 `mise setup` prepares dependencies using the committed Cargo and Swift package
 locks and the pinned llama.cpp source archive. It needs full
 Xcode with Swift 6.3+ and mise. Run `mise trust mise.toml` before first use.
-Setup installs the pinned
+Run `mise install` before `mise setup` to install the archive and the pinned
 Rust (with rustfmt and Clippy), Python, CMake, Node/npm, XcodeGen, GitHub CLI,
-and sccache before resolving dependencies. Swift, SDKs, and Apple platform tools
+and sccache. Swift, SDKs, and Apple platform tools
 come from Xcode/macOS. Setup does not change Git branches, copy local credentials,
 build an app, or launch one. Mise tasks enter the pinned tool environment automatically.
 prefix direct tool commands below with `mise exec --` unless your shell has mise
 activated. XcodeGen is used when regenerating `app/Fritz.xcodeproj`.
 
 The [Codex environment](../../.codex/environments/environment.toml)
-defines Fritz's local setup and actions. Setup trusts the configuration and runs
-`mise setup`. The toolbar actions invoke mise tasks directly.
+defines Fritz's local setup and actions. Setup trusts the configuration, runs
+`mise install`, then runs `mise setup`. The toolbar actions invoke mise tasks directly.
 See the [official local-environment documentation](https://learn.chatgpt.com/docs/environments/local-environment)
 for setup and action behavior.
 
@@ -476,7 +476,7 @@ honoring `SDKROOT` or resolving it with `xcrun` from the selected Xcode. This ke
 updated Command Line Tools SDK from being mixed with an older Xcode linker.
 The CMake build tree is keyed by checkout path and compiler environment inside
 Cargo output storage, because CMake caches absolute source paths.
-The app needs no additional runtime dylibs or inference service. Both `mise setup`
+The app needs no additional runtime dylibs or inference service. Both `mise install`
 and CI install the checksum-verified archive declared in `mise.toml`. The mise
 environment points Cargo and CMake at that version's source directory outside
 the checkout. Update the archive's revision and SHA-256, Bosun catalog engine
