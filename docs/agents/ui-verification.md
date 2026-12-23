@@ -568,9 +568,10 @@ Coverage includes model search, empty/no-results, recents/selection, badges,
 Bedrock and generic adapter separation, horizontal provider filters, provider
 categories/search, and enabled/disabled content, primary, inline, link, panel,
 and toolbar buttons in
-both color schemes. Floating Liquid Glass styles produce incomplete transparent
-readbacks with this renderer on macOS 26; verify those styles in the staged app
-instead of committing blank baselines. App-specific loading/error, streaming,
+both color schemes. On macOS 26, capturing Liquid Glass with `cacheDisplay`
+can leave the entire sheet transparent. Both FritzUI snapshot hosts request
+the native opaque controls used by dialogs with Reduce Transparency enabled.
+Verify glass, tint and focus in the staged app. Never accept blank baselines. App-specific loading/error, streaming,
 keyboard routing, and persistence
 still require the native workflow checks above. Hosted form fixtures cover form content. Use the attached-sheet fixtures for
 actual sheet sizing, and check shortcuts and modal shutdown in the staged app. Snapshot comparisons

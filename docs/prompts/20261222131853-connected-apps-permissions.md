@@ -43,3 +43,7 @@ Monitor PR #379 on the latest Settings update through all checks using runner-ci
 ## Delegated prompt for shared model sheets
 
 Monitor PR #379 again for the shared editor and download actions. Use runner-ci, report the latest run and screenshot artifact link for visual review, and leave snapshot updates to me. Fix any unrelated check failures caused by this PR, commit and push necessary fixes and monitor any new head. Follow AGENTS.md and do not merge.
+
+## Delegated prompt for the opaque snapshot fixtures
+
+Monitor PR #379 again for the updated native control snapshot fixtures. Use runner-ci and report the run and screenshot artifact link for my review. Leave reference updates to me. Diagnose other failures, commit and push any necessary fixes and monitor the new head. Follow AGENTS.md and do not merge.

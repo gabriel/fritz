@@ -89,12 +89,18 @@ public struct FritzIconMenu<Content: View>: View {
     }
 }
 
+extension EnvironmentValues {
+    /// A host can require opaque controls for its entire subtree, including glass groups.
+    @Entry var fritzAllowsGlass = true
+}
+
 struct FritzActionStyle: ViewModifier {
+    @Environment(\.fritzAllowsGlass) private var allowsGlass
     let isPrimary: Bool
     let shape: ButtonBorderShape
 
     @ViewBuilder func body(content: Content) -> some View {
-        if #available(macOS 26.0, *) {
+        if #available(macOS 26.0, *), allowsGlass {
             if isPrimary {
                 content.buttonStyle(.glassProminent).buttonBorderShape(shape)
             } else {

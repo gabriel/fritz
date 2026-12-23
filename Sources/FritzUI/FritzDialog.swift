@@ -3,6 +3,7 @@ import SwiftUI
 
 /// Layout for a custom sheet attached to a Fritz window.
 public struct FritzDialog<Content: View, Actions: View>: View {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     private let title: String?
     private let separatesActions: Bool
     private let content: Content
@@ -39,6 +40,9 @@ public struct FritzDialog<Content: View, Actions: View>: View {
         }
         .padding(.vertical, 4)
         .buttonStyle(.automatic)
+        .transformEnvironment(\.fritzAllowsGlass) { allowsGlass in
+            if reduceTransparency { allowsGlass = false }
+        }
     }
 }
 
