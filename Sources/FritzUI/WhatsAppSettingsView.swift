@@ -73,22 +73,20 @@ public struct WhatsAppSettingsView: View {
               )
               .foregroundStyle(connection.isConnected ? Color.green : Color.secondary)
             }
+            SettingsInfo(
+              "This connection uses an unofficial WhatsApp client. WhatsApp may interrupt the connection or restrict your account."
+            )
             Spacer(minLength: 0)
             connectionActions
           }
           if !connection.enabled {
-            Text("WhatsApp is paused. Your linked account and group permissions are kept. Enable it to resume.")
-          } else if !connection.saved {
-            Text("Connect your WhatsApp account to choose which groups \(appName) can access.")
+            Text("Enable WhatsApp to resume with your saved account and group permissions.")
           }
           if connection.isPairing {
             pairingContent
           }
           if let message = connection.message { Text(message).textSelection(.enabled) }
           if let feedback { Text(feedback).textSelection(.enabled) }
-          Text(
-            "This connection uses an unofficial WhatsApp client. WhatsApp changes may interrupt the connection or restrict your account."
-          )
         }
       }
 
@@ -111,9 +109,7 @@ public struct WhatsAppSettingsView: View {
           )
           .disabled(isWorking || !connection.enabled)
         } header: {
-          Text("Use \(appName) remotely")
-        } footer: {
-          Text(capabilities)
+          Text("Use \(appName) remotely").settingsInfo(capabilities)
         }
       }
     }
@@ -124,8 +120,7 @@ public struct WhatsAppSettingsView: View {
           connection = try await client.removeWhatsAppConnection()
           groups = []
           search = ""
-          feedback =
-            "Connection removed from \(appName). You can also remove \(appName) in WhatsApp’s Linked Devices."
+          feedback = "You can also remove \(appName) from Linked Devices in WhatsApp."
         }
       }
     } message: {
@@ -174,11 +169,8 @@ public struct WhatsAppSettingsView: View {
             .padding(12)
             .background(.white, in: RoundedRectangle(cornerRadius: 8))
             .accessibilityLabel("WhatsApp pairing QR code. Scan with your phone.")
-          Text(
-            "On your phone, open WhatsApp → Settings → Linked Devices → Link a Device, then scan this code."
-          )
-          Text("Keep this panel open while pairing. The code refreshes automatically.")
-            .foregroundStyle(.secondary)
+          Text("In WhatsApp, open Settings → Linked Devices → Link a Device and scan this code.")
+            .settingsInfo("Keep this panel open while pairing. The code refreshes automatically.")
         }
       } else {
         Text("Waiting for a fresh QR code…")
@@ -247,6 +239,9 @@ public struct WhatsAppSettingsView: View {
     } header: {
       HStack {
         Text("Group access")
+          .settingsInfo(
+            "Read lets your chat model see recent texts received after you grant access. Write allows messages to be sent to the group."
+          )
         Spacer()
         FritzIconButton("Refresh groups", systemImage: "arrow.clockwise") {
           perform { try await refreshGroups() }
@@ -255,13 +250,10 @@ public struct WhatsAppSettingsView: View {
         .disabled(isWorking || !connection.isConnected)
       }
     } footer: {
-      VStack(alignment: .leading, spacing: 8) {
-        if connection.isConnected && groups.isEmpty {
-          Text(isWorking ? "Loading groups…" : "No groups loaded. Refresh to find your WhatsApp groups.")
-        } else if matches.isEmpty && !search.isEmpty {
-          Text("No matching groups.")
-        }
-        Text("Read lets your chat model see recent texts received after you grant access. Write allows messages to be sent to the group.")
+      if connection.isConnected && groups.isEmpty {
+        Text(isWorking ? "Loading groups…" : "Refresh to load your WhatsApp groups.")
+      } else if matches.isEmpty && !search.isEmpty {
+        Text("No matching groups.")
       }
       if let testNotification, connection.isConnected, !writable.isEmpty {
         Menu("Send Test Notification") {

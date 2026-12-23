@@ -132,8 +132,8 @@ the following surfaces, include these behaviors:
   mention, a connected app and a read-only test folder. Remove the folder and
   confirm it stays detached on chat switch. Disable memory sharing, check the
   next request, then re-enable it. Open Manage with no saved entries.
-  Check the compact sheet, Liquid Glass controls and sharing notice in both
-  appearances. Add a synthetic fact with Return, then another with Add. Check
+  Check the compact sheet and Liquid Glass controls in both appearances. Hover
+  over the info icon beside Done to read the sharing notice. Add a synthetic fact with Return, then another with Add. Check
   sheet resizing, search, and the empty state after deleting the last entry.
   Confirm /remember prefills the field for review, check /memories, and compare
   Chat Context with a mock request after compaction. Verify /forget
@@ -260,7 +260,11 @@ the following surfaces, include these behaviors:
   persistent sidebar without a toggle, and a detail background that fills its
   column in light/dark appearance. Verify that pane names appear in the sidebar
   and each detail starts with its controls or status. Check the row spacing
-  and borderless group fills. Check each pane for standalone actions outside
+  and borderless group fills. Hover over the info icons in Connected Apps,
+  WhatsApp, Memory, Harness, Tools and Service. Verify that the explanations
+  appear without moving controls, that VoiceOver reads them, and that errors
+  and setup links stay visible without hovering.
+  Check each pane for standalone actions outside
   filled rows, including Retry in Downloads and Tools. Check Liquid Glass on
   macOS 26 and the native fallback on older systems. Verify the prompt editors,
   sharing controls and Debug test toasts. In General, check appearance,

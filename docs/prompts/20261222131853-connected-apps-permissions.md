@@ -59,3 +59,11 @@ Run the app locally and check the Liquid Glass buttons in Settings.. make sure t
 ## Delegated prompt for the live Settings check
 
 Monitor PR #379 again after the live Settings layout fix. Run checks through automatic runner-ci, investigate failures, push any necessary fixes and monitor the new head. Do not change snapshot references without approval. Follow AGENTS.md and do not merge. Report the final head and checks.
+
+## Follow-up request
+
+Remove overly verbose multi sentence footer text. Any disclaimer text can be in an info icon hover.
+
+## Delegated prompt for Settings hover help
+
+Monitor PR #379 again for the Settings hover help update through all checks on the latest head. Use automatic runner-ci, diagnose failures, commit and push necessary fixes and monitor any new head. Do not change snapshot references without approval. Follow AGENTS.md and do not merge. Report final head, checks and blockers.

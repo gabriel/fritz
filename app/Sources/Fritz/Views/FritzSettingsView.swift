@@ -109,8 +109,7 @@ struct FritzSettingsView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Toggle("Automatically Save Memories", isOn: $settings.automaticMemories)
                         .toggleStyle(.switch)
-                    Text("When enabled, Fritz sends excerpts from your new messages and saved memories to the model in Settings → Tools. Automatic can use a remote provider.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .settingsInfo("Automatic saving sends excerpts from new messages and saved memories to the decision model in Tools, which may be remote. " + FritzMemorySettingsView.sharingNotice)
                     if let error = settings.error { Text(error).foregroundStyle(.orange) }
                 }
                 .padding(.horizontal, 20)
@@ -253,6 +252,8 @@ enum MemoryRequest: Identifiable {
 }
 
 struct FritzMemorySettingsView: View {
+    static let sharingNotice = "When Memories is on in Context, chat requests include saved memories, even with remote models."
+
     struct Entry: Decodable, Identifiable, Equatable {
         var id = UUID()
         var text: String
@@ -313,6 +314,8 @@ struct FritzMemorySettingsView: View {
                     content.padding(.horizontal, 24)
                 } actions: {
                     let editingInPlace = editing != nil && list != nil
+                    SettingsInfo(Self.sharingNotice)
+                    Spacer()
                     FritzButton("Done") { dismiss() }
                         .keyboardShortcut(editingInPlace ? nil : .cancelAction)
                         .disabled(mutation != nil || editingInPlace)
@@ -383,9 +386,6 @@ struct FritzMemorySettingsView: View {
                     memoryList
                         .frame(idealHeight: 220)
                 }
-                Text("When Memories is on in Context, Fritz includes saved memories in chat requests, even to remote models.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
             }
         } else if let error, !loading {
             ContentUnavailableView {
@@ -563,8 +563,10 @@ private struct FritzHarnessSettingsView: View {
                             options: [4_096, 8_192, 16_384, 32_768, 65_536, 131_072, 262_144, 524_288, 1_048_576])
                 tokenPicker("Reply Reserve", selection: $settings.harness.reserveTokens,
                             options: [512, 1_024, 2_048, 4_096, 8_192, 16_384, 32_768])
+            } header: {
+                Text("Context")
+                    .settingsInfo("Automatic leaves Metal memory for macOS and other apps when running locally. For remote models, it uses the reported or catalog limit. Reply Reserve sets aside tokens for the response.")
             } footer: {
-                Text("For local chat, Automatic leaves Metal memory available for macOS and other apps when sizing the window. A fixed budget requests a specific window. For remote chat, Automatic uses the reported limit or the catalog. The reply reserve leaves room for generated text.")
                 FritzFormActions {
                     FritzButton("Edit Default Chat Instructions…") { editingInstructions = true }
                 }
@@ -574,8 +576,9 @@ private struct FritzHarnessSettingsView: View {
                 tokenPicker("Recent History to Keep", selection: $settings.harness.keepRecentTokens,
                             options: [512, 1_024, 2_048, 4_096, 8_192, 12_000, 20_000, 32_000, 64_000])
                     .disabled(!settings.harness.automaticCompaction)
-            } footer: {
-                Text("Compaction uses the selected model to summarize older messages. Remote models can incur an additional request charge. Your full transcript stays in Fritz.")
+            } header: {
+                Text("History")
+                    .settingsInfo("Your selected model summarizes older messages. Remote providers may charge for this request. Fritz keeps your full transcript.")
             }
         }
         .sheet(isPresented: $editingInstructions) {
@@ -787,8 +790,7 @@ private struct FritzToolsSettingsView: View {
                         FormToggle("Enable Decision Tool", isOn: $settings.decisionToolEnabled)
                     } header: {
                         Text("Decisions")
-                    } footer: {
-                        Text("Project chats and automatic memories use this model. Automatic prefers a local model, then a dedicated remote connection. Remote providers receive the evidence for each decision.")
+                            .settingsInfo("Project chats and automatic memories use this model. Automatic prefers a local model, then a dedicated remote connection. Remote providers receive the evidence for each decision.")
                     }
                     if settings.decisionToolEnabled || settings.automaticMemories {
                         decisionModelSection
@@ -852,7 +854,7 @@ private struct FritzToolsSettingsView: View {
             } else if let inventory {
                 if !selection.isEmpty, selection != AppSettings.automaticDecisionModel,
                    !inventory.routingItems.contains(where: { $0.id == selection }) {
-                    Text("The selected decision model is unavailable. Choose another model.")
+                    Text("This model is unavailable. Choose another.")
                 }
             }
         }
@@ -891,9 +893,7 @@ private struct FritzToolsSettingsView: View {
                 .accessibilityElement(children: .combine)
             }
         } header: {
-            Text(title)
-        } footer: {
-            Text(availability)
+            Text(title).settingsInfo(availability)
         }
     }
 }
@@ -914,11 +914,10 @@ private struct FritzServiceSettingsView: View {
                 LabeledContent("Owner", value: "Fritz.app")
             } header: {
                 Text("Agent")
+                    .settingsInfo("Fritz manages the bundled agent. Each remote request runs in a separate process. Local requests can share a loaded model.")
             } footer: {
                 if let error = agent.startupError {
                     Text(error).foregroundStyle(.orange).textSelection(.enabled)
-                } else {
-                    Text("Fritz supervises its bundled agent. Remote turns use separate harness processes. Local turns can share a loaded model.")
                 }
             }
             let remote = localModels.remoteService
@@ -929,6 +928,7 @@ private struct FritzServiceSettingsView: View {
                 }
             } header: {
                 Text("Remote Model Access")
+                    .settingsInfo("Connect Fritz on iPhone through a private HTTPS tunnel. Stopping sharing or quitting Fritz revokes the access key.")
             } footer: {
                 FritzFormActions {
                     if remote.status == .running {
@@ -942,7 +942,6 @@ private struct FritzServiceSettingsView: View {
                 if let error = remote.error {
                     Text(error).foregroundStyle(.orange).textSelection(.enabled)
                 }
-                Text("Use a private HTTPS tunnel to connect Fritz on iPhone. Stopping sharing or quitting Fritz revokes the access key.")
             }
             Section {
                 LabeledContent("Status", value: localModels.service.status.title)

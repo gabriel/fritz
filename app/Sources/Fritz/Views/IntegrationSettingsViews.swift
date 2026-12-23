@@ -125,12 +125,11 @@ struct PersonalIntegrationsSettingsView: View {
             } header: {
                 HStack {
                     Text("Apple")
+                        .settingsInfo("Your model receives results from connected apps. Fritz reads only selected calendars. Messages History shares text and sender details from this Mac. Fritz asks before creating reminders or opening drafts. You decide when to send.")
                     if let error = integrations.loadError {
                         ConnectionFeedback(issue: .failure(error))
                     }
                 }
-            } footer: {
-                Text("Your selected model receives results from connected apps. Fritz reads events only from calendars you select. Messages History includes message text and sender details from this Mac. Fritz asks before creating reminders or opening drafts in Mail or Messages. You decide when to send.")
             }
             Section {
                 if let email = google.email {
@@ -147,8 +146,20 @@ struct PersonalIntegrationsSettingsView: View {
                 }
             } header: {
                 Text("Google")
+                    .settingsInfo("Google access is read-only. Your selected model receives the results used in chat.")
             } footer: {
-                googleActions
+                HStack(spacing: 12) {
+                    if let error = googleError {
+                        ConnectionFeedback(issue: .failure(error))
+                    } else if google.email == nil && google.error == nil {
+                        Text("Select apps, then choose a desktop OAuth client JSON file. [Setup guide](https://github.com/gabriel/fritz/blob/main/docs/connected-apps.md#google)")
+                    }
+                    Spacer(minLength: 0)
+                    googleAction
+                        .fixedSize()
+                        .font(.body)
+                        .foregroundStyle(.primary)
+                }
             }
         }
         .task(id: phase) {
@@ -172,24 +183,6 @@ struct PersonalIntegrationsSettingsView: View {
         .onDisappear {
             operation?.cancel()
             signIn?.cancel()
-        }
-    }
-
-    private var googleActions: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                if let error = googleError {
-                    ConnectionFeedback(issue: .failure(error))
-                } else if google.email == nil && google.error == nil {
-                    Text("Select apps and choose your desktop OAuth client JSON file. [Setup guide](https://github.com/gabriel/fritz/blob/main/docs/connected-apps.md#google)")
-                }
-                Text("Access is read-only. Your selected model receives the results used in chat.")
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            googleAction
-                .fixedSize()
-                .font(.body)
-                .foregroundStyle(.primary)
         }
     }
 
@@ -290,11 +283,12 @@ struct TelegramSettingsView: View {
                 }
             } footer: {
                 if channel.connected {
-                    Text("Send /fritz followed by a message in the selected private chat. Fritz uses your default API-based model while the app is open.")
+                    Text("Send /fritz followed by your message in the paired chat.")
+                        .settingsInfo("While Fritz is open, your default API-based model replies in the paired private chat.")
                 } else if channel.pairingCommand != nil {
-                    Text("Send the pairing command in a private Telegram chat with the bot.")
+                    Text("Send the pairing command to the bot in a private chat.")
                 } else {
-                    Text("Enter a bot token from @BotFather to connect a dedicated Telegram bot.")
+                    Text("Get a dedicated bot token from @BotFather.")
                 }
                 HStack {
                     if let error = channel.error {

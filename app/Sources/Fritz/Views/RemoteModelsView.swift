@@ -136,15 +136,13 @@ private struct ToolModelEditor: View {
                             }
                         }
                     } header: {
-                        Text(model.summary)
+                        Text(model.summary).settingsInfo(providerInfo)
                     } footer: {
+                        if case .elevenLabs = model, !model.connected {
+                            Text("Use a key with voice access.")
+                        }
                         if let url = URL(string: model.documentation) {
                             Link("API Documentation", destination: url).buttonStyle(.link)
-                        }
-                        if case .elevenLabs = model {
-                            Text("The key needs voice access. Generating an MP3 shares approved text with ElevenLabs and uses credits.")
-                        } else {
-                            Text("Fritz saves the key in Keychain. The provider checks it on the first approved request. Requests may use paid credits.")
                         }
                     }
                 }
@@ -167,6 +165,15 @@ private struct ToolModelEditor: View {
             }
         }
         .onDisappear { loading?.cancel(); key = "" }
+    }
+
+    private var providerInfo: String {
+        switch model {
+        case .elevenLabs:
+            "Generating an MP3 sends approved text to ElevenLabs and uses credits."
+        case .keyed:
+            "Fritz stores your key in Keychain. The provider checks it on the first approved request and may charge for usage."
+        }
     }
 
     private var actions: some View {
