@@ -16,3 +16,7 @@ The private account identifier is omitted from the dashboard link.
 ## Delegated PR monitoring
 
 Monitor PR #386 at the new head through completion of all checks, including the Mac mini job. Diagnose and fix failures in this checkout, commit and push fixes and monitor any updated head. Follow AGENTS.md. Use runner-ci for tests, never use personal keys, do not merge, and report final SHA, checks and blockers. The delegated prompt is logged.
+
+## Follow-up monitoring
+
+Monitor PR #386 through all checks on its latest head. Use runner-ci only, no personal credentials, and do not merge. The original empty model picker snapshots have been restored because the same references passed on main and this feature does not change that control. Do not replace unrelated snapshots. If a snapshot mismatch recurs, inspect it and report back before changing files. Fix integration-related failures, commit and push fixes and monitor the new head. Report the final SHA, checks and blockers. This prompt is logged.
