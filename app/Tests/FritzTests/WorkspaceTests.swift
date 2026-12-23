@@ -137,6 +137,41 @@ private extension WorkspaceStore {
         XCTAssertTrue(state.workspace.canSwitchChat)
     }
 
+    func testNewProjectFollowsFolderChangesUntilNamedManually() async throws {
+        let root = try directory()
+        let state = FritzState(profile: .primary, root: root)
+        await state.workspace.restoreConversation()
+        state.offerFirstProject()
+        let request = try XCTUnwrap(state.projectEditor)
+        let trips = root.appendingPathComponent("Trips 2.0", isDirectory: true)
+        let work = root.appendingPathComponent("Work", isDirectory: true)
+        try FileManager.default.createDirectory(at: trips, withIntermediateDirectories: false)
+        try FileManager.default.createDirectory(at: work, withIntermediateDirectories: false)
+        request.chooseFolder(trips)
+        XCTAssertEqual(request.draft.name, "Trips 2.0")
+        request.chooseFolder(work)
+        XCTAssertEqual(request.draft.name, "Work")
+        request.continueToModel(among: [FritzProject(name: "Work")])
+        XCTAssertFalse(request.choosingModel)
+        XCTAssertNotNil(request.error)
+
+        request.draft.name = "Travel"
+        request.chooseFolder(trips)
+        XCTAssertEqual(request.draft.name, "Travel")
+        let directoryMenu = ProjectDirectoryMenu(request: request) { XCTFail("Unexpected directory chooser") }
+        let menu = NSHostingMenu(rootView: directoryMenu.actions)
+        menu.update()
+        let useFolderName = try XCTUnwrap(menu.item(withTitle: "Use Folder Name"))
+        menu.performActionForItem(at: menu.index(of: useFolderName))
+        request.continueToModel(among: state.workspace.projects)
+        XCTAssertTrue(request.choosingModel)
+        _ = try await request.save(in: state.workspace, orchestration: request.draft.configuration.orchestration)
+        let saved = try XCTUnwrap(state.workspace.selectedChat?.project)
+        XCTAssertEqual(saved.name, "Trips 2.0")
+        XCTAssertEqual(saved.folder, trips.resolvingSymlinksInPath().standardizedFileURL)
+        await state.workspace.shutdown()
+    }
+
     func testProjectFolderChoiceFollowsTheNameOnlyForTheDefault() throws {
         let folder = try directory()
         let request = ProjectEditorRequest(newProjectWith: AppSettings(database: AppDatabase(directory: try directory())))
@@ -154,6 +189,8 @@ private extension WorkspaceStore {
         let settings = ProjectEditorRequest(project: FritzProject(name: "Trip", folder: folder))
         settings.draft.name = "Renamed"
         XCTAssertEqual(settings.selectedFolder, folder)
+        settings.chooseFolder(try directory())
+        XCTAssertEqual(settings.draft.name, "Renamed")
         XCTAssertNil(ProjectEditorRequest(project: FritzProject(name: "Notes")).selectedFolder)
     }
 
