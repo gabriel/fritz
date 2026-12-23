@@ -201,6 +201,7 @@ struct ChatContextPreview: Decodable {
     let defaultCompactionInstructions: String
     let defaultPromptSections: [String: String]
     let defaultToolDescriptions: [String: String]
+    let folderInstructionFile: String?
     let defaultFolderInstructions: String?
     let memories: [String]
     let tools: [Tool]

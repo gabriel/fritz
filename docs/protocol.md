@@ -122,10 +122,12 @@ Both `chat` and `chat.preview` accept optional prompt overrides in
 16 KiB. Omit a key to use its default. Prompt keys are `folder`, `folderHeader`,
 `browser`, `calendar`, `web`, `desktop`, `decision`, `chatHeader` and `memory`.
 Only applicable sections are included. The harness expands `{date}` in
-`calendar` and `web`, and `{folder}`, `{access}` and `{maxTurns}` in `folder`.
+`calendar` and `web`, `{folder}`, `{access}` and `{maxTurns}` in `folder`, and
+`{filename}` in `folderHeader` using the selected file’s name.
 Tool names, parameter schemas, registration and permissions remain host-owned.
-The separate optional `folderInstructions` string replaces the attached root
-`AGENTS.md` text for this turn only (32 KiB maximum, empty to omit).
+The separate optional `folderInstructions` string replaces the selected
+[folder instructions](folder-actions.md#folder-instructions) for this turn only
+(32 KiB maximum, empty to omit). It has no effect without a selected file.
 The app applies temporary history edits to the outgoing message copies
 before preview and send. It skips saving derived summaries while edits are active.
 
@@ -134,7 +136,8 @@ contacting a chat provider, loading a model, executing tools or compacting
 history. It accepts empty model and connection strings before model selection.
 The result includes `system`, `memories`, `defaultCompactionInstructions`,
 `defaultPromptSections`, `defaultToolDescriptions` for active tools,
-`defaultFolderInstructions` (null without root guidance) and `tools` with name, description and a pretty-printed JSON schema string
+`folderInstructionFile` and `defaultFolderInstructions` (filename and original
+text, both null without root guidance) and `tools` with name, description and a pretty-printed JSON schema string
 in `parameters`. Rig estimates `systemTokens`, `toolTokens`, `historyTokens`
 and their sum `estimatedTokens` before provider formatting. The final user
 message is excluded, including attachments and tab labels. The app supplies an
@@ -305,7 +308,7 @@ extracted document text in message
 `maxTurns` (1–40, default 24). The optional `instructions` string supplies the
 chat's saved instructions. Omission uses the built-in default, and an explicit
 empty string clears the configurable instructions. The harness retains the
-folder rules and root `AGENTS.md` when applicable. When OpenUI is enabled, the
+folder rules and selected root instructions when applicable. When OpenUI is enabled, the
 macOS chat supplies its configured `openUIInstructions` (up to 8 KiB) unless
 the prompt is empty. The default prompt comes from the linked Swift OpenUI
 version and includes Fritz's draft behavior.
@@ -345,7 +348,7 @@ per request. The CLI resolves `--folder` to an absolute path. The optional
 `folderAccess` value controls the available tools.
 `readOnly` (the default) enables listing and reading. `readWrite` adds file
 creation, editing, and the macOS `trash_file` tool. `commands` also enables shell commands. `disabled`
-skips opening the folder, including reading its root `AGENTS.md`.
+skips opening the folder, including reading any instruction file.
 The harness registers only the tools allowed by this setting and requires a
 folder path before enabling any folder tools. Browser references
 remain URLs in message history. The app also sends an optional `browserTabs`

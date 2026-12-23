@@ -406,9 +406,12 @@ by **Save** resets just that section.
 
 ### This chat
 
-- In **Filesystem**, choose a [read-only folder](folder-actions.md). You can
-  edit the copy of its root `AGENTS.md` sent to the model. The file stays
-  unchanged. Removing or replacing the folder clears this edit.
+- In **Filesystem**, choose a [read-only folder](folder-actions.md). Both
+  **System Instructions** and **Filesystem** show the selected
+  [instruction file](folder-actions.md#folder-instructions). Expand **Folder Instructions**
+  to read it. You can edit the copy sent to the model or clear it to omit it
+  for this chat. The file stays unchanged. Removing or replacing the folder
+  clears this edit.
 - In **Conversation**, edit earlier messages, tool arguments and results.
   Edit an existing summary under **Compaction**. These changes affect the
   context sent while the chat is open. **Restore Original History** clears

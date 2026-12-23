@@ -11,8 +11,8 @@ flowchart LR
 
 [Project chats](chat.md#projects)
 open with the project’s optional read-only folder. In **Context → Filesystem**, choose
-a folder to allow listing and reading while the chat is open. Its path, root
-`AGENTS.md` and requested content can reach the selected model, including a
+a folder to allow listing and reading while the chat is open. Its path,
+[folder instructions](#folder-instructions) and requested content can reach the selected model, including a
 remote provider. Turn off **Filesystem** in **Context** or switch chats to
 end temporary access. To detach a saved folder across visits, select
 **Project Settings → Directory → No Directory** and save. Earlier results
@@ -22,7 +22,7 @@ For a single CLI request, attach a folder with `--folder` and choose the allowed
 
 | Folder access | Allowed actions |
 | --- | --- |
-| `disabled` | No folder tools or automatic reading of the folder's `AGENTS.md` |
+| `disabled` | No folder tools or automatic reading of folder instructions |
 | `read-only` (default) | List directories and read files |
 | `read-write` | Also create and edit files, and move regular files to Trash on macOS |
 | `commands` | Also run shell commands |
@@ -30,8 +30,26 @@ For a single CLI request, attach a folder with `--folder` and choose the allowed
 Folder actions accept relative paths and reject parent traversal, `.git`, and symlinks
 that resolve outside the selected folder. Changes require a unique `old_text` match and
 replace files atomically, preserving permissions; new-file creation never overwrites.
-With folder access enabled, the harness reads the folder's root `AGENTS.md` when present and instructs the model to
-check nested guidance before changes.
+
+## Folder instructions
+
+For each preview and chat request, Fritz reads the first nonblank file at the
+attached folder’s root in this order.
+
+1. `AGENTS.override.md`
+2. `AGENTS.md`
+3. `CLAUDE.md`
+4. `GEMINI.md`
+
+Fritz adds the selected file to the system prompt alongside your chat instructions.
+Only the first 32 KiB of text are included, with a marker if truncated. Files must
+be UTF-8 and at most 512 KiB. If Fritz cannot read a file, it reports an error.
+It does not search parent folders, expand imports or scan the folder tree.
+The default prompt asks the model to check nested instructions before making
+changes, giving closer guidance priority within its directory. Folder guidance
+cannot grant access or override your request or the tool rules.
+
+## File and process limits
 
 On macOS, `trash_file` calls Foundation directly to move one regular
 file to the system Trash. It works with shell access disabled.

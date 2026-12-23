@@ -174,6 +174,7 @@ struct ChatContextView: View {
             editor("system", "Default System Instructions", settings.defaultInstructions,
                    AppSettings.builtInInstructions, footer: "Applies to chats without project instructions.", save: settings.setDefaultInstructions)
             template("chatHeader", "Introduction after tool instructions", height: 65)
+            folderGuidance
         case .compaction:
             Section { Toggle("Automatically Compact History", isOn: $settings.harness.automaticCompaction) }
             if let original = preview?.defaultCompactionInstructions {
@@ -310,12 +311,23 @@ struct ChatContextView: View {
         }
         template("folder", "Filesystem Instructions", height: 280,
                  footer: "App template. {folder}, {access} and {maxTurns} use the current path, permissions and turn limit.")
-        template("folderHeader", "Folder Guidance Introduction", height: 70)
-        if let original = preview?.defaultFolderInstructions, let folder = chat.contextFolder {
-            Section("AGENTS.md") {
-                Text(chat.folderInstructions ?? original).textSelection(.enabled)
+        template("folderHeader", "Folder Guidance Introduction", height: 70,
+                 footer: "App template. {filename} uses the selected instruction file’s name.")
+        folderGuidance
+    }
+
+    @ViewBuilder private var folderGuidance: some View {
+        if let filename = preview?.folderInstructionFile, let original = preview?.defaultFolderInstructions,
+           let folder = chat.contextFolder {
+            let text = chat.folderInstructions ?? original
+            Section {
+                if !text.isEmpty {
+                    FormDisclosure("Folder Instructions") {
+                        Text(text).textSelection(.enabled)
+                    }
+                }
                 Button("Edit…") {
-                    edit = Edit(title: "AGENTS.md", text: chat.folderInstructions ?? original, original: original,
+                    edit = Edit(title: filename, text: text, original: original,
                                 scope: "Only for this open chat. The file stays unchanged.") { text in
                         guard chat.contextFolder == folder else { throw AgentFailure(message: "The attached folder changed.") }
                         guard text == original || text.utf8.count <= 32 * 1024 else {
@@ -324,6 +336,11 @@ struct ChatContextView: View {
                         chat.folderInstructions = text == original ? nil : text
                     }
                 }
+                .accessibilityLabel("Edit \(filename)")
+            } header: {
+                Text(filename)
+            } footer: {
+                if text.isEmpty { Text("Omitted for this chat") }
             }
         }
     }

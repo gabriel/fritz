@@ -102,6 +102,43 @@ class AuthenticatedProvider(Provider):
         return True
 
 
+def folder_guidance(request, params):
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        folder = root / "project"
+        folder.mkdir()
+        (root / "AGENTS.md").write_text("Private parent rules.")
+        params = dict(params, folderPath=str(folder), promptSections={"folderHeader": "From {filename}"})
+        sources = [
+            ("AGENTS.override.md", "Use the local build."),
+            ("AGENTS.md", "Keep filenames intact."),
+            ("CLAUDE.md", "Keep reports short."),
+            ("GEMINI.md", "Use metric units."),
+        ]
+        for name, text in sources:
+            (folder / name).write_text(text)
+        for name, text in sources:
+            preview = request("chat.preview", params)
+            assert preview["folderInstructionFile"] == name
+            assert preview["defaultFolderInstructions"] == text
+            request("chat", params)
+            system = Provider.requests[-1]["messages"][0]
+            assert system["role"] == "system" and system["content"] == preview["system"]
+            assert f"From {name}\n{text}" in system["content"]
+            assert sum(system["content"].count(rule) for _, rule in sources) == 1
+            (folder / name).write_text("  \n")
+
+        empty = request("chat.preview", params)
+        assert empty["folderInstructionFile"] is None and empty["defaultFolderInstructions"] is None
+        assert "Private parent rules." not in empty["system"]
+        (folder / "AGENTS.override.md").unlink()
+        (folder / "AGENTS.override.md").symlink_to(root / "AGENTS.md")
+        (folder / "AGENTS.md").write_text("Do not silently skip a blocked override.")
+        request("chat.preview", params, success=False)
+        disabled = request("chat.preview", dict(params, folderAccess="disabled"))
+        assert disabled["folderInstructionFile"] is None and disabled["defaultFolderInstructions"] is None
+
+
 def personal_memory(send, receive, connection_id):
     def request(method, params=None, success=True):
         request_id = send(method, params)
@@ -179,6 +216,7 @@ def personal_memory(send, receive, connection_id):
         assert {item["function"]["name"]: item["function"] for item in sent["tools"]} == expected
         assert request("chat.preview", params)["system"] == preview["system"]
         request("chat.preview", dict(params, promptSections={"browser": "é" * 8193}), success=False)
+        folder_guidance(request, params)
 
     updated = dict(entry, text="I prefer afternoon appointments.")
     assert request("memory.save", updated)["entries"] == [updated]

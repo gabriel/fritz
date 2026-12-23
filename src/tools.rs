@@ -81,6 +81,11 @@ pub fn catalog() -> Value {
     })
 }
 
+pub(crate) struct FolderInstructions {
+    pub filename: &'static str,
+    pub text: String,
+}
+
 pub struct Workspace {
     root: PathBuf,
 }
@@ -191,12 +196,30 @@ impl Workspace {
         String::from_utf8(bytes).context("This file is not UTF-8 text.")
     }
     pub fn instructions(&self) -> Result<Option<String>> {
-        match self.resolve("AGENTS.md", false) {
-            Ok(path) => Ok(Some(bounded(&self.read(&path)?, OUTPUT_LIMIT))),
-            Err(_) if !self.root.join("AGENTS.md").exists() => Ok(None),
-            Err(e) => Err(e),
-        }
+        Ok(self.instruction_file()?.map(|file| file.text))
     }
+
+    pub(crate) fn instruction_file(&self) -> Result<Option<FolderInstructions>> {
+        // Select one source. Other harnesses' files often repeat or import AGENTS.md.
+        for filename in ["AGENTS.override.md", "AGENTS.md", "CLAUDE.md", "GEMINI.md"] {
+            match fs::symlink_metadata(self.root.join(filename)) {
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+                result => result.with_context(|| format!("Cannot inspect {filename}."))?,
+            };
+            let text = self
+                .resolve(filename, false)
+                .and_then(|path| self.read(&path))
+                .map_err(|error| anyhow::anyhow!("Cannot read {filename}. {error}"))?;
+            if !text.trim().is_empty() {
+                return Ok(Some(FolderInstructions {
+                    filename,
+                    text: bounded(&text, OUTPUT_LIMIT),
+                }));
+            }
+        }
+        Ok(None)
+    }
+
     pub async fn execute(&self, name: &str, args: Value) -> Result<Value> {
         match name {
             "list_files" => {
