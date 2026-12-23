@@ -1,5 +1,15 @@
 [workspace]
 members = [
+    "crates/fritz-integration-core",
+    "crates/fritz-deepl",
+    "crates/fritz-google-translate",
+    "crates/fritz-detect-language",
+    "crates/fritz-deepgram",
+    "crates/fritz-fish-audio",
+    "crates/fritz-mistral-audio",
+    "crates/fritz-speechify",
+    "crates/fritz-cartesia",
+    "crates/fritz-elevenlabs",
     "crates/fritz-integrations",
     "crates/fritz-state",
     "crates/fritz-harness",
@@ -52,7 +62,7 @@ libc = "0.2"
 tempfile = "3"
 
 [target.'cfg(target_os = "macos")'.dependencies]
-fritz-integrations = { path = "crates/fritz-integrations", default-features = false, features = ["whatsapp"] }
+fritz-integrations = { path = "crates/fritz-integrations", default-features = false, features = ["whatsapp", "speech-language"] }
 objc2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSError", "NSFileManager", "NSString", "NSURL"] }
 security-framework = "=3.7.0"

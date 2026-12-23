@@ -1,6 +1,8 @@
 //! Integration services with explicit host-owned identity and command policy.
 #[cfg(feature = "remote-access")]
 pub mod remote;
+#[cfg(feature = "speech-language")]
+pub mod speech_language;
 #[cfg(all(feature = "whatsapp", target_os = "macos"))]
 pub mod whatsapp;
 

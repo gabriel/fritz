@@ -5,9 +5,11 @@ import XCTest
 
 @MainActor final class RemoteToolProviderTests: XCTestCase {
     func testSavedKeysAreIsolatedAndReplacementRevokesApproval() async throws {
+        let agent = fixtureAgent()
+        defer { agent.stop() }
         let service = "dev.fritz.tests.keys.\(UUID())"
         let root = try directory()
-        let owner = APIConnections(keychainService: service, configuration: configuration())
+        let owner = APIConnections(keychainService: service, agent: agent)
         let detection = try XCTUnwrap(KeyedAPI.all.first { $0.id == "detect_language" })
         let translation = try XCTUnwrap(KeyedAPI.all.first { $0.id == "deepl_free" })
         defer {
@@ -18,7 +20,7 @@ import XCTest
         XCTAssertThrowsError(try owner.save(detection, key: "key\nsecond-header", enabled: true))
         try owner.save(detection, key: "detection-fixture", enabled: true)
         try owner.save(translation, key: "translation-fixture", enabled: false)
-        let restored = APIConnections(keychainService: service, configuration: configuration())
+        let restored = APIConnections(keychainService: service, agent: agent)
         restored.start()
         defer { restored.stop() }
         let original = restored.grants
@@ -47,8 +49,10 @@ import XCTest
     }
 
     func testSpeechAndTranslationCannotUseEachOthersGrants() async throws {
+        let agent = fixtureAgent()
+        defer { agent.stop() }
         let root = try directory()
-        let connections = APIConnections(keychainService: "dev.fritz.tests.keys.\(UUID())", configuration: configuration())
+        let connections = APIConnections(keychainService: "dev.fritz.tests.keys.\(UUID())", agent: agent)
         let translation = try XCTUnwrap(KeyedAPI.all.first { $0.id == "deepl_free" })
         let speech = try XCTUnwrap(KeyedAPI.all.first { $0.id == "deepgram" })
         defer {
@@ -78,51 +82,43 @@ import XCTest
         XCTAssertFalse(String(describing: audio).contains("speech-fixture"))
     }
 
-    func testVoxtralDecodesAudioFromJSONAndRejectsInvalidMP3() async throws {
-        let transport = APITransport(configuration: configuration())
-        defer { transport.session.invalidateAndCancel() }
-        let api = try XCTUnwrap(KeyedAPI.all.first { $0.id == "mistral_voxtral" })
-        guard case .audio(let bytes) = try await api.run("Hello", target: "", key: "voxtral-key", using: transport) else {
-            return XCTFail("Missing audio")
-        }
-        XCTAssertEqual(bytes, Data("ID3narration".utf8))
+    func testTruncatedAudioIsNotSaved() async throws {
+        let agent = fixtureAgent()
+        defer { agent.stop() }
+        let root = try directory()
+        let connections = APIConnections(keychainService: "dev.fritz.tests.keys.\(UUID())", agent: agent)
+        let speech = try XCTUnwrap(KeyedAPI.all.first { $0.id == "deepgram" })
+        defer { try? connections.remove(speech) }
+        try connections.save(speech, key: "speech-fixture", enabled: true)
         do {
-            _ = try await api.run("Hello", target: "", key: "invalid-audio", using: transport)
-            XCTFail("An error page cannot be saved as an MP3.")
-        } catch { XCTAssertTrue(error.localizedDescription.contains("unexpected response")) }
-    }
-
-    func testReflectedCredentialAndServerErrorsAreNotForwarded() async throws {
-        let transport = APITransport(configuration: configuration())
-        defer { transport.session.invalidateAndCancel() }
-        let api = try XCTUnwrap(KeyedAPI.all.first { $0.id == "deepl_free" })
-        for key in ["rejected", "private-token"] {
-            do {
-                _ = try await api.run("Hello", target: "DE", key: key, using: transport)
-                XCTFail("Unsafe response forwarded.")
-            } catch {
-                XCTAssertFalse(error.localizedDescription.contains("private-token"))
-            }
+            _ = try await connections.execute(.apiSpeech, args: ["service": speech.id, "text": "Truncated"],
+                                              scope: connections.grants, directory: root) { _ in true }
+            XCTFail("A missing audio chunk must fail the request.")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("Incomplete response"))
         }
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: root.path).isEmpty)
     }
 
     func testElevenLabsVoicePersistenceApprovalAndRevocation() async throws {
+        let agent = fixtureAgent()
+        defer { agent.stop() }
         let root = try directory()
         let service = "dev.fritz.tests.audio.\(UUID())"
-        let client = ElevenLabs(keychainService: service, configuration: configuration())
+        let client = ElevenLabs(keychainService: service, agent: agent)
         defer { try? client.disconnect(); client.stop() }
         do {
             try await client.loadVoices(key: "rejected")
             XCTFail("Rejected credentials must not connect.")
         } catch {
-            XCTAssertFalse(error.localizedDescription.contains("sensitive"))
+            XCTAssertEqual(error.localizedDescription, "Access denied.")
             XCTAssertFalse(client.enabled)
         }
         try await client.loadVoices(key: "fixture-key")
         try client.select("narrator")
         client.stop()
 
-        let restored = ElevenLabs(keychainService: service, configuration: configuration())
+        let restored = ElevenLabs(keychainService: service, agent: agent)
         restored.start()
         defer { restored.stop() }
         XCTAssertEqual(restored.voice?.name, "Robin")
@@ -151,10 +147,41 @@ import XCTest
             }
             XCTFail("Disconnection must invalidate pending approval.")
         } catch { XCTAssertTrue(error.localizedDescription.contains("changed")) }
-        let empty = ElevenLabs(keychainService: service, configuration: configuration())
+        let empty = ElevenLabs(keychainService: service, agent: agent)
         empty.start()
         defer { empty.stop() }
         XCTAssertNil(empty.voice)
+    }
+
+    func testStoppingVoiceDiscoveryCancelsTheInFlightAgentRequest() async throws {
+        let agent = startAgent(#"""
+        import json, signal, sys
+        signal.alarm(10)
+        def read():
+            return json.loads(sys.stdin.readline())
+        def result(call, **fields):
+            print(json.dumps(dict(id=call["id"], type="result", result=fields)), flush=True)
+        watch, request = read(), read()
+        assert request["method"] == "integrations.request"
+        result(watch, started=True)
+        cancel = read()
+        assert cancel["method"] == "cancel"
+        result(read(), cancelled=cancel["params"]["requestId"] == request["id"])
+        sys.stdin.read()
+        """#)
+        defer { agent.stop() }
+        let client = ElevenLabs(keychainService: "dev.fritz.tests.audio.\(UUID())", agent: agent)
+        let started = agent.stream(method: "watch")
+        let load = Task { try await client.loadVoices(key: "fixture") }
+        for try await _ in started { break }
+        client.stop()
+        do {
+            try await load.value
+            XCTFail("The outstanding voice request must be cancelled.")
+        } catch is CancellationError {}
+        let ack = try await agent.request("confirm", as: [String: Bool].self)
+        XCTAssertEqual(ack["cancelled"], true)
+        XCTAssertFalse(client.enabled)
     }
 
     private func directory() throws -> URL {
@@ -164,71 +191,52 @@ import XCTest
         return url
     }
 
-    private func configuration() -> URLSessionConfiguration {
-        let config = URLSessionConfiguration.ephemeral
-        config.protocolClasses = [APIFixture.self]
-        return config
+    // Exercise the real private pipe, including audio split across multiple events.
+    private func fixtureAgent() -> AgentClient {
+        startAgent(#"""
+        import base64, json, sys
+        for line in sys.stdin:
+            call = json.loads(line)
+            assert call["method"] == "integrations.request"
+            params = call["params"]
+            key, request = params["key"], params["request"]
+            def emit(kind, **fields):
+                print(json.dumps(dict(id=call["id"], type=kind, **fields)), flush=True)
+            if request == dict(operation="detect_language", text="Bonjour"):
+                assert key == "detection-fixture"
+                result = dict(languages=[dict(language="fr", score="0.95")])
+            elif request == dict(operation="translate", service="deepl_free", text="Hello", target="DE"):
+                assert key == "translation-fixture"
+                result = dict(translation="Hallo")
+            elif request == dict(operation="elevenlabs_voices"):
+                if key == "rejected":
+                    emit("error", message="Access denied.")
+                    continue
+                assert key == "fixture-key"
+                result = dict(voices=[dict(voice_id="first", name="Morgan"), dict(voice_id="narrator", name="Robin")])
+            else:
+                if request["operation"] == "speech":
+                    assert request["service"] == "deepgram" and key == "speech-fixture"
+                    audio = b"ID3voice"
+                elif request == dict(operation="elevenlabs_speech", text="Hello", voice="narrator"):
+                    assert key == "fixture-key"
+                    audio = b"ID3fixture"
+                else:
+                    assert request == dict(operation="elevenlabs_sound_effect", text="Rain") and key == "fixture-key"
+                    audio = b"ID3rain"
+                for chunk in [audio[:3], audio[3:]]:
+                    if request["text"] == "Truncated" and chunk != b"ID3":
+                        continue
+                    emit("integration_audio", text=base64.b64encode(chunk).decode())
+                result = dict(audioBytes=len(audio))
+            emit("result", result=result)
+        """#)
     }
-}
 
-// Requests are intercepted with immutable fixtures. No shared mutable state.
-private final class APIFixture: URLProtocol, @unchecked Sendable {
-    override class func canInit(with request: URLRequest) -> Bool { true }
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-    override func stopLoading() {}
-
-    override func startLoading() {
-        let url = request.url!
-        let body: String
-        var mime = "application/json"
-        var status = 200
-        switch (url.host, url.path) {
-        case ("ws.detectlanguage.com", "/v3/detect"):
-            XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer detection-fixture")
-            XCTAssertEqual(request.httpMethod, "POST")
-            body = #"[{"language":"fr","score":0.95,"private":"ignored"}]"#
-        case ("api-free.deepl.com", "/v2/translate") where request.value(forHTTPHeaderField: "Authorization") == "DeepL-Auth-Key private-token":
-            body = #"{"translations":[{"text":"private-token"}]}"#
-        case ("api-free.deepl.com", "/v2/translate") where request.value(forHTTPHeaderField: "Authorization") == "DeepL-Auth-Key rejected":
-            status = 403
-            body = "private-token"
-        case ("api-free.deepl.com", "/v2/translate"):
-            XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "DeepL-Auth-Key translation-fixture")
-            XCTAssertEqual(request.httpMethod, "POST")
-            body = #"{"translations":[{"text":"Hallo"}]}"#
-        case ("api.mistral.ai", "/v1/audio/speech"):
-            XCTAssertEqual(request.value(forHTTPHeaderField: "Accept"), "application/json")
-            let content = request.value(forHTTPHeaderField: "Authorization") == "Bearer voxtral-key" ? "ID3narration" : "<html>"
-            body = #"{"audio_data":"\#(Data(content.utf8).base64EncodedString())"}"#
-        case ("api.deepgram.com", "/v1/speak"):
-            XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Token speech-fixture")
-            XCTAssertEqual(request.httpMethod, "POST")
-            mime = "audio/mpeg"
-            body = "ID3voice"
-        case ("api.elevenlabs.io", "/v2/voices") where request.value(forHTTPHeaderField: "xi-api-key") == "rejected":
-            status = 401
-            body = "sensitive server error"
-        case ("api.elevenlabs.io", "/v2/voices"):
-            XCTAssertEqual(request.value(forHTTPHeaderField: "xi-api-key"), "fixture-key")
-            body = #"{"voices":[{"voice_id":"first","name":"Morgan"},{"voice_id":"narrator","name":"Robin"}]}"#
-        case ("api.elevenlabs.io", "/v1/sound-generation"):
-            XCTAssertEqual(request.httpMethod, "POST")
-            mime = "audio/mpeg"
-            body = "ID3rain"
-        case ("api.elevenlabs.io", "/v1/text-to-speech/narrator"):
-            XCTAssertEqual(request.value(forHTTPHeaderField: "xi-api-key"), "fixture-key")
-            XCTAssertEqual(request.httpMethod, "POST")
-            XCTAssertEqual(url.query, "output_format=mp3_44100_128")
-            mime = "audio/mpeg"
-            body = "ID3fixture"
-        default:
-            XCTFail("Unexpected API destination")
-            client?.urlProtocol(self, didFailWithError: URLError(.unsupportedURL))
-            return
-        }
-        let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: ["Content-Type": mime])!
-        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data(body.utf8))
-        client?.urlProtocolDidFinishLoading(self)
+    private func startAgent(_ script: String) -> AgentClient {
+        let agent = AgentClient(executableURL: URL(fileURLWithPath: "/usr/bin/python3"),
+                                arguments: ["-u", "-c", script], environment: ["PATH": "/usr/bin:/bin"])
+        agent.start()
+        return agent
     }
 }

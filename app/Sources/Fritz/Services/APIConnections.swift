@@ -10,15 +10,15 @@ import Security
     }
 
     private let namespace: String
-    private let configuration: URLSessionConfiguration
-    private var transports: [String: APITransport] = [:]
+    private let agent: AgentClient
+    private var transports: [String: SpeechLanguageClient] = [:]
     private(set) var grants: [String: Grant] = [:]
     private(set) var saved: Set<String> = []
     private(set) var error: String?
 
-    init(keychainService: String, configuration: URLSessionConfiguration) {
+    init(keychainService: String, agent: AgentClient) {
         namespace = keychainService + ".api-keys"
-        self.configuration = configuration
+        self.agent = agent
     }
 
     private var query: [String: Any] {
@@ -58,7 +58,7 @@ import Security
 
     func stop() {
         grants = [:]
-        for transport in transports.values { transport.session.invalidateAndCancel() }
+        for transport in transports.values { transport.cancelAll() }
         transports = [:]
     }
 
@@ -79,7 +79,7 @@ import Security
             throw AgentFailure(message: "Could not save the key. Check Fritz’s Keychain permissions.")
         }
         saved.insert(api.id)
-        transports.removeValue(forKey: api.id)?.session.invalidateAndCancel()
+        transports.removeValue(forKey: api.id)?.cancelAll()
         grants[api.id] = enabled ? Grant(revision: UUID(), tool: api.tool) : nil
     }
 
@@ -89,7 +89,7 @@ import Security
             throw AgentFailure(message: "Could not remove the key from Keychain.")
         }
         saved.remove(api.id)
-        transports.removeValue(forKey: api.id)?.session.invalidateAndCancel()
+        transports.removeValue(forKey: api.id)?.cancelAll()
         grants.removeValue(forKey: api.id)
     }
 
@@ -136,16 +136,17 @@ import Security
             return ["error": "The request was declined. Do not retry."]
         }
         try requireAccess()
-        let transport = transports[id] ?? APITransport(configuration: configuration)
+        let transport = transports[id] ?? SpeechLanguageClient(agent: agent)
         transports[id] = transport
-        let reply = try await api.run(text, target: target, key: secret(api), using: transport)
+        let reply = try await transport.run(api.request(text: text, target: target), key: secret(api))
         try requireAccess()
-        switch reply {
-        case .languages(let rows): return ["source": api.name, "results": rows]
-        case .translation(let result): return ["source": api.name, "translation": result]
-        case .audio(let data):
-            let file = try APITransport.saveAudio(data, kind: "Speech", directory: directory)
+        switch (api.output, reply) {
+        case (.detection, .languages(let rows)): return ["source": api.name, "results": rows]
+        case (.translation, .translation(let result)): return ["source": api.name, "translation": result]
+        case (.speech, .audio(let data)):
+            let file = try SpeechLanguageClient.saveAudio(data, kind: "Speech", directory: directory)
             return ["saved": true, "folder": "Downloads", "filename": file.lastPathComponent]
+        default: throw AgentFailure(message: "Unexpected integration response from the Fritz agent.")
         }
     }
 }

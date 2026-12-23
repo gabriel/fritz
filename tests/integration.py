@@ -556,6 +556,15 @@ def main():
         event = receive()
         assert event["id"] == health and event["result"]["name"] == "fritz"
         if sys.platform == "darwin":
+            # The bundled agent must reject endpoint injection before any network I/O.
+            invalid = send("integrations.request", {
+                "key": "fixture-secret",
+                "request": {"operation": "translate", "service": "deepl_free", "text": "Hello",
+                            "target": "DE", "url": "https://invalid.example/fixture-secret"},
+            })
+            error = receive()
+            assert error["id"] == invalid and error["type"] == "error", error
+            assert "Invalid speech or language request" in error["message"] and "fixture-secret" not in str(error)
             status_id = send("whatsapp.request", {"method": "GET", "path": "whatsapp"})
             status = receive()
             assert status["id"] == status_id and status["type"] == "result", status

@@ -6,6 +6,8 @@ mod chat_entrypoint;
 mod decision_entrypoint;
 mod personal_memory;
 #[cfg(target_os = "macos")]
+mod speech_language;
+#[cfg(target_os = "macos")]
 mod whatsapp;
 
 use fritz::{config, decision, decision_client, harness_client, local, provider};
@@ -162,6 +164,7 @@ async fn dispatch(
     let params = &request.params;
     #[cfg(target_os = "macos")]
     match request.method.as_str() {
+        "integrations.request" => return speech_language::request(params, emit).await,
         "whatsapp.request" => return whatsapp::request(params.clone()).await,
         "channel.chat" => return channel_chat::chat(params, sessions).await,
         _ => {}

@@ -1141,12 +1141,83 @@ dependencies = [
 ]
 
 [[package]]
+name = "fritz-cartesia"
+version = "0.1.0"
+dependencies = [
+ "fritz-integration-core",
+ "serde_json",
+]
+
+[[package]]
+name = "fritz-deepgram"
+version = "0.1.0"
+dependencies = [
+ "fritz-integration-core",
+ "serde_json",
+]
+
+[[package]]
+name = "fritz-deepl"
+version = "0.1.0"
+dependencies = [
+ "fritz-integration-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "fritz-detect-language"
+version = "0.1.0"
+dependencies = [
+ "fritz-integration-core",
+ "serde",
+ "serde_json",
+ "url",
+]
+
+[[package]]
+name = "fritz-elevenlabs"
+version = "0.1.0"
+dependencies = [
+ "fritz-integration-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "fritz-fish-audio"
+version = "0.1.0"
+dependencies = [
+ "fritz-integration-core",
+ "serde_json",
+]
+
+[[package]]
+name = "fritz-google-translate"
+version = "0.1.0"
+dependencies = [
+ "fritz-integration-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "fritz-harness"
 version = "0.1.0"
 dependencies = [
  "fritzclaw-runtime",
  "rig-agent",
  "rig-core",
+]
+
+[[package]]
+name = "fritz-integration-core"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "reqwest",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -1157,8 +1228,20 @@ dependencies = [
  "async-trait",
  "base64 0.23.1",
  "bytes",
+ "fritz-cartesia",
+ "fritz-deepgram",
+ "fritz-deepl",
+ "fritz-detect-language",
+ "fritz-elevenlabs",
+ "fritz-fish-audio",
+ "fritz-google-translate",
+ "fritz-integration-core",
+ "fritz-mistral-audio",
+ "fritz-speechify",
  "getrandom 0.4.3",
  "hashbrown 0.17.1",
+ "http",
+ "reqwest",
  "rustls",
  "rustls-pemfile",
  "security-framework",
@@ -1186,6 +1269,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "fritz-mistral-audio"
+version = "0.1.0"
+dependencies = [
+ "fritz-integration-core",
+ "serde_json",
+]
+
+[[package]]
 name = "fritz-provider"
 version = "0.1.0"
 dependencies = [
@@ -1195,6 +1286,14 @@ dependencies = [
  "serde",
  "serde_json",
  "tokio",
+]
+
+[[package]]
+name = "fritz-speechify"
+version = "0.1.0"
+dependencies = [
+ "fritz-integration-core",
+ "serde_json",
 ]
 
 [[package]]

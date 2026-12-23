@@ -502,7 +502,8 @@ bounded polling and terminate their adapter when cancelled or finished. The
 status tool must return a structured success payload with `status: "ok"`.
 Application tool catalogs and executable entry points stay with their host.
 
-The standalone Rust crate `fritz-integrations` exports two feature-gated services:
+The Rust crate `fritz-integrations` offers the optional
+[`speech-language` feature](#speech-and-language-clients) and two default services:
 
 - `whatsapp::WhatsAppService` owns linked-device networking, QR expiry, group
   permissions, recent text buffers, secure persistence, enable/disable/removal, outbound messages, and
@@ -522,6 +523,51 @@ listener remains opt-in and lasts only for the service lifetime. Pairing expires
 after five minutes, device access after seven days; revocation rejects new work
 but cannot undo a command already executing. See
 [integration services](integrations.md) for the transport and security contracts.
+
+### Speech and language clients
+
+Each provider has a standalone Rust crate. A host can depend directly on the
+provider it uses and `fritz-integration-core` without linking the desktop agent,
+chat harness, WhatsApp, or inference runtime.
+
+| Crate | Public client | Capability |
+| --- | --- | --- |
+| `fritz-deepl` | `DeepL::Free`, `DeepL::Pro` | `Translation` |
+| `fritz-google-translate` | `GoogleTranslate` | `Translation` |
+| `fritz-detect-language` | `DetectLanguage` | `LanguageDetection` |
+| `fritz-deepgram` | `Deepgram` | `TextToSpeech` |
+| `fritz-fish-audio` | `FishAudio` | `TextToSpeech` |
+| `fritz-mistral-audio` | `Voxtral` | `TextToSpeech` |
+| `fritz-speechify` | `Speechify` | `TextToSpeech` |
+| `fritz-cartesia` | `Cartesia` | `TextToSpeech` |
+| `fritz-elevenlabs` | `voices`, `Speech { voice_id }`, `Effects` | Voice discovery, `TextToSpeech`, `SoundEffects` |
+
+Use the same Git revision for the provider and core dependencies. Run requests
+on a Tokio runtime. The host owns the HTTP client and supplies the approved
+credential for the selected account.
+
+```rust
+use fritz_deepl::DeepL;
+use fritz_integration_core::{Client, Http, Result, Translation};
+
+async fn translate(http: &Http, key: &str, text: &str) -> Result<String> {
+    let client = Client::new(http, key)?;
+    DeepL::Free.translate(&client, text, "DE").await
+}
+```
+
+`Http::new()` creates an HTTPS transport with redirects and retries disabled.
+Dropping the request future cancels local work. A provider can still charge
+for a request it received. Each adapter owns its destination, authentication
+scheme and response decoding. The core bounds response sizes and maps failures
+to typed errors without forwarding server bodies. Custom `Transport`
+implementations receive authenticated requests and must protect their headers.
+
+Hosts supporting all nine providers can enable `speech-language` on
+`fritz-integrations` with `default-features = false`. Its
+`speech_language::Operation::run` dispatches a typed request and returns a
+`Reply`. The [desktop protocol](protocol.md#speech-and-language-requests)
+keeps authentication, approval and saving files under the host's control.
 
 ### Models configuration and runtime
 

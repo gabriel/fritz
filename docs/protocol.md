@@ -30,6 +30,7 @@ The app launches the bundled `fritz --agent`. Each stdin line is a JSON request 
 | `decisions.watchLocal` | None | Stream `decision_activity` with the current local evaluation's `modelId` or null when idle, initially and on changes until cancelled |
 | `decisions.startLocal` | `modelId` | Start one local decision model, emit `decision_ready` with `processId` after loading, and keep this request active until cancelled or the worker exits |
 | `decisions.evaluate` | `connectionId` and `request` (`state`, `model`, `questions`); or explicit `backend`, `apiKey`, and `request` for host integrations | One typed decision result from the separate harness |
+| `integrations.request` | `key`, typed `request` on the private Mac app pipe | [Speech and language results](#speech-and-language-requests) |
 | `whatsapp.request` | `method`, relative WhatsApp `path`, optional JSON `body` | [WhatsApp operation result](integrations.md#local-control-contract) |
 | `channel.chat` | `text` from an authorized channel message | `{text}` from one bounded standalone turn with the default API-based chat model |
 | `cancel` | `requestId` | Cancels request and returns empty result |
@@ -669,6 +670,30 @@ activity pair is excluded from history along with the other worker records.
 The judgment and alternate LLM calls add `provider` and `modelId` to `usage`
 events in the same sequence. Missing prices leave the combined cost unavailable.
 
+### Speech and language requests
+
+The desktop app uses `integrations.request` on the existing private agent pipe.
+Its parameters contain the selected Keychain secret in `key` and an object
+named `request` with the following fields. The secret is request-only.
+The app supplies the setup key directly for initial ElevenLabs discovery.
+The agent rejects unknown fields and uses fixed HTTPS destinations, header
+authentication and no redirects.
+
+| `request.operation` | Other request fields | Terminal result |
+| --- | --- | --- |
+| `translate` | `service` (`deepl_free`, `deepl_pro`, `google_translate`), `text`, `target` | `translation` |
+| `detect_language` | `text` | `languages` with up to five language codes and optional score strings |
+| `speech` | `service` (`deepgram`, `fish_audio`, `mistral_voxtral`, `speechify`, `cartesia`), `text` | `audioBytes` |
+| `elevenlabs_voices` | None | `voices` with `voice_id` and `name` |
+| `elevenlabs_speech` | `text`, `voice` ID | `audioBytes` |
+| `elevenlabs_sound_effect` | `text` | `audioBytes` |
+
+For audio, the agent validates the complete MP3 response (up to 16 MiB) and
+emits ordered `integration_audio` events with up to 48 KiB of bytes encoded
+as base64 in `text` per event. The app verifies the terminal byte count and
+rechecks the grant before writing a file. The usual `cancel` method aborts
+the request. Neither the key nor the audio enters `chat.toolResult`.
+
 ### Desktop integration tools
 
 The macOS app passes `desktopTools` with the permitted tool names for this turn.
@@ -706,7 +731,7 @@ The user sends the draft in Messages. This tool is independent of
 
 The desktop host grants `elevenlabs_speech(text)` (2,500 characters) and
 `elevenlabs_sound_effect(text)` (450 characters) when ElevenLabs is enabled.
-The host chooses the saved voice, endpoint and output location. A successful
+The host chooses the saved voice and output location. The Rust client fixes the endpoint. A successful
 result contains `saved`, `folder` and `filename`. Audio and the API key stay
 out of the relay. Neither tool accepts a URL, headers, path or credentials
 from the model.
@@ -728,11 +753,10 @@ operation, turn grant and current revision.
 | `api_translate` | `text` up to 1,500 characters and `target` language code | `source` and `translation` |
 | `api_speech` | `text` up to 1,500 characters | `saved`, `folder` and `filename` |
 
-Approval precedes the Keychain lookup. Requests use fixed HTTPS endpoints,
-header authentication and no redirects. Only enabled operation IDs cross
-the pipe during setup. Keys, raw responses and audio stay in the host.
-Changing a key or permission cancels the corresponding session and invalidates
-the grant even when the service is re-enabled in the same turn.
+The host checks approval and the current grant before sending the request to
+the agent. Changing a key or permission cancels the corresponding requests
+and invalidates the grant even when the service is re-enabled in the same turn.
+The chat harness receives only the approved tool results above.
 
 Google tools are read-only and scoped to the connected account for the turn.
 Gmail enables `search_gmail(query)` and `read_gmail(id)`. Drive enables

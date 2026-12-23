@@ -59,7 +59,7 @@ private enum ToolModel: Identifiable {
         case .elevenLabs: ["Audio", "Text to Speech", "Sound Effects"]
         case .keyed(let api, _):
             switch api.output {
-            case .mp3, .encodedMP3: ["Audio", "Text to Speech"]
+            case .speech: ["Audio", "Text to Speech"]
             case .translation: ["Translation"]
             case .detection: ["Language Detection"]
             }
