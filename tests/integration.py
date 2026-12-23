@@ -565,6 +565,20 @@ def main():
             error = receive()
             assert error["id"] == invalid and error["type"] == "error", error
             assert "Invalid speech or language request" in error["message"] and "fixture-secret" not in str(error)
+            # A reviewed site may exceed the ordinary agent line limit. Neither
+            # malformed uploads nor other large messages may reach a provider.
+            payload = "A" * 3_000_000 + "!"
+            large = send("health", {"padding": payload})
+            error = receive()
+            assert error["id"] == large and error["message"] == "Request too large.", error
+            invalid = send("cloudflare.deploy", {
+                "account": "0" * 32, "token": "fixture-secret", "name": "site",
+                "subdomain": "example", "worker": "invalid",
+                "files": {"/index.html": {"type": "text/html", "data": payload}},
+            })
+            error = receive()
+            assert error["id"] == invalid and "Invalid site asset" in error["message"], error
+            assert "fixture-secret" not in str(error)
             status_id = send("whatsapp.request", {"method": "GET", "path": "whatsapp"})
             status = receive()
             assert status["id"] == status_id and status["type"] == "result", status

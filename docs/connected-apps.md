@@ -30,8 +30,8 @@ for personal and hobby projects. Your Cloudflare plan and limits apply.
 1. Open [Workers & Pages](https://dash.cloudflare.com/) in the intended account.
    Set up a workers.dev subdomain and copy your account ID.
 2. [Create an API token](https://developers.cloudflare.com/fundamentals/api/get-started/create-token/)
-   scoped to that account with **Account → Workers Scripts → Edit**.
-   This permission can modify Workers across that account. Use a dedicated
+   scoped to that account with **Workers → Admin** (formerly Workers Scripts Write).
+   This permission can create, modify and delete Workers across that account. Use a dedicated
    account if you want to isolate published sites.
 3. Enter the account ID and API token in Fritz and choose **Connect Cloudflare**.
    Fritz checks the subdomain and saves the connection in macOS Keychain.

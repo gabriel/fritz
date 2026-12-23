@@ -1113,6 +1113,7 @@ dependencies = [
  "base64 0.22.1",
  "chrono",
  "clap",
+ "fritz-cloudflare",
  "fritz-harness",
  "fritz-integrations",
  "fritz-provider",
@@ -1146,6 +1147,21 @@ version = "0.1.0"
 dependencies = [
  "fritz-integration-core",
  "serde_json",
+]
+
+[[package]]
+name = "fritz-cloudflare"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "fritz-integration-core",
+ "http",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror",
+ "tokio",
 ]
 
 [[package]]

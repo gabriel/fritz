@@ -569,6 +569,21 @@ Hosts supporting all nine providers can enable `speech-language` on
 `Reply`. The [desktop protocol](protocol.md#speech-and-language-requests)
 keeps authentication, approval and saving files under the host's control.
 
+### Cloudflare Workers
+
+`fritz-cloudflare` depends on the shared HTTPS transport and can be used
+independently of the speech and language clients. Construct
+`Workers::new(&http, account, token)` with a `fritz_cloudflare::Http` or a
+trusted custom transport. Call `subdomain().await` to check access.
+
+Freeze the files in a `Site` (a map from absolute web paths to `Asset` bytes
+and content types) and obtain approval for the public destination. For a new
+site, call `create(name, subdomain).await` and save the returned ID before
+uploading. Pass that ID to `deploy(name, subdomain, id, &site).await`.
+The library rechecks the Worker and public URL, uploads requested assets and
+deploys the version. The host owns file selection, authorization, cancellation
+and recovery from ambiguous results. See [Cloudflare setup](connected-apps.md#cloudflare).
+
 ### Models configuration and runtime
 
 `ModelsCatalogView(store:runtime:location:)` supplies separate Local Models and

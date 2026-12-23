@@ -2,6 +2,8 @@
 mod channel_chat;
 #[path = "entrypoints/chat.rs"]
 mod chat_entrypoint;
+#[cfg(target_os = "macos")]
+mod cloudflare;
 #[path = "entrypoints/decision.rs"]
 mod decision_entrypoint;
 mod personal_memory;
@@ -164,6 +166,9 @@ async fn dispatch(
     let params = &request.params;
     #[cfg(target_os = "macos")]
     match request.method.as_str() {
+        "cloudflare.subdomain" | "cloudflare.create" | "cloudflare.deploy" => {
+            return cloudflare::request(&request.method, params).await;
+        }
         "integrations.request" => return speech_language::request(params, emit).await,
         "whatsapp.request" => return whatsapp::request(params.clone()).await,
         "channel.chat" => return channel_chat::chat(params, sessions).await,
@@ -286,12 +291,14 @@ async fn agent() -> Result<()> {
     let mut input = BufReader::new(tokio::io::stdin());
     let sessions = Arc::new(harness_client::LocalSessions::default());
     let mut jobs: HashMap<String, AgentJob> = HashMap::new();
-    while let Some(line) = harness_client::read_line(&mut input, 3_000_000).await? {
+    // Only the private Mac site upload carries up to 16 MiB as base64.
+    let max_line = if cfg!(target_os = "macos") {
+        24 << 20
+    } else {
+        3_000_000
+    };
+    while let Some(line) = harness_client::read_line(&mut input, max_line).await? {
         jobs.retain(|_, job| !job.task.is_finished());
-        if line.len() > 3_000_000 {
-            let _ = sender.send(json!({"id":"","type":"error","message":"Request too large."}));
-            continue;
-        }
         let request: Request = match serde_json::from_str(&line) {
             Ok(request) => request,
             Err(_) => {
@@ -300,6 +307,12 @@ async fn agent() -> Result<()> {
                 continue;
             }
         };
+        if line.len() > 3_000_000 && request.method != "cloudflare.deploy" {
+            let _ =
+                sender.send(json!({"id":request.id,"type":"error","message":"Request too large."}));
+            continue;
+        }
+        drop(line);
         if jobs.contains_key(&request.id) {
             let _ = sender.send(
                 json!({"id":request.id,"type":"error","message":"Request ID is already active."}),

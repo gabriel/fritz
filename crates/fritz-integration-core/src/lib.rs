@@ -215,7 +215,7 @@ impl<'a, T: Transport> Client<'a, T> {
                 *request.body_mut() = Some(form.into());
             }
         }
-        let mut response = self.transport.send(request).await?;
+        let response = self.transport.send(request).await?;
         match response.status().as_u16() {
             200 => {}
             401 | 403 => return Err(Error::Denied),
@@ -238,24 +238,29 @@ impl<'a, T: Transport> Client<'a, T> {
                 return Err(Error::InvalidResponse);
             }
         }
-        if response
-            .content_length()
-            .is_some_and(|len| len > limit as u64)
-        {
+        read_body(response, limit).await
+    }
+}
+
+/// Bound both declared and streamed response sizes before decoding.
+pub async fn read_body(mut response: Response, limit: usize) -> Result<Vec<u8>> {
+    if response
+        .content_length()
+        .is_some_and(|len| len > limit as u64)
+    {
+        return Err(Error::TooLarge);
+    }
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|_| Error::Network)? {
+        if chunk.len() > limit - bytes.len() {
             return Err(Error::TooLarge);
         }
-        let mut bytes = Vec::new();
-        while let Some(chunk) = response.chunk().await.map_err(|_| Error::Network)? {
-            if chunk.len() > limit - bytes.len() {
-                return Err(Error::TooLarge);
-            }
-            bytes.extend_from_slice(&chunk);
-        }
-        if bytes.is_empty() {
-            return Err(Error::InvalidResponse);
-        }
-        Ok(bytes)
+        bytes.extend_from_slice(&chunk);
     }
+    if bytes.is_empty() {
+        return Err(Error::InvalidResponse);
+    }
+    Ok(bytes)
 }
 
 pub fn check_text(text: &str, max: usize) -> Result<()> {

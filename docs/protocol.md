@@ -30,6 +30,9 @@ The app launches the bundled `fritz --agent`. Each stdin line is a JSON request 
 | `decisions.watchLocal` | None | Stream `decision_activity` with the current local evaluation's `modelId` or null when idle, initially and on changes until cancelled |
 | `decisions.startLocal` | `modelId` | Start one local decision model, emit `decision_ready` with `processId` after loading, and keep this request active until cancelled or the worker exits |
 | `decisions.evaluate` | `connectionId` and `request` (`state`, `model`, `questions`); or explicit `backend`, `apiKey`, and `request` for host integrations | One typed decision result from the separate harness |
+| `cloudflare.subdomain` | `account`, `token` on the private Mac pipe | `subdomain` |
+| `cloudflare.create` | Same credentials, approved `name` and `subdomain` | Newly created `worker` ID |
+| `cloudflare.deploy` | Same destination and credentials, pinned `worker`, frozen `files` | `deployed` on confirmation |
 | `integrations.request` | `key`, typed `request` on the private Mac app pipe | [Speech and language results](#speech-and-language-requests) |
 | `whatsapp.request` | `method`, relative WhatsApp `path`, optional JSON `body` | [WhatsApp operation result](integrations.md#local-control-contract) |
 | `channel.chat` | `text` from an authorized channel message | `{text}` from one bounded standalone turn with the default API-based chat model |
@@ -467,7 +470,7 @@ this requirement. Absolute paths, `..`, and `.git` are rejected with corrective
 feedback. Malformed argument JSON rejects the entire batch before execution;
 valid JSON with invalid arguments returns a tool error the model can correct.
 Runs permit at most 64 calls and 600 seconds. Provider payloads are capped
-at 2 MB, provider streams at 8 MB per turn, and private input lines at 3 MB.
+at 2 MB, provider streams at 8 MB per turn, and chat input lines at 3 MB.
 The tools enforce file and output limits documented in the README. Shells
 start a new process group; normal completion, timeout, and cancellation kill
 that group. Commands deliberately detached into a new process group are not
@@ -684,9 +687,13 @@ authentication and no redirects.
 | `translate` | `service` (`deepl_free`, `deepl_pro`, `google_translate`), `text`, `target` | `translation` |
 | `detect_language` | `text` | `languages` with up to five language codes and optional score strings |
 | `speech` | `service` (`deepgram`, `fish_audio`, `mistral_voxtral`, `speechify`, `cartesia`), `text` | `audioBytes` |
-| `elevenlabs_voices` | None | `voices` with `voice_id` and `name` |
+| `elevenlabs_voices` | None | `voices` with `voice_id`, `name` and `is_premade` |
 | `elevenlabs_speech` | `text`, `voice` ID | `audioBytes` |
 | `elevenlabs_sound_effect` | `text` | `audioBytes` |
+
+On first connection Fritz prefers a premade ElevenLabs voice when available.
+Refreshing the list preserves the saved selection. Failed generation does
+not switch voices or retry.
 
 For audio, the agent validates the complete MP3 response (up to 16 MiB) and
 emits ordered `integration_audio` events with up to 48 KiB of bytes encoded
@@ -717,7 +724,12 @@ and exactly one of `html` (self-contained page, up to 24,000 characters)
 or `directory` (relative to this turn’s attached folder, up to 512 bytes).
 The desktop integration limit of 30,000 bytes for encoded arguments applies.
 The host snapshots public assets, obtains approval for creation or replacement,
-checks the connection revision and workers.dev destination, and uses the
+and checks the connection revision. The private Mac agent accepts up to
+24 MiB for the `cloudflare.deploy` input line only. Its `files` object maps
+web paths to `type` and base64 `data` (200 files, 16 MiB decoded). All other
+requests retain the 3 MB cap. The host saves a newly created Worker ID before
+upload. The [Rust client](libraries.md#cloudflare-workers) checks the pinned
+ID and workers.dev destination and uses the
 [direct upload API](https://developers.cloudflare.com/workers/static-assets/direct-upload/).
 Only a confirmed [version deployment](https://developers.cloudflare.com/api/workers/versions/methods/create/)
 returns `{"deployed":true,"url":"https://hello.example.workers.dev"}`.

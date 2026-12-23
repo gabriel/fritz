@@ -116,10 +116,10 @@ enum ConnectedAppIssue: Equatable {
     private(set) var issues: [Access: ConnectedAppIssue] = [:]
 
     init(database: AppDatabase, agent: AgentClient, messagesHistory: AppleMessagesHistory = AppleMessagesHistory(),
-         slack: SlackChannel = SlackChannel(), cloudflare: CloudflareSites = CloudflareSites()) {
+         slack: SlackChannel = SlackChannel(), cloudflare: CloudflareSites? = nil) {
         apiConnections = APIConnections(keychainService: LegacyProfiles.shared.current.keychainService, agent: agent)
         elevenLabs = ElevenLabs(keychainService: LegacyProfiles.shared.current.keychainService, agent: agent)
-        self.cloudflare = cloudflare
+        self.cloudflare = cloudflare ?? CloudflareSites(agent: agent)
         self.slack = slack
         self.messagesHistory = messagesHistory
         self.database = database
