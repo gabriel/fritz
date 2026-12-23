@@ -29,6 +29,7 @@ public struct AgentEvent: Decodable, Sendable {
     public let summary: String?
     public let details: String?
     public let historyDetails: String?
+    public let folderInstructionPath: String?
     public let success: Bool?
     public let workerOutcome: String?
     public let corrected: Bool?

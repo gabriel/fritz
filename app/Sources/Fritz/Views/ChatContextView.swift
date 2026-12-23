@@ -1,3 +1,4 @@
+import AppKit
 import FormsUI
 import Fritz
 import FritzUI
@@ -46,6 +47,7 @@ struct ChatContextView: View {
     @State private var edits: [String: String] = [:]
     @State private var edit: Edit?
     @State private var choosingFolder = false
+    @State private var openFileError: String?
     @State private var managingMemories = false
     @State private var preview: ChatContextPreview?
     @State private var history: [ContextMessage] = []
@@ -114,6 +116,13 @@ struct ChatContextView: View {
         .sheet(item: $edit) { edit in
             ChatInstructionsSheet(title: edit.title, instructions: edit.text, resetValue: edit.original,
                                   footer: edit.scope, save: edit.save)
+        }
+        .alert("Couldn’t Open AGENTS.md", isPresented: Binding(
+            get: { openFileError != nil }, set: { if !$0 { openFileError = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(openFileError ?? "")
         }
         .fileImporter(isPresented: $choosingFolder, allowedContentTypes: [.folder]) { result in
             do { chat.contextFolder = try result.get() }
@@ -324,23 +333,59 @@ struct ChatContextView: View {
                         Text(text).textSelection(.enabled)
                     }
                 }
-                Button("Edit…") {
-                    edit = Edit(title: "AGENTS.md", text: text, original: original,
-                                scope: "Only for this open chat. The file stays unchanged.") { text in
-                        guard chat.contextFolder == folder else { throw AgentFailure(message: "The attached folder changed.") }
-                        guard text == original || text.utf8.count <= 32 * 1024 else {
-                            throw AgentFailure(message: "Folder guidance must fit in 32 KiB.")
+                HStack {
+                    Button("Edit…") {
+                        edit = Edit(title: "AGENTS.md", text: text, original: original,
+                                    scope: "Only for this open chat. The file stays unchanged.") { text in
+                            guard chat.contextFolder == folder else { throw AgentFailure(message: "The attached folder changed.") }
+                            guard text == original || text.utf8.count <= 32 * 1024 else {
+                                throw AgentFailure(message: "Folder guidance must fit in 32 KiB.")
+                            }
+                            chat.folderInstructions = text == original ? nil : text
                         }
-                        chat.folderInstructions = text == original ? nil : text
                     }
+                    .accessibilityLabel("Edit AGENTS.md")
+                    openInstruction("AGENTS.md", in: folder)
                 }
-                .accessibilityLabel("Edit AGENTS.md")
             } header: {
                 Text("AGENTS.md")
             } footer: {
                 if text.isEmpty { Text("Omitted for this chat") }
             }
         }
+        if let folder = chat.contextFolder {
+            ForEach(chat.nestedInstructions) { read in
+                Section {
+                    if !read.worker {
+                        FormDisclosure("Last Read") {
+                            InstructionExcerpt(read: read, repository: chat.repository)
+                                .id(read.callID)
+                        }
+                    }
+                    openInstruction(read.path, in: folder)
+                } header: {
+                    Text(verbatim: read.path).textCase(nil).textSelection(.enabled)
+                } footer: {
+                    if read.worker { Text("Read by a worker") }
+                }
+            }
+        }
+    }
+
+    private func openInstruction(_ path: String, in folder: URL) -> some View {
+        Button("Open") {
+            do {
+                guard chat.contextFolder == folder else { throw AgentFailure(message: "The attached folder changed.") }
+                let file = try FolderInstructionFile.url(path, in: folder)
+                if !NSWorkspace.shared.open(file) {
+                    openFileError = "Choose a default app for Markdown files in Finder."
+                }
+            } catch {
+                openFileError = error.localizedDescription
+            }
+        }
+        .accessibilityLabel("Open \(path)")
+        .help("Open \(path) in the default Markdown app")
     }
 
     private var overview: some View {
@@ -486,6 +531,38 @@ struct ChatContextView: View {
             history = []
             draft = nil
             self.error = error.localizedDescription
+        }
+    }
+}
+
+private struct InstructionExcerpt: View {
+    let read: NestedInstructionRead
+    let repository: ChatRepository
+    @State private var text: String?
+    @State private var error: String?
+
+    var body: some View {
+        Group {
+            if let error {
+                Text(error).foregroundStyle(.secondary)
+            } else if let text {
+                if text.isEmpty {
+                    Text("No text returned").foregroundStyle(.secondary)
+                } else {
+                    Text(verbatim: text).textSelection(.enabled)
+                }
+            } else {
+                ProgressView().controlSize(.small).accessibilityLabel("Loading file excerpt")
+            }
+        }
+        .task {
+            do {
+                let excerpt = try await read.excerpt(in: repository)
+                try Task.checkCancellation()
+                text = excerpt
+            } catch {
+                if !Task.isCancelled { self.error = error.localizedDescription }
+            }
         }
     }
 }

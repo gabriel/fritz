@@ -269,9 +269,15 @@ private struct CompactionReceipt: Decodable {
 
     // Context changes last only for this visit. The project folder is restored on reopen.
     var contextFolder: URL? {
-        didSet { if contextFolder != oldValue { folderInstructions = nil } }
+        didSet {
+            if contextFolder != oldValue {
+                folderInstructions = nil
+                nestedInstructions = []
+            }
+        }
     }
     var folderInstructions: String?
+    private(set) var nestedInstructions: [NestedInstructionRead] = []
     var historyEdits = ContextHistoryEdits()
     var orchestrationSetup: OrchestrationSetup? {
         project?.configuration.orchestration
@@ -754,6 +760,14 @@ private struct CompactionReceipt: Decodable {
                             lastContextUsage = usage
                         } else {
                             try await handle(event, data: data, turn: turn, model: model)
+                            if let folder = options.folder, folder == contextFolder,
+                               let read = NestedInstructionRead(event: event, turn: turn) {
+                                if let index = nestedInstructions.firstIndex(where: { $0.path == read.path }) {
+                                    nestedInstructions[index] = read
+                                } else {
+                                    nestedInstructions.append(read)
+                                }
+                            }
                         }
                     }
                     complete = !stopRequested && activeMessage?.content.isEmpty == false
@@ -896,6 +910,7 @@ private struct CompactionReceipt: Decodable {
             try await repository.clear(threadID)
             loadGeneration += 1
             historyEdits = ContextHistoryEdits()
+            nestedInstructions = []
             setLatest([])
             storageFailure = false
             error = nil

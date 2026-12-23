@@ -174,6 +174,54 @@ struct ChatContextOptions: Equatable {
     }
 }
 
+/// Keep only a reference to the latest read. The transcript owns the bounded result.
+struct NestedInstructionRead: Identifiable, Equatable {
+    let path: String
+    let turn: UUID
+    let callID: String
+    let worker: Bool
+    var id: String { path }
+
+    init?(event: AgentEvent, turn: UUID) {
+        guard event.type == "tool_end", event.success == true,
+              event.name == "read_file" || event.name == "worker_read",
+              let path = event.folderInstructionPath, let callID = event.toolCallId else { return nil }
+        self.path = path
+        self.turn = turn
+        self.callID = callID
+        worker = event.name == "worker_read"
+    }
+
+    func excerpt(in repository: ChatRepository) async throws -> String {
+        struct ReadResult: Decodable { let text: String }
+        guard let result = try await repository.tool(turn, callID: callID)?.result,
+              let read = try? JSONDecoder().decode(ReadResult.self, from: Data(result.utf8)) else {
+            throw AgentFailure(message: "The saved file excerpt is unavailable.")
+        }
+        return read.text
+    }
+}
+
+/// A file may have been replaced since the harness read it. Recheck the
+/// destination before passing it to the user's Markdown application.
+enum FolderInstructionFile {
+    static func url(_ path: String, in folder: URL) throws -> URL {
+        let invalid = AgentFailure(message: "Choose a regular AGENTS.md file inside the attached folder.")
+        let parts = path.split(separator: "/", omittingEmptySubsequences: false)
+        guard folder.isFileURL, parts.last == "AGENTS.md",
+              !parts.contains(where: { $0.isEmpty || $0 == "." || $0 == ".." || $0.lowercased() == ".git" })
+        else { throw invalid }
+        let root = folder.resolvingSymlinksInPath().standardizedFileURL
+        let file = root.appending(path: path, directoryHint: .notDirectory).resolvingSymlinksInPath()
+        let relative = file.pathComponents.dropFirst(root.pathComponents.count)
+        guard file.pathComponents.starts(with: root.pathComponents), relative.last == "AGENTS.md",
+              !relative.contains(where: { $0.lowercased() == ".git" }) else { throw invalid }
+        let values = try file.resourceValues(forKeys: [.isRegularFileKey, .isAliasFileKey])
+        guard values.isRegularFile == true, values.isAliasFile != true else { throw invalid }
+        return file
+    }
+}
+
 struct ChatContextPreview: Decodable {
     struct Tool: Decodable, Identifiable {
         let name: String

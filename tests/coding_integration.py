@@ -194,6 +194,8 @@ def main():
         assert all(e["details"] == "{}" and "fake" not in json.dumps(e) for e in starts)
         assert events[-1]["type"] == "result", events
         (folder / "worker.txt").write_text("secret")
+        (folder / "notes").mkdir()
+        (folder / "notes" / "AGENTS.md").write_text("secret guidance")
         for model in ["workers-test", "workers-budget", "workers-restricted", "workers-correct", "workers-unverified"]:
             worker_config = config(model=model, maxTurns=3 if model == "workers-budget" else 12)
             worker_config.update(
@@ -245,6 +247,7 @@ def main():
                 assert [r["workerId"] for r in records if r.get("blocked")] == ["blocked"]
                 reads = [json.loads(e["details"]) for e in starts if e["name"] == "worker_read"]
                 assert reads == [{"workerId": "notes", "tool": "read_file"}]
+                assert [e["folderInstructionPath"] for e in ends if e["name"] == "worker_read"] == ["notes/AGENTS.md"]
                 usage = [e["model_call"] for e in events if e["type"] == "usage"]
                 assert usage == list(range(1, 9)), events
                 workers = [e["workerId"] for e in events if e["type"] == "usage" and "workerId" in e]
@@ -405,6 +408,10 @@ def main():
                 assert event["id"] == "permissions", event
                 if event["type"] == "tool_end":
                     completed.append((event["name"], event["success"]))
+                    if event["name"] == "read_file" and event["success"]:
+                        assert event["folderInstructionPath"] == "notes/AGENTS.md", event
+                    else:
+                        assert "folderInstructionPath" not in event, event
                     if not event["success"]:
                         assert "Folder access does not allow" in event["details"], event
                 if event["type"] in ("result", "error", "cancelled"):

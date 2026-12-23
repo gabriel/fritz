@@ -109,7 +109,8 @@ class CodingProvider(Provider):
             return ("edit_file", {"path": "worker.txt", "old_text": "secret", "new_text": "wrong"}), ""
         assert task == "Read notes"
         if not n:
-            return ("read_file", {"path": "worker.txt"}), ""
+            path = "notes/AGENTS.md" if model == "workers-test" else "worker.txt"
+            return ("read_file", {"path": path}), ""
         assert "secret" in results[-1]["content"]
         return None, "Private note report"
 
@@ -174,7 +175,7 @@ class CodingProvider(Provider):
                 call = ("run_command", {"command": "echo $$ > running.pid; sleep 30 & echo $! > descendant.pid; wait", "timeout_seconds": 120})
         elif model.startswith("folder-access"):
             calls = [
-                ("read_file", {"path": "hello.txt"}),
+                ("read_file", {"path": "./notes//AGENTS.md"}),
                 ("edit_file", {"path": "hello.txt", "old_text": "before", "new_text": "after"}),
                 ("run_command", {"command": "touch command-ran"}),
             ]

@@ -127,7 +127,12 @@ the following surfaces, include these behaviors:
 - **Memory and context:** In Context, change and restore system, compaction and
   OpenUI prompts. Change a tool description, the web date template and the
   attached folder guidance. Check the file stays unchanged, default templates
-  remain available, and preview matches the mock request. Compare the estimate
+  remain available, and preview matches the mock request. In both System Instructions
+  and Filesystem, check a read of a nested `AGENTS.md` in a folder without root
+  guidance. Check two different subfolders, a repeat read and a failed read.
+  Expand Last Read and compare it to the tool output. Verify worker reads show
+  only the path, Open targets the correct file, and changing folders clears the list.
+  Compare the estimate
   while varying only the draft. Verify tool schemas and toggle groups with and without a tab
   mention, a connected app and a read-only test folder. Remove the folder and
   confirm it stays detached on chat switch. Disable memory sharing, check the

@@ -1349,6 +1349,26 @@ impl WorkspaceHost {
         (self.emit)(event);
     }
 
+    // A worker's activity stays redacted. Only the relative instruction path
+    // crosses the pipe so Context can offer the same Open action for both readers.
+    fn emit_tool_end(&self, call: &Call, mut event: Value) {
+        if call.name == "read_file"
+            && event["success"] == true
+            && let Ok(args) = serde_json::from_str::<Value>(&call.arguments)
+            && let Some(path) = args["path"].as_str()
+        {
+            // The workspace has already rejected absolute, parent and .git paths.
+            let path: std::path::PathBuf = std::path::Path::new(path)
+                .components()
+                .filter(|part| *part != std::path::Component::CurDir)
+                .collect();
+            if path.ends_with("AGENTS.md") && path.components().count() > 1 {
+                event["folderInstructionPath"] = json!(path);
+            }
+        }
+        (self.emit)(event);
+    }
+
     fn definitions(&self) -> Vec<ToolDefinition> {
         self.registry
             .as_ref()
@@ -1504,7 +1524,8 @@ impl Host for WorkspaceHost {
         } else {
             value.to_string()
         };
-        (self.emit)(
+        self.emit_tool_end(
+            call,
             json!({"type":"tool_end","toolCallId":event_id,"name":call.name,"success":!failed,"details":tools::bounded(&details,tools::OUTPUT_LIMIT),"historyDetails":history_details(&details)}),
         );
         Ok(result)

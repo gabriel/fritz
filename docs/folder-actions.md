@@ -44,6 +44,9 @@ changing a file such as `src/ui/view.rs`, the default prompt asks the model to
 read `src/AGENTS.md` and `src/ui/AGENTS.md` if present. Each applies only to
 its directory and descendants. Closer guidance takes precedence. Folder
 instructions cannot grant access or override your request or the tool rules.
+In the Mac app, [Chat Context](chat.md#this-chat) lists the relative paths of
+nested guidance files as chat or its workers read them with `read_file`.
+They stay separate from the automatic root instructions.
 
 ## File and process limits
 
