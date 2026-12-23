@@ -19,6 +19,48 @@ Return to Connected Apps and turn on the switch if it is still off.
 For speech, sound effects, translation and language detection, see
 [Remote Models](providers.md#speech-and-language-tools).
 
+## Cloudflare
+
+Use **Settings → Connected Apps → Cloudflare** on Mac to publish a static
+website from desktop chat. Sites are public at
+`https://<site>.<subdomain>.workers.dev`. Cloudflare recommends
+[workers.dev](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/)
+for personal and hobby projects. Your Cloudflare plan and limits apply.
+
+1. Open [Workers & Pages](https://dash.cloudflare.com/) in the intended account.
+   Set up a workers.dev subdomain and copy your account ID.
+2. [Create an API token](https://developers.cloudflare.com/fundamentals/api/get-started/create-token/)
+   scoped to that account with **Account → Workers Scripts → Edit**.
+   This permission can modify Workers across that account. Use a dedicated
+   account if you want to isolate published sites.
+3. Enter the account ID and API token in Fritz and choose **Connect Cloudflare**.
+   Fritz checks the subdomain and saves the connection in macOS Keychain.
+   Keep the token out of chat.
+4. With a tool-capable model, try “Make a one-page invitation and publish it
+   live as garden-party” or “Publish the built site in dist as garden-party.”
+   Review the destination and HTML or file list, then choose **Publish Site**.
+   The model receives the public URL on success. Changes can take time to reach
+   visitors.
+
+For a folder deployment, attach the project folder and identify its public
+output directory. Use `.` only if the entire folder is public. Fritz takes a
+snapshot before review. Include an `index.html` at the root and only public web
+assets (up to 200 files and 16 MiB total). Hidden files are skipped. Links,
+source projects with package manifests, and unsupported files are rejected.
+Check the contents for private data and credentials before approval. Fritz
+doesn't run a build, deploy server code, or configure custom domains.
+
+Reusing a name replaces the **whole site** after another approval. Fritz can
+update only Workers created with the current connection. Pick another name
+if a Worker already exists. After an interrupted deployment, check Workers
+& Pages before trying again. A Worker may have been created even if publishing
+didn't finish.
+
+Turn off **Publish Sites** to pause access and keep saved site IDs.
+**Disconnect Cloudflare** removes the token and site IDs from Fritz. Existing
+sites stay online. Manage or remove them in Cloudflare, and revoke the token
+there if it's no longer needed.
+
 ## Apple Messages
 
 In **Settings → Connected Apps**, choose **Messages History** for reading

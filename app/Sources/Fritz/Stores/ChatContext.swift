@@ -226,7 +226,7 @@ extension ChatStore {
         } else {
             draft = hasDraft ? history.popLast()?.content : nil
         }
-        let scope = options.disabled.contains(.integrations) ? nil : await integrations.scope()
+        let scope = options.disabled.contains(.integrations) ? nil : await integrations.scope(folder: options.folder)
         try Task.checkCancellation()
         // Keep the draft local. The harness needs a current user slot for tab references.
         let messages = options.historyEdits.applying(to: history) + [ContextMessage(role: "user", content: "")]

@@ -1456,6 +1456,7 @@ impl Host for WorkspaceHost {
                 "search_web" => "the web",
                 "read_web_result" => "web result",
                 "read_calendar_events" => "Calendar events",
+                "cloudflare_deploy_site" => "site on Cloudflare",
                 "draft_message" => "a message in Apple Messages",
                 "search_messages" => "Apple Messages",
                 crate::decision_client::TOOL_NAME => "decision model",
@@ -1478,6 +1479,7 @@ impl Host for WorkspaceHost {
                 "Search"
             }
             "read_calendar_events" => "Read",
+            "cloudflare_deploy_site" => "Publish",
             "draft_message" => "Draft",
             crate::decision_client::TOOL_NAME => "Consult",
             _ => "Call",
