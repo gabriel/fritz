@@ -16,6 +16,7 @@ struct IntegrationApproval: Identifiable, Codable {
         switch action {
         case "Answer": "Answer question"
         case "Create Reminder": "Review reminder"
+        case "Publish Site": "Review site"
         case "Generate MP3": "Review audio"
         case "Translate": "Review translation"
         case "Identify Language": "Review language detection"
@@ -45,6 +46,7 @@ enum ConnectedAppIssue: Equatable {
     }
 
     enum Tool: String, CaseIterable {
+        case deploySite = "cloudflare_deploy_site"
         case apiSpeech = "api_speech"
         case apiTranslate = "api_translate"
         case apiDetectLanguage = "api_detect_language"
@@ -88,6 +90,8 @@ enum ConnectedAppIssue: Equatable {
         let googleRevision: UUID
         let apiGrants: [String: APIConnections.Grant]
         let audioRevision: UUID
+        let cloudflareRevision: UUID
+        let folder: URL?
 
         var writableChannels: [String] {
             destinations.compactMap { channel, groups in
@@ -100,6 +104,7 @@ enum ConnectedAppIssue: Equatable {
     let elevenLabs: ElevenLabs
     let google = GoogleWorkspace(keychainService: LegacyProfiles.shared.current.keychainService, configuration: .ephemeral)
     let telegram = TelegramChannel()
+    let cloudflare: CloudflareSites
     let slack: SlackChannel
     private let whatsapp: WhatsAppChannel
     private let messagesHistory: AppleMessagesHistory
@@ -111,9 +116,10 @@ enum ConnectedAppIssue: Equatable {
     private(set) var issues: [Access: ConnectedAppIssue] = [:]
 
     init(database: AppDatabase, agent: AgentClient, messagesHistory: AppleMessagesHistory = AppleMessagesHistory(),
-         slack: SlackChannel = SlackChannel()) {
+         slack: SlackChannel = SlackChannel(), cloudflare: CloudflareSites = CloudflareSites()) {
         apiConnections = APIConnections(keychainService: LegacyProfiles.shared.current.keychainService, agent: agent)
         elevenLabs = ElevenLabs(keychainService: LegacyProfiles.shared.current.keychainService, agent: agent)
+        self.cloudflare = cloudflare
         self.slack = slack
         self.messagesHistory = messagesHistory
         self.database = database
@@ -138,6 +144,7 @@ enum ConnectedAppIssue: Equatable {
         whatsapp.start(reply: reply)
         telegram.start(reply: reply)
         slack.start()
+        cloudflare.start()
         google.start()
         elevenLabs.start()
         apiConnections.start()
@@ -147,6 +154,7 @@ enum ConnectedAppIssue: Equatable {
         google.stop()
         elevenLabs.stop()
         apiConnections.stop()
+        cloudflare.stop()
         slack.stop()
         telegram.stop()
         whatsapp.stop()
@@ -196,7 +204,7 @@ enum ConnectedAppIssue: Equatable {
         } catch is CancellationError {} catch { issues[permission] = .failure(error.localizedDescription) }
     }
 
-    func scope() async -> Scope {
+    func scope(folder: URL? = nil) async -> Scope {
         var tools: Set<Tool> = []
         var destinations: [Channel: [ChannelDestination]] = [:]
         for channel in Channel.allCases {
@@ -215,9 +223,11 @@ enum ConnectedAppIssue: Equatable {
         if access.contains(.messagesHistory) { tools.insert(.searchMessages) }
         tools.formUnion(google.tools)
         tools.formUnion(apiConnections.grants.values.map(\.tool))
+        if cloudflare.enabled { tools.insert(.deploySite) }
         if elevenLabs.enabled { tools.formUnion([.speech, .soundEffect]) }
         return Scope(tools: tools, destinations: destinations, revisions: revisions, googleRevision: google.revision,
-                     apiGrants: apiConnections.grants, audioRevision: elevenLabs.revision)
+                     apiGrants: apiConnections.grants, audioRevision: elevenLabs.revision,
+                     cloudflareRevision: cloudflare.revision, folder: folder)
     }
 
     func execute(_ tool: Tool, details: String?, scope: Scope,
@@ -228,6 +238,9 @@ enum ConnectedAppIssue: Equatable {
         }
         do {
             switch tool {
+            case .deploySite:
+                let url = try await cloudflare.publish(args, folder: scope.folder, revision: scope.cloudflareRevision, approve: approve)
+                return ["deployed": true, "url": url]
             case .apiDetectLanguage, .apiTranslate, .apiSpeech:
                 return try await apiConnections.execute(tool, args: args, scope: scope.apiGrants,
                                                         directory: .downloadsDirectory, approve: approve)

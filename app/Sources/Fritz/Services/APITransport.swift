@@ -14,13 +14,13 @@ struct APITransport: Sendable {
         session = URLSession(configuration: configuration, delegate: RejectAPIRedirects(), delegateQueue: nil)
     }
 
-    func fetch(_ request: URLRequest, service: String) async throws -> Data {
+    func fetch(_ request: URLRequest, service: String, accepting statuses: Set<Int> = [200]) async throws -> Data {
         do {
             try Task.checkCancellation()
             let (bytes, response) = try await session.bytes(for: request)
             defer { bytes.task.cancel() }
             switch (response as? HTTPURLResponse)?.statusCode {
-            case 200: break
+            case let status? where statuses.contains(status): break
             case 401, 403:
                 throw AgentFailure(message: "\(service) denied access. Check your permissions and quota.")
             case 429:

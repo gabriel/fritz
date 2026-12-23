@@ -49,19 +49,28 @@ typealias ChannelReply = @MainActor (String) async throws -> String
     func stop() { worker.stop() }
 }
 
-struct ChannelKeychain<Connection: Codable> {
+struct ConnectionKeychain<Connection: Codable> {
     let service: String
-    let channel: DesktopIntegrations.Channel
+    let title: String
+
+    init(service: String, channel: DesktopIntegrations.Channel) {
+        self.init(service: service + "." + channel.rawValue, title: channel.title)
+    }
+
+    init(service: String, title: String) {
+        self.service = service
+        self.title = title
+    }
 
     func remove() throws {
         let result = SecItemDelete(keychainQuery as CFDictionary)
         guard result == errSecSuccess || result == errSecItemNotFound else {
-            throw AgentFailure(message: "Could not remove \(channel.title) from Fritz’s Keychain.")
+            throw AgentFailure(message: "Could not remove \(title) from Fritz’s Keychain.")
         }
     }
 
     private var keychainQuery: [String: Any] {
-        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service + "." + channel.rawValue,
+        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
          kSecAttrAccount as String: "connection-v1"]
     }
 
@@ -73,7 +82,7 @@ struct ChannelKeychain<Connection: Codable> {
         if status == errSecItemNotFound { return nil }
         guard status == errSecSuccess, let data = item as? Data,
               let connection = try? JSONDecoder().decode(Connection.self, from: data) else {
-            throw AgentFailure(message: "Could not read \(channel.title) from Fritz’s Keychain.")
+            throw AgentFailure(message: "Could not read \(title) from Fritz’s Keychain.")
         }
         return connection
     }
@@ -84,7 +93,7 @@ struct ChannelKeychain<Connection: Codable> {
         let status = updated == errSecItemNotFound
             ? SecItemAdd(keychainQuery.merging(values) { _, value in value } as CFDictionary, nil) : updated
         guard status == errSecSuccess else {
-            throw AgentFailure(message: "Could not save \(channel.title) in Fritz’s Keychain.")
+            throw AgentFailure(message: "Could not save \(title) in Fritz’s Keychain.")
         }
     }
 }

@@ -23,6 +23,7 @@
 		2958DD483B0A1C88D3E472FB /* MessagingChannels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58FE6739A8E6B64854F3719E /* MessagingChannels.swift */; };
 		31276D96DF41D67B36B8E1E1 /* LegacyProfiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE099E5892093EA611F3A5C4 /* LegacyProfiles.swift */; };
 		3198BAEAFCDDB45458676410 /* WebPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EEA8C1D644B5644DAD0CF49 /* WebPreview.swift */; };
+		33276A95E07659421BCBDB08 /* CloudflareSites.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D653ACF8B2119C815F0CAB0 /* CloudflareSites.swift */; };
 		36F4A560A30974915C4101A1 /* LocalModelRuntimeStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30CE32C5162893FA5F689978 /* LocalModelRuntimeStore.swift */; };
 		37F97400029A6178A6E12E2D /* ProviderRuntime.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82087F862D08A8B5CBAD48F3 /* ProviderRuntime.swift */; };
 		3E804AEBA7D1E32F8B96441E /* FritzIOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = E86D4AC7C4F37BE5A85B2FF7 /* FritzIOSApp.swift */; };
@@ -68,6 +69,7 @@
 		9863D8EAF30616BDE1E49DB7 /* OpenUI in Frameworks */ = {isa = PBXBuildFile; productRef = 63CD1B9A616721971985550F /* OpenUI */; };
 		9BA3158DC3EEB4C361360300 /* FormsUI in Frameworks */ = {isa = PBXBuildFile; productRef = 5CE04DB47338A454D6064DF9 /* FormsUI */; };
 		9CE52D82C7FF3C4602E3CAC9 /* Bonsplit in Frameworks */ = {isa = PBXBuildFile; productRef = DF707874F5442E6BB1553D9D /* Bonsplit */; };
+		A00AA2803DC21401743EBFE2 /* StaticSite.swift in Sources */ = {isa = PBXBuildFile; fileRef = 930E418836631726A93EFB7D /* StaticSite.swift */; };
 		A119187DC9710AD1F7984FB6 /* Workspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = B34C3C261EFEADF89CB437D3 /* Workspace.swift */; };
 		A4D6B2FD2B5C2FF3BE409AEF /* IntegrationSettingsViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF105703E3167511E632E8D4 /* IntegrationSettingsViews.swift */; };
 		A5DF9E419D7D5CFE352BAAF5 /* SlackChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 763D779FD8777553188A4210 /* SlackChannel.swift */; };
@@ -129,6 +131,7 @@
 		368E954ED0C803B0A5BCCA8B /* FritzApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FritzApp.swift; sourceTree = "<group>"; };
 		37A70DD8998C4DB53EEA1333 /* ChatCompletedWorkDisclosure.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatCompletedWorkDisclosure.swift; sourceTree = "<group>"; };
 		37AAB8110563296A36A7DA54 /* Skills */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Skills; path = Sources/Fritz/Skills; sourceTree = SOURCE_ROOT; };
+		3D653ACF8B2119C815F0CAB0 /* CloudflareSites.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudflareSites.swift; sourceTree = "<group>"; };
 		44450FE21882895579ED11AA /* AppleMessagesHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleMessagesHistory.swift; sourceTree = "<group>"; };
 		4A721DA543AEE01311130E2D /* ChatMessageRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatMessageRow.swift; sourceTree = "<group>"; };
 		4B07E94B391896D246239ED0 /* ChatStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatStore.swift; sourceTree = "<group>"; };
@@ -163,6 +166,7 @@
 		8B28E9C6CBBF8379A7819249 /* CommandLineInstaller.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommandLineInstaller.swift; sourceTree = "<group>"; };
 		8DC560381A84A305A2AD006D /* FritzRaven.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = FritzRaven.icns; sourceTree = "<group>"; };
 		927F749415B684965089C7C9 /* Security.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Security.framework; path = System/Library/Frameworks/Security.framework; sourceTree = SDKROOT; };
+		930E418836631726A93EFB7D /* StaticSite.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StaticSite.swift; sourceTree = "<group>"; };
 		9406C5DE14DA60290BE5DE92 /* FritzManagementHeader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FritzManagementHeader.swift; sourceTree = "<group>"; };
 		9B3713CACF28037690000DB8 /* FritzListSurface.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FritzListSurface.swift; sourceTree = "<group>"; };
 		A514B9565BF2291DA7D91E81 /* ChatFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatFlowTests.swift; sourceTree = "<group>"; };
@@ -397,6 +401,7 @@
 				5A75B5EBDA383812FA8D2402 /* ChatAttachment.swift */,
 				F8486BEE467ADCDE588332B2 /* ChatResponseClipboard.swift */,
 				D026EC974F24AC928354DDBA /* ChatSkill.swift */,
+				3D653ACF8B2119C815F0CAB0 /* CloudflareSites.swift */,
 				8B28E9C6CBBF8379A7819249 /* CommandLineInstaller.swift */,
 				02EA134F571522FD186E450D /* DesktopIntegrations.swift */,
 				75E396D9DA0D0FEE6821BEC0 /* ElevenLabs.swift */,
@@ -407,6 +412,7 @@
 				EC01842A906EBD2F8AD8A0A6 /* MacPersonalData.swift */,
 				58FE6739A8E6B64854F3719E /* MessagingChannels.swift */,
 				763D779FD8777553188A4210 /* SlackChannel.swift */,
+				930E418836631726A93EFB7D /* StaticSite.swift */,
 				FF609FE7352628B899BDEED6 /* TelegramChannel.swift */,
 			);
 			path = Services;
@@ -662,6 +668,7 @@
 				75B595FB3320F841022D90ED /* ChatToolDetails.swift in Sources */,
 				E6BB7F585FA085DA240B681F /* ChatView.swift in Sources */,
 				22DD5AE77EBAC5227AF1EB05 /* ChatVisualStyle.swift in Sources */,
+				33276A95E07659421BCBDB08 /* CloudflareSites.swift in Sources */,
 				955EF7C684AAAAFCB7FA6A07 /* CommandLineInstaller.swift in Sources */,
 				19C94A7B35671356FDCBD42B /* DesktopIntegrations.swift in Sources */,
 				EB7CA0777DE6E6E58CE046C7 /* ElevenLabs.swift in Sources */,
@@ -689,6 +696,7 @@
 				89B6D813E2FBEBA2A97810EB /* ProvidersView.swift in Sources */,
 				687837338D31DE817331A340 /* RemoteModelsView.swift in Sources */,
 				A5DF9E419D7D5CFE352BAAF5 /* SlackChannel.swift in Sources */,
+				A00AA2803DC21401743EBFE2 /* StaticSite.swift in Sources */,
 				1818701700634E3925E90D01 /* TelegramChannel.swift in Sources */,
 				CFD80F6E7035CEF8F77DA8A5 /* WebKitPageReader.swift in Sources */,
 				3198BAEAFCDDB45458676410 /* WebPreview.swift in Sources */,
