@@ -127,7 +127,7 @@ struct ChatOrchestrationView<Details: View>: View {
     }
 }
 
-private extension ChatOrchestration.Status {
+extension ChatOrchestration.Status {
     var symbol: String {
         switch self {
         case .queued: "clock"

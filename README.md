@@ -91,7 +91,7 @@ follow-up questions, time calculations, file actions and reminder intent.
    in the chat prompt. Review it in **Context → System Instructions**.
    Open **Project Settings** beside a project to update its default model,
    folder or Orchestration. The toolbar shows the selected project in the center
-   and Model Status on the right.
+   and [**Tasks and Artifacts**](docs/chat.md#tasks-and-artifacts) beside **Model Status** on the right.
    Find earlier conversations in **Previous Chats** in the toolbar. Choosing a
    chat or Plan model sets that project’s default for new chats. With
    Orchestration enabled, the composer shows short names such as **Astra / Sol / Luna**.

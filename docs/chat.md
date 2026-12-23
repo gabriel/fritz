@@ -6,6 +6,22 @@ Fritz restores the last chat you opened in the main window. Each chat keeps its
 own transcript, model settings, draft and attachments. Use the paperclip to
 share individual files. Use the sidebar to switch projects.
 
+## Tasks and artifacts
+
+Click the checklist to the left of **Model Status** to show or hide the current
+chat’s **Tasks and Artifacts**. Select an item to jump to its message. Use
+**Older** and **Newer** to browse earlier and later groups of requests.
+
+- **Tasks** shows each request and the status of its reply, along with worker
+  tasks and Markdown checkboxes from completed replies. **Answered** means
+  Fritz finished replying. Checkboxes reflect the text of that reply.
+- **Artifacts** lists sent attachments, fenced code and OpenUI blocks, and
+  successful actions that produced files, audio, published sites, drafts or reminders.
+
+Fritz builds the list locally from saved message previews and activity records.
+Only checkboxes and complete blocks in the first 5 KiB of each reply appear.
+Switching projects or reopening an earlier chat shows that chat’s own list.
+
 ## Previous chats
 
 Choose **New Chat** (⌘N) to start with an empty transcript. Chats in a project

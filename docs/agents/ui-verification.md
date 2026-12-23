@@ -71,7 +71,13 @@ the following surfaces, include these behaviors:
   search, archive, restore, delete cancellation and confirmed deletion. Check
   that a mock history lookup excludes archived and deleted messages.
   Confirm New Chat, Previous Chats, Context and Browser are grouped on the left,
-  the selected project name is centered and Model Status is on the right. Check
+  the selected project name is centered and the checklist is immediately left
+  of Model Status on the right. Open and dismiss Tasks and Artifacts with the
+  button and Escape. In both appearances check an empty chat, then send an
+  attachment and a request with a worker plan, checkboxes and a fenced code
+  block in the reply. Check live and stopped states, jumps from each section,
+  Older and Newer beyond 20 turns, a new chat, project switching and relaunch.
+  Verify a failed tool produces no artifact. Check
   a long project name, rename the project and verify the title follows the
   selection even with the sidebar collapsed. Check that the name appears without
   a directory too. Hover for the attached folder path and check that there is no
