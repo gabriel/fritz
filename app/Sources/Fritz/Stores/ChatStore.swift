@@ -211,6 +211,8 @@ private struct CompactionReceipt: Decodable {
     private(set) var hasOlder = false
     private(set) var hasNewer = false
     private(set) var windowRevision = 0
+    private(set) var workRevision = 0
+    var workSource: ChatWork.Source?
     private enum ChatError {
         case message(String)
         case unavailableProjectFolder
@@ -654,6 +656,7 @@ private struct CompactionReceipt: Decodable {
                     preferences: committedPreferences, model: model, contextKey: contextKey,
                     attachments: originalAttachments, historyEdits: options.historyEdits)
                 persisted = true
+                workRevision += 1
                 savedPreferences = committedPreferences
                 if mentionDraft == originalDraft { mentionDraft = ChatMentionDraft() }
                 attachments = []
@@ -823,6 +826,7 @@ private struct CompactionReceipt: Decodable {
             activeMessage = nil
             activeTools = []
             isResponding = false
+            workRevision += 1
             requestID = nil
             activity = nil
             responseTask = nil
@@ -912,6 +916,7 @@ private struct CompactionReceipt: Decodable {
             historyEdits = ContextHistoryEdits()
             nestedInstructions = []
             setLatest([])
+            workRevision += 1
             storageFailure = false
             error = nil
             responseTokens = nil
@@ -938,6 +943,30 @@ private struct CompactionReceipt: Decodable {
             setLatest(page)
             publishActive()
         } catch { self.error = error.localizedDescription }
+    }
+
+    func reveal(_ source: ChatWork.Source) async -> Bool {
+        guard !isPaging else { return false }
+        if messages.contains(where: { $0.id == source.id }) { return true }
+        isPaging = true
+        defer { isPaging = false }
+        loadGeneration += 1
+        let generation = loadGeneration
+        do {
+            let earlier = try await repository.transcript(threadID, before: source.sequence)
+            let later = try await repository.transcript(threadID, after: source.sequence - 1)
+            guard generation == loadGeneration, !Task.isCancelled, later.first?.id == source.id else { return false }
+            let size = ChatRepository.transcriptPageSize
+            messages = Array(earlier.prefix(size).reversed()) + later.prefix(size)
+            hasOlder = earlier.count > size
+            hasNewer = later.count > size
+            publishActive()
+            windowRevision += 1
+            return true
+        } catch {
+            self.error = error.localizedDescription
+            return false
+        }
     }
 
     private func page(before: Int64? = nil, after: Int64? = nil) async {
@@ -1036,6 +1065,7 @@ private struct CompactionReceipt: Decodable {
                 tool.events = try await repository.executionEvents(turn).filter { $0.callID == id }
             }
             activeTools.updateLiveActivity(tool)
+            workRevision += 1
             if event.type == "tool_start" { activity = nil }
             activeMessage?.toolCount += event.type == "tool_start" ? 1 : 0
             publishActive()

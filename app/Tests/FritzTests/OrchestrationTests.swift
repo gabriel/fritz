@@ -95,7 +95,11 @@ import XCTest
         try await repository.checkpoint(turn: turn, text: "", tool: worker("compare"),
             terminal: TurnMetadata(complete: false, provider: model.provider, modelID: model.modelID))
 
-        let saved = try await ChatRepository(directory: root).tools(turn)
+        let reopened = ChatRepository(directory: root)
+        let saved = try await reopened.tools(turn)
+        let page = try await reopened.work(thread)
+        XCTAssertEqual(page.tasks.map(\.title), ["Check", "events · Calendar", "compare · Analysis"])
+        XCTAssertEqual(page.tasks.map(\.detail), ["Interrupted", "Completed", "Interrupted"])
         let work = ChatOrchestration(activities: saved, isActive: false, wasStopped: false)
         XCTAssertEqual(work.timeline.count, 4)
         XCTAssertEqual(work.timeline[1].event.label, "local · 42 tokens")

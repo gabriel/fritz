@@ -468,6 +468,7 @@ private struct FritzWorkspaceView: View {
     @Environment(\.openWindow) private var openWindow
     private var browserTabs: BrowserTabs { state.browserTabs }
     @State private var showsHistory = false
+    @State private var showsWork = false
     @State private var memories: MemoryRequest?
     @State private var selectedModelStatus: LocalModelStatus?
     @State private var evaluatingDecisionID: String?
@@ -595,7 +596,15 @@ private struct FritzWorkspaceView: View {
                     title
                 }
             }
-            ToolbarItem(placement: .primaryAction) {
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button("Tasks and Artifacts", systemImage: "checklist") { showsWork.toggle() }
+                    .help(showsWork ? "Hide Tasks and Artifacts" : "Show Tasks and Artifacts")
+                    .disabled(state.workspace.selectedChat?.isReady != true || state.workspace.isEditing)
+                    .popover(isPresented: $showsWork, arrowEdge: .bottom) {
+                        if let chat = state.workspace.selectedChat {
+                            ChatWorkPopover(store: chat).id(chat.threadID)
+                        }
+                    }
                 let instances = localModelInstances
                 ModelStatusButton(models: activeLocalModels(instances), chatModel: state.localChat.current?.status,
                                   modelWeights: modelWeightBytes(instances), openModels: openModels,

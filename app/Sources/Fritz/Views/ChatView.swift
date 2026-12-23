@@ -130,6 +130,19 @@ struct ChatView: View {
         }
         .onAppear(perform: synchronizeModel)
         .onDisappear { selectionTask?.cancel() }
+        .task(id: store.workSource) {
+            guard let source = store.workSource else { return }
+            let previous = scrollState
+            scrollState = ChatScrollState(followsLatest: false)
+            let found = await store.reveal(source)
+            guard !Task.isCancelled else { return }
+            store.workSource = nil
+            if found {
+                historyAnchor = HistoryAnchor(id: source.id, offset: 0)
+            } else {
+                scrollState = previous
+            }
+        }
         .onChange(of: providers.models) { _, _ in synchronizeModel() }
         .onChange(of: providers.hasLoadedModels) { _, _ in synchronizeModel() }
         .onChange(of: store.isReady) { _, ready in

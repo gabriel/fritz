@@ -1030,6 +1030,10 @@ private extension WorkspaceStore {
         let transcript = try await restored.transcript(thread)
         let user = try XCTUnwrap(transcript.first { $0.role == "user" })
         XCTAssertEqual(user.attachmentNames, ["project-notes.md"])
+        let work = try await restored.work(thread)
+        XCTAssertEqual(work.tasks.first?.title, "project-notes.md")
+        XCTAssertEqual(work.artifacts.first?.source.id, user.id)
+        XCTAssertEqual(work.artifacts.first?.title, "project-notes.md")
         XCTAssertEqual(user.content, "")
         let clearedDraft = try await restored.preferences(for: thread)
         XCTAssertNil(clearedDraft?.attachments)
@@ -1318,6 +1322,50 @@ private extension WorkspaceStore {
         XCTAssertEqual(responses.map(\.content), ["", "Saved partial reply"])
         XCTAssertTrue(responses.allSatisfy { $0.elapsedTime != nil })
         XCTAssertEqual(restored.contextUsage?.used, 512)
+        let work = try await restored.repository.work(selection)
+        XCTAssertEqual(work.tasks.map(\.detail), ["Failed", "Stopped", "Answered"])
+    }
+
+    func testChatWorkSeparatesChecklistsFromCodeAndIncludesOnlySuccessfulOutputs() async throws {
+        let repository = ChatRepository(directory: try directory())
+        let thread = try await repository.createTestChat()
+        let turn = UUID()
+        let model = ChatModelOption(connection: ProviderConnection(name: "Mock", provider: .ollama, modelID: "local"))
+        let request = try await repository.beginTurn(thread: thread, turn: turn, prompt: "Plan my trip",
+                                                     preferences: .init(), model: model)
+        for tool in [
+            ChatToolActivity(id: "file", name: "create_file", summary: "Create trip.md", success: true),
+            ChatToolActivity(id: "edit", name: "edit_file", summary: "Edit notes.md", success: false),
+            ChatToolActivity(id: "read", name: "read_file", summary: "Read notes.md", success: true),
+            ChatToolActivity(id: "draft", name: "draft_mail", summary: "Draft"),
+        ] {
+            try await repository.checkpoint(turn: turn, text: "", tool: tool)
+        }
+        let active = try await repository.work(thread, active: turn)
+        XCTAssertEqual(active.tasks.first?.source.id, request.user)
+        XCTAssertEqual(active.tasks.first?.detail, "Running")
+        XCTAssertEqual(active.artifacts.map(\.title), ["Create trip.md"])
+
+        try await repository.checkpoint(turn: turn, text: """
+            - [x] Pick dates
+            - [ ] Reserve seats
+            ```markdown
+            - [ ] Example only
+            ```
+            ```openui-lang
+            root = Card([])
+            ```
+            """, terminal: .init(complete: true, provider: model.provider, modelID: model.modelID))
+        let page = try await repository.work(thread)
+        XCTAssertEqual(page.tasks.map(\.title), ["Plan my trip", "Pick dates", "Reserve seats"])
+        XCTAssertEqual(page.tasks.map(\.detail), ["Answered", "Checked", "Unchecked"])
+        XCTAssertEqual(page.artifacts.map(\.title), ["markdown code", "OpenUI", "Create trip.md"])
+        XCTAssertTrue(page.artifacts.allSatisfy { $0.source.id == turn })
+
+        let project = try await repository.projectID(for: thread)
+        let other = try await repository.newSession(preferences: .init(), projectID: project)
+        let empty = try await repository.work(other)
+        XCTAssertTrue(empty.tasks.isEmpty && empty.artifacts.isEmpty)
     }
 
     func testInterruptedTurnRetainsTextAndReceiptsAndDoesNotReplayUnknownOutcome() async throws {
@@ -1393,6 +1441,16 @@ private extension WorkspaceStore {
         XCTAssertEqual(chat.messages.map(\.sequence), Array(99961...100000))
 
         let thread = try XCTUnwrap(workspace.selectedChat?.threadID)
+        let recent = try await workspace.repository.work(thread)
+        let older = try await workspace.repository.work(thread, before: XCTUnwrap(recent.before))
+        let target = try XCTUnwrap(older.tasks.last)
+        XCTAssertEqual(target.title, "Fixture message 99921")
+        XCTAssertFalse(chat.messages.contains { $0.id == target.source.id })
+        let revealed = await chat.reveal(target.source)
+        XCTAssertTrue(revealed)
+        XCTAssertTrue(chat.messages.contains { $0.id == target.source.id && $0.content == target.title })
+        XCTAssertTrue(chat.hasOlder && chat.hasNewer)
+
         var latencies: [Duration] = []
         for cursor: Int64 in [99960, 90001, 80001, 70001, 60001, 50001, 40001, 30001, 20001, 10001, 1001] {
             let start = ContinuousClock.now
