@@ -47,3 +47,7 @@ Monitor PR #379 again for the shared editor and download actions. Use runner-ci,
 ## Delegated prompt for the opaque snapshot fixtures
 
 Monitor PR #379 again for the updated native control snapshot fixtures. Use runner-ci and report the run and screenshot artifact link for my review. Leave reference updates to me. Diagnose other failures, commit and push any necessary fixes and monitor the new head. Follow AGENTS.md and do not merge.
+
+## Delegated prompt for the reviewed layout snapshots
+
+Monitor PR #379 on the new head with reviewed snapshots until all checks finish. Use runner-ci, diagnose failures, commit and push necessary fixes and monitor any new head. Do not change snapshot references without approval. Follow AGENTS.md and do not merge. Report final check names, results, head and any blockers.
