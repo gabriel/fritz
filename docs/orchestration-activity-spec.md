@@ -2,6 +2,7 @@
 
 **Design spec for Fritz on Mac, 23 December 2026. Not built yet.**
 [Interactive mockup](mockups/orchestration.html) ·
+[Monitor implementation plan](orchestration-monitor-plan.md) ·
 [Current monitor](chat.md#monitor-a-plan) ·
 [Worker protocol](protocol.md#worker-orchestration)
 
@@ -38,7 +39,8 @@ waiting and why, and what they can stop.
 
 Every layout shows the same steps in the same order:
 
-1. **Plan**: the Plan Model deciding what to delegate
+1. **Plan**: the Plan Model deciding what to delegate. For a Fritz local model
+   this includes loading it.
 2. **Route**: the Decision Model choosing models. Omitted when workers use a fixed model.
 3. **Tasks**: one to four, in plan order
 4. **Answer**: the Plan Model combining the results
@@ -76,7 +78,7 @@ Fritz remembers the Flow or Lanes choice across chats.
 
 ### What is visible
 
-| Always | On hover, focus or click | Never |
+| Always | On hover, click or Space | Never |
 | --- | --- | --- |
 | Task ID, source symbol, short model name, state, elapsed time | Full model name, role and why it was chosen, dependencies, reads with durations, tokens, cost, corrective attempt | Assignments, source contents, reports, estimated progress |
 | One dot per read made | Existing activity details | Reads that might happen |
@@ -95,8 +97,8 @@ timeline as a diagnostic.
 | State | Symbol | Notes |
 | --- | --- | --- |
 | Queued | Clock | Details say “Needs events” or “Waiting for a slot” |
-| Running | Rotating arc | The only state with color fill and motion |
-| Canceling | Rotating arc | Until the runtime confirms |
+| Running | Rotating arrows | The only state with color fill and motion |
+| Canceling | Rotating arrows | Until the runtime confirms |
 | Completed | Checkmark | |
 | Partial | Half-filled circle | Warning color |
 | Insufficient evidence | Question mark | Warning color |
@@ -314,14 +316,17 @@ actions, so the monitor has no dependency on `ChatStore`.
 
 ### Motion
 
-- **Changing layout.** Four custom `Layout` types switch through `AnyLayout`.
-  Each step keeps its identity, so nodes become bars and then dots in one
-  spring animation. Connections are drawn from step anchors and move with them.
+- **Changing layout.** One custom `Layout` places each step at the frame that
+  `OrchestrationGeometry` returns. Each step keeps its identity, so nodes become
+  bars and then dots in one spring animation. Connections use the same frames
+  and move with them.
 - **Changing state.** Symbols use `contentTransition(.symbolEffect(.replace))`.
   Times and totals use `contentTransition(.numericText())`.
 - **Live work.** A rotating highlight outlines the running step and a pulse
-  travels along the connection feeding it. One `TimelineView` drives both, plus
-  the growing bars in Lanes. It exists only while a visible step is running.
+  travels along the connection feeding it. The clock and the bars in Lanes
+  update once a second with a linear animation between updates. The highlight
+  and pulse have their own faster `TimelineView`, which exists only while a step
+  is running and the monitor is on screen.
 - **Reduce Motion.** Layout and state changes crossfade. The highlight and
   pulse become static.
 

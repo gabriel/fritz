@@ -11,3 +11,7 @@
 ## Follow-up request
 
 > use a separate window for now, write up the spec
+
+## Implementation plan request
+
+> spec approved, write the implementation plan for the monitor
