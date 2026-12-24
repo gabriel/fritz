@@ -113,7 +113,7 @@ struct OrchestrationStepView: View {
             title.layoutPriority(1)
             Spacer(minLength: 4)
             readDots
-            HStack(spacing: 4) { model }.font(.caption).foregroundStyle(.secondary)
+            if !isReported { HStack(spacing: 4) { model }.font(.caption).foregroundStyle(.secondary) }
             timing.font(.caption).foregroundStyle(.secondary).fixedSize().frame(minWidth: 40, alignment: .trailing)
         }
         .lineLimit(1)

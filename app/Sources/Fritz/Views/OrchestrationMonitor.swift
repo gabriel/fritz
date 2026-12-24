@@ -111,7 +111,8 @@ struct OrchestrationMonitor<ActivityDetails: View>: View {
     }
 
     private func metrics(now: Date) -> String {
-        let elapsed = turn.elapsed ?? steps.first?.start.map { max(0, now.timeIntervalSince($0)) }
+        // A finished reply without a saved time, such as after a crash, shows none rather than a false total.
+        let elapsed = turn.elapsed ?? (turn.isActive ? steps.first?.start.map { max(0, now.timeIntervalSince($0)) } : nil)
         var parts = elapsed.map { ["\(max(1, Int($0.rounded())))s"] } ?? []
         if let elapsed, elapsed >= 60 { parts = [OrchestrationStepView.short(elapsed)] }
         if width >= 600, let usage {

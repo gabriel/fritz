@@ -120,6 +120,12 @@ struct ChatOrchestration {
     enum Status: String, Codable, Sendable {
         case queued, running, completed, failed, notStarted, stopped, interrupted, partial, insufficientEvidence
 
+        /// A value saved by a later version must not make the whole chat unreadable.
+        init(from decoder: Decoder) throws {
+            let raw = try decoder.singleValueContainer().decode(String.self)
+            self = Self(rawValue: raw) ?? .interrupted
+        }
+
         var label: String {
             switch self {
             case .queued: "Queued"

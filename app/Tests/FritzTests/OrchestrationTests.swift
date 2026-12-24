@@ -73,36 +73,63 @@ import XCTest
         XCTAssertEqual(steps.headline, "0 of 2 completed · 1 insufficient evidence · 1 not started")
     }
 
-    func testReplySavesPlanStartAndSummaryOnlyWhenItRanAPlan() async throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
-        let repository = ChatRepository(directory: root)
-        let thread = try await repository.createTestChat()
-        let script = #"""
+    /// A mock agent whose `run_workers` call carries a one-task plan. `body` runs for each chat request.
+    private func planScript(_ body: String) -> String {
+        #"""
         import json, sys
         plan = [{"id": "events", "source": "calendar", "depends_on": []}]
         worker = {"workerId": "events", "role": "default", "provider": "ollama", "modelId": "local", "blocked": False, "plan": plan}
+        call = {"toolCallId": "w1", "name": "run_workers"}
+        start = dict(call, type="tool_start", summary="Worker", details=json.dumps(worker))
         for line in sys.stdin:
             request = json.loads(line)
             if request["method"] == "chat":
-                events = [{"type": "delta", "text": "Done"}, {"type": "result", "result": {}}]
-                if request["params"]["messages"][-1]["content"] == "Use a plan":
-                    call = {"toolCallId": "w1", "name": "run_workers"}
-                    events[:0] = [
-                        dict(call, type="tool_start", summary="Worker", details=json.dumps(worker)),
-                        dict(call, type="tool_end", success=True, details="{}", workerOutcome="completed"),
-                    ]
-                for event in events:
-                    print(json.dumps(dict(event, id=request["id"])), flush=True)
-        """#
+        """# + "\n" + body.split(separator: "\n").map { "        " + $0 }.joined(separator: "\n")
+    }
+
+    @MainActor private struct PlanFixture {
+        let root: URL
+        let repository: ChatRepository
+        let thread: UUID
+        let agent: AgentClient
+        let chat: ChatStore
+
+        func reopen() async -> ChatStore {
+            let reopened = ChatStore(agent: agent, repository: ChatRepository(directory: root), threadID: thread)
+            await reopened.restore()
+            return reopened
+        }
+
+        func tearDown() {
+            agent.stop()
+            try? FileManager.default.removeItem(at: root)
+        }
+    }
+
+    private func makePlanFixture(_ body: String) async throws -> PlanFixture {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let repository = ChatRepository(directory: root)
+        let thread = try await repository.createTestChat()
         let agent = AgentClient(executableURL: URL(fileURLWithPath: "/usr/bin/python3"),
-                                arguments: ["-u", "-c", script], environment: ["PATH": "/usr/bin:/bin"])
+                                arguments: ["-u", "-c", planScript(body)], environment: ["PATH": "/usr/bin:/bin"])
         agent.start()
-        defer { agent.stop() }
         let chat = ChatStore(agent: agent, repository: repository, threadID: thread)
         await chat.restore()
         chat.select(ChatModelOption(connection: ProviderConnection(name: "Mock", provider: .openAICompatible, modelID: "fixture")))
+        return PlanFixture(root: root, repository: repository, thread: thread, agent: agent, chat: chat)
+    }
+
+    func testReplySavesPlanStartAndSummaryOnlyWhenItRanAPlan() async throws {
+        let fixture = try await makePlanFixture("""
+            events = [{"type": "delta", "text": "Done"}, {"type": "result", "result": {}}]
+            if request["params"]["messages"][-1]["content"] == "Use a plan":
+                events[:0] = [start, dict(call, type="tool_end", success=True, details="{}", workerOutcome="completed")]
+            for event in events:
+                print(json.dumps(dict(event, id=request["id"])), flush=True)
+            """)
+        defer { fixture.tearDown() }
+        let chat = fixture.chat
         for prompt in ["Hello", "Use a plan"] {
             let answered = expectation(description: "\(prompt) was answered")
             chat.onIdle = { answered.fulfill() }
@@ -111,8 +138,7 @@ import XCTest
             await fulfillment(of: [answered], timeout: 5)
         }
 
-        let reopened = ChatStore(agent: agent, repository: ChatRepository(directory: root), threadID: thread)
-        await reopened.restore()
+        let reopened = await fixture.reopen()
         let replies = reopened.messages.filter { $0.role == "assistant" }
         XCTAssertEqual(replies.map { $0.orchestration?.steps.map(\.status) }, [nil, [.completed, .completed, .completed]])
         XCTAssertEqual(replies.map(\.orchestration), chat.messages.filter { $0.role == "assistant" }.map(\.orchestration))
@@ -123,6 +149,83 @@ import XCTest
             .steps(in: replies[1].orchestrationTurn(isActive: false))
         XCTAssertNotNil(steps.first?.start, "The saved plan start must survive reopening")
         XCTAssertEqual(steps.summary, replies[1].orchestration)
+    }
+
+    func testSavedStatusFromALaterVersionStillOpensTheChat() throws {
+        let saved = #"{"steps":[{"kind":"task","status":"completed"},{"kind":"answer","status":"paused"}]}"#
+        let summary = try JSONDecoder().decode(ChatOrchestration.Summary.self, from: Data(saved.utf8))
+        XCTAssertEqual(summary.steps.map(\.status), [.completed, .interrupted])
+    }
+
+    func testStoppedPlanReopensWithTheSameSummaryAndPlaceholders() async throws {
+        // The worker starts and never finishes, so only the user's stop ends the reply.
+        let fixture = try await makePlanFixture("""
+            print(json.dumps(dict(start, id=request["id"])), flush=True)
+            """)
+        defer { fixture.tearDown() }
+        let chat = fixture.chat
+        let stopped = expectation(description: "The stopped reply was saved")
+        chat.onIdle = { stopped.fulfill() }
+        chat.draft = "Use a plan"
+        chat.send()
+        let deadline = ContinuousClock.now + .seconds(5)
+        while ChatOrchestration(activities: chat.activeTools, isActive: true, wasStopped: false).workers.first?.status != .running {
+            guard ContinuousClock.now < deadline else { return XCTFail("The worker never appeared") }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        chat.stopByUser()
+        await fulfillment(of: [stopped], timeout: 5)
+
+        let reopened = await fixture.reopen()
+        let reply = try XCTUnwrap(reopened.messages.last { $0.role == "assistant" })
+        XCTAssertTrue(reply.wasStoppedByUser)
+        let saved = try await reopened.repository.tools(reply.id)
+        let steps = ChatOrchestration(activities: saved, isActive: false, wasStopped: reply.wasStoppedByUser)
+            .steps(in: reply.orchestrationTurn(isActive: false))
+        XCTAssertEqual(steps.summary, reply.orchestration)
+        XCTAssertTrue(steps.headline.hasPrefix("Stopped"), steps.headline)
+        let placeholders = try XCTUnwrap(reply.orchestration).placeholders
+        XCTAssertEqual(placeholders.map(\.id), steps.map(\.id))
+        XCTAssertEqual(placeholders.map(\.kind), steps.map(\.kind))
+        XCTAssertEqual(placeholders.map(\.status), steps.map(\.status))
+    }
+
+    func testHeadlineNamesWhatTheRunIsDoingNow() {
+        func headline(_ activities: [ChatToolActivity]) -> String {
+            ChatOrchestration(activities: activities, isActive: true, wasStopped: false)
+                .steps(in: .init(isActive: true)).headline
+        }
+        XCTAssertEqual(headline([route()]), "Choosing models")
+        XCTAssertEqual(headline([route(success: true), worker("events")]), "Running events")
+        XCTAssertEqual(headline([route(success: true), worker("events", success: true), worker("compare", success: true)]),
+                       "Writing answer")
+    }
+
+    func testLanesScaleOnOneAxisAndKeepEveryBarInsideTheCard() {
+        let origin = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        func step(_ id: String, _ kind: ChatOrchestration.Step.Kind, from start: TimeInterval, to end: TimeInterval) -> ChatOrchestration.Step {
+            var step = ChatOrchestration.Step(id: id, kind: kind, title: id, status: .completed)
+            step.start = origin + start
+            step.end = origin + end
+            return step
+        }
+        // The answer starts at the end of the axis, where its bar would have no room.
+        let steps = [step("plan", .plan, from: 0, to: 4), step("route", .route, from: 4, to: 5),
+                     step("task/0", .task, from: 5, to: 11), step("task/1", .task, from: 11, to: 14),
+                     step("answer", .answer, from: 14, to: 14)]
+        for width in [CGFloat(300), 720] {
+            let geometry = OrchestrationGeometry(steps: steps, choice: .lanes, isExpanded: true, width: width, now: origin + 14)
+            let card = CGRect(x: 0, y: 0, width: width, height: geometry.height)
+            let frames = geometry.frames
+            XCTAssertTrue(frames.allSatisfy { card.contains($0) }, "\(width)")
+            XCTAssertEqual(frames.map(\.minX), frames.map(\.minX).sorted(), "Later starts sit further right at \(width)")
+            XCTAssertEqual(frames[3].minX, frames[2].maxX, accuracy: 0.01, "Back to back steps share an edge at \(width)")
+            XCTAssertEqual(frames[2].width, 2 * frames[3].width, accuracy: 0.01, "Twice the time takes twice the length at \(width)")
+            XCTAssertGreaterThanOrEqual(frames[4].width, 8, "The answer stays visible at \(width)")
+        }
+        let narrow = OrchestrationGeometry(steps: steps, choice: .lanes, isExpanded: true, width: 300, now: origin + 14)
+        let wide = OrchestrationGeometry(steps: steps, choice: .lanes, isExpanded: true, width: 720, now: origin + 14)
+        XCTAssertGreaterThan(wide.frames[2].width, narrow.frames[2].width)
     }
 
     func testEveryPlanFitsItsWidthWithoutOverlap() throws {
