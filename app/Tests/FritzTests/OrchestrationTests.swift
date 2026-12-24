@@ -192,7 +192,7 @@ import XCTest
 
     func testHeadlineNamesWhatTheRunIsDoingNow() {
         func headline(_ activities: [ChatToolActivity]) -> String {
-            ChatOrchestration(activities: activities, isActive: true, wasStopped: false)
+            ChatOrchestration(activities: activities.map(\.displaySummary), isActive: true, wasStopped: false)
                 .steps(in: .init(isActive: true)).headline
         }
         XCTAssertEqual(headline([route()]), "Choosing models")
