@@ -70,6 +70,19 @@ final class AppUpdaterTests: XCTestCase {
     }
 
     @MainActor
+    func testUnconfiguredUpdaterDoesNotStartSchedulingWhenPreferencesChange() {
+        let updater = AppUpdater(bundle: Bundle(for: Self.self), updateChannel: .beta)
+        XCTAssertFalse(updater.isConfigured)
+        XCTAssertEqual(updater.updateChannel, .beta)
+        updater.setUpdateChannel(.release)
+        updater.setAutomaticallyChecksForUpdates(true)
+        XCTAssertEqual(updater.updateChannel, .release)
+        XCTAssertFalse(updater.automaticallyChecksForUpdates)
+        XCTAssertFalse(updater.canCheckForUpdates)
+        XCTAssertEqual(updater.startupState, .notConfigured)
+    }
+
+    @MainActor
     func testUpdaterExposesSparkleStartupCallbacks() {
         let updater = AppUpdater(bundle: Bundle(for: Self.self))
 

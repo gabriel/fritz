@@ -1,5 +1,5 @@
 {
-  "originHash" : "01cbd52474e5887be67ea3b469fae6dbb2b8b988e7823e0869a117d2d22adef2",
+  "originHash" : "9f959f85b5a1e328ea4e27c75917d89ec893503aeb09f6fe2b47bcccf4ef26e0",
   "pins" : [
     {
       "identity" : "inferno",
@@ -14,8 +14,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/sparkle-project/Sparkle",
       "state" : {
-        "revision" : "ab7d71291238df6e0492143b120c9b696a35f603",
-        "version" : "2.10.1"
+        "revision" : "7653e0fd5fedeac1951de8059ca891396f8b808c",
+        "version" : "2.11.1"
       }
     },
     {
