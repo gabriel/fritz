@@ -105,7 +105,7 @@ targets:
         buildPhase: resources
     preBuildScripts:
       - name: Build in-process GGUF runtime
-        path: ../scripts/build-fitz-roy-runtime.sh
+        script: 'exec "$SRCROOT/../scripts/build-fitz-roy-runtime.sh"'
         basedOnDependencyAnalysis: false
         outputFiles: ["$(DERIVED_FILE_DIR)/libfitz_roy.a"]
     dependencies:

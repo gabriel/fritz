@@ -773,7 +773,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "#!/bin/bash\n# Xcode can also run the scheme directly outside a mise task.\nset -euo pipefail\ncd -P \"$SRCROOT/..\"\nexport PATH=\"/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH\"\nif [[ \"${FRITZ_BUILD_CACHE_ACTIVE:-}\" != \"$PWD\" ]]; then\n  exec mise exec -- python3 scripts/build-cache.py \"$PWD/scripts/build-fitz-roy-runtime.sh\"\nfi\n\nprofile=debug\nargs=(build --locked --package fitz-roy)\nif [[ \"$CONFIGURATION\" == Release ]]; then\n  profile=release\n  args+=(--release)\nfi\nmise exec -- cargo \"${args[@]}\"\nlibrary=\"$CARGO_TARGET_DIR/$profile/libfitz_roy.a\"\noutput=\"$DERIVED_FILE_DIR/libfitz_roy.a\"\nmkdir -p \"$DERIVED_FILE_DIR\"\nif ! cmp -s \"$library\" \"$output\"; then\n  cp \"$library\" \"$output\"\nfi\n";
+			shellScript = "exec \"$SRCROOT/../scripts/build-fitz-roy-runtime.sh\"";
 		};
 		7EC3AF8FB0FED2A96FA919CA /* Build Fritz iOS runtime */ = {
 			isa = PBXShellScriptBuildPhase;
