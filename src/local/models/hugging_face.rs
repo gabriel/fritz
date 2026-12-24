@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{fs::File, path::Path, time::Duration};
 
-const HUB: &str = "https://huggingface.co";
+use fritz_gguf::hugging_face::{HUB, Repository};
 const MAX_METADATA_BYTES: usize = 8 * 1024 * 1024;
 const GIB: u64 = 1024 * 1024 * 1024;
 
@@ -38,50 +38,6 @@ struct Candidate {
     path: String,
     size: u64,
     id: String,
-}
-
-struct Repository {
-    owner: String,
-    name: String,
-}
-
-impl Repository {
-    fn parse(input: &str) -> Result<Self> {
-        let input = input.trim().trim_end_matches('/');
-        let path = if let Some(path) = input.strip_prefix("https://huggingface.co/") {
-            path.split(['?', '#'])
-                .next()
-                .unwrap_or_default()
-                .trim_end_matches('/')
-        } else {
-            input
-        };
-        let (owner, name) = path
-            .split_once('/')
-            .filter(|(owner, name)| valid_slug(owner) && valid_slug(name))
-            .context("Enter a Hugging Face model repository URL or an owner/model ID.")?;
-        Ok(Self {
-            owner: owner.into(),
-            name: name.into(),
-        })
-    }
-
-    fn id(&self) -> String {
-        format!("{}/{}", self.owner, self.name)
-    }
-
-    fn url(&self) -> Url {
-        Url::parse(&format!("{HUB}/{}", self.id())).expect("validated Hub repository")
-    }
-}
-
-fn valid_slug(value: &str) -> bool {
-    !value.is_empty()
-        && value.len() <= 96
-        && !matches!(value, "." | "..")
-        && value
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || b"-_.".contains(&byte))
 }
 
 fn is_hex(value: &str, length: usize) -> bool {
@@ -203,13 +159,10 @@ fn id_for(hash: &str) -> String {
 }
 
 pub(super) fn download_url(pin: &Manifest) -> Result<Url> {
-    let repo = Repository::parse(&pin.repository)?;
-    let mut url = repo.url();
-    url.path_segments_mut()
-        .expect("Hub URL has path segments")
-        .extend(["resolve", &pin.revision])
-        .extend(pin.source_file.as_deref().unwrap_or(&pin.file).split('/'));
-    Ok(url)
+    Ok(Repository::parse(&pin.repository)?.download_url(
+        &pin.revision,
+        pin.source_file.as_deref().unwrap_or(&pin.file),
+    ))
 }
 
 pub(crate) async fn import(

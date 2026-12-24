@@ -1,5 +1,5 @@
 import SwiftUI
-import Fritz
+import FritzChatCore
 
 public struct ChatComposer<Models: View>: View {
     @Environment(\.colorScheme) private var colorScheme
@@ -156,7 +156,7 @@ public struct ChatComposer<Models: View>: View {
                 models()
 
                 FritzIconButton(isResponding ? "Stop" : "Send",
-                                help: isResponding ? "Stop Agent" : "Send Message",
+                                help: isResponding ? "Stop Response" : "Send Message",
                                 isPrimary: true, action: performPrimaryAction) {
                     Image(systemName: isResponding ? "stop.fill" : "arrow.up")
                         .font(isResponding ? .callout.weight(.bold) : .system(size: 15, weight: .regular))

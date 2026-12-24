@@ -6,6 +6,15 @@ UI development and verification. Use the mock-provider setup in
 surface affected by the change; process launch and compilation do not verify
 layout, focus, command routing, or state restoration.
 
+For [Fitz Roy](runtime-verification.md#fitz-roy), use the hosted Mac mini
+tests and inspect the `fitz-roy-ui` PR artifact. Its offscreen fixtures cover
+an empty workspace, a populated thread at the default and minimum widths
+and the Models sheet content. For manual checks, create and rename projects
+and chats, switch projects during generation and reopen the original thread.
+Confirm that drafts survive, replies stay in their thread and changing models
+in one project leaves the others alone. Check Stop, missing model errors and
+Quit during a download. The standalone app has no provider setup or agent.
+
 Trace shared style/layout components to their consuming views. Check the
 relevant light/dark, empty, populated, loading, and error states. For changes to
 the following surfaces, include these behaviors:

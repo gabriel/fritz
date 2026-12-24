@@ -1,5 +1,6 @@
 import AppKit
 import Bonsplit
+@testable import FritzChatUI
 @testable import FritzUI
 import Fritz
 import Observation

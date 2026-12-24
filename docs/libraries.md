@@ -1,6 +1,6 @@
 # Fritz libraries
 
-Fritz provides source-distributed Swift libraries and a Rust library for native
+Fritz provides source-distributed Swift and Rust libraries for native
 macOS hosts. The app consumes these same modules. APIs are initial 0.x APIs;
 pin a Git revision until a library release has been tagged. There is no separate
 XCFramework download or crates.io release yet.
@@ -14,6 +14,7 @@ Add this repository's root package, then select the products your target uses:
 
 // Target dependencies:
 .product(name: "FritzState", package: "fritz") // optional; SQLite only
+.product(name: "FritzChatUI", package: "fritz") // optional, chat without provider setup
 .product(name: "Fritz", package: "fritz")
 .product(name: "FritzUpdates", package: "fritz") // optional; adds Sparkle
 ```
@@ -30,13 +31,15 @@ for adding verified model IDs and the getfritz.app distribution format.
 | --- | --- |
 | `Fritz` | Provider connections and registry wire models, endpoint presets/categories, discovered models, model capabilities and picker grouping, pinned local-model descriptors and hardware information, appearance, CLI symlink installation, private-pipe agent client |
 | `FritzUI` | Shared native controls, complete Models screen/editor/download/import/export flow, observable `ModelsStore` and `ModelsLocalRuntime` owners |
+| `FritzChatUI` | Chat composer, messages, reply actions, scroll behavior, native controls and window styling. Depends on the small `FritzChatCore` reference types and Bonsplit palette. |
 | `FritzState` | Host-owned SQLite connections, bound values, transactions, ordered migrations and schema validation; no app models, Sparkle or inference dependency |
 | `FritzUpdates` | Sparkle configuration validation, updater lifecycle and required-update state, release/beta/staging channels, Check for Updates command |
 | `FritzApp` | Executable module: scenes, chat persistence, observable app stores, settings and chat UI, app-specific process configuration |
 
-The visible application and bundle remain **Fritz** and `Fritz.app`. The Xcode
-scheme remains `Fritz`. `app/Package.swift` supplies the `FritzApp` executable for
-Swift tests; use `mise build` for a complete signed application.
+The `Fritz` scheme builds the full application. `app/Package.swift` supplies the
+`FritzApp` executable for Swift tests. Use `mise build` for a complete signed
+application. The separate `FitzRoy` scheme uses `FritzChatUI` and `FritzState`
+without linking the provider or update modules. Build it with `mise fitz-roy-build`.
 
 ```swift
 import Fritz
@@ -249,6 +252,14 @@ Use a SQLite-aware backup (or close all connections before copying), since live
 WAL files can contain committed data not yet present in the main database file.
 
 ## Rust
+
+The `fritz-gguf` crate in `native/` owns the llama.cpp build and bridge, Metal
+memory fitting, storage locks, Hugging Face URL construction and resumable
+downloads with size and SHA-256 verification. Both apps use this crate.
+`crates/fitz-roy` exposes just the local chat and download operations to its
+Swift host. Its build script extracts pinned Hugging Face chat weights from
+the committed catalog. The host supplies the selected model and one thread’s
+history. It never starts a harness or connects to a model server.
 
 ```toml
 [dependencies]
@@ -465,8 +476,9 @@ and process monitoring in their editor on the Models page.
 Place it in `ChatComposer`'s accessory builder when a provider needs configuration;
 the host owns the setup flow and decides when to show the action.
 
-`FritzUI` owns the native composer, assistant-message actions, user/error/status
-messages, activity lists and tool details, completed-work disclosure, and start-screen layout. Hosts supply draft
+`FritzChatUI` owns the native composer, reply copy action and user/error/status
+messages. `FritzUI` re-exports them and adds assistant actions, activity lists,
+tool details, completed-work disclosure and start-screen layout. Hosts supply draft
 and focus bindings, send/stop callbacks, model controls, options, Markdown content,
 copy behavior, work summaries, and activity views. These views never read provider
 configuration, start a harness, register tools, or access application persistence.

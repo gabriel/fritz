@@ -4,7 +4,8 @@ const LEGACY_CHAT_CONTEXT_TOKENS: u32 = 8192;
 use crate::harness::emulation;
 pub mod inference;
 pub mod models;
-pub(crate) mod native;
+use fritz_gguf::literal_text;
+pub(crate) use fritz_gguf::native;
 pub mod ollama;
 
 use crate::{harness::Call, provider::ChatRequest};
@@ -76,11 +77,6 @@ pub async fn shutdown() {
     }
 }
 
-// Escape literal chat-template delimiters only at the local request boundary.
-// Stored/UI transcript text and native role/call metadata remain unchanged.
-fn literal_text(text: &str) -> String {
-    text.replace("<|", "＜|")
-}
 #[derive(Clone)]
 struct NativeCall {
     id: String,

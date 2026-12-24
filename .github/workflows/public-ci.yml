@@ -201,6 +201,22 @@ jobs:
           name: fritz-ui-snapshot-failures
           path: dist/snapshot-failures
           if-no-files-found: ignore
+      - name: Upload Fitz Roy layout samples
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: fitz-roy-ui
+          path: dist/fitz-roy-ui/*.png
+          if-no-files-found: ignore
+          retention-days: 3
+      - name: Build Fitz Roy and verify the standalone bundle
+        run: |
+          FRITZ_CODE_SIGN_IDENTITY=- mise fitz-roy-build
+          contents="dist/Fitz Roy.app/Contents"
+          test -x "$contents/MacOS/Fitz Roy"
+          test ! -e "$contents/Resources/fritz"
+          test ! -e "$contents/Resources/Fritz_Fritz.bundle"
+          test ! -e "$contents/Frameworks"
       - name: Build both browser editions
         run: |
           FRITZ_CODE_SIGN_IDENTITY=- mise build

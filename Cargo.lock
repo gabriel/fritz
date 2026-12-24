@@ -1042,6 +1042,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1c66915cc5391097de7a2b0b972e8505aa33c0df401fd3a6811dbdb32881ba48"
 
 [[package]]
+name = "fitz-roy"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "fritz-gguf",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "flate2"
 version = "1.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1114,6 +1126,7 @@ dependencies = [
  "chrono",
  "clap",
  "fritz-cloudflare",
+ "fritz-gguf",
  "fritz-harness",
  "fritz-integrations",
  "fritz-provider",
@@ -1206,6 +1219,22 @@ version = "0.1.0"
 dependencies = [
  "fritz-integration-core",
  "serde_json",
+]
+
+[[package]]
+name = "fritz-gguf"
+version = "0.1.1"
+dependencies = [
+ "anyhow",
+ "fs2",
+ "futures-util",
+ "hex",
+ "libc",
+ "reqwest",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]

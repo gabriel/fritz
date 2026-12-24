@@ -10,6 +10,11 @@ icon = "run"
 command = "mise dev-open"
 
 [[actions]]
+name = "Run Fitz Roy"
+icon = "run"
+command = "mise fitz-roy-open"
+
+[[actions]]
 name = "Build"
 command = "mise build"
 

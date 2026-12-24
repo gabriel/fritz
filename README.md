@@ -102,6 +102,28 @@ follow-up questions, time calculations, file actions and reminder intent.
   <img src="docs/screenshots/chat-light.png" alt="Fritz compares basil, mint and thyme for a balcony garden. The follow-up draft asks about morning sun." width="600">
 </picture>
 
+## Fitz Roy
+
+**Fitz Roy** is a separate, minimal Mac app for local chat. Each project
+keeps its own threads, drafts and model choices. Replies run inside the app
+using llama.cpp and Metal. There are no provider connections, Ollama, agent
+processes, orchestration, tools or folder access.
+
+1. Follow the [Mac build setup](docs/agents/building.md#build-and-run), then run
+   `mise fitz-roy-open`. To build without opening, run `mise fitz-roy-build`.
+   Both stage `dist/Fitz Roy.app`.
+2. Click **Choose Model**. Use **Open GGUF…** to pick a local chat model with
+   a built-in chat template, or download a listed model from Hugging Face.
+   Downloads are optional and save to `~/Models`. Chat works offline.
+3. Press Return to send, Shift-Return for a new line and Escape to stop.
+   Use **New Project** (⇧⌘N) for a separate project, **New Chat** (⌘N) for a
+   new thread in the current project and **Previous Chats** to switch threads.
+   Each new thread starts with the last model chosen in that project.
+
+Fitz Roy keeps its history separate from Fritz in
+`~/Library/Application Support/Fitz Roy`. Opening a GGUF uses the original file
+in place. Removing a chat or project leaves model files alone.
+
 ## Using multiple Mac builds
 
 Fritz, Fritz Beta and signed Debug builds share provider connections, saved API keys,

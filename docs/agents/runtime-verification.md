@@ -471,6 +471,28 @@ Quit. Do not import a personal profile or inspect its credentials as an automate
 check. If import writes are interrupted, the reported completed records remain;
 a retry merges and replaces matching records.
 
+## Fitz Roy
+
+`mise fitz-roy-build` stages a signed `dist/Fitz Roy.app` with the GGUF runtime
+linked into its only executable. Check the signature with
+`codesign --verify --deep --strict "dist/Fitz Roy.app"`. The bundle should
+contain the Markdown resources and licenses and no agent, harnesses, full
+provider catalog, test plug-ins or updater.
+
+Mac mini CI compiles the `FitzRoyTests` hosted bundle before acquiring the
+session lock. It runs the tests in the same isolated account as the SwiftPM
+suite. The tests generate a small GGUF fixture with a chat template and
+deterministic weights. They exercise real loading, decoding, streaming,
+thread isolation and persistence through the Swift and Rust boundary.
+They do not download model weights or assess model quality. The shared
+`fritz-gguf` tests exercise resumable downloads and integrity checks.
+
+For an isolated manual run on the test Mac, set `FRITZ_DATA_DIR` and
+`FRITZ_MODELS_DIR` to separate temporary directories before running
+`mise fitz-roy-open`. Close it with `mise fitz-roy-quit`. With no overrides,
+the app stores a SQLite file named for the bundle ID under Application
+Support/Fitz Roy and looks for downloaded weights in `~/Models`.
+
 ## Bundled llama.cpp runtime
 
 Chat and Bosun statically link llama.cpp at

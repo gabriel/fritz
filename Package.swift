@@ -6,6 +6,7 @@ let package = Package(
     platforms: [.macOS(.v15)],
     products: [
         .library(name: "Bonsplit", targets: ["Bonsplit"]),
+        .library(name: "FritzChatUI", targets: ["FritzChatUI"]),
         .library(name: "FritzUI", targets: ["FritzUI"]),
         .library(name: "FritzState", targets: ["FritzState"]),
         .library(name: "Fritz", targets: ["Fritz"]),
@@ -20,18 +21,20 @@ let package = Package(
     targets: [
         .target(name: "Bonsplit", path: "Packages/Bonsplit/Sources/Bonsplit", swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "BonsplitTests", dependencies: ["Bonsplit"], path: "Packages/Bonsplit/Tests/BonsplitTests", swiftSettings: [.swiftLanguageMode(.v5)]),
+        .target(name: "FritzChatCore"),
+        .target(name: "FritzChatUI", dependencies: ["FritzChatCore", "Bonsplit"]),
         .target(name: "FritzUI", dependencies: [
-            "Fritz", "Bonsplit", .product(name: "FormsUI", package: "swift-forms-ui"),
+            "FritzChatUI", "Fritz", "Bonsplit", .product(name: "FormsUI", package: "swift-forms-ui"),
             .product(name: "SettingsUI", package: "swift-settings-ui"),
         ]),
         .testTarget(name: "FritzUISnapshotTests", dependencies: [
-            "FritzUI", "Bonsplit",
+            "FritzUI", "FritzChatUI", "Bonsplit",
             .product(name: "SnapshotTesting", package: "swift-snapshot-testing"),
         ], path: "tests/FritzUISnapshotTests", exclude: ["__Snapshots__"]),
         .testTarget(name: "FritzUITests", dependencies: ["FritzUI"], path: "tests/FritzUITests"),
         .target(name: "FritzState", linkerSettings: [.linkedLibrary("sqlite3")]),
         .testTarget(name: "FritzStateTests", dependencies: ["FritzState"], path: "tests/FritzStateTests"),
-        .target(name: "Fritz", resources: [.copy("ModelCatalog.json")]),
+        .target(name: "Fritz", dependencies: ["FritzChatCore"], resources: [.copy("ModelCatalog.json")]),
         .target(name: "FritzUpdates", dependencies: [
             .product(name: "Sparkle", package: "Sparkle"),
         ]),

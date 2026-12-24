@@ -25,6 +25,19 @@ mise setup     # check tools and resolve committed dependency versions
 mise dev-open
 ```
 
+## Fitz Roy
+
+After setup, `mise fitz-roy-build` builds and signs `dist/Fitz Roy.app`.
+`mise fitz-roy-open` builds and opens it. `mise fitz-roy-quit` quits only this
+checkout’s staged copy. For an optimized build, use
+`CONFIGURATION=release mise fitz-roy-build`. Debug bundle identifiers include
+the checkout hash. Release uses `dev.fritz.FitzRoy`.
+
+The `FitzRoy` scheme in `app/Fritz.xcodeproj` builds the host architecture.
+Its pre-build phase compiles `crates/fitz-roy` as a static library and links
+llama.cpp into the app executable. The mise task stages licenses and verifies
+the bundle signature. It does not build the Fritz agent, browser or updater.
+
 ## Staged apps
 
 `mise dev-open` builds and opens `dist/FritzDebug.app` in the primary repository
