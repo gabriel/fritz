@@ -1,3 +1,4 @@
+import ScreenCaptureKit
 import SwiftUI
 import XCTest
 @testable import FitzRoy
@@ -21,17 +22,20 @@ import XCTest
                       outcome: .complete, error: nil)
         try db.selectProject(firstProject.id)
         let workspace = try Workspace(database: url, modelsDirectory: root, runtime: NativeRuntime())
-        let host = NSHostingView(rootView: ChatWindow(workspace: workspace, edit: .constant(nil),
-                                                      modelsPresented: .constant(false)))
-        host.sizingOptions = []
-        let window = NSWindow(contentRect: NSRect(x: -10_000, y: -10_000, width: 940, height: 700),
-                              styleMask: [.titled, .resizable], backing: .buffered, defer: false)
+        let controller = NSHostingController(rootView: ChatWindow(workspace: workspace, edit: .constant(nil),
+                                                                  modelsPresented: .constant(false)))
+        controller.sizingOptions = []
+        let host = controller.view
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 940, height: 700),
+                              styleMask: [.titled, .resizable, .closable, .miniaturizable],
+                              backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        window.contentView = host
+        window.contentViewController = controller
+        window.center()
         window.appearance = NSAppearance(named: .aqua)
         window.orderBack(nil)
         defer { window.close() }
-        try await capture(host, name: "empty")
+        try await capture(window, name: "empty")
         let split = try XCTUnwrap(findSplit(in: host))
         let sidebar = try XCTUnwrap(split.arrangedSubviews.first)
         let detail = try XCTUnwrap(split.arrangedSubviews.last)
@@ -44,7 +48,7 @@ import XCTest
         split.setPosition(316, ofDividerAt: 0)
         for width: CGFloat in [940, 560] {
             window.setContentSize(NSSize(width: width, height: width == 560 ? 440 : 700))
-            try await capture(host, name: "chat-\(Int(width))")
+            try await capture(window, name: "chat-\(Int(width))")
             let left = sidebar.convert(sidebar.bounds, to: host)
             let right = detail.convert(detail.bounds, to: host)
             XCTAssertGreaterThan(left.width, 0)
@@ -52,12 +56,12 @@ import XCTest
             XCTAssertLessThanOrEqual(right.maxX, width)
             XCTAssertGreaterThanOrEqual(min(width, right.maxX) - max(left.maxX, right.minX), 320)
         }
-        let picker = NSHostingView(rootView: ModelPicker(workspace: workspace))
+        let picker = NSHostingController(rootView: ModelPicker(workspace: workspace))
         window.appearance = NSAppearance(named: .aqua)
-        window.contentView = picker
+        window.contentViewController = picker
         window.setContentSize(NSSize(width: 490, height: 520))
-        try await capture(picker, name: "models")
-        XCTAssertLessThanOrEqual(picker.fittingSize.width, 490)
+        try await capture(window, name: "models")
+        XCTAssertLessThanOrEqual(picker.view.fittingSize.width, 490)
         await workspace.shutdown()
     }
 
@@ -69,17 +73,29 @@ import XCTest
         return nil
     }
 
-    /// Render only this offscreen fixture, never the desktop or the host app's own window.
-    private func capture(_ view: NSView, name: String) async throws {
-        view.layoutSubtreeIfNeeded()
+    /// View-only bitmaps omit native glass and selection layers. Capture only
+    /// this synthetic window in our process, excluding the desktop and other windows.
+    private func capture(_ window: NSWindow, name: String) async throws {
+        window.layoutIfNeeded()
         try await Task.sleep(for: .milliseconds(160))
-        view.layoutSubtreeIfNeeded()
+        window.layoutIfNeeded()
         guard let path = ProcessInfo.processInfo.environment["FITZ_ROY_SNAPSHOTS"] else { return }
+        let content = try await SCShareableContent.currentProcess
+        let fixture = try XCTUnwrap(content.windows.first {
+            $0.windowID == CGWindowID(window.windowNumber) &&
+            $0.owningApplication?.processID == ProcessInfo.processInfo.processIdentifier
+        })
+        let filter = SCContentFilter(desktopIndependentWindow: fixture)
+        let configuration = SCStreamConfiguration()
+        configuration.width = Int(fixture.frame.width * CGFloat(filter.pointPixelScale))
+        configuration.height = Int(fixture.frame.height * CGFloat(filter.pointPixelScale))
+        configuration.showsCursor = false
+        configuration.ignoreShadowsSingleWindow = true
+        configuration.includeChildWindows = false
+        let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration)
+        let png = try XCTUnwrap(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
         let directory = URL(filePath: path)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let image = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
-        view.cacheDisplay(in: view.bounds, to: image)
-        let png = try XCTUnwrap(image.representation(using: .png, properties: [:]))
         try png.write(to: directory.appending(path: "\(name).png"))
     }
 }

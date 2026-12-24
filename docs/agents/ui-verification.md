@@ -7,7 +7,7 @@ surface affected by the change; process launch and compilation do not verify
 layout, focus, command routing, or state restoration.
 
 For [Fitz Roy](runtime-verification.md#fitz-roy), use the hosted Mac mini
-tests and inspect the `fitz-roy-ui` PR artifact. Its offscreen fixtures cover
+tests and inspect the `fitz-roy-ui` PR artifact. Its synthetic window covers
 an empty workspace, a populated thread at the default and minimum widths
 and the Models sheet content. For manual checks, create and rename projects
 and chats, switch projects during generation and reopen the original thread.
