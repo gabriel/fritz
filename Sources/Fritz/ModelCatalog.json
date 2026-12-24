@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "catalog_version": 41,
+  "catalog_version": 42,
   "generated_at": "2026-12-21T01:56:24+00:00",
   "minimum_rel_version": "0.1.11",
   "verification_contract": "A verified model completed REL's bounded text generation and synthetic tool-call round trip through the named provider adapter.",
@@ -36138,7 +36138,7 @@
             "repair"
           ]
         },
-        "description": "A community Gemma 4 fine-tune for character dialogue and consistent writing style. Fritz runs the text model.",
+        "description": "A community Gemma 4 fine-tune for character dialogue and consistent writing style. This download includes the text model.",
         "reasoning_options": [
           {
             "type": "toggle",
@@ -36571,7 +36571,7 @@
           "suite": "2026-12-14",
           "passed": []
         },
-        "description": "A small language model designed to retrieve facts from separate knowledge packs. Fritz does not bundle those packs."
+        "description": "A small language model designed to retrieve facts from separate knowledge packs. The model download does not include those packs."
       },
       {
         "id": "gguf-af08c459099d2cd2",
