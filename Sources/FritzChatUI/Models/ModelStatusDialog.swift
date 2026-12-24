@@ -75,3 +75,24 @@ public struct ModelStatusDialog<Details: View>: View {
         .fritzFittedSheet()
     }
 }
+
+public extension View {
+    /// Retain the host's specific retry target alongside the warning.
+    func localModelMemoryWarning<Warning>(
+        _ warning: Binding<Warning?>, message: KeyPath<Warning, String>, canUse8BitKVCache: KeyPath<Warning, Bool>,
+        retry: @escaping (Warning, Bool) -> Void
+    ) -> some View {
+        alert("Low Memory for Local Model", isPresented: Binding(
+            get: { warning.wrappedValue != nil },
+            set: { if !$0 { warning.wrappedValue = nil } }
+        ), presenting: warning.wrappedValue) { item in
+            if item[keyPath: canUse8BitKVCache] {
+                Button("Use 8-bit KV Cache") { retry(item, true) }
+            }
+            Button("Load Anyway") { retry(item, false) }
+            Button("Cancel", role: .cancel) {}
+        } message: { item in
+            Text(item[keyPath: message])
+        }
+    }
+}

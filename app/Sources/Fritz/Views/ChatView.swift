@@ -100,18 +100,10 @@ struct ChatView: View {
             }
             return .handled
         })
-        .alert("Low Memory for Local Model", isPresented: Binding(
-            get: { store.localMemoryWarning != nil },
-            set: { if !$0 { store.localMemoryWarning = nil } }
-        ), presenting: store.localMemoryWarning) { warning in
-            if warning.canUse8BitKVCache {
-                Button("Use 8-bit KV Cache") { retryLocalModel(warning, use8BitKVCache: true) }
-            }
-            Button("Load Anyway") { retryLocalModel(warning, use8BitKVCache: false) }
-            Button("Cancel", role: .cancel) {}
-        } message: { warning in
-            Text(warning.message)
-        }
+        .localModelMemoryWarning(
+            Binding(get: { store.localMemoryWarning }, set: { store.localMemoryWarning = $0 }),
+            message: \.message, canUse8BitKVCache: \.canUse8BitKVCache, retry: retryLocalModel
+        )
         .onExitCommand(perform: store.stopByUser)
         .defaultFocus($isFocused, true)
         .task {

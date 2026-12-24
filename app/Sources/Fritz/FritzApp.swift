@@ -262,19 +262,14 @@ struct FritzApp: App {
                 }
                 CheckForUpdatesCommand(updater: updater)
             }
-            CommandGroup(replacing: .newItem) {
-                Button("New Chat") {
-                    openWindow(id: "main")
-                    Task { await state.workspace.switchChat() }
-                }
-                .keyboardShortcut("n")
-                .disabled(!state.workspace.canStartChat || state.projectEditor != nil)
-                Button("New Project…") {
-                    openWindow(id: "main")
-                    state.projectEditor = ProjectEditorRequest(newProjectWith: state.settings)
-                }
-                .keyboardShortcut("n", modifiers: [.command, .shift])
-                .disabled(!state.workspace.canEditProjects || state.projectEditor != nil)
+            ChatWorkspaceCommands(
+                canStartChat: state.workspace.canStartChat && state.projectEditor == nil,
+                canCreateProject: state.workspace.canEditProjects && state.projectEditor == nil,
+                canStop: state.workspace.selectedChat?.isResponding == true,
+                newChat: { Task { await state.workspace.switchChat() } },
+                newProject: { state.projectEditor = ProjectEditorRequest(newProjectWith: state.settings) },
+                stop: { state.workspace.selectedChat?.stopByUser() }
+            ) {
                 if LegacyProfiles.shared.all.count > 1 {
                     Menu("Open Legacy Data") {
                         ForEach(LegacyProfiles.shared.all) { profile in
@@ -286,17 +281,9 @@ struct FritzApp: App {
                         }
                     }
                 }
-                Divider()
-                Button("New Local Model") { openWindow(id: "local-models") }
+            } fileActions: {
                 Button("New Remote Model") { openWindow(id: "remote-models") }
-            }
-            CommandMenu("Chat") {
-                Button("Show Chat") { openWindow(id: "main") }.keyboardShortcut("1")
-                Button("Stop Response") { state.workspace.selectedChat?.stopByUser() }.keyboardShortcut(".")
-                    .disabled(state.workspace.selectedChat?.isResponding != true)
-            }
-            CommandMenu("Models") {
-                Button("Local Models…") { openWindow(id: "local-models") }
+            } modelActions: {
                 Button("Remote Models…") { openWindow(id: "remote-models") }
             }
         }
