@@ -1,5 +1,4 @@
 import Fritz
-import SwiftUI
 import XCTest
 @testable import FritzApp
 
@@ -44,22 +43,6 @@ import XCTest
         activities.updateLiveActivity(worker("compare", blocked: true, success: false))
         XCTAssertEqual(work().workers.map(\.status), [.failed, .notStarted])
         XCTAssertEqual(work().workers.last?.task.dependsOn, ["events"])
-    }
-
-    func testMonitorLaysOutExpandedPlanAtNarrowAndRegularWidths() {
-        let records = [route(success: true), worker("events"), worker("compare", blocked: true, success: false)]
-        let work = ChatOrchestration(activities: records.map(\.displaySummary), isActive: true, wasStopped: false)
-        for scheme in [ColorScheme.light, .dark] {
-            func height(width: CGFloat) -> CGFloat {
-                let view = ChatOrchestrationView(work: work) { _ in EmptyView() }
-                    .environment(\.colorScheme, scheme)
-                    .frame(width: width)
-                return NSHostingView(rootView: view).fittingSize.height
-            }
-            let regular = height(width: 620)
-            XCTAssertGreaterThan(regular, 80, "The expanded monitor must include routing and both worker rows")
-            XCTAssertGreaterThanOrEqual(height(width: 300), regular)
-        }
     }
 
     func testFinishedRunShowsWhenWhyAndHowEachStepEnded() throws {
