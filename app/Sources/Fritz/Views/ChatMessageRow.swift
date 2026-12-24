@@ -1,3 +1,4 @@
+import Fritz
 import FritzUI
 import SwiftUI
 
@@ -13,6 +14,13 @@ struct ChatMessageRow: View {
     let openBody: () -> Void
     let copyResponse: @MainActor () async -> Bool
     let addFollowUp: (String) -> Void
+
+    /// Plans that ChatOrchestration rejects stay in the ordinary list.
+    private var showsMonitor: Bool {
+        message.orchestration != nil
+            || (isActive
+                && !ChatOrchestration(activities: activeTools, isActive: true, wasStopped: false).workers.isEmpty)
+    }
 
     var body: some View {
         let wasStopped = !isActive && message.wasStoppedByUser
@@ -32,7 +40,7 @@ struct ChatMessageRow: View {
                 if !message.content.isEmpty { ChatUserMessage(content: message.content) }
             } else {
                 if isActive, let activity { ChatTurnStatus(activity: activity) }
-                if message.orchestration != nil || activeTools.contains(where: { $0.workerEvent?.plan != nil }) {
+                if showsMonitor {
                     ChatOrchestrationReply(message: message, isActive: isActive, liveActivities: activeTools,
                                            modelName: modelName, repository: repository)
                 } else if isActive {
@@ -88,6 +96,7 @@ struct ChatActivityRow: View {
     let activities: [ChatToolActivity]
     let maximumActivityCount: Int?
     let turn: ChatOrchestration.Turn
+    let usage: ChatResponseUsageSummary?
     let entryID: UUID
     let repository: ChatRepository
     @State private var isExpanded = true
@@ -96,12 +105,14 @@ struct ChatActivityRow: View {
         activities: [ChatToolActivity],
         maximumActivityCount: Int? = 6,
         turn: ChatOrchestration.Turn,
+        usage: ChatResponseUsageSummary? = nil,
         entryID: UUID,
         repository: ChatRepository
     ) {
         self.activities = activities
         self.maximumActivityCount = maximumActivityCount
         self.turn = turn
+        self.usage = usage
         self.entryID = entryID
         self.repository = repository
     }
@@ -109,7 +120,8 @@ struct ChatActivityRow: View {
     var body: some View {
         let work = ChatOrchestration(activities: activities, isActive: turn.isActive, wasStopped: turn.wasStopped)
         if !work.workers.isEmpty {
-            OrchestrationMonitor(steps: work.steps(in: turn), turn: turn, timeline: work.timeline, isExpanded: $isExpanded) { id in
+            OrchestrationMonitor(steps: work.steps(in: turn), turn: turn, usage: usage, timeline: work.timeline,
+                                 isExpanded: $isExpanded) { id in
                 if let tool = activities.first(where: { $0.id == id }) {
                     ChatStoredToolDetails(activity: tool, isActive: turn.isActive, entryID: entryID, repository: repository)
                 }

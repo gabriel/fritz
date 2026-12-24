@@ -22,8 +22,8 @@ private struct StoredChatActivities: View {
         Group {
             if let activities {
                 ChatActivityRow(activities: activities, maximumActivityCount: nil,
-                                turn: message.orchestrationTurn(isActive: false), entryID: message.id,
-                                repository: repository)
+                                turn: message.orchestrationTurn(isActive: false), usage: message.usageSummary,
+                                entryID: message.id, repository: repository)
             } else if let error {
                 Text(error).foregroundStyle(.secondary)
             } else { ProgressView().controlSize(.small) }
