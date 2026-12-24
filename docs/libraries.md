@@ -42,7 +42,7 @@ for adding verified model IDs and the getfritz.app distribution format.
 
 The `Fritz` scheme builds the full application. `app/Package.swift` supplies the
 `FritzApp` executable for Swift tests. Use `mise build` for a complete signed
-application. [Hondo](https://github.com/gabriel/hondo) builds in its own repository.
+application. [Hancho](https://github.com/gabriel/hancho) builds in its own repository.
 It pins the chat products, `FritzState` and the `fritz-gguf` crate to the same
 Fritz revision. Each app owns its executable, storage, runtime policy and tests.
 

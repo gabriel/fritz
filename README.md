@@ -11,7 +11,7 @@ choose what Fritz remembers, and switch between models on your Mac and remote pr
 **[Browse the model catalog](https://getfritz.app/catalog)** · [Download for Mac](https://getfritz.app/download) · [Fritz for iPhone](docs/iphone.md)
 
 For a smaller app with the same chat and Local Models interface, see
-[Hondo](https://github.com/gabriel/hondo). It runs GGUF models inside the Mac app.
+[Hancho](https://hancho.app). It runs GGUF models inside the Mac app.
 
 ## Choose a model
 

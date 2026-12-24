@@ -1,7 +1,7 @@
 # Runtime verification
 
 Workspace CI exercises `fritz-gguf` with all features, including the filtered
-in-process chat catalog and model import checks. [Hondo](https://github.com/gabriel/hondo)
+in-process chat catalog and model import checks. [Hancho](https://github.com/gabriel/hancho)
 runs its own app and runtime tests against pinned public library revisions.
 
 `mise setup` prepares dependencies using the committed Cargo and Swift package

@@ -1,9 +1,9 @@
 # Native UI verification
 
-Fritz and [Hondo](https://github.com/gabriel/hondo) use the same chat,
+Fritz and [Hancho](https://github.com/gabriel/hancho) use the same chat,
 project and Local Models views in `FritzChatUI`. Keep host-specific actions in
 the host. Exercise the local-only presentation when changing those views.
-Hondo owns its app tests and screenshots in its repository.
+Hancho owns its app tests and screenshots in its repository.
 
 
 Use `mise build` for incremental Debug builds of the complete staged app during
