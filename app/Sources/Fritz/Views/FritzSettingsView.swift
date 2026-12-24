@@ -681,10 +681,9 @@ private struct FritzGeneralSettingsView: View {
                     }
                 }
                 Section {
-                    SettingsPicker("Update Channel", selection: $settings.updateChannel) {
-                        ForEach(AppUpdateChannel.allCases) { option in
-                            Text(option.title).font(settingsRowFont).tag(option.rawValue)
-                        }
+                    AppUpdateChannelPicker(selection: $settings.updateChannel, updater: updater)
+                    if updater.isConfigured {
+                        AppUpdateChecksToggle(updater: updater)
                     }
                 } header: {
                     Text("Maintenance")
@@ -709,9 +708,6 @@ private struct FritzGeneralSettingsView: View {
             }
             .onChange(of: settings.appearance) { _, value in
                 (AppAppearance(rawValue: value) ?? .system).apply(to: NSApplication.shared)
-            }
-            .onChange(of: settings.updateChannel) { _, value in
-                updater.setUpdateChannel(AppUpdateChannel(rawValue: value) ?? .release)
             }
             .task(id: modelStorage.settingsRequestID) {
                 if let request = modelStorage.settingsRequestID {

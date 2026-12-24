@@ -44,6 +44,7 @@ let package = Package(
         .target(name: "Fritz", dependencies: ["FritzChatCore"], resources: [.copy("ModelCatalog.json")]),
         .target(name: "FritzUpdates", dependencies: [
             .product(name: "Sparkle", package: "Sparkle"),
+            .product(name: "SettingsUI", package: "swift-settings-ui"),
         ]),
         .testTarget(name: "FritzTests", dependencies: ["Fritz", "FritzUpdates"], path: "tests/FritzTests"),
     ]

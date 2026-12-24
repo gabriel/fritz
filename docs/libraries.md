@@ -37,7 +37,7 @@ for adding verified model IDs and the getfritz.app distribution format.
 | `FritzChatUI` | Chat window, projects, previous chats, conversation, model picker, Local Models table and dialogs. Uses FormsUI and BonsplitPalette. |
 | `FritzChatMarkdown` | Selectable Textual rendering with optional offline attachment handling |
 | `FritzState` | Host-owned SQLite connections, bound values, transactions, ordered migrations and schema validation; no app models, Sparkle or inference dependency |
-| `FritzUpdates` | Sparkle configuration validation, updater lifecycle and required-update state, release/beta/staging channels, Check for Updates command |
+| `FritzUpdates` | Sparkle configuration validation, updater lifecycle and required-update state, release/beta/staging channels, shared Settings controls and Check for Updates command |
 | `FritzApp` | Executable module: scenes, chat persistence, observable app stores, settings and chat UI, app-specific process configuration |
 
 The `Fritz` scheme builds the full application. `app/Package.swift` supplies the
@@ -66,6 +66,11 @@ Use `request`, or `stream` with an explicit request ID and `cancel` when a strea
 consumer stops. The owner must call `stop()` on shutdown. No process launches at
 module import. Never pass credentials through arguments or environment; use the
 private protocol. See [protocol.md](protocol.md).
+
+Use `AppUpdateChannelPicker` with the host’s persisted channel and supported
+channels. The picker updates the live `AppUpdater`. `AppUpdateChecksToggle`
+binds directly to Sparkle’s automatic check preference in configured builds.
+Both controls use Swift Settings UI.
 
 Hosts own loading appearance and update-channel preferences, applying appearance,
 starting update checks and calling `setUpdateChannel`. There are no implicit

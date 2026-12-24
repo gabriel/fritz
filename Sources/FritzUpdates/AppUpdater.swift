@@ -41,6 +41,7 @@ public struct AppUpdateConfiguration: Equatable {
 @MainActor
 public final class AppUpdater: NSObject, ObservableObject, SPUUpdaterDelegate {
     @Published public private(set) var canCheckForUpdates = false
+    @Published public private(set) var automaticallyChecksForUpdates = false
     @Published public private(set) var startupState: AppUpdateStartupState
 
     public let isConfigured: Bool
@@ -74,6 +75,8 @@ public final class AppUpdater: NSObject, ObservableObject, SPUUpdaterDelegate {
         self.controller = controller
         controller.updater.publisher(for: \.canCheckForUpdates)
             .assign(to: &$canCheckForUpdates)
+        controller.updater.publisher(for: \.automaticallyChecksForUpdates)
+            .assign(to: &$automaticallyChecksForUpdates)
     }
 
     public var hasCompletedStartupCheck: Bool {
@@ -102,6 +105,13 @@ public final class AppUpdater: NSObject, ObservableObject, SPUUpdaterDelegate {
 
     public func checkForUpdates() {
         controller?.checkForUpdates(nil)
+    }
+
+    var canConfigureAutomaticChecks: Bool { controller != nil }
+
+    /// Sparkle owns storage and reschedules checks when this preference changes.
+    public func setAutomaticallyChecksForUpdates(_ enabled: Bool) {
+        controller?.updater.automaticallyChecksForUpdates = enabled
     }
 
     public func setUpdateChannel(_ updateChannel: AppUpdateChannel) {
