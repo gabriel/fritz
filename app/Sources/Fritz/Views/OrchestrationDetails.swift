@@ -8,6 +8,7 @@ struct OrchestrationStepInteraction<ActivityDetails: View>: ViewModifier {
     let waiting: String?
     let now: Date
     let isEnabled: Bool
+    let allowsPreview: Bool
     @Binding var isPinned: Bool
     let move: (Int) -> Void
     @ViewBuilder let activityDetails: (String) -> ActivityDetails
@@ -16,7 +17,8 @@ struct OrchestrationStepInteraction<ActivityDetails: View>: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onTapGesture { isPinned.toggle() }
-            .fritzPreviewPopover(isPresented: $isPresented, isPinned: $isPinned, delay: .milliseconds(250)) {
+            .fritzPreviewPopover(isPresented: $isPresented, isPinned: $isPinned, allowsPreview: allowsPreview,
+                                 delay: .milliseconds(250)) {
                 OrchestrationDetails(step: step, dependencies: dependencies, waiting: waiting, now: now, isPinned: isPinned,
                                      activityDetails: activityDetails)
             }

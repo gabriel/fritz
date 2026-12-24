@@ -3,17 +3,20 @@ import SwiftUI
 
 extension View {
     /// Previews details on hover and keeps them open while pinned.
+    /// Turn off `allowsPreview` while related details are pinned elsewhere.
     public func fritzPreviewPopover<Details: View>(
-        isPresented: Binding<Bool>, isPinned: Binding<Bool>, delay: Duration = .zero,
+        isPresented: Binding<Bool>, isPinned: Binding<Bool>, allowsPreview: Bool = true, delay: Duration = .zero,
         @ViewBuilder details: @escaping () -> Details
     ) -> some View {
-        modifier(FritzPreviewPopover(isPresented: isPresented, isPinned: isPinned, delay: delay, details: details))
+        modifier(FritzPreviewPopover(isPresented: isPresented, isPinned: isPinned, allowsPreview: allowsPreview,
+                                     delay: delay, details: details))
     }
 }
 
 private struct FritzPreviewPopover<Details: View>: ViewModifier {
     @Binding var isPresented: Bool
     @Binding var isPinned: Bool
+    let allowsPreview: Bool
     let delay: Duration
     @ViewBuilder let details: () -> Details
     @State private var isHoveringSource = false
@@ -48,7 +51,7 @@ private struct FritzPreviewPopover<Details: View>: ViewModifier {
             }
             .onDisappear { removeEscapeMonitor() }
             .task(id: isHoveringSource) {
-                guard isHoveringSource, !isPresented else { return }
+                guard isHoveringSource, allowsPreview, !isPresented else { return }
                 if delay > .zero { try? await Task.sleep(for: delay) }
                 if !Task.isCancelled { isPresented = true }
             }

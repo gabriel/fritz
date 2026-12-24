@@ -176,9 +176,9 @@ struct OrchestrationSymbol: View {
     let animates: Bool
 
     var body: some View {
+        // A repeating symbol effect keeps redrawing the window after it is turned off, so the outline shows activity.
         Image(systemName: status.symbol)
             .contentTransition(animates ? .symbolEffect(.replace) : .opacity)
-            .symbolEffect(.rotate, options: .repeat(.continuous), isActive: status == .running && animates)
             .foregroundStyle(color)
             .font(.system(size: 11, weight: .semibold))
             .frame(width: 15)
@@ -199,14 +199,8 @@ private struct RunningOutline: View {
         if !animates {
             shape.strokeBorder(.tint, lineWidth: 1.5)
         } else {
-            TimelineView(.animation(minimumInterval: 1 / 30)) { timeline in
-                let turn = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2.4) / 2.4
-                shape.strokeBorder(.tint.opacity(0.35), lineWidth: 1.5)
-                shape.strokeBorder(.tint, lineWidth: 1.5)
-                    .mask {
-                        AngularGradient(colors: [.clear, .clear, .black, .clear], center: .center, angle: .degrees(turn * 360))
-                    }
-            }
+            shape.strokeBorder(.tint.opacity(0.35), lineWidth: 1.5)
+            OrchestrationMotion(style: .sweep, lineWidth: 1.5) { shape.inset(by: 0.75).path(in: $0) }
         }
     }
 }

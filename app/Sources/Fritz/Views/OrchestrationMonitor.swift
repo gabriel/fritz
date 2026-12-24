@@ -19,6 +19,7 @@ struct OrchestrationMonitor<ActivityDetails: View>: View {
     @State private var isVisible = true
     @State private var pinned: String?
     @FocusState private var focused: String?
+    @State private var arrowTarget: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var width: CGFloat { measuredWidth ?? ChatVisualStyle.contentMaxWidth - 2 * ChatVisualStyle.horizontalPadding }
@@ -67,8 +68,11 @@ struct OrchestrationMonitor<ActivityDetails: View>: View {
         .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.45, bounce: 0.18), value: geometry.arrangement)
         .animation(reduceMotion ? .easeInOut(duration: 0.2) : .snappy, value: steps.map(\.status))
         // Listed last so layout and status changes still animate when they coincide with the clock tick.
-        .animation(reduceMotion ? nil : .linear(duration: 1), value: now)
+        // Only lanes move with the clock. A longer animation would redraw the window for the whole run.
+        .animation(geometry.arrangement == .lanes && animates ? .easeOut(duration: 0.25) : nil, value: now)
         .onChange(of: geometry.arrangement) { pinned = nil }
+        // SwiftUI sends focus set in code to the nearest default, which would otherwise be the composer.
+        .defaultFocus($focused, arrowTarget)
         .contextMenu {
             if !timeline.isEmpty { Button("Copy Timeline", systemImage: "doc.on.doc", action: copyTimeline) }
         }
@@ -134,6 +138,8 @@ struct OrchestrationMonitor<ActivityDetails: View>: View {
                               animates: animates)
             .modifier(OrchestrationStepInteraction(
                 step: step, dependencies: dependencies, waiting: steps.waitingReason(for: step), now: now, isEnabled: isExpanded,
+                // macOS closes one popover when another opens, so a preview would close the pinned details.
+                allowsPreview: pinned == nil,
                 isPinned: Binding {
                     pinned == step.id
                 } set: { isPinned in
@@ -146,7 +152,9 @@ struct OrchestrationMonitor<ActivityDetails: View>: View {
 
     private func move(_ offset: Int) {
         guard let index = steps.firstIndex(where: { $0.id == focused }) else { return }
-        focused = steps[min(max(index + offset, 0), steps.count - 1)].id
+        let next = steps[min(max(index + offset, 0), steps.count - 1)].id
+        arrowTarget = next
+        focused = next
     }
 
     private func laneLabels(_ geometry: OrchestrationGeometry, now: Date) -> some View {
@@ -161,7 +169,8 @@ struct OrchestrationMonitor<ActivityDetails: View>: View {
             if let duration = step.duration(at: now) {
                 Text(OrchestrationStepView.short(duration)).monospacedDigit().foregroundStyle(.secondary).fixedSize()
                     .frame(height: frame.height)
-                    .offset(x: frame.maxX + 6, y: frame.minY)
+                    // Leave room for connectors, which turn just after the bar ends.
+                    .offset(x: frame.maxX + 12, y: frame.minY)
             } else if frame.minX >= Self.leftLabelMinX {
                 Text(step.status.label).foregroundStyle(.secondary)
                     .frame(width: frame.minX - 6, height: frame.height, alignment: .trailing)

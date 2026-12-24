@@ -73,11 +73,21 @@ struct OrchestrationEdgeView: View {
         edge.stroke(isLive ? AnyShapeStyle(.tint.opacity(0.7)) : AnyShapeStyle(.primary.opacity(0.25)),
                     style: StrokeStyle(lineWidth: isLive ? 1.75 : 1.25, dash: isSolid ? [] : [3, 4]))
         if isLive, animates {
-            TimelineView(.animation(minimumInterval: 1 / 30)) { timeline in
-                let head = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.4) / 1.4
-                edge.trim(from: max(0, head - 0.18), to: head)
-                    .stroke(.tint, style: StrokeStyle(lineWidth: 3, lineCap: .round))
-            }
+            OrchestrationEdgePulse(edge: edge)
         }
+    }
+}
+
+/// Follows the edge while its endpoints animate.
+private struct OrchestrationEdgePulse: View, Animatable {
+    var edge: OrchestrationEdge
+
+    nonisolated var animatableData: OrchestrationEdge.AnimatableData {
+        get { edge.animatableData }
+        set { edge.animatableData = newValue }
+    }
+
+    var body: some View {
+        OrchestrationMotion(style: .pulse, lineWidth: 3) { edge.path(in: $0) }
     }
 }

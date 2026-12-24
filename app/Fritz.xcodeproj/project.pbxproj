@@ -39,6 +39,7 @@
 		5D714DF35471FD2F6C3B8675 /* AgentClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = A74C73F26BCE7EB0C9D206AD /* AgentClient.swift */; };
 		5E75CE119881340387BEE491 /* MacPersonalData.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC01842A906EBD2F8AD8A0A6 /* MacPersonalData.swift */; };
 		60708F2CC8330726FF14E6EA /* ChatCompletedWorkDisclosure.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37A70DD8998C4DB53EEA1333 /* ChatCompletedWorkDisclosure.swift */; };
+		60920D5F3E22423762650750 /* OrchestrationMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30510B1995A975F120555055 /* OrchestrationMotion.swift */; };
 		60E07256B9980E2A9AAAF5C7 /* FritzMark.svg in Resources */ = {isa = PBXBuildFile; fileRef = A592ACEE19265A48C0AA2B80 /* FritzMark.svg */; };
 		63B5F03EEED5EB17667FD289 /* FritzWindowStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 847BDB4BC6DFD2AB3E48A209 /* FritzWindowStyle.swift */; };
 		6644C10E0443F6B92425D227 /* ChatAssistantMessage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D889D2A5A39ECE1194232E5 /* ChatAssistantMessage.swift */; };
@@ -134,6 +135,7 @@
 		2C97B8262888D82DF4146DA5 /* ChatContextView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatContextView.swift; sourceTree = "<group>"; };
 		2EA14759ABA74D8311285BC6 /* ChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatView.swift; sourceTree = "<group>"; };
 		2F63B541A22F41ADBBFA229D /* ProviderStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProviderStore.swift; sourceTree = "<group>"; };
+		30510B1995A975F120555055 /* OrchestrationMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrchestrationMotion.swift; sourceTree = "<group>"; };
 		30B5E58D3D4B56D5C2CED8DF /* FritzIOSUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = FritzIOSUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		30CE32C5162893FA5F689978 /* LocalModelRuntimeStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalModelRuntimeStore.swift; sourceTree = "<group>"; };
 		31B41D0524C0C81414318C5F /* FritzSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FritzSettingsView.swift; sourceTree = "<group>"; };
@@ -334,6 +336,7 @@
 				B100159EDF3E49B8DA393EAC /* OrchestrationEdge.swift */,
 				4EB730F8835BB673DEE03055 /* OrchestrationGeometry.swift */,
 				983FEA51E5E0D1559816EC0D /* OrchestrationMonitor.swift */,
+				30510B1995A975F120555055 /* OrchestrationMotion.swift */,
 				274149613B2BD6F663E32D3B /* OrchestrationStepView.swift */,
 				AA6004FC94A04B6F4C0DA594 /* ProjectEditor.swift */,
 				20DCA850CBC772CA88EBED2E /* ProjectsSidebar.swift */,
@@ -718,6 +721,7 @@
 				C17B013713C105DFC27DE4DC /* OrchestrationEdge.swift in Sources */,
 				7259C636826472458AE7CD5E /* OrchestrationGeometry.swift in Sources */,
 				9BFC4DC83507709007B39EC3 /* OrchestrationMonitor.swift in Sources */,
+				60920D5F3E22423762650750 /* OrchestrationMotion.swift in Sources */,
 				EF5A5A15C25ED865D5C1D3D9 /* OrchestrationStepView.swift in Sources */,
 				DCB9767F8DE458B66DEDDD09 /* OrchestrationSteps.swift in Sources */,
 				7085EF963282E2E375F44260 /* Project.swift in Sources */,
