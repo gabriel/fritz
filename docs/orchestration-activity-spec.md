@@ -97,8 +97,8 @@ timeline as a diagnostic.
 | State | Symbol | Notes |
 | --- | --- | --- |
 | Queued | Clock | Details say “Needs events” or “Waiting for a slot” |
-| Running | Rotating arrows | The only state with color fill and motion |
-| Canceling | Rotating arrows | Until the runtime confirms |
+| Running | Circling arrows | The only state with color fill and motion |
+| Canceling | Circling arrows | Until the runtime confirms |
 | Completed | Checkmark | |
 | Partial | Half-filled circle | Warning color |
 | Insufficient evidence | Question mark | Warning color |
@@ -324,10 +324,12 @@ actions, so the monitor has no dependency on `ChatStore`.
 - **Changing state.** Symbols use `contentTransition(.symbolEffect(.replace))`.
   Times and totals use `contentTransition(.numericText())`.
 - **Live work.** A rotating highlight outlines the running step and a pulse
-  travels along the connection feeding it. The clock and the bars in Lanes
-  update once a second with a linear animation between updates. The highlight
-  and pulse have their own faster `TimelineView`, which exists only while a step
-  is running and the monitor is on screen.
+  travels along the connection feeding it. Core Animation draws both, only while
+  a step is running and the monitor is on screen. Anything SwiftUI animates
+  continuously redraws the whole window, which took over half a processor core
+  for as long as a plan ran. For the same reason symbols do not spin, and the
+  clock and the bars in Lanes update once a second, with a short animation in
+  Lanes only.
 - **Reduce Motion.** Layout and state changes crossfade. The highlight and
   pulse become static.
 
