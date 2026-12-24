@@ -294,8 +294,9 @@ additions complete the design:
    order. It draws the collapsed line without loading events. Replies without
    one keep “Worked for…”.
 
-Write new event kinds as `execution_events` version 2 and read versions 1 and
-2. Older runs show Plan and Answer without times. The journal still excludes
+Write the plan start as `execution_events` version 2 and read versions 1 and 2.
+Write a canceled finish as version 3, because the first monitor release reads
+version 2 and would fail to decode the new outcome. Older runs show Plan and Answer without times. The journal still excludes
 prompts, assignments, source contents and reports.
 
 ## SwiftUI structure

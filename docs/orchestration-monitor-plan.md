@@ -10,7 +10,10 @@
 
 ![Prototype of Flow, Lanes, collapsed, compact Flow and list](mockups/orchestration-monitor-prototype.png)
 
-The image shows this plan's code rendered with sample data.
+The image shows the built monitor rendered with sample data. Reviews during the
+build corrected some of the code below: pinned details, Escape, Reduce Motion,
+state labels and loading the saved record when a reply ends. The merged code is
+the reference.
 
 ## Global Constraints
 
