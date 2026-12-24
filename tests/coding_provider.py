@@ -8,6 +8,7 @@ from mock_provider import Provider
 class CodingProvider(Provider):
     # Both independent workers must reach the provider before either receives an answer.
     parallel_workers = threading.Barrier(2, timeout=8)
+    worker_delay = 0
 
     def worker_reply(self, model, payload, history, results):
         tools = {t["function"]["name"]: t["function"] for t in payload.get("tools", [])}
@@ -37,6 +38,21 @@ class CodingProvider(Provider):
                     return ("list_reminders", {}), ""
                 return None, json.loads(results[0]["content"])["reminders"][0]["title"]
             return None, " / ".join(reports[key]["report"].strip() for key in ("events", "deadlines"))
+        if model == "workers-monitor":
+            if "run_workers" in tools:
+                if n:
+                    return None, "Monitor check complete."
+                second = "Skip the read" if "without evidence" in prompt else "Read notes"
+                return ("run_workers", {"tasks": [
+                    {"id": "notes", "task": "Read notes", "source": "folder", "depends_on": []},
+                    {"id": "checklist", "task": second, "source": "folder", "depends_on": []},
+                    {"id": "review", "task": "Review", "source": "none", "depends_on": []},
+                    {"id": "conflicts", "task": "Compare", "source": "none", "depends_on": ["notes", "checklist"]},
+                ]}), ""
+            time.sleep(self.worker_delay)
+            if tools and not n and json.loads(prompt)["assignment"] == "Read notes":
+                return ("read_file", {"path": "hello.txt"}), ""
+            return None, "Done."
         if "run_workers" in tools:
             task = {"id": "notes", "task": "Read notes", "source": "folder", "depends_on": []}
             if model == "workers-stop":
@@ -132,7 +148,7 @@ class CodingProvider(Provider):
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.end_headers()
-            self.wfile.write(json.dumps({"data": [{"id": name, "name": name} for name in ["coding-test", "cancel-command", "fritz-test", "live-browser", "read-only-tab", "calendar-test", "decision-test"]]}).encode())
+            self.wfile.write(json.dumps({"data": [{"id": name, "name": name} for name in ["coding-test", "cancel-command", "fritz-test", "live-browser", "read-only-tab", "calendar-test", "decision-test", "workers-monitor"]]}).encode())
         else:
             super().do_GET()
 
@@ -402,7 +418,11 @@ class CodingProvider(Provider):
 
 
 if __name__ == "__main__":
+    import argparse
     from http.server import ThreadingHTTPServer
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--worker-delay", type=float, default=0, help="seconds before each workers-monitor worker reply")
+    CodingProvider.worker_delay = parser.parse_args().worker_delay
     server = ThreadingHTTPServer(("127.0.0.1", 0), CodingProvider)
     print(server.server_address[1], flush=True)
     server.serve_forever()

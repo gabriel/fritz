@@ -234,6 +234,7 @@ struct ChatView: View {
                 isOpenUIEnabled: store.isOpenUIEnabled,
                 activity: isActive ? store.activity : nil,
                 activeTools: isActive ? store.activeTools : [],
+                modelName: isActive ? store.selectedModel?.displayName : nil,
                 repository: store.repository,
                 openBody: { bodyEntry = message },
                 copyResponse: { await copyResponse(message, isStreaming: isActive) },

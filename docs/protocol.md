@@ -599,7 +599,10 @@ read contents and reports. The app excludes these records from future model hist
 
 Routing and worker usage carry `executionCallId`, matching the activity's
 `toolCallId`. The app journals typed starts, finishes and per-call model
-usage in `projects.sqlite` under `execution_events` version 1. A start or end
+usage in `projects.sqlite` under `execution_events` version 1. Version 2 adds
+the time the response started, saved once with the call that carries the plan.
+The finished reply’s metadata keeps the kind and state of each step so a
+reopened chat can draw the collapsed monitor without reading events. A start or end
 commits with its activity. Each event has a timestamp and call ID within the
 assistant entry. Deleting the entry cascades to its events. The monitor joins
 usage by call ID and reads older activity metadata when no start event exists.

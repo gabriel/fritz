@@ -36,13 +36,13 @@ struct ChatWork: Sendable {
         else { status = .interrupted }
 
         tasks.append(Item(source: Source(request), title: title,
-                          detail: status == .completed ? "Answered" : status.rawValue,
+                          detail: status == .completed ? "Answered" : status.label,
                           symbol: status.symbol, key: "request"))
         let work = ChatOrchestration(activities: tools, isActive: active, wasStopped: reply.wasStoppedByUser)
         for worker in work.workers {
             let source = worker.task.source == "none" ? "Analysis" : worker.task.source.capitalized
             tasks.append(Item(source: Source(reply), title: "\(worker.id) · \(source)",
-                              detail: worker.status.rawValue, symbol: worker.status.symbol, key: "worker/\(worker.id)"))
+                              detail: worker.status.label, symbol: worker.status.symbol, key: "worker/\(worker.id)"))
         }
 
         if reply.isComplete {
