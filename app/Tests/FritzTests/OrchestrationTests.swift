@@ -42,7 +42,7 @@ import XCTest
 
         activities.updateLiveActivity(worker("events", success: false))
         activities.updateLiveActivity(worker("compare", blocked: true, success: false))
-        XCTAssertEqual(work().workers.map(\.status), [.failed, .blocked])
+        XCTAssertEqual(work().workers.map(\.status), [.failed, .notStarted])
         XCTAssertEqual(work().workers.last?.task.dependsOn, ["events"])
     }
 
@@ -62,6 +62,34 @@ import XCTest
         }
     }
 
+    func testFinishedRunShowsWhenWhyAndHowEachStepEnded() throws {
+        let start = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        func finished(_ activity: ChatToolActivity, from began: TimeInterval, to ended: TimeInterval,
+                      outcome: ExecutionEvent.Outcome? = nil) throws -> ChatToolActivity {
+            var activity = activity.displaySummary
+            let event = try XCTUnwrap(activity.workerEvent)
+            activity.events = [.init(date: start + began, callID: activity.id, kind: .started(event)),
+                               .init(date: start + ended, callID: activity.id, kind: .finished(activity.success == true),
+                                     outcome: outcome)]
+            return activity
+        }
+        var routing = try finished(route(success: true), from: 3, to: 4)
+        routing.events.append(.init(date: start, callID: "route", kind: .turnStarted))
+        let steps = ChatOrchestration(activities: [
+            routing,
+            try finished(worker("events", success: false), from: 4, to: 9, outcome: .insufficientEvidence),
+            try finished(worker("compare", blocked: true, success: false), from: 9, to: 9, outcome: .blocked),
+        ], isActive: false, wasStopped: false).steps(in: .init(model: "Plan", isComplete: true, elapsed: 12))
+
+        XCTAssertEqual(steps.map(\.title), ["Plan", "Route", "events", "compare", "Answer"])
+        XCTAssertEqual(steps.map(\.status), [.completed, .completed, .insufficientEvidence, .notStarted, .completed])
+        XCTAssertEqual(steps.map { $0.duration(at: .distantFuture) }, [3, 1, 5, nil, 3])
+        XCTAssertEqual(steps.map(\.column), [0, 0, 0, 1, 0])
+        XCTAssertEqual(steps.waitingReason(for: steps[3]), "Needs events")
+        XCTAssertEqual(steps.trigger(of: steps[4])?.title, "events")
+        XCTAssertEqual(steps.headline, "0 of 2 completed · 1 insufficient evidence · 1 not started")
+    }
+
     func testIncompleteEvidenceIsDistinctFromFailure() {
         var activity = worker("events", fixed: true, success: false)
         activity.events = [.init(callID: activity.id, kind: .finished(false), outcome: .insufficientEvidence, corrected: true)]
@@ -76,7 +104,9 @@ import XCTest
         let old = ChatToolActivity(id: "old", name: "run_workers", summary: "Worker · test", arguments: "{}")
         let work = ChatOrchestration(activities: [old.displaySummary, route(success: false).displaySummary],
                                      isActive: false, wasStopped: false)
-        XCTAssertEqual(work.workers.map(\.status), [.skipped, .skipped])
+        XCTAssertEqual(work.workers.map(\.status), [.notStarted, .notStarted])
+        let steps = work.steps(in: .init(isComplete: true))
+        XCTAssertEqual(steps.headline, "Routing failed")
         XCTAssertEqual(work.other.map(\.id), ["old"])
     }
 

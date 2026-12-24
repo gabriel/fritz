@@ -19,7 +19,7 @@ struct ChatMessage: Identifiable, Equatable, Sendable {
     var attachmentNames: [String] = []
 }
 
-struct ChatToolActivity: Identifiable, Sendable {
+struct ChatToolActivity: Equatable, Identifiable, Sendable {
     let id: String
     let name: String
     let summary: String

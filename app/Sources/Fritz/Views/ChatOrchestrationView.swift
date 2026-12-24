@@ -11,7 +11,7 @@ struct ChatOrchestrationView<Details: View>: View {
     private var progress: String {
         if let route = work.routing, route.success == false { return "Routing failed" }
         let completed = work.workers.filter { $0.status == .completed }.count
-        let issues = work.workers.filter { [.failed, .blocked, .partial, .insufficientEvidence].contains($0.status) }.count
+        let issues = work.workers.filter { [.failed, .notStarted, .partial, .insufficientEvidence].contains($0.status) }.count
         let count = "\(completed) of \(work.workers.count) completed"
         return issues == 0 ? count : "\(count) · \(issues) incomplete"
     }
@@ -105,9 +105,9 @@ struct ChatOrchestrationView<Details: View>: View {
                 } else {
                     Image(systemName: status.symbol).accessibilityHidden(true)
                 }
-                Text(status.rawValue)
+                Text(status.label)
             }
-            .foregroundStyle(status == .failed || status == .blocked ? Color.orange : Color.secondary)
+            .foregroundStyle(status.needsAttention ? Color.orange : Color.secondary)
             .fixedSize()
             if let tool {
                 Button { selection = tool.id } label: {
@@ -124,21 +124,5 @@ struct ChatOrchestrationView<Details: View>: View {
         }
         .font(.callout)
         .accessibilityElement(children: .contain)
-    }
-}
-
-extension ChatOrchestration.Status {
-    var symbol: String {
-        switch self {
-        case .queued: "clock"
-        case .running: "arrow.triangle.2.circlepath"
-        case .completed: "checkmark.circle"
-        case .partial: "circle.lefthalf.filled"
-        case .insufficientEvidence: "questionmark.circle"
-        case .failed: "exclamationmark.triangle"
-        case .blocked: "nosign"
-        case .skipped: "minus.circle"
-        case .stopped, .interrupted: "stop.circle"
-        }
     }
 }

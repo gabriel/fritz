@@ -2,14 +2,14 @@ import Foundation
 
 /// The harness attaches the validated queue to the first routing or worker record.
 /// Older records and invalid plans stay in the ordinary activity list.
-enum WorkerEvent: Codable, Sendable {
-    struct Task: Codable, Identifiable, Sendable {
+enum WorkerEvent: Codable, Equatable, Sendable {
+    struct Task: Codable, Equatable, Identifiable, Sendable {
         let id: String
         let source: String
         let dependsOn: [String]
     }
 
-    struct Assignment: Codable, Sendable {
+    struct Assignment: Codable, Equatable, Sendable {
         let plan: [Task]?
         let workerId: String
         let role: String
@@ -27,7 +27,7 @@ enum WorkerEvent: Codable, Sendable {
         let inputRate: Double?
     }
 
-    struct Read: Codable, Sendable {
+    struct Read: Codable, Equatable, Sendable {
         let workerId: String
         let tool: String
     }
@@ -60,11 +60,13 @@ enum WorkerEvent: Codable, Sendable {
 }
 
 /// Only typed metadata can enter the journal. Never persist tool bodies here.
-struct ExecutionEvent: Codable, Identifiable, Sendable {
-    enum Kind: Codable, Sendable {
+struct ExecutionEvent: Codable, Equatable, Identifiable, Sendable {
+    enum Kind: Codable, Equatable, Sendable {
         case started(WorkerEvent)
         case finished(Bool)
         case usage(model: String, tokens: UInt64?, costUSD: Double?)
+        /// Dated when the response began. Saved once, with the call that carries the plan.
+        case turnStarted
     }
 
     enum Outcome: String, Codable, Sendable {
@@ -76,7 +78,7 @@ struct ExecutionEvent: Codable, Identifiable, Sendable {
             case .completed: .completed
             case .failed: .failed
             case .partial: .partial
-            case .blocked: .blocked
+            case .blocked: .notStarted
             case .insufficientEvidence: .insufficientEvidence
             }
         }
@@ -89,6 +91,9 @@ struct ExecutionEvent: Codable, Identifiable, Sendable {
     var outcome: Outcome?
     var corrected: Bool?
 
+    /// Kinds added after version 1 use a new version so earlier readers skip them.
+    var version: Int64 { kind == .turnStarted ? 2 : 1 }
+
     var start: WorkerEvent? {
         if case .started(let event) = kind { return event }
         return nil
@@ -100,20 +105,49 @@ struct ExecutionEvent: Codable, Identifiable, Sendable {
         case .started(.worker(let target)): return "\(target.workerId) · \(target.modelId)"
         case .started(.read(let read)): return "\(read.workerId) · \(read.tool)"
         case .finished(let ok):
-            let result = outcome?.status.rawValue ?? (ok ? "Completed" : "Failed")
+            let result = outcome?.status.label ?? (ok ? "Completed" : "Failed")
             return corrected == true ? "\(result) · Corrective attempt" : result
         case let .usage(model, tokens, cost):
             let count = tokens.map { "\($0) tokens" } ?? "Usage unavailable"
             return "\(model) · \(count)" + (cost.map { String(format: " · $%.6f", $0) } ?? "")
+        case .turnStarted: return "Response started"
         }
     }
 }
 
 struct ChatOrchestration {
-    enum Status: String {
-        case queued = "Queued", running = "Running", completed = "Completed"
-        case failed = "Failed", blocked = "Blocked", stopped = "Stopped", interrupted = "Interrupted"
-        case skipped = "Not started", partial = "Partial", insufficientEvidence = "Insufficient evidence"
+    /// Raw values are saved with the reply. Change the label, not the case name.
+    enum Status: String, Codable, Sendable {
+        case queued, running, completed, failed, notStarted, stopped, interrupted, partial, insufficientEvidence
+
+        var label: String {
+            switch self {
+            case .queued: "Queued"
+            case .running: "Running"
+            case .completed: "Completed"
+            case .failed: "Failed"
+            case .notStarted: "Not started"
+            case .stopped: "Stopped"
+            case .interrupted: "Interrupted"
+            case .partial: "Partial"
+            case .insufficientEvidence: "Insufficient evidence"
+            }
+        }
+
+        var symbol: String {
+            switch self {
+            case .queued: "clock"
+            case .running: "arrow.triangle.2.circlepath"
+            case .completed: "checkmark"
+            case .partial: "circle.lefthalf.filled"
+            case .insufficientEvidence: "questionmark.circle"
+            case .failed: "exclamationmark.triangle"
+            case .notStarted: "minus.circle"
+            case .stopped, .interrupted: "stop.circle"
+            }
+        }
+
+        var needsAttention: Bool { [.failed, .partial, .insufficientEvidence].contains(self) }
     }
 
     struct Worker: Identifiable {
@@ -138,7 +172,7 @@ struct ChatOrchestration {
     private(set) var other: [ChatToolActivity] = []
 
     func status(of activity: ChatToolActivity) -> Status {
-        if case .worker(let assignment) = activity.workerEvent, assignment.blocked { return .blocked }
+        if case .worker(let assignment) = activity.workerEvent, assignment.blocked { return .notStarted }
         if let outcome = activity.events.last?.outcome { return outcome.status }
         if let success = activity.success { return success ? .completed : .failed }
         return unfinished
@@ -160,7 +194,7 @@ struct ChatOrchestration {
             case .routing:
                 routing = activity
                 if activity.success == false {
-                    for index in workers.indices { workers[index].status = .skipped }
+                    for index in workers.indices { workers[index].status = .notStarted }
                 }
             case .worker(let assignment):
                 guard let index = workers.firstIndex(where: { $0.id == assignment.workerId }) else {
