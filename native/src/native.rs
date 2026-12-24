@@ -12,8 +12,20 @@ use std::{
 };
 use tokio::sync::mpsc;
 
-#[cfg(test)]
-pub(crate) const REVISION: &str = "6a72ead8115d17ffe8d37bd32d49cd1135548f96";
+#[derive(Debug)]
+pub struct LocalMemoryWarning {
+    pub can_use_8_bit_kv_cache: bool,
+}
+
+impl std::fmt::Display for LocalMemoryWarning {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("The model and its minimum context exceed the Automatic memory budget. Loading it may slow your Mac or fail if memory runs out.")
+    }
+}
+
+impl std::error::Error for LocalMemoryWarning {}
+
+pub const REVISION: &str = "6a72ead8115d17ffe8d37bd32d49cd1135548f96";
 
 unsafe extern "C" {
     fn fl_model_load(
@@ -38,6 +50,17 @@ unsafe extern "C" {
     fn fl_model_context_size(model: *const c_void) -> i32;
     fn fl_gguf_metadata(path: *const c_char) -> *mut c_char;
     fn fl_string_free(value: *mut c_char);
+    fn fl_chat(
+        model: *mut c_void,
+        request: *const c_char,
+        cancel: extern "C" fn(*mut c_void) -> bool,
+        data: *mut c_void,
+        emit: extern "C" fn(*mut c_void, *const c_char) -> bool,
+        output: *mut c_void,
+    ) -> *mut c_char;
+}
+#[cfg(feature = "decision")]
+unsafe extern "C" {
     fn fl_tokenize(model: *mut c_void, text: *const c_char, special: bool) -> *mut c_char;
     fn fl_logits(
         model: *mut c_void,
@@ -59,15 +82,8 @@ unsafe extern "C" {
         cancel: extern "C" fn(*mut c_void) -> bool,
         data: *mut c_void,
     ) -> *mut c_char;
-    fn fl_chat(
-        model: *mut c_void,
-        request: *const c_char,
-        cancel: extern "C" fn(*mut c_void) -> bool,
-        data: *mut c_void,
-        emit: extern "C" fn(*mut c_void, *const c_char) -> bool,
-        output: *mut c_void,
-    ) -> *mut c_char;
 }
+
 struct Handle(NonNull<c_void>);
 // A handle moves between workers only while protected by Model's mutex.
 // Native operations and destruction never run concurrently for one handle.
@@ -77,10 +93,10 @@ impl Drop for Handle {
         unsafe { fl_model_free(self.0.as_ptr()) }
     }
 }
-pub(crate) struct Model {
+pub struct Model {
     inner: Mutex<Handle>,
-    pub(crate) context_size: usize,
-    pub(crate) has_tool_template: bool,
+    pub context_size: usize,
+    pub has_tool_template: bool,
     _storage_use: std::fs::File,
 }
 
@@ -118,8 +134,8 @@ fn response(value: *mut c_char) -> Result<Value> {
     }
     Ok(value)
 }
-pub(crate) async fn gguf_metadata(path: &Path) -> Result<(String, u32)> {
-    let model_file = crate::model_storage::use_file(path)?;
+pub async fn gguf_metadata(path: &Path) -> Result<(String, u32)> {
+    let model_file = crate::storage::use_file(path)?;
     let path = CString::new(path.as_os_str().as_encoded_bytes())?;
     worker(move |_| {
         let _model_file = model_file;
@@ -133,8 +149,9 @@ pub(crate) async fn gguf_metadata(path: &Path) -> Result<(String, u32)> {
     .await
 }
 
-pub(crate) async fn pplx_metadata(path: &Path) -> Result<Value> {
-    let model_file = crate::model_storage::use_file(path)?;
+#[cfg(feature = "decision")]
+pub async fn pplx_metadata(path: &Path) -> Result<Value> {
+    let model_file = crate::storage::use_file(path)?;
     let path = CString::new(path.as_os_str().as_encoded_bytes())?;
     worker(move |_| {
         let _model_file = model_file;
@@ -167,26 +184,8 @@ extern "C" fn event(data: *mut c_void, payload: *const c_char) -> bool {
     .unwrap_or(false)
 }
 impl Model {
-    pub(crate) async fn load(
-        path: &Path,
-        context: usize,
-        chat_architecture: Option<&str>,
-    ) -> Result<Arc<Self>> {
-        Self::load_with_context_fit(
-            path,
-            context,
-            0,
-            false,
-            chat_architecture,
-            false,
-            false,
-            |_| {},
-        )
-        .await
-    }
-
     #[allow(clippy::too_many_arguments)]
-    pub(crate) async fn load_with_context_fit(
+    pub async fn load_with_context_fit(
         path: &Path,
         context: usize,
         minimum_context: usize,
@@ -196,7 +195,7 @@ impl Model {
         allow_memory_overcommit: bool,
         mut progress: impl FnMut(f32),
     ) -> Result<Arc<Self>> {
-        let storage_use = crate::model_storage::use_file(path)?;
+        let storage_use = crate::storage::use_file(path)?;
         let path = CString::new(path.as_os_str().as_encoded_bytes())?;
         let context = i32::try_from(context).context("Invalid local context size")?;
         anyhow::ensure!(context > 0, "Invalid local context size");
@@ -236,7 +235,7 @@ impl Model {
             };
             let Some(value) = NonNull::new(value) else {
                 if memory_warning != 0 && error.is_null() {
-                    return Err(super::inference::LocalMemoryWarning {
+                    return Err(LocalMemoryWarning {
                         can_use_8_bit_kv_cache: memory_warning == 2,
                     }
                     .into());
@@ -262,84 +261,8 @@ impl Model {
             }
         }
     }
-    pub(crate) async fn tokenize(
-        self: &Arc<Self>,
-        input: String,
-        special: bool,
-    ) -> Result<Vec<u32>> {
-        let model = self.clone();
-        let input = CString::new(input)?;
-        worker(move |flag| {
-            let handle = model
-                .inner
-                .lock()
-                .map_err(|_| anyhow::anyhow!("Local model lock failed"))?;
-            if flag.load(Ordering::Acquire) {
-                bail!("Local inference cancelled");
-            }
-            let result =
-                response(unsafe { fl_tokenize(handle.0.as_ptr(), input.as_ptr(), special) })?;
-            Ok(serde_json::from_value(result["tokens"].clone())?)
-        })
-        .await
-    }
-    pub(crate) async fn logits(
-        self: &Arc<Self>,
-        tokens: Vec<u32>,
-        first: u32,
-        count: usize,
-    ) -> Result<Vec<f32>> {
-        let model = self.clone();
-        worker(move |flag| {
-            let handle = model
-                .inner
-                .lock()
-                .map_err(|_| anyhow::anyhow!("Local model lock failed"))?;
-            let result = response(unsafe {
-                fl_logits(
-                    handle.0.as_ptr(),
-                    tokens.as_ptr(),
-                    tokens.len(),
-                    first,
-                    count,
-                    cancelled,
-                    flag_pointer(flag),
-                )
-            })?;
-            Ok(serde_json::from_value(result["logits"].clone())?)
-        })
-        .await
-    }
-    pub(crate) async fn decision_readouts(
-        self: &Arc<Self>,
-        tokens: Vec<u32>,
-        marker: u32,
-        labels: Vec<u32>,
-    ) -> Result<Vec<Vec<f32>>> {
-        let model = self.clone();
-        worker(move |flag| {
-            let handle = model
-                .inner
-                .lock()
-                .map_err(|_| anyhow::anyhow!("Local model lock failed"))?;
-            let result = response(unsafe {
-                fl_decision_readouts(
-                    handle.0.as_ptr(),
-                    tokens.as_ptr(),
-                    tokens.len(),
-                    marker,
-                    labels.as_ptr(),
-                    labels.len(),
-                    cancelled,
-                    flag_pointer(flag),
-                )
-            })?;
-            Ok(serde_json::from_value(result["logits"].clone())?)
-        })
-        .await
-    }
 
-    pub(crate) async fn chat(
+    pub async fn chat(
         self: &Arc<Self>,
         request: Value,
         emit: &(impl Fn(Value) + Sync),
@@ -377,5 +300,99 @@ impl Model {
             }
         }
         bail!("The local inference worker disconnected")
+    }
+}
+
+#[cfg(feature = "decision")]
+impl Model {
+    pub async fn load(
+        path: &Path,
+        context: usize,
+        chat_architecture: Option<&str>,
+    ) -> Result<Arc<Self>> {
+        Self::load_with_context_fit(
+            path,
+            context,
+            0,
+            false,
+            chat_architecture,
+            false,
+            false,
+            |_| {},
+        )
+        .await
+    }
+
+    pub async fn tokenize(self: &Arc<Self>, input: String, special: bool) -> Result<Vec<u32>> {
+        let model = self.clone();
+        let input = CString::new(input)?;
+        worker(move |flag| {
+            let handle = model
+                .inner
+                .lock()
+                .map_err(|_| anyhow::anyhow!("Local model lock failed"))?;
+            if flag.load(Ordering::Acquire) {
+                bail!("Local inference cancelled");
+            }
+            let result =
+                response(unsafe { fl_tokenize(handle.0.as_ptr(), input.as_ptr(), special) })?;
+            Ok(serde_json::from_value(result["tokens"].clone())?)
+        })
+        .await
+    }
+    pub async fn logits(
+        self: &Arc<Self>,
+        tokens: Vec<u32>,
+        first: u32,
+        count: usize,
+    ) -> Result<Vec<f32>> {
+        let model = self.clone();
+        worker(move |flag| {
+            let handle = model
+                .inner
+                .lock()
+                .map_err(|_| anyhow::anyhow!("Local model lock failed"))?;
+            let result = response(unsafe {
+                fl_logits(
+                    handle.0.as_ptr(),
+                    tokens.as_ptr(),
+                    tokens.len(),
+                    first,
+                    count,
+                    cancelled,
+                    flag_pointer(flag),
+                )
+            })?;
+            Ok(serde_json::from_value(result["logits"].clone())?)
+        })
+        .await
+    }
+    pub async fn decision_readouts(
+        self: &Arc<Self>,
+        tokens: Vec<u32>,
+        marker: u32,
+        labels: Vec<u32>,
+    ) -> Result<Vec<Vec<f32>>> {
+        let model = self.clone();
+        worker(move |flag| {
+            let handle = model
+                .inner
+                .lock()
+                .map_err(|_| anyhow::anyhow!("Local model lock failed"))?;
+            let result = response(unsafe {
+                fl_decision_readouts(
+                    handle.0.as_ptr(),
+                    tokens.as_ptr(),
+                    tokens.len(),
+                    marker,
+                    labels.as_ptr(),
+                    labels.len(),
+                    cancelled,
+                    flag_pointer(flag),
+                )
+            })?;
+            Ok(serde_json::from_value(result["logits"].clone())?)
+        })
+        .await
     }
 }

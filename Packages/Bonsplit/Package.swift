@@ -14,9 +14,10 @@ let package = Package(
         ),
     ],
     targets: [
+        .target(name: "BonsplitPalette"),
         .target(
             name: "Bonsplit",
-            dependencies: [],
+            dependencies: ["BonsplitPalette"],
             path: "Sources/Bonsplit"
         ),
         .testTarget(

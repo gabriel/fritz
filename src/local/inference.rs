@@ -5,18 +5,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use tokio::sync::OnceCell;
 
-#[derive(Debug)]
-pub(crate) struct LocalMemoryWarning {
-    pub can_use_8_bit_kv_cache: bool,
-}
-
-impl std::fmt::Display for LocalMemoryWarning {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str("The model and its minimum context exceed the Automatic memory budget. Loading it may slow your Mac or fail if memory runs out.")
-    }
-}
-
-impl std::error::Error for LocalMemoryWarning {}
+pub(crate) use super::native::LocalMemoryWarning;
 
 pub struct Engine {
     pub(crate) model_id: String,

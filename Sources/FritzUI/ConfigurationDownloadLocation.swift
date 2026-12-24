@@ -187,8 +187,7 @@ struct ModelStorageDestinationLabel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let info = storage.info {
-                Label(NSString(string: info.directory).abbreviatingWithTildeInPath, systemImage: "folder")
-                    .lineLimit(1).truncationMode(.middle).help(info.directory)
+                ModelDirectoryLabel(URL(filePath: info.directory))
             } else if storage.error == nil {
                 ProgressView().controlSize(.small)
             }

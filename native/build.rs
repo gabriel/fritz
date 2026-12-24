@@ -1,3 +1,6 @@
+#[cfg(feature = "chat-catalog")]
+mod chat_catalog;
+
 use std::{
     env,
     hash::{DefaultHasher, Hash, Hasher},
@@ -16,6 +19,8 @@ fn run(command: &mut Command) {
 }
 
 fn main() {
+    #[cfg(feature = "chat-catalog")]
+    chat_catalog::generate();
     if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("macos") {
         return;
     }
@@ -24,7 +29,8 @@ fn main() {
         .map(PathBuf::from)
         .filter(|path| path.is_absolute() && path.join("CMakeLists.txt").is_file())
         .expect("llama.cpp sources are missing. Run mise setup and build with mise build.");
-    println!("cargo:rerun-if-changed=native");
+    println!("cargo:rerun-if-changed=CMakeLists.txt");
+    println!("cargo:rerun-if-changed=bridge.cpp");
     println!("cargo:rerun-if-changed={}", source.display());
     // Cargo can reuse OUT_DIR across worktrees. CMake caches absolute source
     // and compiler paths, so its writable tree must belong to one checkout.
@@ -81,10 +87,16 @@ fn main() {
     } else {
         "RelWithDebInfo"
     };
+    let decision = if cfg!(feature = "decision") {
+        "ON"
+    } else {
+        "OFF"
+    };
     run(Command::new("cmake")
-        .args(["-S", "native", "-B"])
+        .args(["-S", ".", "-B"])
         .arg(&out)
         .arg(format!("-DFRITZ_LLAMA_SOURCE={}", source.display()))
+        .arg(format!("-DFRITZ_DECISION={decision}"))
         .arg(format!("-DCMAKE_BUILD_TYPE={profile}"))
         .arg(format!("-DCMAKE_OSX_ARCHITECTURES={arch}"))
         .arg(format!("-DCMAKE_OSX_SYSROOT={}", sdk.display()))

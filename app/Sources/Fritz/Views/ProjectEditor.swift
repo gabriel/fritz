@@ -384,12 +384,11 @@ struct ProjectEditor: View {
             if creating {
                 onboarding(choices, model: model, controls: controls, proposal: proposal)
             } else {
-                FritzDialog(pickingRoles ? "Orchestration Models" : "Project Settings", separatesActions: true) {
-                    GroupedForm {
-                        if !pickingRoles { details }
-                        modelSection(choices, model: model, controls: controls, proposal: proposal)
-                    }
-                    saveError
+                ChatProjectSettings(pickingRoles ? "Orchestration Models" : "Project Settings",
+                                    height: pickingRoles ? 440 : (orchestration.enabled ? 660 : 460),
+                                    error: request.error) {
+                    if !pickingRoles { details }
+                    modelSection(choices, model: model, controls: controls, proposal: proposal)
                 } actions: {
                     if !pickingRoles && modelLoaded && orchestration.enabled {
                         advancedButton
@@ -399,8 +398,6 @@ struct ProjectEditor: View {
                     actions(model, proposal: proposal)
                 }
                 .interactiveDismissDisabled(saving)
-                .padding(.top, 12)
-                .frame(width: 540, height: pickingRoles ? 440 : (orchestration.enabled ? 660 : 460))
             }
         }
         .disabled(saving || preparingPlan != nil)
@@ -471,88 +468,32 @@ struct ProjectEditor: View {
             .keyboardShortcut(.cancelAction)
     }
 
-    @ViewBuilder private var saveError: some View {
-        if let error = request.error {
-            Text(error).foregroundStyle(.red).padding(.horizontal, 24)
-        }
-    }
-
     private func onboarding(_ choices: [ChatModelOption], model: ChatModelOption?,
                             controls: OrchestrationControls, proposal: OrchestrationSetup) -> some View {
-        ScrollView {
-            VStack(spacing: 16) {
-                if request.choosingModel {
-                    Image(systemName: orchestration.enabled ? OrchestrationButton.systemImage : "bubble.left.and.bubble.right.fill")
-                        .font(.system(size: 52, weight: .medium))
-                        .symbolRenderingMode(.hierarchical)
-                        .foregroundStyle(.tint)
-                        .accessibilityHidden(true)
-                    VStack(spacing: 8) {
-                        Text(orchestration.enabled ? "Set Up Orchestration" : "Choose a Chat Model")
-                            .font(.system(size: 26, weight: .bold))
-                            .accessibilityAddTraits(.isHeader)
-                        Text(request.draft.name).font(.title3).foregroundStyle(.secondary)
-                    }
-                    .multilineTextAlignment(.center)
-                } else {
-                    Image(nsImage: NSApplication.shared.applicationIconImage)
-                        .resizable().scaledToFit().frame(width: 128, height: 128)
-                        .accessibilityHidden(true)
-                    Text(state.workspace.projects.isEmpty ? "Get Started" : "New Project")
-                        .font(.system(size: 32, weight: .bold))
-                        .accessibilityAddTraits(.isHeader)
-                }
-
-                GroupedForm {
-                    if request.choosingModel {
-                        modelSection(choices, model: model, controls: controls, proposal: proposal)
-                    } else {
-                        details
-                    }
-                }
-                // Scroll the entire onboarding page together at small window heights.
-                .fixedSize(horizontal: false, vertical: true)
-                .scrollBounceBehavior(.basedOnSize)
-                if request.choosingModel, modelLoaded, orchestration.enabled {
-                    advancedButton
-                }
-                saveError
-
-                HStack(spacing: 12) {
-                    if request.choosingModel {
-                        FritzIconButton("Back", systemImage: "arrow.left", action: request.back)
-                        actions(model, proposal: proposal)
-                    } else {
-                        FritzButton(isPrimary: true) {
-                            request.continueToModel(among: state.workspace.projects)
-                        } label: {
-                            HStack {
-                                Text("Continue")
-                                Image(systemName: "arrow.right").accessibilityHidden(true)
-                            }
-                            .fontWeight(.semibold)
-                        }
-                        .accessibilityLabel("Continue")
-                        .disabled(!canSave)
-                        .keyboardShortcut(.defaultAction)
-                    }
-                }
-                .controlSize(.extraLarge)
-                HStack(spacing: 8) {
-                    if request.choosingModel, model?.connectionID == nil, providers.defaultChatModel == nil,
-                       modelLoaded || providers.error != nil {
-                        FritzButton("Create Without Model") { save(nil, orchestration: orchestration) }
-                            .disabled(!canSave)
-                    }
-                    cancel
-                }
+        ChatProjectSetup(
+            name: request.draft.name, firstProject: state.workspace.projects.isEmpty, choosingModel: request.choosingModel,
+            modelTitle: orchestration.enabled ? "Set Up Orchestration" : "Choose a Chat Model",
+            modelSymbol: orchestration.enabled ? OrchestrationButton.systemImage : "bubble.left.and.bubble.right.fill",
+            canContinue: canSave, error: request.error,
+            next: { request.continueToModel(among: state.workspace.projects) }, back: request.back
+        ) {
+            if request.choosingModel {
+                modelSection(choices, model: model, controls: controls, proposal: proposal)
+            } else {
+                details
             }
-            .frame(maxWidth: 500)
-            .padding(24)
-            .frame(maxWidth: .infinity)
+        } advanced: {
+            if modelLoaded && orchestration.enabled { advancedButton }
+        } actions: {
+            if request.choosingModel { actions(model, proposal: proposal) }
+        } secondary: {
+            if request.choosingModel, model?.connectionID == nil, providers.defaultChatModel == nil,
+               modelLoaded || providers.error != nil {
+                FritzButton("Create Without Model") { save(nil, orchestration: orchestration) }
+                    .disabled(!canSave)
+            }
+            cancel
         }
-        .defaultScrollAnchor(.center, for: .alignment)
-        .id(request.choosingModel)
     }
 
     private func modelSection(_ choices: [ChatModelOption], model: ChatModelOption?,
@@ -687,12 +628,7 @@ struct ProjectEditor: View {
     }
 
     private var details: some View {
-        Section {
-            FormRow("Name") {
-                TextField("Name", text: $request.draft.name, prompt: Text("Project name"))
-                    .labelsHidden()
-                    .textFieldStyle(.roundedBorder)
-            }
+        ChatProjectDetails(name: $request.draft.name) {
             FormRow("Directory") {
                 ProjectDirectoryMenu(request: request) { choosingFolder = true }
             }

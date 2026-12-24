@@ -1,3 +1,4 @@
+import FritzChatCore
 import Foundation
 
 public enum AIModelCategory: String, CaseIterable, Codable, Hashable, Identifiable, Sendable {
@@ -111,46 +112,7 @@ public struct ProviderRegistry: Codable, Sendable {
     }
 }
 
-public struct ModelContext: Codable, Equatable, Sendable {
-    public enum Source: String, Codable, Sendable { case provider, catalog, fritz, unknown }
-    public let windowTokens: UInt32?
-    public let inputTokens: UInt32?
-    public let outputTokens: UInt32?
-    public let effectiveWindowTokens: UInt32?
-    public let source: Source
-
-    public init(windowTokens: UInt32? = nil, inputTokens: UInt32? = nil, outputTokens: UInt32? = nil,
-                effectiveWindowTokens: UInt32? = nil, source: Source) {
-        self.windowTokens = windowTokens
-        self.inputTokens = inputTokens
-        self.outputTokens = outputTokens
-        self.effectiveWindowTokens = effectiveWindowTokens
-        self.source = source
-    }
-
-    public static func compactTokenCount(_ tokens: UInt64) -> String {
-        switch tokens {
-        case 999_500...:
-            return "\((Double(tokens) / 1_000_000).formatted(.number.precision(.fractionLength(0...1))))M"
-        case 1_000...:
-            return "\((Double(tokens) / 1_000).formatted(.number.precision(.fractionLength(0))))k"
-        default:
-            return tokens.formatted()
-        }
-    }
-
-    public var summary: String {
-        var details: [String] = []
-        if let windowTokens { details.append("\(windowTokens.formatted()) context tokens") }
-        if let effectiveWindowTokens, effectiveWindowTokens != windowTokens {
-            let label = source == .fritz ? "tokens in Fritz" : "effective context tokens"
-            details.append("\(effectiveWindowTokens.formatted()) \(label)")
-        }
-        if let inputTokens { details.append("\(inputTokens.formatted()) input tokens") }
-        if let outputTokens { details.append("\(outputTokens.formatted()) output tokens") }
-        return details.isEmpty ? "Context limit unknown" : details.joined(separator: " · ")
-    }
-}
+public typealias ModelContext = FritzChatCore.ModelContext
 
 public struct DiscoveredAIModel: Codable, Equatable, Identifiable, Sendable {
     public let id: String
@@ -166,11 +128,7 @@ public struct DiscoveredAIModel: Codable, Equatable, Identifiable, Sendable {
 }
 public struct ModelCatalog: Decodable { public let models: [DiscoveredAIModel] }
 public enum AIModelVerification: String, Codable, Sendable { case unverified, compatible }
-public enum ChatReasoningEffort: String, CaseIterable, Codable, Identifiable, Sendable {
-    case none, on, minimal, low, medium, high, xhigh, max
-    public var id: String { rawValue }
-    public var displayName: String { self == .none ? "Off" : self == .xhigh ? "Extra High" : rawValue.capitalized }
-}
+public typealias ChatReasoningEffort = FritzChatCore.ChatReasoningEffort
 public enum ChatSpeed: String, CaseIterable, Codable, Identifiable, Sendable {
     case standard, priority, flex
     public var id: String { rawValue }

@@ -57,7 +57,8 @@ targets:
         product: FritzUpdates
       - package: Fritz
         product: FritzState
-      - package: Textual
+      - package: Fritz
+        product: FritzChatMarkdown
       - package: Inferno
       - package: SwiftOpenUI
         product: OpenUI

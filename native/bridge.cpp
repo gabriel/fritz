@@ -125,7 +125,7 @@ static size_t available_system_memory() {
     uint64_t physical = 0;
     size_t length = sizeof(physical);
     require(status == KERN_SUCCESS && sysctlbyname("hw.memsize", &physical, &length, nullptr, 0) == 0,
-            "Fritz could not measure system memory. Retry or choose a fixed Context Budget.");
+            "Could not measure available memory. Close other apps and try again.");
 
     // Match the workspace's memory estimate: file-backed pages and purgeable
     // memory can be reclaimed. Wired, compressed, and private pages count as used.
@@ -196,13 +196,13 @@ extern "C" char * fl_gguf_metadata(const char * path) {
         const std::unique_ptr<gguf_context, decltype(&gguf_free)> metadata{
             gguf_init_from_file(path, {true, nullptr}), gguf_free
         };
-        require(bool(metadata), "The downloaded file could not be read as a GGUF model.");
+        require(bool(metadata), "The file could not be read as a GGUF model.");
         const auto arch_key = gguf_find_key(metadata.get(), "general.architecture");
         require(arch_key >= 0 && gguf_get_kv_type(metadata.get(), arch_key) == GGUF_TYPE_STRING,
                 "The GGUF does not declare a model architecture.");
         const std::string arch = gguf_get_val_str(metadata.get(), arch_key);
         require(llm_arch_from_string(arch) != LLM_ARCH_UNKNOWN,
-                "This GGUF architecture is not supported by Fritz.");
+                "This GGUF architecture is unsupported. Choose a different chat model.");
         const auto template_key = gguf_find_key(metadata.get(), "tokenizer.chat_template");
         require(template_key >= 0 && gguf_get_kv_type(metadata.get(), template_key) == GGUF_TYPE_STRING
                 && *gguf_get_val_str(metadata.get(), template_key),
@@ -346,10 +346,12 @@ extern "C" Model * fl_model_load(const char * path, int context, int minimum_con
         result->weights.reset(llama_model_load_from_file(path, params));
         control.check();
         require(bool(result->weights), "llama.cpp could not load the local GGUF. Check model integrity and available memory.");
+#ifdef FRITZ_DECISION
         if (!chat && llama_model_meta_val_str(result->weights.get(), "pplx_decider.protocol_version", nullptr, 0) > 0) {
             // Decider Flash uses noncausal attention, so its prompt must fit in one microbatch.
             config.n_batch = config.n_ubatch = config.n_ctx;
         }
+#endif
         result->context.reset(llama_init_from_model(result->weights.get(), config));
         control.check();
         require(bool(result->context), "llama.cpp could not allocate the local context. Close other models or reduce context size.");
@@ -367,6 +369,7 @@ extern "C" Model * fl_model_load(const char * path, int context, int minimum_con
         return nullptr;
     }
 }
+#ifdef FRITZ_DECISION
 extern "C" char * fl_tokenize(Model * model, const char * text, bool special) {
     try {
         return copy(json({{"tokens",common_tokenize(llama_model_get_vocab(model->weights.get()),text,special,true)}}).dump());
@@ -469,6 +472,8 @@ extern "C" char * fl_decision_readouts(Model * model, const uint32_t * ids, size
         return copy(json({{"logits",rows}}).dump());
     } catch (const std::exception & e) { return copy(json({{"error",e.what()}}).dump()); }
 }
+#endif
+
 extern "C" char * fl_chat(Model * model, const char * input, Cancel cancel, void * cancel_data,
                           Emit emit, void * emit_data) {
     try {

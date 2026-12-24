@@ -1,0 +1,32 @@
+[package]
+name = "fritz-gguf"
+version = "0.1.1"
+edition = "2024"
+rust-version = "1.97.1"
+license = "AGPL-3.0-only"
+description = "Fritz's llama.cpp runtime and verified local model storage"
+publish = false
+
+[features]
+# Only the full Fritz runtime scores decision prompts.
+decision = []
+# The host may opt into the curated public chat weights without provider metadata.
+chat-catalog = []
+
+[dependencies]
+anyhow = "1"
+fs2 = "0.4"
+futures-util = "0.3"
+hex = "0.4"
+libc = "0.2"
+reqwest = { version = "=0.13.5", default-features = false, features = ["rustls", "stream"] }
+serde_json = "1"
+serde = { version = "1", features = ["derive"] }
+sha2 = "0.11"
+tokio = { version = "1", features = ["macros", "rt", "fs", "io-util", "sync", "time"] }
+
+[build-dependencies]
+serde_json = "1"
+
+[dev-dependencies]
+tempfile = "3"

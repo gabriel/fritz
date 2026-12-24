@@ -102,12 +102,17 @@ extension EnvironmentValues {
     @Entry var fritzAllowsGlass = true
 }
 
-struct FritzActionStyle: ViewModifier {
+package struct FritzActionStyle: ViewModifier {
     @Environment(\.fritzAllowsGlass) private var allowsGlass
     let isPrimary: Bool
     let shape: ButtonBorderShape
 
-    @ViewBuilder func body(content: Content) -> some View {
+    package init(isPrimary: Bool, shape: ButtonBorderShape) {
+        self.isPrimary = isPrimary
+        self.shape = shape
+    }
+
+    @ViewBuilder package func body(content: Content) -> some View {
         if #available(macOS 26.0, *), allowsGlass {
             if isPrimary {
                 content.buttonStyle(.glassProminent).buttonBorderShape(shape)

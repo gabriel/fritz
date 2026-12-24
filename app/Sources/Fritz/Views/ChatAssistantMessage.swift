@@ -1,8 +1,8 @@
 import Fritz
+import FritzChatMarkdown
 import FritzUI
 import OpenUI
 import SwiftUI
-import Textual
 
 struct ChatAssistantMessage: View {
     let content: String
@@ -44,13 +44,7 @@ struct ChatAssistantMessage: View {
         }
     }
 
-    @ViewBuilder
     private func markdown(_ text: String) -> some View {
-        let view = StructuredText(markdown: text).textual.structuredTextStyle(.gitHub)
-        if isVisualEffectCopy {
-            view.textual.textSelection(.disabled)
-        } else {
-            view.textual.textSelection(.enabled)
-        }
+        ChatMarkdown(text, selectable: !isVisualEffectCopy)
     }
 }

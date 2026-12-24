@@ -83,14 +83,7 @@ import Observation
     private(set) var installedURL: URL?
     private(set) var downloadDirectory: URL?
     private(set) var completedDownloadID: String?
-    var activeStatus: String? {
-        guard isDownloading else { return nil }
-        if case let .downloading(downloaded, total, _) = state {
-            let progress = (Double(downloaded) / Double(total)).formatted(.percent.precision(.fractionLength(0)))
-            return "Downloading \(progress)"
-        }
-        return "Preparing download…"
-    }
+    var activeStatus: String? { isDownloading ? state.downloadStatus : nil }
     private let model: NativeModelDescriptor
     @ObservationIgnored private weak var store: (any ModelsProviderStore)?
     @ObservationIgnored private let onInstalled: () -> Void

@@ -312,19 +312,7 @@ pub(crate) fn checked_effort<'a>(
     requested: Option<&'a str>,
 ) -> Result<Option<(&'a str, &'static Value)>> {
     let option = model_context::reasoning_option(kind, model);
-    let Some(effort) = requested.or_else(|| option?["default"].as_str()) else {
-        return Ok(None);
-    };
-    let option = option.context("Unsupported reasoning effort for this model.")?;
-    let supported = if option["type"] == "toggle" {
-        matches!(effort, "none" | "on")
-    } else {
-        option["values"]
-            .as_array()
-            .is_some_and(|values| values.iter().any(|value| value == effort))
-    };
-    anyhow::ensure!(supported, "Unsupported reasoning effort for this model.");
-    Ok(Some((effort, option)))
+    fritz_gguf::thinking::checked_effort(option, requested)
 }
 
 pub(crate) fn payload(

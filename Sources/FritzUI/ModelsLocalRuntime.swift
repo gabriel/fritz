@@ -209,28 +209,7 @@ import Security
         }
     }
 
-    /// System-wide physical memory in use, including wired and compressed pages.
-    public static var usedMemoryBytes: UInt64? {
-        guard let (stats, pageSize) = memoryStatistics() else { return nil }
-        let occupied = Int64(stats.internal_page_count) + Int64(stats.wire_count)
-            + Int64(stats.compressor_page_count) - Int64(stats.purgeable_count)
-        return min(UInt64(max(0, occupied)) * pageSize, ProcessInfo.processInfo.physicalMemory)
-    }
-
-    private static func memoryStatistics() -> (vm_statistics64, UInt64)? {
-        let host = mach_host_self()
-        defer { mach_port_deallocate(mach_task_self_, host) }
-        var stats = vm_statistics64()
-        var count = mach_msg_type_number_t(MemoryLayout<vm_statistics64>.size / MemoryLayout<integer_t>.size)
-        let result = withUnsafeMutablePointer(to: &stats) {
-            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
-                host_statistics64(host, HOST_VM_INFO64, $0, &count)
-            }
-        }
-        var pageSize: vm_size_t = 0
-        guard result == KERN_SUCCESS, host_page_size(host, &pageSize) == KERN_SUCCESS else { return nil }
-        return (stats, UInt64(pageSize))
-    }
+    public static var usedMemoryBytes: UInt64? { LocalModelStatus.usedMemoryBytes }
 
     public func startService() {
         guard !isShuttingDown, process == nil else { return }

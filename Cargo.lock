@@ -1114,6 +1114,7 @@ dependencies = [
  "chrono",
  "clap",
  "fritz-cloudflare",
+ "fritz-gguf",
  "fritz-harness",
  "fritz-integrations",
  "fritz-provider",
@@ -1206,6 +1207,23 @@ version = "0.1.0"
 dependencies = [
  "fritz-integration-core",
  "serde_json",
+]
+
+[[package]]
+name = "fritz-gguf"
+version = "0.1.1"
+dependencies = [
+ "anyhow",
+ "fs2",
+ "futures-util",
+ "hex",
+ "libc",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]

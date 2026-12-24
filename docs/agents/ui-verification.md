@@ -1,5 +1,11 @@
 # Native UI verification
 
+Fritz and [Hancho](https://github.com/gabriel/hancho) use the same chat,
+project and Local Models views in `FritzChatUI`. Keep host-specific actions in
+the host. Exercise the local-only presentation when changing those views.
+Hancho owns its app tests and screenshots in its repository.
+
+
 Use `mise build` for incremental Debug builds of the complete staged app during
 UI development and verification. Use the mock-provider setup in
 [runtime verification](runtime-verification.md). Inspect the actual native

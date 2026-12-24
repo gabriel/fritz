@@ -1,10 +1,11 @@
+import FritzUI
 import SwiftUI
 
 enum ChatVisualStyle {
-    static let minimumWindowWidth: CGFloat = 540
-    static let contentMaxWidth: CGFloat = 720
-    static let horizontalPadding: CGFloat = 24
-    static let transcriptSpacing: CGFloat = 28
+    static let minimumWindowWidth = ChatLayout.minimumWindowWidth
+    static let contentMaxWidth = ChatLayout.contentMaxWidth
+    static let horizontalPadding = ChatLayout.horizontalPadding
+    static let transcriptSpacing = ChatLayout.transcriptSpacing
     static let composerCornerRadius = FritzWindowStyle.cornerRadius
     static let composerShadowRadius: CGFloat = 6
     static let composerShadowY: CGFloat = 2

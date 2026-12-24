@@ -4,7 +4,8 @@ const LEGACY_CHAT_CONTEXT_TOKENS: u32 = 8192;
 use crate::harness::emulation;
 pub mod inference;
 pub mod models;
-pub(crate) mod native;
+use fritz_gguf::literal_text;
+pub(crate) use fritz_gguf::native;
 pub mod ollama;
 
 use crate::{harness::Call, provider::ChatRequest};
@@ -76,11 +77,6 @@ pub async fn shutdown() {
     }
 }
 
-// Escape literal chat-template delimiters only at the local request boundary.
-// Stored/UI transcript text and native role/call metadata remain unchanged.
-fn literal_text(text: &str) -> String {
-    text.replace("<|", "＜|")
-}
 #[derive(Clone)]
 struct NativeCall {
     id: String,
@@ -151,25 +147,9 @@ enum Record {
 }
 
 fn thinking_settings(model: &str, requested: Option<&str>) -> Result<Value> {
-    let mut settings = json!({});
-    if let Some((effort, option)) =
-        crate::provider::checked_effort(crate::config::ProviderKind::Fritz, model, requested)?
-    {
-        settings["disable_thinking"] = json!(effort == "none");
-        // Most switchable templates turn thinking off via enable_thinking alone.
-        // Inkling and North instead expect an explicit string in reasoning_effort.
-        if effort == "none" {
-            if let Some(value) = option["off_value"].as_str() {
-                settings["reasoning_effort"] = json!(value);
-            }
-        } else if effort != "on" {
-            let parameter = option["parameter"].as_str().unwrap_or("reasoning_effort");
-            settings[parameter] = json!(effort);
-        }
-    } else {
-        settings["disable_thinking"] = json!(models::manifest(model)?.disable_thinking);
-    }
-    Ok(settings)
+    let option =
+        crate::provider::model_context::reasoning_option(crate::config::ProviderKind::Fritz, model);
+    fritz_gguf::thinking::settings(option, requested, models::manifest(model)?.disable_thinking)
 }
 
 pub(crate) struct Session {

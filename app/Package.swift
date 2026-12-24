@@ -12,7 +12,6 @@ let package = Package(
         .package(url: "https://github.com/gabriel/swift-toast.git", exact: "0.1.1"),
         .package(url: "https://github.com/rel-me/swift-openui.git", exact: "0.1.0"),
         .package(url: "https://github.com/pointfreeco/swift-snapshot-testing", exact: "1.19.7"),
-        .package(url: "https://github.com/gonzalezreal/textual", exact: "0.5.0"),
         .package(url: "https://github.com/twostraws/Inferno", revision: "a40c7a0bdec03aae1bd0b96c41d6a75451bafd2c"),
     ],
     targets: [
@@ -25,13 +24,14 @@ let package = Package(
             .product(name: "FormsUI", package: "swift-forms-ui"),
             .product(name: "SettingsUI", package: "swift-settings-ui"),
             .product(name: "ToastUI", package: "swift-toast"),
-            .product(name: "Textual", package: "textual"),
+            .product(name: "FritzChatMarkdown", package: "Fritz"),
             .product(name: "OpenUI", package: "swift-openui"),
             .product(name: "Inferno", package: "Inferno"),
         ], path: "Sources/Fritz", resources: [.copy("Skills")]),
         .testTarget(name: "FritzTests", dependencies: ["FritzApp"]),
         .testTarget(name: "FritzDialogSnapshotTests", dependencies: [
             "FritzApp",
+            .product(name: "FritzChatUI", package: "Fritz"),
             .product(name: "SnapshotTesting", package: "swift-snapshot-testing"),
         ], exclude: ["__Snapshots__"]),
     ]

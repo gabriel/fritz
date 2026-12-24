@@ -51,15 +51,11 @@ public struct ModelsCatalogView: View {
     let onUseModel: ((ChatModelOption) -> Void)?
     @State private var query = ""
     @State private var remoteSortOrder: [RemoteProviderSort] = []
-    @AppStorage("localModels.sortOrder") private var localSortData: Data?
     @State private var category: AIModelCategory?
     @AppStorage("localModels.kind") private var localKind: OllamaModelListing.Kind?
     @AppStorage("localModels.source") private var localSource: LocalSource = .fritz
-    @AppStorage("localModels.downloadFilter") private var downloadFilter: DownloadFilter = .all
-    @AppStorage("localModels.runnableOnly") private var runnableOnly = false
-    @AppStorage("localModels.abliteratedOnly") private var abliteratedOnly = false
+    @State private var localReset: UUID?
     @State private var requiredCapabilities: Set<String> = []
-    private let hardware = LocalModelHardware.current
     @State private var inventoryRevision = 0
     @State private var installedDecisionIDs: Set<String>?
     @State private var decisionInventoryError: String?
@@ -104,172 +100,92 @@ public struct ModelsCatalogView: View {
         case all, fritz, ollama
     }
 
-    private enum DownloadFilter: String, CaseIterable {
-        case all = "All Download States"
-        case downloaded = "Downloaded"
-        case notDownloaded = "Not Downloaded"
-    }
-
     private func isDownloaded(_ model: ChatModelOption) -> Bool? {
         if model.category == .decision { return installedDecisionIDs?.contains(model.modelID) }
         guard runtime.hasCheckedInventory else { return nil }
         return runtime.installedIDs.contains(model.modelID)
     }
 
-    private func matchesDownloadFilter(_ model: ChatModelOption) -> Bool {
-        switch downloadFilter {
-        case .all: true
-        case .downloaded: isDownloaded(model) == true
-        case .notDownloaded: isDownloaded(model) == false
-        }
-    }
-
-    private struct LocalModelRow: Identifiable {
-        let model: ChatModelOption
-        let descriptor: NativeModelDescriptor?
-        let status: String
-        let isRunning: Bool
-        let quantizedKVCache: Bool
-        let automaticContextFit: UInt32?
-        var id: String { model.id }
-        var kind: OllamaModelListing.Kind { model.category == .decision ? .decision : .llm }
-        var context: ModelContext? { descriptor?.context ?? model.context }
-        var maximumContext: UInt32? { context?.windowTokens ?? context?.inputTokens }
-        var contextTokens: UInt32? {
-            kind == .llm ? automaticContextFit ?? maximumContext : maximumContext
-        }
-    }
-
-    private enum LocalModelTableRow: Identifiable {
-        case model(LocalModelRow)
-        case ollama(OllamaModelListing)
-
-        var id: String {
-            switch self {
-            case .model(let row): row.id
-            case .ollama(let listing): "ollama:\(listing.id)"
-            }
-        }
-
-        var modelRow: LocalModelRow? {
-            if case .model(let row) = self { return row }
-            return nil
-        }
-
-        var name: String {
-            switch self {
-            case .model(let row): row.model.displayName
-            case .ollama(let listing): listing.name
-            }
-        }
-
-        var releaseDate: String? {
-            switch self {
-            case .model(let row): row.descriptor?.releaseDate
-            case .ollama(let listing): listing.releaseDate
-            }
-        }
-
-        var status: String { modelRow?.status ?? "Ollama Library" }
-
-        var downloadBytes: Double? {
-            switch self {
-            case .model(let row): row.descriptor.map { Double($0.size) }
-            case .ollama(let listing): listing.referenceVariant?.downloadSizes.first.flatMap(ollamaSizeInBytes)
-            }
-        }
-
-        var memoryBytes: Double? {
-            switch self {
-            case .model(let row): row.descriptor?.estimatedMemoryBytes(quantized: row.quantizedKVCache)
-            case .ollama(let listing): listing.libraryMemoryBytes
-            }
-        }
-
-        var contextTokens: UInt64? {
-            switch self {
-            case .model(let row): row.contextTokens.map(UInt64.init)
-            case .ollama(let listing): listing.libraryContextTokens
-            }
-        }
-
-        var ollamaListing: OllamaModelListing? {
-            if case .ollama(let listing) = self { return listing }
-            return modelRow?.descriptor?.ollamaListing
-        }
-    }
-
-    private struct LocalModelSort: SortComparator, Codable {
-        enum Column: String, Codable {
-            case name, released, status, download, memory, context
-        }
-
-        let column: Column
-        var order: SortOrder = .forward
-
-        func compare(_ lhs: LocalModelTableRow, _ rhs: LocalModelTableRow) -> ComparisonResult {
-            switch column {
-            case .name: compareValues(lhs.name, rhs.name, using: { $0.localizedStandardCompare($1) })
-            case .released: compareValues(lhs.releaseDate, rhs.releaseDate)
-            case .status: compareValues(lhs.status, rhs.status, using: { $0.localizedStandardCompare($1) })
-            case .download: compareValues(lhs.downloadBytes, rhs.downloadBytes)
-            case .memory: compareValues(lhs.memoryBytes, rhs.memoryBytes)
-            case .context: compareValues(lhs.contextTokens, rhs.contextTokens)
-            }
-        }
-    }
-
-    private var localSortOrder: Binding<[LocalModelSort]> {
-        Binding {
-            if let localSortData, let sort = try? JSONDecoder().decode([LocalModelSort].self, from: localSortData) {
-                return sort
-            }
-            return [LocalModelSort(column: .released, order: .reverse)]
-        } set: { sort in
-            localSortData = try? JSONEncoder().encode(sort)
-        }
-    }
-
-    private var localRows: [LocalModelRow] {
+    private var localCatalog: some View {
         let descriptors = Dictionary(uniqueKeysWithValues: store.nativeModelCatalog.map { ($0.id, $0) })
         let sessions = runtime.sessions
         let models = store.availableModels.filter {
-            location.contains($0) && (localKind == nil || localKind?.category == $0.category)
-                && matchesDownloadFilter($0) && (query.isEmpty
-                    || $0.displayName.localizedStandardContains(query)
-                    || $0.modelID.localizedStandardContains(query)
-                    || $0.guidance.details.localizedStandardContains(query)
-                    || descriptors[$0.modelID]?.catalogCapabilities.joined(separator: " ").localizedStandardContains(query) == true
-                    || descriptors[$0.modelID]?.ollamaListing?.matchesCatalogSearch(query) == true
-                    || (descriptors[$0.modelID]?.family ?? $0.displayProvider.displayName)
-                        .localizedStandardContains(query))
+            ModelsLocation.local.contains($0) && (localKind == nil || localKind?.category == $0.category)
+                && (localSource != .ollama || descriptors[$0.modelID]?.isFromOllama == true)
         }
-        return models.compactMap { model in
-            let descriptor = descriptors[model.modelID]
-            guard localSource != .ollama || descriptor?.isFromOllama == true,
-                  requiredCapabilities.isSubset(of: descriptor?.catalogCapabilities ?? []),
-                  !runnableOnly || descriptor.map(hardware.canRun) == true,
-                  !abliteratedOnly || descriptor?.isAbliterated == true else { return nil }
-            // Read observable status while building the rows, before Table renders its cells.
-            let isRunning = sessions[model.modelID]?.status == .running
-            let status = store.modelDownloads[model.modelID]?.activeStatus
-                ?? (isRunning ? ModelsRuntimeSession.Status.running.title : self.status(model))
-            let quantized = isKVCacheQuantized(model.modelID)
-            return LocalModelRow(model: model, descriptor: descriptor, status: status, isRunning: isRunning,
-                                 quantizedKVCache: quantized,
-                                 automaticContextFit: automaticContextFits[quantized]?[model.modelID])
+        let listings = NativeModelDescriptor.standaloneOllamaListings.filter {
+            localSource != .fritz && (localKind == nil || $0.kind == localKind)
         }
-    }
-
-    private var ollamaRows: [LocalModelTableRow] {
-        guard localSource != .fritz, downloadFilter == .all,
-              !runnableOnly, !abliteratedOnly else { return [] }
-        return NativeModelDescriptor.standaloneOllamaListings.compactMap { listing in
-            guard localKind == nil || listing.kind == localKind,
-                  requiredCapabilities.isSubset(of: listing.catalogCapabilities),
-                  query.isEmpty || listing.matchesCatalogSearch(query) else { return nil }
-            return .ollama(listing)
+        let capabilities = Set(store.nativeModelCatalog.flatMap(\.catalogCapabilities)
+                               + NativeModelDescriptor.standaloneOllamaListings.flatMap(\.catalogCapabilities))
+        // Read each observable status before Table asks for the visible cells.
+        let rows = models.map { model in
+            let id = model.modelID
+            let descriptor = descriptors[id]
+            let running = sessions[id]?.status == .running
+            let status = store.modelDownloads[id]?.activeStatus
+                ?? (running ? ModelsRuntimeSession.Status.running.title : self.status(model))
+            let kind: OllamaModelListing.Kind = model.category == .decision ? .decision : .llm
+            let cache = model.provider == .fritz ? LocalModelRow.Cache(
+                quantized: quantizedKVCacheModelIDs?.wrappedValue.contains(id) == true,
+                standardFit: automaticContextFits[false]?[id], quantizedFit: automaticContextFits[true]?[id]
+            ) : nil
+            return LocalModelRow(id: model.id, name: model.displayName, kind: kind.rawValue,
+                help: [id, model.guidance.details].joined(separator: "\n"),
+                searchTerms: descriptor?.ollamaListing?.searchTerms ?? [descriptor?.family ?? model.displayProvider.displayName],
+                descriptor: descriptor, status: status, isRunning: running, installed: isDownloaded(model),
+                context: model.context, isChat: kind == .llm, cache: cache)
         }
+        return LocalModelsCatalog(
+            rows: rows + listings.map(\.catalogRow), capabilities: capabilities,
+            allowsDownloadFilters: localSource != .ollama,
+            clearHostFilters: localKind != nil || localSource != .all ? { localKind = nil; localSource = .all } : nil,
+            resetID: localReset, importStatus: store.huggingFaceImport.selectedFile.flatMap { store.modelDownloads[$0.id]?.activeStatus },
+            importModel: { showsHuggingFaceImport = true },
+            setUp: { id in
+                if let model = models.first(where: { $0.id == id }) { presentSetup(for: model) }
+                else { ollamaDetails = listings.first { $0.rowID == id } }
+            }
+        ) {
+            HStack(spacing: 6) {
+                ModelPickerFilterButton(title: "Local", isSelected: localSource == .fritz) {
+                    localSource = localSource == .fritz ? .all : .fritz
+                }
+                .help("Filter Fritz-managed models")
+                ModelPickerFilterButton(title: "Ollama", isSelected: localSource == .ollama) {
+                    localSource = localSource == .ollama ? .all : .ollama
+                }
+                .help("Filter Ollama-sourced models and Library listings")
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Source")
+            .padding(.trailing, 12)
+        } kinds: {
+            HStack(spacing: 6) {
+                ForEach(OllamaModelListing.Kind.allCases, id: \.self) { kind in
+                    ModelPickerFilterButton(title: kind.filterTitle, isSelected: localKind == kind) {
+                        localKind = localKind == kind ? nil : kind
+                    }
+                }
+            }
+            .fixedSize()
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Model Type")
+        } actions: { id in
+            if let model = models.first(where: { $0.id == id }) {
+                if let listing = descriptors[model.modelID]?.ollamaListing {
+                    Button("Ollama Details…") { ollamaDetails = listing }
+                }
+                if let transfer = store.modelDownloads[model.modelID], transfer.isDownloading {
+                    Button("Stop Download") { transfer.stopDownload() }
+                }
+                if let connectionID = model.connectionID,
+                   let connection = store.connections.first(where: { $0.id == connectionID }) {
+                    Button("Remove Connection…", role: .destructive) { removing = connection }
+                }
+            }
+        }
+        .task(id: inventoryRevision) { await refreshInventory() }
     }
 
     private func remoteTags(_ model: ChatModelOption) -> [String] {
@@ -292,33 +208,6 @@ public struct ModelsCatalogView: View {
         if model.displayName.localizedCaseInsensitiveContains("code")
             || model.displayName.localizedCaseInsensitiveContains("coding") { tags.append("Coding") }
         return tags
-    }
-
-    private var localCapabilityOptions: some View {
-        let options = Set(store.nativeModelCatalog.flatMap(\.catalogCapabilities)
-                          + NativeModelDescriptor.standaloneOllamaListings.flatMap(\.catalogCapabilities))
-        return Group {
-            if !requiredCapabilities.isEmpty {
-                Button("Clear Capabilities") { requiredCapabilities.removeAll() }
-                Divider()
-            }
-            ForEach(options.union(requiredCapabilities).sorted(), id: \.self) { tag in
-                Toggle(tag, isOn: Binding(
-                    get: { requiredCapabilities.contains(tag) },
-                    set: { selected in
-                        if selected { requiredCapabilities.insert(tag) }
-                        else { requiredCapabilities.remove(tag) }
-                    }))
-            }
-        }
-    }
-
-    private var selected: ChatModelOption? {
-        localRows.first { $0.id == selection }?.model
-    }
-
-    private var selectedOllamaListing: OllamaModelListing? {
-        ollamaRows.first { $0.id == selection }?.ollamaListing
     }
 
     private var connections: [ProviderConnection] {
@@ -490,296 +379,31 @@ public struct ModelsCatalogView: View {
         }
     }
 
-    private var localModelTable: some View {
-        let rows = localRows
-        let listings = ollamaRows
-        let sortOrder = localSortOrder
-        let tableRows = (rows.map(LocalModelTableRow.model) + listings)
-            .sorted(using: sortOrder.wrappedValue + [LocalModelSort(column: .name)])
-        return Table(tableRows, selection: $selection, sortOrder: sortOrder) {
-            TableColumn("Model", sortUsing: LocalModelSort(column: .name)) { row in
-                switch row {
-                case .model(let model):
-                    modelName(model.model.displayName, type: model.kind.rawValue,
-                              unverified: model.descriptor?.runtimeVerified == false)
-                        .help([model.model.modelID, model.model.guidance.details].joined(separator: "\n"))
-                case .ollama(let listing):
-                    modelName(listing.name, type: listing.kind.rawValue)
-                        .help([listing.id, listing.description].compactMap { $0 }.joined(separator: "\n"))
-                }
-            }.width(min: 180, max: .infinity)
-            TableColumn("Capabilities") { row in
-                let tags = row.modelRow?.descriptor?.catalogCapabilities ?? row.ollamaListing?.catalogCapabilities ?? []
-                capabilityCell(tags)
-            }.width(114)
-            TableColumn("Released", sortUsing: LocalModelSort(column: .released)) { row in
-                Text(row.releaseDate ?? "—")
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-            }.width(82)
-            TableColumn("Status", sortUsing: LocalModelSort(column: .status)) { row in
-                if let model = row.modelRow {
-                    Text(model.status)
-                        .foregroundStyle(model.isRunning ? .green : .secondary)
-                        .lineLimit(1)
-                        .help(model.status)
-                } else {
-                    Text(row.status).foregroundStyle(.secondary)
-                }
-            }.width(106)
-            TableColumn("Download", sortUsing: LocalModelSort(column: .download)) { row in
-                if let descriptor = row.modelRow?.descriptor {
-                    Text(compactSize(descriptor.size))
-                        .help("\(descriptor.size.formatted()) bytes to download")
-                        .monospacedDigit()
-                } else if case .ollama(let listing) = row {
-                    Text(listing.libraryDownloadSize)
-                        .help(listing.libraryDownloadDetails)
-                        .monospacedDigit()
-                }
-            }.width(66)
-            TableColumn("Est. RAM", sortUsing: LocalModelSort(column: .memory)) { row in
-                if let model = row.modelRow, let descriptor = model.descriptor {
-                    let estimate = localMemory(for: descriptor, quantized: model.quantizedKVCache)
-                    Text(estimate.title)
-                        .help(estimate.details)
-                        .accessibilityLabel(estimate.details)
-                        .monospacedDigit()
-                        .lineLimit(1)
-                } else if case .ollama(let listing) = row {
-                    Text(listing.libraryMemoryEstimate)
-                        .help(listing.libraryMemoryDetails)
-                        .accessibilityLabel(listing.libraryMemoryDetails)
-                        .monospacedDigit()
-                        .lineLimit(1)
-                } else if row.modelRow != nil {
-                    Text("—").help("RAM estimate unavailable.")
-                }
-            }.width(71)
-            TableColumn("Context", sortUsing: LocalModelSort(column: .context)) { row in
-                if let model = row.modelRow {
-                    let context = localContext(for: model)
-                    HStack(spacing: 6) {
-                        Text(context.title)
-                            .help(context.details)
-                            .accessibilityLabel(context.details)
-                        if model.model.provider == .fritz {
-                            let quantized = model.quantizedKVCache
-                            let advised = model.descriptor?.recommendsQuantizedKVCache(on: hardware) == true
-                            let cache = quantized ? "8-bit" : advised ? "8-bit advised" : "Standard"
-                            Text(cache)
-                                .font(.caption)
-                                .foregroundStyle(!quantized && advised ? .orange : .secondary)
-                                .help(kvCacheDetails(for: model, advised: advised))
-                                .accessibilityLabel("KV cache: \(cache)")
-                        }
+    private func remoteFilters(capabilities: [String]) -> some View {
+        HStack(alignment: .top, spacing: 0) {
+            WrappingHStackLayout(spacing: 6) {
+                ForEach(capabilities, id: \.self) { tag in
+                    ModelPickerFilterButton(title: tag, isSelected: requiredCapabilities.contains(tag)) {
+                        requiredCapabilities.formSymmetricDifference([tag])
                     }
-                    .lineLimit(1)
-                } else if case .ollama(let listing) = row {
-                    Text(listing.libraryContextWindow).lineLimit(1)
-                        .help(listing.libraryContextDetails)
+                    .help("Filter by all selected capabilities.")
                 }
-            }.width(131)
-
-        }
-        .scrollIndicators(.never, axes: .horizontal)
-        .accessibilityLabel("Local Models")
-        .contextMenu(forSelectionType: String.self) { ids in
-            if let listing = listings.first(where: { ids.contains($0.id) })?.ollamaListing {
-                Button("Model Details…") { ollamaDetails = listing }
-            }
-            if let id = ids.first, let row = rows.first(where: { $0.id == id }) {
-                Button("Set Up Model…") { presentSetup(for: row.model) }
-                if let listing = row.descriptor?.ollamaListing {
-                    Button("Ollama Details…") { ollamaDetails = listing }
-                }
-                if let transfer = store.modelDownloads[row.model.modelID], transfer.isDownloading {
-                    Button("Stop Download") { transfer.stopDownload() }
-                }
-                if let connectionID = row.model.connectionID,
-                   let connection = store.connections.first(where: { $0.id == connectionID }) {
-                    Button("Remove Connection…", role: .destructive) { removing = connection }
+                if category != nil || !requiredCapabilities.isEmpty {
+                    Button("Clear") {
+                        category = nil
+                        requiredCapabilities.removeAll()
+                    }
+                    .buttonStyle(.borderless)
+                    .frame(height: 26)
                 }
             }
-            if !ids.isEmpty { Divider() }
-            Menu("Filter Models") { localFilterOptions }
-        } primaryAction: { ids in
-            if let id = ids.first, let row = rows.first(where: { $0.id == id }) { presentSetup(for: row.model) }
-            if let listing = listings.first(where: { ids.contains($0.id) })?.ollamaListing {
-                ollamaDetails = listing
-            }
-        }
-    }
-
-    private func capabilityCell(_ tags: [String]) -> some View {
-        let summary = tags.joined(separator: ", ")
-        return HStack(spacing: 4) {
-            if tags.contains("Emulated tools") { Text("Emulated") }
-            else if tags.contains("Native tools") { Text("Native") }
-            else if tags.contains("Tools") { Text("Tools") }
-            if tags.contains("Verified tools") { Image(systemName: "checkmark.seal.fill").foregroundStyle(.green) }
-            if tags.contains("Reasoning") { Image(systemName: "brain") }
-            if tags.contains("Vision") { Image(systemName: "eye") }
-            if tags.contains("Coding") { Image(systemName: "chevron.left.forwardslash.chevron.right") }
-            if tags.contains("Audio") { Image(systemName: "waveform") }
-            if tags.isEmpty { Text("—") }
-        }
-        .font(.caption).lineLimit(1).foregroundStyle(.secondary)
-        .help(summary)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(summary)
-    }
-
-    private func modelName(_ name: String, type: String, unverified: Bool = false) -> some View {
-        HStack(spacing: 6) {
-            Text(name)
-            Text(unverified ? "\(type) · Unverified" : type)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: true, vertical: false)
-        }
-        .lineLimit(1)
-        .accessibilityElement(children: .combine)
-    }
-
-    private func isKVCacheQuantized(_ modelID: String) -> Bool {
-        quantizedKVCacheModelIDs?.wrappedValue.contains(modelID) == true
-    }
-
-    private func kvCacheDetails(for row: LocalModelRow, advised: Bool) -> String {
-        let id = row.model.modelID
-        var details = advised
-            ? "On this Mac, an 8-bit chat KV cache can help this model fit in memory."
-            : "An 8-bit chat KV cache uses less memory."
-        if let standard = automaticContextFits[false]?[id],
-           let quantized = automaticContextFits[true]?[id] {
-            details += " Automatic last fit \(standard.formatted()) tokens with Standard and \(quantized.formatted()) with 8-bit."
-        }
-        return details
-    }
-
-    private func localMemory(for model: NativeModelDescriptor, quantized: Bool) -> (title: String, details: String) {
-        let gibibyte = 1_073_741_824.0
-        let weights = Double(model.residentWeightBytes) / gibibyte
-        let weightsTitle = compactRAM(weights)
-        let format = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(0...2))
-        guard let cache = model.kvCacheEstimate else {
-            return (weightsTitle, "About \(weights.formatted(format)) GiB for model weights. Cache and compute memory estimates are unavailable.")
-        }
-
-        let context = "\(cache.tokens.formatted()) tokens"
-        func details(for cacheBytes: UInt64, mode: String) -> String {
-            let cacheSize = Double(cacheBytes) / gibibyte
-            let total = (weights + cacheSize).formatted(format)
-            return "\(mode) uses about \(total) GiB (\(cacheSize.formatted(format)) GiB for the KV cache)."
-        }
-
-        let standard = details(for: cache.standardBytes, mode: "Standard")
-        let overhead = "Compute buffers and other runtime allocations add memory."
-        let estimate = "At \(context), \(standard)"
-        if let quantizedBytes = cache.quantizedBytes {
-            let title = compactRAM(model.estimatedMemoryBytes(quantized: quantized) / gibibyte)
-            return ((quantized ? "≅" : "") + title,
-                    "\(estimate) \(details(for: quantizedBytes, mode: "8-bit")) \(overhead)")
-        }
-        if quantized {
-            return (weightsTitle, "8-bit KV cache estimate unavailable. The displayed value covers model weights. \(estimate) \(overhead)")
-        }
-        return (compactRAM(model.estimatedMemoryBytes(quantized: false) / gibibyte), "\(estimate) \(overhead)")
-    }
-
-    private func localContext(for row: LocalModelRow) -> (title: String, details: String) {
-        let context = row.context
-        guard let maximum = row.maximumContext, let available = row.contextTokens else {
-            return ("Unknown", "Context limit unknown")
-        }
-        guard row.model.category == .llm else {
-            return (ModelContext.compactTokenCount(UInt64(maximum)), context?.summary ?? "Context limit unknown")
-        }
-        let maximumTitle = ModelContext.compactTokenCount(UInt64(maximum))
-        let availableTitle = ModelContext.compactTokenCount(UInt64(available))
-        let title = available == maximum ? maximumTitle : "\(availableTitle)/\(maximumTitle)"
-        let maximumDetails = "Model maximum: \(maximum.formatted()) tokens."
-        if let fit = row.automaticContextFit {
-            return (title,
-                    "Last Automatic fit on this Mac: \(fit.formatted()) tokens. \(maximumDetails) Available memory can change between chats.")
-        }
-        return (title, "\(maximumDetails) Automatic fits the context to available memory when the model loads.")
-    }
-
-    private func compactSize(_ bytes: UInt64) -> String {
-        let number = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(0))
-        switch bytes {
-        case 999_500_000...: return "\((Double(bytes) / 1_000_000_000).formatted(number))G"
-        case 999_500...: return "\((Double(bytes) / 1_000_000).formatted(number))M"
-        case 1_000...: return "\((Double(bytes) / 1_000).formatted(number))K"
-        default: return "\(bytes.formatted())B"
-        }
-    }
-
-    private func modelFilters(capabilities: [String]) -> some View {
-        HStack(alignment: location == .local ? .center : .top, spacing: 0) {
-            if location == .local {
-                HStack(spacing: 6) {
-                    ModelPickerFilterButton(title: "Local", isSelected: localSource == .fritz) {
-                        setLocalSource(localSource == .fritz ? .all : .fritz)
-                    }
-                    .help("Filter Fritz-managed models")
-                    ModelPickerFilterButton(title: "Ollama", isSelected: localSource == .ollama) {
-                        setLocalSource(localSource == .ollama ? .all : .ollama)
-                    }
-                    .help("Filter Ollama-sourced models and Library listings")
-                }
-                .accessibilityElement(children: .contain)
-                .accessibilityLabel("Source")
-
-                ModelPickerFilterButton(title: "Runnable", isSelected: runnableOnly) {
-                    runnableOnly.toggle()
-                }
-                .disabled(localSource == .ollama)
-                .help("Runnable on this Mac")
-                .padding(.leading, 12)
-
-                Menu(requiredCapabilities.isEmpty ? "Capabilities" : "Capabilities (\(requiredCapabilities.count))") {
-                    localCapabilityOptions
-                }
-                .fixedSize()
-                .padding(.leading, 8)
-                .help("Filter by all selected capabilities. Local GGUFs use text only. Verified tools passed a call and result check.")
-                Spacer(minLength: 8)
-            } else {
-                WrappingHStackLayout(spacing: 6) {
-                    ForEach(capabilities, id: \.self) { tag in
-                        ModelPickerFilterButton(title: tag, isSelected: requiredCapabilities.contains(tag)) {
-                            requiredCapabilities.formSymmetricDifference([tag])
-                        }
-                        .help("Filter by all selected capabilities.")
-                    }
-                    if category != nil || !requiredCapabilities.isEmpty {
-                        Button("Clear") {
-                            category = nil
-                            requiredCapabilities.removeAll()
-                        }
-                        .buttonStyle(.borderless)
-                        .frame(height: 26)
-                    }
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.trailing, 8)
-            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.trailing, 8)
 
             HStack(spacing: 6) {
-                if location == .local {
-                    ForEach(OllamaModelListing.Kind.allCases, id: \.self) { kind in
-                        ModelPickerFilterButton(title: kind.filterTitle, isSelected: localKind == kind) {
-                            localKind = localKind == kind ? nil : kind
-                        }
-                    }
-                } else {
-                    ForEach(AIModelCategory.allCases) { type in
-                        ModelPickerFilterButton(title: type.title, isSelected: category == type) {
-                            category = category == type ? nil : type
-                        }
+                ForEach(AIModelCategory.allCases) { type in
+                    ModelPickerFilterButton(title: type.title, isSelected: category == type) {
+                        category = category == type ? nil : type
                     }
                 }
             }
@@ -792,16 +416,34 @@ public struct ModelsCatalogView: View {
         .overlay(alignment: .bottom) { Divider().accessibilityHidden(true) }
     }
 
-    public var body: some View {
+    private var remoteModels: some View {
         let (providers, capabilities) = remoteCatalog
         let selectedProvider = providers.first { $0.id == selection }
-        VStack(spacing: 0) {
-            modelFilters(capabilities: capabilities)
-            if location == .local {
-                localModelTable.task(id: inventoryRevision) { await refreshInventory() }
-            } else {
-                remoteProviderTable(providers)
+        return VStack(spacing: 0) {
+            remoteFilters(capabilities: capabilities)
+            remoteProviderTable(providers)
+        }
+        .navigationTitle(location.title)
+        .searchable(text: $query, placement: .toolbar, prompt: "Search Providers")
+        .toolbar {
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button("New Remote Model…", systemImage: "plus") { showsCustomSetup = true }
+                    .help("New Remote Model…")
+                Button("Set Up Provider…", systemImage: "pencil") {
+                    if let selectedProvider { setUpProvider(selectedProvider) }
+                }
+                .disabled(selectedProvider == nil)
+                .help("Set Up Provider…")
+                Button("Import…", systemImage: "square.and.arrow.down") { showsImport = true }
+                    .help("Import Providers…")
             }
+        }
+    }
+
+    public var body: some View {
+        VStack(spacing: 0) {
+            if location == .local { localCatalog }
+            else { remoteModels }
             if let error = store.error ?? (location == .local ? modelSettingsError : nil) {
                 Text(error).foregroundStyle(.red).textSelection(.enabled).padding()
             }
@@ -815,49 +457,10 @@ public struct ModelsCatalogView: View {
         .onChange(of: decisionFilterRequest, initial: true) {
             if decisionFilterRequest != nil {
                 requiredCapabilities.removeAll()
-                if location == .local { localKind = .decision }
+                if location == .local { localKind = .decision; localReset = decisionFilterRequest }
                 else { category = .decision }
                 selection = nil
                 decisionFilterRequest = nil
-            }
-        }
-        .navigationTitle(location.title)
-        .searchable(text: $query, placement: .toolbar,
-                    prompt: location == .local ? "Search Models" : "Search Providers")
-        .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                if location == .remote {
-                    Button("New Remote Model…", systemImage: "plus") { showsCustomSetup = true }
-                        .help("New Remote Model…")
-                } else {
-                    Button {
-                        showsHuggingFaceImport = true
-                    } label: {
-                        if let status = store.huggingFaceImport.transfer?.activeStatus {
-                            Label(status, systemImage: "square.and.arrow.down")
-                                .labelStyle(.titleAndIcon)
-                        } else {
-                            Label("Import from Hugging Face…", systemImage: "square.and.arrow.down")
-                        }
-                    }
-                    .help("Import from Hugging Face…")
-                }
-                let listing = location == .local ? selectedOllamaListing : nil
-                let setupTitle = if listing != nil { "Model Details…" }
-                    else if location == .local { "Set Up Model…" }
-                    else { "Set Up Provider…" }
-                Button(setupTitle, systemImage: listing == nil ? "pencil" : "info.circle") {
-                    if location == .local {
-                        if let listing { ollamaDetails = listing }
-                        else if let selected { presentSetup(for: selected) }
-                    } else if let selectedProvider { setUpProvider(selectedProvider) }
-                }
-                .disabled(location == .local ? selected == nil && listing == nil : selectedProvider == nil)
-                .help(setupTitle)
-                if location == .remote {
-                    Button("Import…", systemImage: "square.and.arrow.down") { showsImport = true }
-                        .help("Import Providers…")
-                }
             }
         }
         .sheet(item: $setup, onDismiss: { inventoryRevision += 1 }) { setup in
@@ -916,46 +519,6 @@ public struct ModelsCatalogView: View {
             Button("Cancel", role: .cancel) { removing = nil }
         } message: { Text("All models using this connection will need setup again.") }
         .task { await store.refresh() }
-    }
-
-    private func setLocalSource(_ source: LocalSource) {
-        switch source {
-        case .all, .fritz:
-            break
-        case .ollama:
-            downloadFilter = .all
-            runnableOnly = false
-            abliteratedOnly = false
-        }
-        localSource = source
-    }
-
-    @ViewBuilder
-    private var localFilterOptions: some View {
-        if localKind != nil || localSource != .all || downloadFilter != .all
-            || runnableOnly || abliteratedOnly || !requiredCapabilities.isEmpty {
-            Button("Clear") {
-                localKind = nil
-                localSource = .all
-                downloadFilter = .all
-                runnableOnly = false
-                abliteratedOnly = false
-                requiredCapabilities.removeAll()
-            }
-            Divider()
-        }
-        Menu("Capabilities") { localCapabilityOptions }
-        Picker("Download Status", selection: $downloadFilter) {
-            ForEach(DownloadFilter.allCases, id: \.self) { filter in
-                Text(filter.rawValue).tag(filter)
-            }
-        }
-        .disabled(localSource == .ollama)
-        Toggle("Runnable on This Mac", isOn: $runnableOnly)
-            .help("Matches recommended RAM and Metal requirements")
-            .disabled(localSource == .ollama)
-        Toggle("Abliterated", isOn: $abliteratedOnly)
-            .disabled(localSource == .ollama)
     }
 
     private func refreshInventory() async {
@@ -1140,13 +703,6 @@ private struct OllamaListingDetails: View {
     }
 }
 
-private extension NativeModelDescriptor {
-    func estimatedMemoryBytes(quantized: Bool) -> Double {
-        let cacheBytes = quantized ? kvCacheEstimate?.quantizedBytes : kvCacheEstimate?.standardBytes
-        return Double(residentWeightBytes) + Double(cacheBytes ?? 0)
-    }
-}
-
 private func ollamaSizeInBytes(_ size: String) -> Double? {
     let parts = size.split(separator: " ")
     guard parts.count == 2, let amount = Double(parts[0]) else { return nil }
@@ -1159,19 +715,23 @@ private func ollamaSizeInBytes(_ size: String) -> Double? {
     }
 }
 
-private func compactRAM(_ gibibytes: Double) -> String {
-    let rounded = (gibibytes * 2).rounded() / 2
-    return rounded.formatted(.number.precision(.fractionLength(0...1))) + "G"
-}
-
 private extension OllamaModelListing {
-    func matchesCatalogSearch(_ query: String) -> Bool {
-        id.localizedStandardContains(query)
-            || name.localizedStandardContains(query)
-            || family.localizedStandardContains(query)
-            || kind.rawValue.localizedStandardContains(query)
-            || description?.localizedStandardContains(query) == true
-            || capabilitySummary.localizedStandardContains(query)
+    var rowID: String { "ollama:\(id)" }
+
+    var searchTerms: [String] {
+        [id, name, family, kind.rawValue, description, capabilitySummary].compactMap { $0 }
+    }
+
+    var catalogRow: LocalModelRow {
+        LocalModelRow(id: rowID, name: name, kind: kind.rawValue,
+                      help: [id, description].compactMap { $0 }.joined(separator: "\n"),
+                      searchTerms: searchTerms, capabilities: catalogCapabilities,
+                      releaseDate: releaseDate, status: "Ollama Library",
+                      reference: .init(
+                        download: .init(libraryDownloadSize, libraryDownloadDetails,
+                                        referenceVariant?.downloadSizes.first.flatMap(ollamaSizeInBytes)),
+                        memory: .init(libraryMemoryEstimate, libraryMemoryDetails, libraryMemoryBytes),
+                        context: .init(libraryContextWindow, libraryContextDetails, libraryContextTokens.map(Double.init))))
     }
 
     var libraryDownloadSize: String {
@@ -1230,19 +790,5 @@ private extension OllamaModelListing.Kind {
         case .embedding: "Embeddings"
         default: category?.title ?? rawValue
         }
-    }
-}
-
-private extension SortComparator {
-    func compareValues<Value: Comparable>(
-        _ lhs: Value?, _ rhs: Value?,
-        using compare: (Value, Value) -> ComparisonResult = { lhs, rhs in
-            if lhs < rhs { return .orderedAscending }
-            return rhs < lhs ? .orderedDescending : .orderedSame
-        }
-    ) -> ComparisonResult {
-        guard let lhs else { return rhs == nil ? .orderedSame : .orderedDescending }
-        guard let rhs else { return .orderedAscending }
-        return order == .forward ? compare(lhs, rhs) : compare(rhs, lhs)
     }
 }

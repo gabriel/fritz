@@ -11,35 +11,11 @@ use std::{
 };
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
-fn lock(path: &Path, exclusive: bool) -> Result<File> {
-    std::fs::create_dir_all(path.parent().context("Missing model storage folder")?)?;
-    let file = OpenOptions::new()
-        .create(true)
-        .truncate(false)
-        .read(true)
-        .write(true)
-        .open(path)?;
-    let result = if exclusive {
-        file.try_lock_exclusive()
-    } else {
-        FileExt::try_lock_shared(&file)
-    };
-    result.context(
-        "Model storage is in use. Finish downloads and stop affected local models, then try again.",
-    )?;
-    Ok(file)
-}
+use fritz_gguf::storage::lock;
+pub(crate) use fritz_gguf::storage::use_file;
+
 pub fn read_settings(data: &Path) -> Result<File> {
     lock(&data.join("model-storage.lock"), false)
-}
-pub(crate) fn use_directory(directory: &Path) -> Result<File> {
-    lock(&directory.join(".fritz-storage-use.lock"), false)
-}
-pub(crate) fn use_file(path: &Path) -> Result<File> {
-    let file = File::open(path).context("Could not open the local model file.")?;
-    FileExt::try_lock_shared(&file)
-        .context("Model storage is being moved. Retry after the move finishes.")?;
-    Ok(file)
 }
 pub fn directory(data: &Path, fallback: &Path) -> Result<PathBuf> {
     let db = crate::config::model_locations::database(data)?.into_connection();

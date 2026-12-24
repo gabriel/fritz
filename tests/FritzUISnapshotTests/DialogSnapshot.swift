@@ -1,5 +1,5 @@
 import AppKit
-@testable import FritzUI
+@testable import FritzChatUI
 import SnapshotTesting
 import SwiftUI
 import XCTest
