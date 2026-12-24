@@ -38,8 +38,8 @@ for adding verified model IDs and the getfritz.app distribution format.
 
 The `Fritz` scheme builds the full application. `app/Package.swift` supplies the
 `FritzApp` executable for Swift tests. Use `mise build` for a complete signed
-application. The separate `FitzRoy` scheme uses `FritzChatUI` and `FritzState`
-without linking the provider or update modules. Build it with `mise fitz-roy-build`.
+application. The separate `Hondo` scheme uses `FritzChatUI` and `FritzState`
+without linking the provider or update modules. Build it with `mise hondo-build`.
 
 ```swift
 import Fritz
@@ -256,7 +256,7 @@ WAL files can contain committed data not yet present in the main database file.
 The `fritz-gguf` crate in `native/` owns the llama.cpp build and bridge, Metal
 memory fitting, storage locks, Hugging Face URL construction and resumable
 downloads with size and SHA-256 verification. Both apps use this crate.
-`crates/fitz-roy` exposes just the local chat and download operations to its
+`crates/hondo` exposes just the local chat and download operations to its
 Swift host. Its build script extracts pinned Hugging Face chat weights from
 the committed catalog. The host supplies the selected model and one thread’s
 history. It never starts a harness or connects to a model server.

@@ -1,5 +1,5 @@
 import XCTest
-@testable import FitzRoy
+@testable import Hondo
 
 @MainActor final class WorkspaceTests: XCTestCase {
     private func directory() throws -> URL {

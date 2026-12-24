@@ -204,21 +204,21 @@ impl Session {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn fitz_roy_catalog() -> *const c_char {
+pub extern "C" fn hondo_catalog() -> *const c_char {
     concat!(include_str!(concat!(env!("OUT_DIR"), "/models.json")), "\0")
         .as_ptr()
         .cast()
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn fitz_roy_create() -> *mut Session {
+pub extern "C" fn hondo_create() -> *mut Session {
     Box::into_raw(Box::new(Session::default()))
 }
 
 /// # Safety
-/// The session was returned by fitz_roy_create and has no other users.
+/// The session was returned by hondo_create and has no other users.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn fitz_roy_destroy(session: *mut Session) {
+pub unsafe extern "C" fn hondo_destroy(session: *mut Session) {
     unsafe { drop(Box::from_raw(session)) }
 }
 
@@ -248,7 +248,7 @@ impl Callbacks {
 /// The caller holds exclusive access to a live session. The input buffer and
 /// thread-safe callback context must stay valid until this call returns.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn fitz_roy_request(
+pub unsafe extern "C" fn hondo_request(
     session: *mut Session,
     input: *const u8,
     len: usize,

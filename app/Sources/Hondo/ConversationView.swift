@@ -26,7 +26,7 @@ struct ConversationView: View {
             ChatComposer(
                 draft: Binding(get: { workspace.history.draft },
                                set: { workspace.editDraft($0, chat: chat.id) }),
-                placeholder: "Message Fitz Roy", canSend: workspace.canSend,
+                placeholder: "Message Hondo", canSend: workspace.canSend,
                 isResponding: isResponding, isFocused: $focused,
                 background: FritzWindowStyle.chatInputBackground, cornerRadius: FritzWindowStyle.cornerRadius,
                 send: workspace.send, stop: workspace.stop

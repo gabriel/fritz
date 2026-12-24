@@ -2,14 +2,14 @@ import FritzChatUI
 import SwiftUI
 
 @main
-struct FitzRoyApp: App {
+struct HondoApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @Environment(\.openWindow) private var openWindow
     @State private var edit: NameEdit?
     @State private var modelsPresented = false
 
     var body: some Scene {
-        Window("Fitz Roy", id: "chat") {
+        Window("Hondo", id: "chat") {
             switch delegate.workspace {
             case .success(let workspace):
                 ChatWindow(workspace: workspace, edit: $edit, modelsPresented: $modelsPresented)
@@ -53,8 +53,8 @@ struct FitzRoyApp: App {
             let home = FileManager.default.homeDirectoryForCurrentUser
             let models = environment["FRITZ_MODELS_DIR"].map { URL(filePath: $0) } ?? home.appending(path: "Models")
             let data = environment["FRITZ_DATA_DIR"].map { URL(filePath: $0) }
-                ?? URL.applicationSupportDirectory.appending(path: "Fitz Roy")
-            let filename = Bundle.main.bundleIdentifier ?? "dev.fritz.FitzRoy"
+                ?? URL.applicationSupportDirectory.appending(path: "Hondo")
+            let filename = Bundle.main.bundleIdentifier ?? "dev.fritz.Hondo"
             return try Workspace(database: data.appending(path: "\(filename).sqlite"), modelsDirectory: models,
                                  runtime: NativeRuntime())
         }

@@ -1,7 +1,7 @@
 import ScreenCaptureKit
 import SwiftUI
 import XCTest
-@testable import FitzRoy
+@testable import Hondo
 
 @MainActor final class ChatWindowTests: XCTestCase {
     func testProjectAndChatStayVisibleAtMinimumWidth() async throws {
@@ -80,7 +80,7 @@ import XCTest
         window.layoutIfNeeded()
         try await Task.sleep(for: .milliseconds(160))
         window.layoutIfNeeded()
-        guard let path = ProcessInfo.processInfo.environment["FITZ_ROY_SNAPSHOTS"] else { return }
+        guard let path = ProcessInfo.processInfo.environment["HONDO_SNAPSHOTS"] else { return }
         let content = try await SCShareableContent.currentProcess
         let fixture = try XCTUnwrap(content.windows.first {
             $0.windowID == CGWindowID(window.windowNumber) &&

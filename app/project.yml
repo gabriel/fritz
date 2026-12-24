@@ -95,19 +95,19 @@ targets:
         NSRemindersFullAccessUsageDescription: Fritz reads your reminders when you enable Reminders and creates reminders after you approve them.
         NSAppleEventsUsageDescription: Fritz searches Apple Mail when you enable Mail and ask about your inbox.
         NSPrincipalClass: NSApplication
-  FitzRoy:
-    productName: Fitz Roy
+  Hondo:
+    productName: Hondo
     type: application
     platform: macOS
     sources:
-      - path: Sources/FitzRoy
+      - path: Sources/Hondo
       - path: Resources/FritzRaven.icns
         buildPhase: resources
     preBuildScripts:
       - name: Build in-process GGUF runtime
-        script: 'exec "$SRCROOT/../scripts/build-fitz-roy-runtime.sh"'
+        script: 'exec "$SRCROOT/../scripts/build-hondo-runtime.sh"'
         basedOnDependencyAnalysis: false
-        outputFiles: ["$(DERIVED_FILE_DIR)/libfitz_roy.a"]
+        outputFiles: ["$(DERIVED_FILE_DIR)/libhondo.a"]
     dependencies:
       - package: Fritz
         product: FritzChatUI
@@ -123,37 +123,37 @@ targets:
       - sdk: SystemConfiguration.framework
     settings:
       base:
-        FITZ_ROY_BUNDLE_ID: dev.fritz.FitzRoy
-        PRODUCT_BUNDLE_IDENTIFIER: $(FITZ_ROY_BUNDLE_ID)
-        PRODUCT_MODULE_NAME: FitzRoy
-        PRODUCT_NAME: Fitz Roy
+        HONDO_BUNDLE_ID: dev.fritz.Hondo
+        PRODUCT_BUNDLE_IDENTIFIER: $(HONDO_BUNDLE_ID)
+        PRODUCT_MODULE_NAME: Hondo
+        PRODUCT_NAME: Hondo
         ENABLE_DEBUG_DYLIB: NO
         ENABLE_USER_SCRIPT_SANDBOXING: NO
         ONLY_ACTIVE_ARCH: YES
-        SWIFT_OBJC_BRIDGING_HEADER: Sources/FitzRoy/FitzRoyBridge.h
-        OTHER_LDFLAGS: $(inherited) "$(DERIVED_FILE_DIR)/libfitz_roy.a" -lc++
+        SWIFT_OBJC_BRIDGING_HEADER: Sources/Hondo/HondoBridge.h
+        OTHER_LDFLAGS: $(inherited) "$(DERIVED_FILE_DIR)/libhondo.a" -lc++
         MARKETING_VERSION: 0.1.0
         CURRENT_PROJECT_VERSION: 1
     info:
-      path: Resources/FitzRoy-Info.plist
+      path: Resources/Hondo-Info.plist
       properties:
-        CFBundleName: Fitz Roy
-        CFBundleDisplayName: Fitz Roy
+        CFBundleName: Hondo
+        CFBundleDisplayName: Hondo
         CFBundleIconFile: FritzRaven.icns
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         LSApplicationCategoryType: public.app-category.productivity
         NSHighResolutionCapable: true
         NSPrincipalClass: NSApplication
-  FitzRoyTests:
+  HondoTests:
     type: bundle.unit-test
     platform: macOS
-    sources: [Tests/FitzRoyTests]
+    sources: [Tests/HondoTests]
     dependencies:
-      - target: FitzRoy
+      - target: Hondo
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.fritz.FitzRoy.tests
+        PRODUCT_BUNDLE_IDENTIFIER: dev.fritz.Hondo.tests
         GENERATE_INFOPLIST_FILE: YES
   FritzIOS:
     type: application
@@ -227,17 +227,17 @@ schemes:
         FritzApp: all
     run:
       config: Debug
-  FitzRoy:
+  Hondo:
     build:
       targets:
-        FitzRoy: all
+        Hondo: all
     run:
       config: Debug
     test:
       config: Debug
       targets:
-        - FitzRoyTests
+        - HondoTests
       environmentVariables:
-        FRITZ_DATA_DIR: "$(PROJECT_DIR)/../dist/fitz-roy-tests/Data"
-        FRITZ_MODELS_DIR: "$(PROJECT_DIR)/../dist/fitz-roy-tests/Models"
-        FITZ_ROY_SNAPSHOTS: "$(PROJECT_DIR)/../dist/fitz-roy-ui"
+        FRITZ_DATA_DIR: "$(PROJECT_DIR)/../dist/hondo-tests/Data"
+        FRITZ_MODELS_DIR: "$(PROJECT_DIR)/../dist/hondo-tests/Models"
+        HONDO_SNAPSHOTS: "$(PROJECT_DIR)/../dist/hondo-ui"

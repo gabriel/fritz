@@ -471,15 +471,15 @@ Quit. Do not import a personal profile or inspect its credentials as an automate
 check. If import writes are interrupted, the reported completed records remain;
 a retry merges and replaces matching records.
 
-## Fitz Roy
+## Hondo
 
-`mise fitz-roy-build` stages a signed `dist/Fitz Roy.app` with the GGUF runtime
+`mise hondo-build` stages a signed `dist/Hondo.app` with the GGUF runtime
 linked into its only executable. Check the signature with
-`codesign --verify --deep --strict "dist/Fitz Roy.app"`. The bundle should
+`codesign --verify --deep --strict "dist/Hondo.app"`. The bundle should
 contain the Markdown resources and licenses and no agent, harnesses, full
 provider catalog, test plug-ins or updater.
 
-Mac mini CI compiles the `FitzRoyTests` hosted bundle before acquiring the
+Mac mini CI compiles the `HondoTests` hosted bundle before acquiring the
 session lock. It runs the tests in the same isolated account as the SwiftPM
 suite. The tests generate a small GGUF fixture with a chat template and
 deterministic weights. They exercise real loading, decoding, streaming,
@@ -489,9 +489,9 @@ They do not download model weights or assess model quality. The shared
 
 For an isolated manual run on the test Mac, set `FRITZ_DATA_DIR` and
 `FRITZ_MODELS_DIR` to separate temporary directories before running
-`mise fitz-roy-open`. Close it with `mise fitz-roy-quit`. With no overrides,
+`mise hondo-open`. Close it with `mise hondo-quit`. With no overrides,
 the app stores a SQLite file named for the bundle ID under Application
-Support/Fitz Roy and looks for downloaded weights in `~/Models`.
+Support/Hondo and looks for downloaded weights in `~/Models`.
 
 ## Bundled llama.cpp runtime
 

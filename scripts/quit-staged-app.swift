@@ -28,7 +28,7 @@ while previousInstances.contains(where: { !$0.isTerminated }),
     RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
 }
 let stillRunning = previousInstances.filter { !$0.isTerminated }
-if !stillRunning.isEmpty {
+if let app = stillRunning.first {
     let pids = stillRunning.map { String($0.processIdentifier) }.joined(separator: ", ")
-    fail("Fritz did not quit (PID \(pids)). Close the remaining instance and retry.")
+    fail("\(app.localizedName ?? "The app") did not quit (PID \(pids)). Close the remaining instance and retry.")
 }

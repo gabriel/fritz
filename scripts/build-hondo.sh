@@ -2,9 +2,9 @@
 set -euo pipefail
 cd -P "$(dirname "$0")/.."
 if [[ "${FRITZ_BUILD_CACHE_ACTIVE:-}" != "$PWD" ]]; then
-  exec mise exec -- python3 scripts/build-cache.py "$PWD/scripts/build-fitz-roy.sh" "$@"
+  exec mise exec -- python3 scripts/build-cache.py "$PWD/scripts/build-hondo.sh" "$@"
 fi
-bundle_id=dev.fritz.FitzRoy
+bundle_id=dev.fritz.Hondo
 case "${CONFIGURATION:-debug}" in
   debug)
     config=Debug
@@ -39,20 +39,20 @@ case "${1:-}" in
   ""|--open) options=(-quiet CODE_SIGNING_ALLOWED=NO build) ;;
   *) echo "Unknown option: $1" >&2; exit 1 ;;
 esac
-xcodebuild -project app/Fritz.xcodeproj -scheme FitzRoy \
+xcodebuild -project app/Fritz.xcodeproj -scheme Hondo \
   -configuration "$config" -derivedDataPath "$FRITZ_DERIVED_DATA" \
   -packageCachePath "$FRITZ_XCODE_CACHE" \
   ${package_authorization[@]+"${package_authorization[@]}"} \
   -destination "platform=macOS,arch=$(uname -m)" \
   -onlyUsePackageVersionsFromResolvedFile \
   FRITZ_BUILD_CACHE_ACTIVE="$PWD" CARGO_TARGET_DIR="$CARGO_TARGET_DIR" \
-  FITZ_ROY_BUNDLE_ID="$bundle_id" "${xcode_cache_settings[@]}" \
+  HONDO_BUNDLE_ID="$bundle_id" "${xcode_cache_settings[@]}" \
   ONLY_ACTIVE_ARCH=YES "${options[@]}"
 if [[ "${1:-}" == --build-tests || "${1:-}" == --test ]]; then exit 0; fi
 
-app="$PWD/dist/Fitz Roy.app"
-product="$FRITZ_DERIVED_DATA/Build/Products/$config/Fitz Roy.app"
-test -x "$product/Contents/MacOS/Fitz Roy"
+app="$PWD/dist/Hondo.app"
+product="$FRITZ_DERIVED_DATA/Build/Products/$config/Hondo.app"
+test -x "$product/Contents/MacOS/Hondo"
 test ! -d "$product/Contents/PlugIns"
 if [[ "${1:-}" == --open ]]; then
   swift scripts/quit-staged-app.swift "$bundle_id" "$PWD/dist"

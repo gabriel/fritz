@@ -201,19 +201,20 @@ jobs:
           name: fritz-ui-snapshot-failures
           path: dist/snapshot-failures
           if-no-files-found: ignore
-      - name: Upload Fitz Roy layout samples
+      - name: Upload Hondo layout samples
         if: always() && github.event_name == 'pull_request'
         uses: actions/upload-artifact@v4
         with:
-          name: fitz-roy-ui
-          path: dist/fitz-roy-ui/*.png
+          name: hondo-ui
+          path: dist/hondo-ui/*.png
           if-no-files-found: ignore
           retention-days: 3
-      - name: Build Fitz Roy and verify the standalone bundle
+      - name: Build Hondo and verify the standalone bundle
         run: |
-          FRITZ_CODE_SIGN_IDENTITY=- mise fitz-roy-build
-          contents="dist/Fitz Roy.app/Contents"
-          test -x "$contents/MacOS/Fitz Roy"
+          FRITZ_CODE_SIGN_IDENTITY=- mise hondo-build
+          contents="dist/Hondo.app/Contents"
+          test -x "$contents/MacOS/Hondo"
+          test "$(plutil -extract CFBundleDisplayName raw "$contents/Info.plist")" = Hondo
           test ! -e "$contents/Resources/fritz"
           test ! -e "$contents/Resources/Fritz_Fritz.bundle"
           test ! -e "$contents/Frameworks"

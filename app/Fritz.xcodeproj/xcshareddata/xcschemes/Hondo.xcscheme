@@ -15,9 +15,9 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "7B96A5784E8F8BAC7936BD74"
-               BuildableName = "Fitz Roy.app"
-               BlueprintName = "FitzRoy"
+               BlueprintIdentifier = "0068824931D83206FFC86E4A"
+               BuildableName = "Hondo.app"
+               BlueprintName = "Hondo"
                ReferencedContainer = "container:Fritz.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
@@ -32,9 +32,9 @@
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "7B96A5784E8F8BAC7936BD74"
-            BuildableName = "Fitz Roy.app"
-            BlueprintName = "FitzRoy"
+            BlueprintIdentifier = "0068824931D83206FFC86E4A"
+            BuildableName = "Hondo.app"
+            BlueprintName = "Hondo"
             ReferencedContainer = "container:Fritz.xcodeproj">
          </BuildableReference>
       </MacroExpansion>
@@ -44,9 +44,9 @@
             parallelizable = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "46EE0D94F619647222A0F682"
-               BuildableName = "FitzRoyTests.xctest"
-               BlueprintName = "FitzRoyTests"
+               BlueprintIdentifier = "CB9BCBB4625167B41A4B0F95"
+               BuildableName = "HondoTests.xctest"
+               BlueprintName = "HondoTests"
                ReferencedContainer = "container:Fritz.xcodeproj">
             </BuildableReference>
          </TestableReference>
@@ -55,18 +55,18 @@
       </CommandLineArguments>
       <EnvironmentVariables>
          <EnvironmentVariable
-            key = "FITZ_ROY_SNAPSHOTS"
-            value = "$(PROJECT_DIR)/../dist/fitz-roy-ui"
-            isEnabled = "YES">
-         </EnvironmentVariable>
-         <EnvironmentVariable
             key = "FRITZ_DATA_DIR"
-            value = "$(PROJECT_DIR)/../dist/fitz-roy-tests/Data"
+            value = "$(PROJECT_DIR)/../dist/hondo-tests/Data"
             isEnabled = "YES">
          </EnvironmentVariable>
          <EnvironmentVariable
             key = "FRITZ_MODELS_DIR"
-            value = "$(PROJECT_DIR)/../dist/fitz-roy-tests/Models"
+            value = "$(PROJECT_DIR)/../dist/hondo-tests/Models"
+            isEnabled = "YES">
+         </EnvironmentVariable>
+         <EnvironmentVariable
+            key = "HONDO_SNAPSHOTS"
+            value = "$(PROJECT_DIR)/../dist/hondo-ui"
             isEnabled = "YES">
          </EnvironmentVariable>
       </EnvironmentVariables>
@@ -85,9 +85,9 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "7B96A5784E8F8BAC7936BD74"
-            BuildableName = "Fitz Roy.app"
-            BlueprintName = "FitzRoy"
+            BlueprintIdentifier = "0068824931D83206FFC86E4A"
+            BuildableName = "Hondo.app"
+            BlueprintName = "Hondo"
             ReferencedContainer = "container:Fritz.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
@@ -104,9 +104,9 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "7B96A5784E8F8BAC7936BD74"
-            BuildableName = "Fitz Roy.app"
-            BlueprintName = "FitzRoy"
+            BlueprintIdentifier = "0068824931D83206FFC86E4A"
+            BuildableName = "Hondo.app"
+            BlueprintName = "Hondo"
             ReferencedContainer = "container:Fritz.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>

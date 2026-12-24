@@ -1,10 +1,10 @@
 [package]
-name = "fitz-roy"
+name = "hondo"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.97.1"
 license = "AGPL-3.0-only"
-description = "Local-only in-process chat for Fitz Roy"
+description = "Local-only in-process chat for Hondo"
 publish = false
 
 [lib]
