@@ -102,11 +102,15 @@ save(favicon, WEBSITE / "favicon.svg")
 render_png(raven_icon("#231F20"), WEBSITE / "apple-touch-icon.png", 180, 180)
 
 card = document(1200, 630, "0 0 1200 630", "Fritz")
-ET.SubElement(card, f"{{{SVG}}}rect", {"width": "1200", "height": "630", "fill": "#F3EFE7"})
+ET.SubElement(card, f"{{{SVG}}}rect", {"width": "1200", "height": "630", "fill": "#D9D5EE"})
+# The raven's feet rest on a sagging wire, as on the home page.
+ET.SubElement(card, f"{{{SVG}}}path", {
+    "d": "M0 482Q600 566 1200 552", "fill": "none", "stroke": "#231F20", "stroke-width": "4",
+})
 ET.SubElement(card, f"{{{SVG}}}g", {
     "transform": "translate(520 70) scale(.4)",
 }).append(artwork())
 text(card, "fritz", 72, 250, 168, "#231F20", "700")
-for line, y in (("A personal assistant", 350), ("for Mac.", 404)):
+for line, y in (("A personal assistant", 350), ("you fully control.", 404)):
     text(card, line, 80, y, 44, "#231F20", "500")
 render_png(card, WEBSITE / "social.png", 1200, 630)

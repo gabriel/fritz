@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 
 const WORKER_ROUTES = new Set(["/download", "/appcast.xml", "/catalog"]);
@@ -20,7 +20,9 @@ for (const page of ["", "architecture/"]) {
     if (!page) {
       assert.ok(paths.includes("/download"));
       assert.ok(paths.includes("/architecture/"));
-      for (const match of read("public/site.mjs").matchAll(/from "(\/[^"]+)"/g)) paths.push(match[1]);
+      for (const [, script] of html.matchAll(/<script[^>]* src="([^"]+)"/g)) {
+        for (const match of read(`public${script}`).matchAll(/from "(\/[^"]+)"/g)) paths.push(match[1]);
+      }
     }
     for (const path of new Set(paths)) {
       if (path === "/" || WORKER_ROUTES.has(path)) continue;
@@ -37,6 +39,29 @@ for (const page of ["", "architecture/"]) {
     assert.doesNotMatch(html, /\sstyle="|<style/);
   });
 }
+
+test("the Dev section lists every library in the Swift and Cargo manifests", () => {
+  const html = read("public/index.html");
+  const dev = html.slice(html.indexOf('id="dev"'), html.indexOf('class="hancho"'));
+  const links = [...dev.matchAll(/<a href="([^"]+)">([^<]+)<\/a>/g)];
+  const names = new Set(links.flatMap(([, , text]) => text.split(", ")));
+  const urls = new Set(links.map(([, url]) => url));
+
+  for (const path of ["../Package.swift", "../app/Package.swift"]) {
+    const manifest = read(path);
+    for (const [, name] of manifest.matchAll(/\.library\(name: "([^"]+)"/g)) assert.ok(names.has(name), name);
+    for (const [, url] of manifest.matchAll(/\.package\(url: "([^"]+?)(?:\.git)?"/g)) assert.ok(urls.has(url), url);
+  }
+  const crates = readdirSync(new URL("../crates", import.meta.url)).map((name) => `../crates/${name}/Cargo.toml`);
+  for (const path of ["../Cargo.toml", "../native/Cargo.toml", ...crates]) {
+    const manifest = read(path);
+    const own = /^name = "([^"]+)"/m.exec(manifest)[1];
+    assert.ok(names.has(own), own);
+    for (const [, table] of manifest.matchAll(/^\[(?:target\..+\.)?(?:dev-|build-)?dependencies\]\n((?:(?!\[).*\n?)*)/gm)) {
+      for (const [, name] of table.matchAll(/^([\w-]+) = /gm)) assert.ok(names.has(name), `${name} in ${path}`);
+    }
+  }
+});
 
 test("the published report includes every measured model and separates unscored entries", async () => {
   const { renderReport } = await import("./build-report.mjs");

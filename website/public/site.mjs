@@ -1,4 +1,4 @@
-import { latestDownload } from "/appcast.mjs";
+import { latestDownload, orchestrationBeta } from "/appcast.mjs";
 
 const formatSize = (bytes) => `${(bytes / 1_000_000).toFixed(1)} MB`;
 
@@ -6,7 +6,16 @@ async function showDefaultDownload() {
   const labels = document.querySelectorAll("[data-version]");
   if (!labels.length) return;
   const response = await fetch("/appcast.xml", { cache: "no-store" });
-  const latest = response.ok && latestDownload(await response.text());
+  if (!response.ok) return;
+  const appcast = await response.text();
+  const beta = orchestrationBeta(appcast);
+  for (const note of document.querySelectorAll("[data-beta]")) {
+    if (!beta) continue;
+    note.querySelector("a").href = `/updates/${beta.filename}`;
+    note.querySelector("a").textContent = `Download ${beta.version}`;
+    note.hidden = false;
+  }
+  const latest = latestDownload(appcast);
   if (latest) {
     const channel = latest.channel === "release" ? "" : ` ${latest.channel}`;
     const size = latest.bytes ? ` · ${formatSize(latest.bytes)}` : "";

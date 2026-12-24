@@ -339,9 +339,10 @@ function renderPage() {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fritz model catalog</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/styles.css">
-<link rel="stylesheet" href="/catalog.css?v=8"><script src="/catalog.mjs?v=8" type="module"></script></head>
+<link rel="stylesheet" href="/catalog.css?v=9"><script src="/catalog.mjs?v=8" type="module"></script></head>
 <body><header><div class="bar">
   <a class="wordmark" href="/" aria-label="Fritz home"><span class="raven raven--mark" aria-hidden="true"></span><span>fritz</span></a>
+  <a class="github" href="https://github.com/gabriel/fritz"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.49c-2.23.48-2.7-.95-2.7-.95-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.81.06 1.23.83 1.23.83.72 1.23 1.88.87 2.34.67.07-.52.28-.88.51-1.08-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg><span>GitHub</span></a>
   <a class="json" href="/supported-models.json">${icon('code')} View JSON</a>
   <div class="theme" role="group" aria-label="Appearance" hidden>
     <button type="button" data-theme="light" aria-label="Light mode" title="Light mode">${icon('sun')}</button>
@@ -361,7 +362,7 @@ function renderPage() {
     <details class="capability-key"><summary>About capabilities</summary>
     <p>Native and emulated tools describe how Fritz requests actions. Verified tools passed a call, argument and result check. Reasoning and vision can reflect the publisher’s model. Fritz runs local GGUFs in text mode. Chat verification is separate.</p></details>
     ${table('Local models', localColumns, local)}
-    <p class="catalog-note">Context shows the published maximum. Fritz <a href="/#memory">fits the local chat window to available memory</a> at startup. Est. RAM includes resident weights and the standard KV cache at the token count shown on hover. Runtime buffers require additional memory.</p>
+    <p class="catalog-note">Context shows the published maximum. Fritz <a href="https://github.com/gabriel/fritz/blob/main/docs/local-models.md#context-and-memory">fits the local chat window to available memory</a> at startup. Est. RAM includes resident weights and the standard KV cache at the token count shown on hover. Runtime buffers require additional memory.</p>
   </section>
   <section id="remote" data-catalog-location>
     <h2>Remote models</h2>

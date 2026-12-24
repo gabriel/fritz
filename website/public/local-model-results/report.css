@@ -14,7 +14,8 @@ main a { color: var(--link); text-underline-offset: .2em; }
 main p, main > ul { max-width: 76ch; margin: 1rem 0; }
 main > ul { list-style: disc; padding-left: 1.2em; }
 main > ul li + li { margin-top: .75rem; }
-h2 { margin-top: 3.5rem; border-top: 1px solid var(--rule); padding-top: 2.25rem; }
+h1 { font-size: clamp(2.2rem, 4.4vw, 3.4rem); }
+h2 { font-size: clamp(1.6rem, 2.6vw, 2.1rem); margin-top: 3.5rem; border-top: 1px solid var(--rule); padding-top: 2.25rem; }
 [id] { scroll-margin-top: 5.5rem; }
 .report-lead { display: grid; grid-template-columns: 1.35fr 1fr; gap: 6%; align-items: start; }
 p.date {
