@@ -19,12 +19,13 @@ let package = Package(
         .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.1"),
     ],
     targets: [
-        .target(name: "Bonsplit", path: "Packages/Bonsplit/Sources/Bonsplit", swiftSettings: [.swiftLanguageMode(.v5)]),
+        .target(name: "BonsplitPalette", path: "Packages/Bonsplit/Sources/BonsplitPalette", swiftSettings: [.swiftLanguageMode(.v5)]),
+        .target(name: "Bonsplit", dependencies: ["BonsplitPalette"], path: "Packages/Bonsplit/Sources/Bonsplit", swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "BonsplitTests", dependencies: ["Bonsplit"], path: "Packages/Bonsplit/Tests/BonsplitTests", swiftSettings: [.swiftLanguageMode(.v5)]),
         .target(name: "FritzChatCore"),
-        .target(name: "FritzChatUI", dependencies: ["FritzChatCore", "Bonsplit"]),
+        .target(name: "FritzChatUI", dependencies: ["FritzChatCore", "BonsplitPalette"]),
         .target(name: "FritzUI", dependencies: [
-            "FritzChatUI", "Fritz", "Bonsplit", .product(name: "FormsUI", package: "swift-forms-ui"),
+            "FritzChatUI", "Fritz", .product(name: "FormsUI", package: "swift-forms-ui"),
             .product(name: "SettingsUI", package: "swift-settings-ui"),
         ]),
         .testTarget(name: "FritzUISnapshotTests", dependencies: [

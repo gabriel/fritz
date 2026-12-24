@@ -1,4 +1,4 @@
-import Bonsplit
+import BonsplitPalette
 import SwiftUI
 
 /// Shared palette and inset surfaces for every Fritz window.
@@ -9,7 +9,7 @@ public enum FritzWindowStyle {
         // Resolve nested colors for native window chrome as well as SwiftUI.
         appearance.performAsCurrentDrawingAppearance {
             let background = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-                ? BonsplitTabStyle.stripBackground
+                ? BonsplitColors.stripBackground
                 : .textBackgroundColor
             color = background.usingColorSpace(.sRGB) ?? background
         }
@@ -19,9 +19,9 @@ public enum FritzWindowStyle {
         appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
             ? NSColor(srgbRed: 69.0 / 255.0, green: 69.0 / 255.0,
                       blue: 69.0 / 255.0, alpha: 1)
-            : BonsplitTabStyle.stripBackground
+            : BonsplitColors.stripBackground
     })
-    public static let contentBackgroundNSColor = BonsplitTabStyle.selectedBackground
+    public static let contentBackgroundNSColor = BonsplitColors.selectedBackground
     public static let workspaceBackground = Color(nsColor: workspaceBackgroundNSColor)
     public static let contentBackground = Color(nsColor: contentBackgroundNSColor)
 }

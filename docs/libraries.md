@@ -31,7 +31,7 @@ for adding verified model IDs and the getfritz.app distribution format.
 | --- | --- |
 | `Fritz` | Provider connections and registry wire models, endpoint presets/categories, discovered models, model capabilities and picker grouping, pinned local-model descriptors and hardware information, appearance, CLI symlink installation, private-pipe agent client |
 | `FritzUI` | Shared native controls, complete Models screen/editor/download/import/export flow, observable `ModelsStore` and `ModelsLocalRuntime` owners |
-| `FritzChatUI` | Chat composer, messages, reply actions, scroll behavior, native controls and window styling. Depends on the small `FritzChatCore` reference types and Bonsplit palette. |
+| `FritzChatUI` | Chat composer, messages, reply actions, scroll behavior, native controls and window styling. Depends on `FritzChatCore` for reference types and `BonsplitPalette` for colors. The tab and split-pane controllers stay in `Bonsplit`. |
 | `FritzState` | Host-owned SQLite connections, bound values, transactions, ordered migrations and schema validation; no app models, Sparkle or inference dependency |
 | `FritzUpdates` | Sparkle configuration validation, updater lifecycle and required-update state, release/beta/staging channels, Check for Updates command |
 | `FritzApp` | Executable module: scenes, chat persistence, observable app stores, settings and chat UI, app-specific process configuration |
