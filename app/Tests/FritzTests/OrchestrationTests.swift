@@ -184,6 +184,19 @@ import XCTest
         XCTAssertEqual([672, 510, 320].map(arrangement), [.flow, .compactFlow, .list])
     }
 
+    func testStartedWorkerWithoutFinishHasNoDurationWhenRunIsNotActive() throws {
+        let start = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        var activity = worker("events", fixed: true).displaySummary
+        let event = try XCTUnwrap(activity.workerEvent)
+        activity.events = [.init(date: start, callID: activity.id, kind: .started(event))]
+        let steps = ChatOrchestration(activities: [activity], isActive: false, wasStopped: false)
+            .steps(in: .init(isActive: false))
+        let task = try XCTUnwrap(steps.first { $0.kind == .task })
+        XCTAssertNotNil(task.start)
+        XCTAssertNil(task.end)
+        XCTAssertNil(task.duration(at: start + 60), "An interrupted step must not count up")
+    }
+
     func testIncompleteEvidenceIsDistinctFromFailure() {
         var activity = worker("events", fixed: true, success: false)
         activity.events = [.init(callID: activity.id, kind: .finished(false), outcome: .insufficientEvidence, corrected: true)]

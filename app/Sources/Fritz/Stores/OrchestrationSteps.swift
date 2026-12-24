@@ -164,8 +164,12 @@ extension ChatOrchestration.Step {
         return source == "none" ? "Analysis" : source.capitalized
     }
 
+    /// Running steps count up to `now`. A step without an end that is not running, such as one
+    /// left open by a crash, has no duration rather than a false one.
     func duration(at now: Date) -> TimeInterval? {
-        start.map { max(0, (end ?? now).timeIntervalSince($0)) }
+        guard let start else { return nil }
+        if let end { return max(0, end.timeIntervalSince(start)) }
+        return status == .running ? max(0, now.timeIntervalSince(start)) : nil
     }
 }
 

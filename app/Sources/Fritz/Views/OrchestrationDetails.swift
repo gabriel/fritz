@@ -29,6 +29,7 @@ struct OrchestrationStepInteraction<ActivityDetails: View>: ViewModifier {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(spoken)
             .accessibilityAddTraits(.isButton)
+            .accessibilityAction { isPinned = true }
             .accessibilityAction(named: "Show Details") { isPinned = true }
             .accessibilityHidden(!isEnabled)
     }
@@ -84,7 +85,8 @@ struct OrchestrationDetails<ActivityDetails: View>: View {
         .font(.callout)
         .monospacedDigit()
         .padding(14)
-        .frame(minWidth: 250, maxWidth: showsActivity ? 480 : 320)
+        // 480 matches ChatToolDetails, plus 14 points of padding on each side.
+        .frame(minWidth: 250, maxWidth: showsActivity ? 508 : 320)
     }
 
     @ViewBuilder private func row(_ title: LocalizedStringKey, _ value: String?) -> some View {

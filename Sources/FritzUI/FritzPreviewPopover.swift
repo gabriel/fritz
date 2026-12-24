@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 extension View {
@@ -18,6 +19,7 @@ private struct FritzPreviewPopover<Details: View>: ViewModifier {
     @State private var isHoveringSource = false
     @State private var isHoveringPopover = false
     @FocusState private var isFocused: Bool
+    @State private var escapeMonitor: Any?
 
     func body(content: Content) -> some View {
         content
@@ -28,7 +30,6 @@ private struct FritzPreviewPopover<Details: View>: ViewModifier {
                     .focusable(isPinned)
                     .focusEffectDisabled()
                     .focused($isFocused)
-                    .onExitCommand { isPresented = false }
                     .task(id: isPinned) {
                         guard isPinned else { return }
                         await Task.yield()
@@ -37,11 +38,15 @@ private struct FritzPreviewPopover<Details: View>: ViewModifier {
             }
             .onChange(of: isPinned) { _, pinned in isPresented = pinned }
             .onChange(of: isPresented) { _, presented in
-                if !presented {
+                if presented {
+                    installEscapeMonitor()
+                } else {
+                    removeEscapeMonitor()
                     isPinned = false
                     isHoveringPopover = false
                 }
             }
+            .onDisappear { removeEscapeMonitor() }
             .task(id: isHoveringSource) {
                 guard isHoveringSource, !isPresented else { return }
                 if delay > .zero { try? await Task.sleep(for: delay) }
@@ -57,4 +62,22 @@ private struct FritzPreviewPopover<Details: View>: ViewModifier {
     }
 
     private var shouldDismiss: Bool { isPresented && !isPinned && !isHoveringSource && !isHoveringPopover }
+
+    /// Escape closes the preview before the main window sees it, so it does not also stop a reply.
+    private func installEscapeMonitor() {
+        removeEscapeMonitor()
+        let presented = $isPresented
+        escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            guard event.keyCode == 53, event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty else {
+                return event
+            }
+            presented.wrappedValue = false
+            return nil
+        }
+    }
+
+    private func removeEscapeMonitor() {
+        if let escapeMonitor { NSEvent.removeMonitor(escapeMonitor) }
+        escapeMonitor = nil
+    }
 }

@@ -11,6 +11,9 @@ struct OrchestrationMonitor<ActivityDetails: View>: View {
     @Binding var isExpanded: Bool
     @ViewBuilder let activityDetails: (String) -> ActivityDetails
 
+    /// Names take 14 + laneLabelWidth points. A state label needs about 72 more beside them.
+    private static var leftLabelMinX: CGFloat { 190 }
+
     @AppStorage("orchestrationLayout") private var choice = OrchestrationGeometry.Choice.flow
     @State private var measuredWidth: CGFloat?
     @State private var isVisible = true
@@ -37,8 +40,9 @@ struct OrchestrationMonitor<ActivityDetails: View>: View {
             if !isActive { AccessibilityNotification.Announcement(steps.headline).post() }
         }
         .onChange(of: steps.filter { $0.status == .failed }.map(\.title)) { old, new in
-            guard turn.isActive, let failed = new.first(where: { !old.contains($0) }) else { return }
-            AccessibilityNotification.Announcement("\(failed) failed").post()
+            let failed = new.filter { !old.contains($0) }
+            guard turn.isActive, !failed.isEmpty else { return }
+            AccessibilityNotification.Announcement("\(failed.formatted(.list(type: .and))) failed").post()
         }
     }
 
@@ -60,9 +64,11 @@ struct OrchestrationMonitor<ActivityDetails: View>: View {
         .background(ChatVisualStyle.quieterFill, in: .rect(cornerRadius: 18, style: .continuous))
         .overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(ChatVisualStyle.hairline) }
         .clipShape(.rect(cornerRadius: 18, style: .continuous))
-        .animation(reduceMotion ? nil : .linear(duration: 1), value: now)
         .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.45, bounce: 0.18), value: geometry.arrangement)
-        .animation(.snappy, value: steps.map(\.status))
+        .animation(reduceMotion ? .easeInOut(duration: 0.2) : .snappy, value: steps.map(\.status))
+        // Listed last so layout and status changes still animate when they coincide with the clock tick.
+        .animation(reduceMotion ? nil : .linear(duration: 1), value: now)
+        .onChange(of: geometry.arrangement) { pinned = nil }
         .contextMenu {
             if !timeline.isEmpty { Button("Copy Timeline", systemImage: "doc.on.doc", action: copyTimeline) }
         }
@@ -93,7 +99,9 @@ struct OrchestrationMonitor<ActivityDetails: View>: View {
                 .labelsHidden().pickerStyle(.segmented).controlSize(.small).fixedSize()
             }
             FritzIconButton(isExpanded ? "Collapse" : "Expand") { isExpanded.toggle() } icon: {
-                Image(systemName: "chevron.down").rotationEffect(.degrees(isExpanded ? 0 : -90)).frame(width: 12, height: 12)
+                Image(systemName: "chevron.down").rotationEffect(.degrees(isExpanded ? 0 : -90))
+                    .transaction { if reduceMotion { $0.animation = nil } }
+                    .frame(width: 12, height: 12)
             }
             .controlSize(.small)
         }
@@ -125,7 +133,12 @@ struct OrchestrationMonitor<ActivityDetails: View>: View {
                               animates: animates)
             .modifier(OrchestrationStepInteraction(
                 step: step, dependencies: dependencies, waiting: steps.waitingReason(for: step), now: now, isEnabled: isExpanded,
-                isPinned: Binding { pinned == step.id } set: { pinned = $0 ? step.id : nil },
+                isPinned: Binding {
+                    pinned == step.id
+                } set: { isPinned in
+                    // Closing one step's details must not clear another step's pin.
+                    if isPinned { pinned = step.id } else if pinned == step.id { pinned = nil }
+                },
                 move: move, activityDetails: activityDetails))
             .focused($focused, equals: step.id)
     }
@@ -144,12 +157,16 @@ struct OrchestrationMonitor<ActivityDetails: View>: View {
             }
             .frame(width: OrchestrationGeometry.laneLabelWidth, height: frame.height, alignment: .leading)
             .offset(x: 14, y: frame.minY)
-            if step.isPending {
+            if let duration = step.duration(at: now) {
+                Text(OrchestrationStepView.short(duration)).monospacedDigit().foregroundStyle(.secondary).fixedSize()
+                    .frame(height: frame.height)
+                    .offset(x: frame.maxX + 6, y: frame.minY)
+            } else if frame.minX >= Self.leftLabelMinX {
                 Text(step.status.label).foregroundStyle(.secondary)
                     .frame(width: frame.minX - 6, height: frame.height, alignment: .trailing)
                     .offset(y: frame.minY)
-            } else if let duration = step.duration(at: now) {
-                Text(OrchestrationStepView.short(duration)).monospacedDigit().foregroundStyle(.secondary).fixedSize()
+            } else {
+                Text(step.status.label).foregroundStyle(.secondary).fixedSize()
                     .frame(height: frame.height)
                     .offset(x: frame.maxX + 6, y: frame.minY)
             }

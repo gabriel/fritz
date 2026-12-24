@@ -68,10 +68,15 @@ struct OrchestrationStepView: View {
         if let model = step.shortModel { Text(verbatim: model) }
     }
 
+    /// States the user must notice, so the label replaces the time.
+    private var isReported: Bool {
+        step.status.needsAttention || step.status == .stopped || step.status == .interrupted
+    }
+
     @ViewBuilder private var timing: some View {
-        if let duration = step.duration(at: now) {
+        if let duration = step.duration(at: now), !isReported {
             Text(Self.short(duration)).monospacedDigit().contentTransition(.numericText())
-        } else if isMuted {
+        } else {
             Text(step.status.label)
         }
     }
@@ -85,9 +90,14 @@ struct OrchestrationStepView: View {
                 readDots
             }
             HStack(spacing: 4) {
-                model
-                Spacer(minLength: 0)
-                if step.kind == .task { timing.fixedSize() }
+                if isReported {
+                    Text(step.status.label).truncationMode(.tail)
+                    Spacer(minLength: 0)
+                } else {
+                    model
+                    Spacer(minLength: 0)
+                    if step.kind == .task { timing.fixedSize() }
+                }
             }
             .font(.caption)
             .foregroundStyle(.secondary)
@@ -167,7 +177,7 @@ struct OrchestrationSymbol: View {
 
     var body: some View {
         Image(systemName: status.symbol)
-            .contentTransition(.symbolEffect(.replace))
+            .contentTransition(animates ? .symbolEffect(.replace) : .opacity)
             .symbolEffect(.rotate, options: .repeat(.continuous), isActive: status == .running && animates)
             .foregroundStyle(color)
             .font(.system(size: 11, weight: .semibold))
