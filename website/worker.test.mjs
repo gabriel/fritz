@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test, { after } from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import siteWorker from "./worker.mjs";
+import { orchestrationBeta } from "./public/appcast.mjs";
 
 const db = new DatabaseSync(":memory:");
 db.exec(`CREATE TABLE update_check_counts (
@@ -119,6 +120,18 @@ function appcast(...items) {
   const xml = `<?xml version="1.0" standalone="yes"?><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0"><channel><title>Fritz</title>${items.join("")}</channel></rss>`;
   return { UPDATES: bucket({ "appcast.xml": new TextEncoder().encode(xml) }) };
 }
+
+function feed(...items) {
+  return `<rss><channel>${items.join("")}</channel></rss>`;
+}
+
+test("the home page offers a Beta with orchestration only until a Release includes it", () => {
+  const beta = item("0.1.27-beta.24", 60, "beta");
+  assert.equal(orchestrationBeta(feed(beta, item("0.1.26", 30)))?.filename, "Fritz-0.1.27-beta.24.dmg");
+  assert.equal(orchestrationBeta(feed(item("0.1.28-beta.1", 70, "beta"), item("0.1.27", 65), beta)), null);
+  assert.equal(orchestrationBeta(feed(item("0.1.26-beta.9", 29, "beta"), item("0.1.26", 30))), null);
+  assert.equal(orchestrationBeta(feed(item("0.1.26", 30))), null);
+});
 
 async function download(env) {
   return worker.fetch(new Request("https://getfritz.app/download"), env);

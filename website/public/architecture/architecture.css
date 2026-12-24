@@ -1,6 +1,6 @@
 :root {
   --link: light-dark(#27558a, #a5ccff);
-  --panel: light-dark(#faf8f3, #1e1c1d);
+  --panel: light-dark(#f6f4fb, #242022);
   --teal: light-dark(#146762, #8dd5c9);
 }
 
@@ -138,7 +138,7 @@ main > section {
 }
 section header { position: sticky; top: 6.5rem; }
 section header a { display: block; width: fit-content; font: 500 .8rem/2 var(--font-mono); }
-h2 { margin-bottom: 1.25rem; }
+h2 { margin-bottom: 1.25rem; font-size: clamp(1.6rem, 2.6vw, 2.1rem); }
 h2::before {
   display: block;
   content: counter(chapter, decimal-leading-zero) " /";

@@ -23,23 +23,6 @@ class Example(NamedTuple):
     draft: str
 
 
-WEBSITE = Example(
-    "Plan a quiet weekend for two under $80. Keep Sunday morning free.",
-    """## A slow weekend for two
-
-| When | Plan | Cost |
-| --- | --- | ---: |
-| Saturday morning | Farmers’ market and coffee | $24 |
-| Saturday afternoon | Picnic by the lake | $18 |
-| Sunday afternoon | Matinee for two | $28 |
-
-**Total for two · $70**
-
-Sunday morning stays open. That leaves $10 for a pastry on the way home.""",
-    "What if it rains on Saturday?",
-)
-
-
 README = Example(
     "I have 30 minutes and a balcony. What can I plant for summer?",
     """## Start a small herb garden
@@ -132,7 +115,6 @@ def seed_workspace(data, connection_id):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--readme", action="store_true", help="Capture chat and Local Models for the GitHub README")
     parser.add_argument("--skip-build", action="store_true", help="Use this checkout's existing staged Release app")
     parser.add_argument("--width", type=int, default=600, help="Window width in points (default: 600)")
     parser.add_argument("--height", type=int, default=620, help="Window height in points (default: 620)")
@@ -142,11 +124,11 @@ def main():
     if args.width < 540 or args.height < 440:
         parser.error("Fritz requires a window of at least 540 × 440 points.")
     app = ROOT / "dist/Fritz.app"
-    scratch = ROOT / "dist/website-capture"
+    scratch = ROOT / "dist/readme-capture"
     scratch.mkdir(parents=True, exist_ok=True)
     helper = scratch / "capture-window"
     run("python3", ROOT / "scripts/build-cache.py", "xcrun", "swiftc", "-parse-as-library",
-        ROOT / "scripts/website/capture-window.swift", "-o", helper)
+        ROOT / "scripts/capture-window.swift", "-o", helper)
 
     def app_pid():
         return int(run(helper, "pid", app, capture_output=True, text=True).stdout.strip())
@@ -159,8 +141,8 @@ def main():
         info = plistlib.load(file)
     if "FritzDataDirectory" in info or info["CFBundleIdentifier"] != "dev.fritz.app":
         raise RuntimeError("Capture requires the staged Release app so FRITZ_DATA_DIR is honored.")
-    example = README if args.readme else WEBSITE
-    output = ROOT / ("docs/screenshots" if args.readme else "website/public")
+    example = README
+    output = ROOT / "docs/screenshots"
     output.mkdir(parents=True, exist_ok=True)
     server = ThreadingHTTPServer(("127.0.0.1", 0), ScreenshotProvider)
     server.example = example
@@ -226,19 +208,17 @@ def main():
             size = applescript(pid, "return size of window 1")
             if size != f"{args.width}, {args.height}":
                 raise RuntimeError(f"Window was clamped to {size}; use a larger display or smaller --width/--height.")
-            prefix = "chat" if args.readme else "fritz"
-            run(helper, "capture", app, output / f"{prefix}-{appearance}.png")
-            if args.readme:
-                applescript(pid, 'click menu item "Local Models…" of menu 1 of menu bar item "Models" of menu bar 1')
-                wait_for("Local Models", lambda: applescript(pid, 'return exists window "Local Models"') == "true")
-                # Keep just the catalog visible to the single-window capture helper.
-                applescript(pid, '''set position of window "Local Models" to {40, 60}
-                    set size of window "Local Models" to {1120, 485}
-                    set value of attribute "AXMinimized" of window "Fritz" to true''')
-                time.sleep(2)
-                if applescript(pid, 'return size of window "Local Models"') != "1120, 485":
-                    raise RuntimeError("Local Models requires room for a 1120 × 485 point window.")
-                run(helper, "capture", app, output / f"local-models-{appearance}.png")
+            run(helper, "capture", app, output / f"chat-{appearance}.png")
+            applescript(pid, 'click menu item "Local Models…" of menu 1 of menu bar item "Models" of menu bar 1')
+            wait_for("Local Models", lambda: applescript(pid, 'return exists window "Local Models"') == "true")
+            # Keep just the catalog visible to the single-window capture helper.
+            applescript(pid, '''set position of window "Local Models" to {40, 60}
+                set size of window "Local Models" to {1120, 485}
+                set value of attribute "AXMinimized" of window "Fritz" to true''')
+            time.sleep(2)
+            if applescript(pid, 'return size of window "Local Models"') != "1120, 485":
+                raise RuntimeError("Local Models requires room for a 1120 × 485 point window.")
+            run(helper, "capture", app, output / f"local-models-{appearance}.png")
             quit_app()
     finally:
         if pid and app_pid() == pid:

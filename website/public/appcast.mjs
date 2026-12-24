@@ -1,8 +1,7 @@
 // Shared by the Worker's /download route and the home page's version label.
 const ARCHIVE_URL = /\/updates\/(Fritz-(\d+\.\d+\.\d+(?:-beta\.[1-9]\d*)?)\.dmg)$/;
 
-// Returns the newest Release update, or the newest Beta while no Release exists.
-export function latestDownload(appcast) {
+function newestDownload(appcast, channel) {
   const items = [];
   for (const [, item] of appcast.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
     const channel = /<sparkle:channel>([^<]*)<\/sparkle:channel>/.exec(item)?.[1] ?? "release";
@@ -16,9 +15,19 @@ export function latestDownload(appcast) {
       items.push({ channel, build, filename: archive[1], version: archive[2], bytes });
     }
   }
-  for (const channel of ["release", "beta"]) {
-    const [newest] = items.filter((item) => item.channel === channel).sort((a, b) => b.build - a.build);
-    if (newest) return newest;
-  }
-  return null;
+  const [newest] = items.filter((item) => item.channel === channel).sort((a, b) => b.build - a.build);
+  return newest ?? null;
+}
+
+// Returns the newest Release update, or the newest Beta while no Release exists.
+export function latestDownload(appcast) {
+  return newestDownload(appcast, "release") ?? newestDownload(appcast, "beta");
+}
+
+// Orchestration first ships in 0.1.27. Returns the Beta to offer until a Release includes it.
+export function orchestrationBeta(appcast) {
+  const includesIt = (item) => item?.version.localeCompare("0.1.27", "en", { numeric: true }) >= 0;
+  const release = newestDownload(appcast, "release");
+  const beta = newestDownload(appcast, "beta");
+  return release && !includesIt(release) && includesIt(beta) ? beta : null;
 }

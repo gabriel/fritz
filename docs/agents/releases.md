@@ -163,33 +163,40 @@ version and reads its DMG size from R2 through `/chromium-download.json`. The
 homepage links to the experimental edition's download page at `/chromium/`. The raven, favicon, touch icon, and social card
 come from `design/branding/export.py`.
 
-The homepage selects the app screenshot that matches the visitor’s color scheme. The app images are real 2× window captures from this checkout's
-staged Release app. Regenerate both appearances on a logged-in Mac:
+Orchestration first ships in 0.1.27. Until a Release at that version or later
+is in the appcast, the homepage offers the newest 0.1.27 Beta below the
+main download. `orchestrationBeta` in `website/public/appcast.mjs` decides this.
+
+`website/public/run.mjs` plays the homepage's example run. Keep its presets,
+source limits and scheduling in step with [worker routing](../decision-models.md#worker-routing)
+and [worker agents](../chat.md#worker-agents). It uses made-up data and calls no models.
+
+The homepage's **Dev** section lists the Swift and Rust libraries Fritz uses.
+`npm test` compares it with the Swift package and Cargo manifests, so add or
+remove a library there in the same change.
+
+To refresh the [GitHub README](../../README.md) screenshots, run this on a
+logged-in Mac:
 
 ```sh
-npm --prefix website run screenshot
+python3 scripts/capture-readme.py
 # Reuse a current staged build:
-python3 scripts/capture-website.py --skip-build
+python3 scripts/capture-readme.py --skip-build
 ```
 
-To refresh the [GitHub README](../../README.md) screenshots separately, run
-`python3 scripts/capture-website.py --readme`. Add `--skip-build` to reuse the
-current staged Release app. This mode captures a sample balcony garden chat
+The script captures a sample balcony garden chat
 and the **Local Models** window in both appearances under `docs/screenshots/`.
 Allow room for a 1120 × 485 point catalog window at (40, 60). Check the visible
 models, filters and example reply in both themes before committing.
 
 The script launches `dist/Fritz.app` with a temporary `FRITZ_DATA_DIR` and
-empty model directory. A keyless loopback provider streams the sample response
-(a weekend plan for the homepage). The script sends the prompt through the
+empty model directory. A keyless loopback provider streams the sample response.
+The script sends the prompt through the
 app’s Accessibility controls, waits for the reply to persist, enters a
 follow-up draft and captures both appearances with ScreenCaptureKit.
 
 The default chat capture size is 600 × 620 points. `--width` and `--height` change it.
-Use a display with enough space for that window at position (40, 60). Homepage images
-are saved to `website/public/fritz-light.png` and `fritz-dark.png`; if you change
-the dimensions, update the homepage image's width and height attributes to the
-reported pixel size. The caller needs Accessibility permission for System Events
+The caller needs Accessibility permission for System Events
 and Screen Recording permission for the capture helper. Grant these in macOS
 System Settings if capture reports a permission error, then rerun. The script
 refuses to reuse an already-running instance of this checkout's Release app and

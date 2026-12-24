@@ -3,26 +3,28 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Fritz — A personal AI assistant for Mac</title>
-  <meta name="description" content="Run GGUF chat models on your Mac with llama.cpp and Metal. See how Fritz sizes the context window, reuses prompt tokens and scores decisions locally.">
+  <title>Fritz, a personal assistant you fully control</title>
+  <meta name="description" content="Fritz is an open source personal assistant for Mac. It splits a request into tasks, gives each one to a model you chose and shows every step. You decide what it can read, remember and send.">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#F3EFE7" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#121011" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#D9D5EE" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#2D2845" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="canonical" href="https://getfritz.app/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Fritz">
-  <meta property="og:title" content="Fritz — A personal AI assistant for Mac">
-  <meta property="og:description" content="Run GGUF chat models on your Mac with llama.cpp and Metal. See how Fritz sizes the context window, reuses prompt tokens and scores decisions locally.">
+  <meta property="og:title" content="Fritz, a personal assistant you fully control">
+  <meta property="og:description" content="Fritz splits a request into tasks, gives each one to a model you chose and shows every step. You decide what it can read, remember and send.">
   <meta property="og:url" content="https://getfritz.app/">
   <meta property="og:image" content="https://getfritz.app/social.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="The Fritz raven beside the words: fritz, a personal assistant for Mac.">
+  <meta property="og:image:alt" content="The Fritz raven on a wire beside the words: fritz, a personal assistant you fully control.">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/home.css">
   <script type="module" src="/site.mjs"></script>
+  <script type="module" src="/run.mjs"></script>
 </head>
 <body class="home">
   <a class="skip" href="#main">Skip to content</a>
@@ -30,145 +32,310 @@
   <header class="nav">
     <div class="nav-inner">
       <a class="wordmark" href="/" aria-label="Fritz home">
-        <span class="raven raven--mark" aria-hidden="true"></span>
-        <span>fritz</span>
+        <span class="raven raven--mark" aria-hidden="true"></span><span>fritz</span>
       </a>
       <nav aria-label="Sections">
         <ul class="nav-links">
-          <li><a href="/catalog">Model catalog</a></li>
-          <li><a href="/architecture/">Architecture</a></li>
-          <li><a href="#inference">Inference</a></li>
-          <li><a href="#models">Privacy</a></li>
-          <li><a href="https://github.com/gabriel/fritz">GitHub</a></li>
+          <li><a href="#orchestration">Orchestration</a></li>
+          <li><a href="#control">Control</a></li>
+          <li><a href="#dev">Dev</a></li>
         </ul>
       </nav>
+      <a class="github" href="https://github.com/gabriel/fritz">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.49c-2.23.48-2.7-.95-2.7-.95-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.81.06 1.23.83 1.23.83.72 1.23 1.88.87 2.34.67.07-.52.28-.88.51-1.08-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg>
+        <span>GitHub</span>
+      </a>
       <a class="button button--small" href="/download">Download</a>
     </div>
   </header>
 
   <main id="main">
-    <section class="intro" aria-labelledby="hero-title">
-      <div class="intro-copy">
-        <h1 id="hero-title">
-          A <em class="cycling-word"><span>personal</span><span aria-hidden="true">local</span><span aria-hidden="true">private</span></em>
-          <span class="hero-subject">AI assistant for Mac</span>
-        </h1>
-        <p class="hero-lede">Run GGUF chat models on your Mac with <a href="#inference">llama.cpp and Metal</a>. Fritz keeps the model loaded between turns and fits the context window to available memory.</p>
-        <ul class="features">
-          <li><strong>Score decisions locally.</strong> Let your LLM call a <a href="#decisions">decision model</a> as a tool to compare options or estimate probabilities.</li>
-          <li><strong>Configure agent tools and integrations.</strong> Choose which apps, calendars, and browser tabs Fritz can access.</li>
-          <li><strong>Find models that fit your Mac.</strong> Check RAM estimates in the <a href="/catalog">model catalog</a>, then compare <a href="/local-model-results/">local model test results</a>.</li>
-          <li><strong>Keep sensitive work private.</strong> Run inference offline and choose <a href="#models">what leaves your Mac</a>.</li>
-        </ul>
-        <div class="download-edition">
-          <a class="button" href="/download" data-download>
-            <svg class="button-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m0 0-3.5-3.5M10 12l3.5-3.5M4 14.5v1A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5v-1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            Download for Mac
-          </a>
-          <p class="meta" data-version>Requires macOS 15 or later.</p>
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-inner">
+        <div class="hero-copy">
+          <h1 id="hero-title">A personal assistant you fully control</h1>
+          <p class="hero-lede">Fritz splits a request into tasks, gives each one to a model you chose and shows you every step. You decide what it can read, what it remembers and when it has to ask.</p>
+          <div class="download-edition">
+            <a class="button" href="/download" data-download>Download for Mac</a>
+            <p class="meta" data-version>Requires macOS 15 or later.</p>
+            <p class="meta" data-beta hidden>Orchestration is in the beta. <a href="https://github.com/gabriel/fritz/releases">Download the beta</a></p>
+          </div>
+        </div>
+        <div class="perch" aria-hidden="true">
+          <svg class="wire" viewBox="0 0 1000 100" preserveAspectRatio="none"><path d="M0 0Q500 198 1000 0"/></svg>
+          <div class="raven raven--hero"></div>
         </div>
       </div>
-      <figure class="preview">
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="/fritz-dark.png">
-          <img src="/fritz-light.png" width="1200" height="1240"
-               alt="Fritz suggests a $70 weekend for two in a table, leaving Sunday morning free. The next draft asks about rain.">
-        </picture>
-        <figcaption>A weekend plan, with room in the budget for a pastry.</figcaption>
-      </figure>
     </section>
 
-    <section class="section inference" id="inference" aria-labelledby="inference-title">
-      <h2 id="inference-title">How Fritz runs local models</h2>
-
-      <section class="runtime-step">
-        <header>
-          <h3>From GGUF to the first token</h3>
-          <a href="https://github.com/gabriel/fritz/blob/main/native/bridge.cpp">C++ inference bridge ↗</a>
-        </header>
-        <div>
-          <p>Fritz checks each new catalog download against its expected byte count and SHA-256 hash. The GGUF file supplies the weights, tokenizer and chat template. Fritz statically links <a href="https://github.com/gabriel/fritz/blob/main/mise.toml">a pinned revision of llama.cpp</a> into its Rust worker, with the Metal kernels embedded. You can run the model without installing Ollama or starting a separate model server.</p>
-          <p>The Mac app talks to its agent over private pipes. Chat and the loopback API share one resident language model. The worker handles one sequence at a time, and each chat turn brings its own history and tool definitions.</p>
-          <p>The worker selects the Metal GPU and requests offload for all model layers by default. llama.cpp renders the template and tokenizes the prompt. After reserving room for the reply, Fritz calls <code>llama_decode</code> on batches of up to 512 prompt tokens. This first pass, called <em>prefill</em>, produces the scores for the first reply token.</p>
-          <p>Fritz samples one token at a time, feeding each back into the model to predict the next. The streaming parser holds back incomplete UTF-8 characters and possible stop sequences until it can safely emit the text.</p>
+    <section class="run" id="orchestration" aria-labelledby="run-title">
+      <div class="wrap">
+        <div class="run-head">
+          <h2 id="run-title">One request, several models</h2>
+          <p>Pick a preset, or set each role yourself. The choice belongs to your project, and you can change it at any time.</p>
         </div>
-      </section>
 
-      <section class="runtime-step" id="memory">
-        <header>
-          <h3>How much context fits?</h3>
-          <a href="/catalog">Model catalog →</a>
-        </header>
-        <div>
-          <p>The GGUF file size tells you how much to download. A running model also needs compute buffers and a key/value (KV) cache. The cache stores attention keys and values for earlier tokens so the model can refer back to them during generation. A longer window can leave less memory for other apps.</p>
-          <p>With <strong>Automatic</strong> context sizing, Fritz asks llama.cpp to estimate those allocations at the model’s maximum window before loading the weights. If that exceeds the budget, Fritz halves the window until it finds a fit, then uses binary search in 256-token blocks to recover as much context as possible.</p>
-          <p>Two limits apply on a Mac with unified memory. Fritz reserves the larger of 4 GiB or 25% of Metal’s recommended working set. It also checks the combined CPU and GPU allocations against available system memory, leaving 1 GiB free in the estimate.</p>
-          <p>The smallest window Fritz tries is 8,192 tokens or the model’s limit, whichever is smaller. If that still exceeds the budget, Fritz asks before loading. While the worker runs, Fritz checks memory pressure every 500 ms and stops local chat if macOS reports critical pressure.</p>
-          <p><strong>8-bit Chat KV Cache</strong> sets both keys and values to <code>Q8_0</code> and enables Flash Attention. The model weights stay unchanged. The savings depend on the architecture.</p>
-          <table class="cache-estimates">
-            <caption>Estimated KV cache in MiB, excluding weights and compute buffers</caption>
-            <thead>
-              <tr><th scope="col">Model</th><th scope="col">Tokens</th><th scope="col">Standard</th><th scope="col">8-bit</th></tr>
-            </thead>
-            <tbody>
-              <tr><th scope="row">Inkling 2 Mini IQ4_NL</th><td>16,384</td><td>3,076</td><td>1,639</td></tr>
-              <tr><th scope="row">Qwen 4 35B-A3B IQ3_XXS</th><td>8,192</td><td>263</td><td>175</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
+        <fieldset class="presets">
+          <legend class="visually-hidden">Model preset</legend>
+          <label><input type="radio" name="preset" value="openai" checked><span>OpenAI</span></label>
+          <label><input type="radio" name="preset" value="anthropic"><span>Anthropic</span></label>
+          <label><input type="radio" name="preset" value="google"><span>Google</span></label>
+          <label><input type="radio" name="preset" value="mixed"><span>Remote plan, local workers</span></label>
+        </fieldset>
 
-      <section class="runtime-step">
-        <header>
-          <h3>What a follow-up can skip</h3>
-          <a href="https://github.com/gabriel/fritz/blob/main/docs/protocol.md">Agent protocol ↗</a>
-        </header>
-        <div>
-          <p>Suppose a follow-up contains 5,120 tokens and the first 4,096 exactly match the previous checkpoint. Fritz can skip those 4,096 tokens of prefill. Only the remaining 1,024 need to run through the model before it can start answering.</p>
-          <figure class="prefill">
-            <figcaption><span>4,096 reused</span><span>1,024 evaluated</span></figcaption>
-          </figure>
-          <p>The worker keeps one prefix in memory. It excludes any trailing template cue that can change when the reply becomes history. On an exact token match, it restores recurrent and sliding-window state, trims the old attention cache at the boundary and evaluates the new suffix for fresh scores.</p>
-          <p>Fritz caps the partial checkpoint at 256 MiB. If the prefix changes or restoration fails, it clears the sequence and processes the full prompt. Usage reports include reused tokens in <code>input_tokens</code> and break them out as <code>cached_input_tokens</code>.</p>
-        </div>
-      </section>
+        <div class="board" data-run>
+          <p class="request"><span class="visually-hidden">You ask: </span>I’m taking the ferry on Saturday. Check my calendar and reminders, look up the times and tell me if anything clashes.</p>
 
-      <section class="runtime-step">
-        <header>
-          <h3>Model-specific optimizations</h3>
-          <a href="https://github.com/gabriel/fritz/blob/main/docs/local-models.md#example-models">Model notes ↗</a>
-        </header>
-        <div>
-          <p><strong>Inkling 2 Mini.</strong> When Metal has less than 20 GiB available, Fritz places the expert weights for the first six layers in CPU buffers. That leaves more of the GPU working set for the repeating layers. Fritz tests the context with 128-token microbatches to reduce peak compute memory, then uses 512 if the same window still fits.</p>
-          <p><strong>Qwen 4 35B-A3B.</strong> The 27.92 GB <code>IQ3_XXS</code> file includes an 11.52 GB per-layer token embedding table. On systems that support memory mapping, llama.cpp reads pages of that table on demand. Fritz excludes the full table from its resident weight estimate. Accessing a page for the first time can still require a disk read.</p>
-          <p>Fritz also adjusts sampling for Qwen 4. Both modes keep the top 20 candidates. Thinking mode uses temperature 1.0 and top-p 0.95. Non-thinking mode uses temperature 0.7, top-p 0.8 and a presence penalty of 1.5 to discourage repetition.</p>
-        </div>
-      </section>
+          <div class="board-bar">
+            <p data-status>Finished</p>
+            <button type="button" data-toggle hidden>Run again</button>
+          </div>
 
-      <section class="runtime-step" id="decisions">
-        <header>
-          <h3>How a model scores a decision</h3>
-          <a href="https://github.com/gabriel/fritz/blob/main/src/decision/local/pplx.rs">Decider Flash adapter ↗</a>
-        </header>
-        <div>
-          <p>A chat model can call <code>evaluate_decision</code> with a question, supporting evidence and any options to score. Fritz uses the GGUF’s native tool format when available. Otherwise it constrains generation to a JSON schema for one action or a final answer. A reply cut short by the token limit can’t trigger a tool.</p>
-          <p>A separate worker runs the selected decision model. For example, the experimental local PPLX Decider Flash uses noncausal attention, so the full prompt must fit in one microbatch. Fritz marks each question’s answer position and requests logits there in a single <code>llama_decode</code> call. It selects the scores for the allowed answer tokens and applies a temperature-scaled softmax to return probabilities to chat.</p>
+          <div class="flow">
+            <svg class="edges" viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden="true">
+              <path data-edge="plan route" d="M130 150Q160 172 190 150"/>
+              <path data-edge="route events" d="M320 150C365 175 345 58 390 50"/>
+              <path data-edge="route deadlines" d="M320 150Q355 172 390 150"/>
+              <path data-edge="route ferry" d="M320 150C345 190 350 268 390 250"/>
+              <path data-edge="events clashes" d="M570 50C615 75 595 145 640 150"/>
+              <path data-edge="deadlines clashes" d="M570 150Q605 172 640 150"/>
+              <path data-edge="ferry clashes" d="M570 250C610 268 600 175 640 150"/>
+              <path data-edge="clashes answer" d="M820 150Q845 172 870 150"/>
+            </svg>
+            <ol class="steps">
+              <li data-step="plan"><button type="button" aria-pressed="false"><b>Plan</b><span data-model>Astra</span><i data-state>Done</i></button></li>
+              <li data-step="route"><button type="button" aria-pressed="false"><b>Route</b><span data-model>Luna</span><i data-state>Done</i></button></li>
+              <li data-step="events"><button type="button" aria-pressed="false"><b>Saturday’s events</b><span data-model>Luna</span><i data-state>Done</i></button></li>
+              <li data-step="deadlines"><button type="button" aria-pressed="false"><b>Reminders due</b><span data-model>Luna</span><i data-state>Done</i></button></li>
+              <li data-step="ferry"><button type="button" aria-pressed="true"><b>Ferry times</b><span data-model>Sol</span><i data-state>Done</i></button></li>
+              <li data-step="clashes"><button type="button" aria-pressed="false"><b>Find clashes</b><span data-model>Astra</span><i data-state>Done</i></button></li>
+              <li data-step="answer"><button type="button" aria-pressed="false"><b>Answer</b><span data-model>Astra</span><i data-state>Done</i></button></li>
+            </ol>
+          </div>
+
+          <div class="board-foot">
+            <div class="detail" data-detail aria-live="polite">
+              <h3>Ferry times</h3>
+              <dl>
+                <div><dt>Model</dt><dd>GPT-6.2 Sol</dd></div>
+                <div><dt>Role</dt><dd>Worker, for general tasks</dd></div>
+                <div><dt>Can read</dt><dd>The web, and nothing else</dd></div>
+                <div><dt>Receives</dt><dd>Its own assignment</dd></div>
+              </dl>
+            </div>
+            <div class="reply" data-reply>
+              <h3>Fritz’s answer</h3>
+              <p>Take the 9:40. The dentist ends at 9:00, and you’d land before lunch with Sam at 12:00. The 11:15 arrives too late for lunch. Your library books are due Saturday, so drop them off on the way.</p>
+            </div>
+          </div>
+          <p class="board-note">An example run with made-up data. Select a step to see what it can read. Fritz draws a diagram like this in the chat while it works.</p>
         </div>
-      </section>
+      </div>
     </section>
 
-    <section class="section model-choice" id="models" aria-labelledby="models-title">
-      <h2 id="models-title">Where your conversations go</h2>
-      <div class="models">
-        <div class="model-panel">
-          <h3>On your Mac</h3>
-          <p>Local models process prompts on your Mac. Online tools can still send data to other services. For example, a web search shares the query with the search engine.</p>
-          <a href="/catalog">Browse the model catalog →</a>
+    <section class="how" aria-labelledby="how-title">
+      <div class="wrap">
+        <h2 id="how-title">How Fritz divides the work</h2>
+        <ol class="line">
+          <li>
+            <h3>Plan</h3>
+            <p>Your Plan Model reads the conversation and decides whether to split it up. Simple questions get a direct answer. Bigger ones become up to four tasks.</p>
+          </li>
+          <li>
+            <h3>Route</h3>
+            <p>A Decision Model sorts the tasks. Routine lookups go to Fast and hard checks go to Plan. If it isn’t at least 75% sure, the task goes to Worker.</p>
+          </li>
+          <li>
+            <h3>Work</h3>
+            <p>Each worker gets an assignment and one source, or none. Two can run at once when every chat model is remote. A worker that never reads its source can’t report a finding.</p>
+          </li>
+          <li>
+            <h3>Answer</h3>
+            <p>The Plan Model combines the reports into one reply and says what’s missing if a check failed. Each step keeps its model, tokens and cost.</p>
+          </li>
+        </ol>
+        <p class="after"><a href="/architecture/#orchestration">Read how scheduling, routing and evidence checks are built</a></p>
+      </div>
+    </section>
+
+    <section class="control" id="control" aria-labelledby="control-title">
+      <div class="wrap">
+        <h2 id="control-title">You hold the switches</h2>
+        <p class="control-lede">Fritz connects to the apps you already use, one at a time. Your personal sources stay off until you turn them on. Messages, reminders and websites wait for your approval.</p>
+
+        <table class="reach">
+          <thead><tr><th scope="col">Source</th><th scope="col">What Fritz can read</th><th scope="col">What needs your approval</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Calendar</th><td>Events in the calendars you pick</td><td class="never">Never writes</td></tr>
+            <tr><th scope="row">Reminders</th><td>Incomplete reminders</td><td>Creating a reminder</td></tr>
+            <tr><th scope="row">Contacts</th><td>Names and email addresses</td><td class="never">Never writes</td></tr>
+            <tr><th scope="row">Mail</th><td>Your inbox from the last 30 days</td><td>Opening a draft, which you send</td></tr>
+            <tr><th scope="row">Messages</th><td>History on this Mac</td><td>Opening a draft, which you send</td></tr>
+            <tr><th scope="row">Gmail</th><td>Messages matching a search</td><td class="never">Never writes</td></tr>
+            <tr><th scope="row">Google Drive</th><td>Docs, Sheets and Slides</td><td class="never">Never writes</td></tr>
+            <tr><th scope="row">Folder</th><td>Files in a folder you attach</td><td class="never">Never writes</td></tr>
+            <tr><th scope="row">WhatsApp</th><td>New texts in groups you allow</td><td>Sending to a group you allow</td></tr>
+            <tr><th scope="row">Telegram</th><td class="never">No chat history</td><td>Sending to your linked chat</td></tr>
+            <tr><th scope="row">Slack</th><td class="never">No channel history</td><td>Posting to one channel</td></tr>
+            <tr><th scope="row">Cloudflare</th><td class="never">Nothing</td><td>Publishing a website</td></tr>
+          </tbody>
+        </table>
+        <p class="control-note">Web search and searching your previous chats start on. You can turn off either one. <a href="https://github.com/gabriel/fritz/blob/main/docs/connected-apps.md">Set up connected apps</a></p>
+
+        <dl class="switches">
+          <div>
+            <dt>Models</dt>
+            <dd>Choose the Plan, Worker, Fast and Decision models for each project. Turn orchestration off to use just one.</dd>
+          </div>
+          <div>
+            <dt>Workers</dt>
+            <dd>Workers only read. They can’t write files, run commands, send messages, start more workers or approve anything.</dd>
+          </div>
+          <div>
+            <dt>Private sources</dt>
+            <dd>Mark Calendar, Reminders, Mail, past chats or a folder as local-only. Fritz rejects a plan that would send them to a remote worker. The main chat has its own switches.</dd>
+          </div>
+          <div>
+            <dt>Memory</dt>
+            <dd>Read, edit and delete what Fritz remembers. It saves memories by itself only if you turn that on.</dd>
+          </div>
+          <div>
+            <dt>Prompt</dt>
+            <dd>Open Context to read the full system prompt, edit it and see the tools Fritz can call.</dd>
+          </div>
+          <div>
+            <dt>Stop</dt>
+            <dd>One button cancels the chat and all of its workers.</dd>
+          </div>
+        </dl>
+
+        <p class="disclosure"><strong>What leaves your Mac.</strong> A remote provider receives your messages, the saved memories you include and the results its tools return. Remote workers receive their assignments and what they read. Your chats, memories and settings are stored on your Mac, and your keys stay in Keychain.</p>
+      </div>
+    </section>
+
+    <section class="dev" id="dev" aria-labelledby="dev-title">
+      <div class="wrap">
+        <div class="dev-head">
+          <h2 id="dev-title">Dev</h2>
+          <p>Fritz is open source under AGPL-3.0: a SwiftUI and AppKit app with a Rust agent, connected by private pipes. These are the shared libraries it’s built from. Pin a Git revision to use Fritz’s own in your app.</p>
+          <ul class="dev-links">
+            <li><a href="https://github.com/gabriel/fritz">Source</a></li>
+            <li><a href="https://github.com/gabriel/fritz/blob/main/docs/libraries.md">Library guide</a></li>
+            <li><a href="/architecture/">Architecture</a></li>
+            <li><a href="https://github.com/gabriel/fritz/blob/main/docs/protocol.md">Agent protocol</a></li>
+            <li><a href="https://github.com/gabriel/fritz/blob/main/docs/cli.md">CLI guide</a></li>
+            <li><a href="https://github.com/gabriel/fritz/blob/main/CONTRIBUTING.md">Contributing</a></li>
+          </ul>
         </div>
-        <div class="model-panel">
-          <h3>With a provider</h3>
-          <p>A remote chat provider receives your messages, conversation context, and saved memories. A remote decision model receives the evidence sent to its tool.</p>
+
+        <div class="libraries">
+          <section aria-labelledby="swift-title">
+            <h3 id="swift-title">Swift</h3>
+            <h4>In the Fritz repository</h4>
+            <dl>
+              <div><dt><a href="https://github.com/gabriel/fritz/tree/main/Sources/Fritz">Fritz</a></dt><dd>Provider and model types, and the agent client</dd></div>
+              <div><dt><a href="https://github.com/gabriel/fritz/tree/main/Sources/FritzUI">FritzUI</a></dt><dd>Model setup, pickers and shared controls</dd></div>
+              <div><dt><a href="https://github.com/gabriel/fritz/tree/main/Sources/FritzChatCore">FritzChatCore</a></dt><dd>Chat history and local model types</dd></div>
+              <div><dt><a href="https://github.com/gabriel/fritz/tree/main/Sources/FritzChatUI">FritzChatUI</a></dt><dd>Chat window, projects and Local Models</dd></div>
+              <div><dt><a href="https://github.com/gabriel/fritz/tree/main/Sources/FritzChatMarkdown">FritzChatMarkdown</a></dt><dd>Selectable Markdown replies</dd></div>
+              <div><dt><a href="https://github.com/gabriel/fritz/tree/main/Sources/FritzState">FritzState</a></dt><dd>SQLite connections and migrations</dd></div>
+              <div><dt><a href="https://github.com/gabriel/fritz/tree/main/Sources/FritzUpdates">FritzUpdates</a></dt><dd>Update channels, using Sparkle</dd></div>
+              <div><dt><a href="https://github.com/gabriel/fritz/tree/main/Packages/Bonsplit">Bonsplit</a></dt><dd>Tabs and split panes</dd></div>
+            </dl>
+            <h4>Shared packages</h4>
+            <dl>
+              <div><dt><a href="https://github.com/gabriel/swift-forms-ui">swift-forms-ui</a></dt><dd>Grouped SwiftUI forms</dd></div>
+              <div><dt><a href="https://github.com/gabriel/swift-settings-ui">swift-settings-ui</a></dt><dd>Native Settings windows</dd></div>
+              <div><dt><a href="https://github.com/gabriel/swift-toast">swift-toast</a></dt><dd>Liquid Glass toasts</dd></div>
+              <div><dt><a href="https://github.com/rel-me/swift-openui">swift-openui</a></dt><dd>Interactive replies in SwiftUI and Swift Charts</dd></div>
+            </dl>
+            <h4>From the community</h4>
+            <dl>
+              <div><dt><a href="https://github.com/sparkle-project/Sparkle">Sparkle</a></dt><dd>App updates</dd></div>
+              <div><dt><a href="https://github.com/gonzalezreal/textual">Textual</a></dt><dd>Rich text rendering</dd></div>
+              <div><dt><a href="https://github.com/twostraws/Inferno">Inferno</a></dt><dd>Metal shaders for SwiftUI</dd></div>
+              <div><dt><a href="https://github.com/pointfreeco/swift-snapshot-testing">swift-snapshot-testing</a></dt><dd>UI snapshot tests</dd></div>
+            </dl>
+          </section>
+
+          <section aria-labelledby="rust-title">
+            <h3 id="rust-title">Rust</h3>
+            <h4>In the Fritz repository</h4>
+            <dl>
+              <div><dt><a href="https://github.com/gabriel/fritz/tree/main/src">fritz</a></dt><dd>The agent, CLI, orchestration and decisions</dd></div>
+              <div><dt><a href="https://github.com/gabriel/fritz/tree/main/crates/fritz-harness">fritz-harness</a></dt><dd>Host-owned tools and execution limits</dd></div>
+              <div><dt><a href="https://github.com/gabriel/fritz/tree/main/crates/fritzclaw-runtime">fritzclaw-runtime</a></dt><dd>Bounded model and tool loop</dd></div>
+              <div><dt><a href="https://github.com/gabriel/fritz/tree/main/crates/fritzclaw-memory">fritzclaw-memory</a></dt><dd>Personal memory and keyword search</dd></div>
+              <div><dt><a href="https://github.com/gabriel/fritz/tree/main/crates/fritz-provider">fritz-provider</a></dt><dd>Provider networking and model discovery</dd></div>
+              <div><dt><a href="https://github.com/gabriel/fritz/tree/main/crates/fritz-state">fritz-state</a></dt><dd>SQLite transactions and migrations</dd></div>
+              <div><dt><a href="https://github.com/gabriel/fritz/tree/main/native">fritz-gguf</a></dt><dd>Local model runtime and verified downloads</dd></div>
+              <div><dt><a href="https://github.com/gabriel/fritz/tree/main/crates/fritz-integrations">fritz-integrations</a></dt><dd>Messaging, speech and language services</dd></div>
+              <div><dt><a href="https://github.com/gabriel/fritz/tree/main/crates/fritz-integration-core">fritz-integration-core</a></dt><dd>Shared contracts and HTTPS transport</dd></div>
+              <div><dt><a href="https://github.com/gabriel/fritz/tree/main/crates/fritz-cloudflare">fritz-cloudflare</a></dt><dd>Static site publishing</dd></div>
+              <div><dt><a href="https://github.com/gabriel/fritz/tree/main/crates/fritz-ios">fritz-ios</a></dt><dd>In-process chat for iPhone</dd></div>
+              <div><dt><a href="https://github.com/gabriel/fritz/tree/main/crates/fritz-elevenlabs">fritz-elevenlabs</a></dt><dd>Speech and sound effects</dd></div>
+              <div><dt><a href="https://github.com/gabriel/fritz/tree/main/crates/fritz-cartesia">fritz-cartesia</a></dt><dd>Text to speech</dd></div>
+              <div><dt><a href="https://github.com/gabriel/fritz/tree/main/crates/fritz-deepgram">fritz-deepgram</a></dt><dd>Text to speech</dd></div>
+              <div><dt><a href="https://github.com/gabriel/fritz/tree/main/crates/fritz-fish-audio">fritz-fish-audio</a></dt><dd>Text to speech</dd></div>
+              <div><dt><a href="https://github.com/gabriel/fritz/tree/main/crates/fritz-mistral-audio">fritz-mistral-audio</a></dt><dd>Text to speech with Voxtral</dd></div>
+              <div><dt><a href="https://github.com/gabriel/fritz/tree/main/crates/fritz-speechify">fritz-speechify</a></dt><dd>Text to speech</dd></div>
+              <div><dt><a href="https://github.com/gabriel/fritz/tree/main/crates/fritz-deepl">fritz-deepl</a></dt><dd>Translation</dd></div>
+              <div><dt><a href="https://github.com/gabriel/fritz/tree/main/crates/fritz-google-translate">fritz-google-translate</a></dt><dd>Translation</dd></div>
+              <div><dt><a href="https://github.com/gabriel/fritz/tree/main/crates/fritz-detect-language">fritz-detect-language</a></dt><dd>Language detection</dd></div>
+            </dl>
+            <h4>Shared crates</h4>
+            <dl>
+              <div><dt><a href="https://github.com/gabriel/page-observation">page-observation</a></dt><dd>Compact web page views for agents</dd></div>
+            </dl>
+            <h4>From the community</h4>
+            <dl>
+              <div><dt><a href="https://github.com/0xPlaygrounds/rig">rig-core, rig-agent, rig-memory</a></dt><dd>Agent and message building blocks</dd></div>
+              <div><dt><a href="https://github.com/ollaya-dev/ollaya">ollaya-decision, ollaya-runner</a></dt><dd>Local decision models</dd></div>
+              <div><dt><a href="https://github.com/ggml-org/llama.cpp">llama.cpp</a></dt><dd>Local inference, in C++ and Metal</dd></div>
+              <div><dt><a href="https://github.com/oxidezap/whatsapp-rust">whatsapp-rust</a></dt><dd>WhatsApp linked devices</dd></div>
+              <div><dt><a href="https://crates.io/crates/rusqlite">rusqlite</a></dt><dd>SQLite bindings</dd></div>
+              <div><dt><a href="https://crates.io/crates/tokio">tokio</a></dt><dd>Async runtime</dd></div>
+              <div><dt><a href="https://crates.io/crates/reqwest">reqwest</a></dt><dd>HTTP client</dd></div>
+            </dl>
+            <p class="crates">Also
+              <a href="https://crates.io/crates/anyhow">anyhow</a>,
+              <a href="https://crates.io/crates/async-lock">async-lock</a>,
+              <a href="https://crates.io/crates/async-trait">async-trait</a>,
+              <a href="https://crates.io/crates/base64">base64</a>,
+              <a href="https://crates.io/crates/bytes">bytes</a>,
+              <a href="https://crates.io/crates/chrono">chrono</a>,
+              <a href="https://crates.io/crates/clap">clap</a>,
+              <a href="https://crates.io/crates/fs2">fs2</a>,
+              <a href="https://crates.io/crates/futures-util">futures-util</a>,
+              <a href="https://crates.io/crates/getrandom">getrandom</a>,
+              <a href="https://crates.io/crates/hashbrown">hashbrown</a>,
+              <a href="https://crates.io/crates/hex">hex</a>,
+              <a href="https://crates.io/crates/http">http</a>,
+              <a href="https://crates.io/crates/libc">libc</a>,
+              <a href="https://crates.io/crates/objc2">objc2</a>,
+              <a href="https://crates.io/crates/objc2-foundation">objc2-foundation</a>,
+              <a href="https://crates.io/crates/rustls">rustls</a>,
+              <a href="https://crates.io/crates/rustls-pemfile">rustls-pemfile</a>,
+              <a href="https://crates.io/crates/security-framework">security-framework</a>,
+              <a href="https://crates.io/crates/security-framework-sys">security-framework-sys</a>,
+              <a href="https://crates.io/crates/serde">serde</a>,
+              <a href="https://crates.io/crates/serde_cbor">serde_cbor</a>,
+              <a href="https://crates.io/crates/serde_json">serde_json</a>,
+              <a href="https://crates.io/crates/sha2">sha2</a>,
+              <a href="https://crates.io/crates/subtle">subtle</a>,
+              <a href="https://crates.io/crates/tempfile">tempfile</a>,
+              <a href="https://crates.io/crates/thiserror">thiserror</a>,
+              <a href="https://crates.io/crates/url">url</a> and
+              <a href="https://crates.io/crates/uuid">uuid</a>.</p>
+          </section>
         </div>
+      </div>
+    </section>
+
+    <section class="hancho" aria-labelledby="hancho-title">
+      <div class="wrap">
+        <h2 id="hancho-title">Just want to run local models?</h2>
+        <p><a href="https://hancho.app">Hancho</a> is a smaller Mac app for exactly that. It shares Fritz’s chat window and leaves out orchestration and remote providers.</p>
       </div>
     </section>
   </main>
@@ -176,10 +343,10 @@
   <footer class="footer">
     <div class="footer-inner">
       <span class="wordmark wordmark--quiet"><span class="raven raven--mark" aria-hidden="true"></span><span>fritz</span></span>
-      <a href="/architecture/">Architecture</a>
-      <a href="https://github.com/gabriel/fritz/blob/main/docs/cli.md">CLI guide</a>
-      <a href="/chromium/">Experimental Chromium edition</a>
       <a href="https://github.com/gabriel/fritz">GitHub</a>
+      <a href="/catalog">Model catalog</a>
+      <a href="/architecture/">Architecture</a>
+      <a href="/chromium/">Experimental Chromium edition</a>
       <p>© 2026 Fritz</p>
     </div>
   </footer>
