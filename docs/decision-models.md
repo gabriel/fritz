@@ -143,8 +143,8 @@ Fritz reuses it. Stop a different running decision model before routing locally.
 Fritz checks the default and alternatives for location, known text and tool
 support and estimated input size. A task with no eligible specialist uses the
 default directly. An ineligible default stops the plan. Custom endpoints with
-unknown capabilities can still fail during execution. Expand the monitor
-to see why Fritz selected each worker.
+unknown capabilities can still fail during execution. Hover over a
+task in the monitor to see why Fritz selected its model.
 
 New projects use a 75% threshold for both Fast and complex tasks. Both the
 probability of the chosen class and the Decision Model’s confidence must

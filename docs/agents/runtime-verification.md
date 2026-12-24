@@ -394,6 +394,20 @@ The CLI does not read the containing app’s plist. For isolated Debug app verif
 launch with `open -n --env "FRITZ_DATA_DIR=$fritz_test_data" --env "FRITZ_MODELS_DIR=$fritz_test_data/Models"` and use the
 same explicit override for its bundled CLI; this avoids reading shared weights.
 
+### Worker plan
+
+To watch a plan run, start the tool provider with a delay before each worker reply:
+
+```sh
+python3 tests/coding_provider.py --worker-delay 3
+```
+
+Add it as above with `--model workers-monitor`. Create a project with
+Orchestration on and a temporary folder that contains `hello.txt`. Any message
+runs four tasks: three that can start at once, where two read the folder, and one
+that needs both reads. Include “without evidence” in the message to leave one task
+with **Insufficient evidence** and its dependent task **Not started**.
+
 For a large workspace smoke test, launch the staged app against a disposable
 profile once to create its schema and quit it. Seed the profile with
 `sqlite3 "$fritz_test_data/projects.sqlite" < tests/fixtures/large_workspace.sql`

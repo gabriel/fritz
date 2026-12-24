@@ -314,27 +314,35 @@ one of its dependencies fails. The original chat combines the findings.
 
 ### Monitor a plan
 
-When Fritz accepts a worker plan, **Orchestration** appears in the reply.
-Expand or collapse it while chat runs. It lists tasks in plan order, including
-queued tasks, their sources and dependencies. If automatic routing is on,
-you can follow model selection. Each running worker shows its model and role.
-Read activity appears under the worker that requested it.
-Open **Timeline** for elapsed time, reported tokens and known costs per call.
-These records stay with the reply in the transcript, including after interruption.
-Earlier replies can show activity without a timeline.
+When Fritz accepts a worker plan, a live diagram appears in the reply. It
+shows **Plan**, **Route** when automatic routing is on, each task and
+**Answer**. The header names what is running and the elapsed time.
+
+- **Flow** connects each task to the tasks it needs. In a narrow window it
+  becomes a list.
+- **Lanes** shows when each step ran and for how long, with reads marked
+  inside. A line enters each bar from the step that let it start.
+- Collapse the monitor to one line with a dot per step.
+
+Fritz remembers your choice of Flow or Lanes. Hover over a step for its model,
+role, the reason it was chosen, reads, tokens and cost. Click to keep the
+details open and to see activity. With the keyboard, use the arrow keys to move
+between steps and Space to open details. Right-click the monitor and choose
+**Copy Timeline** for a text record of every event.
 
 A worker assigned a source must read it successfully. Fritz can make one
 corrective attempt per plan for a missing read within the original limits.
 **Partial** means some reads failed. **Insufficient evidence** means none
 succeeded. These checks establish that a read succeeded, without verifying
-the interpretation of the result. Incomplete work leaves dependent tasks **Blocked**. If routing fails,
-workers show **Not started**. Choose the info button for activity details.
+the interpretation of the result. A task whose dependencies did not complete is
+**Not started**, and so is every task when routing fails.
 **Stop** in the composer cancels the chat and all its workers. Changes to
 worker settings apply to the next message.
 
-After the turn, expand the reply’s work summary to review the plan, including
-after reopening the chat. The monitor records status and model information.
-Assignments, read contents and worker reports stay out of the activity log.
+The monitor stays as you left it when the answer finishes. After you reopen the
+chat it starts collapsed; expand it to review the run. It records status and
+model information. Assignments, read contents and worker reports stay out of
+the activity log. Earlier replies can show steps without times.
 
 ## Attachments
 
