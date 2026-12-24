@@ -116,12 +116,17 @@ struct ChatWindow: View {
                 .disabled(workspace.history.chat == nil)
             }
             if let chat = workspace.history.chat {
-                ToolbarItem(placement: .principal) {
+                let title = ToolbarItem(placement: .principal) {
                     Text(verbatim: chat.title).font(.headline).lineLimit(1)
-                        .truncationMode(.middle)
-                        .frame(maxWidth: 220)
+                        .truncationMode(.tail)
+                        .frame(maxWidth: 300)
                         .help(chat.title)
                         .accessibilityAddTraits(.isHeader)
+                }
+                if #available(macOS 26.0, *) {
+                    title.sharedBackgroundVisibility(.hidden)
+                } else {
+                    title
                 }
             }
             ToolbarItem(placement: .primaryAction) {

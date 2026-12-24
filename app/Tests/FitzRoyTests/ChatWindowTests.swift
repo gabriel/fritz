@@ -31,9 +31,10 @@ import XCTest
                               backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentViewController = controller
+        window.setContentSize(NSSize(width: 940, height: 700))
         window.center()
         window.appearance = NSAppearance(named: .aqua)
-        window.orderBack(nil)
+        window.makeKeyAndOrderFront(nil)
         defer { window.close() }
         try await capture(window, name: "empty")
         let split = try XCTUnwrap(findSplit(in: host))
