@@ -1,0 +1,137 @@
+import FritzChatCore
+import Foundation
+
+/// A snapshot of one catalog entry. Identity belongs to the host, which may
+/// have several saved connections referring to the same weights.
+public struct LocalModelRow: Identifiable {
+    public let id: String
+    let name: String
+    let kind: String
+    let help: String
+    let searchTerms: [String]
+    let capabilities: [String]
+    let releaseDate: String?
+    let status: String
+    let isRunning: Bool
+    let installed: Bool?
+    let descriptor: (any LocalModelMetadata)?
+    let context: ModelContext?
+    let isChat: Bool
+    let cache: Cache?
+    let reference: Reference?
+
+    public struct Cache {
+        let quantized: Bool
+        let standardFit: UInt32?
+        let quantizedFit: UInt32?
+
+        public init(quantized: Bool, standardFit: UInt32? = nil, quantizedFit: UInt32? = nil) {
+            self.quantized = quantized
+            self.standardFit = standardFit
+            self.quantizedFit = quantizedFit
+        }
+    }
+
+    /// Informational listings can report a range of sizes and a published context.
+    package struct Metric {
+        let title: String
+        let details: String
+        let value: Double?
+
+        package init(_ title: String, _ details: String, _ value: Double?) {
+            self.title = title
+            self.details = details
+            self.value = value
+        }
+    }
+
+    package struct Reference {
+        let download: Metric
+        let memory: Metric
+        let context: Metric
+
+        package init(download: Metric, memory: Metric, context: Metric) {
+            self.download = download
+            self.memory = memory
+            self.context = context
+        }
+    }
+
+    public init(id: String, name: String, kind: String = "LLM", help: String,
+                searchTerms: [String] = [], descriptor: (any LocalModelMetadata)?,
+                status: String, isRunning: Bool, installed: Bool?,
+                context: ModelContext? = nil, isChat: Bool = true, cache: Cache? = nil) {
+        self.id = id
+        self.name = name
+        self.kind = kind
+        self.help = help
+        self.searchTerms = searchTerms
+        self.descriptor = descriptor
+        self.capabilities = descriptor?.catalogCapabilities ?? []
+        self.releaseDate = descriptor?.releaseDate
+        self.status = status
+        self.isRunning = isRunning
+        self.installed = installed
+        self.context = descriptor?.context ?? context
+        self.isChat = isChat
+        self.cache = cache
+        self.reference = nil
+    }
+
+    package init(id: String, name: String, kind: String, help: String, searchTerms: [String],
+                 capabilities: [String], releaseDate: String?, status: String, reference: Reference) {
+        self.id = id
+        self.name = name
+        self.kind = kind
+        self.help = help
+        self.searchTerms = searchTerms
+        self.capabilities = capabilities
+        self.releaseDate = releaseDate
+        self.status = status
+        self.reference = reference
+        isRunning = false
+        installed = nil
+        descriptor = nil
+        context = nil
+        isChat = false
+        cache = nil
+    }
+
+    func matches(_ query: String) -> Bool {
+        query.isEmpty || name.localizedStandardContains(query)
+            || help.localizedStandardContains(query)
+            || descriptor?.family.localizedStandardContains(query) == true
+            || capabilities.joined(separator: " ").localizedStandardContains(query)
+            || searchTerms.contains { $0.localizedStandardContains(query) }
+    }
+
+    var quantized: Bool { cache?.quantized == true }
+    var automaticContextFit: UInt32? { quantized ? cache?.quantizedFit : cache?.standardFit }
+    var maximumContext: UInt32? { context?.windowTokens ?? context?.inputTokens }
+    var contextTokens: UInt32? { isChat ? automaticContextFit ?? maximumContext : maximumContext }
+    var downloadBytes: Double? { descriptor.map { Double($0.size) } ?? reference?.download.value }
+    var memoryBytes: Double? { descriptor?.estimatedMemoryBytes(quantized: quantized) ?? reference?.memory.value }
+    var contextValue: Double? { contextTokens.map(Double.init) ?? reference?.context.value }
+
+    func kvCacheDetails(advised: Bool) -> String {
+        var details = advised
+            ? "On this Mac, an 8-bit chat KV cache can help this model fit in memory."
+            : "An 8-bit chat KV cache uses less memory."
+        if let standard = cache?.standardFit, let quantized = cache?.quantizedFit {
+            details += " Automatic last fit \(standard.formatted()) tokens with Standard and \(quantized.formatted()) with 8-bit."
+        }
+        return details
+    }
+}
+
+extension LocalModelMetadata {
+    func estimatedMemoryBytes(quantized: Bool) -> Double {
+        let cacheBytes = quantized ? kvCacheEstimate?.quantizedBytes : kvCacheEstimate?.standardBytes
+        return Double(residentWeightBytes) + Double(cacheBytes ?? 0)
+    }
+}
+
+package func compactRAM(_ gibibytes: Double) -> String {
+    let rounded = (gibibytes * 2).rounded() / 2
+    return rounded.formatted(.number.precision(.fractionLength(0...1))) + "G"
+}

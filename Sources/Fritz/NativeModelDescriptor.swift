@@ -1,36 +1,11 @@
 import Foundation
-import Metal
+import FritzChatCore
 
-public struct LocalModelHardware: Sendable {
-    public let memoryGB: Int
-    public let appleSilicon: Bool
-    public let metalAvailable: Bool
+public typealias LocalModelHardware = FritzChatCore.LocalModelHardware
 
-    public init(memoryGB: Int, appleSilicon: Bool, metalAvailable: Bool = true) {
-        self.memoryGB = memoryGB
-        self.appleSilicon = appleSilicon
-        self.metalAvailable = metalAvailable
-    }
-
-    public static var current: Self {
-        #if arch(arm64)
-        let appleSilicon = true
-        #else
-        let appleSilicon = false
-        #endif
-        return Self(
-            memoryGB: Int(ProcessInfo.processInfo.physicalMemory / 1_073_741_824),
-            appleSilicon: appleSilicon,
-            metalAvailable: MTLCreateSystemDefaultDevice() != nil
-        )
-    }
-
-    public var summary: String {
-        "\(appleSilicon ? "Apple silicon" : "Intel Mac") · \(memoryGB) GB memory"
-    }
-
+extension LocalModelHardware {
     public func canRun(_ model: NativeModelDescriptor) -> Bool {
-        memoryGB >= model.memoryGB && (metalAvailable || !model.requiresMetal)
+        canRun(memoryGB: model.memoryGB, requiresMetal: model.requiresMetal)
     }
 }
 
@@ -99,7 +74,7 @@ public struct OllamaModelListing: Decodable, Identifiable, Sendable {
     }
 }
 
-public struct NativeModelDescriptor: Decodable, Identifiable, Equatable, Sendable {
+public struct NativeModelDescriptor: LocalModelMetadata, Decodable, Identifiable, Equatable, Sendable {
     public let id: String
     public let name: String
     public let family: String
@@ -114,19 +89,8 @@ public struct NativeModelDescriptor: Decodable, Identifiable, Equatable, Sendabl
     public let capabilityTests: [String: Bool]?
 
     public var catalogCapabilities: [String] {
-        var tags = capabilities ?? []
-        let tests = capabilityTests ?? [:]
-        if ["tool_selection", "tool_arguments", "tool_result"].allSatisfy({ tests[$0] == true }) {
-            tags.append("Verified tools")
-        }
-        if tests["structured_output"] == true { tags.append("Structured output") }
-        if tests["reasoning_control"] == true { tags.append("Verified reasoning control") }
-        for tag in ollamaListing?.catalogCapabilities ?? [] where tag != "Tools" && !tags.contains(tag) {
-            tags.append(tag)
-        }
-        if tags.contains("Native tools") || tags.contains("Emulated tools") { tags.append("Tools") }
-        if let runtimeVerified { tags.append(runtimeVerified ? "Verified chat" : "Unverified chat") }
-        return tags
+        LocalModelCapabilities.tags(capabilities, tests: capabilityTests, runtimeVerified: runtimeVerified,
+                                    additional: ollamaListing?.catalogCapabilities ?? [])
     }
     private let status: String?
     private let abliterated: Bool?
@@ -185,17 +149,7 @@ public struct NativeModelDescriptor: Decodable, Identifiable, Equatable, Sendabl
         }
     }
 
-    public struct KVCacheEstimate: Decodable, Equatable, Sendable {
-        public let tokens: UInt32
-        public let standardBytes: UInt64
-        public let quantizedBytes: UInt64?
-
-        private enum CodingKeys: String, CodingKey {
-            case tokens
-            case standardBytes = "standard_bytes"
-            case quantizedBytes = "quantized_bytes"
-        }
-    }
+    public typealias KVCacheEstimate = FritzChatCore.KVCacheEstimate
 
     public struct BenchmarkScore: Decodable, Equatable, Sendable {
         public let points: Int
@@ -208,7 +162,7 @@ public struct NativeModelDescriptor: Decodable, Identifiable, Equatable, Sendabl
         }
     }
 
-    fileprivate var requiresMetal: Bool { category == .llm || engine == "bosun" || engine == "pplx" }
+    public var requiresMetal: Bool { category == .llm || engine == "bosun" || engine == "pplx" }
 
     public init(id: String, name: String, size: UInt64, memoryGB: Int, licenseURL: URL,
                 family: String = "Other", category: AIModelCategory = .llm, isAbliterated: Bool = false) {

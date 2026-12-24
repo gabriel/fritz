@@ -1,8 +1,5 @@
 # App / agent protocol
 
-This protocol applies to Fritz. [Hondo](../README.md#hondo) calls its
-linked local runtime directly and has no agent connection.
-
 The app launches the bundled `fritz --agent`. Each stdin line is a JSON request with a unique `id`, `method`, and `params`. Each stdout line is an event carrying the same request `id`. No network listener is opened. The process exits when stdin closes.
 
 The Mac host passes the provider and model configuration directory in

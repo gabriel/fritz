@@ -1,19 +1,16 @@
 # Native UI verification
 
+Fritz and [Hondo](https://github.com/gabriel/hondo) use the same chat,
+project and Local Models views in `FritzChatUI`. Keep host-specific actions in
+the host. Exercise the local-only presentation when changing those views.
+Hondo owns its app tests and screenshots in its repository.
+
+
 Use `mise build` for incremental Debug builds of the complete staged app during
 UI development and verification. Use the mock-provider setup in
 [runtime verification](runtime-verification.md). Inspect the actual native
 surface affected by the change; process launch and compilation do not verify
 layout, focus, command routing, or state restoration.
-
-For [Hondo](runtime-verification.md#hondo), use the hosted Mac mini
-tests and inspect the `hondo-ui` PR artifact. Its synthetic window covers
-an empty workspace, a populated thread at the default and minimum widths
-and the Models sheet content. For manual checks, create and rename projects
-and chats, switch projects during generation and reopen the original thread.
-Confirm that drafts survive, replies stay in their thread and changing models
-in one project leaves the others alone. Check Stop, missing model errors and
-Quit during a download. The standalone app has no provider setup or agent.
 
 Trace shared style/layout components to their consuming views. Check the
 relevant light/dark, empty, populated, loading, and error states. For changes to

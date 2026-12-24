@@ -14,7 +14,9 @@ Add this repository's root package, then select the products your target uses:
 
 // Target dependencies:
 .product(name: "FritzState", package: "fritz") // optional; SQLite only
-.product(name: "FritzChatUI", package: "fritz") // optional, chat without provider setup
+.product(name: "FritzChatCore", package: "fritz") // chat and local model types
+.product(name: "FritzChatUI", package: "fritz") // chat and local model views
+.product(name: "FritzChatMarkdown", package: "fritz") // optional Textual renderer
 .product(name: "Fritz", package: "fritz")
 .product(name: "FritzUpdates", package: "fritz") // optional; adds Sparkle
 ```
@@ -31,15 +33,18 @@ for adding verified model IDs and the getfritz.app distribution format.
 | --- | --- |
 | `Fritz` | Provider connections and registry wire models, endpoint presets/categories, discovered models, model capabilities and picker grouping, pinned local-model descriptors and hardware information, appearance, CLI symlink installation, private-pipe agent client |
 | `FritzUI` | Shared native controls, complete Models screen/editor/download/import/export flow, observable `ModelsStore` and `ModelsLocalRuntime` owners |
-| `FritzChatUI` | Chat composer, messages, reply actions, scroll behavior, native controls and window styling. Depends on `FritzChatCore` for reference types and `BonsplitPalette` for colors. The tab and split-pane controllers stay in `Bonsplit`. |
+| `FritzChatCore` | Chat history and mention types, hardware checks, local model metadata, capability labels and reasoning options |
+| `FritzChatUI` | Chat window, projects, previous chats, conversation, model picker, Local Models table and dialogs. Uses FormsUI and BonsplitPalette. |
+| `FritzChatMarkdown` | Selectable Textual rendering with optional offline attachment handling |
 | `FritzState` | Host-owned SQLite connections, bound values, transactions, ordered migrations and schema validation; no app models, Sparkle or inference dependency |
 | `FritzUpdates` | Sparkle configuration validation, updater lifecycle and required-update state, release/beta/staging channels, Check for Updates command |
 | `FritzApp` | Executable module: scenes, chat persistence, observable app stores, settings and chat UI, app-specific process configuration |
 
 The `Fritz` scheme builds the full application. `app/Package.swift` supplies the
 `FritzApp` executable for Swift tests. Use `mise build` for a complete signed
-application. The separate `Hondo` scheme uses `FritzChatUI` and `FritzState`
-without linking the provider or update modules. Build it with `mise hondo-build`.
+application. [Hondo](https://github.com/gabriel/hondo) builds in its own repository.
+It pins the chat products, `FritzState` and the `fritz-gguf` crate to the same
+Fritz revision. Each app owns its executable, storage, runtime policy and tests.
 
 ```swift
 import Fritz
@@ -256,10 +261,21 @@ WAL files can contain committed data not yet present in the main database file.
 The `fritz-gguf` crate in `native/` owns the llama.cpp build and bridge, Metal
 memory fitting, storage locks, Hugging Face URL construction and resumable
 downloads with size and SHA-256 verification. Both apps use this crate.
-`crates/hondo` exposes just the local chat and download operations to its
-Swift host. Its build script extracts pinned Hugging Face chat weights from
-the committed catalog. The host supplies the selected model and one thread’s
-history. It never starts a harness or connects to a model server.
+Set `FRITZ_LLAMA_SOURCE` to the unpacked llama.cpp revision pinned in
+`mise.toml`. Enable `chat-catalog` to embed a filtered list of in-process GGUF
+chat weights from the committed catalog. The library excludes server-backed
+models, unavailable entries and decision models. `catalog::CHAT_MODELS` exposes
+the display data. `catalog::chat_model` looks up an immutable download and its
+supported thinking settings. `hugging_face::lookup` and `resolve` also support
+explicit import of public GGUF files. Hosts own their model registry and supply
+the selected directory, history and cancellation policy.
+
+```toml
+[dependencies]
+fritz-gguf = { git = "https://github.com/gabriel/fritz.git", rev = "<commit-sha>", features = ["chat-catalog"] }
+```
+
+The full Fritz runtime is available separately.
 
 ```toml
 [dependencies]
@@ -476,7 +492,20 @@ and process monitoring in their editor on the Models page.
 Place it in `ChatComposer`'s accessory builder when a provider needs configuration;
 the host owns the setup flow and decides when to show the action.
 
-`FritzChatUI` owns the native composer, reply copy action and user/error/status
+Use `ChatProjectSetup` and `ChatProjectSettings` for project editing.
+`ChatProjectsSplitView`, `ChatWorkspaceToolbar` and `ChatHistoryPopover` share
+navigation, search, archiving and deletion. `ChatConversation` owns scroll
+position and composer placement. Hosts provide rows, history loading and actions.
+Use `ChatMarkdown(text, allowsAttachments: false)` for offline replies.
+
+`LocalModelsWindow` and `LocalModelsCatalog` present the same titled, searchable
+table in each host. Supply `LocalModelRow` snapshots and bind
+`LocalModelSetupDialog`, `HuggingFaceImportDialog`, `ModelStatusButton` and
+`ModelStatusDialog` to the app’s own state. `ModelPickerContent` supplies
+search, recent and installed sections. `ChatModelConfiguration` presents the
+model’s supported thinking levels. Extra provider controls are supplied by Fritz.
+
+`FritzChatUI` also owns the native composer, reply copy action and user/error/status
 messages. `FritzUI` re-exports them and adds assistant actions, activity lists,
 tool details, completed-work disclosure and start-screen layout. Hosts supply draft
 and focus bindings, send/stop callbacks, model controls, options, Markdown content,

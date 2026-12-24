@@ -2,7 +2,6 @@
 //! after an explicit install request in provider setup. Debug apps share model storage across checkouts.
 use anyhow::{Result, anyhow};
 pub(crate) use fritz_gguf::download::download_file;
-use fritz_gguf::download::hash_prefix;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
@@ -177,17 +176,16 @@ impl ModelStore {
         let pin = manifest(model_id)?;
         pin.ensure_available()?;
         let url = pin.download_url()?;
-        download_to(self.directory_for(model_id), url.as_str(), &pin, emit).await
+        download_file(
+            self.directory_for(model_id),
+            url.as_str(),
+            &pin.file,
+            pin.size,
+            &pin.sha256,
+            emit,
+        )
+        .await
     }
-}
-
-async fn download_to(
-    directory: &Path,
-    url: &str,
-    pin: &Manifest,
-    emit: &(impl Fn(Value) + Sync),
-) -> Result<()> {
-    download_file(directory, url, &pin.file, pin.size, &pin.sha256, emit).await
 }
 
 pub async fn inventory() -> Result<Value> {

@@ -335,7 +335,7 @@ struct FritzApp: App {
         .defaultLaunchBehavior(.suppressed)
         .fritzWindowStyle()
 
-        Window("Local Models", id: "local-models") {
+        LocalModelsWindow {
             @Bindable var settings = state.settings
             let chat = state.workspace.selectedChat
             ModelsCatalogView(store: state.providers, runtime: state.localModels, location: .local,
@@ -350,13 +350,8 @@ struct FritzApp: App {
                     state.providers.record(model)
                 }
             }
-            .frame(minWidth: 860, minHeight: 400)
         }
         .defaultAppStorage(preferences)
-        .defaultSize(width: 900, height: 620)
-        .defaultLaunchBehavior(.suppressed)
-        .windowStyle(.titleBar)
-        .windowToolbarStyle(.unified(showsTitle: true))
 
         Window("Remote Models", id: "remote-models") {
             RemoteModelsView(state: state)
@@ -456,9 +451,6 @@ private struct FritzWorkspaceView: View {
     @ViewBuilder private var content: some View {
         if let request = state.projectEditor, request.creating {
             ProjectEditor(state: state, request: request)
-                .background(FritzWindowStyle.contentBackground, in: .rect(cornerRadius: FritzWindowStyle.cornerRadius))
-                .padding(8)
-                .frame(minWidth: ChatVisualStyle.minimumWindowWidth, minHeight: 440)
         } else {
             ProjectsSplitView(workspace: state.workspace, editor: $state.projectEditor) { workspace }
                 .sheet(item: $state.projectEditor) { request in
@@ -490,30 +482,24 @@ private struct FritzWorkspaceView: View {
             } else if state.workspace.isLoading {
                 ProgressView("Opening Chat")
             } else if state.workspace.projects.isEmpty, state.workspace.canSave {
-                Button("New Project", systemImage: "folder.badge.plus") {
+                ChatNewProjectButton {
                     state.projectEditor = ProjectEditorRequest(newProjectWith: state.settings, suggestedName: "First Project")
                 }
-                .buttonStyle(FritzButtonStyle(.floating))
                 .disabled(!state.workspace.canEditProjects)
             } else {
                 ContentUnavailableView("Chat Unavailable", systemImage: "exclamationmark.triangle",
                                        description: Text(state.workspace.error ?? "Could not open the conversation."))
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .clipShape(.rect(cornerRadius: FritzWindowStyle.cornerRadius))
-        .padding([.horizontal, .bottom], 8)
+        .chatDetailSurface()
         .toolbar {
-            ToolbarItemGroup(placement: .navigation) {
-                Button("New Chat", systemImage: "square.and.pencil") {
-                    Task { await state.workspace.switchChat() }
-                }
-                .help("New Chat (⌘N)")
-                .disabled(!state.workspace.canStartChat)
-                Button("Previous Chats", systemImage: "clock.arrow.circlepath") { showsHistory.toggle() }
-                    .help("Previous Chats")
-                    .disabled(!state.workspace.canSwitchChat)
-                    .popover(isPresented: $showsHistory) { ChatHistory(workspace: state.workspace) }
+            ChatWorkspaceToolbar(
+                projectName: state.workspace.selectedChat?.project?.name, folder: state.workspace.selectedChat?.contextFolder,
+                canStart: state.workspace.canStartChat, canSwitch: state.workspace.canSwitchChat,
+                newChat: { Task { await state.workspace.switchChat() } }, showsHistory: $showsHistory
+            ) {
+                ChatHistory(workspace: state.workspace)
+            } navigation: {
                 let usage = state.workspace.selectedChat?.contextUsage?.tokenDescription
                 Button("Context", systemImage: "brain") { openWindow(id: "chat-context") }
                     .help(usage.map { "Context · " + $0 } ?? "Context")
@@ -522,30 +508,7 @@ private struct FritzWorkspaceView: View {
                 let browserTitle = browserTabs.sidebar.isPresented ? "Hide Browser" : "Show Browser"
                 Button(browserTitle, systemImage: "safari") { browserTabs.sidebar.toggle() }
                     .help(browserTitle + " (⌘2)")
-            }
-            if let chat = state.workspace.selectedChat, let project = chat.project {
-                let title = ToolbarItem(placement: .principal) {
-                    HStack(spacing: 5) {
-                        if let folder = chat.contextFolder {
-                            Image(systemName: "folder")
-                                .accessibilityLabel("Read-only folder: \(folder.path)")
-                        }
-                        Text(project.name)
-                            .font(.headline)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                            .accessibilityAddTraits(.isHeader)
-                    }
-                    .frame(maxWidth: 240)
-                    .help([project.name, chat.contextFolder?.path].compactMap { $0 }.joined(separator: "\n"))
-                }
-                if #available(macOS 26.0, *) {
-                    title.sharedBackgroundVisibility(.hidden)
-                } else {
-                    title
-                }
-            }
-            ToolbarItemGroup(placement: .primaryAction) {
+            } actions: {
                 Button("Tasks and Artifacts", systemImage: "checklist") { showsWork.toggle() }
                     .help(showsWork ? "Hide Tasks and Artifacts" : "Show Tasks and Artifacts")
                     .disabled(state.workspace.selectedChat?.isReady != true || state.workspace.isEditing)
@@ -556,12 +519,21 @@ private struct FritzWorkspaceView: View {
                     }
                 let instances = localModelInstances
                 ModelStatusButton(models: activeLocalModels(instances), chatModel: state.localChat.current?.status,
-                                  modelWeights: modelWeightBytes(instances), openModels: openModels,
-                                  configureOrchestration: configureOrchestration) {
+                                  modelWeights: modelWeightBytes(instances), statusName: \.statusName,
+                                  openLocalModels: { openModels(.local) }, additionalActions: modelActions) {
                     selectedModelStatus = $0
                 }
             }
         }
+    }
+
+    private var modelActions: [ModelStatusButton.Shortcut] {
+        var actions = [ModelStatusButton.Shortcut("Remote Models", systemImage: "cloud") { openModels(.remote) }]
+        if let configureOrchestration {
+            actions.append(.init("Orchestration", systemImage: OrchestrationButton.systemImage,
+                                 hint: "Opens Project Settings", action: configureOrchestration))
+        }
+        return actions
     }
 
     private func watchLocalDecisions() async {
@@ -631,41 +603,7 @@ private struct FritzWorkspaceView: View {
     }
 }
 
-struct LocalModelStatus: Identifiable {
-    enum Phase: Int {
-        case loaded, running, stopping, starting
-
-        var title: String {
-            switch self {
-            case .loaded: "Loaded"
-            case .starting: "Starting"
-            case .running: "Running"
-            case .stopping: "Stopping"
-            }
-        }
-    }
-
-    let id: String
-    let name: String
-    var phase: Phase
-    var loadProgress: Double?
-
-    init(id: String, name: String, phase: Phase, loadProgress: Double? = nil) {
-        self.id = id
-        self.name = name
-        self.phase = phase
-        self.loadProgress = loadProgress
-    }
-
-    var title: String {
-        guard phase == .starting else { return phase.title }
-        return ModelsRuntimeSession.startupTitle(loadProgress: loadProgress)
-    }
-
-    var toolbarName: String {
-        name.prefix { $0 != "(" }.split(whereSeparator: \.isWhitespace).prefix(2).joined(separator: " ")
-    }
-
+extension LocalModelStatus {
     var statusName: String {
         NativeModelDescriptor.decisionCatalog.contains { $0.id == id } ? "\(name) (Decision)" : name
     }
@@ -680,127 +618,5 @@ struct LocalModelStatus: Identifiable {
         }
         self.init(id: id, name: name ?? id,
                   phase: phase, loadProgress: session.loadProgress)
-    }
-}
-
-private struct ModelStatusButton: View {
-    @State private var showingDetails = false
-    let models: [LocalModelStatus]
-    let chatModel: LocalModelStatus?
-    let modelWeights: UInt64?
-    let openModels: (ModelsLocation) -> Void
-    let configureOrchestration: (() -> Void)?
-    let selectModel: (LocalModelStatus) -> Void
-    @State private var freeMemory: UInt64?
-    private let totalMemory = ProcessInfo.processInfo.physicalMemory
-
-    var body: some View {
-        let percentFree = freeMemory.map {
-            (Double($0) / Double(totalMemory)).formatted(.percent.precision(.fractionLength(0)))
-        }
-        let free = freeMemory.map { "\(gibibytes($0))G" } ?? "—"
-        let weights = modelWeights.flatMap { $0 > 0 ? gibibytes($0) : nil }
-        let total = gibibytes(totalMemory)
-        let spokenFree = if let freeMemory, let percentFree {
-            "\(percentFree) free (\(gibibytes(freeMemory)) GiB)"
-        } else {
-            "Free memory unavailable"
-        }
-        let spokenMemory = "\(spokenFree), \(total) GiB total" + (weights.map { ", \($0) GiB estimated model weights" } ?? "")
-        let active = models.contains { $0.phase == .loaded || $0.phase == .running }
-        let status = models.map { "\($0.statusName) · \($0.title)" }.joined(separator: "\n")
-        let summary = models.isEmpty ? "No local model running" : status
-
-        Button {
-            showingDetails.toggle()
-        } label: {
-            HStack(spacing: 6) {
-                if let model = chatModel ?? models.first {
-                    Image(systemName: active ? "circle.fill" : "clock.fill")
-                        .font(.caption)
-                        .foregroundStyle(active ? Color.green : Color.orange)
-                    Text(model.toolbarName)
-                        .lineLimit(1)
-                        .frame(maxWidth: 110)
-                    if models.count > 1 { Text("+\(models.count - 1)") }
-                    Text("·")
-                } else {
-                    Image(systemName: "memorychip")
-                }
-                Text(percentFree.map { "\($0) free" } ?? "—")
-            }
-            .font(.callout.monospacedDigit())
-            .fixedSize()
-            .padding(.horizontal, 8)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Model Status")
-        .accessibilityValue("\(summary), \(spokenMemory)")
-        .help("\(summary)\n\(spokenMemory)")
-        .popover(isPresented: $showingDetails, arrowEdge: .bottom) {
-            VStack(alignment: .leading, spacing: 12) {
-                if models.isEmpty {
-                    Text(summary).foregroundStyle(.secondary)
-                } else {
-                    ForEach(models) { model in
-                        Button {
-                            showingDetails = false
-                            selectModel(model)
-                        } label: {
-                            HStack {
-                                Text(model.statusName)
-                                Spacer()
-                                Text(model.title).foregroundStyle(.secondary)
-                                Image(systemName: "chevron.right").font(.caption)
-                            }
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityHint("Opens Model Status")
-                    }
-                }
-                Divider()
-                LabeledContent("Free memory", value: "\(free) / \(total)G")
-                if let weights {
-                    LabeledContent("Model weights", value: "\(weights)G")
-                }
-                Divider()
-                VStack(spacing: 4) {
-                    shortcut("Local Models", systemImage: "cpu") { openModels(.local) }
-                    shortcut("Remote Models", systemImage: "cloud") { openModels(.remote) }
-                    if let configureOrchestration {
-                        shortcut("Orchestration", systemImage: OrchestrationButton.systemImage, action: configureOrchestration)
-                            .accessibilityHint("Opens Project Settings")
-                    }
-                }
-            }
-            .monospacedDigit()
-            .frame(minWidth: 270, idealWidth: 320, maxWidth: 380)
-            .padding()
-        }
-        .task {
-            while !Task.isCancelled {
-                freeMemory = ModelsLocalRuntime.usedMemoryBytes.map { totalMemory - $0 }
-                try? await Task.sleep(for: .seconds(2))
-            }
-        }
-    }
-
-    private func shortcut(_ title: LocalizedStringKey, systemImage: String, action: @escaping () -> Void) -> some View {
-        Button {
-            showingDetails = false
-            action()
-        } label: {
-            Label(title, systemImage: systemImage)
-                .labelStyle(.titleAndIcon)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, 4)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(FritzButtonStyle(.panel))
-    }
-
-    private func gibibytes(_ bytes: UInt64) -> String {
-        (Double(bytes) / 1_073_741_824).formatted(.number.precision(.fractionLength(0...1)))
     }
 }

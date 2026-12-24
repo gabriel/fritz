@@ -10,6 +10,9 @@ choose what Fritz remembers, and switch between models on your Mac and remote pr
 
 **[Browse the model catalog](https://getfritz.app/catalog)** · [Download for Mac](https://getfritz.app/download) · [Fritz for iPhone](docs/iphone.md)
 
+For a smaller app with the same chat and Local Models interface, see
+[Hondo](https://github.com/gabriel/hondo). It runs GGUF models inside the Mac app.
+
 ## Choose a model
 
 Compare [local models](https://getfritz.app/catalog#local) by download size,
@@ -101,28 +104,6 @@ follow-up questions, time calculations, file actions and reminder intent.
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/chat-dark.png">
   <img src="docs/screenshots/chat-light.png" alt="Fritz compares basil, mint and thyme for a balcony garden. The follow-up draft asks about morning sun." width="600">
 </picture>
-
-## Hondo
-
-**Hondo** is a separate, minimal Mac app for local chat. Each project
-keeps its own threads, drafts and model choices. Replies run inside the app
-using llama.cpp and Metal. There are no provider connections, Ollama, agent
-processes, orchestration, tools or folder access.
-
-1. Follow the [Mac build setup](docs/agents/building.md#build-and-run), then run
-   `mise hondo-open`. To build without opening, run `mise hondo-build`.
-   Both stage `dist/Hondo.app`.
-2. Click **Choose Model**. Use **Open GGUF…** to pick a local chat model with
-   a built-in chat template, or download a listed model from Hugging Face.
-   Downloads are optional and save to `~/Models`. Chat works offline.
-3. Press Return to send, Shift-Return for a new line and Escape to stop.
-   Use **New Project** (⇧⌘N) for a separate project, **New Chat** (⌘N) for a
-   new thread in the current project and **Previous Chats** to switch threads.
-   Each new thread starts with the last model chosen in that project.
-
-Hondo keeps its history separate from Fritz in
-`~/Library/Application Support/Hondo`. Opening a GGUF uses the original file
-in place. Removing a chat or project leaves model files alone.
 
 ## Using multiple Mac builds
 

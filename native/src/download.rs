@@ -32,6 +32,12 @@ pub async fn download_file(
     sha256: &str,
     emit: &(impl Fn(Value) + Sync),
 ) -> Result<()> {
+    anyhow::ensure!(
+        Path::new(filename)
+            .file_name()
+            .is_some_and(|name| name == filename),
+        "Choose a single model filename in the model directory."
+    );
     let destination = directory.join(filename);
     progress(emit, 0, size, "checking");
     if destination.is_file() {

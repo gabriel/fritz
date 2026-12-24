@@ -111,7 +111,7 @@ struct ChatComposer: View {
             HStack(spacing: 6) {
                 if isPreparingModel { ProgressView().controlSize(.small).accessibilityLabel("Setting up model") }
                 if let localModelStatus, let selectedModel {
-                    ChatLocalModelButton(status: localModelStatus,
+                    ChatLocalModelButton(status: localModelStatus.buttonStatus,
                                          modelName: controlsLocalAPI ? "Local API copy of \(selectedModel.displayName)" : selectedModel.displayName,
                                          action: toggleLocalModel)
                         .disabled(!canToggleLocalModel)
@@ -150,28 +150,14 @@ struct ChatComposer: View {
     }
 }
 
-private struct ChatLocalModelButton: View {
-    let status: ModelsRuntimeSession.Status
-    let modelName: String
-    let action: () -> Void
-
-    private var title: LocalizedStringKey {
-        switch status {
-        case .starting: "Cancel Start of \(modelName)"
-        case .running: "Stop \(modelName)"
-        case .stopping: "Stopping \(modelName)"
-        case .stopped, .failed: "Start \(modelName)"
+private extension ModelsRuntimeSession.Status {
+    var buttonStatus: ChatLocalModelButton.Status {
+        switch self {
+        case .starting: .starting
+        case .running: .running
+        case .stopping: .stopping
+        case .stopped, .failed: .stopped
         }
-    }
-
-    var body: some View {
-        FritzIconButton(title, action: action) {
-            Image(systemName: status == .stopped || status == .failed ? "play.fill" : "xmark")
-                .font(.system(size: 10, weight: .semibold))
-                .frame(width: 20, height: 20)
-                .contentShape(Circle())
-        }
-        .controlSize(.small)
     }
 }
 
@@ -240,36 +226,18 @@ struct ChatModelPicker: View {
     @State private var isChoosingModel = false
 
     var body: some View {
-        Button {
-            isChoosingModel = true
-        } label: {
-            FritzUI.ModelPickerLabel(
-                title: selectedModel?.displayName ?? "Choose Model…",
-                details: (selectedModel?.capabilities.supportsReasoningEffort == true
-                    ? [selectedEffort.displayName] : []) + (speedTitle.map { [$0] } ?? [])
-            )
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Choose Model…")
-        .accessibilityValue(configurationSummary)
-        .help("Choose Model…")
-        .popover(isPresented: $isChoosingModel, arrowEdge: .bottom) { configurationPopover }
+        ChatModelPickerButton(
+            title: selectedModel?.displayName,
+            details: (selectedModel?.capabilities.supportsReasoningEffort == true
+                ? [selectedEffort.displayName] : []) + (speedTitle.map { [$0] } ?? []),
+            isPresented: $isChoosingModel
+        ) { configurationPopover }
     }
 
     private var speedTitle: String? {
         guard selectedModel?.capabilities.supportsSpeed == true,
               selectedSpeed != .standard else { return nil }
         return selectedSpeed == .priority ? "Fast" : selectedSpeed.displayName
-    }
-
-    private var configurationSummary: String {
-        guard let selectedModel else { return "Choose Model" }
-        var values = [selectedModel.displayName]
-        if selectedModel.capabilities.supportsReasoningEffort {
-            values.append(selectedEffort.displayName)
-        }
-        if let speedTitle { values.append(speedTitle) }
-        return values.joined(separator: ", ")
     }
 
     @ViewBuilder
@@ -289,7 +257,12 @@ struct ChatModelPicker: View {
     }
 
     private var configurationPopover: some View {
-        VStack(spacing: 0) {
+        ChatModelConfiguration(
+            efforts: selectedModel?.capabilities.reasoningEfforts ?? [],
+            defaultEffort: selectedModel?.defaultReasoning,
+            selectedEffort: Binding(get: { selectedEffort }, set: { selectEffort($0) }),
+            hasExtraOptions: selectedModel?.capabilities.supportsSpeed == true
+        ) {
             ChatModelPickerPopover(
                 models: providers.pickerModels,
                 recentModels: providers.recentModels,
@@ -311,36 +284,10 @@ struct ChatModelPicker: View {
                     }
                 }
             )
-
-            if selectedModel?.capabilities.supportsReasoningEffort == true
-                || selectedModel?.capabilities.supportsSpeed == true {
-                Divider()
-
-                HStack(spacing: 12) {
-                    if let selectedModel, selectedModel.capabilities.reasoningEfforts.count == 1 {
-                        Text("Thinking · \(selectedEffort.displayName) only")
-                    } else if let selectedModel, selectedModel.capabilities.supportsReasoningEffort {
-                        Picker("Thinking", selection: Binding(
-                            get: { selectedEffort },
-                            set: { selectEffort($0) }
-                        )) {
-                            ForEach(selectedModel.capabilities.reasoningEfforts) { effort in
-                                Text(effort.displayName + (effort == selectedModel.defaultReasoning ? " (default)" : "")).tag(effort)
-                            }
-                        }
-                        .fixedSize()
-                    }
-
-                    Spacer(minLength: 0)
-                    speedOptions
-                }
-                .padding(12)
-            }
+        } extra: {
+            speedOptions
         }
-        .frame(width: 440)
-        .background(Color(nsColor: .textBackgroundColor))
     }
-
 }
 
 struct ChatModelPickerPopover: View {
@@ -405,9 +352,9 @@ struct ChatModelPickerPopover: View {
         let isInstalled = model.provider == .fritz && installedLocalIDs.contains(model.modelID)
         let badge: PickerBadge?
         if isInstalled {
-            badge = .init(systemImage: "internaldrive", help: "Installed", accessibilityLabel: "Installed")
+            badge = .installed
         } else if model.connectionID == nil {
-            badge = .init(systemImage: "plus.circle", help: "Set up model", accessibilityLabel: "Setup required")
+            badge = .setup
         } else if model.verification == .compatible {
             badge = .init(systemImage: "wrench.and.screwdriver",
                           help: "Provider reports tool compatibility; not yet Fritz verified",

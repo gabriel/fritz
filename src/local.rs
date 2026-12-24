@@ -147,25 +147,9 @@ enum Record {
 }
 
 fn thinking_settings(model: &str, requested: Option<&str>) -> Result<Value> {
-    let mut settings = json!({});
-    if let Some((effort, option)) =
-        crate::provider::checked_effort(crate::config::ProviderKind::Fritz, model, requested)?
-    {
-        settings["disable_thinking"] = json!(effort == "none");
-        // Most switchable templates turn thinking off via enable_thinking alone.
-        // Inkling and North instead expect an explicit string in reasoning_effort.
-        if effort == "none" {
-            if let Some(value) = option["off_value"].as_str() {
-                settings["reasoning_effort"] = json!(value);
-            }
-        } else if effort != "on" {
-            let parameter = option["parameter"].as_str().unwrap_or("reasoning_effort");
-            settings[parameter] = json!(effort);
-        }
-    } else {
-        settings["disable_thinking"] = json!(models::manifest(model)?.disable_thinking);
-    }
-    Ok(settings)
+    let option =
+        crate::provider::model_context::reasoning_option(crate::config::ProviderKind::Fritz, model);
+    fritz_gguf::thinking::settings(option, requested, models::manifest(model)?.disable_thinking)
 }
 
 pub(crate) struct Session {

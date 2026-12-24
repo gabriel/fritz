@@ -37,21 +37,6 @@ description = "Build, stage, and sign the macOS app"
 shell = "{{ vars.locked_shell }}"
 run = "./scripts/build-app.sh"
 
-[tasks.hondo-build]
-description = "Build, stage and sign the local-only Hondo app"
-shell = "{{ vars.locked_shell }}"
-run = "./scripts/build-hondo.sh"
-
-[tasks.hondo-open]
-description = "Build and open Hondo"
-shell = "{{ vars.locked_shell }}"
-run = "./scripts/build-hondo.sh --open"
-
-[tasks.hondo-quit]
-description = "Quit this checkout's Hondo app"
-shell = "{{ vars.locked_shell }}"
-run = "./scripts/build-hondo.sh --quit"
-
 [tasks.beta-build]
 description = "Stage a standalone optimized Fritz Beta without publishing"
 run = "CONFIGURATION=beta mise build"
@@ -123,7 +108,6 @@ shell = "{{ vars.locked_shell }}"
 run = '''
 swift build --build-tests --scratch-path "$FRITZ_SWIFT_BUILD" --cache-path "$FRITZ_SWIFT_CACHE"
 swift build --build-tests --package-path app --scratch-path "$FRITZ_APP_SWIFT_BUILD" --cache-path "$FRITZ_SWIFT_CACHE"
-./scripts/build-hondo.sh --build-tests
 '''
 
 [tasks.probe-capabilities]
@@ -164,7 +148,6 @@ set -f
 set -- ${SWIFT_TEST_FLAGS:-}
 swift test "$@" --scratch-path "$FRITZ_SWIFT_BUILD" --cache-path "$FRITZ_SWIFT_CACHE"
 swift test "$@" --package-path app --scratch-path "$FRITZ_APP_SWIFT_BUILD" --cache-path "$FRITZ_SWIFT_CACHE"
-./scripts/build-hondo.sh --test
 '''
 
 [tasks.eval-websites]

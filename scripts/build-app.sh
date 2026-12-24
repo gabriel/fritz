@@ -80,11 +80,16 @@ source scripts/compiler-cache.sh
 configure_compiler_cache
 mkdir -p dist
 app_bundle="$PWD/dist/$app_name.app"
-source scripts/app-signing-identity.sh
+signing_identity="${FRITZ_CODE_SIGN_IDENTITY:-}"
+debug_signing_config="${XDG_CONFIG_HOME:-$HOME/.config}/fritz/debug-signing-identity"
+if [[ "${FRITZ_DISTRIBUTION:-0}" != 1 && -z "$signing_identity" && -f "$debug_signing_config" ]]; then
+  signing_identity="$(<"$debug_signing_config")"
+fi
 product_name="$app_name"
 if [[ "$configuration" == debug && "$browser_engine" == webkit ]]; then
   product_name=FritzDebug
 fi
+signing_identity="${signing_identity:-Apple Development: Gabriel Handford (EUSN2DQKGH)}"
 # Ad hoc development bundles have no stable signing identity.
 if [[ "$signing_identity" == - && -n "${session_service:-}" ]]; then
   configuration_directory=""

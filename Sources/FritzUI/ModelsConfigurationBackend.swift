@@ -52,10 +52,7 @@ public struct ModelsRuntimeSession {
     }
 
     public static func startupTitle(loadProgress: Double?) -> String {
-        guard let loadProgress else { return "Starting…" }
-        if loadProgress >= 1 { return "Preparing context…" }
-        let percent = loadProgress.formatted(.percent.precision(.fractionLength(0)).rounded(rule: .down))
-        return "Loading weights \(percent)"
+        LocalModelStatus.startupTitle(loadProgress: loadProgress)
     }
 
     public init(status: Status = .stopped, processID: Int32? = nil,

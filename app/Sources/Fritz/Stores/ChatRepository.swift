@@ -265,12 +265,7 @@ actor ChatRepository {
         try database.execute("UPDATE navigation SET thread_id = ? WHERE singleton = 1", [.id(id)])
     }
 
-    struct Session: Identifiable, Sendable {
-        let id: UUID
-        let title: String
-        let updated: Date
-        let archived: Bool
-    }
+    typealias Session = ChatHistoryItem<UUID>
 
     private static let previousChat = """
         session = 1 AND id != (SELECT thread_id FROM navigation)
@@ -292,7 +287,7 @@ actor ChatRepository {
             }
     }
 
-    enum HistoryAction { case archive, restore, delete }
+    typealias HistoryAction = ChatHistoryAction
 
     func updateSession(_ id: UUID, action: HistoryAction) throws {
         let change = switch action {

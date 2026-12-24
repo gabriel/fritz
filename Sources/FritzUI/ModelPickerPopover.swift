@@ -31,10 +31,9 @@ public struct ModelPickerPopover<Value>: View {
   let defaultModel: ModelPickerItem<Value>?
   let showsFilters: Bool
   let showsRecents: Bool
-  @State private var searchText = ""
+  private let initialSearchText: String
   @State private var selectedProvider: PickerProvider?
   @State private var selectedLocal: Bool?
-  @FocusState private var isSearchFocused: Bool
 
   public init(
     models: [ModelPickerItem<Value>],
@@ -65,46 +64,20 @@ public struct ModelPickerPopover<Value>: View {
     self.defaultModel = defaultModel
     self.showsFilters = showsFilters
     self.showsRecents = showsRecents
-    _searchText = State(initialValue: initialSearchText)
+    self.initialSearchText = initialSearchText
   }
 
   public var body: some View {
     let filters = providerFilters
-    let showsUnfilteredSections = query.isEmpty && selectedProvider == nil && selectedLocal == nil
-    let sections = showsUnfilteredSections ? unfilteredSections : []
-    let visibleModels =
-      showsUnfilteredSections
-      ? sections.flatMap(\.models)
-      : filteredModels
-    let showsSourceName =
-      Set(
-        visibleModels.map { $0.displayProvider.displayName }
-      ).count > 1
-
-    VStack(spacing: 0) {
-      HStack(spacing: 8) {
-        Image(systemName: "magnifyingglass")
-          .foregroundStyle(.secondary)
-          .accessibilityHidden(true)
-        TextField("Search models", text: $searchText)
-          .textFieldStyle(.plain)
-          .font(.body)
-          .focused($isSearchFocused)
-        Button("Clear search", systemImage: "xmark.circle.fill") {
-          searchText = ""
-          isSearchFocused = true
-        }
-        .labelStyle(.iconOnly)
-        .buttonStyle(FritzButtonStyle(.inline))
-        .foregroundStyle(.secondary)
-        .opacity(searchText.isEmpty ? 0 : 1)
-        .disabled(searchText.isEmpty)
-        .accessibilityHidden(searchText.isEmpty)
-
-        if let configureLocalModels {
-          Button("Local Models", systemImage: "cpu", action: configureLocalModels)
-            .modifier(FritzPanelIconControl(isEmphasized: true))
-            .help("Local Models")
+    let visible = locationModels.filter { selectedProvider == nil || $0.displayProvider == selectedProvider }
+    ModelPickerContent(
+      models: visible, recentModels: recentModels, modelProviders: modelProviders,
+      selectedModelID: selectedModelID, runningModelID: runningModelID, selectModel: selectModel,
+      configureLocalModels: configureLocalModels, defaultModel: defaultModel,
+      initialSearchText: initialSearchText, showsRecents: showsRecents,
+      filtered: selectedProvider != nil || selectedLocal != nil
+    ) {
+        if configureLocalModels != nil {
           if let configureModels {
             Button("Remote Models", systemImage: "cloud", action: configureModels)
               .modifier(FritzPanelIconControl(isEmphasized: true))
@@ -120,10 +93,7 @@ public struct ModelPickerPopover<Value>: View {
           OrchestrationButton(action: configureOrchestration)
             .modifier(FritzPanelIconControl(isEmphasized: true))
         }
-      }
-      .padding(12)
-      .fixedSize(horizontal: false, vertical: true)
-
+    } filters: {
       if showsFilters {
         PickerFilterHeightLimit {
           ViewThatFits(in: .vertical) {
@@ -136,57 +106,6 @@ public struct ModelPickerPopover<Value>: View {
         .padding(.horizontal, 12)
         .padding(.bottom, 8)
       }
-
-      ScrollView {
-        LazyVStack(alignment: .leading, spacing: 2) {
-          if let defaultModel, !ModelPickerData<Value>.search([defaultModel], query: query).isEmpty {
-            ChatModelPickerListRow(model: defaultModel, selectedModelID: selectedModelID,
-              showsSourceName: false, selectModel: selectModel)
-          }
-          if showsUnfilteredSections {
-            ForEach(sections) { section in
-              let sectionShowsSourceName =
-                Set(
-                  section.models.map { $0.displayProvider.displayName }
-                ).count > 1
-
-              // Keep repeated recent/provider models in separate identity scopes.
-              Section {
-                ForEach(section.models) { model in
-                  ChatModelPickerListRow(model: model, selectedModelID: selectedModelID,
-                    showsSourceName: sectionShowsSourceName, selectModel: selectModel)
-                }
-              } header: {
-                Text(section.title)
-                  .font(.caption.weight(.semibold))
-                  .foregroundStyle(.secondary)
-                  .padding(.top, 10)
-                  .padding(.bottom, 4)
-                  .accessibilityAddTraits(.isHeader)
-
-              }
-            }
-          } else {
-            ForEach(visibleModels) { model in
-              ChatModelPickerListRow(
-                model: model,
-                selectedModelID: selectedModelID,
-                showsSourceName: showsSourceName,
-                selectModel: selectModel
-              )
-            }
-          }
-        }
-        .padding(.horizontal, 12)
-        .padding(.bottom, 12)
-      }
-      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-      .padding(.top, 4)
-    }
-    .frame(width: 440, height: 380)
-    .background(style.background)
-    .onAppear {
-      isSearchFocused = true
     }
   }
 
@@ -294,60 +213,6 @@ public struct ModelPickerPopover<Value>: View {
     .help("Show " + title.lowercased() + " models")
   }
 
-  private var query: String {
-    searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-  }
-
-  private var unfilteredSections: [ModelPickerSection<Value>] {
-    ModelPickerData<Value>.sections(
-      from: models,
-      recentModels: recentModels,
-      providerOrder: modelProviders,
-      selectedModelID: selectedModelID,
-      runningModelID: runningModelID,
-      recentLimit: showsRecents ? 5 : 0
-    )
-  }
-
-  private var filteredModels: [ModelPickerItem<Value>] {
-    let providerModels: [ModelPickerItem<Value>]
-    if let selectedProvider {
-      providerModels = locationModels.filter { $0.displayProvider == selectedProvider }
-    } else {
-      providerModels = locationModels
-    }
-
-    guard !query.isEmpty else { return providerModels }
-    return ModelPickerData<Value>.search(providerModels, query: query)
-  }
-}
-
-struct ModelPickerFilterButton: View {
-  @Environment(\.fritzPickerStyle) private var style
-  @State private var isHovered = false
-  let title: String
-  let isSelected: Bool
-  let action: () -> Void
-
-  var body: some View {
-    Button(action: action) {
-      Text(title)
-        .font(.callout)
-        .foregroundStyle(isSelected ? .primary : .secondary)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 5)
-        .background(fill, in: Capsule())
-        .overlay { Capsule().stroke(isSelected ? style.border : .clear) }
-    }
-    .buttonStyle(FritzButtonStyle(.inline))
-    .accessibilityAddTraits(isSelected ? .isSelected : [])
-    .onHover { isHovered = $0 }
-  }
-
-  private var fill: Color {
-    if isSelected { return style.selectionFill }
-    return isHovered ? style.hoverFill : style.quietFill
-  }
 }
 
 private struct PickerFilterHeightLimit: Layout {
@@ -364,80 +229,5 @@ private struct PickerFilterHeightLimit: Layout {
   ) {
     subviews[0].place(at: bounds.origin, anchor: .topLeading,
                       proposal: .init(width: bounds.width, height: height))
-  }
-}
-
-private struct ChatModelPickerListRow<Value>: View {
-  @Environment(\.dismiss) private var dismiss
-  let model: ModelPickerItem<Value>
-  let selectedModelID: String?
-  let showsSourceName: Bool
-  let selectModel: (ModelPickerItem<Value>) -> Void
-
-  var body: some View {
-    Button(action: select) {
-      ChatModelPickerRow(
-        model: model,
-        isSelected: model.id == selectedModelID,
-        showsSourceName: showsSourceName
-      )
-    }
-    .buttonStyle(FritzButtonStyle(.inline))
-    .help(model.details ?? model.modelID)
-    .accessibilityAddTraits(model.id == selectedModelID ? .isSelected : [])
-  }
-
-  private func select() {
-    selectModel(model)
-    dismiss()
-  }
-}
-
-private struct ChatModelPickerRow<Value>: View {
-  @Environment(\.fritzPickerStyle) private var style
-  let model: ModelPickerItem<Value>
-  let isSelected: Bool
-  let showsSourceName: Bool
-  @State private var isHovered = false
-
-  var body: some View {
-    HStack(spacing: 8) {
-      Text(model.displayName)
-        .lineLimit(1)
-        .truncationMode(.middle)
-
-      Spacer(minLength: 12)
-
-      if let badge = model.badge {
-        Image(systemName: badge.systemImage)
-          .foregroundStyle(.secondary)
-          .help(badge.help)
-          .accessibilityLabel(badge.accessibilityLabel)
-      }
-
-      if showsSourceName && !model.displayProvider.isFritzChatProvider {
-        Text(model.displayProvider.displayName)
-          .foregroundStyle(.secondary)
-          .lineLimit(1)
-      }
-
-      Image(systemName: "checkmark")
-        .font(.body.weight(.semibold))
-        .opacity(isSelected ? 1 : 0)
-        .accessibilityHidden(true)
-    }
-    .font(.body)
-    .foregroundStyle(.primary)
-    .padding(.horizontal, 10)
-    .padding(.vertical, 8)
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .background(
-      isSelected
-        ? style.selectionFill
-        : isHovered ? style.hoverFill : Color.clear,
-      in: RoundedRectangle(cornerRadius: 10)
-    )
-    .contentShape(Rectangle())
-    .onHover { isHovered = $0 }
   }
 }

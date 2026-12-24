@@ -1,5 +1,9 @@
 # Runtime verification
 
+Workspace CI exercises `fritz-gguf` with all features, including the filtered
+in-process chat catalog and model import checks. [Hondo](https://github.com/gabriel/hondo)
+runs its own app and runtime tests against pinned public library revisions.
+
 `mise setup` prepares dependencies using the committed Cargo and Swift package
 locks and the pinned llama.cpp source archive. It needs full
 Xcode with Swift 6.3+ and mise. Run `mise trust mise.toml` before first use.
@@ -470,28 +474,6 @@ edition, inspect source selection, disabled options, status, cancellation, and
 Quit. Do not import a personal profile or inspect its credentials as an automated
 check. If import writes are interrupted, the reported completed records remain;
 a retry merges and replaces matching records.
-
-## Hondo
-
-`mise hondo-build` stages a signed `dist/Hondo.app` with the GGUF runtime
-linked into its only executable. Check the signature with
-`codesign --verify --deep --strict "dist/Hondo.app"`. The bundle should
-contain the Markdown resources and licenses and no agent, harnesses, full
-provider catalog, test plug-ins or updater.
-
-Mac mini CI compiles the `HondoTests` hosted bundle before acquiring the
-session lock. It runs the tests in the same isolated account as the SwiftPM
-suite. The tests generate a small GGUF fixture with a chat template and
-deterministic weights. They exercise real loading, decoding, streaming,
-thread isolation and persistence through the Swift and Rust boundary.
-They do not download model weights or assess model quality. The shared
-`fritz-gguf` tests exercise resumable downloads and integrity checks.
-
-For an isolated manual run on the test Mac, set `FRITZ_DATA_DIR` and
-`FRITZ_MODELS_DIR` to separate temporary directories before running
-`mise hondo-open`. Close it with `mise hondo-quit`. With no overrides,
-the app stores a SQLite file named for the bundle ID under Application
-Support/Hondo and looks for downloaded weights in `~/Models`.
 
 ## Bundled llama.cpp runtime
 

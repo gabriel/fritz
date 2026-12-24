@@ -10,11 +10,6 @@ icon = "run"
 command = "mise dev-open"
 
 [[actions]]
-name = "Run Hondo"
-icon = "run"
-command = "mise hondo-open"
-
-[[actions]]
 name = "Build"
 command = "mise build"
 

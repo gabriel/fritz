@@ -1,7 +1,6 @@
 [workspace]
 members = [
     "native",
-    "crates/hondo",
     "crates/fritz-integration-core",
     "crates/fritz-cloudflare",
     "crates/fritz-deepl",
