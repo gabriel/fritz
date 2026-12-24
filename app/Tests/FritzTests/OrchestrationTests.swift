@@ -142,6 +142,48 @@ import XCTest
         XCTAssertEqual(steps.summary, replies[1].orchestration)
     }
 
+    func testEveryPlanFitsItsWidthWithoutOverlap() throws {
+        // Each bit adds one possible dependency, so this covers every plan of one to four tasks.
+        for count in 1...4 {
+            for mask in 0..<(1 << (count * (count - 1) / 2)) {
+                var bit = 0
+                let tasks = (0..<count).map { task in
+                    let needs = (0..<task).filter { _ in
+                        defer { bit += 1 }
+                        return mask & (1 << bit) != 0
+                    }
+                    return #"{"id":"t\#(task)","source":"none","depends_on":[\#(needs.map { "\"t\($0)\"" }.joined(separator: ","))]}"#
+                }
+                let route = ChatToolActivity(id: "route", name: "route_workers", summary: "Routing",
+                                             arguments: #"{"plan":[\#(tasks.joined(separator: ","))]}"#)
+                let steps = ChatOrchestration(activities: [route.displaySummary], isActive: true, wasStopped: false)
+                    .steps(in: .init(isActive: true))
+                XCTAssertEqual(steps.count, count + 3)
+                for choice in OrchestrationGeometry.Choice.allCases {
+                    for width in stride(from: CGFloat(300), through: 720, by: 20) {
+                        let geometry = OrchestrationGeometry(steps: steps, choice: choice, isExpanded: true, width: width, now: .now)
+                        let card = CGRect(x: 0, y: OrchestrationGeometry.headerHeight, width: width,
+                                          height: geometry.height - OrchestrationGeometry.headerHeight)
+                        for (index, frame) in geometry.frames.enumerated() {
+                            let context = "\(choice) \(width) \(steps[index].title) in \(tasks)"
+                            XCTAssertTrue(card.contains(frame), context)
+                            XCTAssertFalse(geometry.frames[..<index].contains { $0.intersects(frame) }, context)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    func testFlowKeepsTaskNamesReadableAsWidthShrinks() {
+        let steps = ChatOrchestration(activities: [route().displaySummary], isActive: true, wasStopped: false)
+            .steps(in: .init(isActive: true))
+        func arrangement(_ width: CGFloat) -> OrchestrationGeometry.Arrangement {
+            OrchestrationGeometry(steps: steps, choice: .flow, isExpanded: true, width: width, now: .now).arrangement
+        }
+        XCTAssertEqual([672, 510, 320].map(arrangement), [.flow, .compactFlow, .list])
+    }
+
     func testIncompleteEvidenceIsDistinctFromFailure() {
         var activity = worker("events", fixed: true, success: false)
         activity.events = [.init(callID: activity.id, kind: .finished(false), outcome: .insufficientEvidence, corrected: true)]
