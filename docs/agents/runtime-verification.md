@@ -394,20 +394,6 @@ The CLI does not read the containing app’s plist. For isolated Debug app verif
 launch with `open -n --env "FRITZ_DATA_DIR=$fritz_test_data" --env "FRITZ_MODELS_DIR=$fritz_test_data/Models"` and use the
 same explicit override for its bundled CLI; this avoids reading shared weights.
 
-### Worker plan
-
-To watch a plan run, start the tool provider with a delay before each worker reply:
-
-```sh
-python3 tests/coding_provider.py --worker-delay 3
-```
-
-Add it as above with `--model workers-monitor`. Create a project with
-Orchestration on and a temporary folder that contains `hello.txt`. Any message
-runs four tasks: three that can start at once, where two read the folder, and one
-that needs both reads. Include “without evidence” in the message to leave one task
-with **Insufficient evidence** and its dependent task **Not started**.
-
 For a large workspace smoke test, launch the staged app against a disposable
 profile once to create its schema and quit it. Seed the profile with
 `sqlite3 "$fritz_test_data/projects.sqlite" < tests/fixtures/large_workspace.sql`
@@ -445,6 +431,25 @@ before attaching or terminating it. Do not use `killall`/`pkill` by app name.
 Keep staged bundles and test data in this checkout. Use the build wrapper when
 consuming shared Cargo outputs; do not bypass its lock or share SwiftPM scratch
 directories or Xcode DerivedData between worktrees.
+
+### Worker plan
+
+To watch a plan run, stop the mock server and start the tool provider instead.
+It prints its port; set `fritz_test_port` to it. The delay applies to each
+worker's model reply, not to reads:
+
+```sh
+python3 tests/coding_provider.py --worker-delay 3
+```
+
+Add a provider for it to the isolated registry, using the `add-provider` command in
+[isolated UI and CLI verification](#isolated-ui-and-cli-verification) with
+`--model workers-monitor`, then open the app. Create a project with
+Orchestration on and a temporary folder that contains `hello.txt`. Any message
+runs four tasks. Three are ready at once, but Fritz runs at most two workers
+together, so one waits for a slot. Two of the three read the folder, and the
+fourth needs both reads. Include “without evidence” in the message to leave one
+task with **Insufficient evidence** and its dependent task **Not started**.
 
 ## Shared libraries
 

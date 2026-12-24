@@ -328,7 +328,8 @@ Fritz remembers your choice of Flow or Lanes. Hover over a step for its model,
 role, the reason it was chosen, reads, tokens and cost. Click to keep the
 details open and to see activity. With the keyboard, use the arrow keys to move
 between steps and Space to open details. Right-click the monitor and choose
-**Copy Timeline** for a text record of every event.
+**Copy Timeline** for a text record of every event. On a reopened run, expand it
+first.
 
 A worker assigned a source must read it successfully. Fritz can make one
 corrective attempt per plan for a missing read within the original limits.

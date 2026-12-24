@@ -185,9 +185,11 @@ the following surfaces, include these behaviors:
   Check that steps move between arrangements with their text attached, bars
   grow while running, and the reply below never jumps when the answer finishes.
   Hover, click, use the arrow keys, Space and Escape on steps, and confirm Escape
-  closes details without stopping the reply. Check this for a hover preview as well as pinned details. Pin one step, hover over another and check the first stays open. Check roles, reasons, reads, tokens
-  and a **Not started** task that names its dependency. Stop during a read, reopen
-  the chat and check the run starts collapsed with nothing running. Check routing
+  closes details, including a hover preview, without stopping the reply. Pin one
+  step, hover over another and check the first stays open. Check roles, reasons,
+  reads, tokens and a **Not started** task that names its dependency. Stop during
+  a worker, reopen the chat and check the run starts collapsed with nothing
+  running. Check routing
   failure, a reply saved by an earlier version, and an ordinary reply, which shows
   no monitor. With Reduce Motion, changes crossfade and nothing rotates or pulses.
   With VoiceOver, each step reads as one element and only failures and the end of
