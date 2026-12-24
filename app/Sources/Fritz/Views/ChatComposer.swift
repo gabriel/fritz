@@ -206,12 +206,14 @@ extension ChatModelOption {
         return models.map(\.orchestrationName).filter { seen.insert($0).inserted }.joined(separator: " / ")
     }
 
+    var orchestrationName: String { Self.orchestrationName(displayName, provider: displayProvider.name) }
+
     // Strip vendor prefixes, version numbers and snapshot dates from the compact
     // label only. Keep the full provider-supplied name in the picker and help.
-    var orchestrationName: String {
-        let name = displayName.components(separatedBy: ": ").last ?? displayName
+    static func orchestrationName(_ fullName: String, provider: String = "") -> String {
+        let name = fullName.components(separatedBy: ": ").last ?? fullName
         let basename = name.split(separator: "/").last.map(String.init) ?? name
-        let vendors = [displayProvider.name.lowercased(), "openai", "anthropic", "google", "meta",
+        let vendors = [provider.lowercased(), "openai", "anthropic", "google", "meta",
                        "mistralai", "amazon", "alibaba", "openrouter"]
         var words = basename.split { $0.isWhitespace || "-_:()".contains($0) }.map(String.init)
         while let word = words.first, vendors.contains(word.lowercased()) { words.removeFirst() }

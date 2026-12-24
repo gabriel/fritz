@@ -178,13 +178,26 @@ the following surfaces, include these behaviors:
   ordinary skills are listed. Pause Skills and reopen Fritz. Check
   the project preview still offers orchestration until its own toggle is off.
   Confirm OpenUI renders by default and that a saved opt-out survives restart.
-- **Orchestration monitor:** In a disposable chat use a mock worker plan
-  with parallel workers, serial reads and a dependent task. In both appearances at narrow
-  and normal widths, verify routing, queue order, roles, models, read details
-  and blocked tasks. Collapse and expand with the keyboard. Stop during a read,
-  reopen the reply’s work summary and check no worker appears to be running.
-  Check routing failure and an ordinary reply without a plan. Verify no
-  assignment, read contents or report appears in activity details.
+- **Orchestration monitor:** Follow the [worker plan steps](runtime-verification.md#worker-plan)
+  in a disposable profile. In both appearances, resize from the minimum window to
+  full width and check that Flow becomes compact and then a list without
+  clipping. Switch between Flow, Lanes and collapsed during a run and after it.
+  Check that steps move between arrangements with their text attached, bars
+  grow while running, and the reply below never jumps when the answer finishes.
+  Hover, click, use the arrow keys, Space and Escape on steps, and confirm Escape
+  closes details, including a hover preview, without stopping the reply. Pin one
+  step, hover over another and check the first stays open. Tab to a step and check
+  the arrow keys move to the next one, not back to the composer. Check roles, reasons,
+  reads, tokens and a **Not started** task that names its dependency. Stop during
+  a worker, reopen the chat and check the run starts collapsed with nothing
+  running. Check routing
+  failure, a reply saved by an earlier version, and an ordinary reply, which shows
+  no monitor. With Reduce Motion, changes crossfade and nothing rotates or pulses.
+  With VoiceOver, each step reads as one element and only failures and the end of
+  the run are announced. In Activity Monitor, a running plan should use under 10% CPU
+  on screen and about the same as an ordinary reply when scrolled away. A repeating
+  SwiftUI animation redraws the whole window and takes around 50%. Verify no assignment, read contents or report
+  appears in details or the copied timeline.
 - **Local model status:** Check the upper-right toolbar at minimum and normal
   widths. Verify the chat extends to the bottom inset with no status bar or View
   toggle. Check the free memory percentage with no model loaded and during remote chat.

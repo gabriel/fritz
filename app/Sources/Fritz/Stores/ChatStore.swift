@@ -16,10 +16,11 @@ struct ChatMessage: Identifiable, Equatable, Sendable {
     var usageSummary: ChatResponseUsageSummary?
     var contextUsage: ChatContextUsage?
     var failureMessage: String?
+    var orchestration: ChatOrchestration.Summary?
     var attachmentNames: [String] = []
 }
 
-struct ChatToolActivity: Identifiable, Sendable {
+struct ChatToolActivity: Equatable, Identifiable, Sendable {
     let id: String
     let name: String
     let summary: String
@@ -96,6 +97,7 @@ struct TurnMetadata: Codable, Sendable {
     var wasStoppedByUser: Bool?
     var contextUsage: ChatContextUsage?
     var failureMessage: String?
+    var orchestration: ChatOrchestration.Summary?
 }
 
 struct ContextToolExchange: Codable, Sendable {
@@ -635,6 +637,7 @@ private struct CompactionReceipt: Decodable {
         if run?.status.phase == .starting { activity = .status("Loading model…") }
         responseTask = Task {
             let started = Date()
+            turnStarted = started
             var complete = false
             var persisted = false
             var turnFailure: String?
@@ -800,11 +803,14 @@ private struct CompactionReceipt: Decodable {
                 let usage = modelCatalog.summary(usage: responseUsage, provider: model.provider,
                     modelID: model.modelID, modelName: model.displayName, speed: committedPreferences.speed)
                 let wasStoppedByUser = !complete && stopReason == .user
+                let steps = ChatOrchestration(activities: activeTools, isActive: false, wasStopped: wasStoppedByUser)
+                    .steps(in: .init(isComplete: complete, wasStopped: wasStoppedByUser, didFail: turnFailure != nil))
+                let orchestration = steps.isEmpty ? nil : steps.summary
                 let terminal = TurnMetadata(complete: complete, provider: model.provider, modelID: model.modelID,
                                             elapsedTime: elapsed, usageSummary: usage,
                                             wasStoppedByUser: wasStoppedByUser ? true : nil,
                                             contextUsage: complete ? turnContextUsage : nil,
-                                            failureMessage: turnFailure)
+                                            failureMessage: turnFailure, orchestration: orchestration)
                 do {
                     try await flush(turn: turn, terminal: terminal)
                 } catch {
@@ -817,6 +823,7 @@ private struct CompactionReceipt: Decodable {
                 activeMessage?.elapsedTime = elapsed
                 activeMessage?.usageSummary = usage
                 activeMessage?.failureMessage = turnFailure
+                activeMessage?.orchestration = orchestration
                 publishActive()
                 if complete, !stopRequested, let memorySession, let memoryGeneration,
                    memoryGeneration.session == memorySession, originalDraft.references.isEmpty {
@@ -843,6 +850,7 @@ private struct CompactionReceipt: Decodable {
         return true
     }
 
+    @ObservationIgnored private var turnStarted: Date?
     @ObservationIgnored private var hostToolTask: Task<Void, Error>?
     @ObservationIgnored private var approvalContinuation: CheckedContinuation<String?, Never>?
     @ObservationIgnored private var approvalTimeout: Task<Void, Never>?
@@ -1061,6 +1069,10 @@ private struct CompactionReceipt: Decodable {
                 tool = record
             }
             try await drainScheduledFlush(turn: turn, tool: tool)
+            if event.type == "tool_start", tool.displaySummary.workerEvent?.plan != nil, let turnStarted {
+                // The plan arrives once, so ordinary replies never write this event.
+                try await repository.recordEvent(ExecutionEvent(date: turnStarted, callID: id, kind: .turnStarted), turn: turn)
+            }
             if tool.displaySummary.workerEvent != nil {
                 tool.events = try await repository.executionEvents(turn).filter { $0.callID == id }
             }
@@ -1090,6 +1102,11 @@ private struct CompactionReceipt: Decodable {
                     }
                 }
                 responseTokens = Int(clamping: responseUsage.knownTokens)
+                if activeTools.contains(where: { $0.workerEvent != nil }) {
+                    activeMessage?.usageSummary = modelCatalog.summary(usage: responseUsage, provider: model.provider,
+                        modelID: model.modelID, modelName: model.displayName, speed: speed)
+                    publishActive()
+                }
             }
         default:
             break

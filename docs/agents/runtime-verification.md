@@ -432,6 +432,25 @@ Keep staged bundles and test data in this checkout. Use the build wrapper when
 consuming shared Cargo outputs; do not bypass its lock or share SwiftPM scratch
 directories or Xcode DerivedData between worktrees.
 
+### Worker plan
+
+To watch a plan run, stop the mock server and start the tool provider instead.
+It prints its port; set `fritz_test_port` to it. The delay applies to each
+worker's model reply, not to reads:
+
+```sh
+python3 tests/coding_provider.py --worker-delay 3
+```
+
+Add a provider for it to the isolated registry, using the `add-provider` command in
+[isolated UI and CLI verification](#isolated-ui-and-cli-verification) with
+`--model workers-monitor`, then open the app. Create a project with
+Orchestration on and a temporary folder that contains `hello.txt`. Any message
+runs four tasks. Three are ready at once, but Fritz runs at most two workers
+together, so one waits for a slot. Two of the three read the folder, and the
+fourth needs both reads. Include “without evidence” in the message to leave one
+task with **Insufficient evidence** and its dependent task **Not started**.
+
 ## Shared libraries
 
 The root `Package.swift` publishes `Fritz`, `FritzState` and `FritzUpdates`; the app package
