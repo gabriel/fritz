@@ -339,7 +339,7 @@ actor ChatRepository {
                                    hasMoreBody: row.number("body_bytes") > preview.utf8.count,
                                    toolCount: Int(row.number("tool_count")), elapsedTime: meta?.elapsedTime,
                                    usageSummary: meta?.usageSummary, contextUsage: meta?.contextUsage,
-                                   failureMessage: meta?.failureMessage,
+                                   failureMessage: meta?.failureMessage, orchestration: meta?.orchestration,
                                    attachmentNames: names ?? [])
         }
     }
@@ -352,7 +352,7 @@ actor ChatRepository {
 
     func executionEvents(_ turn: UUID) throws -> [ExecutionEvent] {
         try db().query("""
-            SELECT payload FROM execution_events WHERE entry_id = ? AND version = 1 ORDER BY position
+            SELECT payload FROM execution_events WHERE entry_id = ? AND version IN (1, 2) ORDER BY position
             """, [.id(turn)]).map {
                 try JSONDecoder().decode(ExecutionEvent.self, from: Data($0.text("payload").utf8))
             }
@@ -361,8 +361,8 @@ actor ChatRepository {
     func recordEvent(_ event: ExecutionEvent, turn: UUID) throws {
         try db().execute("""
             INSERT INTO execution_events(entry_id, version, payload)
-            SELECT id, 1, ? FROM entries WHERE id = ? AND status = 0
-            """, [.text(try encode(event)), .id(turn)])
+            SELECT id, ?, ? FROM entries WHERE id = ? AND status = 0
+            """, [.integer(event.version), .text(try encode(event)), .id(turn)])
     }
 
     func tools(_ id: UUID) throws -> [ChatToolActivity] {

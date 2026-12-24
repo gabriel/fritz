@@ -90,6 +90,58 @@ import XCTest
         XCTAssertEqual(steps.headline, "0 of 2 completed · 1 insufficient evidence · 1 not started")
     }
 
+    func testReplySavesPlanStartAndSummaryOnlyWhenItRanAPlan() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let repository = ChatRepository(directory: root)
+        let thread = try await repository.createTestChat()
+        let script = #"""
+        import json, sys
+        plan = [{"id": "events", "source": "calendar", "depends_on": []}]
+        worker = {"workerId": "events", "role": "default", "provider": "ollama", "modelId": "local", "blocked": False, "plan": plan}
+        for line in sys.stdin:
+            request = json.loads(line)
+            if request["method"] == "chat":
+                events = [{"type": "delta", "text": "Done"}, {"type": "result", "result": {}}]
+                if request["params"]["messages"][-1]["content"] == "Use a plan":
+                    call = {"toolCallId": "w1", "name": "run_workers"}
+                    events[:0] = [
+                        dict(call, type="tool_start", summary="Worker", details=json.dumps(worker)),
+                        dict(call, type="tool_end", success=True, details="{}", workerOutcome="completed"),
+                    ]
+                for event in events:
+                    print(json.dumps(dict(event, id=request["id"])), flush=True)
+        """#
+        let agent = AgentClient(executableURL: URL(fileURLWithPath: "/usr/bin/python3"),
+                                arguments: ["-u", "-c", script], environment: ["PATH": "/usr/bin:/bin"])
+        agent.start()
+        defer { agent.stop() }
+        let chat = ChatStore(agent: agent, repository: repository, threadID: thread)
+        await chat.restore()
+        chat.select(ChatModelOption(connection: ProviderConnection(name: "Mock", provider: .openAICompatible, modelID: "fixture")))
+        for prompt in ["Hello", "Use a plan"] {
+            let answered = expectation(description: "\(prompt) was answered")
+            chat.onIdle = { answered.fulfill() }
+            chat.draft = prompt
+            chat.send()
+            await fulfillment(of: [answered], timeout: 5)
+        }
+
+        let reopened = ChatStore(agent: agent, repository: ChatRepository(directory: root), threadID: thread)
+        await reopened.restore()
+        let replies = reopened.messages.filter { $0.role == "assistant" }
+        XCTAssertEqual(replies.map { $0.orchestration?.steps.map(\.status) }, [nil, [.completed, .completed, .completed]])
+        XCTAssertEqual(replies.map(\.orchestration), chat.messages.filter { $0.role == "assistant" }.map(\.orchestration))
+        let ordinary = try await reopened.repository.executionEvents(replies[0].id)
+        XCTAssertTrue(ordinary.isEmpty)
+        let saved = try await reopened.repository.tools(replies[1].id)
+        let steps = ChatOrchestration(activities: saved, isActive: false, wasStopped: false)
+            .steps(in: replies[1].orchestrationTurn(isActive: false))
+        XCTAssertNotNil(steps.first?.start, "The saved plan start must survive reopening")
+        XCTAssertEqual(steps.summary, replies[1].orchestration)
+    }
+
     func testIncompleteEvidenceIsDistinctFromFailure() {
         var activity = worker("events", fixed: true, success: false)
         activity.events = [.init(callID: activity.id, kind: .finished(false), outcome: .insufficientEvidence, corrected: true)]
