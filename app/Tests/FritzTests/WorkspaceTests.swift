@@ -1328,7 +1328,9 @@ private extension WorkspaceStore {
     }
 
     func testLocalPressureRestoresOnlyAnUnansweredUneditedDraft() async throws {
-        for (prompt, expected) in [("Unanswered", "Unanswered"), ("Already typing", "Next draft"), ("Partial", "")] {
+        let cases = [("Unanswered", "Unanswered"), ("Already typing", "Next draft"),
+                     ("Typed then cleared", ""), ("Partial", "")]
+        for (prompt, expected) in cases {
             let root = try directory()
             let script = #"""
             import json, sys
@@ -1356,6 +1358,13 @@ private extension WorkspaceStore {
             chat.draft = prompt
             let idle = expectation(description: prompt)
             chat.onIdle = { idle.fulfill() }
+            if prompt == "Unanswered" || prompt == "Typed then cleared" {
+                chat.onFirstPrompt = { [weak chat] in
+                    // The field can send the same empty value back after the store clears it.
+                    if prompt == "Typed then cleared" { chat?.editDraft(ChatMentionDraft(text: "New idea")) }
+                    chat?.editDraft(ChatMentionDraft())
+                }
+            }
             chat.send()
             if prompt == "Already typing" { chat.draft = "Next draft" }
             await fulfillment(of: [idle], timeout: 4)
