@@ -281,6 +281,20 @@ supported thinking settings. `hugging_face::lookup` and `resolve` also support
 explicit import of public GGUF files. Hosts own their model registry and supply
 the selected directory, history and cancellation policy.
 
+For in-process chat, pass `native::ContextFit::Adaptive` to
+`Model::load_with_context_fit` with a positive minimum, a chat architecture
+and overcommit disabled. This measures candidate allocations before loading
+weights. It favors the largest fitting window, then standard precision and
+a larger microbatch. Explicit 8-bit requests stay 8-bit. The adaptive policy
+reserves 2 GiB of available system memory and the same Metal headroom as
+Automatic. Read the selected cache mode and window from `Model.memory`.
+The existing boolean options retain fixed-cache behavior.
+
+With `reuse_prompt` enabled, `cached_input_tokens` can include the previous
+assistant reply. The runtime checks the exact token sequence and current
+memory position before reusing it. A different template or edited history
+can use a matching earlier checkpoint or require a fresh prefill.
+
 ```toml
 [dependencies]
 fritz-gguf = { git = "https://github.com/gabriel/fritz.git", rev = "<commit-sha>", features = ["chat-catalog"] }

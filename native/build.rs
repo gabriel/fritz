@@ -31,6 +31,7 @@ fn main() {
         .expect("llama.cpp sources are missing. Run mise setup and build with mise build.");
     println!("cargo:rerun-if-changed=CMakeLists.txt");
     println!("cargo:rerun-if-changed=bridge.cpp");
+    println!("cargo:rerun-if-changed=chat-fit.h");
     println!("cargo:rerun-if-changed={}", source.display());
     // Cargo can reuse OUT_DIR across worktrees. CMake caches absolute source
     // and compiler paths, so its writable tree must belong to one checkout.

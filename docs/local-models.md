@@ -109,8 +109,9 @@ and applies it the next time that model starts in chat. When you have used both 
 in Automatic, hover over **Context** to compare the last measured fit for each.
 
 If even the minimum Automatic context exceeds the memory budget, chat asks
-before loading. **Use 8-bit KV Cache** appears when the runtime can prepare that
-cache mode. It saves the choice for the model and retries the memory check.
+before loading. **Use 8-bit KV Cache** appears only when a separate
+measurement fits the minimum context with that cache. It saves the choice
+for the model and retries the memory check.
 **Load Anyway** allows this startup to try the minimum context if the estimate
 still exceeds the budget. Loading can slow down your Mac or fail, and Fritz
 still stops the local chat worker if memory pressure becomes critical.
@@ -169,8 +170,10 @@ conversation databases remain separate. Fritz reports a storage error if it cann
 create or write the selected folder. `FRITZ_MODELS_DIR` overrides the default model
 folder for tests or CLI use. A model's saved download folder takes precedence over that
 default. Folder choices are stored in the profile's `model_locations.sqlite` database.
-The resident chat model can reuse an exact token prefix on a follow-up. The
-cache is in memory and is released when the chat model stops.
+On follow-ups, the resident model can reuse the prompt and the previous reply
+when their tokens match the new conversation exactly. If the chat template
+changes the reply, Fritz can still reuse the matching prompt checkpoint.
+Stopping the model releases both caches.
 
 Chat GGUFs and decision artifacts are flat files in their selected folder. A model is
 installed when its required files are present, regardless of size, checksum, or optional

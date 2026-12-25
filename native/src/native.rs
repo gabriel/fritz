@@ -27,6 +27,28 @@ impl std::error::Error for LocalMemoryWarning {}
 
 pub const REVISION: &str = "6a72ead8115d17ffe8d37bd32d49cd1135548f96";
 
+/// How to fit the requested context to the available system and Metal memory.
+/// Existing callers passing a bool retain the fixed or automatic policy.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(i32)]
+pub enum ContextFit {
+    Fixed,
+    Automatic,
+    /// Keep the largest safe chat window. Permit smaller microbatches and,
+    /// when needed, Q8_0 KV. An explicit 8-bit request stays 8-bit.
+    Adaptive,
+}
+
+impl From<bool> for ContextFit {
+    fn from(automatic: bool) -> Self {
+        if automatic {
+            Self::Automatic
+        } else {
+            Self::Fixed
+        }
+    }
+}
+
 /// Buffer sizes at load time, excluding on-demand mappings from the weight count.
 /// Matches ModelMemory in bridge.cpp.
 #[repr(C)]
@@ -46,7 +68,7 @@ unsafe extern "C" {
         path: *const c_char,
         context: i32,
         minimum_context: i32,
-        automatic_context: bool,
+        fit: ContextFit,
         chat: bool,
         inkling_loop: bool,
         qwen4: bool,
@@ -204,7 +226,7 @@ impl Model {
         path: &Path,
         context: usize,
         minimum_context: usize,
-        automatic_context: bool,
+        fit: impl Into<ContextFit>,
         chat_architecture: Option<&str>,
         quantize_kv_cache: bool,
         allow_memory_overcommit: bool,
@@ -220,7 +242,13 @@ impl Model {
             minimum_context <= context,
             "Invalid minimum local context size"
         );
+        let fit = fit.into();
         let chat = chat_architecture.is_some();
+        anyhow::ensure!(
+            fit != ContextFit::Adaptive
+                || (chat && minimum_context > 0 && !allow_memory_overcommit),
+            "Adaptive fitting requires a chat model, a positive minimum context and no memory overcommit."
+        );
         let inkling_loop = chat_architecture == Some("inkling2_loop");
         let qwen4 = chat_architecture == Some("qwen4exp");
         let (output, mut updates) = mpsc::unbounded_channel::<f32>();
@@ -233,7 +261,7 @@ impl Model {
                     path.as_ptr(),
                     context,
                     minimum_context,
-                    automatic_context,
+                    fit,
                     chat,
                     inkling_loop,
                     qwen4,
