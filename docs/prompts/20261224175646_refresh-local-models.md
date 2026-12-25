@@ -15,3 +15,5 @@
 > Older generations with a clear successor, keeping useful size options
 
 > Merge both new PRs and deploy both catalogs
+
+> Follow-up: PR CI exposed six stale model download snapshots (available, installed, and error states in light and dark appearances). Update the references from the reviewed Mac mini CI captures, commit and push, then monitor the new head until all checks finish. Keep tests off the desktop; do not merge or deploy.
