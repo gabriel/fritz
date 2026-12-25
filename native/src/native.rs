@@ -27,6 +27,20 @@ impl std::error::Error for LocalMemoryWarning {}
 
 pub const REVISION: &str = "6a72ead8115d17ffe8d37bd32d49cd1135548f96";
 
+/// Buffer sizes at load time, excluding on-demand mappings from the weight count.
+/// Matches ModelMemory in bridge.cpp.
+#[repr(C)]
+#[derive(Clone, Copy, Default, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelMemory {
+    pub weight_bytes: u64,
+    pub context_bytes: u64,
+    pub compute_bytes: u64,
+    pub mapped_bytes: u64,
+    pub context_tokens: u32,
+    pub quantized: bool,
+}
+
 unsafe extern "C" {
     fn fl_model_load(
         path: *const c_char,
@@ -42,12 +56,12 @@ unsafe extern "C" {
         data: *mut c_void,
         report: extern "C" fn(f32, *mut c_void),
         output: *mut c_void,
+        memory: *mut ModelMemory,
         memory_warning: *mut i32,
         error: *mut *mut c_char,
     ) -> *mut c_void;
     fn fl_model_free(model: *mut c_void);
     fn fl_has_tool_template(model: *const c_void) -> bool;
-    fn fl_model_context_size(model: *const c_void) -> i32;
     fn fl_gguf_metadata(path: *const c_char) -> *mut c_char;
     fn fl_string_free(value: *mut c_char);
     fn fl_chat(
@@ -96,6 +110,7 @@ impl Drop for Handle {
 pub struct Model {
     inner: Mutex<Handle>,
     pub context_size: usize,
+    pub memory: ModelMemory,
     pub has_tool_template: bool,
     _storage_use: std::fs::File,
 }
@@ -211,6 +226,7 @@ impl Model {
         let (output, mut updates) = mpsc::unbounded_channel::<f32>();
         let load = worker(move |flag| {
             let mut error = std::ptr::null_mut();
+            let mut memory = ModelMemory::default();
             let mut memory_warning = 0;
             let value = unsafe {
                 fl_model_load(
@@ -229,6 +245,7 @@ impl Model {
                     (&output as *const mpsc::UnboundedSender<f32>)
                         .cast_mut()
                         .cast(),
+                    &mut memory,
                     &mut memory_warning,
                     &mut error,
                 )
@@ -247,7 +264,8 @@ impl Model {
             };
             Ok(Arc::new(Self {
                 has_tool_template: unsafe { fl_has_tool_template(value.as_ptr()) },
-                context_size: unsafe { fl_model_context_size(value.as_ptr()) } as usize,
+                context_size: memory.context_tokens as usize,
+                memory,
                 inner: Mutex::new(Handle(value)),
                 _storage_use: storage_use,
             }))

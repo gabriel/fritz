@@ -1241,7 +1241,9 @@ private extension WorkspaceStore {
                     print(json.dumps({"id": request["id"], "type": "error", "message": "Fixture could not load weights"}), flush=True)
                     continue
                 sessions.add(request["id"])
-                print(json.dumps({"id": request["id"], "type": "activity", "contextTokens": window}), flush=True)
+                memory = {"weightBytes": 5000000000, "contextBytes": 800000000, "computeBytes": 100000000,
+                          "mappedBytes": 2000000000, "contextTokens": window, "quantized": quantized}
+                print(json.dumps({"id": request["id"], "type": "activity", "contextTokens": window, "modelMemory": memory}), flush=True)
             elif request["method"] == "cancel":
                 request_id = request["params"]["requestId"]
                 if request_id in sessions:
@@ -1250,6 +1252,7 @@ private extension WorkspaceStore {
             elif request["method"] == "chat":
                 assert request["params"]["localSessionId"] in sessions
                 for event in [
+                    {"type": "usage", "usage": {"input_tokens": 300, "cached_input_tokens": 220, "output_tokens": 1}},
                     {"type": "delta", "text": "Ready"},
                     {"type": "result", "result": {}},
                 ]:
@@ -1282,6 +1285,11 @@ private extension WorkspaceStore {
             await fulfillment(of: [completed], timeout: 3)
             XCTAssertNil(chat.error)
             XCTAssertEqual(chat.localModelStatus?.phase, .loaded)
+            let memory = try XCTUnwrap(chat.localModelStatus?.memory)
+            XCTAssertEqual(memory.bufferBytes, 5_900_000_000, "On-demand weights must stay outside the allocation total")
+            XCTAssertEqual(memory.quantized, index == 0 && quantized)
+            XCTAssertEqual(memory.contextTokens, localChat.current?.contextTokens)
+            XCTAssertEqual(chat.localModelStatus?.lastUsage?.cachedInputTokens, 220)
             XCTAssertEqual(chat.messages.last?.content, "Ready")
             XCTAssertEqual(chat.draft, "")
             if index == 0 && !quantized { chat.stopLocalModel() }
@@ -1299,6 +1307,7 @@ private extension WorkspaceStore {
         chat.send()
         await fulfillment(of: [failed], timeout: 3)
         XCTAssertEqual(chat.error, "Fixture could not load weights")
+        XCTAssertNil(chat.localModelStatus?.memory)
         XCTAssertEqual(chat.draft, "Keep this draft if loading fails")
         XCTAssertEqual(chat.messages, previousMessages)
         XCTAssertTrue(chat.canSend)

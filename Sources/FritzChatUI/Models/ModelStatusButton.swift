@@ -1,3 +1,4 @@
+import FritzChatCore
 import SwiftUI
 
 public struct LocalModelStatus: Identifiable, Sendable {
@@ -18,6 +19,8 @@ public struct LocalModelStatus: Identifiable, Sendable {
     public let name: String
     public var phase: Phase
     public var loadProgress: Double?
+    public var memory: LocalModelMemory?
+    public var lastUsage: LocalModelUsage?
 
     public init(id: String, name: String, phase: Phase, loadProgress: Double? = nil) {
         self.id = id
@@ -89,7 +92,7 @@ public struct ModelStatusButton: View {
         }
     }
 
-    public init(models: [LocalModelStatus], chatModel: LocalModelStatus?, modelWeights: UInt64?,
+    public init(models: [LocalModelStatus], chatModel: LocalModelStatus?, modelWeights: UInt64? = nil,
                 statusName: @escaping (LocalModelStatus) -> String = { $0.name },
                 openLocalModels: @escaping () -> Void,
                 additionalActions: [Shortcut] = [], selectModel: @escaping (LocalModelStatus) -> Void) {
@@ -108,17 +111,16 @@ public struct ModelStatusButton: View {
         let percentFree = freeMemory.map {
             (Double($0) / Double(totalMemory)).formatted(.percent.precision(.fractionLength(0)))
         }
-        let free = freeMemory.map { "\(gibibytes($0))G" } ?? "—"
-        let weights = modelWeights.flatMap { $0 > 0 ? gibibytes($0) : nil }
-        let total = gibibytes(totalMemory)
-        let spokenFree = if let freeMemory, let percentFree {
-            "\(percentFree) free (\(gibibytes(freeMemory)) GiB)"
-        } else {
-            "Free memory unavailable"
-        }
-        let spokenMemory = "\(spokenFree), \(total) GiB total" + (weights.map { ", \($0) GiB estimated model weights" } ?? "")
+        let free = freeMemory.map(memorySize) ?? "—"
+        let total = memorySize(totalMemory)
+        let weights = modelWeights.flatMap { $0 > 0 ? memorySize($0) : nil }
+        let spokenFree = percentFree.map { "\($0) free (\(free))" } ?? "Free memory unavailable"
+        let spokenMemory = "\(spokenFree), \(total) total" + (weights.map { ", \($0) estimated model weights" } ?? "")
         let active = models.contains { $0.phase == .loaded || $0.phase == .running }
-        let status = models.map { "\(statusName($0)) · \($0.title)" }.joined(separator: "\n")
+        let status = models.map { model in
+            let buffers = model.memory.map { ", \(memorySize($0.bufferBytes)) model buffers" } ?? ""
+            return "\(statusName(model)) · \(model.title)\(buffers)"
+        }.joined(separator: "\n")
         let summary = models.isEmpty ? "No local model running" : status
 
         Button {
@@ -167,13 +169,17 @@ public struct ModelStatusButton: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityHint("Opens Model Status")
+                        if let memory = model.memory {
+                            ModelMemoryDetails(memory: memory, usage: model.lastUsage)
+                        }
                     }
                 }
                 Divider()
-                LabeledContent("Free memory", value: "\(free) / \(total)G")
                 if let weights {
-                    LabeledContent("Model weights", value: "\(weights)G")
+                    let label = models.contains { $0.memory != nil } ? "Other weights (est.)" : "Model weights (est.)"
+                    MemoryRow(label, weights)
                 }
+                MemoryRow("Free memory", "\(free) / \(total)")
                 Divider()
                 VStack(spacing: 4) {
                     ForEach(shortcuts, id: \.systemImage) { item in
@@ -207,9 +213,66 @@ public struct ModelStatusButton: View {
         }
         .buttonStyle(FritzButtonStyle(.panel))
     }
+}
 
-    private func gibibytes(_ bytes: UInt64) -> String {
-        (Double(bytes) / 1_073_741_824).formatted(.number.precision(.fractionLength(0...1)))
+private func memorySize(_ bytes: UInt64) -> String {
+    let units: [(String, UInt64)] = [("GiB", 1 << 30), ("MiB", 1 << 20), ("KiB", 1 << 10)]
+    let unit = units.first { bytes >= $0.1 } ?? ("B", 1)
+    let value = Double(bytes) / Double(unit.1)
+    return "\(value.formatted(.number.precision(.fractionLength(0...2)))) \(unit.0)"
+}
+
+private struct MemoryRow: View {
+    let label: String
+    let value: String
+
+    init(_ label: String, _ value: String) {
+        self.label = label
+        self.value = value
+    }
+
+    var body: some View {
+        HStack {
+            Text(label)
+            Spacer(minLength: 12)
+            Text(value).fixedSize()
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct ModelMemoryDetails: View {
+    let memory: LocalModelMemory
+    let usage: LocalModelUsage?
+
+    var body: some View {
+        VStack(spacing: 7) {
+            MemoryRow("Model buffers", memorySize(memory.bufferBytes))
+                .fontWeight(.medium)
+                .help("Weights, context and compute buffers allocated at load. Excludes weights read on demand.")
+            Group {
+                MemoryRow("Model weights", memorySize(memory.weightBytes))
+                MemoryRow(memory.quantized ? "KV cache & state (8-bit KV)" : "KV cache & state", memorySize(memory.contextBytes))
+                    .help("Memory reserved for the context window, including recurrent state on hybrid models.")
+                MemoryRow("Compute buffers", memorySize(memory.computeBytes))
+                    .help("Working space for processing prompts and generating tokens.")
+            }
+            .foregroundStyle(.secondary)
+            if memory.mappedBytes > 0 {
+                MemoryRow("Disk-backed weights", memorySize(memory.mappedBytes))
+                    .help("Read on demand from the model file. Excluded from model buffers.")
+            }
+            Divider()
+            if let usage {
+                let used = usage.inputTokens + usage.outputTokens
+                MemoryRow("Last context", "\(used.formatted()) / \(memory.contextTokens.formatted()) tokens")
+                    .help("Prompt and output tokens from the last model call, out of the loaded context window.")
+                MemoryRow("Prompt reuse", "\(usage.cachedInputTokens.formatted()) / \(usage.inputTokens.formatted()) tokens")
+                    .help("Prompt tokens reused from the cache on the last model call.")
+            } else {
+                MemoryRow("Context window", "\(memory.contextTokens.formatted()) tokens")
+            }
+        }
     }
 }
 

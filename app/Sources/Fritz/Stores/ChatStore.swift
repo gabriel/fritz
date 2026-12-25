@@ -1088,6 +1088,10 @@ private struct CompactionReceipt: Decodable {
                 let call = ChatUsageCall(provider: provider ?? model.provider, rawUsage: usage,
                                          routedModelID: object["modelId"] as? String)
                 responseUsage.append(call)
+                if object["executionCallId"] == nil, (provider ?? model.provider) == .fritz,
+                   call.routedModel == nil || call.routedModel?.modelID == model.modelID {
+                    responseModel?.recordUsage(call)
+                }
                 if let id = object["executionCallId"] as? String,
                    activeTools.contains(where: { $0.id == id && $0.workerEvent != nil && $0.success == nil }) {
                     let summary = modelCatalog.summary(usage: ChatUsage(calls: [call]), provider: model.provider,

@@ -78,6 +78,7 @@ typealias LocalModelRuntimeStore = ModelsLocalRuntime
                         if harness.contextTokens == 0, tokens > 0 {
                             automaticContextFits[quantized, default: [:]][model.modelID] = tokens
                         }
+                        run.status.memory = event.modelMemory
                         run.loaded(tokens: tokens, apiSocket: event.localApiSocket)
                     }
                 }
@@ -148,6 +149,12 @@ typealias LocalModelRuntimeStore = ModelsLocalRuntime
             try requireLoaded()
             turns.insert(turn)
             status.phase = .running
+        }
+
+        func recordUsage(_ call: ChatUsageCall) {
+            guard call.reported, !call.localDecision, call.inputTokens > 0 else { return }
+            status.lastUsage = LocalModelUsage(inputTokens: call.inputTokens, cachedInputTokens: call.cachedInputTokens,
+                                               outputTokens: call.outputTokens)
         }
 
         func endTurn(_ turn: UUID) {

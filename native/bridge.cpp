@@ -6,6 +6,7 @@
 #include "sampling.h"
 #include "json-schema-to-grammar.h"
 #include "src/llama-arch.h"
+#include "src/llama-ext.h"
 #include "unicode.h"
 #include <algorithm>
 #include <atomic>
@@ -189,7 +190,6 @@ extern "C" bool fl_has_tool_template(const Model * model) {
     return tmpl.find("tools") != std::string_view::npos &&
            tmpl.find("tool_call.id|length != 9") == std::string_view::npos;
 }
-extern "C" int fl_model_context_size(const Model * model) { return model->capacity; }
 
 extern "C" char * fl_gguf_metadata(const char * path) {
     try {
@@ -218,11 +218,18 @@ extern "C" char * fl_gguf_metadata(const char * path) {
     }
 }
 
+// Keep in sync with ModelMemory in native.rs.
+struct ModelMemory {
+    uint64_t weight_bytes, context_bytes, compute_bytes, mapped_bytes;
+    uint32_t context_tokens;
+    bool quantized;
+};
+
 enum MemoryWarning { over_budget = 1, over_budget_with_8_bit_kv = 2 };
 
 extern "C" Model * fl_model_load(const char * path, int context, int minimum_context, bool automatic, bool chat, bool inkling_loop,
                                  bool qwen4, bool quantize_kv_cache, bool allow_memory_overcommit, Cancel cancel, void * data,
-                                 ReportLoadProgress report, void * output, int * memory_warning, char ** error) {
+                                 ReportLoadProgress report, void * output, ModelMemory * memory, int * memory_warning, char ** error) {
     try {
         static std::once_flag initialized;
         std::call_once(initialized, [] {
@@ -363,6 +370,19 @@ extern "C" Model * fl_model_load(const char * path, int context, int minimum_con
             result->templates = common_chat_templates_init(result->weights.get(), "");
             result->qwen4 = qwen4;
         }
+        // Snapshot the final allocation, after automatic fitting and any batch changes.
+        // Context buffers include recurrent state on hybrid models.
+        *memory = {};
+        for (const auto & entry : llama_get_memory_breakdown(result->context.get())) {
+            memory->weight_bytes += entry.second.model;
+            memory->context_bytes += entry.second.context;
+            memory->compute_bytes += entry.second.compute;
+        }
+        // Lazy tensors are already included in the mapped host weight buffers.
+        memory->mapped_bytes = std::min<uint64_t>(memory->weight_bytes, llama_model_lazy_size(result->weights.get()));
+        memory->weight_bytes -= memory->mapped_bytes;
+        memory->context_tokens = result->capacity;
+        memory->quantized = quantize_kv_cache;
         return result.release();
     } catch (const std::exception & e) {
         *error = copy(e.what());
