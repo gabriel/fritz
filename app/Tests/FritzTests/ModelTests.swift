@@ -137,7 +137,12 @@ final class ModelTests: XCTestCase {
         b = {'id':'00000000-0000-0000-0000-000000000002','name':'B','provider':'fritz','modelId':'qwen3-1.7b-q4_k_m'}
         for line in sys.stdin:
             r = json.loads(line)
-            result = {'version':1,'connections':[a,b]} if r['method']=='providers.list' else {'models':[{'id':a['modelId'],'displayName':'A'},{'id':b['modelId'],'displayName':'B'}]}
+            if r['method']=='providers.list':
+                result = {'version':1,'connections':[a,b]}
+            elif r['method']=='localModels.list':
+                result = {'models':[{'id':a['modelId'],'installed':True},{'id':b['modelId'],'installed':True}]}
+            else:
+                result = {'models':[{'id':a['modelId'],'displayName':'A'},{'id':b['modelId'],'displayName':'B'}]}
             print(json.dumps({'id':r['id'],'type':'result','result':result}),flush=True)
         """#
         let agent = AgentClient(executableURL: URL(fileURLWithPath: "/usr/bin/python3"),
@@ -153,6 +158,8 @@ final class ModelTests: XCTestCase {
         agent.start()
         await store.refresh()
         let ready = store.pickerModels.filter { $0.provider == .fritz && $0.connectionID != nil }
+        XCTAssertTrue(store.nativeModelCatalog.contains { $0.id == "qwen3-1.7b-q4_k_m" && $0.isArchived })
+        XCTAssertFalse(store.pickerModels.contains { $0.modelID == "qwen2.5-1.5b-instruct-q4_k_m" })
         XCTAssertEqual(ready.count, 2)
         XCTAssertEqual(Set(ready.map(\.modelID)), ["qwen3-0.6b-q4_k_m", "qwen3-1.7b-q4_k_m"])
         for model in ready {

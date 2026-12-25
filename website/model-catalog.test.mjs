@@ -76,6 +76,12 @@ test('browser catalog exposes prices, capabilities, metadata and conditional HTM
   assert.match(qwenRow, /<a href="https:\/\/ollama\.com\/library\/qwen4%3A35b-a3b-nvfp4">35b-a3b-nvfp4<\/a> · 36 GB/);
   assert.ok(html.includes('href="#local"') && html.includes('href="#remote"'));
   assert.ok(html.includes('type="search"'));
+  assert.equal(html.match(/name="archive"/g).length, 1);
+  const { local_chat } = await (await request('/supported-models.json')).json();
+  const archived = local_chat.models.filter(model => model.archived).map(model => model.id);
+  assert.ok(archived.length > 0);
+  assert.deepEqual([...html.matchAll(/data-model-id="([^"]+)" data-archived/g)].map(match => match[1]).sort(),
+    archived.sort());
   // Both locations expose individual models without a creator disclosure step.
   const tables = [...html.matchAll(/<table>(.*?)<\/table>/gs)];
   assert.equal(tables.length, 2);

@@ -16,6 +16,7 @@ public enum ModelsImportPolicy: String, CaseIterable {
     var recentIDs: [String] { get }
     var modelStorage: ModelStorage { get }
     var modelDownloads: ModelDownloads { get }
+    var installedLocalModelIDs: Set<String> { get }
     var nativeModelCatalog: [NativeModelDescriptor] { get }
     func refresh() async
     func save(_ connection: ProviderConnection, key: String) async throws
@@ -26,6 +27,10 @@ public enum ModelsImportPolicy: String, CaseIterable {
     func modelEvents(category: AIModelCategory, modelID: String, install: Bool, directory: URL?,
                      requestID: String) -> AsyncThrowingStream<Data, Error>
     func cancelModelRequest(_ requestID: String)
+}
+
+public extension ModelsProviderStore {
+    var installedLocalModelIDs: Set<String> { [] }
 }
 
 public struct ModelsRuntimeSession {

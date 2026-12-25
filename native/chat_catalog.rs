@@ -44,6 +44,7 @@ pub fn generate() {
             "kv_cache_estimate",
             "disk_backed_weight_bytes",
             "abliterated",
+            "archived",
             "capabilities",
             "capability_tests",
             "runtime_verified",
