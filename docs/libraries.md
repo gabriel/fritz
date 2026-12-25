@@ -77,6 +77,12 @@ starting update checks and calling `setUpdateChannel`. There are no implicit
 UserDefaults reads. Sparkle feed/signing configuration remains in the host app's
 Info.plist.
 
+For a resident GGUF, pass the serialized `fritz_gguf::native::Model.memory`
+snapshot to Swift as `FritzChatCore.LocalModelMemory`. Set `LocalModelStatus.memory`
+and update `lastUsage` after a model call. The shared `FritzChatUI.ModelStatusButton`
+displays these values per model. Supply `modelWeights` only for additional models
+without a snapshot.
+
 ## Shared macOS views
 
 Fritz uses [Swift Settings UI](https://github.com/gabriel/swift-settings-ui)

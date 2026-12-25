@@ -1,4 +1,5 @@
 import Foundation
+import FritzChatCore
 import Observation
 
 public struct AgentFailure: LocalizedError {
@@ -15,6 +16,7 @@ public struct AgentFailure: LocalizedError {
 public struct AgentEvent: Decodable, Sendable {
     public let processId: Int32?
     public let contextTokens: Int?
+    public let modelMemory: LocalModelMemory?
     public let localApiSocket: String?
     public let usedContextTokens: UInt64?
     public let estimated: Bool?

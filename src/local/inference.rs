@@ -82,14 +82,14 @@ impl Engine {
         quantize_kv_cache: bool,
         allow_memory_overcommit: bool,
         progress: impl FnMut(f32),
-    ) -> Result<(Self, usize)> {
+    ) -> Result<(Self, super::native::ModelMemory)> {
         context.validate()?;
         let store = super::models::ModelStore::configured()?;
         let mut engine =
             Self::for_chat(&store, model_id, context.context_tokens, quantize_kv_cache).await?;
         engine.allow_memory_overcommit = allow_memory_overcommit;
-        let context_size = engine.model_with_progress(progress).await?.context_size;
-        Ok((engine, context_size))
+        let memory = engine.model_with_progress(progress).await?.memory;
+        Ok((engine, memory))
     }
 
     /// Resolve present model files without loading them or accessing the network.

@@ -34,6 +34,32 @@ public struct LocalModelHardware: Sendable {
     }
 }
 
+/// The loaded GGUF's buffer sizes, captured after context fitting by fritz-gguf.
+public struct LocalModelMemory: Decodable, Equatable, Sendable {
+    public let weightBytes: UInt64
+    public let contextBytes: UInt64
+    public let computeBytes: UInt64
+    public let mappedBytes: UInt64
+    public let contextTokens: UInt32
+    public let quantized: Bool
+
+    /// On-demand mappings are separate from the buffers allocated at load.
+    public var bufferBytes: UInt64 { weightBytes + contextBytes + computeBytes }
+}
+
+/// One completed local inference call. Cached input is a subset of the prompt.
+public struct LocalModelUsage: Decodable, Equatable, Sendable {
+    public let inputTokens: UInt64
+    public let cachedInputTokens: UInt64
+    public let outputTokens: UInt64
+
+    public init(inputTokens: UInt64, cachedInputTokens: UInt64, outputTokens: UInt64) {
+        self.inputTokens = inputTokens
+        self.cachedInputTokens = cachedInputTokens
+        self.outputTokens = outputTokens
+    }
+}
+
 public struct KVCacheEstimate: Decodable, Equatable, Sendable {
     public let tokens: UInt32
     public let standardBytes: UInt64

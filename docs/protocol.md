@@ -175,7 +175,11 @@ workspace database.
 
 Local chat startup emits `model_loading` events with `progress` from zero to one
 as llama.cpp loads the model weights. The existing activity event with
-`contextTokens` signals that the chat context is ready. The managed Local
+`contextTokens` signals that the chat context is ready. A resident session also
+reports `modelMemory` with `weightBytes`, `contextBytes` (KV cache and other
+context state), `computeBytes`, `mappedBytes` (on-demand weights excluded from
+`weightBytes`), `contextTokens` and `quantized` (8-bit KV). These are buffer
+sizes at load time. The managed Local
 API includes `progress` on `model` events with `status: "starting"`.
 
 Chat `effort` (CLI `--effort`) uses the bundled model’s allowed subset of
