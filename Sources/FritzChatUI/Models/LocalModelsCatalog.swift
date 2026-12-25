@@ -211,15 +211,12 @@ public struct LocalModelsCatalog<Sources: View, Kinds: View, Actions: View>: Vie
                     let context = localContext(for: row)
                     HStack(spacing: 6) {
                         Text(context.title).help(context.details).accessibilityLabel(context.details)
-                        if row.cache != nil {
-                            let quantized = row.quantized
-                            let advised = row.descriptor?.recommendsQuantizedKVCache(on: hardware) == true
-                            let cache = quantized ? "8-bit" : advised ? "8-bit advised" : "Standard"
-                            Text(cache)
+                        if let cache = row.cache {
+                            Text(cache.title)
                                 .font(.caption)
-                                .foregroundStyle(!quantized && advised ? .orange : .secondary)
-                                .help(row.kvCacheDetails(advised: advised))
-                                .accessibilityLabel("KV cache: \(cache)")
+                                .foregroundStyle(.secondary)
+                                .help(row.kvCacheDetails)
+                                .accessibilityLabel("KV cache: \(cache.title)")
                         }
                     }
                     .lineLimit(1)
@@ -313,6 +310,9 @@ public struct LocalModelsCatalog<Sources: View, Kinds: View, Actions: View>: Vie
         let availableTitle = ModelContext.compactTokenCount(UInt64(available))
         let title = available == maximum ? maximumTitle : "\(availableTitle)/\(maximumTitle)"
         let maximumDetails = "Model maximum: \(maximum.formatted()) tokens."
+        if let active = row.cache?.active {
+            return (title, "Current chat window uses \(active.contextTokens.formatted()) tokens. \(maximumDetails)")
+        }
         if let fit = row.automaticContextFit {
             return (title,
                     "Last Automatic fit on this Mac: \(fit.formatted()) tokens. \(maximumDetails) Available memory can change between chats.")

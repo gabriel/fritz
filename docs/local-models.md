@@ -88,10 +88,10 @@ Library listings, estimate weight memory from download size when available.
 
 ## Context and memory
 
-**Context** shows the model maximum until Fritz has measured a fit on this Mac
-with the selected KV cache setting. After an Automatic load, the column shows
-the last fit and the maximum if they differ. Hover for exact counts. The column
-also shows the selected cache mode and flags models where 8-bit can help.
+**Context** shows the active context window and cache mode while a model
+is loaded. Before loading it shows **Auto** or your explicit **8-bit**
+preference, with the previous measured fit for that mode and the model
+maximum when available. Hover over the counts for exact token limits.
 
 With **Settings → Harness → Context Budget** set to **Automatic**, Fritz
 starts with up to 32,768 tokens. It fits the weights, cache, state and compute
@@ -130,8 +130,8 @@ Inkling 2 Mini is available for local text chat under the Inkling family. The
 IQ4_NL download uses Ollama's 17.63 GB GGUF weights. Fritz recommends 24 GB of RAM. The weights are
 licensed under Apache 2.0. When Metal has less than 20 GiB of working-set space
 available, Fritz keeps the model's first six layers' expert weights in CPU
-memory to make room for its attention and compute buffers. The catalog advises
-an 8-bit chat KV cache for this variant on Macs with 24–32 GB of unified memory.
+memory to make room for its attention and compute buffers. Chat can select an
+8-bit cache automatically on Macs with less memory.
 Actual fit depends on context size, available memory, and other running apps.
 
 **Qwen 4 35B-A3B** is available under **Local** for native text chat.

@@ -125,13 +125,13 @@ public struct ModelsCatalogView: View {
         let rows = models.map { model in
             let id = model.modelID
             let descriptor = descriptors[id]
-            let running = sessions[id]?.status == .running
-            let status = store.modelDownloads[id]?.activeStatus
+            let live = model.provider == .fritz && chatModel?.id == id ? chatModel : nil
+            let running = sessions[id]?.status == .running || live?.phase == .running || live?.phase == .loaded
+            let status = store.modelDownloads[id]?.activeStatus ?? live?.title
                 ?? (running ? ModelsRuntimeSession.Status.running.title : self.status(model))
             let kind: OllamaModelListing.Kind = model.category == .decision ? .decision : .llm
-            let liveMemory = chatModel?.id == id ? chatModel?.memory : nil
             let cache = model.provider == .fritz ? LocalModelRow.Cache(
-                quantized: liveMemory?.quantized ?? (quantizedKVCacheModelIDs?.wrappedValue.contains(id) == true),
+                quantized: quantizedKVCacheModelIDs?.wrappedValue.contains(id) == true, active: live?.memory,
                 standardFit: automaticContextFits[false]?[id], quantizedFit: automaticContextFits[true]?[id]
             ) : nil
             return LocalModelRow(id: model.id, name: model.displayName, kind: kind.rawValue,

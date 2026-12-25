@@ -79,7 +79,9 @@ Info.plist.
 
 For a resident GGUF, pass the serialized `fritz_gguf::native::Model.memory`
 snapshot to Swift as `FritzChatCore.LocalModelMemory`. Set `LocalModelStatus.memory`
-and update `lastUsage` after a model call. The shared `FritzChatUI.ModelStatusButton`
+and update `lastUsage` and `lastTiming` after a model call. Pass the current
+snapshot to `LocalModelRow.Cache` separately from the saved preference so the
+catalog reflects the active window and precision. The shared `FritzChatUI.ModelStatusButton`
 displays these values per model. Supply `modelWeights` only for additional models
 without a snapshot.
 
