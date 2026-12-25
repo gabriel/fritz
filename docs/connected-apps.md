@@ -2,6 +2,10 @@
 
 [Back to README](../README.md)
 
+Desktop chat automatically uses the tools from enabled integrations. Existing
+opt-outs in **Context → Tool Definitions** stay in effect until you re-enable
+the group there. Each service still enforces its granted permissions.
+
 Use **Settings → Connected Apps** to enable Apple Calendar, Contacts, Reminders,
 Mail, or Messages. Fritz can find contact names and email addresses,
 read incomplete reminders, and search the last 30 days of the Mail inbox by

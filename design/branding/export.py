@@ -111,6 +111,6 @@ ET.SubElement(card, f"{{{SVG}}}g", {
     "transform": "translate(520 70) scale(.4)",
 }).append(artwork())
 text(card, "fritz", 72, 250, 168, "#231F20", "700")
-for line, y in (("A personal assistant", 350), ("you fully control.", 404)):
+for line, y in (("AI models that", 350), ("work together.", 404)):
     text(card, line, 80, y, 44, "#231F20", "500")
 render_png(card, WEBSITE / "social.png", 1200, 630)

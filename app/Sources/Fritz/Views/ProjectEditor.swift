@@ -1038,20 +1038,15 @@ private struct OrchestrationAccess: View {
     private var accessSection: some View {
         Section {
             FormToggle("Include Local Chats", isOn: $routing.includeLocalChats)
-            FormDisclosure("Local-Only Worker Sources") {
-                ForEach(["calendar", "reminders", "mail", "history", "folder"], id: \.self) { source in
-                    let title = source == "history" ? "Past Chats" : source.capitalized
-                    FormToggle("\(title)", isOn: Binding(
-                        get: { routing.localOnlySources?.contains(source) == true },
-                        set: { routing.restrictSource(source, local: $0) }
-                    ))
-                }
+            if routing.localOnlySources?.isEmpty == false {
+                Button("Remove Local-Only Restrictions") { routing.localOnlySources = nil }
             }
         } header: {
             Text("Worker Access")
         } footer: {
-            if routing.localOnlySources?.isEmpty == false {
-                Text("Selected sources require a local chat, local workers and, when routing, a local Decision Model. Web workers cannot receive these reports. Ordinary chat tools are unaffected.")
+            if let sources = routing.localOnlySources, !sources.isEmpty {
+                let names = sources.sorted().map { $0 == "history" ? "Past Chats" : $0.capitalized }
+                Text("This project requires local models for tasks using \(names.formatted()).")
             }
         }
     }

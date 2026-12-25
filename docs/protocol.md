@@ -360,8 +360,9 @@ has a majority of the probability mass and the stored snapshot is unchanged
 when the agent reacquires the profile lock. This conservative rule has no
 per-model quality guarantee. Errors fail this separate request only.
 
-Desktop chat supplies `folderPath` and `folderAccess: "readOnly"` only for a
-folder explicitly selected for the open chat. Standalone clients can attach a folder
+Desktop chat and preview supply `folderPath` with `folderAccess: "readWrite"`
+for the saved project directory and `"readOnly"` for a different, temporary
+folder. Both fields are omitted when detached. Standalone clients can attach a folder
 per request. The CLI resolves `--folder` to an absolute path. The optional
 `folderAccess` value controls the available tools.
 `readOnly` (the default) enables listing and reading. `readWrite` adds file

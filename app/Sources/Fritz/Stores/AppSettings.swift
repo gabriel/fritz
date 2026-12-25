@@ -37,13 +37,8 @@ struct WorkerRouting: Codable, Equatable, Sendable {
     var includeLocalChats = false
     // Older local worker approvals covered only the matching resident chat.
     var allowRemotePlan: Bool?
+    // Preserve restrictions saved by earlier versions until explicitly cleared.
     var localOnlySources: Set<String>?
-
-    mutating func restrictSource(_ source: String, local: Bool) {
-        var sources = localOnlySources ?? []
-        if local { sources.insert(source) } else { sources.remove(source) }
-        localOnlySources = sources.isEmpty ? nil : sources
-    }
 
     // When Plan is reserved for chat, complex tasks stay with Worker. If Fast
     // also shares Worker, send its explicit target to the classifier.

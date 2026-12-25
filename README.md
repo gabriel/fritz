@@ -79,7 +79,8 @@ follow-up questions, time calculations, file actions and reminder intent.
    For OpenAI, **Astra / Sol / Luna** means GPT-6.3 Astra for Plan,
    GPT-6.2 Sol for Worker and GPT-6 Luna for both Fast and Decision.
    **Advanced** contains the [planning instructions](docs/chat.md#orchestration-skill)
-   and worker privacy settings.
+   and routing for local chats. Enabled [integrations](docs/connected-apps.md)
+   are available to chat automatically.
    [Monitor workers](docs/chat.md#monitor-a-plan) in the reply as they run or
    expand the reply’s work summary afterward.
    To let project chats consult a [decision model](docs/decision-models.md), turn on
@@ -92,8 +93,9 @@ follow-up questions, time calculations, file actions and reminder intent.
 6. Choose [**New Project**](docs/chat.md#projects) (⇧⌘N) to add a project to the sidebar.
    In **Directory**, keep the suggested path, choose an existing folder or select **No Directory**.
    Fritz suggests the folder’s name unless you’ve entered your own.
-   With a folder attached, Fritz includes its root [`AGENTS.md`](docs/folder-actions.md#folder-instructions)
-   in the chat prompt. Review it in **Context → System Instructions**.
+   Chat can read, create and edit files in the [project directory](docs/folder-actions.md)
+   and move them to the Trash. Fritz includes its root
+   [`AGENTS.md`](docs/folder-actions.md#folder-instructions) in the chat prompt. Review it in **Context → System Instructions**.
    Open **Project Settings** beside a project to update its default model,
    folder or Orchestration. The toolbar shows the selected project in the center
    and [**Tasks and Artifacts**](docs/chat.md#tasks-and-artifacts) beside **Model Status** on the right.

@@ -285,97 +285,10 @@
   font-weight: 600;
 }
 
-/* Control */
-
-.control {
-  --ground: #231f20;
-  --line: rgba(255, 255, 255, 0.24);
-  --soft: #c9c1d6;
-  background: var(--ground);
-  color: #fff;
-  padding-block: clamp(72px, 9vw, 128px);
-}
-
-@media (prefers-color-scheme: dark) {
-  .control {
-    --ground: #0e0c0d;
-  }
-}
-
-.control-lede {
-  max-width: 60ch;
-  margin-top: 16px;
-  font-size: 1.2rem;
-  line-height: 1.45;
-}
-
-.reach {
-  width: 100%;
-  margin-top: clamp(28px, 4vw, 48px);
-  border-collapse: collapse;
-  text-align: left;
-}
-
-.reach :is(th, td) {
-  padding: 0.72rem 1.5rem 0.72rem 0;
-  border-bottom: 1px solid var(--line);
-  vertical-align: baseline;
-}
-
-.reach thead th {
-  border-bottom: 3px solid #fff;
-  font-weight: 700;
-}
-
-.reach tbody th {
-  width: 22%;
-  font-size: 1.2rem;
-  font-weight: 700;
-  letter-spacing: -0.015em;
-}
-
-.reach td {
-  width: 39%;
-}
-
-.reach .never,
-.control-note {
-  color: var(--soft);
-}
-
-.control-note {
-  margin-top: 18px;
-}
-
-.switches {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(28px, 4vw, 48px);
-  margin: clamp(48px, 6vw, 80px) 0 0;
-}
-
-.switches dt {
-  font-size: 1.2rem;
-  font-weight: 700;
-  letter-spacing: -0.015em;
-}
-
-.switches dd {
-  margin: 6px 0 0;
-  color: var(--soft);
-}
-
-.disclosure {
-  max-width: 78ch;
-  margin-top: clamp(48px, 6vw, 80px);
-  padding: 22px 26px;
-  border: 2px solid #b79ad6;
-  border-radius: 14px;
-}
-
 /* Dev */
 
 .dev {
+  border-top: 1px solid var(--rule);
   padding-block: clamp(72px, 9vw, 128px);
 }
 
@@ -471,8 +384,7 @@
 }
 
 @media (max-width: 960px) {
-  .line,
-  .switches {
+  .line {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -537,12 +449,8 @@
 }
 
 @media (max-width: 600px) {
-  .line,
-  .switches {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .line {
+    grid-template-columns: minmax(0, 1fr);
     padding-left: 24px;
     border-top: 0;
     border-left: 3px solid var(--ink);
@@ -561,45 +469,6 @@
     height: 0;
     border-left: 0;
     border-top: 3px solid var(--ink);
-  }
-
-  .reach,
-  .reach tbody,
-  .reach tr,
-  .reach :is(th, td) {
-    display: block;
-  }
-
-  .reach thead {
-    position: absolute;
-    clip-path: inset(50%);
-  }
-
-  .reach tr {
-    padding-block: 14px;
-    border-bottom: 1px solid var(--line);
-  }
-
-  .reach tbody :is(th, td) {
-    width: auto;
-    padding: 1px 0;
-    border: 0;
-  }
-
-  .reach td::before {
-    color: var(--soft);
-  }
-
-  .reach td:nth-child(2)::before {
-    content: "Reads: ";
-  }
-
-  .reach td:nth-child(3)::before {
-    content: "Asks before: ";
-  }
-
-  .reach td.never::before {
-    content: none;
   }
 
   .libraries dl div {

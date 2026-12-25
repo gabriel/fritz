@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Fritz, a personal assistant you fully control</title>
-  <meta name="description" content="Fritz is an open source personal assistant for Mac. It splits a request into tasks, gives each one to a model you chose and shows every step. You decide what it can read, remember and send.">
+  <title>Fritz — AI model orchestration for Mac</title>
+  <meta name="description" content="Fritz is an open source personal assistant for Mac. It breaks a request into tasks, chooses a model for each one and combines the results in one answer.">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#D9D5EE" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#2D2845" media="(prefers-color-scheme: dark)">
@@ -13,13 +13,13 @@
   <link rel="canonical" href="https://getfritz.app/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Fritz">
-  <meta property="og:title" content="Fritz, a personal assistant you fully control">
-  <meta property="og:description" content="Fritz splits a request into tasks, gives each one to a model you chose and shows every step. You decide what it can read, remember and send.">
+  <meta property="og:title" content="Fritz — AI model orchestration for Mac">
+  <meta property="og:description" content="Fritz is an open source personal assistant for Mac. It breaks a request into tasks, chooses a model for each one and combines the results in one answer.">
   <meta property="og:url" content="https://getfritz.app/">
   <meta property="og:image" content="https://getfritz.app/social.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="The Fritz raven on a wire beside the words: fritz, a personal assistant you fully control.">
+  <meta property="og:image:alt" content="The Fritz raven on a wire beside “fritz, AI models that work together.”">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/home.css">
@@ -37,7 +37,7 @@
       <nav aria-label="Sections">
         <ul class="nav-links">
           <li><a href="#orchestration">Orchestration</a></li>
-          <li><a href="#control">Control</a></li>
+          <li><a href="#how">How it works</a></li>
           <li><a href="#dev">Dev</a></li>
         </ul>
       </nav>
@@ -53,8 +53,8 @@
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-inner">
         <div class="hero-copy">
-          <h1 id="hero-title">A personal assistant you fully control</h1>
-          <p class="hero-lede">Fritz splits a request into tasks, gives each one to a model you chose and shows you every step. You decide what it can read, what it remembers and when it has to ask.</p>
+          <h1 id="hero-title">AI models that work together</h1>
+          <p class="hero-lede">Fritz is a personal assistant for Mac. Give it a request and it orchestrates the work, choosing a model for each task and bringing the results together in one answer.</p>
           <div class="download-edition">
             <a class="button" href="/download" data-download>Download for Mac</a>
             <p class="meta" data-version>Requires macOS 15 or later.</p>
@@ -71,8 +71,8 @@
     <section class="run" id="orchestration" aria-labelledby="run-title">
       <div class="wrap">
         <div class="run-head">
-          <h2 id="run-title">One request, several models</h2>
-          <p>Pick a preset, or set each role yourself. The choice belongs to your project, and you can change it at any time.</p>
+          <h2 id="run-title">See orchestration in action</h2>
+          <p>A preset selects the models for your project. A decision model picks which one handles each task. Switch presets to see how Fritz plans the same trip with different models.</p>
         </div>
 
         <fieldset class="presets">
@@ -84,7 +84,7 @@
         </fieldset>
 
         <div class="board" data-run>
-          <p class="request"><span class="visually-hidden">You ask: </span>I’m taking the ferry on Saturday. Check my calendar and reminders, look up the times and tell me if anything clashes.</p>
+          <p class="request"><span class="visually-hidden">You ask: </span>Which ferry should I take on Saturday? Check the timetable against my calendar and reminders.</p>
 
           <div class="board-bar">
             <p data-status>Finished</p>
@@ -118,98 +118,43 @@
               <h3>Ferry times</h3>
               <dl>
                 <div><dt>Model</dt><dd>GPT-6.2 Sol</dd></div>
-                <div><dt>Role</dt><dd>Worker, for general tasks</dd></div>
-                <div><dt>Can read</dt><dd>The web, and nothing else</dd></div>
-                <div><dt>Receives</dt><dd>Its own assignment</dd></div>
+                <div><dt>Role</dt><dd>Worker</dd></div>
+                <div><dt>Task</dt><dd>Look up Saturday’s ferry timetable.</dd></div>
+                <div><dt>Finding</dt><dd>The 9:40 arrives at 10:35. The 11:15 arrives at 12:10.</dd></div>
               </dl>
             </div>
             <div class="reply" data-reply>
               <h3>Fritz’s answer</h3>
-              <p>Take the 9:40. The dentist ends at 9:00, and you’d land before lunch with Sam at 12:00. The 11:15 arrives too late for lunch. Your library books are due Saturday, so drop them off on the way.</p>
+              <p>Take the 9:40. You have 40 minutes after the dentist and you’ll arrive at 10:35, well before lunch with Sam at noon. The next ferry arrives at 12:10. Your library books are due Saturday, so drop them off on the way.</p>
             </div>
           </div>
-          <p class="board-note">An example run with made-up data. Select a step to see what it can read. Fritz draws a diagram like this in the chat while it works.</p>
+          <p class="board-note">Select a step to see the model and its task. This example uses fictional data. In Fritz, the diagram updates live in chat.</p>
         </div>
       </div>
     </section>
 
-    <section class="how" aria-labelledby="how-title">
+    <section class="how" id="how" aria-labelledby="how-title">
       <div class="wrap">
         <h2 id="how-title">How Fritz divides the work</h2>
         <ol class="line">
           <li>
             <h3>Plan</h3>
-            <p>Your Plan Model reads the conversation and decides whether to split it up. Simple questions get a direct answer. Bigger ones become up to four tasks.</p>
+            <p>Fritz answers simple questions directly. For a request like the ferry trip, the Plan Model breaks the work into lookups and a final check.</p>
           </li>
           <li>
             <h3>Route</h3>
-            <p>A Decision Model sorts the tasks. Routine lookups go to Fast and hard checks go to Plan. If it isn’t at least 75% sure, the task goes to Worker.</p>
+            <p>The Decision Model matches each task to a role. A fast model checks your calendar. A more powerful model compares the schedules once the results are in.</p>
           </li>
           <li>
             <h3>Work</h3>
-            <p>Each worker gets an assignment and one source, or none. Two can run at once when every chat model is remote. A worker that never reads its source can’t report a finding.</p>
+            <p>Workers gather details from your project files, connected apps and the web. Independent tasks can run in parallel with remote models.</p>
           </li>
           <li>
             <h3>Answer</h3>
-            <p>The Plan Model combines the reports into one reply and says what’s missing if a check failed. Each step keeps its model, tokens and cost.</p>
+            <p>The Plan Model pulls the findings together and explains the recommendation. Fritz can also update project files and use your <a href="https://github.com/gabriel/fritz/blob/main/docs/connected-apps.md">connected apps</a>.</p>
           </li>
         </ol>
-        <p class="after"><a href="/architecture/#orchestration">Read how scheduling, routing and evidence checks are built</a></p>
-      </div>
-    </section>
-
-    <section class="control" id="control" aria-labelledby="control-title">
-      <div class="wrap">
-        <h2 id="control-title">You hold the switches</h2>
-        <p class="control-lede">Fritz connects to the apps you already use, one at a time. Your personal sources stay off until you turn them on. Messages, reminders and websites wait for your approval.</p>
-
-        <table class="reach">
-          <thead><tr><th scope="col">Source</th><th scope="col">What Fritz can read</th><th scope="col">What needs your approval</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">Calendar</th><td>Events in the calendars you pick</td><td class="never">Never writes</td></tr>
-            <tr><th scope="row">Reminders</th><td>Incomplete reminders</td><td>Creating a reminder</td></tr>
-            <tr><th scope="row">Contacts</th><td>Names and email addresses</td><td class="never">Never writes</td></tr>
-            <tr><th scope="row">Mail</th><td>Your inbox from the last 30 days</td><td>Opening a draft, which you send</td></tr>
-            <tr><th scope="row">Messages</th><td>History on this Mac</td><td>Opening a draft, which you send</td></tr>
-            <tr><th scope="row">Gmail</th><td>Messages matching a search</td><td class="never">Never writes</td></tr>
-            <tr><th scope="row">Google Drive</th><td>Docs, Sheets and Slides</td><td class="never">Never writes</td></tr>
-            <tr><th scope="row">Folder</th><td>Files in a folder you attach</td><td class="never">Never writes</td></tr>
-            <tr><th scope="row">WhatsApp</th><td>New texts in groups you allow</td><td>Sending to a group you allow</td></tr>
-            <tr><th scope="row">Telegram</th><td class="never">No chat history</td><td>Sending to your linked chat</td></tr>
-            <tr><th scope="row">Slack</th><td class="never">No channel history</td><td>Posting to one channel</td></tr>
-            <tr><th scope="row">Cloudflare</th><td class="never">Nothing</td><td>Publishing a website</td></tr>
-          </tbody>
-        </table>
-        <p class="control-note">Web search and searching your previous chats start on. You can turn off either one. <a href="https://github.com/gabriel/fritz/blob/main/docs/connected-apps.md">Set up connected apps</a></p>
-
-        <dl class="switches">
-          <div>
-            <dt>Models</dt>
-            <dd>Choose the Plan, Worker, Fast and Decision models for each project. Turn orchestration off to use just one.</dd>
-          </div>
-          <div>
-            <dt>Workers</dt>
-            <dd>Workers only read. They can’t write files, run commands, send messages, start more workers or approve anything.</dd>
-          </div>
-          <div>
-            <dt>Private sources</dt>
-            <dd>Mark Calendar, Reminders, Mail, past chats or a folder as local-only. Fritz rejects a plan that would send them to a remote worker. The main chat has its own switches.</dd>
-          </div>
-          <div>
-            <dt>Memory</dt>
-            <dd>Read, edit and delete what Fritz remembers. It saves memories by itself only if you turn that on.</dd>
-          </div>
-          <div>
-            <dt>Prompt</dt>
-            <dd>Open Context to read the full system prompt, edit it and see the tools Fritz can call.</dd>
-          </div>
-          <div>
-            <dt>Stop</dt>
-            <dd>One button cancels the chat and all of its workers.</dd>
-          </div>
-        </dl>
-
-        <p class="disclosure"><strong>What leaves your Mac.</strong> A remote provider receives your messages, the saved memories you include and the results its tools return. Remote workers receive their assignments and what they read. Your chats, memories and settings are stored on your Mac, and your keys stay in Keychain.</p>
+        <p class="after"><a href="/architecture/#orchestration">Explore how Fritz routes and schedules tasks</a></p>
       </div>
     </section>
 

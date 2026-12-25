@@ -85,7 +85,8 @@ chat and future chats. Earlier chats keep their models. You can edit a project
 without switching to it.
 
 Renaming a project leaves its folder in place. A saved [folder](folder-actions.md) gives
-each chat read-only access when opened. Its path, instructions and requested
+each chat read and write access when opened, including moving regular files to
+the Trash. Its path, instructions and requested
 files can reach the model. Hover over the project name in the toolbar to see
 the attached folder’s path. Turn off **Context → Filesystem** to end access until
 you reopen the chat. To detach it permanently, choose **No Directory** under
@@ -95,7 +96,7 @@ If a folder goes missing you can still read the transcript and edit the project.
 With Orchestration enabled, choose a [preset](decision-models.md#worker-routing)
 or expand **Models** to change the Plan, Worker,
 Fast and Decision models. Changes stay in the draft until you save the project.
-**Advanced** includes worker access and source restrictions. Turning
+**Advanced** includes routing for local chats and any saved source restrictions. Turning
 Orchestration off hides those controls and shows **Default Model**.
 Projects that previously used app defaults keep those choices in their own
 settings after upgrading.
@@ -295,8 +296,9 @@ one of its dependencies fails. The original chat combines the findings.
   reports to a remote planner. Its workers and any routing stay on this Mac.
   The remote planner also writes the answer. In a local chat, remote workers
   or automatic routing require **Advanced → Include Local Chats**.
-- **Advanced → Local-Only Worker Sources** restricts delegation for Calendar, Reminders,
-  Mail, Past Chats or Folder. Protected tasks require a Fritz local chat and
+- Workers can use supported sources available to chat by default. Projects
+  with existing local-only restrictions keep them until you choose **Advanced →
+  Remove Local-Only Restrictions** and save. Protected tasks require a Fritz local chat and
   matching default worker, plus a local router if routing is enabled. Reports
   passed through other workers retain the restriction. Web workers cannot
   receive them. This applies to declared worker sources and dependencies only.
@@ -426,7 +428,9 @@ by **Save** resets just that section.
 - **Tool Definitions** lets you enable groups, edit active tool descriptions
   and inspect their argument schemas. Asking questions, searching previous
   chats and web research start enabled. Browser tools need a live tab mention.
-  Calendar, connected apps and decision tools also require setup.
+  Calendar, connected apps and channels follow their connection settings.
+  If you disabled a group in an earlier version, choose **Enable** for that
+  group here to resume using it. The decision tool requires separate setup.
 - The other **Tools** pages contain the instructions for each capability.
   Desktop Tools covers questions, chat search, web research and connected
   apps. Web Search and Calendar expand `{date}` when sending. Filesystem
@@ -435,7 +439,9 @@ by **Save** resets just that section.
 
 ### This chat
 
-- In **Filesystem**, choose a [read-only folder](folder-actions.md). Both
+- **Filesystem** shows the [project directory](folder-actions.md) with read
+  and write access. Choosing a different folder temporarily gives chat
+  read-only access to that folder for this visit. Both
   **System Instructions** and **Filesystem** show the folder’s root
   [`AGENTS.md`](folder-actions.md#folder-instructions). Expand **Folder Instructions**
   to read it. You can edit the copy sent to the model or clear it to omit it

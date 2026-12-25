@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Fritz architecture — Projects, inference and worker orchestration</title>
-  <meta name="description" content="Trace a Fritz chat turn across Swift actors, SQLite, private Rust processes, local inference, source controls, model routing, evidence checks and a durable worker timeline.">
+  <meta name="description" content="Trace a Fritz chat turn across Swift actors, SQLite, private Rust processes, local inference, automatic model routing, evidence checks and a durable worker timeline.">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#D9D5EE" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#2D2845" media="(prefers-color-scheme: dark)">
@@ -27,7 +27,7 @@
       <nav aria-label="Fritz">
         <ul class="nav-links">
           <li><a href="/#orchestration">Orchestration</a></li>
-          <li><a href="/#control">Control</a></li>
+          <li><a href="/#how">How it works</a></li>
           <li><a href="/#dev">Dev</a></li>
         </ul>
       </nav>
@@ -45,7 +45,7 @@
         <a href="https://github.com/gabriel/fritz/tree/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7">Source @ d53b4d0 ↗</a>
       </div>
       <h1>Fritz architecture</h1>
-      <p>Follow a chat turn from SwiftUI to the Rust harness. Trace how Fritz restricts data flow, selects worker models, checks source reads and records the result in the selected chat.</p>
+      <p>Follow a chat turn from SwiftUI to the Rust harness. See how Fritz plans tasks, selects worker models, checks their findings and assembles a reply.</p>
     </header>
 
     <figure class="map" aria-labelledby="map-title">
@@ -99,7 +99,7 @@
         <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/app/Sources/Fritz/Stores/ChatRepository.swift">ChatRepository.swift ↗</a>
       </header>
       <div>
-        <p>Chat requires a project. The sidebar opens its current conversation. Each project has its own orchestration settings and an optional read-only folder. Project chats search their own history. Projects share providers, memories, browser data and integrations.</p>
+        <p>Chat requires a project. The sidebar opens its current conversation. Each project has its own orchestration preset and an optional directory. Chat can read, create, edit and trash files in that directory and use enabled integrations. Project chats search their own history. Projects share providers, memories, browser data and integrations.</p>
         <p>On the main actor, <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/app/Sources/Fritz/FritzApp.swift"><code>FritzState</code></a> wires one <code>AgentClient</code> into the chat store, provider store and local runtime. The thread’s <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/app/Sources/Fritz/Stores/ChatStore.swift"><code>ChatStore</code></a> calls <code>ChatRepository.beginTurn</code> before dispatch. It uses the returned context to build the request, then checkpoints streamed text, activity and terminal status against the same turn ID.</p>
         <h3 id="storage">Who owns each store?</h3>
         <dl class="stores">
@@ -223,7 +223,7 @@
         <a href="https://github.com/gabriel/fritz/blob/d53b4d0f2d5e5c922e93aa73ecc4306f52e553d7/src/harness/execution.rs">ExecutionPlan ↗</a>
       </header>
       <div>
-        <p>Under Project Settings → Advanced, <strong>Local-Only Worker Sources</strong> lets the user restrict Calendar, Reminders, Mail, Past Chats and Folder. The app sends the selected names in <code>workerRouting.localOnlySources</code>. The default set is empty.</p>
+        <p>By default, workers can use supported sources available to the chat. For projects with saved local-only restrictions, the app sends the source names in <code>workerRouting.localOnlySources</code>.</p>
         <figure class="wire-example">
           <figcaption>Local-only Calendar · restriction across two edges</figcaption>
           <ol class="lineage">

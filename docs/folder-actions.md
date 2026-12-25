@@ -9,9 +9,11 @@ flowchart LR
     Harness --> Tools[Attached folder]
 ```
 
-[Project chats](chat.md#projects)
-open with the project’s optional read-only folder. In **Context → Filesystem**, choose
-a folder to allow listing and reading while the chat is open. Its path,
+[Project chats](chat.md#projects) can list, read, create and edit files in the
+saved project directory and move regular files to the Trash. This also applies to existing
+projects. The Mac app does not enable shell commands. Delegated workers can
+only list and read files. Choosing a different folder in **Context → Filesystem**
+gives the chat temporary read-only access to that folder. The attached path,
 [folder instructions](#folder-instructions) and requested content can reach the selected model, including a
 remote provider. Turn off **Filesystem** in **Context** or switch chats to
 end temporary access. To detach a saved folder across visits, select

@@ -15,10 +15,8 @@ enum ChatToolGroup: String, Codable, CaseIterable {
         switch self {
         case .skills: "No skills enabled"
         case .browser: "No live tab mentioned"
-        case .calendar: "No calendars available"
-        case .integrations: "No connected tools available"
         case .decision: "No decision model available"
-        case .questions, .history, .web: nil
+        case .questions, .history, .web, .calendar, .integrations: nil
         }
     }
 
@@ -107,6 +105,7 @@ struct ChatContextOptions: Equatable {
     let workerRouting: WorkerRouting
     let skills: [ChatSkill]
     let folder: URL?
+    let isProjectFolder: Bool
     let folderInstructions: String?
     let promptSections: [String: String]
     let toolDescriptions: [String: String]
@@ -145,7 +144,7 @@ struct ChatContextOptions: Equatable {
         if let folder {
             if let folderInstructions { params["folderInstructions"] = folderInstructions }
             params["folderPath"] = folder.path
-            params["folderAccess"] = "readOnly"
+            params["folderAccess"] = isProjectFolder ? "readWrite" : "readOnly"
         }
         if !globalChat, !disabled.contains(.decision) { params["decisionToolModel"] = decisionModel }
         if !disabled.contains(.browser), let browser, !browser.tabs.isEmpty {

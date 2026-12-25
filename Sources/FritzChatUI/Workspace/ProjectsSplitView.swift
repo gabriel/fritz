@@ -146,7 +146,7 @@ public struct ChatWorkspaceToolbar<History: View, Navigation: View, Actions: Vie
                 HStack(spacing: 5) {
                     if let folder {
                         Image(systemName: "folder")
-                            .accessibilityLabel("Read-only folder: \(folder.path)")
+                            .accessibilityLabel("Folder: \(folder.path)")
                     }
                     Text(projectName)
                         .font(.headline)

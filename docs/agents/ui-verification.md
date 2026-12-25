@@ -142,8 +142,10 @@ the following surfaces, include these behaviors:
   rename the draft and reselect the earlier path before saving. Turn off
   Orchestration and verify Models and Advanced disappear and the
   Default Model remains. Verify a saved model change applies only to that
-  project’s current and new chats. Check the read-only folder in Context and a
-  mock request. Compare turning off Context → Filesystem to removing
+  project’s current and new chats. Check that Context and the mock request
+  offer file reads, edits, creation and Trash in the project folder with no
+  command tool. Switch to a temporary folder and verify only reads remain.
+  Compare turning off Context → Filesystem to removing
   the project folder, and reopen a chat with a missing folder. Customize routing
   in one project, switch projects and inspect mock requests. Verify that Cancel
   discards edits. Upgrade projects with inherited and explicit settings and
@@ -160,7 +162,8 @@ the following surfaces, include these behaviors:
   only the path, Open targets the correct file, and changing folders clears the list.
   Compare the estimate
   while varying only the draft. Verify tool schemas and toggle groups with and without a tab
-  mention, a connected app and a read-only test folder. Remove the folder and
+  mention, a connected app and a read-only test folder. Verify enabled apps
+  appear automatically, and a saved group opt-out persists until re-enabled. Remove the folder and
   confirm it stays detached on chat switch. Disable memory sharing, check the
   next request, then re-enable it. Open Manage with no saved entries.
   Check the compact sheet and Liquid Glass controls in both appearances. Hover
@@ -178,8 +181,9 @@ the following surfaces, include these behaviors:
   empty space and trailing chevron of Instructions. Check that Space toggles
   the focused row and that selecting expanded text keeps the row open.
   Check the same behavior for imported skill Instructions and tool Parameters
-  in Chat Context. Change a Local-Only Worker Sources switch without closing
-  the section. Verify the access choices persist after saving.
+  in Chat Context. Confirm new projects have no per-source switches. On a
+  project with saved local-only sources, remove restrictions, cancel and check
+  that they remain. Repeat and save to verify removal persists.
   In Context → Skills verify only
   ordinary skills are listed. Pause Skills and reopen Fritz. Check
   the project preview still offers orchestration until its own toggle is off.
@@ -478,8 +482,8 @@ the following surfaces, include these behaviors:
   show the drive icon alone and Ollama models show the provider name once.
   With Orchestration off, verify the chip, cloud and branching arrow beside search match
   the actions in Model Status. Each should dismiss the picker and open Local Models, Remote Models
-  or Project Settings. In both appearances, select Advanced and expand
-  Local-Only Worker Sources and check switch alignment and keyboard access.
+  or Project Settings. In both appearances, open Advanced and check
+  keyboard access to Include Local Chats and any saved restrictions.
   Confirm that the routing Decision Model can differ from the Chat Decision
   Model in Settings → Tools. Verify that selecting a worker model
   does not change the chat model and that setup sheets belong to their window.
