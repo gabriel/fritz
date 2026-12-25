@@ -327,6 +327,7 @@ struct FritzApp: App {
             let chat = state.workspace.selectedChat
             ModelsCatalogView(store: state.providers, runtime: state.localModels, location: .local,
                               automaticContextFits: state.localChat.automaticContextFits,
+                              chatModel: state.localChat.current?.status,
                               quantizedKVCacheModelIDs: $settings.quantizedKVCacheModelIDs,
                               modelSettingsError: settings.error) { [weak chat] model in
                 guard let chat, chat.isReady, !chat.isResponding, state.workspace.selectedChat === chat else { return }
@@ -425,8 +426,8 @@ private struct FritzWorkspaceView: View {
             .sheet(item: $selectedModelStatus) { model in
                 LocalModelStatusSheet(store: state.providers, runtime: state.localModels,
                                       modelID: model.id, name: model.name,
-                                      activeStatus: {
-                    activeLocalModels(localModelInstances).first { $0.id == model.id }?.title
+                                      activeModel: {
+                    activeLocalModels(localModelInstances).first { $0.id == model.id }
                 }, canStopChats: {
                     state.localChat.current.map { $0.status.id == model.id && $0.status.phase != .stopping } ?? false
                 }, stopChats: {

@@ -431,12 +431,16 @@ the following surfaces, include these behaviors:
   summary. Undated providers should sort last in both directions. Confirm the
   selected provider and recent-first model summaries survive sorting.
   Check compact Context values, exact token counts in help, and the selected
-  cache mode or 8-bit recommendation alongside the count.
+  cache mode alongside the count. Check Auto before loading and Standard or
+  8-bit during chat. The live window takes precedence over a saved estimate.
   Before the first Automatic load, check that Context shows the model maximum
   and help explains startup fitting. Afterward, check that Context uses the
-  latest measured Automatic fit for the selected KV cache setting. It shows
+  latest measured Automatic fit for the active KV mode. It shows
   one count when Automatic equals the model maximum and Automatic/maximum
-  when the counts differ.
+  when the counts differ. Check the mode in Model Status after a resize,
+  first-text time and rate after a reply, and the saved setting after an
+  automatic switch to 8-bit. Use a simulated pressure event to check draft
+  recovery, preservation of newer drafts and retention of partial text.
   Start a model download, close the sheet, and check progress in Local Models.
   Reopen the sheet during the transfer and use Stop Download. Verify that
   downloading again resumes the saved bytes and closing the sheet leaves the

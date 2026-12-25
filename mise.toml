@@ -123,6 +123,7 @@ cargo test --locked --lib probe_local_capabilities -- --ignored --nocapture
 description = "Run Rust and runtime integration tests"
 shell = "{{ vars.locked_shell }}"
 run = '''
+xcrun clang++ -std=c++17 -fsyntax-only tests/chat-fit.cpp
 cargo test --workspace --all-features --locked
 cargo build --locked
 python3 tests/bundled_runtime.py

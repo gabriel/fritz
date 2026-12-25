@@ -1,5 +1,9 @@
 //! The agent supervises local model workers that serve independent chat turns.
-use super::{chat_input, harness_executable, memory::Pressure, read_line, resolve_host_tool};
+use super::{
+    chat_input, harness_executable,
+    memory::{MemoryStop, Pressure},
+    read_line, resolve_host_tool,
+};
 use crate::{config, decision_client::DecisionSessions, harness, provider::ChatRequest};
 use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
@@ -31,8 +35,6 @@ pub struct LocalStart {
     pub context: harness::ContextSettings,
     #[serde(default, rename = "quantizeKVCache")]
     pub quantize_kv_cache: bool,
-    #[serde(default)]
-    pub allow_memory_overcommit: bool,
 }
 
 struct Turn {
@@ -208,7 +210,13 @@ pub struct LocalSessions {
 #[derive(Clone)]
 struct Session {
     turns: mpsc::Sender<Turn>,
-    termination: watch::Receiver<Option<String>>,
+    termination: watch::Receiver<Option<EndReason>>,
+}
+
+#[derive(Clone)]
+enum EndReason {
+    Pressure(MemoryStop),
+    Other(String),
 }
 
 struct Registration<'a> {
@@ -303,12 +311,6 @@ impl LocalSessions {
                     serde_json::from_str(&line).context("Invalid local chat startup event.")?;
                 match event["type"].as_str() {
                     Some("error") => {
-                        if let Some(can_use_8_bit_kv_cache) = event["canUse8BitKVCache"].as_bool() {
-                            return Err(crate::local::inference::LocalMemoryWarning {
-                                can_use_8_bit_kv_cache,
-                            }
-                            .into());
-                        }
                         let message = event["message"]
                             .as_str()
                             .unwrap_or("Could not start the local model.");
@@ -403,10 +405,13 @@ impl LocalSessions {
         // A turn can lose its event sender before the supervisor gets here.
         // Publish the cause for active and queued turns before unregistering.
         let reason = match &result {
-            Ok(_) => "The local model was stopped.".to_owned(),
+            Ok(_) => EndReason::Other("The local model was stopped.".to_owned()),
             Err(error) => {
                 log_failure(error, worker_pid);
-                error.to_string()
+                match error.downcast_ref::<MemoryStop>() {
+                    Some(stop) => EndReason::Pressure(*stop),
+                    None => EndReason::Other(error.to_string()),
+                }
             }
         };
         terminated.send_replace(Some(reason));
@@ -436,6 +441,7 @@ impl LocalSessions {
         host: Option<Arc<harness::ToolRelay>>,
         emit: impl Fn(Value),
     ) -> Result<()> {
+        Pressure::read()?.ensure_start()?;
         let input = chat_input(request, options)?;
         ensure!(
             input.input.connection.provider == config::ProviderKind::Fritz,
@@ -469,9 +475,9 @@ impl LocalSessions {
         }
         let reason = session.termination.wait_for(Option::is_some).await
             .context("The local chat supervisor ended without reporting a reason. Restart the model and try again.")?;
-        bail!(
-            "{}",
-            reason.as_deref().expect("the session published a reason")
-        )
+        match reason.as_ref().expect("the session published a reason") {
+            EndReason::Pressure(stop) => Err((*stop).into()),
+            EndReason::Other(message) => bail!("{message}"),
+        }
     }
 }

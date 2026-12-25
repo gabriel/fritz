@@ -31,7 +31,7 @@ so removing an imported provider does not repeat the import on restart.
 | `localModels.install` | `modelId`, optional absolute `directory` | Download progress, then `modelId` and `installed: true`; saves the selected folder after success |
 | `localModels.huggingFaceLookup` | `repository` model URL or `owner/model` | Public repository, pinned commit, and checksummed single-file GGUF choices |
 | `localModels.huggingFaceImport` | `repository`, `revision`, `file` from lookup | Download progress, then `modelId` and `installed: true`; registers GGUF context metadata after verification |
-| `chat.startLocal` | `connectionId`, `model`, optional `context`, `quantizeKVCache`, and `allowMemoryOvercommit` | Loading progress and an allocation activity event. The request ID identifies the live session until cancellation or error. |
+| `chat.startLocal` | `connectionId`, `model`, optional `context` and `quantizeKVCache` | Loading progress and an allocation activity event. The request ID identifies the live session until cancellation or error. |
 | `chat.preview` | Chat messages and context options, including a final user slot | Assembled system text, active tool definitions, memories, default compaction instructions and token estimates |
 | `chat` | `connectionId`, `model`, `messages`, optional `effort`, `speed`, `context`, `localSessionId` | Stream, then empty result |
 | `decisionModels.list` | Optional `modelId`; optional absolute `directory` requires `modelId` | Pinned local decision catalog, download `directory`, file-presence installation status, and `path` (installed ONNX graph path or null) |
@@ -94,32 +94,26 @@ The optional `context` object accepts `automaticCompaction` (defaults to true),
 adapt to the model. Local budgeting uses the window actually allocated by
 llama.cpp. Without an explicit reply budget, native chat reserves up to 2,048
 tokens or half the loaded model’s context window, whichever is smaller.
-Automatic probes the published model limit first. If it exceeds the memory
-budget, Fritz searches for the largest fitting window in llama.cpp’s 256-token
-allocation blocks, down to 8,192 tokens or the model limit if smaller.
-The estimate includes model weights, KV cache, compute buffers and runtime
-headroom. Inkling can use smaller prompt-processing batches to fit a larger
-window. Automatic reserves at least 4 GiB or one quarter
-of Metal’s recommended working set, whichever is larger. It also limits the
-allocation to estimated available system memory minus 1 GiB. This system-wide
-estimate includes memory in use by other apps and is sampled during startup.
-For a fixed budget Fritz caps the request at the model’s limit and reports
-an allocation error if the window cannot fit. A local `activity` event reports
-the selected window in `contextTokens`. Set `quantizeKVCache` on
-`chat.startLocal` to use an 8-bit key and value cache for that model session.
-The memory estimate and the allocated context use the same cache format. If
-the minimum Automatic context exceeds the budget, `chat.startLocal` returns
-an error event with `canUse8BitKVCache`. The Boolean indicates whether the
-8-bit alternative was measured successfully and differs from the current cache
-mode. After user approval, a new `chat.startLocal` request can set
-`allowMemoryOvercommit` to attempt the minimum Automatic context if it still
-exceeds the estimate. A fixed budget still uses its normal admission check.
+Automatic starts with up to 32,768 tokens. The shared GGUF fitter checks
+host and Metal headroom, can shrink the physical batch or select 8-bit KV,
+and can reduce the initial window to 4,096 tokens or the model limit. A fixed
+budget keeps its requested window up to the model limit. Set `quantizeKVCache`
+to true to require 8-bit KV at startup. Automatic choices are session-local.
+An unsafe load returns an ordinary error. There is no overcommit retry.
 
-The app agent and CLI
-supervisor allow local chat to start at normal or warning-level macOS memory
-pressure. They sample pressure every 500 ms during loading, inference, and idle
-time. Warning-level pressure and swap growth let the chat continue. Critical
-pressure stops the harness and reports a chat error.
+For Automatic chat, the exact rendered token count plus the output allowance
+can trigger one pre-decode expansion to at most 262,144 tokens or the model
+limit. The harness checks for expansion before applying estimated compaction.
+A matching live prefix can be transferred. Otherwise the full prompt is
+evaluated again. If an expanded allocation does not fit, the worker restores
+a safely fitted context for the configured overflow and compaction policy.
+The Local API keeps its independent input limit when sharing a worker.
+
+The app agent and CLI supervisor require normal macOS pressure before
+starting local chat. They poll every 250 ms while loading, generating and
+idle. Warning, critical or unreadable pressure stops the worker. An error
+event with `memoryPressure: true` allows clients to preserve unanswered
+drafts without retrying an interrupted turn.
 The supervisor signals private stdin EOF first so the harness cancels active
 work. It terminates an unresponsive harness after three seconds. Remote
 budgeting uses the selected connection’s reported limits or catalog metadata.
@@ -179,7 +173,10 @@ as llama.cpp loads the model weights. The existing activity event with
 reports `modelMemory` with `weightBytes`, `contextBytes` (KV cache and other
 context state), `computeBytes`, `mappedBytes` (on-demand weights excluded from
 `weightBytes`), `contextTokens` and `quantized` (8-bit KV). These are buffer
-sizes at load time. The managed Local
+sizes at load time. After a resize, the active chat stream emits another
+allocation activity with the new `contextTokens` and `modelMemory`.
+Local usage can include `usage.local_timing` with `elapsed` and optional
+`firstText` in seconds. These timings exclude loading. The managed Local
 API includes `progress` on `model` events with `status: "starting"`.
 
 Chat `effort` (CLI `--effort`) uses the bundled model’s allowed subset of

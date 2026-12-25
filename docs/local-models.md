@@ -30,7 +30,8 @@ from the Ollama registry and run their NemoChonk GGUFs directly in text mode.
 The Q4_K_M downloads are about 53 GB for Nano and 232 GB for Flash. Check
 **Runnable** and available disk space before downloading. Both models support
 Low, High (default) and Max reasoning effort. **Automatic** fits the context
-window to available memory, up to the models’ 1M-token limit.
+window to available memory, up to 262,144 tokens. A fixed budget can request
+a larger window within the models’ 1M-token limit.
 
 ### Import from Hugging Face
 
@@ -87,33 +88,41 @@ Library listings, estimate weight memory from download size when available.
 
 ## Context and memory
 
-**Context** shows the model maximum until Fritz has measured a fit on this Mac
-with the selected KV cache setting. After an Automatic load, the column shows
-the last fit and the maximum if they differ. Hover for exact counts. The column
-also shows the selected cache mode and flags models where 8-bit can help.
+**Context** shows the active context window and cache mode while a model
+is loaded. Before loading it shows **Auto** or your explicit **8-bit**
+preference, with the previous measured fit for that mode and the model
+maximum when available. Hover over the counts for exact token limits.
 
 With **Settings → Harness → Context Budget** set to **Automatic**, Fritz
-starts at the model maximum and estimates the largest window that fits both
-Metal’s allocation budget and available system memory. It accounts for model
-weights, the selected KV cache format and compute buffers. It reserves at least
-4 GiB or a quarter of Metal’s recommended working set, whichever is larger,
-and keeps at least 1 GiB of estimated system memory available.
-A fixed Context Budget requests a specific window up to the model maximum.
-Stop and reload the model to recalculate the fit or apply a changed budget.
-Fritz continues local chat through warning-level memory pressure and
-swap growth. It stops local chat if macOS reports critical pressure.
+starts with up to 32,768 tokens. It fits the weights, cache, state and compute
+buffers to both Metal and available system memory. If needed, it can reduce
+the processing batch, select 8-bit cache and search smaller windows down to
+4,096 tokens or the model limit. It reserves at least 4 GiB or a quarter of
+Metal’s recommended working set, whichever is larger, and 2 GiB of estimated
+system memory. Those budgets overlap on Apple silicon.
 
-In **Local Models**, select a chat model and open **Set Up Model** to change
-**8-bit Chat KV Cache**. Fritz saves this preference for the selected model
-and applies it the next time that model starts in chat. When you have used both modes
-in Automatic, hover over **Context** to compare the last measured fit for each.
+Before generating a reply, llama.cpp measures the full prompt and output
+allowance. If needed, Fritz tries a larger window up to 262,144 tokens or the
+model limit. When the earlier tokens match and a temporary copy fits, the
+worker keeps the weights and transfers the previous conversation state.
+Otherwise it releases the old allocation and fits the full prompt again.
+If the prompt still cannot fit, the existing automatic compaction setting
+controls whether Fritz can summarize earlier turns. A fixed Context Budget
+keeps the requested size up to the model limit. Stop and reload the model to
+apply a changed budget.
 
-If even the minimum Automatic context exceeds the memory budget, chat asks
-before loading. **Use 8-bit KV Cache** appears when the runtime can prepare that
-cache mode. It saves the choice for the model and retries the memory check.
-**Load Anyway** allows this startup to try the minimum context if the estimate
-still exceeds the budget. Loading can slow down your Mac or fail, and Fritz
-still stops the local chat worker if memory pressure becomes critical.
+Leave **8-bit Chat KV Cache** off in **Local Models → Set Up Model** to let
+Fritz choose. Turning it on requests 8-bit whenever that model starts in chat.
+Automatic selection leaves the saved choice alone. **Model Status** reports
+the active cache and the last call’s speed. First text and tokens per second
+include prompt processing and reasoning, and exclude loading. A long first
+prompt can take much longer than a follow-up that reuses the earlier tokens.
+
+If a safe allocation is unavailable, close other applications, choose a
+smaller context or use a smaller model. Fritz stops local chat and releases
+the worker when macOS reports warning or critical memory pressure. A partial
+reply stays visible. If no text or tool activity was received and the
+composer is untouched, the unanswered prompt returns to the draft.
 
 ### Example models
 
@@ -121,8 +130,8 @@ Inkling 2 Mini is available for local text chat under the Inkling family. The
 IQ4_NL download uses Ollama's 17.63 GB GGUF weights. Fritz recommends 24 GB of RAM. The weights are
 licensed under Apache 2.0. When Metal has less than 20 GiB of working-set space
 available, Fritz keeps the model's first six layers' expert weights in CPU
-memory to make room for its attention and compute buffers. The catalog advises
-an 8-bit chat KV cache for this variant on Macs with 24–32 GB of unified memory.
+memory to make room for its attention and compute buffers. Chat can select an
+8-bit cache automatically on Macs with less memory.
 Actual fit depends on context size, available memory, and other running apps.
 
 **Qwen 4 35B-A3B** is available under **Local** for native text chat.
@@ -169,8 +178,10 @@ conversation databases remain separate. Fritz reports a storage error if it cann
 create or write the selected folder. `FRITZ_MODELS_DIR` overrides the default model
 folder for tests or CLI use. A model's saved download folder takes precedence over that
 default. Folder choices are stored in the profile's `model_locations.sqlite` database.
-The resident chat model can reuse an exact token prefix on a follow-up. The
-cache is in memory and is released when the chat model stops.
+On follow-ups, the resident model can reuse the prompt and the previous reply
+when their tokens match the new conversation exactly. If the chat template
+changes the reply, Fritz can still reuse the matching prompt checkpoint.
+Stopping the model releases both caches.
 
 Chat GGUFs and decision artifacts are flat files in their selected folder. A model is
 installed when its required files are present, regardless of size, checksum, or optional

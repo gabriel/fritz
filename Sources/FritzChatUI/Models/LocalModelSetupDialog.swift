@@ -116,7 +116,7 @@ public struct LocalModelSetupDialog<Destination: View, StorageAction: View, Stat
                 if let quantizedKVCache {
                     Toggle("8-bit Chat KV Cache", isOn: quantizedKVCache)
                         .disabled(state.isBusy || isSaving)
-                        .help("Uses an 8-bit cache the next time this model starts in chat.")
+                        .help("Off lets chat choose the cache automatically. On requests 8-bit for every load of this model.")
                 }
                 installationFeedback
                 feedback

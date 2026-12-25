@@ -21,12 +21,18 @@ public struct LocalModelRow: Identifiable {
     let reference: Reference?
 
     public struct Cache {
-        let quantized: Bool
+        let forceQuantized: Bool
+        let active: LocalModelMemory?
         let standardFit: UInt32?
         let quantizedFit: UInt32?
 
-        public init(quantized: Bool, standardFit: UInt32? = nil, quantizedFit: UInt32? = nil) {
-            self.quantized = quantized
+        var quantized: Bool { active?.quantized ?? forceQuantized }
+        var title: String { quantized ? "8-bit" : active == nil ? "Auto" : "Standard" }
+
+        public init(quantized: Bool, active: LocalModelMemory? = nil,
+                    standardFit: UInt32? = nil, quantizedFit: UInt32? = nil) {
+            forceQuantized = quantized
+            self.active = active
             self.standardFit = standardFit
             self.quantizedFit = quantizedFit
         }
@@ -108,15 +114,22 @@ public struct LocalModelRow: Identifiable {
     var quantized: Bool { cache?.quantized == true }
     var automaticContextFit: UInt32? { quantized ? cache?.quantizedFit : cache?.standardFit }
     var maximumContext: UInt32? { context?.windowTokens ?? context?.inputTokens }
-    var contextTokens: UInt32? { isChat ? automaticContextFit ?? maximumContext : maximumContext }
+    var contextTokens: UInt32? {
+        isChat ? cache?.active?.contextTokens ?? automaticContextFit ?? maximumContext : maximumContext
+    }
     var downloadBytes: Double? { descriptor.map { Double($0.size) } ?? reference?.download.value }
     var memoryBytes: Double? { descriptor?.estimatedMemoryBytes(quantized: quantized) ?? reference?.memory.value }
     var contextValue: Double? { contextTokens.map(Double.init) ?? reference?.context.value }
 
-    func kvCacheDetails(advised: Bool) -> String {
-        var details = advised
-            ? "On this Mac, an 8-bit chat KV cache can help this model fit in memory."
-            : "An 8-bit chat KV cache uses less memory."
+    var kvCacheDetails: String {
+        var details: String
+        if let active = cache?.active {
+            details = active.quantized ? "This chat is using 8-bit cache." : "This chat is using standard cache."
+        } else if cache?.forceQuantized == true {
+            details = "Chat will request an 8-bit cache on the next load."
+        } else {
+            details = "Chat will choose standard or 8-bit cache based on available memory."
+        }
         if let standard = cache?.standardFit, let quantized = cache?.quantizedFit {
             details += " Automatic last fit \(standard.formatted()) tokens with Standard and \(quantized.formatted()) with 8-bit."
         }

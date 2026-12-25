@@ -10,6 +10,30 @@ import XCTest
 
 @MainActor
 final class SharedControlSnapshots: XCTestCase {
+    func testLocalCacheReflectsTheActiveAllocationBeforeTheNextLoadPreference() throws {
+        func row(forced: Bool, live: Bool?) throws -> LocalModelRow {
+            let memory = try live.map { quantized in
+                let json = #"""
+                {"weightBytes":1,"contextBytes":2,"computeBytes":3,"mappedBytes":4,
+                 "contextTokens":65536,"quantized":\#(quantized)}
+                """#
+                return try JSONDecoder().decode(LocalModelMemory.self, from: Data(json.utf8))
+            }
+            return LocalModelRow(id: "local", name: "Local", help: "", descriptor: nil,
+                                 status: "", isRunning: live != nil, installed: true,
+                                 cache: .init(quantized: forced, active: memory,
+                                              standardFit: 8192, quantizedFit: 16384))
+        }
+        let automatic = try row(forced: false, live: nil)
+        XCTAssertEqual(automatic.cache?.title, "Auto")
+        XCTAssertEqual(automatic.contextTokens, 8192)
+        XCTAssertEqual(try row(forced: true, live: nil).cache?.title, "8-bit")
+        let active = try row(forced: false, live: true)
+        XCTAssertEqual(active.cache?.title, "8-bit")
+        XCTAssertEqual(active.contextTokens, 65_536)
+        XCTAssertEqual(try row(forced: true, live: false).cache?.title, "Standard")
+    }
+
     func testCompressedTabTitles() throws {
         let longTitles = (1...5).map { "Session\($0) research notes" }
         let sessions = ["Session1", "Session27", "Session30", "Session9", "Session25", "Session28", "Session31", "Session32"]

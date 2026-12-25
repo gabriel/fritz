@@ -3,6 +3,7 @@
 
 #[cfg(feature = "chat-catalog")]
 pub mod catalog;
+pub mod chat;
 pub mod download;
 pub mod hugging_face;
 pub mod native;

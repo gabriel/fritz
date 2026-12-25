@@ -1236,6 +1236,7 @@ private extension WorkspaceStore {
                 assert params["model"] == model
                 assert params["context"].get("contextTokens") == budget
                 assert params["quantizeKVCache"] == quantized
+                assert "allowMemoryOvercommit" not in params
                 assert not sessions, "Previous session must stop before starting another"
                 if window is None:
                     print(json.dumps({"id": request["id"], "type": "error", "message": "Fixture could not load weights"}), flush=True)
@@ -1251,8 +1252,13 @@ private extension WorkspaceStore {
                     print(json.dumps({"id": request_id, "type": "cancelled"}), flush=True)
             elif request["method"] == "chat":
                 assert request["params"]["localSessionId"] in sessions
+                if window == 12288:
+                    memory.update(contextTokens=65536, quantized=True)
+                    print(json.dumps({"id": request["id"], "type": "activity", "contextTokens": 65536,
+                                      "message": "Local context", "modelMemory": memory}), flush=True)
                 for event in [
-                    {"type": "usage", "usage": {"input_tokens": 300, "cached_input_tokens": 220, "output_tokens": 1}},
+                    {"type": "usage", "usage": {"input_tokens": 300, "cached_input_tokens": 220, "output_tokens": 1,
+                      "local_timing": {"firstText": 0.125, "elapsed": 0.25}}},
                     {"type": "delta", "text": "Ready"},
                     {"type": "result", "result": {}},
                 ]:
@@ -1287,7 +1293,14 @@ private extension WorkspaceStore {
             XCTAssertEqual(chat.localModelStatus?.phase, .loaded)
             let memory = try XCTUnwrap(chat.localModelStatus?.memory)
             XCTAssertEqual(memory.bufferBytes, 5_900_000_000, "On-demand weights must stay outside the allocation total")
-            XCTAssertEqual(memory.quantized, index == 0 && quantized)
+            XCTAssertEqual(memory.quantized, index == 1 || quantized)
+            if index == 1 {
+                XCTAssertEqual(memory.contextTokens, 65_536)
+                XCTAssertFalse(workspace.appSettings.quantizedKVCacheModelIDs.contains(otherModelID))
+            }
+            let timing = try XCTUnwrap(chat.localModelStatus?.lastTiming)
+            XCTAssertEqual(timing.firstText, 0.125)
+            XCTAssertEqual(timing.elapsed, 0.25)
             XCTAssertEqual(memory.contextTokens, localChat.current?.contextTokens)
             XCTAssertEqual(chat.localModelStatus?.lastUsage?.cachedInputTokens, 220)
             XCTAssertEqual(chat.messages.last?.content, "Ready")
@@ -1298,6 +1311,7 @@ private extension WorkspaceStore {
         XCTAssertEqual(localChat.automaticContextFits[false]?[modelID], 8192)
         XCTAssertEqual(localChat.automaticContextFits[true]?[modelID], 16384)
         XCTAssertEqual(localChat.automaticContextFits[false]?[otherModelID], 12288)
+        XCTAssertEqual(localChat.automaticContextFits[true]?[otherModelID], 65_536)
 
         let previousMessages = chat.messages
         chat.select(models[0])
@@ -1311,6 +1325,44 @@ private extension WorkspaceStore {
         XCTAssertEqual(chat.draft, "Keep this draft if loading fails")
         XCTAssertEqual(chat.messages, previousMessages)
         XCTAssertTrue(chat.canSend)
+    }
+
+    func testLocalPressureRestoresOnlyAnUnansweredUneditedDraft() async throws {
+        for (prompt, expected) in [("Unanswered", "Unanswered"), ("Already typing", "Next draft"), ("Partial", "")] {
+            let root = try directory()
+            let script = #"""
+            import json, sys
+            for line in sys.stdin:
+                request = json.loads(line)
+                if request["method"] == "chat.startLocal":
+                    start = request["id"]
+                    print(json.dumps({"id": start, "type": "activity", "contextTokens": 32768}), flush=True)
+                elif request["method"] == "chat":
+                    if request["params"]["messages"][-1]["content"] == "Partial":
+                        print(json.dumps({"id": request["id"], "type": "delta", "text": "Keep this text"}), flush=True)
+                    for stream in [request["id"], start]:
+                        print(json.dumps({"id": stream, "type": "error", "message": "Memory stop",
+                                          "memoryPressure": True}), flush=True)
+            """#
+            let agent = AgentClient(executableURL: URL(fileURLWithPath: "/usr/bin/python3"),
+                                    arguments: ["-u", "-c", script], environment: ["PATH": "/usr/bin:/bin"])
+            agent.start()
+            defer { agent.stop() }
+            let workspace = WorkspaceStore(agent: agent, dataDirectory: root, localChat: LocalChatRuntime(agent: agent))
+            try await workspace.openTestProject()
+            let chat = try XCTUnwrap(workspace.selectedChat)
+            chat.select(ChatModelOption(connection: ProviderConnection(name: "Fixture", provider: .fritz,
+                                                                      modelID: "inkling-2-mini-iq4_nl")))
+            chat.draft = prompt
+            let idle = expectation(description: prompt)
+            chat.onIdle = { idle.fulfill() }
+            chat.send()
+            if prompt == "Already typing" { chat.draft = "Next draft" }
+            await fulfillment(of: [idle], timeout: 4)
+            XCTAssertEqual(chat.draft, expected, prompt)
+            XCTAssertEqual(chat.messages.last?.failureMessage, "Memory stop")
+            if prompt == "Partial" { XCTAssertEqual(chat.messages.last?.content, "Keep this text") }
+        }
     }
 
     func testUserStopAndProviderFailureRemainDistinctAfterReload() async throws {

@@ -75,18 +75,14 @@ async fn run_local_session(
     let start: harness_client::LocalStart = serde_json::from_str(line)?;
     let mut byte = [0];
     let (engine, memory) = tokio::select! {
-        result = Engine::prepare_chat(&start.model, start.context, start.quantize_kv_cache, start.allow_memory_overcommit, |fraction| {
+        result = Engine::prepare_chat(&start.model, start.context, start.quantize_kv_cache, |fraction| {
             emit(json!({"type":"model_loading","progress":fraction}));
         }) => result?,
         _ = input.read(&mut byte) => return Ok(()),
     };
-    let tokens = memory.context_tokens;
     let engine = Arc::new(engine);
     let listener = api_socket.map(tokio::net::UnixListener::bind).transpose()?;
-    emit(
-        json!({"type":"activity","message":format!("Local context · {tokens} tokens"),
-        "contextTokens":tokens,"modelMemory":memory}),
-    );
+    emit(local::context_event(memory));
     tokio::select! {
         result = local_turns(input, start, engine.clone()) => result,
         result = local::ollama::serve_worker_inference(listener, engine) => result,

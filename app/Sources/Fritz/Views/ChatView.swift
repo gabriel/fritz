@@ -100,10 +100,6 @@ struct ChatView: View {
             }
             return .handled
         })
-        .localModelMemoryWarning(
-            Binding(get: { store.localMemoryWarning }, set: { store.localMemoryWarning = $0 }),
-            message: \.message, canUse8BitKVCache: \.canUse8BitKVCache, retry: retryLocalModel
-        )
         .onExitCommand(perform: store.stopByUser)
         .defaultFocus($isFocused, true)
         .task {
@@ -151,12 +147,6 @@ struct ChatView: View {
             ChatStoredBody(entry: entry, repository: store.repository)
         }
         .onChange(of: store.isResponding) { _, responding in if !responding { synchronizeModel() } }
-    }
-
-    private func retryLocalModel(_ warning: ChatStore.LocalMemoryWarning, use8BitKVCache: Bool) {
-        guard !isPreparingModel else { return }
-        store.retryLocalModel(warning, use8BitKVCache: use8BitKVCache, resolveMentions: browserTabs.chatScope,
-                              calendar: calendar, integrations: integrations)
     }
 
     private var emptyPrompt: String {

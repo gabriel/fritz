@@ -79,7 +79,9 @@ Info.plist.
 
 For a resident GGUF, pass the serialized `fritz_gguf::native::Model.memory`
 snapshot to Swift as `FritzChatCore.LocalModelMemory`. Set `LocalModelStatus.memory`
-and update `lastUsage` after a model call. The shared `FritzChatUI.ModelStatusButton`
+and update `lastUsage` and `lastTiming` after a model call. Pass the current
+snapshot to `LocalModelRow.Cache` separately from the saved preference so the
+catalog reflects the active window and precision. The shared `FritzChatUI.ModelStatusButton`
 displays these values per model. Supply `modelWeights` only for additional models
 without a snapshot.
 
@@ -280,6 +282,39 @@ the display data. `catalog::chat_model` looks up an immutable download and its
 supported thinking settings. `hugging_face::lookup` and `resolve` also support
 explicit import of public GGUF files. Hosts own their model registry and supply
 the selected directory, history and cancellation policy.
+
+Fritz and Hancho use `chat::ChatWindow::initial` and `ChatWindow::expanded`
+for automatic sizing. The initial target is 32,768 tokens with a minimum
+of 4,096, bounded by the model. Expansion uses the exact requirement as
+its minimum and the next power of two as its target, capped at 262,144
+tokens and the model limit. `ChatWindow::fixed` preserves explicit budgets.
+Call `window.load` with the path, architecture, 8-bit preference, optional
+previous allocation and progress callback. It uses `ContextFit::Adaptive`,
+which keeps 2 GiB of host headroom and at least a quarter of Metal’s
+recommended working set or 4 GiB. Explicit 8-bit requests stay 8-bit.
+Read the selected mode and window from `Model.memory`.
+
+`Model::timed_chat` returns the response and `ChatTiming` in seconds.
+`LocalModelStatus` takes the decoded memory, usage and timing. Pass it to
+`ModelStatusDialog` to show the active cache, first text and output rate.
+
+With `reuse_prompt` enabled, `cached_input_tokens` can include the previous
+assistant reply. The runtime checks the exact token sequence and current
+memory position before reusing it. A different template or edited history
+can use a matching earlier checkpoint or require a fresh prefill.
+If the rendered prompt plus output allowance exceeds the active window,
+`Model::chat` returns a typed `native::ContextOverflow` with the exact
+`required_tokens` count before decoding or emitting text. A host can use
+this as the minimum window for a bounded refit.
+
+For a continuation, `Model::try_grow_chat` consumes the adaptive handle.
+When the decoded sequence still matches, the model file is unchanged and
+the budget permits, it transfers the live llama.cpp state into a larger
+context with the same weights and KV precision. The transfer uses a physical
+batch of 128, at most 768 MiB of temporary anonymous memory and a 3 GiB host
+reserve. It releases the previous context before creating its replacement.
+If the method returns `None`, use the ordinary fit and replay the original
+messages. Never truncate the conversation to make a transfer succeed.
 
 ```toml
 [dependencies]

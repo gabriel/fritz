@@ -3,7 +3,7 @@ use anyhow::{Context, Result, bail};
 use serde_json::Value;
 use std::{
     ffi::{CStr, CString, c_char, c_void},
-    path::Path,
+    path::{Path, PathBuf},
     ptr::NonNull,
     sync::{
         Arc, Mutex,
@@ -19,13 +19,50 @@ pub struct LocalMemoryWarning {
 
 impl std::fmt::Display for LocalMemoryWarning {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str("The model and its minimum context exceed the Automatic memory budget. Loading it may slow your Mac or fail if memory runs out.")
+        formatter.write_str("The local model and its requested context do not fit available memory. Close other apps, reduce the context budget or choose a smaller model.")
     }
 }
 
 impl std::error::Error for LocalMemoryWarning {}
 
+/// The rendered prompt plus requested output would exceed the active window.
+/// This is returned before decoding or streaming any part of the response.
+#[derive(Debug)]
+pub struct ContextOverflow {
+    pub required_tokens: usize,
+}
+
+impl std::fmt::Display for ContextOverflow {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("The local conversation and requested output exceed the model context. Compact the conversation or reduce output size.")
+    }
+}
+
+impl std::error::Error for ContextOverflow {}
+
 pub const REVISION: &str = "6a72ead8115d17ffe8d37bd32d49cd1135548f96";
+
+/// How to fit the requested context to the available system and Metal memory.
+/// Existing callers passing a bool retain the fixed or automatic policy.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(i32)]
+pub enum ContextFit {
+    Fixed,
+    Automatic,
+    /// Keep the largest safe chat window. Permit smaller microbatches and,
+    /// when needed, Q8_0 KV. An explicit 8-bit request stays 8-bit.
+    Adaptive,
+}
+
+impl From<bool> for ContextFit {
+    fn from(automatic: bool) -> Self {
+        if automatic {
+            Self::Automatic
+        } else {
+            Self::Fixed
+        }
+    }
+}
 
 /// Buffer sizes at load time, excluding on-demand mappings from the weight count.
 /// Matches ModelMemory in bridge.cpp.
@@ -46,7 +83,7 @@ unsafe extern "C" {
         path: *const c_char,
         context: i32,
         minimum_context: i32,
-        automatic_context: bool,
+        fit: ContextFit,
         chat: bool,
         inkling_loop: bool,
         qwen4: bool,
@@ -61,6 +98,14 @@ unsafe extern "C" {
         error: *mut *mut c_char,
     ) -> *mut c_void;
     fn fl_model_free(model: *mut c_void);
+    fn fl_grow_chat(
+        model: *mut c_void,
+        path: *const c_char,
+        target: u32,
+        cancel: extern "C" fn(*mut c_void) -> bool,
+        data: *mut c_void,
+        memory: *mut ModelMemory,
+    ) -> bool;
     fn fl_has_tool_template(model: *const c_void) -> bool;
     fn fl_gguf_metadata(path: *const c_char) -> *mut c_char;
     fn fl_string_free(value: *mut c_char);
@@ -112,7 +157,9 @@ pub struct Model {
     pub context_size: usize,
     pub memory: ModelMemory,
     pub has_tool_template: bool,
-    _storage_use: std::fs::File,
+    storage_use: std::fs::File,
+    growth_path: Option<PathBuf>,
+    force_quantized: bool,
 }
 
 struct Cancellation(Arc<AtomicBool>);
@@ -142,9 +189,20 @@ fn text(value: *mut c_char) -> Result<String> {
     result.context("The local runtime returned invalid UTF-8")
 }
 fn response(value: *mut c_char) -> Result<Value> {
-    let value: Value =
-        serde_json::from_str(&text(value)?).context("Invalid local runtime response")?;
+    parse_response(&text(value)?)
+}
+fn parse_response(text: &str) -> Result<Value> {
+    let value: Value = serde_json::from_str(text).context("Invalid local runtime response")?;
     if let Some(error) = value["error"].as_str() {
+        if error == "context_overflow" {
+            let required_tokens = value["required_tokens"]
+                .as_u64()
+                .context("Missing local context requirement")?;
+            return Err(ContextOverflow {
+                required_tokens: required_tokens.try_into()?,
+            }
+            .into());
+        }
         bail!("{error}");
     }
     Ok(value)
@@ -204,13 +262,14 @@ impl Model {
         path: &Path,
         context: usize,
         minimum_context: usize,
-        automatic_context: bool,
+        fit: impl Into<ContextFit>,
         chat_architecture: Option<&str>,
         quantize_kv_cache: bool,
         allow_memory_overcommit: bool,
         mut progress: impl FnMut(f32),
     ) -> Result<Arc<Self>> {
         let storage_use = crate::storage::use_file(path)?;
+        let source = path.to_owned();
         let path = CString::new(path.as_os_str().as_encoded_bytes())?;
         let context = i32::try_from(context).context("Invalid local context size")?;
         anyhow::ensure!(context > 0, "Invalid local context size");
@@ -220,7 +279,13 @@ impl Model {
             minimum_context <= context,
             "Invalid minimum local context size"
         );
+        let fit = fit.into();
         let chat = chat_architecture.is_some();
+        anyhow::ensure!(
+            fit != ContextFit::Adaptive
+                || (chat && minimum_context > 0 && !allow_memory_overcommit),
+            "Adaptive fitting requires a chat model, a positive minimum context and no memory overcommit."
+        );
         let inkling_loop = chat_architecture == Some("inkling2_loop");
         let qwen4 = chat_architecture == Some("qwen4exp");
         let (output, mut updates) = mpsc::unbounded_channel::<f32>();
@@ -233,7 +298,7 @@ impl Model {
                     path.as_ptr(),
                     context,
                     minimum_context,
-                    automatic_context,
+                    fit,
                     chat,
                     inkling_loop,
                     qwen4,
@@ -267,7 +332,9 @@ impl Model {
                 context_size: memory.context_tokens as usize,
                 memory,
                 inner: Mutex::new(Handle(value)),
-                _storage_use: storage_use,
+                storage_use,
+                growth_path: (fit == ContextFit::Adaptive && !inkling_loop).then_some(source),
+                force_quantized: quantize_kv_cache,
             }))
         });
         tokio::pin!(load);
@@ -278,6 +345,55 @@ impl Model {
                 result = &mut load => return result,
             }
         }
+    }
+
+    pub(crate) fn can_expand(&self, path: &Path, force_quantized: bool) -> bool {
+        self.growth_path.as_deref() == Some(path) && self.force_quantized == force_quantized
+    }
+
+    /// Consume an adaptive chat model after an exact-prefix overflow. When the
+    /// state transfer is unsupported or too large, drop it before a normal refit.
+    pub async fn try_grow_chat(self: Arc<Self>, target: usize) -> Result<Option<Arc<Self>>> {
+        use std::os::unix::fs::MetadataExt;
+        let Ok(mut model) = Arc::try_unwrap(self) else {
+            return Ok(None);
+        };
+        let Some(source) = model.growth_path.as_ref() else {
+            return Ok(None);
+        };
+        // Probe the very same file that owns these weights. An atomic file
+        // replacement must go through the normal load path instead.
+        let locked = model.storage_use.metadata()?;
+        let current = std::fs::metadata(source)?;
+        if (locked.dev(), locked.ino()) != (current.dev(), current.ino()) {
+            return Ok(None);
+        }
+        let source = CString::new(source.as_os_str().as_encoded_bytes())?;
+        let target = u32::try_from(target).context("Invalid local context size")?;
+        worker(move |flag| {
+            let handle = model
+                .inner
+                .get_mut()
+                .map_err(|_| anyhow::anyhow!("Local model lock failed"))?;
+            // No other worker can observe a partially replaced context. If the
+            // native call fails the only handle is destroyed on this worker.
+            let grown = unsafe {
+                fl_grow_chat(
+                    handle.0.as_ptr(),
+                    source.as_ptr(),
+                    target,
+                    cancelled,
+                    flag_pointer(flag),
+                    &mut model.memory,
+                )
+            };
+            if !grown {
+                return Ok(None);
+            }
+            model.context_size = model.memory.context_tokens as usize;
+            Ok(Some(Arc::new(model)))
+        })
+        .await
     }
 
     pub async fn chat(
@@ -309,6 +425,8 @@ impl Model {
                     )
                 })
             })();
+            // The caller may immediately free and refit this model on overflow.
+            drop(model);
             let _ = output.send(Message::Done(result));
         });
         while let Some(message) = events.recv().await {
@@ -412,5 +530,29 @@ impl Model {
             Ok(serde_json::from_value(result["logits"].clone())?)
         })
         .await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_measured_context_overflow_reports_the_required_window() {
+        let error =
+            parse_response(r#"{"error":"context_overflow","required_tokens":35001}"#).unwrap_err();
+        assert_eq!(
+            error
+                .downcast_ref::<ContextOverflow>()
+                .unwrap()
+                .required_tokens,
+            35001
+        );
+        for text in [
+            r#"{"error":"context_overflow"}"#,
+            r#"{"error":"failed","required_tokens":35001}"#,
+        ] {
+            assert!(!parse_response(text).unwrap_err().is::<ContextOverflow>());
+        }
     }
 }

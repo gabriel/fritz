@@ -47,6 +47,17 @@ public struct LocalModelMemory: Decodable, Equatable, Sendable {
     public var bufferBytes: UInt64 { weightBytes + contextBytes + computeBytes }
 }
 
+/// Inference-only wall time, including prompt processing and reasoning.
+public struct LocalModelTiming: Decodable, Equatable, Sendable {
+    public let elapsed: Double
+    public let firstText: Double?
+
+    public init(elapsed: Double, firstText: Double?) {
+        self.elapsed = elapsed
+        self.firstText = firstText
+    }
+}
+
 /// One completed local inference call. Cached input is a subset of the prompt.
 public struct LocalModelUsage: Decodable, Equatable, Sendable {
     public let inputTokens: UInt64
