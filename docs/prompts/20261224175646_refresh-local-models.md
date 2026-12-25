@@ -9,3 +9,9 @@
 ## Delegated PR monitoring (GPT-6 Luna)
 
 > Monitor the open PR for branch codex/current-gguf-models in gabriel/fritz from /Users/gabe/.codex/worktrees/ac14/Fritz. Use gh to watch all checks until completion. Investigate, fix, commit and push any task-related failures on that branch, then monitor the new head again. Follow the repository guidance and keep all tests off the desktop. Do not merge or deploy. Report the final head, checks and any blockers to me.
+
+## Follow-up requests
+
+> Older generations with a clear successor, keeping useful size options
+
+> Merge both new PRs and deploy both catalogs
