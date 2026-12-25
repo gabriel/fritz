@@ -3,8 +3,18 @@ use anyhow::{Context, Result, anyhow, ensure};
 use std::{ffi::CStr, mem::MaybeUninit, time::Duration};
 
 const NORMAL: u32 = 0x01; // DISPATCH_MEMORYPRESSURE_NORMAL
-const WARNING: u32 = 0x02; // DISPATCH_MEMORYPRESSURE_WARN
-const SAMPLE_INTERVAL: Duration = Duration::from_millis(500);
+const SAMPLE_INTERVAL: Duration = Duration::from_millis(250);
+
+/// Retain the cause across the supervisor and chat streams. The app can
+/// recover an unanswered draft without parsing a localized message.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct MemoryStop(&'static str);
+impl std::fmt::Display for MemoryStop {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.0)
+    }
+}
+impl std::error::Error for MemoryStop {}
 
 pub(super) struct Pressure(u32);
 
@@ -13,17 +23,21 @@ impl Pressure {
         // XNU exports the current pressure as dispatch memory-pressure flags.
         read_sysctl(c"kern.memorystatus_vm_pressure_level")
             .map(Self)
-            .context("Could not read macOS memory pressure for local chat")
+            .context(MemoryStop(
+                "Could not read macOS memory pressure for local chat.",
+            ))
     }
 
     fn allows_chat(&self) -> bool {
-        matches!(self.0, NORMAL | WARNING)
+        self.0 == NORMAL
     }
 
     pub(super) fn ensure_start(&self) -> Result<()> {
         ensure!(
             self.allows_chat(),
-            "Fritz paused local chat because macOS is under critical memory pressure. Close other memory-intensive apps or wait for memory pressure to ease, then retry."
+            MemoryStop(
+                "Fritz paused local chat because macOS is under memory pressure. Close other apps or wait and try again."
+            )
         );
         Ok(())
     }
@@ -39,7 +53,9 @@ impl Pressure {
     fn ensure_continue(&self) -> Result<()> {
         ensure!(
             self.allows_chat(),
-            "Fritz stopped local chat because macOS reported critical memory pressure. Close memory-intensive apps or choose a smaller local model, then retry once memory pressure eases."
+            MemoryStop(
+                "Fritz stopped local chat because macOS reported memory pressure. Close other apps or choose a smaller model, then retry."
+            )
         );
         Ok(())
     }
@@ -75,13 +91,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn local_chat_allows_normal_and_warning_pressure_but_stops_at_critical() {
-        for level in [NORMAL, WARNING] {
-            assert!(Pressure(level).ensure_start().is_ok());
-            assert!(Pressure(level).ensure_continue().is_ok());
+    fn local_chat_only_starts_and_continues_at_normal_pressure() {
+        assert!(Pressure(NORMAL).ensure_start().is_ok());
+        assert!(Pressure(NORMAL).ensure_continue().is_ok());
+        for level in [0, 0x02, 0x04, 0x03, u32::MAX] {
+            assert!(Pressure(level).ensure_start().is_err());
+            let error = Pressure(level).ensure_continue().unwrap_err();
+            assert!(error.is::<MemoryStop>());
+            let event = super::super::error_event(&error);
+            assert_eq!(event["memoryPressure"], true);
+            assert!(event.get("canUse8BitKVCache").is_none());
         }
-        let critical = Pressure(0x04); // DISPATCH_MEMORYPRESSURE_CRITICAL
-        assert!(critical.ensure_start().is_err());
-        assert!(critical.ensure_continue().is_err());
     }
 }

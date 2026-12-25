@@ -21,6 +21,7 @@ public struct LocalModelStatus: Identifiable, Sendable {
     public var loadProgress: Double?
     public var memory: LocalModelMemory?
     public var lastUsage: LocalModelUsage?
+    public var lastTiming: LocalModelTiming?
 
     public init(id: String, name: String, phase: Phase, loadProgress: Double? = nil) {
         self.id = id

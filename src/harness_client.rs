@@ -393,8 +393,8 @@ pub fn terminal(result: Result<()>) -> Value {
 #[doc(hidden)]
 pub fn error_event(error: &anyhow::Error) -> Value {
     let mut event = json!({"type":"error","message":error.to_string()});
-    if let Some(warning) = error.downcast_ref::<crate::local::inference::LocalMemoryWarning>() {
-        event["canUse8BitKVCache"] = json!(warning.can_use_8_bit_kv_cache);
+    if error.is::<memory::MemoryStop>() {
+        event["memoryPressure"] = json!(true);
     }
     event
 }

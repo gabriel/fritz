@@ -326,6 +326,7 @@ mod tests {
                 && serde_json::from_str::<Value>(result["content"].as_str().unwrap_or("")).ok()
                     == Some(json!({"color":"blue"}))
         );
+        drop(model);
         let request = crate::provider::ChatRequest {
             connection_id: "fixture".into(),
             model: id,

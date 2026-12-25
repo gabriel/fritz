@@ -488,7 +488,6 @@ private struct CompactionReceipt: Decodable {
             select(saved, restoring: true)
         } else {
             selectedModel = nil
-            localMemoryWarning = nil
         }
     }
 
@@ -496,7 +495,6 @@ private struct CompactionReceipt: Decodable {
         guard model.category == .llm, !isResponding else { return }
         let initial = loadedPreferences.modelID == nil
         let changed = loadedPreferences.modelID != model.modelID || loadedPreferences.connectionID != model.connectionID
-        if selectedModel?.id != model.id { localMemoryWarning = nil }
         selectedModel = model
         loadedPreferences.connectionID = model.connectionID
         loadedPreferences.modelID = model.modelID
@@ -511,71 +509,39 @@ private struct CompactionReceipt: Decodable {
         schedulePreferences()
     }
 
-    struct LocalMemoryWarning {
-        let modelID: String
-        let message: String
-        let canUse8BitKVCache: Bool
-        let wasSending: Bool
-    }
-
-    var localMemoryWarning: LocalMemoryWarning?
-
-    func startLocalModel(allowMemoryOvercommit: Bool = false) {
+    func startLocalModel() {
         guard let model = selectedModel, model.provider == .fritz, model.connectionID != nil,
               agent.isRunning, !isResponding else { return }
         localChat.confirmStart(model.modelID, name: model.displayName) { [weak self] in
-            self?.startLocalModel(model, allowMemoryOvercommit: allowMemoryOvercommit)
+            self?.startLocalModel(model)
         }
     }
 
-    private func startLocalModel(_ model: ChatModelOption, allowMemoryOvercommit: Bool) {
+    private func startLocalModel(_ model: ChatModelOption) {
         guard selectedModel?.id == model.id, let connectionID = model.connectionID,
               agent.isRunning, !isResponding else { return }
         error = nil
-        localMemoryWarning = nil
-        let run = loadLocalModel(model, connectionID: connectionID, harness: appSettings?.harness ?? HarnessSettings(),
-                                 allowMemoryOvercommit: allowMemoryOvercommit)
+        let run = loadLocalModel(model, connectionID: connectionID, harness: appSettings?.harness ?? HarnessSettings())
         Task { [weak self] in
             do {
                 try await run.waitUntilLoaded(UUID())
             } catch is CancellationError {
             } catch {
-                guard let self, !isResponding, localMemoryWarning?.wasSending != true else { return }
-                handleStartupFailure(error, model: model, wasSending: false)
+                guard let self, !isResponding else { return }
+                handleStartupFailure(error, model: model)
             }
         }
     }
 
-    private func loadLocalModel(_ model: ChatModelOption, connectionID: UUID, harness: HarnessSettings,
-                                allowMemoryOvercommit: Bool) -> LocalChatRuntime.Run {
+    private func loadLocalModel(_ model: ChatModelOption, connectionID: UUID,
+                                harness: HarnessSettings) -> LocalChatRuntime.Run {
         localChat.start(model, connectionID: connectionID, harness: harness,
-                        quantized: appSettings?.quantizedKVCacheModelIDs.contains(model.modelID) == true,
-                        allowMemoryOvercommit: allowMemoryOvercommit)
+                        quantized: appSettings?.quantizedKVCacheModelIDs.contains(model.modelID) == true)
     }
 
-    private func handleStartupFailure(_ error: any Error, model: ChatModelOption, wasSending: Bool) {
+    private func handleStartupFailure(_ error: any Error, model: ChatModelOption) {
         guard selectedModel?.id == model.id else { return }
-        if let failure = error as? AgentFailure, let canUse8BitKVCache = failure.canUse8BitKVCache {
-            localMemoryWarning = LocalMemoryWarning(modelID: model.id, message: failure.message,
-                                                   canUse8BitKVCache: canUse8BitKVCache, wasSending: wasSending)
-        } else {
-            self.error = error.localizedDescription
-        }
-    }
-
-    func retryLocalModel(_ warning: LocalMemoryWarning, use8BitKVCache: Bool,
-                         resolveMentions: @escaping (ChatMentionDraft) -> BrowserToolScope,
-                         calendar: CalendarAccess, integrations: DesktopIntegrations) {
-        guard let model = selectedModel, model.id == warning.modelID, !isResponding, agent.isRunning else { return }
-        if use8BitKVCache {
-            appSettings?.quantizedKVCacheModelIDs.insert(model.modelID)
-        }
-        if warning.wasSending {
-            send(resolveMentions: resolveMentions, calendar: calendar, integrations: integrations,
-                 allowMemoryOvercommit: !use8BitKVCache)
-        } else {
-            startLocalModel(allowMemoryOvercommit: !use8BitKVCache)
-        }
+        self.error = error.localizedDescription
     }
 
     func stopLocalModel() {
@@ -585,29 +551,27 @@ private struct CompactionReceipt: Decodable {
     }
 
     func send(resolveMentions: ((ChatMentionDraft) -> BrowserToolScope)? = nil,
-              calendar: CalendarAccess? = nil, integrations: DesktopIntegrations? = nil,
-              allowMemoryOvercommit: Bool = false) {
+              calendar: CalendarAccess? = nil, integrations: DesktopIntegrations? = nil) {
         guard canSend, let model = selectedModel, validateAttachments() else { return }
         if model.provider == .fritz {
             localChat.confirmStart(model.modelID, name: model.displayName) { [weak self] in
                 guard self?.selectedModel?.id == model.id else { return }
                 self?.sendTurn(resolveMentions: resolveMentions,
-                               calendar: calendar, integrations: integrations, allowMemoryOvercommit: allowMemoryOvercommit)
+                               calendar: calendar, integrations: integrations)
             }
         } else {
             sendTurn(resolveMentions: resolveMentions,
-                     calendar: calendar, integrations: integrations, allowMemoryOvercommit: allowMemoryOvercommit)
+                     calendar: calendar, integrations: integrations)
         }
     }
 
     private func sendTurn(resolveMentions: ((ChatMentionDraft) -> BrowserToolScope)?,
-                          calendar: CalendarAccess?, integrations: DesktopIntegrations?, allowMemoryOvercommit: Bool) {
+                          calendar: CalendarAccess?, integrations: DesktopIntegrations?) {
         let options = contextOptions
         let calendarScope = options.disabled.contains(.calendar) ? nil : calendar?.scope()
         guard canSend, let model = selectedModel, let connectionID = model.connectionID,
               validateAttachments() else { return }
         error = nil
-        localMemoryWarning = nil
         responseTokens = nil
         activity = .status("Starting…")
         responseUsage = ChatUsage()
@@ -631,7 +595,7 @@ private struct CompactionReceipt: Decodable {
         isStartingTurn = true
         preferenceTask?.cancel()
         let run = model.provider == .fritz
-            ? loadLocalModel(model, connectionID: connectionID, harness: harness, allowMemoryOvercommit: allowMemoryOvercommit)
+            ? loadLocalModel(model, connectionID: connectionID, harness: harness)
             : nil
         responseModel = run
         if run?.status.phase == .starting { activity = .status("Loading model…") }
@@ -640,6 +604,7 @@ private struct CompactionReceipt: Decodable {
             turnStarted = started
             var complete = false
             var persisted = false
+            var clearedRevision: Int?
             var turnFailure: String?
             var turnContextUsage: ChatContextUsage?
             do {
@@ -661,7 +626,10 @@ private struct CompactionReceipt: Decodable {
                 persisted = true
                 workRevision += 1
                 savedPreferences = committedPreferences
-                if mentionDraft == originalDraft { mentionDraft = ChatMentionDraft() }
+                if mentionDraft == originalDraft {
+                    mentionDraft = ChatMentionDraft()
+                    clearedRevision = draftRevision
+                }
                 attachments = []
                 isStartingTurn = false
                 schedulePreferences()
@@ -784,9 +752,15 @@ private struct CompactionReceipt: Decodable {
             } catch is CancellationError where model.provider == .fritz && !persisted {
             } catch {
                 if !persisted {
-                    handleStartupFailure(error, model: model, wasSending: true)
+                    handleStartupFailure(error, model: model)
                 } else if !stopRequested {
                     turnFailure = error.localizedDescription
+                    if model.provider == .fritz, (error as? AgentFailure)?.memoryPressure == true,
+                       activeMessage?.content.isEmpty != false, pendingText.isEmpty, activeTools.isEmpty,
+                       draftRevision == clearedRevision, mentionDraft == ChatMentionDraft(), attachments.isEmpty {
+                        mentionDraft = originalDraft
+                        attachments = originalAttachments
+                    }
                     agent.cancel(turn.uuidString)
                 }
             }
@@ -1049,6 +1023,9 @@ private struct CompactionReceipt: Decodable {
                 }
             }
         case "activity":
+            if let run = responseModel, let memory = event.modelMemory {
+                localChat.record(memory, for: run)
+            }
             activity = event.message.map(ChatTurnActivity.status)
         case "model_wait":
             activity = .waiting(since: .now)
@@ -1090,7 +1067,7 @@ private struct CompactionReceipt: Decodable {
                 responseUsage.append(call)
                 if object["executionCallId"] == nil, (provider ?? model.provider) == .fritz,
                    call.routedModel == nil || call.routedModel?.modelID == model.modelID {
-                    responseModel?.recordUsage(call)
+                    responseModel?.recordUsage(call, timing: usage["local_timing"] as? [String: Any])
                 }
                 if let id = object["executionCallId"] as? String,
                    activeTools.contains(where: { $0.id == id && $0.workerEvent != nil && $0.success == nil }) {

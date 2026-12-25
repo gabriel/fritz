@@ -281,14 +281,20 @@ supported thinking settings. `hugging_face::lookup` and `resolve` also support
 explicit import of public GGUF files. Hosts own their model registry and supply
 the selected directory, history and cancellation policy.
 
-For in-process chat, pass `native::ContextFit::Adaptive` to
-`Model::load_with_context_fit` with a positive minimum, a chat architecture
-and overcommit disabled. This measures candidate allocations before loading
-weights. It favors the largest fitting window, then standard precision and
-a larger microbatch. Explicit 8-bit requests stay 8-bit. The adaptive policy
-reserves 2 GiB of available system memory and the same Metal headroom as
-Automatic. Read the selected cache mode and window from `Model.memory`.
-The existing boolean options retain fixed-cache behavior.
+Fritz and Hancho use `chat::ChatWindow::initial` and `ChatWindow::expanded`
+for automatic sizing. The initial target is 32,768 tokens with a minimum
+of 4,096, bounded by the model. Expansion uses the exact requirement as
+its minimum and the next power of two as its target, capped at 262,144
+tokens and the model limit. `ChatWindow::fixed` preserves explicit budgets.
+Call `window.load` with the path, architecture, 8-bit preference, optional
+previous allocation and progress callback. It uses `ContextFit::Adaptive`,
+which keeps 2 GiB of host headroom and at least a quarter of Metal’s
+recommended working set or 4 GiB. Explicit 8-bit requests stay 8-bit.
+Read the selected mode and window from `Model.memory`.
+
+`Model::timed_chat` returns the response and `ChatTiming` in seconds.
+`LocalModelStatus` takes the decoded memory, usage and timing. Pass it to
+`ModelStatusDialog` to show the active cache, first text and output rate.
 
 With `reuse_prompt` enabled, `cached_input_tokens` can include the previous
 assistant reply. The runtime checks the exact token sequence and current

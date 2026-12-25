@@ -30,7 +30,8 @@ from the Ollama registry and run their NemoChonk GGUFs directly in text mode.
 The Q4_K_M downloads are about 53 GB for Nano and 232 GB for Flash. Check
 **Runnable** and available disk space before downloading. Both models support
 Low, High (default) and Max reasoning effort. **Automatic** fits the context
-window to available memory, up to the models’ 1M-token limit.
+window to available memory, up to 262,144 tokens. A fixed budget can request
+a larger window within the models’ 1M-token limit.
 
 ### Import from Hugging Face
 
@@ -93,28 +94,35 @@ the last fit and the maximum if they differ. Hover for exact counts. The column
 also shows the selected cache mode and flags models where 8-bit can help.
 
 With **Settings → Harness → Context Budget** set to **Automatic**, Fritz
-starts at the model maximum and estimates the largest window that fits both
-Metal’s allocation budget and available system memory. It accounts for model
-weights, the selected KV cache format and compute buffers. It reserves at least
-4 GiB or a quarter of Metal’s recommended working set, whichever is larger,
-and keeps at least 1 GiB of estimated system memory available.
-A fixed Context Budget requests a specific window up to the model maximum.
-Stop and reload the model to recalculate the fit or apply a changed budget.
-Fritz continues local chat through warning-level memory pressure and
-swap growth. It stops local chat if macOS reports critical pressure.
+starts with up to 32,768 tokens. It fits the weights, cache, state and compute
+buffers to both Metal and available system memory. If needed, it can reduce
+the processing batch, select 8-bit cache and search smaller windows down to
+4,096 tokens or the model limit. It reserves at least 4 GiB or a quarter of
+Metal’s recommended working set, whichever is larger, and 2 GiB of estimated
+system memory. Those budgets overlap on Apple silicon.
 
-In **Local Models**, select a chat model and open **Set Up Model** to change
-**8-bit Chat KV Cache**. Fritz saves this preference for the selected model
-and applies it the next time that model starts in chat. When you have used both modes
-in Automatic, hover over **Context** to compare the last measured fit for each.
+Before generating a reply, llama.cpp measures the full prompt and output
+allowance. If needed, Fritz tries a larger window up to 262,144 tokens or the
+model limit. When the earlier tokens match and a temporary copy fits, the
+worker keeps the weights and transfers the previous conversation state.
+Otherwise it releases the old allocation and fits the full prompt again.
+If the prompt still cannot fit, the existing automatic compaction setting
+controls whether Fritz can summarize earlier turns. A fixed Context Budget
+keeps the requested size up to the model limit. Stop and reload the model to
+apply a changed budget.
 
-If even the minimum Automatic context exceeds the memory budget, chat asks
-before loading. **Use 8-bit KV Cache** appears only when a separate
-measurement fits the minimum context with that cache. It saves the choice
-for the model and retries the memory check.
-**Load Anyway** allows this startup to try the minimum context if the estimate
-still exceeds the budget. Loading can slow down your Mac or fail, and Fritz
-still stops the local chat worker if memory pressure becomes critical.
+Leave **8-bit Chat KV Cache** off in **Local Models → Set Up Model** to let
+Fritz choose. Turning it on requests 8-bit whenever that model starts in chat.
+Automatic selection leaves the saved choice alone. **Model Status** reports
+the active cache and the last call’s speed. First text and tokens per second
+include prompt processing and reasoning, and exclude loading. A long first
+prompt can take much longer than a follow-up that reuses the earlier tokens.
+
+If a safe allocation is unavailable, close other applications, choose a
+smaller context or use a smaller model. Fritz stops local chat and releases
+the worker when macOS reports warning or critical memory pressure. A partial
+reply stays visible. If no text or tool activity was received and the
+composer is untouched, the unanswered prompt returns to the draft.
 
 ### Example models
 

@@ -19,7 +19,7 @@ pub struct LocalMemoryWarning {
 
 impl std::fmt::Display for LocalMemoryWarning {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str("The model and its minimum context exceed the Automatic memory budget. Loading it may slow your Mac or fail if memory runs out.")
+        formatter.write_str("The local model and its requested context do not fit available memory. Close other apps, reduce the context budget or choose a smaller model.")
     }
 }
 
@@ -159,6 +159,7 @@ pub struct Model {
     pub has_tool_template: bool,
     storage_use: std::fs::File,
     growth_path: Option<PathBuf>,
+    force_quantized: bool,
 }
 
 struct Cancellation(Arc<AtomicBool>);
@@ -333,6 +334,7 @@ impl Model {
                 inner: Mutex::new(Handle(value)),
                 storage_use,
                 growth_path: (fit == ContextFit::Adaptive && !inkling_loop).then_some(source),
+                force_quantized: quantize_kv_cache,
             }))
         });
         tokio::pin!(load);
@@ -343,6 +345,10 @@ impl Model {
                 result = &mut load => return result,
             }
         }
+    }
+
+    pub(crate) fn can_expand(&self, path: &Path, force_quantized: bool) -> bool {
+        self.growth_path.as_deref() == Some(path) && self.force_quantized == force_quantized
     }
 
     /// Consume an adaptive chat model after an exact-prefix overflow. When the

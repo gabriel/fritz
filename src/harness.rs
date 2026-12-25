@@ -4,6 +4,8 @@ mod context;
 pub(crate) mod emulation;
 mod execution;
 mod host_tools;
+#[cfg(test)]
+mod local_chat_tests;
 pub(crate) use host_tools::{desktop_tool_catalog, desktop_tool_timeout};
 mod native;
 pub(crate) mod routing;
@@ -660,16 +662,13 @@ async fn run_with_policy(
                 if prepares_model {
                     emit(json!({"type":"activity","message":"Sizing local context…"}));
                 }
-                let size = local
-                    .context_size(|fraction| {
+                let memory = local
+                    .memory(|fraction| {
                         emit(json!({"type":"model_loading","progress":fraction}));
                     })
                     .await?;
-                emit(
-                    json!({"type":"activity","message":format!("Local context · {size} tokens"),
-                           "contextTokens":size}),
-                );
-                Some(size)
+                emit(crate::local::context_event(memory));
+                Some(memory.context_tokens as usize)
             } else {
                 None
             };
@@ -695,6 +694,7 @@ async fn run_with_policy(
             calls: 0,
             system,
             budget,
+            context,
             compaction_instructions: compaction_instructions.unwrap_or(COMPACTION_INSTRUCTIONS),
             summarized_messages: usize::from(summary.is_some()),
             usage_anchor: None,
@@ -1127,6 +1127,7 @@ struct NativeModel<'a, E> {
     calls: usize,
     system: &'a str,
     budget: Option<context::Budget>,
+    context: Option<ContextSettings>,
     summary: Option<rig_memory::SummaryState>,
     compaction_instructions: &'a str,
     summarized_messages: usize,
@@ -1280,6 +1281,22 @@ impl<E: Fn(Value) + Sync> NativeModel<'_, E> {
                 }
             })
             .await;
+        // A local turn can replace its context before decoding. Refresh the
+        // measured denominator and compaction budget for subsequent tool turns.
+        if let Some(size) = self
+            .session
+            .local
+            .as_ref()
+            .and_then(|local| local.active_window)
+            && let (Some(settings), Some(budget)) = (self.context, self.budget.as_ref())
+            && size as u64 != budget.window
+        {
+            self.budget = Some(settings.budget(
+                &self.session.input.connection,
+                &self.session.input.request.model,
+                Some(size),
+            ));
+        }
         let usage = usage.into_inner().unwrap();
         if result.is_ok() {
             let used = context::used_tokens(&usage, self.session.input.connection.provider);
@@ -1304,8 +1321,18 @@ impl<E: Fn(Value) + Sync> Model for NativeModel<'_, E> {
 
     async fn turn(&mut self, tools: &[ToolDefinition]) -> Result<Turn> {
         let definitions = serialized_tools(tools)?;
-        if self.budget.is_some() {
-            self.compact(&definitions, false).await?;
+        if let Some(budget) = &self.budget {
+            // A small initial allocation is not a reason to summarize a local
+            // transcript. Let the rendered prompt determine if it needs to grow.
+            // Fixed budgets and remote providers keep their existing behavior.
+            if self
+                .session
+                .local
+                .as_ref()
+                .is_none_or(|local| !local.can_expand(budget.window))
+            {
+                self.compact(&definitions, false).await?;
+            }
         } else {
             self.session.compact_conversation()?;
         }

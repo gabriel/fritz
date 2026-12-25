@@ -152,6 +152,14 @@ fn thinking_settings(model: &str, requested: Option<&str>) -> Result<Value> {
     fritz_gguf::thinking::settings(option, requested, models::manifest(model)?.disable_thinking)
 }
 
+/// The resident worker and one-shot chat sessions use the same allocation event.
+#[doc(hidden)]
+pub fn context_event(memory: native::ModelMemory) -> Value {
+    let tokens = memory.context_tokens;
+    json!({"type":"activity","message":format!("Local context · {tokens} tokens"),
+        "contextTokens":tokens,"modelMemory":memory})
+}
+
 pub(crate) struct Session {
     thinking: Value,
     reuse_prompt: bool,
@@ -162,6 +170,7 @@ pub(crate) struct Session {
     initial: Vec<crate::provider::Message>,
     rounds: Vec<Record>,
     output_limit: Option<usize>,
+    pub(crate) active_window: Option<usize>,
     system: String,
 }
 
@@ -172,13 +181,13 @@ impl Session {
         store: &models::ModelStore,
         context: Option<crate::harness::ContextSettings>,
     ) -> Result<Self> {
-        let engine = match context {
-            Some(context) => {
-                inference::Engine::for_chat(store, &request.model, context.context_tokens, false)
-                    .await?
-            }
-            None => inference::Engine::installed_in(store, &request.model).await?,
-        };
+        let engine = inference::Engine::for_chat(
+            store,
+            &request.model,
+            context.and_then(|settings| settings.context_tokens),
+            false,
+        )
+        .await?;
         Self::with_engine(request, system, std::sync::Arc::new(engine), false)
     }
 
@@ -207,16 +216,19 @@ impl Session {
             initial: request.messages.clone(),
             rounds: Vec::new(),
             output_limit: None,
+            active_window: None,
             system: system.into(),
         })
     }
 
-    pub(crate) async fn context_size(&self, progress: impl FnMut(f32)) -> Result<usize> {
-        Ok(self
-            .engine
-            .model_with_progress(progress)
-            .await?
-            .context_size)
+    pub(crate) async fn memory(&self, progress: impl FnMut(f32)) -> Result<native::ModelMemory> {
+        Ok(self.engine.model_with_progress(progress).await?.memory)
+    }
+
+    pub(crate) fn can_expand(&self, current: u64) -> bool {
+        self.engine
+            .expansion((current as usize).saturating_add(1))
+            .is_some()
     }
 
     pub(crate) fn compact_prefix(&mut self, cut: usize, summary: &str) -> Result<()> {
@@ -350,40 +362,71 @@ impl Session {
                     .expect("escaping literal delimiters preserves JSON")
             }
         })).collect();
-        let model = self.engine.model().await?;
-        // Leave room for the prompt when no explicit reply budget was supplied.
+        let mut model = self.engine.model().await?;
         let output_limit = self
             .output_limit
             .unwrap_or_else(|| (model.context_size / 2).clamp(1, 2048));
-        let mut request = self.thinking.clone();
-        request["messages"] = json!(self.messages);
-        request["tools"] = json!(tools);
-        request["limit"] = json!(output_limit);
-        request["reuse_prompt"] = json!(self.reuse_prompt);
-        let emulate = !model.has_tool_template && !definitions.is_empty();
-        if !model.has_tool_template {
-            emulation::prepare(&mut request, emulate)?;
-            if emulate {
-                request["disable_thinking"] = json!(true);
+        let mut resized = false;
+        let (mut result, mut timing, emulate) = loop {
+            self.active_window = Some(model.context_size);
+            let mut request = self.thinking.clone();
+            request["messages"] = json!(self.messages);
+            request["tools"] = json!(tools);
+            request["limit"] = json!(output_limit);
+            request["reuse_prompt"] = json!(self.reuse_prompt);
+            let emulate = !model.has_tool_template && !definitions.is_empty();
+            if !model.has_tool_template {
+                emulation::prepare(&mut request, emulate)?;
+                if emulate {
+                    request["disable_thinking"] = json!(true);
+                }
             }
+            let result = model
+                .timed_chat(request, &|event| {
+                    if !emulate {
+                        emit(event);
+                    }
+                })
+                .await;
+            let error = match result {
+                Ok((result, timing)) => break (result, timing, emulate),
+                Err(error) => error,
+            };
+            // Only this typed failure is raised before any token is emitted
+            // or tool is run. Never retry a partial answer or tool call.
+            let Some(overflow) = error.downcast_ref::<native::ContextOverflow>() else {
+                return Err(error);
+            };
+            let Some(window) = self
+                .engine
+                .expansion(overflow.required_tokens)
+                .filter(|_| !resized)
+            else {
+                return Err(crate::provider::ContextOverflow.into());
+            };
+            resized = true;
+            emit(json!({"type":"activity","message":"Expanding local context…"}));
+            model = model
+                .grow(window, |fraction| {
+                    emit(json!({"type":"model_loading","progress":fraction}));
+                })
+                .await?;
+            self.active_window = Some(model.context_size);
+            emit(context_event(model.memory));
+            if overflow.required_tokens > model.context_size {
+                return Err(crate::provider::ContextOverflow.into());
+            }
+        };
+        drop(model);
+        // In emulation the response is held back until the tool envelope is
+        // decoded. Its first raw token is not visible to the user.
+        if emulate {
+            timing.first_text = None;
         }
-        let mut result = model
-            .chat(request, &|event| {
-                if !emulate {
-                    emit(event);
-                }
-            })
-            .await
-            .map_err(|error| {
-                if error.is::<native::ContextOverflow>() {
-                    crate::provider::ContextOverflow.into()
-                } else {
-                    error
-                }
-            })?;
         emit(json!({"type":"usage","usage":{
             "input_tokens":result["input_tokens"],"output_tokens":result["output_tokens"],
             "cached_input_tokens":result["cached_input_tokens"],
+            "local_timing":timing,
             "total_tokens":result["input_tokens"].as_u64().unwrap_or(0)+result["output_tokens"].as_u64().unwrap_or(0)
         }}));
         if result["truncated"] == true {
@@ -565,7 +608,7 @@ pub async fn generate_with_engine(
     generate_with_context_limit(engine, messages, json_format, output_limit, output, None).await
 }
 
-async fn generate_with_context_limit(
+pub(crate) async fn generate_with_context_limit(
     engine: &inference::Engine,
     messages: Vec<(String, String)>,
     json_format: bool,

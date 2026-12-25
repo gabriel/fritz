@@ -40,13 +40,12 @@ typealias LocalModelRuntimeStore = ModelsLocalRuntime
         }
     }
 
-    func start(_ model: ChatModelOption, connectionID: UUID?, harness: HarnessSettings, quantized: Bool,
-               allowMemoryOvercommit: Bool = false) -> Run {
+    func start(_ model: ChatModelOption, connectionID: UUID?, harness: HarnessSettings, quantized: Bool) -> Run {
         if let current, current.status.id == model.modelID, current.status.phase != .stopping {
             return current
         }
         current?.stop()
-        let run = Run(agent: agent, model: model)
+        let run = Run(agent: agent, model: model, automatic: harness.contextTokens == 0)
         current = run
         slot.request(run.id)
         run.task = Task {
@@ -65,7 +64,6 @@ typealias LocalModelRuntimeStore = ModelsLocalRuntime
                 var params: [String: Any] = [
                     "model": model.modelID, "context": harness.requestParameters,
                     "quantizeKVCache": quantized, "shareLocalApi": shareLocalAPI,
-                    "allowMemoryOvercommit": allowMemoryOvercommit,
                 ]
                 if let connectionID { params["connectionId"] = connectionID.uuidString }
                 for try await data in agent.stream(method: "chat.startLocal", params: params, id: run.id.uuidString) {
@@ -75,10 +73,9 @@ typealias LocalModelRuntimeStore = ModelsLocalRuntime
                         run.status.loadProgress = event.progress
                         if let progress = event.progress { run.reportAPIProgress?(progress) }
                     } else if event.type == "activity", let tokens = event.contextTokens.flatMap(UInt32.init(exactly:)) {
-                        if harness.contextTokens == 0, tokens > 0 {
-                            automaticContextFits[quantized, default: [:]][model.modelID] = tokens
+                        if let memory = event.modelMemory {
+                            record(memory, for: run)
                         }
-                        run.status.memory = event.modelMemory
                         run.loaded(tokens: tokens, apiSocket: event.localApiSocket)
                     }
                 }
@@ -89,6 +86,15 @@ typealias LocalModelRuntimeStore = ModelsLocalRuntime
         return run
     }
 
+    func record(_ memory: LocalModelMemory, for run: Run) {
+        guard current === run, run.status.phase != .stopping, memory.contextTokens > 0 else { return }
+        run.contextTokens = memory.contextTokens
+        run.status.memory = memory
+        if run.automatic {
+            automaticContextFits[memory.quantized, default: [:]][run.status.id] = memory.contextTokens
+        }
+    }
+
     func stop(_ modelID: String) {
         if current?.status.id == modelID { current?.stop() }
     }
@@ -96,7 +102,8 @@ typealias LocalModelRuntimeStore = ModelsLocalRuntime
     @MainActor @Observable final class Run {
         let id = UUID()
         fileprivate(set) var status: LocalModelStatus
-        private(set) var contextTokens: UInt32?
+        fileprivate(set) var contextTokens: UInt32?
+        fileprivate let automatic: Bool
         @ObservationIgnored fileprivate var task: Task<Void, Never>?
         @ObservationIgnored fileprivate var hasStarted = false
         @ObservationIgnored private var failure: (any Error)?
@@ -106,7 +113,8 @@ typealias LocalModelRuntimeStore = ModelsLocalRuntime
         @ObservationIgnored private var turns: Set<UUID> = []
         private let agent: AgentClient
 
-        fileprivate init(agent: AgentClient, model: ChatModelOption) {
+        fileprivate init(agent: AgentClient, model: ChatModelOption, automatic: Bool) {
+            self.automatic = automatic
             self.agent = agent
             status = LocalModelStatus(id: model.modelID, name: model.displayName, phase: .starting)
         }
@@ -151,10 +159,14 @@ typealias LocalModelRuntimeStore = ModelsLocalRuntime
             status.phase = .running
         }
 
-        func recordUsage(_ call: ChatUsageCall) {
+        func recordUsage(_ call: ChatUsageCall, timing: [String: Any]? = nil) {
             guard call.reported, !call.localDecision, call.inputTokens > 0 else { return }
             status.lastUsage = LocalModelUsage(inputTokens: call.inputTokens, cachedInputTokens: call.cachedInputTokens,
                                                outputTokens: call.outputTokens)
+            status.lastTiming = timing.flatMap { values in
+                guard let elapsed = values["elapsed"] as? Double, elapsed > 0 else { return nil }
+                return LocalModelTiming(elapsed: elapsed, firstText: values["firstText"] as? Double)
+            }
         }
 
         func endTurn(_ turn: UUID) {

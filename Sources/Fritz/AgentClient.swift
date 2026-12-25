@@ -4,11 +4,11 @@ import Observation
 
 public struct AgentFailure: LocalizedError {
     public let message: String
-    public let canUse8BitKVCache: Bool?
+    public let memoryPressure: Bool
 
-    public init(message: String, canUse8BitKVCache: Bool? = nil) {
+    public init(message: String, memoryPressure: Bool = false) {
         self.message = message
-        self.canUse8BitKVCache = canUse8BitKVCache
+        self.memoryPressure = memoryPressure
     }
     public var errorDescription: String? { message }
 }
@@ -21,7 +21,7 @@ public struct AgentEvent: Decodable, Sendable {
     public let usedContextTokens: UInt64?
     public let estimated: Bool?
     public let progress: Double?
-    public let canUse8BitKVCache: Bool?
+    public let memoryPressure: Bool?
     public let id: String
     public let type: String
     public let text: String?
@@ -233,7 +233,7 @@ public struct AgentEvent: Decodable, Sendable {
             pending.removeValue(forKey: event.id)
             continuation.finish(throwing: AgentFailure(
                 message: event.message ?? "The agent request failed.",
-                canUse8BitKVCache: event.canUse8BitKVCache
+                memoryPressure: event.memoryPressure == true
             ))
         } else if event.type == "cancelled" {
             pending.removeValue(forKey: event.id)?.finish(throwing: CancellationError())

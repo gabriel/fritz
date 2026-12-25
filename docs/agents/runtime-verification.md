@@ -406,6 +406,9 @@ with 100,000 entries, a 1 MiB message and a saved tool result. Check older
 messages, opening the large text and viewing tool details.
 `WorkspaceTests` exercises the same fixture through the production stores.
 
+The resident-chat test builds a small one-layer GGUF in a temporary
+directory and runs the real Metal path. It checks prefix transfer across a
+32,768-token boundary, measured usage and the independent Local API cap.
 Local-model unit tests use small deterministic HTTP fixtures for checksums,
 interruption, cancellation, and atomic installation. CLI integration tests verify
 the catalog and missing-model behavior without downloading weights. For an

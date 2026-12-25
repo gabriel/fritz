@@ -46,6 +46,7 @@ public struct ModelsCatalogView: View {
     let toolProviders: [RemoteToolProvider]
     @Binding private var decisionFilterRequest: UUID?
     let automaticContextFits: [Bool: [String: UInt32]]
+    let chatModel: LocalModelStatus?
     let quantizedKVCacheModelIDs: Binding<Set<String>>?
     let modelSettingsError: String?
     let onUseModel: ((ChatModelOption) -> Void)?
@@ -75,12 +76,14 @@ public struct ModelsCatalogView: View {
                 toolProviders: [RemoteToolProvider] = [],
                 decisionFilterRequest: Binding<UUID?> = .constant(nil),
                 automaticContextFits: [Bool: [String: UInt32]] = [:],
+                chatModel: LocalModelStatus? = nil,
                 quantizedKVCacheModelIDs: Binding<Set<String>>? = nil, modelSettingsError: String? = nil,
                 onUseModel: ((ChatModelOption) -> Void)? = nil) {
         self.store = store; self.runtime = runtime; self.location = location
         self.toolProviders = toolProviders
         self._decisionFilterRequest = decisionFilterRequest
         self.automaticContextFits = automaticContextFits
+        self.chatModel = chatModel
         self.quantizedKVCacheModelIDs = quantizedKVCacheModelIDs
         self.modelSettingsError = modelSettingsError
         self.onUseModel = onUseModel
@@ -126,8 +129,9 @@ public struct ModelsCatalogView: View {
             let status = store.modelDownloads[id]?.activeStatus
                 ?? (running ? ModelsRuntimeSession.Status.running.title : self.status(model))
             let kind: OllamaModelListing.Kind = model.category == .decision ? .decision : .llm
+            let liveMemory = chatModel?.id == id ? chatModel?.memory : nil
             let cache = model.provider == .fritz ? LocalModelRow.Cache(
-                quantized: quantizedKVCacheModelIDs?.wrappedValue.contains(id) == true,
+                quantized: liveMemory?.quantized ?? (quantizedKVCacheModelIDs?.wrappedValue.contains(id) == true),
                 standardFit: automaticContextFits[false]?[id], quantizedFit: automaticContextFits[true]?[id]
             ) : nil
             return LocalModelRow(id: model.id, name: model.displayName, kind: kind.rawValue,

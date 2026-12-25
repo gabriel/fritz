@@ -21,7 +21,8 @@ for provider pricing and limits. Filter by capabilities such as reasoning and
 tool use. In the Mac app, choose **Models → Local Models…** and click **Runnable**
 to filter by your Mac’s memory and Metal support. With **Context Budget** set to
 **Automatic**, Fritz [fits the chat window](docs/local-models.md#context-and-memory)
-to available memory each time it loads a local model.
+to available memory, starting at up to 32,768 tokens. Leave **8-bit Chat KV Cache**
+off for automatic cache selection. Long conversations can grow before compaction.
 
 Open a local model or choose **Show Models** on a remote provider to read
 descriptions, supported reasoning settings and defaults. In chat, open the
@@ -99,7 +100,8 @@ follow-up questions, time calculations, file actions and reminder intent.
    Open **Model Status** to see free system memory and the loaded chat model’s
    weights, KV cache and state, and compute buffers. Disk-backed weights appear
    separately. After a call, check how much context it used and how many prompt
-   tokens it reused.
+   tokens it reused. Select the model for the active cache mode, time to first
+   visible text and output tokens per second.
    Find earlier conversations in **Previous Chats** in the toolbar. Choosing a
    chat or Plan model sets that project’s default for new chats. With
    Orchestration enabled, the composer shows short names such as **Astra / Sol / Luna**.
