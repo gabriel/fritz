@@ -3,6 +3,20 @@
 #include "../native/chat-fit.h"
 
 namespace {
+constexpr uint64_t gib = 1ULL << 30;
+constexpr uint64_t state = 3 * gib / 4;
+constexpr ChatBudget resize{6 * gib, 9 * gib, 24 * gib};
+static_assert(resize.fits(ContextFit::adaptive, 2 * gib, 2 * gib, state));
+static_assert(!resize.fits(ContextFit::adaptive, 2 * gib, 2 * gib, state + 1));
+static_assert(!resize.fits(ContextFit::adaptive, 3 * gib, 2 * gib, state));
+static_assert(!resize.fits(ContextFit::adaptive, 4 * gib, 3 * gib + 1));
+static_assert(resize.fits(ContextFit::adaptive, 4 * gib, 3 * gib));
+static_assert(!resize.fits(ContextFit::adaptive, 4 * gib + 1, 3 * gib));
+static_assert(!resize.fits(ContextFit::automatic, 2 * gib, 2 * gib, state));
+static_assert(resize.fits(ContextFit::automatic, 5 * gib, 3 * gib));
+static_assert(resize.fits(ContextFit::fixed, 8 * gib, 8 * gib));
+static_assert(!ChatBudget{0, 0, 0}.fits(ContextFit::adaptive, 1, 1));
+
 constexpr auto select(uint32_t budget, bool force_q8 = false, bool supports_q8 = true,
                       bool adaptive = true, bool inkling = false) {
     return fit_chat_context(32768, 4096, force_q8, adaptive, inkling, [=](ChatAllocation plan) {

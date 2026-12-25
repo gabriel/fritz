@@ -3,7 +3,7 @@ use anyhow::{Context, Result, bail};
 use serde_json::Value;
 use std::{
     ffi::{CStr, CString, c_char, c_void},
-    path::Path,
+    path::{Path, PathBuf},
     ptr::NonNull,
     sync::{
         Arc, Mutex,
@@ -98,6 +98,14 @@ unsafe extern "C" {
         error: *mut *mut c_char,
     ) -> *mut c_void;
     fn fl_model_free(model: *mut c_void);
+    fn fl_grow_chat(
+        model: *mut c_void,
+        path: *const c_char,
+        target: u32,
+        cancel: extern "C" fn(*mut c_void) -> bool,
+        data: *mut c_void,
+        memory: *mut ModelMemory,
+    ) -> bool;
     fn fl_has_tool_template(model: *const c_void) -> bool;
     fn fl_gguf_metadata(path: *const c_char) -> *mut c_char;
     fn fl_string_free(value: *mut c_char);
@@ -149,7 +157,8 @@ pub struct Model {
     pub context_size: usize,
     pub memory: ModelMemory,
     pub has_tool_template: bool,
-    _storage_use: std::fs::File,
+    storage_use: std::fs::File,
+    growth_path: Option<PathBuf>,
 }
 
 struct Cancellation(Arc<AtomicBool>);
@@ -259,6 +268,7 @@ impl Model {
         mut progress: impl FnMut(f32),
     ) -> Result<Arc<Self>> {
         let storage_use = crate::storage::use_file(path)?;
+        let source = path.to_owned();
         let path = CString::new(path.as_os_str().as_encoded_bytes())?;
         let context = i32::try_from(context).context("Invalid local context size")?;
         anyhow::ensure!(context > 0, "Invalid local context size");
@@ -321,7 +331,8 @@ impl Model {
                 context_size: memory.context_tokens as usize,
                 memory,
                 inner: Mutex::new(Handle(value)),
-                _storage_use: storage_use,
+                storage_use,
+                growth_path: (fit == ContextFit::Adaptive && !inkling_loop).then_some(source),
             }))
         });
         tokio::pin!(load);
@@ -332,6 +343,51 @@ impl Model {
                 result = &mut load => return result,
             }
         }
+    }
+
+    /// Consume an adaptive chat model after an exact-prefix overflow. When the
+    /// state transfer is unsupported or too large, drop it before a normal refit.
+    pub async fn try_grow_chat(self: Arc<Self>, target: usize) -> Result<Option<Arc<Self>>> {
+        use std::os::unix::fs::MetadataExt;
+        let Ok(mut model) = Arc::try_unwrap(self) else {
+            return Ok(None);
+        };
+        let Some(source) = model.growth_path.as_ref() else {
+            return Ok(None);
+        };
+        // Probe the very same file that owns these weights. An atomic file
+        // replacement must go through the normal load path instead.
+        let locked = model.storage_use.metadata()?;
+        let current = std::fs::metadata(source)?;
+        if (locked.dev(), locked.ino()) != (current.dev(), current.ino()) {
+            return Ok(None);
+        }
+        let source = CString::new(source.as_os_str().as_encoded_bytes())?;
+        let target = u32::try_from(target).context("Invalid local context size")?;
+        worker(move |flag| {
+            let handle = model
+                .inner
+                .get_mut()
+                .map_err(|_| anyhow::anyhow!("Local model lock failed"))?;
+            // No other worker can observe a partially replaced context. If the
+            // native call fails the only handle is destroyed on this worker.
+            let grown = unsafe {
+                fl_grow_chat(
+                    handle.0.as_ptr(),
+                    source.as_ptr(),
+                    target,
+                    cancelled,
+                    flag_pointer(flag),
+                    &mut model.memory,
+                )
+            };
+            if !grown {
+                return Ok(None);
+            }
+            model.context_size = model.memory.context_tokens as usize;
+            Ok(Some(Arc::new(model)))
+        })
+        .await
     }
 
     pub async fn chat(

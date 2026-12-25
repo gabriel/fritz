@@ -7,6 +7,28 @@
 // Shared with ContextFit in native.rs.
 enum class ContextFit : int32_t { fixed, automatic, adaptive };
 
+struct ChatBudget {
+    uint64_t system_available;
+    uint64_t metal_available;
+    uint64_t metal_recommended;
+
+    // Device allocations also occupy unified memory. A state transfer keeps
+    // the current weights and needs temporary host storage during the copy.
+    constexpr bool fits(ContextFit fit, uint64_t buffers, uint64_t device_buffers, uint64_t transfer = 0) const {
+        constexpr uint64_t gib = 1ULL << 30;
+        if (transfer && (fit != ContextFit::adaptive || transfer > 3 * gib / 4)) return false;
+        const bool fixed = fit == ContextFit::fixed;
+        const uint64_t metal_reserve = fixed ? gib : std::max(4 * gib, metal_recommended / 4);
+        if (metal_available < metal_reserve ||
+            (fixed ? buffers : device_buffers) > metal_available - metal_reserve) return false;
+        if (fixed) return true;
+        // Leave extra headroom for the host app, checkpoints and first touches
+        // of mapped weights, plus another GiB when replacing an active context.
+        const auto reserve = fit == ContextFit::automatic ? gib : (transfer ? 3 * gib : 2 * gib);
+        return system_available >= reserve + transfer && buffers <= system_available - reserve - transfer;
+    }
+};
+
 struct ChatAllocation {
     uint32_t context;
     uint32_t ubatch;

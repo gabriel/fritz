@@ -299,6 +299,15 @@ If the rendered prompt plus output allowance exceeds the active window,
 `required_tokens` count before decoding or emitting text. A host can use
 this as the minimum window for a bounded refit.
 
+For a continuation, `Model::try_grow_chat` consumes the adaptive handle.
+When the decoded sequence still matches, the model file is unchanged and
+the budget permits, it transfers the live llama.cpp state into a larger
+context with the same weights and KV precision. The transfer uses a physical
+batch of 128, at most 768 MiB of temporary anonymous memory and a 3 GiB host
+reserve. It releases the previous context before creating its replacement.
+If the method returns `None`, use the ordinary fit and replay the original
+messages. Never truncate the conversation to make a transfer succeed.
+
 ```toml
 [dependencies]
 fritz-gguf = { git = "https://github.com/gabriel/fritz.git", rev = "<commit-sha>", features = ["chat-catalog"] }
