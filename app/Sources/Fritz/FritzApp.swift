@@ -567,7 +567,7 @@ private struct FritzWorkspaceView: View {
 
     private func modelWeightBytes(_ instances: [LocalModelStatus]) -> UInt64? {
         var total: UInt64 = 0
-        for instance in instances {
+        for instance in instances where instance.memory == nil {
             guard instance.phase != .starting,
                   let weights = state.providers.nativeModelCatalog.first(where: { $0.id == instance.id })?.residentWeightBytes else { return nil }
             total += weights
