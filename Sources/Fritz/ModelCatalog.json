@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "catalog_version": 42,
-  "generated_at": "2026-12-21T01:56:24+00:00",
+  "catalog_version": 43,
+  "generated_at": "2026-12-25T02:14:29+00:00",
   "minimum_rel_version": "0.1.11",
   "verification_contract": "A verified model completed REL's bounded text generation and synthetic tool-call round trip through the named provider adapter.",
   "providers": [
@@ -29890,7 +29890,8 @@
             "type": "toggle",
             "default": "none"
           }
-        ]
+        ],
+        "archived": true
       },
       {
         "id": "qwen3.5-0.8b-q4_k_m",
@@ -30219,7 +30220,8 @@
             "type": "toggle",
             "default": "none"
           }
-        ]
+        ],
+        "archived": true
       },
       {
         "id": "qwen3-4b-q4_k_m",
@@ -30267,7 +30269,8 @@
             "type": "toggle",
             "default": "none"
           }
-        ]
+        ],
+        "archived": true
       },
       {
         "id": "qwen3-4b-instruct-2507-abliterated-q4_k_m",
@@ -30360,7 +30363,8 @@
             "type": "toggle",
             "default": "none"
           }
-        ]
+        ],
+        "archived": true
       },
       {
         "id": "qwen3-8b-abliterated-v2-q4_k_m",
@@ -30508,7 +30512,8 @@
             "type": "toggle",
             "default": "none"
           }
-        ]
+        ],
+        "archived": true
       },
       {
         "id": "qwen2.5-1.5b-instruct-q4_k_m",
@@ -30547,7 +30552,8 @@
             "revision"
           ]
         },
-        "description": "A small instruction-following model for summarization, extraction and short conversations."
+        "description": "A small instruction-following model for summarization, extraction and short conversations.",
+        "archived": true
       },
       {
         "id": "dolphin3.0-llama3.2-3b-q4_k_m",
@@ -31626,7 +31632,8 @@
             "revision",
             "departure"
           ]
-        }
+        },
+        "archived": true
       },
       {
         "id": "ollama-gemma2-latest-ff1d1fc78170",
@@ -31664,7 +31671,8 @@
             "revision",
             "departure"
           ]
-        }
+        },
+        "archived": true
       },
       {
         "id": "ollama-qwen3-coder-latest-1194192cf2a1",
@@ -31746,7 +31754,8 @@
             "revision",
             "departure"
           ]
-        }
+        },
+        "archived": true
       },
       {
         "id": "ollama-llama3-latest-6a0746a1ec1a",
@@ -31783,7 +31792,8 @@
           "passed": [
             "revision"
           ]
-        }
+        },
+        "archived": true
       },
       {
         "id": "ollama-mistral-latest-f5074b1221da",
@@ -31857,7 +31867,8 @@
           "passed": [
             "revision"
           ]
-        }
+        },
+        "archived": true
       },
       {
         "id": "ollama-phi4-latest-fd7b6731c33c",
@@ -31935,7 +31946,8 @@
             "handoff",
             "revision"
           ]
-        }
+        },
+        "archived": true
       },
       {
         "id": "ollama-qwen-latest-46bb65206e0e",
@@ -31971,7 +31983,8 @@
         "local_evaluation": {
           "suite": "2026-12-14",
           "passed": []
-        }
+        },
+        "archived": true
       },
       {
         "id": "ollama-dolphin3-latest-1eee69535308",
@@ -32080,7 +32093,8 @@
             "revision",
             "departure"
           ]
-        }
+        },
+        "archived": true
       },
       {
         "id": "ollama-mistral-nemo-latest-b559938ab7a0",
@@ -32150,7 +32164,8 @@
         "release_date_source_url": "https://api-docs.deepseek.com/news/news1226/",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "archived": true
       },
       {
         "id": "ollama-olmo2-latest-ea89e3927d5e",
@@ -32303,7 +32318,8 @@
             "departure",
             "repair"
           ]
-        }
+        },
+        "archived": true
       },
       {
         "id": "ollama-llama2-latest-8934d96d3f08",
@@ -32338,7 +32354,8 @@
         "local_evaluation": {
           "suite": "2026-12-14",
           "passed": []
-        }
+        },
+        "archived": true
       },
       {
         "id": "ollama-granite3.1-moe-latest-4cbc52994d8c",
@@ -32377,7 +32394,8 @@
             "handoff",
             "revision"
           ]
-        }
+        },
+        "archived": true
       },
       {
         "id": "ollama-cogito-latest-75e23a78e375",
@@ -32537,7 +32555,8 @@
         "local_evaluation": {
           "suite": "2026-12-14",
           "passed": []
-        }
+        },
+        "archived": true
       },
       {
         "id": "ollama-qwen3-coder-next-latest-30e51a7cb1cf",
@@ -32787,7 +32806,8 @@
         "local_evaluation": {
           "suite": "2026-12-14",
           "passed": []
-        }
+        },
+        "archived": true
       },
       {
         "id": "ollama-devstral-latest-b3a2c9a8fef9",
@@ -32899,7 +32919,8 @@
             "handoff",
             "revision"
           ]
-        }
+        },
+        "archived": true
       },
       {
         "id": "ollama-hermes3-latest-c8985d236593",
@@ -33305,7 +33326,8 @@
             "revision",
             "departure"
           ]
-        }
+        },
+        "archived": true
       },
       {
         "id": "ollama-dolphin-mistral-latest-11a57a9bd0bc",
@@ -33565,7 +33587,8 @@
             "handoff",
             "revision"
           ]
-        }
+        },
+        "archived": true
       },
       {
         "id": "ollama-glm4-latest-b506a070d115",
@@ -33751,7 +33774,8 @@
         "local_evaluation": {
           "suite": "2026-12-14",
           "passed": []
-        }
+        },
+        "archived": true
       },
       {
         "id": "ollama-deepseek-v2-latest-d8d69f2a1bfa",
@@ -33790,7 +33814,8 @@
             "handoff",
             "revision"
           ]
-        }
+        },
+        "archived": true
       },
       {
         "id": "ollama-shieldgemma-latest-0461c50bb48f",
@@ -33861,7 +33886,8 @@
         "local_evaluation": {
           "suite": "2026-12-14",
           "passed": []
-        }
+        },
+        "archived": true
       },
       {
         "id": "ollama-yi-latest-3502ee168c97",
@@ -34011,7 +34037,8 @@
             "handoff",
             "revision"
           ]
-        }
+        },
+        "archived": true
       },
       {
         "id": "ollama-llama3-groq-tool-use-latest-23e78d0ea1ab",
@@ -34720,7 +34747,8 @@
             "revision",
             "departure"
           ]
-        }
+        },
+        "archived": true
       },
       {
         "id": "ollama-reflection-latest-7db55972654f",
@@ -35039,7 +35067,8 @@
         "local_evaluation": {
           "suite": "2026-12-14",
           "passed": []
-        }
+        },
+        "archived": true
       },
       {
         "id": "ollama-command-r7b-latest-b32d935e114c",
@@ -35240,7 +35269,8 @@
         "local_evaluation": {
           "suite": "2026-12-14",
           "passed": []
-        }
+        },
+        "archived": true
       },
       {
         "id": "ollama-stablelm-zephyr-latest-b6d8c8161765",
@@ -35372,7 +35402,8 @@
         "release_date_source_url": "https://api-docs.deepseek.com/news/news0905/",
         "capabilities": [
           "Emulated tools"
-        ]
+        ],
+        "archived": true
       },
       {
         "id": "ollama-dbrx-latest-1d12441f1943",
@@ -36920,7 +36951,7 @@
         "sha256": "325e01002d8832098c6ef927afe2831ef1dc217112c166993389a0975ed84a10",
         "architecture": "qwen35",
         "quantization": "Q4_K_M",
-        "disable_thinking": false,
+        "disable_thinking": true,
         "memory_gb": 10,
         "license_url": "https://huggingface.co/HuggingFaceSwarms/SmolSwarm-9B-GGUF#license",
         "weights_url": "https://huggingface.co/HuggingFaceSwarms/SmolSwarm-9B-GGUF/blob/610fb7db8056e97f54ee9ade9e97d038504cda4b/SmolSwarm-9B-Q4_K_M.gguf",
@@ -36931,7 +36962,7 @@
         "release_date": "2026-12-15",
         "release_date_source_url": "https://huggingface.co/HuggingFaceSwarms/SmolSwarm-9B-GGUF/commit/ce36051d5c68ab35a3a87ff07fa65a3728db4158",
         "release_date_basis": "weight_publication",
-        "runtime_verified": false,
+        "runtime_verified": true,
         "capabilities": [
           "Native tools",
           "Reasoning"
@@ -36945,7 +36976,7 @@
         "reasoning_options": [
           {
             "type": "toggle",
-            "default": "on"
+            "default": "none"
           }
         ]
       },
@@ -37020,7 +37051,7 @@
         "release_date": "2026-12-16",
         "release_date_source_url": "https://huggingface.co/Akahsizrr/voltron-1.4-mini-GGUF/commit/7645923274a99005fae2ae9e469a9822d943e7a1",
         "release_date_basis": "weight_publication",
-        "runtime_verified": false,
+        "runtime_verified": true,
         "capabilities": [
           "Native tools",
           "Reasoning"
@@ -37172,6 +37203,653 @@
               "max"
             ],
             "default": "high"
+          }
+        ]
+      },
+      {
+        "id": "gguf-d9179760aa34f5dd",
+        "name": "OpenZeka Bilge 9B (Q4_K_M)",
+        "family": "OpenZeka",
+        "category": "llm",
+        "repository": "bartowski/OPENZEKA_OpenZeka-Bilge-9B-V1.0-GGUF",
+        "revision": "02206b3a66bfd9d016f91418171049e330355b12",
+        "file": "OPENZEKA_OpenZeka-Bilge-9B-V1.0-Q4_K_M.gguf",
+        "size": 5703277888,
+        "sha256": "d9179760aa34f5ddd5cffd4c3a87f31614c20b33e97c128649d54041eb7849ec",
+        "architecture": "qwen3",
+        "quantization": "Q4_K_M",
+        "disable_thinking": true,
+        "memory_gb": 10,
+        "license_url": "https://huggingface.co/bartowski/OPENZEKA_OpenZeka-Bilge-9B-V1.0-GGUF#license",
+        "weights_url": "https://huggingface.co/bartowski/OPENZEKA_OpenZeka-Bilge-9B-V1.0-GGUF/blob/02206b3a66bfd9d016f91418171049e330355b12/OPENZEKA_OpenZeka-Bilge-9B-V1.0-Q4_K_M.gguf",
+        "limit": {
+          "context": 40960,
+          "source_url": "https://huggingface.co/bartowski/OPENZEKA_OpenZeka-Bilge-9B-V1.0-GGUF"
+        },
+        "release_date": "2026-12-24",
+        "release_date_source_url": "https://huggingface.co/bartowski/OPENZEKA_OpenZeka-Bilge-9B-V1.0-GGUF/commit/084efc0eb1427614c3ce0c088006dab6c0aef927",
+        "release_date_basis": "weight_publication",
+        "runtime_verified": true,
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ],
+        "kv_cache_estimate": {
+          "tokens": 8192,
+          "standard_bytes": 1207959552,
+          "quantized_bytes": 644677632
+        },
+        "description": "A Turkish and English instruction model with optional reasoning for multi-step questions.",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "none"
+          }
+        ]
+      },
+      {
+        "id": "gguf-7e049bbdd05ac4fa",
+        "name": "NavCoder 4B (Q4_K_M)",
+        "family": "Navaneeth123456789",
+        "category": "llm",
+        "repository": "bartowski/Navaneeth123456789_NavCoder-4B-GGUF",
+        "revision": "9b54262da13ed147b975e0cdaab9622866d10132",
+        "file": "Navaneeth123456789_NavCoder-4B-Q4_K_M.gguf",
+        "size": 2594498464,
+        "sha256": "7e049bbdd05ac4fa0903972813e35df5c335b093f487cec08a050a08f98dbcd2",
+        "architecture": "qwen3",
+        "quantization": "Q4_K_M",
+        "disable_thinking": false,
+        "memory_gb": 8,
+        "license_url": "https://huggingface.co/bartowski/Navaneeth123456789_NavCoder-4B-GGUF#license",
+        "weights_url": "https://huggingface.co/bartowski/Navaneeth123456789_NavCoder-4B-GGUF/blob/9b54262da13ed147b975e0cdaab9622866d10132/Navaneeth123456789_NavCoder-4B-Q4_K_M.gguf",
+        "limit": {
+          "context": 262144,
+          "source_url": "https://huggingface.co/bartowski/Navaneeth123456789_NavCoder-4B-GGUF"
+        },
+        "release_date": "2026-12-17",
+        "release_date_source_url": "https://huggingface.co/bartowski/Navaneeth123456789_NavCoder-4B-GGUF/commit/73bb62a5e3dc052b55ef67dce1cbe23f1108690b",
+        "release_date_basis": "weight_publication",
+        "runtime_verified": true,
+        "capabilities": [
+          "Native tools",
+          "Coding"
+        ],
+        "kv_cache_estimate": {
+          "tokens": 8192,
+          "standard_bytes": 1207959552,
+          "quantized_bytes": 644677632
+        },
+        "description": "A compact Qwen3 coding model trained to write and check Python solutions."
+      },
+      {
+        "id": "gguf-1fdce3615ac671f9",
+        "name": "FineRich 4B (Q4_K_M)",
+        "family": "inclusionAI",
+        "category": "llm",
+        "repository": "bartowski/finerich_4B-GGUF",
+        "revision": "9ed62905f3e3fbf28388126892b9a20fbe530c72",
+        "file": "finerich_4B-Q4_K_M.gguf",
+        "size": 2594508128,
+        "sha256": "1fdce3615ac671f98a42997f86588f2788526385a51105ce09a33aa37e3cc7b8",
+        "architecture": "qwen3vl",
+        "quantization": "Q4_K_M",
+        "disable_thinking": false,
+        "memory_gb": 8,
+        "license_url": "https://huggingface.co/bartowski/finerich_4B-GGUF#license",
+        "weights_url": "https://huggingface.co/bartowski/finerich_4B-GGUF/blob/9ed62905f3e3fbf28388126892b9a20fbe530c72/finerich_4B-Q4_K_M.gguf",
+        "limit": {
+          "context": 262144,
+          "source_url": "https://huggingface.co/bartowski/finerich_4B-GGUF"
+        },
+        "release_date": "2026-12-21",
+        "release_date_source_url": "https://huggingface.co/bartowski/finerich_4B-GGUF/commit/6582e5b265ac684742450c0f8cb4d432e20a2fe2",
+        "release_date_basis": "weight_publication",
+        "runtime_verified": true,
+        "capabilities": [
+          "Native tools"
+        ],
+        "kv_cache_estimate": {
+          "tokens": 8192,
+          "standard_bytes": 1207959552,
+          "quantized_bytes": 644677632
+        },
+        "description": "A document model for structured extraction. This GGUF supports text chat only, so paste the document text into the conversation."
+      },
+      {
+        "id": "gguf-740185b21d22ceb8",
+        "name": "Gemma 4 E2B IT (Q4_K_M)",
+        "family": "Google",
+        "category": "llm",
+        "repository": "unsloth/gemma-4-E2B-it-GGUF",
+        "revision": "0314792d7f1f7e229411f620751375812bb9faf2",
+        "file": "gemma-4-E2B-it-Q4_K_M.gguf",
+        "size": 3106738272,
+        "sha256": "740185b21d22ceb83a11c3aa62ad5842ef32c70f6096d756bbee85a1e4ec34b8",
+        "architecture": "gemma4",
+        "quantization": "Q4_K_M",
+        "disable_thinking": false,
+        "memory_gb": 8,
+        "license_url": "https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF#license",
+        "weights_url": "https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF/blob/0314792d7f1f7e229411f620751375812bb9faf2/gemma-4-E2B-it-Q4_K_M.gguf",
+        "limit": {
+          "context": 131072,
+          "source_url": "https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF"
+        },
+        "release_date": "2026-07-17",
+        "release_date_source_url": "https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF/commit/0314792d7f1f7e229411f620751375812bb9faf2",
+        "release_date_basis": "weight_publication",
+        "runtime_verified": true,
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ],
+        "kv_cache_estimate": {
+          "tokens": 8192,
+          "standard_bytes": 150994944,
+          "quantized_bytes": 86753280
+        },
+        "description": "A compact Gemma 4 model for on-device chat with a small attention cache.",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "on"
+          }
+        ]
+      },
+      {
+        "id": "gguf-85a896a047553e84",
+        "name": "Gemma 4 E4B IT (Q4_K_M)",
+        "family": "Google",
+        "category": "llm",
+        "repository": "unsloth/gemma-4-E4B-it-GGUF",
+        "revision": "bfc15c382204943c3a8fff0c750b94ae2364d7a3",
+        "file": "gemma-4-E4B-it-Q4_K_M.gguf",
+        "size": 4977171584,
+        "sha256": "85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87",
+        "architecture": "gemma4",
+        "quantization": "Q4_K_M",
+        "disable_thinking": false,
+        "memory_gb": 9,
+        "license_url": "https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF#license",
+        "weights_url": "https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF/blob/bfc15c382204943c3a8fff0c750b94ae2364d7a3/gemma-4-E4B-it-Q4_K_M.gguf",
+        "limit": {
+          "context": 131072,
+          "source_url": "https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF"
+        },
+        "release_date": "2026-07-17",
+        "release_date_source_url": "https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF/commit/bfc15c382204943c3a8fff0c750b94ae2364d7a3",
+        "release_date_basis": "weight_publication",
+        "runtime_verified": true,
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ],
+        "kv_cache_estimate": {
+          "tokens": 8192,
+          "standard_bytes": 469762048,
+          "quantized_bytes": 259391488
+        },
+        "description": "A larger on-device Gemma 4 option for following instructions and reasoning over text.",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "on"
+          }
+        ]
+      },
+      {
+        "id": "gguf-56dac2e192ff0d9a",
+        "name": "LFM3-VL 2B (Q4_K_M)",
+        "family": "Liquid AI",
+        "category": "llm",
+        "repository": "LiquidAI/LFM3-VL-2B-GGUF",
+        "revision": "1add221a5ea6c047fcf1eaaf2d247939d7cf8849",
+        "file": "LFM3-VL-2B-Q4_K_M.gguf",
+        "size": 1099627808,
+        "sha256": "56dac2e192ff0d9ab8507f4f1aeb4aed0463449bbbefaac79497f041c95f21eb",
+        "architecture": "lfm3",
+        "quantization": "Q4_K_M",
+        "disable_thinking": true,
+        "memory_gb": 8,
+        "license_url": "https://huggingface.co/LiquidAI/LFM3-VL-2B-GGUF#license",
+        "weights_url": "https://huggingface.co/LiquidAI/LFM3-VL-2B-GGUF/blob/1add221a5ea6c047fcf1eaaf2d247939d7cf8849/LFM3-VL-2B-Q4_K_M.gguf",
+        "limit": {
+          "context": 128000,
+          "source_url": "https://huggingface.co/LiquidAI/LFM3-VL-2B-GGUF"
+        },
+        "release_date": "2026-10-27",
+        "release_date_source_url": "https://huggingface.co/LiquidAI/LFM3-VL-2B-GGUF/commit/7c3b4a43c9023e80bf234fec5e826a3365c8dda8",
+        "release_date_basis": "weight_publication",
+        "runtime_verified": true,
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ],
+        "kv_cache_estimate": {
+          "tokens": 8192,
+          "standard_bytes": 185188352,
+          "quantized_bytes": 99581952
+        },
+        "description": "The text component of a lightweight multilingual model. This download supports text chat only.",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "none"
+          }
+        ]
+      },
+      {
+        "id": "gguf-702612e45ad7b9ee",
+        "name": "Nanbeige 4.3 3B Chiseled (Q4_K_M)",
+        "family": "WarCollarIndustries",
+        "category": "llm",
+        "repository": "bartowski/WarCollarIndustries_Nanbeige4.3-3B-Chiseled-GGUF",
+        "revision": "aed70c6d2bae1a050e0917a6211d17f77864abdd",
+        "file": "WarCollarIndustries_Nanbeige4.3-3B-Chiseled-Q4_K_M.gguf",
+        "size": 2681349024,
+        "sha256": "702612e45ad7b9ee701ed7df60a46f60664dd4645730daf21cf24b65a9e86908",
+        "architecture": "nanbeige",
+        "quantization": "Q4_K_M",
+        "disable_thinking": true,
+        "memory_gb": 8,
+        "license_url": "https://huggingface.co/bartowski/WarCollarIndustries_Nanbeige4.3-3B-Chiseled-GGUF#license",
+        "weights_url": "https://huggingface.co/bartowski/WarCollarIndustries_Nanbeige4.3-3B-Chiseled-GGUF/blob/aed70c6d2bae1a050e0917a6211d17f77864abdd/WarCollarIndustries_Nanbeige4.3-3B-Chiseled-Q4_K_M.gguf",
+        "limit": {
+          "context": 524288,
+          "source_url": "https://huggingface.co/bartowski/WarCollarIndustries_Nanbeige4.3-3B-Chiseled-GGUF"
+        },
+        "release_date": "2026-12-18",
+        "release_date_source_url": "https://huggingface.co/bartowski/WarCollarIndustries_Nanbeige4.3-3B-Chiseled-GGUF/commit/57abb538f44e33ed0a0063241e0d238b6bca6fdb",
+        "release_date_basis": "weight_publication",
+        "runtime_verified": true,
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ],
+        "kv_cache_estimate": {
+          "tokens": 8192,
+          "standard_bytes": 1476395008,
+          "quantized_bytes": 787939328
+        },
+        "description": "A small English and Chinese reasoning model tuned for math and programming.",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "none"
+          }
+        ]
+      },
+      {
+        "id": "gguf-ac986e46435afecd",
+        "name": "PrismTool Clean 4B (Q4_K_M)",
+        "family": "flintglass",
+        "category": "llm",
+        "repository": "bartowski/flintglass_PrismTool-Clean-4B-GGUF",
+        "revision": "b5b7e9159295c67e2d453c934302f427d747b1c9",
+        "file": "flintglass_PrismTool-Clean-4B-Q4_K_M.gguf",
+        "size": 2736583552,
+        "sha256": "ac986e46435afecdde9ebb4b00b43290f3049585898a162c6fd90d8025cc43e5",
+        "architecture": "qwen35",
+        "quantization": "Q4_K_M",
+        "disable_thinking": true,
+        "memory_gb": 8,
+        "license_url": "https://huggingface.co/bartowski/flintglass_PrismTool-Clean-4B-GGUF#license",
+        "weights_url": "https://huggingface.co/bartowski/flintglass_PrismTool-Clean-4B-GGUF/blob/b5b7e9159295c67e2d453c934302f427d747b1c9/flintglass_PrismTool-Clean-4B-Q4_K_M.gguf",
+        "limit": {
+          "context": 262144,
+          "source_url": "https://huggingface.co/bartowski/flintglass_PrismTool-Clean-4B-GGUF"
+        },
+        "release_date": "2026-12-13",
+        "release_date_source_url": "https://huggingface.co/bartowski/flintglass_PrismTool-Clean-4B-GGUF/commit/1bb8e141df213adf8c3af8dbccf81613bf5c65c1",
+        "release_date_basis": "weight_publication",
+        "runtime_verified": true,
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ],
+        "kv_cache_estimate": {
+          "tokens": 8192,
+          "standard_bytes": 321126400,
+          "quantized_bytes": 197525504
+        },
+        "description": "A Qwen3.5 fine-tune for choosing tools and recognizing when a request needs no tool.",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "none"
+          }
+        ]
+      },
+      {
+        "id": "gguf-eb05391f4c9c6092",
+        "name": "Ametrine 8B (Q4_K_M)",
+        "family": "0xA50C1A1",
+        "category": "llm",
+        "repository": "bartowski/0xA50C1A1_Ametrine-8B-GGUF",
+        "revision": "4b533ad307ad7be3da180ae8af8a56c12e09d83d",
+        "file": "0xA50C1A1_Ametrine-8B-Q4_K_M.gguf",
+        "size": 5388126784,
+        "sha256": "eb05391f4c9c60920b005046196717858518a256ffdef2cd15b8892093558ef5",
+        "architecture": "mistral3",
+        "quantization": "Q4_K_M",
+        "disable_thinking": false,
+        "memory_gb": 10,
+        "license_url": "https://huggingface.co/bartowski/0xA50C1A1_Ametrine-8B-GGUF#license",
+        "weights_url": "https://huggingface.co/bartowski/0xA50C1A1_Ametrine-8B-GGUF/blob/4b533ad307ad7be3da180ae8af8a56c12e09d83d/0xA50C1A1_Ametrine-8B-Q4_K_M.gguf",
+        "limit": {
+          "context": 262144,
+          "source_url": "https://huggingface.co/bartowski/0xA50C1A1_Ametrine-8B-GGUF"
+        },
+        "release_date": "2026-12-21",
+        "release_date_source_url": "https://huggingface.co/bartowski/0xA50C1A1_Ametrine-8B-GGUF/commit/a836a35aecd5b93fa8a7f549ea4e0b95b460b649",
+        "release_date_basis": "weight_publication",
+        "runtime_verified": true,
+        "capabilities": [
+          "Native tools"
+        ],
+        "kv_cache_estimate": {
+          "tokens": 8192,
+          "standard_bytes": 1140850688,
+          "quantized_bytes": 608862208
+        },
+        "description": "A Mistral-based model for writing dialogue and role-playing characters."
+      },
+      {
+        "id": "gguf-ca65ed0454d2759a",
+        "name": "Voidspark 26B-A4B (Q4_K_M)",
+        "family": "armstrong64",
+        "category": "llm",
+        "repository": "bartowski/armstrong64_Voidspark-26B-A4B-GGUF",
+        "revision": "edc696494884d8636d6a2f2425bcb59d85da4157",
+        "file": "armstrong64_Voidspark-26B-A4B-Q4_K_M.gguf",
+        "size": 18421427136,
+        "sha256": "ca65ed0454d2759afebea6d2b9113c61771c8d7f6df60982ffe5c9474abafd3a",
+        "architecture": "gemma4",
+        "quantization": "Q4_K_M",
+        "disable_thinking": false,
+        "memory_gb": 22,
+        "license_url": "https://huggingface.co/bartowski/armstrong64_Voidspark-26B-A4B-GGUF#license",
+        "weights_url": "https://huggingface.co/bartowski/armstrong64_Voidspark-26B-A4B-GGUF/blob/edc696494884d8636d6a2f2425bcb59d85da4157/armstrong64_Voidspark-26B-A4B-Q4_K_M.gguf",
+        "limit": {
+          "context": 262144,
+          "source_url": "https://huggingface.co/bartowski/armstrong64_Voidspark-26B-A4B-GGUF"
+        },
+        "release_date": "2026-12-24",
+        "release_date_source_url": "https://huggingface.co/bartowski/armstrong64_Voidspark-26B-A4B-GGUF/commit/f341e7b24fa6924789abeb0effcd240a9ed25ab5",
+        "release_date_basis": "weight_publication",
+        "runtime_verified": false,
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ],
+        "kv_cache_estimate": {
+          "tokens": 8192,
+          "standard_bytes": 1845493760,
+          "quantized_bytes": 992706560
+        },
+        "description": "A sparse Gemma 4 merge for creative writing and character dialogue."
+      },
+      {
+        "id": "gguf-03a38c83897fe361",
+        "name": "Nemotron Labs Cascade 3 30B-A3B (Q4_K_M)",
+        "family": "NVIDIA",
+        "category": "llm",
+        "repository": "bartowski/Nemotron-Labs-Cascade-3-30B-A3B-GGUF",
+        "revision": "c7f1d2f6a84bee199e8f31f2d7ae92b308beb1f5",
+        "file": "Nemotron-Labs-Cascade-3-30B-A3B-Q4_K_M.gguf",
+        "size": 24725747968,
+        "sha256": "03a38c83897fe361cd2f30dd0e53c86dcbe76049191f590ef5c2ab279415501a",
+        "architecture": "nemotron_h_moe",
+        "quantization": "Q4_K_M",
+        "disable_thinking": false,
+        "memory_gb": 28,
+        "license_url": "https://huggingface.co/bartowski/Nemotron-Labs-Cascade-3-30B-A3B-GGUF#license",
+        "weights_url": "https://huggingface.co/bartowski/Nemotron-Labs-Cascade-3-30B-A3B-GGUF/blob/c7f1d2f6a84bee199e8f31f2d7ae92b308beb1f5/Nemotron-Labs-Cascade-3-30B-A3B-Q4_K_M.gguf",
+        "limit": {
+          "context": 1048576,
+          "source_url": "https://huggingface.co/bartowski/Nemotron-Labs-Cascade-3-30B-A3B-GGUF"
+        },
+        "release_date": "2026-12-21",
+        "release_date_source_url": "https://huggingface.co/bartowski/Nemotron-Labs-Cascade-3-30B-A3B-GGUF/commit/85bdef006e6d7efb6d01f028b54ed2f894b4289d",
+        "release_date_basis": "weight_publication",
+        "runtime_verified": false,
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ],
+        "kv_cache_estimate": {
+          "tokens": 8192,
+          "standard_bytes": 100261888,
+          "quantized_bytes": 77160448
+        },
+        "description": "A mixture-of-experts model for multi-step coding and agent tasks with a long context window."
+      },
+      {
+        "id": "gguf-8c59770ab09ec2f9",
+        "name": "Relic Y2K 20B Chat (Q4_K_M)",
+        "family": "GeneralReasoning",
+        "category": "llm",
+        "repository": "bartowski/GeneralReasoning_Relic-Y2K-20B-Chat-GGUF",
+        "revision": "87f6770eec70c7619305793d081ae2b8f6ca2967",
+        "file": "GeneralReasoning_Relic-Y2K-20B-Chat-Q4_K_M.gguf",
+        "size": 15564007360,
+        "sha256": "8c59770ab09ec2f9cf7695dd6174f108c1450631ad7e67bcc089f72e1ba07d51",
+        "architecture": "aion",
+        "quantization": "Q4_K_M",
+        "disable_thinking": false,
+        "memory_gb": 19,
+        "license_url": "https://huggingface.co/bartowski/GeneralReasoning_Relic-Y2K-20B-Chat-GGUF#license",
+        "weights_url": "https://huggingface.co/bartowski/GeneralReasoning_Relic-Y2K-20B-Chat-GGUF/blob/87f6770eec70c7619305793d081ae2b8f6ca2967/GeneralReasoning_Relic-Y2K-20B-Chat-Q4_K_M.gguf",
+        "limit": {
+          "context": 131072,
+          "source_url": "https://huggingface.co/bartowski/GeneralReasoning_Relic-Y2K-20B-Chat-GGUF"
+        },
+        "release_date": "2026-12-21",
+        "release_date_source_url": "https://huggingface.co/bartowski/GeneralReasoning_Relic-Y2K-20B-Chat-GGUF/commit/031ab090cfc9b8cc5c2b34445aa6a78bf28a04ec",
+        "release_date_basis": "weight_publication",
+        "runtime_verified": false,
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ],
+        "kv_cache_estimate": {
+          "tokens": 8192,
+          "standard_bytes": 1677721600,
+          "quantized_bytes": 895385600
+        },
+        "description": "A historical chat model trained on text written through December 1999."
+      },
+      {
+        "id": "gguf-744d7b43e7b25604",
+        "name": "Muse Glimmer 1.5 30B GSQ-RCO (IQ3_XXS)",
+        "family": "ISTA-DASLab",
+        "category": "llm",
+        "repository": "ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF",
+        "revision": "910b6e20c9764098ef08b708df2e2be98a3c8394",
+        "file": "Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.gguf",
+        "size": 12627774976,
+        "sha256": "744d7b43e7b256047920671588dc3e6ad6fb23b99f5cc68e512cfc856c620762",
+        "architecture": "muse-glimmer",
+        "quantization": "IQ3_XXS",
+        "disable_thinking": false,
+        "memory_gb": 16,
+        "license_url": "https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF#license",
+        "weights_url": "https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF/blob/910b6e20c9764098ef08b708df2e2be98a3c8394/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.gguf",
+        "limit": {
+          "context": 1048576,
+          "source_url": "https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF"
+        },
+        "release_date": "2026-12-21",
+        "release_date_source_url": "https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF/commit/50d3ef7c9a9df569ab7ada95cb9bd816bb9279e1",
+        "release_date_basis": "weight_publication",
+        "runtime_verified": false,
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ],
+        "kv_cache_estimate": {
+          "tokens": 8192,
+          "standard_bytes": 436207616,
+          "quantized_bytes": 235995136
+        },
+        "description": "A smaller quantization of Muse Glimmer 1.5 for long coding conversations."
+      },
+      {
+        "id": "gguf-2cf406d8e2e4d1ac",
+        "name": "NemoChonk Nano 95B-A7B Preview GSQ-RCO (IQ3_XXS)",
+        "family": "ISTA-DASLab",
+        "category": "llm",
+        "repository": "ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF",
+        "revision": "e91443894077fb5c48c426c242fe05e277bf9137",
+        "file": "NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ3_XXS.gguf",
+        "size": 37009231456,
+        "sha256": "2cf406d8e2e4d1ac09012c77a5e47a0933ff91d2a80b174dffa053b067285276",
+        "architecture": "nemochonk",
+        "quantization": "IQ3_XXS",
+        "disable_thinking": false,
+        "memory_gb": 39,
+        "license_url": "https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF#license",
+        "weights_url": "https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF/blob/e91443894077fb5c48c426c242fe05e277bf9137/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ3_XXS.gguf",
+        "limit": {
+          "context": 1048576,
+          "source_url": "https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF"
+        },
+        "release_date": "2026-12-24",
+        "release_date_source_url": "https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF/commit/0ab1e5bb9a4ed9b6dfa719773af02dea7cd7dfcd",
+        "release_date_basis": "weight_publication",
+        "runtime_verified": false,
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ],
+        "kv_cache_estimate": {
+          "tokens": 8192,
+          "standard_bytes": 140705792,
+          "quantized_bytes": 104136704
+        },
+        "description": "A compressed preview of Mistral’s sparse 95B model for reasoning and agent tasks on high-memory Macs."
+      },
+      {
+        "id": "gguf-929560ec9d37cf3c",
+        "name": "Ternary Bonsai 2.5 27B (PTQ1_0)",
+        "family": "PrismML",
+        "category": "llm",
+        "repository": "prism-ml/Ternary-Bonsai-2.5-27B-GGUF",
+        "revision": "28a7093cc25bc151cc2b284c5570f12ce343fdcf",
+        "file": "Ternary-Bonsai-2.5-27B-PTQ1_0.gguf",
+        "size": 5993834848,
+        "sha256": "929560ec9d37cf3cadd4b00cc87b51c570082a628dd830b4692dc0b2ed18dbbe",
+        "architecture": "qwen35",
+        "quantization": "PTQ1_0",
+        "disable_thinking": true,
+        "memory_gb": 10,
+        "license_url": "https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF#license",
+        "weights_url": "https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF/blob/28a7093cc25bc151cc2b284c5570f12ce343fdcf/Ternary-Bonsai-2.5-27B-PTQ1_0.gguf",
+        "limit": {
+          "context": 262144,
+          "source_url": "https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF"
+        },
+        "release_date": "2026-11-24",
+        "release_date_source_url": "https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF/commit/f71afa90d5f8f07f0518b6105eaf9b50e2c6d210",
+        "release_date_basis": "weight_publication",
+        "runtime_verified": false,
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ],
+        "kv_cache_estimate": {
+          "tokens": 8192,
+          "standard_bytes": 693764096,
+          "quantized_bytes": 446562304
+        },
+        "description": "A ternary 27B model that packs its weights into a download of about 6 GB.",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "none"
+          }
+        ]
+      },
+      {
+        "id": "gguf-93567e57a8fe10b2",
+        "name": "Gemma 4 12B IT QAT (Q4_0)",
+        "family": "Google",
+        "category": "llm",
+        "repository": "google/gemma-4-12B-it-qat-q4_0-gguf",
+        "revision": "29d097773436b69ff9feafd636ab4cf873786537",
+        "file": "gemma-4-12b-it-qat-q4_0.gguf",
+        "size": 6975879296,
+        "sha256": "93567e57a8fe10b23569b9d9ec38cd005deedf71e29477c421a4b83f418a538b",
+        "architecture": "gemma4",
+        "quantization": "Q4_0",
+        "disable_thinking": true,
+        "memory_gb": 11,
+        "license_url": "https://huggingface.co/google/gemma-4-12B-it-qat-q4_0-gguf#license",
+        "weights_url": "https://huggingface.co/google/gemma-4-12B-it-qat-q4_0-gguf/blob/29d097773436b69ff9feafd636ab4cf873786537/gemma-4-12b-it-qat-q4_0.gguf",
+        "limit": {
+          "context": 262144,
+          "source_url": "https://huggingface.co/google/gemma-4-12B-it-qat-q4_0-gguf"
+        },
+        "release_date": "2026-07-17",
+        "release_date_source_url": "https://huggingface.co/google/gemma-4-12B-it-qat-q4_0-gguf/commit/ef7b15515d7ed7f34305a08edb5717e7989d6dc9",
+        "release_date_basis": "weight_publication",
+        "runtime_verified": true,
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ],
+        "kv_cache_estimate": {
+          "tokens": 8192,
+          "standard_bytes": 2818572288,
+          "quantized_bytes": 1517027328
+        },
+        "description": "Google’s quantization-aware 12B instruction model for general chat and reasoning.",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "none"
+          }
+        ]
+      },
+      {
+        "id": "gguf-87e863020ea6678a",
+        "name": "Swooplet Omni 2B (Q4_K_M)",
+        "family": "kareemgameel",
+        "category": "llm",
+        "repository": "kareemgameel/Swooplet-Omni-2B",
+        "revision": "0f8d064e60c59f5667f71f74227ac145b0d3e4b9",
+        "file": "Swooplet-Omni-2B.Q4_K_M.gguf",
+        "size": 1099635040,
+        "sha256": "87e863020ea6678a1ad8ff6458591e38930f008ce353d1fdbed2e1b8b9c2e05b",
+        "architecture": "lfm3",
+        "quantization": "Q4_K_M",
+        "disable_thinking": true,
+        "memory_gb": 8,
+        "license_url": "https://huggingface.co/kareemgameel/Swooplet-Omni-2B#license",
+        "weights_url": "https://huggingface.co/kareemgameel/Swooplet-Omni-2B/blob/0f8d064e60c59f5667f71f74227ac145b0d3e4b9/Swooplet-Omni-2B.Q4_K_M.gguf",
+        "limit": {
+          "context": 128000,
+          "source_url": "https://huggingface.co/kareemgameel/Swooplet-Omni-2B"
+        },
+        "release_date": "2026-12-17",
+        "release_date_source_url": "https://huggingface.co/kareemgameel/Swooplet-Omni-2B/commit/41294650bc7da8da0c09d8e7368a70d47c4a61de",
+        "release_date_basis": "weight_publication",
+        "runtime_verified": true,
+        "capabilities": [
+          "Native tools",
+          "Reasoning"
+        ],
+        "kv_cache_estimate": {
+          "tokens": 8192,
+          "standard_bytes": 185188352,
+          "quantized_bytes": 99581952
+        },
+        "description": "A small model trained to turn instructions into desktop actions. Text chat only, with no control of your Mac.",
+        "reasoning_options": [
+          {
+            "type": "toggle",
+            "default": "none"
           }
         ]
       }

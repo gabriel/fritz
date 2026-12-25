@@ -47,7 +47,8 @@ import Security
                 $0.connectionID == connection.id && $0.modelID == connection.modelID && !recordedIDs.contains($0.id)
             }
         }
-        return recorded + earlierSetups
+        let archived = archivedLocalIDs
+        return (recorded + earlierSetups).filter { $0.provider != .fritz || !archived.contains($0.modelID) }
     }
     public static let decisionCatalog: [ChatModelOption] = {
         let local = NativeModelDescriptor.decisionCatalog.map {
@@ -88,10 +89,19 @@ import Security
     }
     public var installedLocalModelIDs: Set<String> { localInventory?.installedIDs ?? [] }
 
+    private var archivedLocalIDs: Set<String> {
+        let installed = installedLocalModelIDs
+        return Set(nativeModelCatalog.compactMap {
+            $0.belongsInArchive(installed: installed.contains($0.id)) ? $0.id : nil
+        })
+    }
+
     public var pickerModels: [ChatModelOption] {
+        let archived = archivedLocalIDs
         let knownChat = Set(modelCatalog.chatModels.map(\.usageKey))
         let choices = availableModels.filter {
-            $0.category == .llm && ($0.provider == .fritz || knownChat.contains($0.usageKey)
+            $0.category == .llm && ($0.provider != .fritz || !archived.contains($0.modelID))
+                && ($0.provider == .fritz || knownChat.contains($0.usageKey)
                 || $0.capabilities.isRecommendedInChatPicker || $0.status == .deprecated)
         }
         let installedIDs = installedLocalModelIDs

@@ -40,9 +40,15 @@ import Observation
 }
 
 @MainActor @Observable final class ConfigurationNativeModel<Store: ModelsProviderStore> {
-    static var defaultModelID: String { "qwen2.5-1.5b-instruct-q4_k_m" }
+    static var defaultModelID: String { "qwen3.5-2b-q4_k_m" }
     var category: AIModelCategory { selectedModel.category }
-    let catalog: [NativeModelDescriptor]
+    private let allModels: [NativeModelDescriptor]
+    var catalog: [NativeModelDescriptor] {
+        let installed = store.installedLocalModelIDs
+        return allModels.filter {
+            $0.id == selectedModelID || !$0.belongsInArchive(installed: installed.contains($0.id))
+        }
+    }
     private(set) var selectedModelID: String
     var state: LocalModelInstallState { transfer?.state ?? .available }
     var isDownloading: Bool { transfer?.isDownloading ?? false }
@@ -50,14 +56,14 @@ import Observation
     var downloadDirectory: URL? { transfer?.downloadDirectory }
     var completedDownloadID: String? { transfer?.completedDownloadID }
     var selectedModel: NativeModelDescriptor {
-        catalog.first { $0.id == selectedModelID }!
+        allModels.first { $0.id == selectedModelID }!
     }
     private var transfer: ModelTransfer? { store.modelDownloads[selectedModelID] }
     private let store: Store
 
     init(store: Store, modelID: String? = nil, category: AIModelCategory? = nil) {
         let catalog = store.nativeModelCatalog.filter { category == nil || $0.category == category }
-        self.catalog = catalog
+        self.allModels = catalog
         self.store = store
         let model = catalog.first { $0.id == modelID }
             ?? (category == .decision ? nil : catalog.first { $0.id == Self.defaultModelID })

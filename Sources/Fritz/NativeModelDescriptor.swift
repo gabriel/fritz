@@ -94,6 +94,7 @@ public struct NativeModelDescriptor: LocalModelMetadata, Decodable, Identifiable
     }
     private let status: String?
     private let abliterated: Bool?
+    private let archived: Bool?
     private let engine: String?
     private let limit: CatalogLimit?
     private let quantizedKVCacheRecommendedThroughGB: Int?
@@ -175,6 +176,7 @@ public struct NativeModelDescriptor: LocalModelMetadata, Decodable, Identifiable
         self.licenseURL = licenseURL
         status = nil
         abliterated = isAbliterated ? true : nil
+        archived = nil
         benchmarkScore = nil
         kvCacheEstimate = nil
         runtimeVerified = nil
@@ -192,7 +194,7 @@ public struct NativeModelDescriptor: LocalModelMetadata, Decodable, Identifiable
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, family, category, size, status, abliterated, engine, limit, repository, files
+        case id, name, family, category, size, status, abliterated, archived, engine, limit, repository, files
         case diskBackedWeightBytes = "disk_backed_weight_bytes"
         case ollamaTag = "ollama_tag"
         case ollamaLibraryID = "ollama_library_id"
@@ -206,6 +208,7 @@ public struct NativeModelDescriptor: LocalModelMetadata, Decodable, Identifiable
         case memoryGB = "memory_gb", licenseURL = "license_url"
     }
 
+    public var isArchived: Bool { archived == true }
     public var isAbliterated: Bool { abliterated == true }
     public var model: DiscoveredAIModel { .init(id: id, displayName: name, context: context) }
     public var downloadSummary: String {

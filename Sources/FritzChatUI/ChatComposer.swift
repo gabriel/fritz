@@ -12,6 +12,7 @@ public struct ChatComposer<Models: View>: View {
     private let models: () -> Models
     private let background: Color
     private let cornerRadius: CGFloat
+    private let inputFont: Font
     let send: () -> Void
     let stop: () -> Void
     private var attach: (() -> Void)?
@@ -32,7 +33,7 @@ public struct ChatComposer<Models: View>: View {
                         ? NSColor(srgbRed: 69.0 / 255.0, green: 69.0 / 255.0,
                                   blue: 69.0 / 255.0, alpha: 1)
                         : .textBackgroundColor
-                }), cornerRadius: CGFloat = 12,
+                }), cornerRadius: CGFloat = 12, inputFont: Font = .body,
                 send: @escaping () -> Void, stop: @escaping () -> Void,
                 @ViewBuilder models: @escaping () -> Models) {
         self._draft = draft
@@ -42,6 +43,7 @@ public struct ChatComposer<Models: View>: View {
         self.isFocused = isFocused
         self.background = background
         self.cornerRadius = cornerRadius
+        self.inputFont = inputFont
         self.send = send
         self.stop = stop
         self.models = models
@@ -84,7 +86,7 @@ public struct ChatComposer<Models: View>: View {
                 axis: .vertical
             )
             .textFieldStyle(.plain)
-            .font(.body)
+            .font(inputFont)
             .accessibilityLabel("Message")
             .lineLimit(1...20)
             .fixedSize(horizontal: false, vertical: true)

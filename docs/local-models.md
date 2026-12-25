@@ -269,6 +269,18 @@ Only set this to true after verifying the full checksum and passing
 `tests/local_inference.py` with those exact weights and catalog settings.
 This checks text inference, not output quality or tool support.
 
+### Archived models
+
+Use **Archived Models** in the Local Models toolbar to browse older downloads.
+The web catalog has the same filter. Installing an archived model moves it
+to the main list and chat picker on that Mac. Removing its weights moves it
+back. The public website has no access to the Mac’s inventory.
+
+Set `archived: true` on a local chat pin when a newer generation covers
+its use and size. Keep distinct variants available, including small models
+for constrained hardware. The flag changes discovery only. Retain the ID,
+weight pin and metadata so saved chats can resolve it and users can reinstall it.
+
 ### Ollama refresh
 
 Run `python3 scripts/update-model-catalog.py --ollama` to refresh the listings.

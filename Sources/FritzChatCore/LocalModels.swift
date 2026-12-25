@@ -156,6 +156,7 @@ public protocol LocalModelMetadata: Sendable {
     var memoryGB: Int { get }
     var downloadSource: String? { get }
     var isAbliterated: Bool { get }
+    var isArchived: Bool { get }
     var releaseDate: String? { get }
     var runtimeVerified: Bool? { get }
     var catalogCapabilities: [String] { get }
@@ -163,4 +164,13 @@ public protocol LocalModelMetadata: Sendable {
     var context: ModelContext? { get }
     var requiresMetal: Bool { get }
     func recommendsQuantizedKVCache(on hardware: LocalModelHardware) -> Bool
+}
+
+public extension LocalModelMetadata {
+    var isArchived: Bool { false }
+
+    /// An archive flag only changes discovery. Installed weights stay in the main list.
+    func belongsInArchive(installed: Bool) -> Bool {
+        isArchived && !installed
+    }
 }

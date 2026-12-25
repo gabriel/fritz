@@ -187,6 +187,17 @@ final class SharedControlSnapshots: XCTestCase {
         }
     }
 
+    func testOlderModelsAppearInSetupWhenInstalledOrExplicitlySelected() throws {
+        let store = ModelsFixture(state: "available")
+        let archived = try XCTUnwrap(store.nativeModelCatalog.first(where: \.isArchived))
+        let setup = ConfigurationNativeModel(store: store)
+        XCTAssertFalse(setup.selectedModel.isArchived)
+        XCTAssertFalse(setup.catalog.contains(archived))
+        XCTAssertEqual(ConfigurationNativeModel(store: store, modelID: archived.id).selectedModel.id, archived.id)
+        store.installedLocalModelIDs.insert(archived.id)
+        XCTAssertTrue(setup.catalog.contains(archived))
+    }
+
     func testBackgroundDownloadSurvivesClosingAndCanStopAndRetry() async throws {
         let store = ModelsFixture(state: "controlled")
         var firstView: ConfigurationNativeModel? = ConfigurationNativeModel(store: store)
@@ -439,6 +450,7 @@ final class SharedControlSnapshots: XCTestCase {
     var catalog: [UUID: [DiscoveredAIModel]] { [connectionID: [.init(id: "test-model", displayName: "Test Model")]] }
     var discoveryErrors: [UUID: String] { state == "error" ? [connectionID: "The provider is unavailable."] : [:] }
     var recentIDs: [String] { [] }
+    var installedLocalModelIDs: Set<String> = []
     var nativeModelCatalog: [NativeModelDescriptor] { NativeModelDescriptor.catalog + NativeModelDescriptor.decisionCatalog }
     private let connectionID = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
     private var downloadedIDs: Set<String> = []

@@ -136,7 +136,7 @@ function modelRow({ id, name, creator, type, metadata, listing, abliterated, met
   const released = releaseCell(metadata.release_date ? metadata : listing ?? metadata);
   return {
     creator, capabilities,
-    html: `<tr data-creator="${escape(creator)}" data-type="${type}" data-model-id="${escape(id)}"${abliterated ? ' data-abliterated' : ''}${metal ? ' data-metal' : ''}${capabilities.length ? ` data-capabilities="${escape(capabilities.join(', '))}"` : ''}>${model}${released}${cells}</tr>`,
+    html: `<tr data-creator="${escape(creator)}" data-type="${type}" data-model-id="${escape(id)}"${metadata.archived ? ' data-archived' : ''}${abliterated ? ' data-abliterated' : ''}${metal ? ' data-metal' : ''}${capabilities.length ? ` data-capabilities="${escape(capabilities.join(', '))}"` : ''}>${model}${released}${cells}</tr>`,
   };
 }
 
@@ -299,6 +299,7 @@ function filters({ local = false, models }) {
           .map(tag => `<button type="button" aria-pressed="false" value="${tag}">${tag}</button>`).join('')}
       </div>
       ${pills('Model type', 'type', types)}
+      ${local ? pills('Archive', 'archive', [['archived', 'Archived models']]) : ''}
     </div>
   </form>`;
 }
@@ -339,7 +340,7 @@ function renderPage() {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fritz model catalog</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/styles.css">
-<link rel="stylesheet" href="/catalog.css?v=9"><script src="/catalog.mjs?v=8" type="module"></script></head>
+<link rel="stylesheet" href="/catalog.css?v=9"><script src="/catalog.mjs?v=9" type="module"></script></head>
 <body><header><div class="bar">
   <a class="wordmark" href="/" aria-label="Fritz home"><span class="raven raven--mark" aria-hidden="true"></span><span>fritz</span></a>
   <a class="github" href="https://github.com/gabriel/fritz"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.49c-2.23.48-2.7-.95-2.7-.95-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.81.06 1.23.83 1.23.83.72 1.23 1.88.87 2.34.67.07-.52.28-.88.51-1.08-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg><span>GitHub</span></a>

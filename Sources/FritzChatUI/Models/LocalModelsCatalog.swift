@@ -36,6 +36,7 @@ public struct LocalModelsCatalog<Sources: View, Kinds: View, Actions: View>: Vie
     private let hardware = LocalModelHardware.current
     @State private var selection: String?
     @State private var query = ""
+    @State private var showingArchive = false
     @State private var requiredCapabilities: Set<String> = []
     @AppStorage("localModels.sortOrder") private var localSortData: Data?
     @AppStorage("localModels.downloadFilter") private var downloadFilter: DownloadFilter = .all
@@ -103,12 +104,15 @@ public struct LocalModelsCatalog<Sources: View, Kinds: View, Actions: View>: Vie
 
     private var filteredRows: [LocalModelRow] {
         rows.filter { row in
-            guard row.matches(query), requiredCapabilities.isSubset(of: row.capabilities) else { return false }
+            let archived = row.descriptor?.belongsInArchive(installed: row.installed == true || row.isRunning) ?? false
+            guard archived == showingArchive, row.matches(query),
+                  requiredCapabilities.isSubset(of: row.capabilities) else { return false }
             if runnableOnly {
                 guard let model = row.descriptor,
                       hardware.canRun(memoryGB: model.memoryGB, requiresMetal: model.requiresMetal) else { return false }
             }
             if abliteratedOnly && row.descriptor?.isAbliterated != true { return false }
+            if showingArchive { return true }
             switch downloadFilter {
             case .all: return true
             case .downloaded: return row.installed == true
@@ -124,10 +128,12 @@ public struct LocalModelsCatalog<Sources: View, Kinds: View, Actions: View>: Vie
             modelFilters
             table(visible)
         }
-        .navigationTitle("Local Models")
+        .navigationTitle(showingArchive ? "Archived Models" : "Local Models")
         .searchable(text: $query, placement: .toolbar, prompt: "Search Models")
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
+                Toggle("Archived Models", systemImage: "archivebox", isOn: $showingArchive)
+                    .help(showingArchive ? "Show Current Models" : "Show Archived Models")
                 if let openFile {
                     Button("Open GGUF…", systemImage: "folder", action: openFile).help("Open GGUF…")
                 }
@@ -148,7 +154,9 @@ public struct LocalModelsCatalog<Sources: View, Kinds: View, Actions: View>: Vie
                 .help(title)
             }
         }
+        .onChange(of: showingArchive) { selection = nil }
         .onChange(of: resetID) {
+            showingArchive = false
             requiredCapabilities.removeAll()
             selection = nil
         }
@@ -373,22 +381,26 @@ public struct LocalModelsCatalog<Sources: View, Kinds: View, Actions: View>: Vie
 
     @ViewBuilder
     private var localFilterOptions: some View {
-        if clearHostFilters != nil || downloadFilter != .all
+        if showingArchive || clearHostFilters != nil || downloadFilter != .all
             || runnableOnly || abliteratedOnly || !requiredCapabilities.isEmpty {
             Button("Clear") {
+                showingArchive = false
                 clearHostFilters?()
                 clearDownloadFilters()
                 requiredCapabilities.removeAll()
             }
             Divider()
         }
+        Toggle("Archived Models", isOn: $showingArchive)
         if !capabilities.isEmpty { Menu("Capabilities") { localCapabilityOptions } }
-        Picker("Download Status", selection: $downloadFilter) {
-            ForEach(DownloadFilter.allCases, id: \.self) { filter in
-                Text(filter.rawValue).tag(filter)
+        if !showingArchive {
+            Picker("Download Status", selection: $downloadFilter) {
+                ForEach(DownloadFilter.allCases, id: \.self) { filter in
+                    Text(filter.rawValue).tag(filter)
+                }
             }
+            .disabled(!allowsDownloadFilters)
         }
-        .disabled(!allowsDownloadFilters)
         Toggle("Runnable on This Mac", isOn: $runnableOnly)
             .help("Matches recommended RAM and Metal requirements")
             .disabled(!allowsDownloadFilters)

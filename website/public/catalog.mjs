@@ -161,6 +161,7 @@ function enableCatalog(section) {
     const required = features.filter(button => button.getAttribute('aria-pressed') === 'true').map(button => button.value);
     clear.hidden = !required.length && !Object.values(filters).some(Boolean);
     results = rows.filter((row) => row.searchable.includes(query)
+      && row.element.hasAttribute('data-archived') === Boolean(filters.archive)
       && required.every(tag => row.capabilities.includes(tag))
       && (!filters.creator || filters.creator === row.creator)
       && (!filters.type || filters.type === row.type)
