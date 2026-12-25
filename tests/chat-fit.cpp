@@ -37,4 +37,13 @@ static_assert(small_model->context == 1023 && !small_model->quantized);
 constexpr auto unaligned = fit_chat_context(4100, 4000, false, true, false,
     [](ChatAllocation plan) { return plan.context <= 4096; });
 static_assert(unaligned->context == 4096);
+
+// The first sample can still include a model that has just been unloaded.
+constexpr auto after_unload = fit_chat_context(65536, 35001, false, true, false,
+    [first = true](ChatAllocation) mutable {
+        if (!first) return true;
+        first = false;
+        return false;
+    });
+static_assert(after_unload->context == 65536 && after_unload->ubatch == 512 && !after_unload->quantized);
 }

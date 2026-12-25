@@ -56,8 +56,9 @@ constexpr std::optional<ChatAllocation> fit_chat_context(uint32_t target, uint32
             upper = candidate;
         }
     }
-    if (choice->ubatch != preferred.ubatch &&
-        (inkling_loop || choice->context != target || choice->quantized != quantized)) {
+    // After unloading a large model, macOS wired-page accounting can lag
+    // behind Metal. Recheck the faster batch even if the initial probe failed.
+    if (choice->ubatch != preferred.ubatch) {
         auto faster = *choice;
         faster.ubatch = preferred.ubatch;
         if (fits(faster)) return faster;
