@@ -484,7 +484,7 @@ private extension WorkspaceStore {
         ])
         @Bindable var editor = ProjectEditorRequest(newProjectWith: workspace.appSettings, suggestedName: "Planning")
         editor.folderChoice = .none
-        editor.draft.configuration.orchestration.routing.restrictSource("mail", local: true)
+        editor.draft.configuration.orchestration.routing.localOnlySources = ["mail"]
         let controls = OrchestrationControls(settings: workspace.appSettings, setup: $editor.draft.configuration.orchestration,
                                              plan: model, inventory: inventory, catalog: RemoteModelCatalog())
         _ = try await editor.save(in: workspace, model: model, orchestration: controls.proposal)
@@ -540,7 +540,7 @@ private extension WorkspaceStore {
             .init(id: decision, name: connection.name, modelId: fast.modelID)
         ])
         @Bindable var request = ProjectEditorRequest(newProjectWith: settings)
-        request.draft.configuration.orchestration.routing.restrictSource("mail", local: true)
+        request.draft.configuration.orchestration.routing.localOnlySources = ["mail"]
         request.apply(.init(plan: local, worker: local, fast: local, decision: "local:laya-en"))
         let selected = try XCTUnwrap(OrchestrationPresets.providerPlan(for: .adapter(.openAI), current: worker, in: models))
         XCTAssertEqual(selected.id, plan.id)
@@ -590,7 +590,7 @@ private extension WorkspaceStore {
         let presets = OrchestrationPresets(plan: sol, workerID: local.id, models: models,
                                            catalog: NativeModelDescriptor.catalog, inventory: inventory)
         @Bindable var request = ProjectEditorRequest(newProjectWith: settings)
-        request.draft.configuration.orchestration.routing.restrictSource("mail", local: true)
+        request.draft.configuration.orchestration.routing.localOnlySources = ["mail"]
         request.draft.configuration.orchestration.routing.reasoning = .from(sol)
         let selections = try [(XCTUnwrap(presets.hybrid), astra, true), (XCTUnwrap(presets.routed), local, true),
                               (XCTUnwrap(presets.local), local, false)]
@@ -1577,9 +1577,7 @@ private extension WorkspaceStore {
         let target = WorkerRouting.Target(connectionId: connection.id, model: connection.modelID)
         var routing = WorkerRouting(defaultModel: target, enabled: true, decisionModel: "automatic", reasoning: target)
         XCTAssertFalse(routing.available(in: [chat]))
-        routing.restrictSource("calendar", local: true)
-        routing.restrictSource("folder", local: true)
-        routing.restrictSource("calendar", local: false)
+        routing.localOnlySources = ["folder"]
         routing.decisionModel = "local:missing"
         XCTAssertFalse(routing.available(in: [chat]))
         routing.decisionModel = "local:pplx-decider-flash-v1.2-q8_0"

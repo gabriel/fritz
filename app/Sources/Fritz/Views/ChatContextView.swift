@@ -216,11 +216,18 @@ struct ChatContextView: View {
         case .definitions:
             Section("Chat Tools") {
                 ForEach(ChatToolGroup.allCases.filter { chat.project != nil || $0 != .decision }, id: \.self) { group in
-                    Toggle(isOn: enabled(group)) {
-                        Text(group == .history && chat.project == nil ? "Search Chats and Inspect Projects" : group.title)
-                        if let preview, !settings.disabledToolGroups.contains(group),
-                           !preview.tools.contains(where: { $0.group == group }), let reason = group.unavailableReason {
-                            Text(reason)
+                    if group == .calendar || group == .integrations {
+                        // Keep saved opt-outs until the user explicitly restores access.
+                        if settings.disabledToolGroups.contains(group) {
+                            Button("Enable \(group.title) in Chat") { settings.disabledToolGroups.remove(group) }
+                        }
+                    } else {
+                        Toggle(isOn: enabled(group)) {
+                            Text(group == .history && chat.project == nil ? "Search Chats and Inspect Projects" : group.title)
+                            if let preview, !settings.disabledToolGroups.contains(group),
+                               !preview.tools.contains(where: { $0.group == group }), let reason = group.unavailableReason {
+                                Text(reason)
+                            }
                         }
                     }
                 }
@@ -316,7 +323,12 @@ struct ChatContextView: View {
             if chat.project?.folder != nil {
                 Text("The project folder is restored when you reopen this chat. Change it permanently in Project Settings.")
             }
-            Text("Read-only access lasts while this chat is open. Folder instructions and requested files can be sent to the model.")
+            if chat.isProjectFolder {
+                Text("Fritz can read, create and edit project files and move them to the Trash.")
+            } else if chat.contextFolder != nil {
+                Text("Temporary folders are read-only.")
+            }
+            Text("Folder instructions and requested files can be sent to the model.")
         }
         template("folder", "Filesystem Instructions", height: 280,
                  footer: "App template. {folder}, {access} and {maxTurns} use the current path, permissions and turn limit.")

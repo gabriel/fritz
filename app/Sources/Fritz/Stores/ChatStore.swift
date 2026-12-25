@@ -280,6 +280,11 @@ private struct CompactionReceipt: Decodable {
             }
         }
     }
+
+    var isProjectFolder: Bool {
+        contextFolder != nil && contextFolder?.path == project?.folder?.path
+    }
+
     var folderInstructions: String?
     private(set) var nestedInstructions: [NestedInstructionRead] = []
     var historyEdits = ContextHistoryEdits()
@@ -298,7 +303,8 @@ private struct CompactionReceipt: Decodable {
                            disabled: appSettings?.disabledToolGroups ?? AppSettings.defaultDisabledToolGroups,
                            workerAgentsEnabled: workers, workerRouting: setup?.routing ?? WorkerRouting(),
                            skills: appSettings?.activeSkills(for: setup) ?? [], folder: contextFolder,
-                           folderInstructions: folderInstructions, promptSections: appSettings?.promptSections ?? [:],
+                           isProjectFolder: isProjectFolder, folderInstructions: folderInstructions,
+                           promptSections: appSettings?.promptSections ?? [:],
                            toolDescriptions: appSettings?.toolDescriptions ?? [:], historyEdits: historyEdits)
     }
 
