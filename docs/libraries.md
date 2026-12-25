@@ -294,6 +294,10 @@ With `reuse_prompt` enabled, `cached_input_tokens` can include the previous
 assistant reply. The runtime checks the exact token sequence and current
 memory position before reusing it. A different template or edited history
 can use a matching earlier checkpoint or require a fresh prefill.
+If the rendered prompt plus output allowance exceeds the active window,
+`Model::chat` returns a typed `native::ContextOverflow` with the exact
+`required_tokens` count before decoding or emitting text. A host can use
+this as the minimum window for a bounded refit.
 
 ```toml
 [dependencies]

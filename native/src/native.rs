@@ -25,6 +25,21 @@ impl std::fmt::Display for LocalMemoryWarning {
 
 impl std::error::Error for LocalMemoryWarning {}
 
+/// The rendered prompt plus requested output would exceed the active window.
+/// This is returned before decoding or streaming any part of the response.
+#[derive(Debug)]
+pub struct ContextOverflow {
+    pub required_tokens: usize,
+}
+
+impl std::fmt::Display for ContextOverflow {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("The local conversation and requested output exceed the model context. Compact the conversation or reduce output size.")
+    }
+}
+
+impl std::error::Error for ContextOverflow {}
+
 pub const REVISION: &str = "6a72ead8115d17ffe8d37bd32d49cd1135548f96";
 
 /// How to fit the requested context to the available system and Metal memory.
@@ -164,9 +179,20 @@ fn text(value: *mut c_char) -> Result<String> {
     result.context("The local runtime returned invalid UTF-8")
 }
 fn response(value: *mut c_char) -> Result<Value> {
-    let value: Value =
-        serde_json::from_str(&text(value)?).context("Invalid local runtime response")?;
+    parse_response(&text(value)?)
+}
+fn parse_response(text: &str) -> Result<Value> {
+    let value: Value = serde_json::from_str(text).context("Invalid local runtime response")?;
     if let Some(error) = value["error"].as_str() {
+        if error == "context_overflow" {
+            let required_tokens = value["required_tokens"]
+                .as_u64()
+                .context("Missing local context requirement")?;
+            return Err(ContextOverflow {
+                required_tokens: required_tokens.try_into()?,
+            }
+            .into());
+        }
         bail!("{error}");
     }
     Ok(value)
@@ -337,6 +363,8 @@ impl Model {
                     )
                 })
             })();
+            // The caller may immediately free and refit this model on overflow.
+            drop(model);
             let _ = output.send(Message::Done(result));
         });
         while let Some(message) = events.recv().await {
@@ -440,5 +468,29 @@ impl Model {
             Ok(serde_json::from_value(result["logits"].clone())?)
         })
         .await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_measured_context_overflow_reports_the_required_window() {
+        let error =
+            parse_response(r#"{"error":"context_overflow","required_tokens":35001}"#).unwrap_err();
+        assert_eq!(
+            error
+                .downcast_ref::<ContextOverflow>()
+                .unwrap()
+                .required_tokens,
+            35001
+        );
+        for text in [
+            r#"{"error":"context_overflow"}"#,
+            r#"{"error":"failed","required_tokens":35001}"#,
+        ] {
+            assert!(!parse_response(text).unwrap_err().is::<ContextOverflow>());
+        }
     }
 }

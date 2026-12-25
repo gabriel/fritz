@@ -375,9 +375,7 @@ impl Session {
             })
             .await
             .map_err(|error| {
-                if error.to_string().contains(
-                    "The local conversation and requested output exceed the model context.",
-                ) {
+                if error.is::<native::ContextOverflow>() {
                     crate::provider::ContextOverflow.into()
                 } else {
                     error

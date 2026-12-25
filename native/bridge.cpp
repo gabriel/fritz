@@ -534,8 +534,13 @@ extern "C" char * fl_chat(Model * model, const char * input, Cancel cancel, void
         const int limit = request.at("limit").get<int>();
         require(limit>0 && limit<=32768, "Invalid local output limit");
         const auto capacity = std::min(size_t(model->capacity), request.value("context_limit", size_t(model->capacity)));
-        require(prompt_tokens>0 && prompt_tokens+size_t(limit)<=capacity,
-                "The local conversation and requested output exceed the model context. Compact the conversation or reduce output size.");
+        require(prompt_tokens > 0, "The local chat template produced an empty prompt.");
+        // Report the exact requirement before touching live memory or emitting
+        // text. A host can now refit once without guessing from byte counts.
+        const auto required = prompt_tokens + size_t(limit);
+        if (required > capacity) {
+            return copy(json{{"error", "context_overflow"}, {"required_tokens", required}}.dump());
+        }
         common_params_sampling sampling;
         sampling.temp = 0;
         if (model->qwen4) {
