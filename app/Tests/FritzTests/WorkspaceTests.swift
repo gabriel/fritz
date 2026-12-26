@@ -1882,7 +1882,8 @@ private extension WorkspaceStore {
                                                            preferences: .init(), model: model)
         let exchange = ChatToolActivity(id: "example", name: "read_file", summary: "Read file",
                                         arguments: "{}", result: "1", success: true)
-        for name in ["route_workers", "run_workers", "worker_read", "search_this_chat", "search_past_chats"] {
+        let activityOnlyTools = ["route_workers", "run_workers", "worker_read", "search_this_chat", "search_past_chats"]
+        for name in activityOnlyTools {
             let activity = ChatToolActivity(id: name, name: name, summary: name, arguments: "{}", result: "{}", success: true)
             try await chat.repository.checkpoint(turn: turn, text: "", tool: activity)
         }
@@ -1908,7 +1909,7 @@ private extension WorkspaceStore {
         await fulfillment(of: [completed], timeout: 3)
         XCTAssertEqual(chat.messages.last?.content, "16.1 km")
         let activities = try await chat.repository.tools(turn)
-        XCTAssertEqual(activities.map(\.name), ["route_workers", "run_workers", "worker_read", "read_file"])
+        XCTAssertEqual(activities.map(\.name), activityOnlyTools + [exchange.name])
         let local = ChatModelOption(connection: ProviderConnection(name: "Local", provider: .fritz, modelID: "local"))
         XCTAssertNil(chat.contextOptions.workerRouting.parameters(for: local))
         project.configuration.orchestration.routing.includeLocalChats = true
