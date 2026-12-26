@@ -10,6 +10,16 @@
 
 > Monitor the ready PR for gabriel/fritz branch codex/swift-component-catalog in /Users/gabe/.codex/worktrees/cc1a/Fritz. Use gh to verify all automatic checks on the latest head through completion. Diagnose failures, notify the parent before editing, fix any caused by this change in this checkout only, commit and push necessary fixes, and monitor each updated head until green. Preserve unrelated changes and follow repository guidance. Do not merge, deploy, publish releases, run local tests, launch apps locally, use credentials for testing or change the other repositories. Report the PR link, latest SHA, checks, run links and any blockers. This delegation is logged in docs/prompts/20261226142224_swift-component-catalog.md.
 
-## Follow-up prompt
+## Website and CI follow-up
 
-> Fix the stale Dev section in website/public/index.html: list all seven shared Swift Component Catalog products in the new repository, keep the host products separate, and preserve website/site.test.mjs. Append this follow-up to the existing prompt log. Commit and push the fix, then monitor the new PR head until checks are complete. Report the PR link, latest SHA, checks, run links and any blockers.
+> The Dev section in website/public/index.html still lists the moved libraries under Fritz. website/site.test.mjs requires a link to https://github.com/gabriel/swift-component-catalog and the FritzModelsRuntime product. Please fix that page now, list all seven shared products in their new repository, keep the host products separate, and preserve the test. Append this follow-up to the existing prompt log in your commit. Push and monitor the new head. Let me know the SHA for Hancho.
+
+## Further CI monitoring
+
+> Continue monitoring gabriel/fritz PR #413 on codex/swift-component-catalog through completion. Remain active while any check is running, including the aggregate job. Fix failures in this checkout as previously instructed and monitor updated heads. Report the final results and run URL only after all checks finish or if a concrete blocker requires help.
+
+> Continue monitoring PR #413. A merge from main is in progress here to pick up the new shared thread sidebar. If you see a failure, report it and wait for me before editing or committing anything.
+
+## Monitoring after moving the inline sidebar and remaining shared controls
+
+> Monitor the updated head of gabriel/fritz PR #413 through completion, including the aggregate job. I canceled the previous run after XCTest stopped producing output. Check the full logs if the Mac mini run fails or stalls. Let me know before editing and defer changes to catalog code to me. Otherwise fix failures caused by this migration as previously instructed and monitor each updated head. Report the PR, head SHA, run links and final checks.

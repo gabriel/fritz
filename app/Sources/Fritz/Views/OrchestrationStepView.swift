@@ -1,3 +1,4 @@
+import FritzUI
 import SwiftUI
 
 /// One step in any arrangement. The same view becomes a node, row, bar or dot,
@@ -24,7 +25,7 @@ struct OrchestrationStepView: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         shape.fill(fill)
-            .background { if !isDot { shape.fill(ChatVisualStyle.pageBackground) } }
+            .background { if !isDot { shape.fill(FritzWindowStyle.workspaceBackground) } }
             .overlay { shape.strokeBorder(.primary.opacity(isMuted ? (isDot ? 0.45 : 0.18) : 0), lineWidth: isDot ? 1.5 : 1) }
             .overlay { if step.status == .running, !isDot { RunningOutline(radius: radius, animates: animates) } }
             .overlay { if isSelected { shape.strokeBorder(.tint, lineWidth: 2) } }

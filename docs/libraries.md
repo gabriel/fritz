@@ -48,15 +48,15 @@ for adding verified model IDs and the getfritz.app distribution format.
 | `Fritz` | Agent client, CLI installation, model catalog refresh and activation, and re-exported model and chat types |
 | `FritzModelsRuntime` | Agent-backed `ModelsStore`, `ModelsLocalRuntime`, preferences and provider configuration transfers |
 | `FritzModelCore` | Model and provider values, presets, usage, model guidance, catalog projections and integration contracts |
-| `FritzUI` | Shared native controls, Models screens, editor, download and transfer presentation, and integration settings |
+| `FritzUI` | Shared controls, Models screens, editors, download and transfer sheets, connected app rows and integration settings |
 | `FritzUpdateUI` | Release, beta and staging channels, Settings controls and Check for Updates command |
 | `Bonsplit` | Tab strips, new-tab controls, pane management and the adaptive palette |
 | `FritzChatCore` | Chat history and mention types, hardware checks, local model metadata, capability labels and reasoning options |
-| `FritzChatUI` | Chat window, projects, previous chats, conversation, model picker, Local Models list and dialogs. Uses FormsUI and BonsplitPalette. |
+| `FritzChatUI` | Chat window, projects, thread navigation, previous chats, composer, pickers, list styling, Local Models list and dialogs |
 | `FritzChatMarkdown` | Selectable Textual rendering with optional offline attachment handling |
-| `FritzState` | Host-owned SQLite connections, bound values, transactions, ordered migrations and schema validation; no app models, Sparkle or inference dependency |
+| `FritzState` | Host-owned SQLite connections, bound values, transactions, ordered migrations and schema validation |
 | `FritzUpdates` | Sparkle configuration validation, updater lifecycle and required-update state |
-| `FritzApp` | Executable module: scenes, chat persistence, observable app stores, settings and chat UI, app-specific process configuration |
+| `FritzApp` | Application scenes, chat persistence, observable stores, settings and chat composition, app-specific process configuration |
 
 The `Fritz` scheme builds the full application. `app/Package.swift` supplies the
 `FritzApp` executable for Swift tests. Use `mise build` for a complete signed
@@ -202,7 +202,7 @@ model store, and `local::generate_with_engine` uses that host-created engine.
 
 ## Tabs and split panes
 
-Swift Component Catalog exports [Bonsplit](https://github.com/gabriel/swift-component-catalog/tree/03910e3b1b09df8fbb2844bc90ccf069a5717a7e/Packages/Bonsplit),
+Swift Component Catalog exports [Bonsplit](https://github.com/gabriel/swift-component-catalog/tree/12bd823d40d88459933856973cbef603a3488c0a/Packages/Bonsplit),
 a self-contained MIT-licensed package. It includes the REL tab customization: rounded selected
 tab shoulders, adaptive strip/content/hover colors, reserved close targets,
 passive AppKit hover tracking, compact tabs with tail-truncated titles and reduced
@@ -559,8 +559,15 @@ the host owns the setup flow and decides when to show the action.
 
 Use `ChatProjectSetup` and `ChatProjectSettings` for project editing.
 `ChatProjectsSplitView`, `ChatWorkspaceToolbar` and `ChatHistoryPopover` share
-navigation, search, archiving and deletion. `ChatConversation` owns scroll
-position and composer placement. Hosts provide rows, history loading and actions.
+navigation, search, archiving and deletion. For an inline thread list like
+Hancho’s, put `ProjectChatThreads` in the sidebar of a `NavigationSplitView`.
+Conform the host’s projects to `ChatThreadProject` and chats to `ChatThreadItem`
+or use `ChatHistoryItem`. Supply stable chat IDs across projects, pass the
+current project and chat IDs, and handle selection, edits and delete
+confirmation in the host. Empty projects remain available for new chats.
+
+`ChatConversation` owns scroll position and composer placement.
+Hosts provide rows, history loading and actions.
 Use `ChatMarkdown(text, allowsAttachments: false)` for offline replies.
 
 `LocalModelsWindow` and `LocalModelsCatalog` present the same titled, searchable

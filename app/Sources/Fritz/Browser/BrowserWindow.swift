@@ -1,5 +1,6 @@
 import Bonsplit
 import Fritz
+import FritzUI
 import SwiftUI
 
 extension Notification.Name {
@@ -203,7 +204,7 @@ final class BrowserSidebar {
             target.size.width += min(520, max(0, screen.visibleFrame.maxX - frame.maxX))
         } else {
             guard expansion > 0 else { return }
-            target.size.width = max(ChatVisualStyle.minimumWindowWidth, frame.width - expansion)
+            target.size.width = max(ChatLayout.minimumWindowWidth, frame.width - expansion)
         }
         if target != frame { window.setFrame(target, display: false) }
         expansion = isPresented ? max(0, window.frame.width - frame.width) : 0
@@ -218,7 +219,7 @@ struct BrowserWorkspace<Content: View>: View {
     var body: some View {
         GeometryReader { geometry in
             content()
-                .frame(width: max(ChatVisualStyle.minimumWindowWidth, geometry.size.width - sidebar.reservedWidth),
+                .frame(width: max(ChatLayout.minimumWindowWidth, geometry.size.width - sidebar.reservedWidth),
                        height: geometry.size.height)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .overlay(alignment: .trailing) {
@@ -232,7 +233,7 @@ struct BrowserWorkspace<Content: View>: View {
                     }
                 }
         }
-        .frame(minWidth: ChatVisualStyle.minimumWindowWidth, minHeight: 440)
+        .frame(minWidth: ChatLayout.minimumWindowWidth, minHeight: 440)
         .background(BrowserWindowAnchor(sidebar: sidebar))
         .onChange(of: tabs.session) { tabs.saveSession() }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)) { event in

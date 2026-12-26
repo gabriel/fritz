@@ -27,11 +27,6 @@ struct IntegrationApproval: Identifiable, Codable {
     }
 }
 
-enum ConnectedAppIssue: Equatable {
-    case denied(String)
-    case failure(String)
-}
-
 @MainActor @Observable final class DesktopIntegrations {
     enum Access: String, Codable, CaseIterable, Identifiable {
         case contacts = "Contacts"

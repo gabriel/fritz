@@ -24,7 +24,7 @@ struct ChatMessageRow: View {
 
     var body: some View {
         let wasStopped = !isActive && message.wasStoppedByUser
-        VStack(alignment: .leading, spacing: ChatVisualStyle.transcriptSpacing) {
+        VStack(alignment: .leading, spacing: ChatLayout.transcriptSpacing) {
             if message.role == "user" {
                 if !message.attachmentNames.isEmpty {
                     VStack(alignment: .trailing, spacing: 4) {
