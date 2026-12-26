@@ -568,7 +568,7 @@ def main():
         # The host's decline is returned to the model and message text is absent from activity.
         service.send({"id": "integrations", "method": "chat", "params": request(
             model="integration-tools", folderPath=None, includeCalendar=True,
-            desktopTools=["channel_send", "draft_message", "search_messages", "search_past_chats", "load_skill"], desktopChannels=["whatsapp", "telegram", "slack"],
+            desktopTools=["channel_send", "draft_message", "search_messages", "search_past_chats", "search_this_chat", "load_skill"], desktopChannels=["whatsapp", "telegram", "slack"],
             skills={"daily-plan": "Review the daily itinerary."}, messages=[
                 {"role": "user", "content": "Check our previous plans and Messages for the venue, draft tomorrow's summary in Messages to +12025550123 and send it to WhatsApp."}
             ],
@@ -587,6 +587,9 @@ def main():
                 elif event["name"] == "search_past_chats":
                     assert json.loads(event["details"]) == {"query": "Private plans"}
                     result = {"chats": [{"excerpt": "Synthetic Private Appointment"}]}
+                elif event["name"] == "search_this_chat":
+                    assert json.loads(event["details"]) == {"query": "Private booking"}
+                    result = {"matches": [{"excerpt": "Private pier 7"}]}
                 elif event["name"] == "read_calendar_events":
                     result = {"events": [{"title": "Synthetic Private Appointment", "sourceURL": event_url}]}
                 elif event["name"] == "search_messages":
@@ -606,12 +609,12 @@ def main():
                 assert "Synthetic Private Appointment" not in json.dumps(event), event
                 assert all(value not in json.dumps(event) for value in
                            ("+12025550123", "Private venue", "private@example.com", "Private garden")), event
-                assert "Private plans" not in json.dumps(event), event
+                assert all(value not in json.dumps(event) for value in ("Private plans", "Private booking", "Private pier 7")), event
                 assert "Check the previous discussion first." not in json.dumps(event), event
             elif event["type"] in ("result", "error"):
                 assert event["type"] == "result", event
                 break
-        assert calls == ["load_skill", "search_past_chats", "read_calendar_events", "search_messages", "draft_message", "channel_send"], calls
+        assert calls == ["load_skill", "search_past_chats", "search_this_chat", "read_calendar_events", "search_messages", "draft_message", "channel_send"], calls
         print("PASS: desktop integration admission, proposed send relay and redacted tool activity")
         global_chat(service, request(model="project-tools", folderPath=None, messages=[
             {"role": "user", "content": "Look up the ferry in our trip project."}

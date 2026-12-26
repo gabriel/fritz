@@ -687,6 +687,12 @@ private struct CompactionReceipt: Decodable {
                                     result = await askUser(event.details, entryID: turn)
                                 } else if event.name == "search_past_chats", !options.disabled.contains(.history) {
                                     result = await repository.searchPastChats(event.details, excluding: threadID)
+                                } else if event.name == "search_this_chat" {
+                                    if options.canSearchThisChat(prepared.context) {
+                                        result = await repository.searchThisChat(event.details, thread: threadID, before: prepared.sequence)
+                                    } else {
+                                        result = ["error": "Search in this chat is unavailable for this turn."]
+                                    }
                                 } else if let name = event.name, let tool = ProjectTool(rawValue: name) {
                                     if options.canInspectProjects {
                                         result = await repository.projectTool(tool, details: event.details, from: threadID)

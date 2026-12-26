@@ -44,6 +44,18 @@ chat?” Fritz can search message previews and read earlier messages in the same
 project on demand. Starting a new chat keeps earlier transcripts out of the
 initial conversation context.
 
+In a long chat, you can also ask “Check our earlier messages here for the ferry
+number.” Fritz can look for a literal phrase in the original sent text, even
+after compaction. The selected model receives short matching excerpts, newest
+first, and can request more. For a single message over 1 MB, only its preview
+is searchable. Drafts, attachment contents and tool records stay out of the
+search. Temporary edits in **Context → Conversation** or to the summary
+disable this lookup until you restore the original history or switch chats.
+
+Turn off **Context → Tool Definitions → Search Chat History** to disable
+both lookups. This leaves the current conversation and saved memory settings
+unchanged. A remote chat model can receive matches when search is enabled.
+
 ## Projects
 
 Chat requires a project. When you launch Fritz without any projects, **Get Started**
@@ -381,8 +393,9 @@ These commands open local controls without sending the command to the model.
 FritzClaw stores memories on your Mac. By default, the app includes the
 current entries in each chat turn sent to the selected model, including
 remote providers. Turn off **Memories** in Context to omit the saved list.
-Automatic saving is a separate preference. Edits and deletions apply to subsequent turns. Earlier
-messages may still contain information discussed before the edit or deletion.
+Automatic saving is a separate preference. Edits and deletions change the list
+for subsequent turns. Earlier messages, summaries and search results can
+still contain the same information.
 
 ### Automatic memories
 
@@ -390,6 +403,13 @@ Turn on **Settings → Memory → Automatically Save Memories**. This is off by
 default. After a successful chat reply, Fritz can save one
 sentence from your latest message as a lasting fact or preference. It never
 scans past chats for memories.
+
+Fritz skips the entire message for automatic saving when it recognizes English
+phrases such as “don’t remember this,” “do not save this to memory,” or “off
+the record.” This check happens before sending candidates to the decision
+model. It can miss other wording. The message still goes to the chat model
+and remains in the transcript. For a reliable opt-out, leave **Automatically
+Save Memories** off. Use `/forget` to remove a fact you already saved.
 
 Fritz uses the [decision model](decision-models.md) selected in **Settings → Tools**
 even when **Enable Decision Tool** is off. The picker is available whenever
@@ -426,8 +446,8 @@ by **Save** resets just that section.
   **Compaction** controls automatic summaries and their instructions.
   **Memories** and **OpenUI** each have their own instructions and switch.
 - **Tool Definitions** lets you enable groups, edit active tool descriptions
-  and inspect their argument schemas. Asking questions, searching previous
-  chats and web research start enabled. Browser tools need a live tab mention.
+  and inspect their argument schemas. Asking questions, searching chat
+  history and web research start enabled. Browser tools need a live tab mention.
   Calendar, connected apps and channels follow their connection settings.
   If you disabled a group in an earlier version, choose **Enable** for that
   group here to resume using it. The decision tool requires separate setup.
@@ -463,9 +483,13 @@ by **Save** resets just that section.
   The expanded preview includes references and attachments.
 
 Switching models can change which summary applies. In **Settings → Harness**,
-chat uses the selected model’s limits by default. Automatic compaction summarizes
-older turns and keeps recent messages available. You can set a context budget,
-reserve room for the reply and choose how much recent history to keep.
+chat uses the selected model’s limits by default. Automatic compaction asks
+the selected model to retain decisions, corrections, exact details and open
+questions while keeping recent turns intact. If older messages are too large
+to summarize or the request fails, Fritz uses excerpts from the beginning and
+recent exchanges in that history. Either method can lose details. The original
+messages remain in the chat. You can set a context budget, reserve room for the
+reply and choose how much recent history to keep.
 See [local context and memory](local-models.md#context-and-memory) for how Fritz
 sizes the window on your Mac.
 

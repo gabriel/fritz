@@ -98,6 +98,8 @@ the attached folder, with redundant separators and `.` components removed.
 The app uses it for the open chat’s Context window. Worker events still omit
 the file contents. This field does not add another copy to the model prompt.
 
+### Context budgets and compaction
+
 Model discovery returns a `context` object for each model. `windowTokens`
 is the advertised model window, `inputTokens` and `outputTokens` are separate
 caps where published, and `effectiveWindowTokens` is a reported route or
@@ -140,10 +142,24 @@ The fallback is 32,768 tokens for unknown remote models and an automatic
 4,096-token budget for Ollama until it reports a runtime window. The app
 passes the selected model’s live limits in `context.reportedContext`. Rig estimates tokens for messages, instructions, and tool
 definitions. Reported model usage refines the estimate between tool rounds.
-Compaction summarizes older complete turns with the selected model in a bounded,
-tool-free request. When that request cannot complete, Fritz emits an activity
-event and uses bounded transcript excerpts. A recognized context rejection
-before any text is streamed can trigger one compaction retry.
+Compaction summarizes older complete turns with the selected model in a
+tool-free request of up to 1,024 output tokens and 45 seconds. The summary
+prompt includes the previous checkpoint when present. In older messages with
+typed tool records it keeps the tool names and success or failure but omits
+raw arguments and results. Existing prose can still quote tool data. The
+summary request does not load the saved profile. The answering model receives
+the current profile separately when enabled.
+
+Fritz keeps a generated summary only if it fits in the next request and
+contains at most 4,096 characters. If the input or output is too large or
+the summary call fails, Fritz emits an activity event and uses up to 1,536
+characters of transcript excerpts. The first entry or prior checkpoint shares
+this space with recent exchanges. Fritz keeps both ends of long entries. The
+retained suffix, system prompt and tool definitions determine how much space
+remains. If an explicit
+cap leaves too little room for even a short excerpt, Fritz reports the budget
+error without replacing the checkpoint. A recognized context rejection before
+any text is streamed can trigger one compaction retry.
 
 The optional top-level `compactionInstructions` string (up to 16 KiB) sets
 the focus for future summary requests. Omission uses the harness default.
@@ -178,13 +194,15 @@ the effective window in `contextTokens`, and an `estimated` flag. Each model cal
 reports an estimate before sending and updates it after completion. Reported usage
 includes prompt and reply tokens. Compaction calls do not count toward this figure.
 
-Clients sending `context` receive `context_compacted` events containing `summary`
-and `prefixMessages`, the count of initial wire messages covered by the
-summary. The app saves this derived context with the thread, model, connection,
+Clients sending `context` receive `context_compacted` events containing `summary`,
+`strategy` (`model` or `excerpts`) and `prefixMessages`, the count of initial wire
+messages covered by the summary. The app saves this derived context with the thread, model, connection,
 and budget settings. To resume it, place the summary first and set
 `context.hasPreviousSummary` to true. Compaction preserves the latest user
 prompt and the provider-native suffix. The full transcript remains in the
 workspace database.
+
+### Model startup and options
 
 Local chat startup emits `model_loading` events with `progress` from zero to one
 as llama.cpp loads the model weights. The existing activity event with
@@ -368,6 +386,10 @@ With automatic memories enabled, the Mac app queues `memory.generate` after
 saving a successful chat turn. It sends `{decisionModel,candidates}` with the
 app decision preference and up to four sentences of at most 512 UTF-8
 bytes each from the original user message. The queue holds four pending jobs.
+Before selecting any sentences the app checks the entire message for common
+English requests to skip saving, including questions and text after the fourth
+sentence. A match suppresses that generation request. It has no effect on the
+chat request, transcript, previous memories or subsequent messages.
 Disabling generation, changing the decision model, confirming deletion of a
 memory or quitting cancels queued and active work. The agent returns `{added:bool}`.
 
@@ -843,6 +865,18 @@ or an error. No paths are accepted. Activity may show the enabled name, omits
 the body and is excluded from later tool history. A skill cannot register
 tools or change approval requirements.
 
+**Search Chat History** controls both current and previous chat lookups. With
+earlier context and no temporary history edits, the desktop app advertises
+`search_this_chat` to the chat model. Supply a literal, case-insensitive
+`query` of 1–120 Unicode scalars. The app restricts reads to completed sent
+text in the active chat before the current turn. The caller cannot select a
+chat. The result contains up to four `matches` in descending sequence order,
+each with `sequence`, `role`, `sentUTC` and one `excerpt` of up to 384 scalars.
+Repeat with `nextCursor` as the string `cursor` to continue, even after zero
+matches. One page searches up to 128 entries and 1,000,000 bytes of text.
+For messages larger than this limit it searches the 5 KiB preview and returns
+`previewOnly: true` for the page. Workers do not receive this tool.
+
 By default, desktop chat advertises the read-only `search_past_chats` tool. An empty
 object lists recent chats. An optional `query` (up to 120 characters) matches
 literal text in the first 5 KiB of each message. Up to ten results in `chats`
@@ -979,16 +1013,18 @@ recent_messages, summary_max_chars })` and delegate the model's
 `Some(session.conversation())` on every turn, including turns that need no
 further reduction. Compaction runs before the
 host's `prepare` hook, so budget policy sees the actual bounded request history.
-The Fritz app enables the default 16,000 approximate readable-text token
-threshold, up to eight recent messages, and 4,000-character summary. Embedding hosts
-opt in explicitly. The summary contains bounded excerpts of older user and
-assistant text labeled as untrusted transcript data; it excludes tool payloads,
-images and opaque reasoning. Retained tool receipts keep their complete calls,
-and the native suffix retains exact reasoning/signature fields. Current system
-instructions remain outside the compacted prefix. A large recent suffix may
-still exceed the provider limit; compaction does not truncate active tool pairs
-or replace provider context errors. This is deterministic transcript reduction,
-not an additional model request.
+Fritz requests without `context` use a default threshold of approximately
+16,000 readable-text tokens, up to eight recent messages and a 4,000-character
+summary. Embedding hosts opt in explicitly. This path needs no model call.
+It shares the excerpt budget between the first entry and recent exchanges,
+preserving both ends of long messages. It labels these excerpts as untrusted
+transcript data and excludes native tool payloads, images and opaque reasoning.
+Retained tool receipts keep their complete calls and the native suffix retains
+exact reasoning and signature fields. Current system instructions remain
+outside the compacted prefix. A large recent suffix can still exceed the
+provider limit. Fritz preserves active tool pairs and surfaces provider errors.
+Desktop chat sends `context` and uses the model-specific budget described
+under [Context budgets and compaction](#context-budgets-and-compaction).
 
 ## Bundled executable layout
 

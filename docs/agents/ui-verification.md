@@ -172,11 +172,18 @@ the following surfaces, include these behaviors:
   Confirm /remember prefills the field for review, check /memories, and compare
   Chat Context with a mock request after compaction. Verify /forget
   requires confirmation and that deletion removes the entry from the next memory snapshot.
+  In a compacted chat, check the **Search Chat History** group, confirm a lookup
+  finds original sent text outside the summary, and check the activity icon
+  without exposing the query or result. Edit the summary temporarily and check
+  that only current-chat search disappears. Disable the group and check both
+  history tools disappear.
   Enable Automatically Save Memories in a disposable profile with a mock
   decision provider. Check that a new fact appears once with the Automatic label
   in an open list, that editing clears the label, and that deletion survives
   relaunch. Check an unavailable decision model, a cancelled chat and disabling
-  generation during a judgment. Verify a fresh profile still defaults to off.
+  generation during a judgment. Verify an explicit “don’t remember this” at
+  the end of a message skips the judgment and the next eligible message still
+  works. Verify a fresh profile still defaults to off.
   In both New Project and Project Settings, select Advanced. Click the title,
   empty space and trailing chevron of Instructions. Check that Space toggles
   the focused row and that selecting expanded text keeps the row open.

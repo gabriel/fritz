@@ -24,7 +24,7 @@ enum ChatToolGroup: String, Codable, CaseIterable {
         switch self {
         case .skills: "Skills"
         case .questions: "Ask Questions"
-        case .history: "Search Previous Chats"
+        case .history: "Search Chat History"
         case .web: "Web Search"
         case .browser: "Browser"
         case .calendar: "Calendar"
@@ -111,6 +111,10 @@ struct ChatContextOptions: Equatable {
     let toolDescriptions: [String: String]
     let historyEdits: ContextHistoryEdits
 
+    func canSearchThisChat(_ messages: [ContextMessage]) -> Bool {
+        !disabled.contains(.history) && historyEdits.isEmpty && messages.count > 1
+    }
+
     func loadSkill(_ details: String?) -> [String: Any] {
         guard let details,
               let arguments = try? JSONDecoder().decode([String: String].self, from: Data(details.utf8)),
@@ -158,6 +162,7 @@ struct ChatContextOptions: Equatable {
         }
         if !disabled.contains(.questions) { tools.append("ask_user") }
         if !disabled.contains(.history) { tools.append("search_past_chats") }
+        if canSearchThisChat(messages) { tools.append("search_this_chat") }
         if canInspectProjects { tools += ProjectTool.allCases.map(\.rawValue) }
         if !disabled.contains(.web) { tools += WebResearch.Tool.allCases.map(\.rawValue) }
         if !disabled.contains(.integrations), let integrations {
@@ -232,7 +237,7 @@ struct ChatContextPreview: Decodable {
             switch name {
             case "load_skill": .skills
             case "ask_user": .questions
-            case "search_past_chats": .history
+            case "search_past_chats", "search_this_chat": .history
             case _ where ProjectTool(rawValue: name) != nil: .history
             case "read_calendar_events": .calendar
             case "evaluate_decision": .decision

@@ -106,6 +106,18 @@ fn user_prompt(message: &Message) -> bool {
 }
 
 impl Budget {
+    /// Output token limit and remaining UTF-16 units for the summary body.
+    /// Rig charges one token per 3.5 units. Reserve 32 tokens for its frame.
+    pub(super) fn summary_space(
+        &self,
+        retained: &[Message],
+        (system, tools): (&str, &str),
+    ) -> (usize, usize) {
+        let used = request_tokens((Some(system), Some(tools)), retained, None);
+        let available = self.input.saturating_sub(used).saturating_sub(32) as usize;
+        (available.min(self.output).min(1024), available * 7 / 2)
+    }
+
     pub(super) fn cut(
         &self,
         history: &[Message],

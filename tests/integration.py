@@ -17,6 +17,9 @@ from pinned_catalog import pinned_catalog
 
 ROOT = Path(__file__).resolve().parents[1]
 EXECUTABLE = Path(os.environ.get("FRITZ_TEST_BIN_DIR", ROOT / "target/debug")) / "fritz"
+sys.path.insert(0, str(ROOT / "evals"))
+import context_cases
+from run_tools import load_cases
 
 
 class AuthenticatedProvider(Provider):
@@ -73,7 +76,19 @@ class AuthenticatedProvider(Provider):
     def handle_chat(self, payload):
         history = payload["messages"]
         is_summary = "<conversation>" in history[-1]["content"]
-        if payload["model"] == "compact-test" and not is_summary:
+        if payload["model"] == "summary-error-test" and is_summary:
+            self.send_error(400)
+            return True
+        if payload["model"] == "summary-size-test" and is_summary:
+            # This provider ignores its output limit. The final correction is essential.
+            text = "Pier N3. " + "schedule " * 250 + "Correction: use pier W8."
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.end_headers()
+            event = dict(choices=[dict(delta=dict(content=text), finish_reason="stop")])
+            self.wfile.write(f"data: {json.dumps(event)}\n\ndata: [DONE]\n\n".encode())
+            return True
+        if payload["model"] in ("compact-test", "summary-error-test") and not is_summary:
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")
             self.end_headers()
@@ -213,6 +228,55 @@ def personal_memory(send, receive, connection_id):
     print("PASS: FritzClaw memory creation, editing, deletion, and per-turn chat context")
 
 
+def context_probes(send, receive, connection_id):
+    """Run the actual chat probes against a deliberately wrong answer. Inspect the wire independently."""
+    def run(method, params):
+        request_id = send(method, params)
+        events = []
+        while True:
+            event = receive()
+            assert event["id"] == request_id, event
+            events.append(event)
+            if event["type"] in ("result", "error"):
+                return dict(status=event["type"], events=events)
+
+    params = dict(connectionId=connection_id, model="compact-test", context=context_cases.CONTEXT)
+    for case in load_cases(ROOT / "evals/context_cases.json")["cases"]:
+        if case["target"] != "chat":
+            continue
+        index = len(Provider.requests)
+        with tempfile.TemporaryDirectory() as project:
+            turns = context_cases.evaluate(run, params, case, Path(project))
+        *setup, response = turns
+        assert all(turn["passed"] for turn in setup) and response["method"] == "chat", turns
+        misses = [c for c in response["checks"] if not c["passed"]]
+        assert [c["check"] for c in misses] == ["answer"] and not response["passed"], (case["id"], misses)
+        calls = Provider.requests[index:]
+        assert len(calls) == response["model_calls"] and response["usage_complete"]
+        system, *messages = calls[-1]["messages"]
+        assert system["role"] == "system" and all("tools" not in call for call in calls)
+        if "memory" in case:
+            assert case["memory"] not in json.dumps(calls[:-1])
+            if case.get("share", True) and not case.get("delete"):
+                assert json.loads(system["content"].splitlines()[-1]) == [case.get("edit", case["memory"])]
+            if "edit" in case or case.get("delete") or not case.get("share", True):
+                assert case["memory"] not in json.dumps(calls)
+            assert case["memory"] not in json.dumps(messages)
+        if "history" in case:
+            checkpoint, *messages = messages
+            if case["strategy"] == "model":
+                prompt = calls[0]["messages"][-1]["content"]
+                assert prompt.index("NR-72") < prompt.index("Thursday") and case["message"] not in prompt
+                assert "Saved context from the mock model." in checkpoint["content"]
+            else:
+                assert len(calls) == 1
+                assert all(fact in checkpoint["content"] for fact in ("BW-37", "Delft", "Wednesday"))
+        assert messages == context_cases.messages(case)[len(case.get("history", [])):]
+        for entry in run("memory.list", {})["events"][-1]["result"]["entries"]:
+            assert run("memory.delete", dict(id=entry["id"]))["status"] == "result"
+    print("PASS: Context probe checkpoints, profile isolation and rejection of wrong answers")
+
+
 def context_discovery(send, receive, endpoint):
     fixtures = {
         "anthropic": {"inputTokens": 200000, "outputTokens": 64000},
@@ -271,7 +335,7 @@ def context_management(send, receive, connection_id):
     assert "Retain flight numbers." in calls[0]["messages"][-1]["content"]
     assert "Retain flight numbers." not in calls[1]["messages"][0]["content"]
     receipt, = (event for event in events if event["type"] == "context_compacted")
-    assert receipt["prefixMessages"] == 2, receipt
+    assert receipt["prefixMessages"] == 2 and receipt["strategy"] == "model", receipt
     assert calls[1]["messages"][1]["content"] == receipt["summary"]
     assert calls[1]["messages"][2:] == messages[receipt["prefixMessages"]:]
     assert "Saved context from the mock model." in receipt["summary"]
@@ -289,6 +353,74 @@ def context_management(send, receive, connection_id):
     events = chat("compact-test", resumed, {**options, "hasPreviousSummary": True})
     assert len(Provider.requests[index:]) == 1
     assert all(event["type"] != "context_compacted" for event in events)
+
+    index = len(Provider.requests)
+    events = chat("summary-error-test", messages, options)
+    receipt, = (e for e in events if e["type"] == "context_compacted")
+    assert receipt["strategy"] == "excerpts" and "Old itinerary" in receipt["summary"]
+    attempt, answer = Provider.requests[index:]
+    assert "<conversation>" in attempt["messages"][-1]["content"]
+    assert answer["messages"][1:] == [user(receipt["summary"]), *messages[2:]]
+
+    # A maximal excerpt would push this turn over the explicit input budget.
+    large = user("q" * 9700)
+    events = chat("compact-test", [user("🧭" * 9000), assistant("Meet at W8."), large], options)
+    estimate, *_ = (e for e in events if e["type"] == "context_usage")
+    assert estimate["estimated"] and estimate["usedContextTokens"] <= 3072, estimate
+    assert "Meet at W8." in Provider.requests[-1]["messages"][1]["content"]
+    assert Provider.requests[-1]["messages"][-1] == large
+
+    # Never persist a partial summary ending before a correction.
+    index = len(Provider.requests)
+    events = chat("summary-size-test", [user("Pier N3. " + "schedule " * 250),
+                                        assistant("Correction: use pier W8."), large], options)
+    attempt, answer = Provider.requests[index:]
+    receipt, = (e for e in events if e["type"] == "context_compacted")
+    assert 0 < attempt["max_tokens"] < 1024
+    assert "pier W8" in receipt["summary"] and answer["messages"][1]["content"] == receipt["summary"]
+    assert receipt["strategy"] == "excerpts" and answer["messages"][-1] == large
+
+    # Saved receipts can dwarf the actual dialogue. The summary model needs
+    # the status, and raw payloads must stay out of the extra request.
+    index = len(Provider.requests)
+    tools = [dict(id="call_old", name="read_file", arguments='{"path":"OLD_PATH"}',
+                  result=json.dumps("OLD_BODY" * 2500), failed=True)]
+    transcript = [user("Check ticket Z472."), dict(assistant("The reservation is unverified."), tools=tools),
+                  *messages[2:]]
+    chat("compact-test", transcript, options)
+    prompt, answer = Provider.requests[index:]
+    summary_request = prompt["messages"][-1]["content"]
+    assert all(term in summary_request for term in ("Z472", "unverified", "read_file", "failed"))
+    assert "OLD_" not in summary_request and "tools" not in prompt
+    assert answer["messages"][2:] == messages[2:]
+
+    # Both the original decision and later corrections must survive when the
+    # prefix is too big for a summary request, including on the next reduction.
+    tight = dict(options, keepRecentTokens=256)
+    question = user("What is our current booking? " + "context " * 140)
+    history = [
+        user("Ferry F42 to Malmö. " + "timetable " * 1800 + "Bring Zoë's bicycle."),
+        dict(assistant("The initial booking is Tuesday at 10:00."), tools=[
+            dict(id="call_ticket", name="read_file", arguments='{"path":"RAW_TOOL_ARG"}',
+                 result='"RAW_TOOL_OUTPUT"', failed=False)]),
+        user("Correction: Friday at 14:35. Keep the bicycle."),
+        assistant("The seat is still unconfirmed."),
+    ]
+    for facts in (["F42", "Malmö", "Zoë", "Friday at 14:35", "unconfirmed"],
+                  ["F42", "Friday at 14:35", "seat 12B", "pier 7"]):
+        index = len(Provider.requests)
+        events = chat("compact-test", history + [question], tight)
+        receipt, = (e for e in events if e["type"] == "context_compacted")
+        assert receipt["prefixMessages"] == len(history) and receipt["strategy"] == "excerpts"
+        summary = receipt["summary"]
+        assert all(fact in summary for fact in facts), (facts, summary)
+        assert summary.count("<summary>") == 1 and len(summary) < 1700
+        assert "RAW_TOOL" not in summary and question["content"] not in summary
+        answer, = Provider.requests[index:]
+        assert answer["messages"][1:] == [user(summary), question]
+        tight["hasPreviousSummary"] = True
+        history = [user(summary), user("Update to seat 12B. " + "manifest " * 1600),
+                   assistant("The departure is from pier 7.")]
 
     index = len(Provider.requests)
     events = chat("compact-test", messages, {**options, "automaticCompaction": False}, success=False)
@@ -659,6 +791,7 @@ def main():
         context_discovery(send, receive, endpoint)
         context_management(send, receive, connection["id"])
         personal_memory(send, receive, connection["id"])
+        context_probes(send, receive, connection["id"])
         assert Path(env["FRITZ_WORKSPACE_DIR"], "personal-memory").is_dir()
         assert not Path(directory, "personal-memory").exists()
         # Imported configurations may omit keys, but malformed batches write nothing.

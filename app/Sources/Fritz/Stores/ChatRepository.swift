@@ -15,7 +15,7 @@ actor ChatRepository {
     private static let summaryBytes = 4_000
     static let contextByteLimit = 1_000_000
     private static let nonReplayableTools = """
-        'search_past_chats', 'list_projects', 'inspect_project', 'search_project_chats',
+        'search_this_chat', 'search_past_chats', 'list_projects', 'inspect_project', 'search_project_chats',
         'read_calendar_events', 'load_skill', 'run_workers', 'worker_read', 'route_workers'
         """
     private static let contextVersion = 1
@@ -796,6 +796,57 @@ extension ChatRepository {
             return try searchChats(args, scope: .previous(current))
         } catch {
             return ["error": "Could not read chat history. Try again later."]
+        }
+    }
+
+    /// Search the original sent text, never a derived checkpoint. The host
+    /// supplies both bounds. A model cannot select another chat or a later turn.
+    func searchThisChat(_ details: String?, thread: UUID, before: Int64) -> HistoryResult {
+        guard let details,
+              let args = try? JSONDecoder().decode([String: String].self, from: Data(details.utf8)),
+              args.keys.allSatisfy({ ["query", "cursor"].contains($0) }),
+              let query = args["query"]?.trimmingCharacters(in: .whitespacesAndNewlines),
+              (1...120).contains(query.unicodeScalars.count),
+              let cursor = Int64(args["cursor"] ?? String(before)), cursor > 0, cursor <= before else {
+            return ["error": "Supply a search term up to 120 characters and an optional cursor from this chat."]
+        }
+        do {
+            try Task.checkCancellation()
+            let rows = try db().query("""
+                SELECT e.id, e.sequence, e.role, datetime(e.created_at, 'unixepoch') AS sent, e.preview, e.body_bytes
+                FROM entries e JOIN threads t ON t.id = e.thread_id JOIN navigation n ON n.thread_id = t.id
+                WHERE t.id = ? AND t.session = 1 AND t.archived = 0 AND e.status = 1 AND e.sequence < ?
+                ORDER BY e.sequence DESC LIMIT 129
+                """, [.id(thread), .integer(cursor)])
+            var matches: [HistoryResult] = []
+            var result: HistoryResult = [:]
+            var remaining = Int64(Self.contextByteLimit)
+            for (index, row) in rows.enumerated() {
+                try Task.checkCancellation()
+                let sequence = try row.number("sequence")
+                let size = try row.number("body_bytes")
+                let preview = try row.text("preview")
+                let oversized = size > Self.contextByteLimit
+                let cost = oversized ? Int64(preview.utf8.count) : size
+                guard index < 128, matches.count < 4, cost <= remaining else {
+                    result["nextCursor"] = String(sequence + 1)
+                    break
+                }
+                remaining -= cost
+                // Reassemble chunks so exact matches can straddle a streamed
+                // write or extend beyond the 5 KiB preview. Bound each page.
+                if oversized { result["previewOnly"] = true }
+                let text = oversized || size == preview.utf8.count ? preview : try fullBody(row.id("id"))
+                guard let match = text.range(of: query, options: [.caseInsensitive, .backwards]) else { continue }
+                let scalars = text.unicodeScalars
+                let start = scalars.index(match.lowerBound, offsetBy: -96, limitedBy: scalars.startIndex) ?? scalars.startIndex
+                matches.append(["sequence": sequence, "role": try row.text("role"), "sentUTC": try row.text("sent"),
+                                "excerpt": String(scalars[start...].prefix(384))])
+            }
+            result["matches"] = matches
+            return result
+        } catch {
+            return ["error": "Could not search this chat. Try again later."]
         }
     }
 
