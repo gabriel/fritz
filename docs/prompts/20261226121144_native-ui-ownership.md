@@ -13,3 +13,7 @@
 ## Delegated follow-up after the native keyboard test failed
 
 > Please fix Shift-Return in the mention composer. Read the modifiers on the delivered key using SwiftUI onKeyPress for Shift-Return on the focused field, and have MentionEditor perform the edit on its own current field editor, preserving marked text. Keep ordinary Return in the delegate. Remove the reliance on NSApp.currentEvent. Keep the existing test intact, run mise build and diff checks, commit, push and monitor the updated PR through completion. I will log this prompt alongside the original. Include the updated log in your commit.
+
+## Delegated browser test follow-up
+
+> Please fix the new browser test. Order the window and apply its content size before attaching the workspace, then capture the settled baseline. Compare the restored size to that baseline and the origin after collapse to the expanded origin, leaving the existing project column test intact. Run diff checks, commit with the prompt log I am updating, push and monitor the new head to completion.

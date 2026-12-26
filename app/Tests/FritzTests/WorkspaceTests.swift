@@ -296,19 +296,22 @@ private extension WorkspaceStore {
                                   styleMask: [.titled, .resizable], backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
             defer { window.close() }
-            let original = window.frame
-            window.contentView = host
             window.orderBack(nil)
+            window.setContentSize(NSSize(width: width, height: 680))
+            window.contentView = host
             host.layoutSubtreeIfNeeded()
+            let baseline = window.frame
             let deadline = ContinuousClock.now + .seconds(2)
-            while window.frame.width == original.width, ContinuousClock.now < deadline {
+            while window.frame.width == baseline.width, ContinuousClock.now < deadline {
                 try await Task.sleep(for: .milliseconds(10))
             }
-            XCTAssertGreaterThan(window.frame.width, original.width)
-            XCTAssertEqual(tabs.sidebar.reservedWidth, window.frame.width - original.width)
+            XCTAssertGreaterThan(window.frame.width, baseline.width)
+            XCTAssertEqual(tabs.sidebar.reservedWidth, window.frame.width - baseline.width)
             if width == 960 {
+                let expanded = window.frame
                 tabs.sidebar.toggle()
-                XCTAssertEqual(window.frame, original)
+                XCTAssertEqual(window.frame.size, baseline.size)
+                XCTAssertEqual(window.frame.origin, expanded.origin)
             }
             window.contentView = nil
         }
