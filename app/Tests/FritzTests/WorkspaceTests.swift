@@ -222,14 +222,15 @@ private extension WorkspaceStore {
         window.orderBack(nil)
         defer { controller.close() }
 
-        func layoutUntil(_ condition: () -> Bool, file: StaticString = #filePath, line: UInt = #line) async throws {
+        func layoutUntil(_ condition: () -> Bool, diagnostic: () -> String = { "" },
+                         file: StaticString = #filePath, line: UInt = #line) async throws {
             let deadline = ContinuousClock.now + .seconds(3)
             repeat {
                 host.layoutSubtreeIfNeeded()
                 if condition() { return }
                 try await Task.sleep(for: .milliseconds(10))
             } while ContinuousClock.now < deadline
-            XCTFail("Workspace did not finish updating", file: file, line: line)
+            XCTFail("Workspace did not finish updating: \(diagnostic())", file: file, line: line)
         }
 
         try await layoutUntil { window.toolbar?.items.isEmpty == false && actions.split != nil }
@@ -257,11 +258,21 @@ private extension WorkspaceStore {
             XCTAssertGreaterThanOrEqual(visibleChatWidth, ChatLayout.minimumDetailWidth, "Composer squeezed at \(width)")
         }
 
+        window.setContentSize(NSSize(width: 960, height: 680))
+        host.layoutSubtreeIfNeeded()
+        split.setPosition(316, ofDividerAt: 0)
+        host.layoutSubtreeIfNeeded()
         let originalWidth = chatPane.frame.width
+        let frameDiagnostics = {
+            "window=\(host.bounds), split=\(split.bounds), sidebar=\(sidebar.frame), " +
+                "chat=\(chatPane.frame), sidebarCollapsed=\(sidebarItem.isCollapsed)"
+        }
         actions.toggleSidebar()
-        try await layoutUntil { sidebarItem.isCollapsed && chatPane.frame.width >= split.bounds.width - 1 }
+        try await layoutUntil({ sidebarItem.isCollapsed && chatPane.frame.width >= split.bounds.width - 1 },
+                              diagnostic: frameDiagnostics)
         actions.toggleSidebar()
-        try await layoutUntil { !sidebarItem.isCollapsed && abs(chatPane.frame.width - originalWidth) <= 1 }
+        try await layoutUntil({ !sidebarItem.isCollapsed && abs(chatPane.frame.width - originalWidth) <= 1 },
+                              diagnostic: frameDiagnostics)
         XCTAssertTrue(actions.split === columns)
         XCTAssertTrue(state.workspace.selectedChat === chat)
         XCTAssertEqual(chat.draft, "Keep this draft")

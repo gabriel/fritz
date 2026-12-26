@@ -14,6 +14,13 @@ struct ProjectsSplitView<Sidebar: View, Detail: View>: NSViewControllerRepresent
         Coordinator(sidebar: sidebar, detail: detail)
     }
 
+    func sizeThatFits(_ proposal: ProposedViewSize, nsViewController: NSSplitViewController,
+                      context: Context) -> CGSize? {
+        guard let width = proposal.width, width.isFinite,
+              let height = proposal.height, height.isFinite else { return nil }
+        return CGSize(width: width, height: height)
+    }
+
     @MainActor final class Coordinator {
         let sidebar: NSHostingController<Sidebar>
         let detail: NSHostingController<Detail>
@@ -43,6 +50,7 @@ struct ProjectsSplitView<Sidebar: View, Detail: View>: NSViewControllerRepresent
         sidebar.collapseBehavior = .preferResizingSiblingsWithFixedSplitView
         let detail = NSSplitViewItem(viewController: context.coordinator.detail)
         detail.minimumThickness = ChatLayout.minimumDetailWidth
+        detail.holdingPriority = .defaultLow
         controller.splitViewItems = [sidebar, detail]
         controller.splitView.autosaveName = autosaveName
         actions.split = controller

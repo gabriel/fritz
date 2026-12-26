@@ -10,6 +10,10 @@
 
 > Monitor the ready PR for gabriel/fritz branch codex/appkit-workspace in /Users/gabe/.codex/worktrees/4da9/Fritz. Check every automatic job including the Mac mini. Diagnose and fix change-related failures, coordinating with me before editing. Follow AGENTS.md, use Mac mini CI for tests, commit and push fixes, recheck every changed head until green, and report final SHA, checks and blockers. Do not merge or launch the app.
 
+## Delegated sizing fix
+
+> Please fix the main-window sizing failure on #411. Make ProjectsSplitView accept the finite proposed workspace size via NSViewControllerRepresentable.sizeThatFits, so its preferred 240-point sidebar can shrink inside a 540-point window. Keep native sidebar holding priority above the detail but below required container sizing. Keep the 540-point, 320-point chat and visibility checks intact. For the toggle round trip use an explicitly positioned divider at the final wide size, wait for completed native collapse and expansion, and include actual frame diagnostics in case that still fails. Use your judgment on the details. Run mise build and git diff --check, include my updated prompt log in your fix commit, push and monitor the changed head to completion. Coordinate any additional fixes with me.
+
 ## Merge follow-up
 
 > merge all and move the skill into swift-skills repo but install it here too
