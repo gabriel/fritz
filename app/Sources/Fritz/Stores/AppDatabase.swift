@@ -1,5 +1,6 @@
 import Foundation
 import FritzState
+import FritzModelsRuntime
 import FritzUI
 
 /// The app owns this schema. FritzState owns SQLite connections and migrations.

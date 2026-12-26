@@ -3,7 +3,8 @@ import ModelCatalog
 import Observation
 import Synchronization
 import XCTest
-@testable import Fritz
+import Fritz
+@testable import FritzModelCore
 
 @MainActor
 final class RemoteModelCatalogTests: XCTestCase {
@@ -14,7 +15,7 @@ final class RemoteModelCatalogTests: XCTestCase {
         try PinnedCatalog.data().write(to: directory.appendingPathComponent("model-catalog-v1.signed"))
         let desktop = RemoteModelCatalog(workspace: directory, agent: AgentClient(executableURL: nil))
         XCTAssertNotNil(desktop.error)
-        XCTAssertEqual(desktop.catalogVersion, ModelCatalogSnapshot.bundled.pricing.catalog_version)
+        XCTAssertEqual(desktop.catalogVersion, ModelCatalogSnapshot.bundled.pricing.version)
         XCTAssertFalse(desktop.chatModels.isEmpty)
         XCTAssertFalse(NativeModelDescriptor.catalog.isEmpty)
     }
@@ -29,7 +30,7 @@ final class RemoteModelCatalogTests: XCTestCase {
             changed.withLock { $0 = true }
         }
         var root = try XCTUnwrap(JSONSerialization.jsonObject(with: PinnedCatalog.data()) as? [String: Any])
-        root["catalog_version"] = initial.pricing.catalog_version + 1
+        root["catalog_version"] = initial.pricing.version + 1
         var inventory = try XCTUnwrap(root["local_chat"] as? [String: Any])
         var models = try XCTUnwrap(inventory["models"] as? [[String: Any]])
         var added = try XCTUnwrap(models.first { $0["status"] as? String != "unavailable" })
@@ -40,7 +41,7 @@ final class RemoteModelCatalogTests: XCTestCase {
         inventory["models"] = models
         root["local_chat"] = inventory
         let data = try JSONSerialization.data(withJSONObject: root)
-        let candidate = try await ModelCatalogSnapshot.prepare(data)
+        let candidate = try JSONDecoder().decode(ModelCatalogSnapshot.self, from: data)
         XCTAssertFalse(changed.withLock { $0 })
         XCTAssertNil(active.snapshot.guidance["fritz"]?["new-gguf"])
         active.install(candidate)
@@ -48,7 +49,7 @@ final class RemoteModelCatalogTests: XCTestCase {
         XCTAssertEqual(active.snapshot.native.chat.last?.id, "new-gguf")
         XCTAssertEqual(active.snapshot.guidance["fritz"]?["new-gguf"]?.description, "A new local model")
         active.install(initial)
-        XCTAssertEqual(active.snapshot.pricing.catalog_version, initial.pricing.catalog_version + 1)
+        XCTAssertEqual(active.snapshot.pricing.version, initial.pricing.version + 1)
 
         for key in ["remote_decision", "reviewed_openai", "model_info", "local_chat"] {
             var invalid = root

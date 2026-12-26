@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import Fritz
+import FritzUI
 import FritzUpdates
 import OpenUI
 

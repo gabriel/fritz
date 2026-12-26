@@ -115,6 +115,8 @@ description = "Compile the Swift test packages"
 shell = "{{ vars.locked_shell }}"
 run = '''
 swift build --build-tests --scratch-path "$FRITZ_SWIFT_BUILD" --cache-path "$FRITZ_SWIFT_CACHE"
+swift build --build-tests --package-path "$FRITZ_SWIFT_BUILD/checkouts/swift-component-catalog" \
+  --scratch-path "$FRITZ_COMPONENT_SWIFT_BUILD" --cache-path "$FRITZ_SWIFT_CACHE" --force-resolved-versions
 swift build --build-tests --package-path app --scratch-path "$FRITZ_APP_SWIFT_BUILD" --cache-path "$FRITZ_SWIFT_CACHE"
 '''
 
@@ -149,12 +151,14 @@ python3 tests/test_milestone_selection_eval.py
 '''
 
 [tasks.test-swift-local]
-description = "Run the Swift library and app tests"
+description = "Run the Swift library, shared component and app tests"
 shell = "{{ vars.locked_shell }}"
 run = '''
 set -f
 set -- ${SWIFT_TEST_FLAGS:-}
 swift test "$@" --scratch-path "$FRITZ_SWIFT_BUILD" --cache-path "$FRITZ_SWIFT_CACHE"
+swift test "$@" --package-path "$FRITZ_SWIFT_BUILD/checkouts/swift-component-catalog" \
+  --scratch-path "$FRITZ_COMPONENT_SWIFT_BUILD" --cache-path "$FRITZ_SWIFT_CACHE" --force-resolved-versions
 swift test "$@" --package-path app --scratch-path "$FRITZ_APP_SWIFT_BUILD" --cache-path "$FRITZ_SWIFT_CACHE"
 '''
 
