@@ -106,6 +106,19 @@ fn user_prompt(message: &Message) -> bool {
 }
 
 impl Budget {
+    /// Remaining space for an excerpt, in Unicode scalars. Rig charges one
+    /// token per 3.5 UTF-16 units. Allow two units per scalar and reserve
+    /// 32 tokens for the SummaryState frame around the text.
+    pub(super) fn summary_space(
+        &self,
+        retained: &[Message],
+        (system, tools): (&str, &str),
+    ) -> usize {
+        let used = request_tokens((Some(system), Some(tools)), retained, None);
+        let available = self.input.saturating_sub(used).saturating_sub(32);
+        (available * 7 / 4) as usize
+    }
+
     pub(super) fn cut(
         &self,
         history: &[Message],
