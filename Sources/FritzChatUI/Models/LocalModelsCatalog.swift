@@ -29,6 +29,8 @@ public struct LocalModelsCatalog<Sources: View, Kinds: View, Actions: View, Deta
     private let openFile: (() -> Void)?
     private let importStatus: String?
     private let importModel: () -> Void
+    private let isRefreshingCatalog: Bool
+    private let refreshCatalog: (@MainActor () async -> String?)?
     private let sources: Sources
     private let kinds: Kinds
     private let actions: (String) -> Actions
@@ -36,6 +38,8 @@ public struct LocalModelsCatalog<Sources: View, Kinds: View, Actions: View, Deta
     private let hardware = LocalModelHardware.current
     @Binding private var selection: String?
     @State private var query = ""
+    @State private var catalogCurrent = false
+    @State private var refreshError: String?
     @State private var lineWidth: CGFloat?
     @State private var showingArchive = false
     @State private var requiredCapabilities: Set<String> = []
@@ -45,10 +49,13 @@ public struct LocalModelsCatalog<Sources: View, Kinds: View, Actions: View, Deta
     @AppStorage("localModels.runnableOnly") private var runnableOnly = false
     @AppStorage("localModels.abliteratedOnly") private var abliteratedOnly = false
 
+    /// The host supplies its current activity and a manual check that returns
+    /// a user-facing error on failure, or nil once the catalog is current.
     public init(rows: [LocalModelRow], selection: Binding<String?>, capabilities: Set<String>? = nil,
                 allowsDownloadFilters: Bool = true, clearHostFilters: (() -> Void)? = nil,
                 resetID: UUID? = nil, openFile: (() -> Void)? = nil,
                 importStatus: String? = nil, importModel: @escaping () -> Void,
+                isRefreshingCatalog: Bool = false, refreshCatalog: (@MainActor () async -> String?)? = nil,
                 @ViewBuilder sources: () -> Sources = { EmptyView() },
                 @ViewBuilder kinds: () -> Kinds = { EmptyView() },
                 @ViewBuilder actions: @escaping (String) -> Actions = { _ in EmptyView() },
@@ -62,6 +69,8 @@ public struct LocalModelsCatalog<Sources: View, Kinds: View, Actions: View, Deta
         self.openFile = openFile
         self.importStatus = importStatus
         self.importModel = importModel
+        self.isRefreshingCatalog = isRefreshingCatalog
+        self.refreshCatalog = refreshCatalog
         self.sources = sources()
         self.kinds = kinds()
         self.actions = actions
@@ -121,6 +130,19 @@ public struct LocalModelsCatalog<Sources: View, Kinds: View, Actions: View, Deta
                 .help("Show a single list or group the same results by family")
             }
             ToolbarItemGroup(placement: .primaryAction) {
+                if let refreshCatalog {
+                    Button("Refresh Catalog", systemImage: catalogCurrent ? "checkmark" : "arrow.clockwise") {
+                        catalogCurrent = false
+                        Task {
+                            refreshError = await refreshCatalog()
+                            catalogCurrent = refreshError == nil
+                        }
+                    }
+                    .keyboardShortcut("r")
+                    .disabled(isRefreshingCatalog)
+                    .symbolEffect(.rotate, options: .repeating, isActive: isRefreshingCatalog)
+                    .help(isRefreshingCatalog ? "Refreshing Catalog…" : catalogCurrent ? "Catalog Is Up to Date" : "Refresh Catalog")
+                }
                 Button("Pick a Random Model", systemImage: "shuffle") {
                     selection = results.randomID(excluding: selection)
                 }
@@ -141,6 +163,14 @@ public struct LocalModelsCatalog<Sources: View, Kinds: View, Actions: View, Deta
                 .help("Import from Hugging Face…")
             }
         }
+        .task(id: catalogCurrent) {
+            guard catalogCurrent else { return }
+            do { try await Task.sleep(for: .seconds(2)) } catch { return }
+            catalogCurrent = false
+        }
+        .alert("Couldn’t Refresh Catalog", isPresented: Binding(
+            get: { refreshError != nil }, set: { if !$0 { refreshError = nil } }
+        )) { Button("OK") {} } message: { Text(refreshError ?? "") }
         .onChange(of: ids, initial: true) {
             if let selection, !ids.contains(selection) { self.selection = nil }
         }
