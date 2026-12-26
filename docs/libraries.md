@@ -542,8 +542,15 @@ the host owns the setup flow and decides when to show the action.
 
 Use `ChatProjectSetup` and `ChatProjectSettings` for project editing.
 `ChatProjectsSplitView`, `ChatWorkspaceToolbar` and `ChatHistoryPopover` share
-navigation, search, archiving and deletion. `ChatConversation` owns scroll
-position and composer placement. Hosts provide rows, history loading and actions.
+navigation, search, archiving and deletion. For an inline thread list like
+Hancho’s, put `ProjectChatThreads` in the sidebar of a `NavigationSplitView`.
+Conform the host’s projects to `ChatThreadProject` and chats to `ChatThreadItem`
+or use `ChatHistoryItem`. Supply stable chat IDs across projects, pass the
+current project and chat IDs, and handle selection, edits and delete
+confirmation in the host. Empty projects remain available for new chats.
+
+`ChatConversation` owns scroll position and composer placement.
+Hosts provide rows, history loading and actions.
 Use `ChatMarkdown(text, allowsAttachments: false)` for offline replies.
 
 `LocalModelsWindow` and `LocalModelsCatalog` present the same titled, searchable
