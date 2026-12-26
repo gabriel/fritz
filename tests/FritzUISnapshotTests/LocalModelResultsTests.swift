@@ -9,12 +9,17 @@ final class LocalModelResultsTests: XCTestCase {
     private func row(_ id: String, family: String? = nil, memory: Int = 8, released: String? = nil,
                      passed: Int? = nil, archived: Bool = false, verified: Bool? = nil, tested: Bool = false,
                      installed: Bool = false, running: Bool = false, capabilities: [String] = [],
-                     category: AIModelCategory = .llm, state: LocalModelInstallState? = nil) throws -> LocalModelRow {
+                     category: AIModelCategory = .llm, state: LocalModelInstallState? = nil,
+                     weights: UInt64? = nil, cache: UInt64? = nil) throws -> LocalModelRow {
         var properties: [String: Any] = [
             "id": id, "name": id, "family": family ?? id, "size": memory * 1_000_000_000,
             "memory_gb": memory, "category": category.rawValue, "archived": archived,
             "license_url": "https://example.com/license", "capabilities": capabilities,
         ]
+        if let weights { properties["size"] = weights }
+        if let cache {
+            properties["kv_cache_estimate"] = ["tokens": 262_144, "standard_bytes": cache] as [String: Any]
+        }
         if let verified { properties["runtime_verified"] = verified }
         if let released { properties["release_date"] = released }
         if let passed {
@@ -53,6 +58,23 @@ final class LocalModelResultsTests: XCTestCase {
                       LocalModelHardware(memoryGB: 32, appleSilicon: true)] {
             let result = LocalModelResults(Array(rows.suffix(2)), hardware: other)
             XCTAssertEqual(result.rows.map(\.id), ["Recent", "Measured"])
+        }
+    }
+
+    func testReferenceWindowMustFitTheBudgetForPicksAndRunnable() throws {
+        // This 31.8 GiB estimate rounds to 32G. The recommended Mac size is
+        // the same as the smaller model's, but its cache is much larger.
+        let rows = try [
+            row("Large cache", memory: 32, passed: 3, weights: 16_810_000_000, cache: 17_336_762_368),
+            row("Small cache", memory: 32, passed: 3, weights: 16_810_000_000, cache: 275_873_792),
+        ]
+        let list = LocalModelResults(rows, hardware: mac)
+        XCTAssertEqual(list.groups.map(\.id), [.picks, .models])
+        XCTAssertEqual(list.groups.first?.rows.map(\.id), ["Small cache"])
+        XCTAssertEqual(list.groups.last?.rows.map(\.id), ["Large cache"])
+        for layout in LocalModelLayout.allCases {
+            let filtered = LocalModelResults(rows, hardware: mac, layout: layout, runnable: true)
+            XCTAssertEqual(filtered.rows.map(\.id), ["Small cache"])
         }
     }
 
