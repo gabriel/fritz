@@ -13,10 +13,9 @@ A screen can have several owners for different responsibilities.
 ## Decide by behavior
 
 - **SwiftUI** works well for components, simple layout, state-driven content,
-  forms, and standard navigation. Keep even a large workspace in SwiftUI when
-  its selection, split columns, restoration, toolbars, and focused commands
-  already have the required semantics. Fritz's project split and the iPhone
-  conversation stack are examples.
+  forms, and standard navigation. Keep a split or navigation stack in SwiftUI
+  when it already handles selection, restoration, focus and resizing. Fritz's
+  project list, toolbar, chat and iPhone conversation stack use SwiftUI.
 - **AppKit** fits macOS window geometry, full-screen transitions, field
   editors, responder validation, and panels requiring a specific parent or
   delegate. For example, the browser can expand its window by the available
@@ -47,6 +46,13 @@ presentation. If a native container must coordinate several child controllers,
 let it own containment and host SwiftUI content with `NSHostingController`
 or `UIHostingController`. Preserve the scene's menus, focus, environment,
 safe areas and restoration. Avoid two owners of the same navigation stack.
+
+In Fritz, `WorkspaceWindowController` owns the main window and the width
+borrowed by the browser. `ProjectsSplitView` gives an `NSSplitViewController`
+the divider, column limits and sidebar collapse. Host each SwiftUI pane once.
+Publish the SwiftUI toolbar through the root hosting controller’s
+`sceneBridgingOptions = .toolbars`. Route menu actions to the active window
+and pass the profile’s preferences into independently hosted roots.
 
 - Keep durable selection, drafts and actions in the existing model. Pass
   values and callbacks across the boundary. Keep transient native state
