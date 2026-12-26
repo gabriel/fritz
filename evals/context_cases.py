@@ -6,6 +6,23 @@ from run_tools import grade
 CONTEXT = dict(contextTokens=4096, reserveTokens=1024, keepRecentTokens=800, automaticCompaction=True)
 
 
+def scores(cases, attempts):
+    """Count whole cases, including failed setups. Keep unrun cases visible."""
+    results = {attempt["case"]: attempt["passed"] for attempt in attempts}
+    groups = {}
+    for case in cases:
+        if case["target"] == "chat":
+            group = case.get("strategy", "profile")
+        else:
+            group = "skip" if case["add"] is None else "save"
+        counts = groups.setdefault(group, dict(passed=0, attempted=0, total=0))
+        counts["total"] += 1
+        if case["id"] in results:
+            counts["attempted"] += 1
+            counts["passed"] += int(results[case["id"]])
+    return groups
+
+
 def messages(case):
     # The retained distractor pushes the whole request over budget while
     # leaving the older prefix small enough for just the model-summary case.

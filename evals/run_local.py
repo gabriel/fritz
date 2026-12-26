@@ -152,6 +152,8 @@ def evaluate(model, models, cases, output, *, context_suite):
     path = output / (model + ".json")
 
     def save():
+        if context_suite:
+            report["scores"] = context_cases.scores(cases, report["attempts"])
         temporary = path.with_suffix(".tmp")
         temporary.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n")
         temporary.replace(path)
@@ -163,6 +165,8 @@ def evaluate(model, models, cases, output, *, context_suite):
             session(send, Path(tmp), remaining, connection, report, save, decision, context_suite=context_suite)
         if report.get("setup") or report["startup"]["status"] != "ready":
             return False
+    if context_suite:
+        print(model, "scores", json.dumps(report["scores"]), flush=True)
     return all(a["passed"] for a in report["attempts"])
 
 

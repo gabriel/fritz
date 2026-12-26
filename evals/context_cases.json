@@ -5,6 +5,7 @@
       "id": "summary-update",
       "target": "chat",
       "strategy": "model",
+      "memory": "I usually prefer pickups on Friday at 11:00.",
       "history": [
         "Order NR-72 is for Léa. Pickup was set for Tuesday at 09:40.",
         "I have the original pickup details. {archive}",

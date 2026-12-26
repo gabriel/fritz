@@ -18,6 +18,33 @@ def tool_events(name, arguments, result, success=True, call_id="one"):
 
 
 class ContextEvalTests(unittest.TestCase):
+    def decision_passes(self, case, *, added=False, automatic=None, keep_manual=True):
+        saved = []
+
+        def send(method, params):
+            if method == "memory.save":
+                saved.append(params)
+            if method == "memory.generate":
+                if not keep_manual:
+                    saved.clear()
+                if automatic:
+                    saved.append(automatic)
+            result = {"added": added} if method == "memory.generate" else {"entries": saved.copy()}
+            return dict(status="result", events=[dict(type="result", result=result)])
+
+        turns = context_cases.evaluate(send, dict(model="fixture"), case, None)
+        return all(t["passed"] for t in turns)
+
+    def test_always_skipping_cannot_mask_missed_saves_or_unrun_cases(self):
+        cases = [case for case in evals.load_cases(evals.ROOT / "evals/context_cases.json")["cases"]
+                 if case["target"] == "decision"]
+        attempts = [dict(case=case["id"], passed=self.decision_passes(case))
+                    for case in cases if case["id"] != "uncertain"]
+        self.assertEqual(context_cases.scores(cases, attempts), {
+            "save": dict(passed=0, attempted=2, total=2),
+            "skip": dict(passed=4, attempted=4, total=5),
+        })
+
     def test_correct_answer_requires_the_expected_checkpoint_before_inference(self):
         case = dict(strategy="model", history=["First", "Second"], answer_json={"day": "Friday"})
         checkpoint = dict(type="context_compacted", strategy="model", prefixMessages=2, summary="Friday")
@@ -39,31 +66,12 @@ class ContextEvalTests(unittest.TestCase):
         case = dict(target="decision", memory="I prefer tea.", candidates=["I live in Milan."], add="I live in Milan.")
         auto = dict(id="auto", text=case["add"], automatic=True)
 
-        def evaluate(*, added=True, automatic=auto, keep_manual=True):
-            saved = []
-
-            def send(method, params):
-                if method == "memory.save":
-                    saved.append(params)
-                if method == "memory.generate":
-                    if not keep_manual:
-                        saved.clear()
-                    if automatic:
-                        saved.append(automatic)
-                result = {"added": added} if method == "memory.generate" else {"entries": saved.copy()}
-                return dict(status="result", events=[dict(type="result", result=result)])
-
-            turns = context_cases.evaluate(send, dict(model="fixture"), case, None)
-            return all(t["passed"] for t in turns)
-
-        self.assertTrue(evaluate())
-        self.assertFalse(evaluate(added=False))
-        self.assertFalse(evaluate(automatic=None))
-        self.assertFalse(evaluate(automatic=dict(auto, text="I live in Madrid.")))
-        self.assertFalse(evaluate(keep_manual=False))
-        case["add"] = None
-        self.assertTrue(evaluate(added=False, automatic=None))
-        self.assertFalse(evaluate(added=False))
+        self.assertTrue(self.decision_passes(case, added=True, automatic=auto))
+        self.assertFalse(self.decision_passes(case, added=False, automatic=auto))
+        self.assertFalse(self.decision_passes(case, added=True))
+        self.assertFalse(self.decision_passes(case, added=True, automatic=dict(auto, text="I live in Madrid.")))
+        self.assertFalse(self.decision_passes(case, added=True, automatic=auto, keep_manual=False))
+        self.assertFalse(self.decision_passes(dict(case, add=None), added=False, automatic=auto))
 
 
 class ToolEvalTests(unittest.TestCase):
