@@ -80,16 +80,16 @@ source scripts/compiler-cache.sh
 configure_compiler_cache
 mkdir -p dist
 app_bundle="$PWD/dist/$app_name.app"
-signing_identity="${FRITZ_CODE_SIGN_IDENTITY:-}"
-debug_signing_config="${XDG_CONFIG_HOME:-$HOME/.config}/fritz/debug-signing-identity"
-if [[ "${FRITZ_DISTRIBUTION:-0}" != 1 && -z "$signing_identity" && -f "$debug_signing_config" ]]; then
-  signing_identity="$(<"$debug_signing_config")"
+if [[ "${FRITZ_DISTRIBUTION:-0}" == 1 ]]; then
+  [[ "$configuration" != debug ]] || { echo "Distribution requires release or beta" >&2; exit 1; }
+  signing_identity="$FRITZ_CODE_SIGN_IDENTITY"
+elif [[ "$configuration" == debug || -z "${FRITZ_CODE_SIGN_IDENTITY:-}" ]]; then
+  signing_identity="$("$MACOS_RELEASE_ROOT/macos-release" debug-identity)"
+else
+  signing_identity="$FRITZ_CODE_SIGN_IDENTITY"
 fi
 product_name="$app_name"
-if [[ "$configuration" == debug && "$browser_engine" == webkit ]]; then
-  product_name=FritzDebug
-fi
-signing_identity="${signing_identity:-Apple Development: Gabriel Handford (EUSN2DQKGH)}"
+if [[ "$configuration" == debug ]]; then product_name="$debug_name"; fi
 # Ad hoc development bundles have no stable signing identity.
 if [[ "$signing_identity" == - && -n "${session_service:-}" ]]; then
   configuration_directory=""
@@ -211,10 +211,11 @@ cp resources/licenses/*.txt "$app_bundle/Contents/Resources/Licenses/"
 
 plist="$app_bundle/Contents/Info.plist"
 browser_storage_id=default
-if [[ "$configuration" == debug && "$browser_engine" == webkit ]]; then
+if [[ "$configuration" == debug && ( "$browser_engine" == webkit || "$signing_identity" != - ) ]]; then
   browser_storage_id="$(python3 -c 'import pathlib, uuid; print(uuid.uuid5(uuid.NAMESPACE_URL, pathlib.Path.cwd().as_uri()))')"
-  plutil -insert FritzWebKitDataStoreID -string "$browser_storage_id" "$plist"
-  plutil -insert FritzPreferencesSuite -string "dev.fritz.FrizDebug.$path_hash" "$plist"
+  if [[ "$browser_engine" == webkit ]]; then
+    plutil -insert FritzWebKitDataStoreID -string "$browser_storage_id" "$plist"
+  fi
 elif [[ "$configuration" == debug || "$signing_identity" == - ]]; then
   browser_storage_id="$(uuidgen | tr '[:upper:]' '[:lower:]')"
 fi
@@ -236,6 +237,10 @@ if [[ -n "${session_service:-}" ]]; then
   fi
 fi
 if [[ "$configuration" == debug ]]; then
+  # Retain the existing checkout-scoped preference domains for each edition.
+  preferences="dev.fritz.FrizDebug.$path_hash"
+  if [[ "$browser_engine" == chromium ]]; then preferences+=.chromium; fi
+  plutil -insert FritzPreferencesSuite -string "$preferences" "$plist"
   plutil -insert FritzReplacesRunningDebugApp -bool true "$plist"
 fi
 if [[ -n "$feed_url" ]]; then
@@ -247,11 +252,14 @@ fi
 sign_options=(--sign "$signing_identity")
 if [[ "$signing_identity" != - ]]; then sign_options+=(--options runtime); fi
 if [[ "${FRITZ_DISTRIBUTION:-0}" == 1 ]]; then
-  fritz_open_release_keychain
-  sign_options+=(${fritz_release_keychain_options[@]+"${fritz_release_keychain_options[@]}"})
+  sign_options+=(--timestamp)
+  if [[ -n "$FRITZ_RELEASE_CREDENTIALS_DIR" ]]; then
+    "$MACOS_RELEASE_ROOT/macos-release" keychain unlock "$FRITZ_RELEASE_CREDENTIALS_DIR"
+    sign_options+=(--keychain "$FRITZ_RELEASE_CREDENTIALS_DIR/signing.keychain-db")
+  fi
 fi
 if [[ "$browser_engine" == chromium ]]; then
-  stage_chromium "$app_bundle" "$app_name" "$bundle_id" "${sign_options[@]}"
+  stage_chromium "$app_bundle" "$product_name" "$bundle_id" "${sign_options[@]}"
 fi
 # Xcode's debug launcher loads a sibling dylib. Library validation requires
 # these embedded libraries to carry the same team signature as the executable.
@@ -262,16 +270,20 @@ if [[ "$configuration" == debug && "$signing_identity" != - ]]; then
 fi
 sparkle="$app_bundle/Contents/Frameworks/Sparkle.framework"
 test -d "$sparkle" || { echo "error: Sparkle.framework was not embedded" >&2; exit 1; }
-codesign --force --deep "${sign_options[@]}" "$sparkle"
+"$MACOS_RELEASE_ROOT/macos-release" sign-sparkle "$app_bundle" "${sign_options[@]}"
 agent_requirements=()
-if [[ "$signing_identity" != - ]]; then
+agent_id=dev.fritz.agent
+if [[ "$configuration" == debug ]]; then
+  # Never satisfy the installed agent's team-wide Keychain requirement.
+  agent_id=dev.fritz.agent.debug
+elif [[ "$signing_identity" != - ]]; then
   # Login Keychain ACLs use the reader's designated requirement. Bind the
   # common agent identity to the signing team across Development and Developer ID.
   team="$(codesign -dvv "$sparkle" 2>&1 | sed -n 's/^TeamIdentifier=//p')"
   [[ "$team" =~ ^[A-Z0-9]{10}$ ]] || { echo "error: signing team is required" >&2; exit 1; }
   agent_requirements=(--requirements "=designated => identifier \"dev.fritz.agent\" and anchor apple generic and certificate leaf[subject.OU] = \"$team\"")
 fi
-codesign --force "${sign_options[@]}" --identifier dev.fritz.agent \
+codesign --force "${sign_options[@]}" --identifier "$agent_id" \
   ${agent_requirements[@]+"${agent_requirements[@]}"} "$app_bundle/Contents/Resources/fritz"
 codesign --force "${sign_options[@]}" --identifier "$bundle_id" \
   --entitlements app/Resources/Fritz.entitlements "$app_bundle"

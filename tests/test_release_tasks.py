@@ -1,5 +1,4 @@
 import base64
-import importlib.util
 import json
 import os
 import plistlib
@@ -12,10 +11,10 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 
-SCRIPT = Path(__file__).resolve().parents[1] / "scripts/promote-update.py"
-spec = importlib.util.spec_from_file_location("promote_update", SCRIPT)
-release = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(release)
+ROOT = Path(__file__).resolve().parents[1]
+TOOL = Path(os.environ["MACOS_RELEASE_ROOT"])
+sys.path.insert(0, str(TOOL))
+import promotion as release
 
 
 class PromotionTests(unittest.TestCase):
@@ -43,7 +42,7 @@ class PromotionTests(unittest.TestCase):
 
     def test_promotes_only_current_item_without_touching_archive(self):
         original_archive = self.archive.read_bytes()
-        self.assertTrue(release.promote(self.appcast, self.archive, "1.2.3", "10", self.prefix))
+        self.assertTrue(release.promote(self.appcast, self.archive, "1.2.3", "10", self.prefix, "Fritz"))
         self.assertEqual(self.archive.read_bytes(), original_archive)
         tree = ET.parse(self.appcast)
         items = tree.getroot().findall("./channel/item")
@@ -51,20 +50,20 @@ class PromotionTests(unittest.TestCase):
         self.assertIsNone(items[1].find(f"{{{release.SPARKLE}}}channel"))
         self.assertEqual(items[1].find("enclosure").get(f"{{{release.SPARKLE}}}edSignature"),
                          self.signature)
-        self.assertFalse(release.promote(self.appcast, self.archive, "1.2.3", "10", self.prefix))
+        self.assertFalse(release.promote(self.appcast, self.archive, "1.2.3", "10", self.prefix, "Fritz"))
 
     def test_rejects_mismatched_archive_without_changing_feed(self):
         original_feed = self.appcast.read_bytes()
         self.archive.write_bytes(b"different length")
         with self.assertRaisesRegex(ValueError, "length"):
-            release.promote(self.appcast, self.archive, "1.2.3", "10", self.prefix)
+            release.promote(self.appcast, self.archive, "1.2.3", "10", self.prefix, "Fritz")
         self.assertEqual(self.appcast.read_bytes(), original_feed)
 
     def test_rejects_wrong_channel_without_changing_feed(self):
         self.write_appcast("staging")
         original_feed = self.appcast.read_bytes()
         with self.assertRaisesRegex(ValueError, "channel"):
-            release.promote(self.appcast, self.archive, "1.2.3", "10", self.prefix)
+            release.promote(self.appcast, self.archive, "1.2.3", "10", self.prefix, "Fritz")
         self.assertEqual(self.appcast.read_bytes(), original_feed)
 
 
@@ -75,13 +74,14 @@ class PrereleaseVersionTests(unittest.TestCase):
         self.root = Path(self.directory.name)
         scripts = self.root / "scripts"
         scripts.mkdir()
-        for name in ("prerelease.sh", "release-config.sh", "build-cache.py", "next-release.py",
-                     "promote-release.sh", "promote-update.py", "publish-github-release.py"):
-            shutil.copy2(SCRIPT.parent / name, scripts / name)
+        shutil.copy2(ROOT / "scripts/build-cache.py", scripts)
+        shutil.copy2(ROOT / "release.toml", self.root)
         # Use the real release tasks with mocked tools supplied on PATH.
-        config = (SCRIPT.parent.parent / "mise.toml").read_text()
-        (self.root / "mise.toml").write_text(config[config.index("[vars]"):])
-        (self.root / "Cargo.toml").write_text('version = "0.1.1"\n')
+        config = (ROOT / "mise.toml").read_text()
+        (self.root / "mise.toml").write_text(
+            f"[env]\nMACOS_RELEASE_ROOT = {json.dumps(str(self.root / 'bin'))}\n" + config[config.index("[vars]"):]
+        )
+        (self.root / "Cargo.toml").write_text('[package]\nversion = "0.1.1"\n')
         (self.root / "app").mkdir()
         (self.root / "app/project.yml").write_text('CURRENT_PROJECT_VERSION: 2\n')
         self.updates = self.root / "dist/updates"
@@ -91,9 +91,11 @@ class PrereleaseVersionTests(unittest.TestCase):
         (self.bin / "python3").symlink_to(sys.executable)
         self.environment = dict(os.environ, HOME=str(self.root), PATH=f"{self.bin}:{os.environ['PATH']}",
                                 FRITZ_BUILD_ROOT=str(self.root / "cache"),
-                                MISE_TRUSTED_CONFIG_PATHS=str(self.root))
+                                MISE_TRUSTED_CONFIG_PATHS=str(self.root),
+                                FRITZ_SPARKLE_PUBLIC_ED_KEY="test-key",
+                                MACOS_RELEASE_ROOT=str(self.bin))
         for key in ("FRITZ_VERSION", "FRITZ_BUILD_NUMBER", "FRITZ_DISTRIBUTION",
-                    "FRITZ_BUILD_CACHE_ACTIVE", "FRITZ_RELEASE_CREDENTIALS_DIR"):
+                    "FRITZ_BUILD_CACHE_ACTIVE", "FRITZ_RELEASE_CREDENTIALS_DIR", "FRITZ_CODE_SIGN_IDENTITY"):
             self.environment.pop(key, None)
         derived = subprocess.check_output(
             [sys.executable, str(scripts / "build-cache.py"), "--derived-data"],
@@ -140,19 +142,32 @@ else:
 from pathlib import Path
 version, build = os.environ['FRITZ_VERSION'], os.environ['FRITZ_BUILD_NUMBER']
 Path('built.json').write_text(json.dumps([version, build]))
-contents = Path('dist/Fritz.app/Contents')
+app = 'Fritz Beta' if os.environ['CONFIGURATION'] == 'beta' else 'Fritz'
+contents = Path('dist', app + '.app', 'Contents')
 contents.mkdir(parents=True, exist_ok=True)
 (contents / 'Info.plist').write_bytes(plistlib.dumps({'CFBundleShortVersionString': version, 'CFBundleVersion': build}))
 """)
-        self.executable(scripts / "create-update-archive.sh", """import os
+        # Exercise the real mise task, CLI, preflight and selector, stopping at
+        # the boundary where a distribution would need a signed app and network.
+        self.executable(self.bin / "macos-release", f"""
+import json, os, runpy, sys
 from pathlib import Path
-Path('dist/updates/Fritz-' + os.environ['FRITZ_VERSION'] + '.dmg').write_bytes(b'new archive')
+sys.path.insert(0, {str(TOOL)!r})
+from rolling import RollingRelease
+def archive(self, edition):
+    version = json.loads(Path("built.json").read_text())[0]
+    path = Path('dist/updates/Fritz-' + version + '.dmg')
+    path.write_bytes(b'new archive')
+    return path
+def prepare(self, channel):
+    feed = Path('dist/updates/appcast.xml')
+    Path('prepared.json').write_text(json.dumps([channel, feed.read_text() if feed.exists() else None]))
+RollingRelease.archive = archive
+RollingRelease.notarize = lambda *args: None
+RollingRelease.prepare = prepare
+RollingRelease.publish = lambda self, channel: Path('published').write_text(channel)
+runpy.run_path({str(TOOL / "macos-release")!r}, run_name='__main__')
 """)
-        self.executable(scripts / "prepare-update.sh", """import json, sys
-from pathlib import Path
-Path('prepared.json').write_text(json.dumps([sys.argv[1], Path('dist/updates/appcast.xml').read_text() if Path('dist/updates/appcast.xml').exists() else None]))
-""")
-        self.executable(scripts / "publish-update.sh", "import sys\nfrom pathlib import Path\nPath('published').write_text(sys.argv[1])\n")
 
     def executable(self, path, code):
         path.write_text(f"#!{sys.executable}\n" + code)
@@ -251,7 +266,7 @@ with Path('setup-receipts').open('a') as receipts:
         self.assertEqual(json.loads((self.root / "built.json").read_text()), ["1.0.0-staging.1", "20"])
 
     def test_higher_source_defaults_and_partial_overrides(self):
-        (self.root / "Cargo.toml").write_text('version = "0.2.0"\n')
+        (self.root / "Cargo.toml").write_text('[package]\nversion = "0.2.0"\n')
         (self.root / "app/project.yml").write_text('CURRENT_PROJECT_VERSION: 10\n')
         for overrides, expected in (({}, ["0.2.0-beta.1", "10"]),
                                     ({"FRITZ_VERSION": "0.3.0"}, ["0.3.0-beta.1", "11"]),
@@ -305,10 +320,9 @@ class PublicationTests(unittest.TestCase):
             root = Path(directory)
             scripts = root / "scripts"
             scripts.mkdir()
-            for name in ("publish-update.sh", "promote-release.sh", "promote-update.py",
-                         "release-config.sh", "build-cache.py", "publish-github-release.py"):
-                shutil.copy2(SCRIPT.parent / name, scripts / name)
-            (root / "Cargo.toml").write_text('version = "0.1.1"\n')
+            shutil.copy2(ROOT / "scripts/build-cache.py", scripts)
+            shutil.copy2(ROOT / "release.toml", root)
+            (root / "Cargo.toml").write_text('[package]\nversion = "0.1.1"\n')
             (root / "app").mkdir()
             (root / "app/project.yml").write_text('CURRENT_PROJECT_VERSION: 2\n')
             contents = root / "dist/Fritz.app/Contents"
@@ -346,11 +360,12 @@ class PublicationTests(unittest.TestCase):
                                FRITZ_RELEASE_BASE_URL="https://getfritz.app",
                                FRITZ_UPDATE_DOWNLOAD_URL_PREFIX="https://getfritz.app/updates",
                                FRITZ_SPARKLE_FEED_URL="https://getfritz.app/appcast.xml")
-            for name in ("FRITZ_VERSION", "FRITZ_BUILD_NUMBER", "FRITZ_RELEASE_CREDENTIALS_DIR"):
+            for name in ("FRITZ_VERSION", "FRITZ_BUILD_NUMBER", "FRITZ_RELEASE_CREDENTIALS_DIR", "FRITZ_CODE_SIGN_IDENTITY"):
                 environment.pop(name, None)
             derived = subprocess.check_output(
                 [sys.executable, str(scripts / "build-cache.py"), "--derived-data"],
                 env=environment, text=True).strip()
+            environment.update(FRITZ_DERIVED_DATA=derived, FRITZ_SPARKLE_PUBLIC_ED_KEY="test-key")
             sign_update = Path(derived) / "SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update"
             sign_update.parent.mkdir(parents=True)
 
@@ -358,6 +373,7 @@ class PublicationTests(unittest.TestCase):
                 path.write_text(f"#!{sys.executable}\n" + code)
                 path.chmod(0o755)
 
+            executable(sign_update.with_name("generate_keys"), "print('test-key')\n")
             executable(sign_update, f"import sys\nif '--verify' not in sys.argv: print({signature!r})\n")
             for name in ("xcrun", "codesign", "hdiutil"):
                 executable(bin_dir / name, "")
@@ -366,15 +382,43 @@ class PublicationTests(unittest.TestCase):
             executable(bin_dir / "npx", f"""import json, pathlib, shutil, sys
 with open({str(commands)!r}, 'a') as output:
     output.write(json.dumps(sys.argv[1:]) + '\\n')
+if 'get' in sys.argv:
+    target = next(arg.removeprefix('--file=') for arg in sys.argv if arg.startswith('--file='))
+    image = pathlib.Path(next(arg for arg in sys.argv if arg.endswith('.dmg') and not arg.startswith('--'))).name
+    shutil.copyfile(pathlib.Path('../dist/updates') / image, target)
 if 'fritz-updates/appcast.xml' in sys.argv:
     source = next(arg.removeprefix('--file=') for arg in sys.argv if arg.startswith('--file='))
     shutil.copyfile(source, {str(uploaded)!r})
 """)
-            executable(bin_dir / "curl", f"""import shutil, sys
-if '-o' in sys.argv:
-    shutil.copyfile({str(uploaded)!r}, sys.argv[sys.argv.index('-o') + 1])
+            executable(bin_dir / "curl", f"""import pathlib, shutil, sys
+if '--output' in sys.argv:
+    source = pathlib.Path({str(uploaded)!r})
+    if source.exists():
+        shutil.copyfile(source, sys.argv[sys.argv.index('--output') + 1])
+        print('200')
+    else:
+        print('404')
 else:
-    print('Content-Length: {archive.stat().st_size}')
+    image = pathlib.Path(sys.argv[-1]).name
+    shutil.copyfile(pathlib.Path('dist/updates') / image, sys.argv[sys.argv.index('-o') + 1])
+    print(sys.argv[-1])
+""")
+            cli = [sys.executable, str(TOOL / "macos-release")]
+            # Exercise individual recovery operations without repeating R2 uploads.
+            def operation(code):
+                return [sys.executable, "-c", f"""
+import sys
+sys.path.insert(0, {str(TOOL)!r})
+from rolling import RollingRelease, staged, UPDATES
+from project import Project
+workflow = RollingRelease(Project.load())
+{code}
+"""]
+            helper = operation("""
+channel = sys.argv[1]
+version, build = staged(workflow.project.app, channel)
+image = UPDATES / f'Fritz-{version}.dmg'
+workflow.publish_github(channel, version, build, image, *workflow.github_assets(channel, version, build, image))
 """)
             github_state = root / 'github.json'
             executable(bin_dir / "gh", r'''import hashlib, json, os, pathlib, sys
@@ -441,20 +485,20 @@ if args[:2] == ['release', 'upload'] and os.environ.get('GH_UPLOAD_FAILURE') == 
                         tree = ET.parse(appcast)
                         tree.getroot().find(f'./channel/item/{{{release.SPARKLE}}}channel').text = channel
                         tree.write(appcast)
-                        args = [str(scripts / "publish-update.sh"), channel]
+                        args = [*cli, "publish", channel]
                     else:
-                        args = [str(scripts / "promote-release.sh")]
+                        args = operation('workflow.promote_legacy("0.1.2", 3)')
                     env = environment
                     if invocation == 'publish-beta':
                         # An interrupted first upload leaves a draft; the real retry resumes it.
-                        result = subprocess.run([sys.executable, str(scripts / 'publish-github-release.py'), 'beta'],
+                        result = subprocess.run([*helper, 'beta'],
                             cwd=root, env=dict(environment, GH_UPLOAD_FAILURE='before'), capture_output=True, text=True)
                         self.assertIn('upload interrupted', result.stderr)
                         self.assertTrue(json.loads(github_state.read_text())['isDraft'])
                         # The access check fails once, then GitHub accepts the upload but loses the reply.
                         failure.write_text('gh: No server is currently available (HTTP 503)')
                         env = dict(environment, GH_UPLOAD_FAILURE='after')
-                    result = subprocess.run(["/bin/bash", *args], env=env,
+                    result = subprocess.run(args, cwd=root, env=env,
                                             capture_output=True, text=True)
                     self.assertEqual(result.returncode, 0, result.stderr)
                     channel = invocation.removeprefix("publish-") if invocation.startswith("publish-") else "release"
@@ -463,7 +507,7 @@ if args[:2] == ['release', 'upload'] and os.environ.get('GH_UPLOAD_FAILURE') == 
                     self.assertEqual(item.findtext(f'{{{release.SPARKLE}}}channel') or 'release', channel)
                     self.assertEqual(item.find('enclosure').get(f'{{{release.SPARKLE}}}edSignature'), signature)
                     operations = [json.loads(line) for line in commands.read_text().splitlines()]
-                    dmgs = [args for args in operations if "fritz-updates/updates/Fritz-0.1.2.dmg" in args]
+                    dmgs = [args for args in operations if "put" in args and "fritz-updates/updates/Fritz-0.1.2.dmg" in args]
                     self.assertEqual(len(dmgs), 1 if channel != "release" else 0)
                     self.assertEqual(archive.read_bytes(), original_archive)
                     if channel == 'staging':
@@ -480,7 +524,6 @@ if args[:2] == ['release', 'upload'] and os.environ.get('GH_UPLOAD_FAILURE') == 
                         self.assertEqual({a['name'] for a in github['assets']},
                                          {'Fritz-0.1.2.dmg', 'SHA256SUMS.txt', 'Fritz-0.1.2.source.json'})
             # Retrying Beta cannot demote the same artifact after promotion.
-            helper = [sys.executable, str(scripts / 'publish-github-release.py')]
             result = subprocess.run([*helper, 'beta'], cwd=root, env=environment,
                                     capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -501,7 +544,7 @@ if args[:2] == ['release', 'upload'] and os.environ.get('GH_UPLOAD_FAILURE') == 
             ):
                 with self.subTest(message=message):
                     failure.write_text((message + '\n') * attempts)
-                    result = subprocess.run(['/bin/bash', str(scripts / 'publish-update.sh'), 'release'],
+                    result = subprocess.run([*cli, 'publish', 'release'], cwd=root,
                                             env=environment, capture_output=True, text=True, timeout=30)
                     self.assertNotEqual(result.returncode, 0)
                     self.assertIn(diagnostic, result.stderr)
@@ -513,7 +556,7 @@ if args[:2] == ['release', 'upload'] and os.environ.get('GH_UPLOAD_FAILURE') == 
                 "CFBundleShortVersionString": "0.1.2", "CFBundleVersion": "4",
             }))
             commands.unlink(missing_ok=True)
-            result = subprocess.run(["/bin/bash", str(scripts / "publish-update.sh"), "release"],
+            result = subprocess.run([*cli, "publish", "release"], cwd=root,
                                     env=environment, capture_output=True, text=True)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("appcast build number is '3', expected '4'", result.stderr)
@@ -543,7 +586,7 @@ if args[:2] == ['release', 'upload'] and os.environ.get('GH_UPLOAD_FAILURE') == 
 <enclosure url="https://getfritz.app/updates/{fresh_archive.name}"
  length="{fresh_archive.stat().st_size}" sparkle:edSignature="{signature}"/>
 </item></channel></rss>""")
-                    result = subprocess.run(["/bin/bash", str(scripts / "publish-update.sh"), channel],
+                    result = subprocess.run([*cli, "publish", channel], cwd=root,
                                             env=environment, capture_output=True, text=True)
                     self.assertEqual(result.returncode, 0, result.stderr)
                     operations = [json.loads(line) for line in commands.read_text().splitlines()]

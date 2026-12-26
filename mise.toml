@@ -18,7 +18,15 @@ checksum = "sha256:f0bb988e0bb224aa906e5e6da08833757d25ad67a019f2b34b0029efd8827
 format = "tar.gz"
 strip_components = 1
 
+[tools."http:macos-release"]
+version = "d7da365167c4e3468fe4e4cf5a614f231376f0cb"
+url = "https://codeload.github.com/gabriel/macos-release/tar.gz/{{ version }}"
+checksum = "sha256:cf6890a52412d0b5cf566adc2ed29ec6b14ad56aa399ea82bf757a7e95c382fa"
+format = "tar.gz"
+strip_components = 1
+
 [env]
+MACOS_RELEASE_ROOT = { value = "{{ tools['macos-release'].path }}", tools = true }
 # Keep CI on the Xcode build used by the Models editor snapshot references.
 FRITZ_CI_XCODE_VERSION = "27.2"
 FRITZ_CI_XCODE_BUILD = "27B52"
@@ -187,7 +195,7 @@ description = "Build the WebKit distribution and create its DMG"
 shell = "{{ vars.locked_shell }}"
 run = '''
 FRITZ_DISTRIBUTION=1 BROWSER_ENGINE=webkit mise release-build
-./scripts/create-update-archive.sh
+"$MACOS_RELEASE_ROOT/macos-release" archive webkit
 '''
 
 [tasks.chromium-archive]
@@ -199,45 +207,45 @@ if [[ -z "${FRITZ_VERSION:-}" || -z "${FRITZ_BUILD_NUMBER:-}" ]]; then
   exit 1
 fi
 FRITZ_DISTRIBUTION=1 BROWSER_ENGINE=chromium mise release-build
-./scripts/create-update-archive.sh chromium
+"$MACOS_RELEASE_ROOT/macos-release" archive chromium
 '''
 
 [tasks.appcast]
 description = "Prepare an appcast for CHANNEL"
 shell = "{{ vars.locked_shell }}"
-run = './scripts/prepare-update.sh "${CHANNEL:-}"'
+run = '"$MACOS_RELEASE_ROOT/macos-release" appcast "${CHANNEL:-}"'
 
 [tasks.beta]
 description = "Build and publish a Beta"
 shell = "{{ vars.locked_shell }}"
-run = "./scripts/prerelease.sh beta"
+run = '"$MACOS_RELEASE_ROOT/macos-release" beta'
 
 [tasks.staging]
 description = "Build and publish a Staging update"
 shell = "{{ vars.locked_shell }}"
-run = "./scripts/prerelease.sh staging"
+run = '"$MACOS_RELEASE_ROOT/macos-release" staging'
 
 [tasks.check-release-credentials]
 description = "Verify release signing and notarization credentials"
 shell = "{{ vars.locked_shell }}"
-run = "./scripts/prerelease.sh check-release-credentials"
+run = '"$MACOS_RELEASE_ROOT/macos-release" check-release-credentials'
 
 [tasks.publish-beta]
 description = "Publish an already prepared Beta"
 shell = "{{ vars.locked_shell }}"
-run = "./scripts/publish-update.sh beta"
+run = '"$MACOS_RELEASE_ROOT/macos-release" publish beta'
 
 [tasks.publish-staging]
 description = "Publish an already prepared Staging update"
 shell = "{{ vars.locked_shell }}"
-run = "./scripts/publish-update.sh staging"
+run = '"$MACOS_RELEASE_ROOT/macos-release" publish staging'
 
 [tasks.publish-release]
 description = "Publish an already prepared Release"
 shell = "{{ vars.locked_shell }}"
-run = "./scripts/publish-update.sh release"
+run = '"$MACOS_RELEASE_ROOT/macos-release" publish release'
 
 [tasks.promote]
 description = "Publish the latest Beta as a stable Release"
 shell = "{{ vars.locked_shell }}"
-run = "./scripts/prerelease.sh release"
+run = '"$MACOS_RELEASE_ROOT/macos-release" promote'

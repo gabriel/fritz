@@ -5,7 +5,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 path_hash="$(printf '%s' "$root" | shasum -a 256 | awk '{print substr($1, 1, 8)}')"
 case "${BROWSER_ENGINE:-webkit}" in
   webkit) debug_name=FritzDebug; bundle_id=dev.fritz.FritzDebug ;;
-  chromium) debug_name=FritzCrDebug; bundle_id="dev.fritz.FrizDebug.$path_hash.chromium" ;;
+  chromium) debug_name=FritzCrDebug; bundle_id=dev.fritz.FritzCrDebug ;;
   *) echo "error: BROWSER_ENGINE must be webkit or chromium" >&2; exit 1 ;;
 esac
 if [[ "${1:-}" == "--quit" ]]; then
@@ -28,9 +28,12 @@ if [[ -n "$branch" && "$branch" != main && ( "$debug_name" == FritzDebug || "$gi
   fi
 fi
 data_directory="$HOME/Library/Application Support/FritzDebug-$path_hash/Data"
-configuration_directory='~/Library/Application Support/Fritz/Data'
-keychain_service=dev.fritz.provider-credentials
-session_service="$keychain_service.$path_hash"
+# The app expands the tilde for the user running the bundle.
+# shellcheck disable=SC2088
+configuration_directory='~/Library/Application Support/FritzDebug/Data'
+keychain_service=dev.fritz.provider-credentials.debug
+# Keep existing checkout-only linked sessions and legacy provider imports reachable.
+session_service="dev.fritz.provider-credentials.$path_hash"
 if [[ "${BROWSER_ENGINE:-webkit}" == chromium ]]; then
   data_directory="${data_directory%/Data}-Chromium/Data"
   session_service+=".chromium"
