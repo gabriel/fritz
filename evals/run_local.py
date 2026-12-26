@@ -36,7 +36,7 @@ DEADLINE = 180
 def agent(directory, models):
     env = {key: os.environ[key] for key in ("HOME", "PATH", "TMPDIR", "LANG") if key in os.environ}
     env.update(FRITZ_DATA_DIR=str(directory), FRITZ_MODELS_DIR=str(models),
-               FRITZ_KEYCHAIN_SERVICE=f"dev.fritz.eval.{uuid.uuid4()}")
+               FRITZ_KEYCHAIN_SERVICE=f"dev.fritz.provider-credentials.eval.{uuid.uuid4()}")
     child = subprocess.Popen([BIN / "fritz", "--agent"], env=env, text=True,
                              stdin=subprocess.PIPE, stdout=subprocess.PIPE)
     inbox = queue.Queue()

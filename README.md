@@ -91,10 +91,12 @@ follow-up questions, time calculations, file actions and reminder intent.
    To let project chats consult a [decision model](docs/decision-models.md), turn on
    **Enable Decision Tool** in **Settings → Tools** and choose a model.
    You can enable [automatic memories](docs/chat.md#automatic-memories) separately in **Settings → Memory**.
+   Turn off **Context → Memories** to leave the saved list out of chat requests.
 5. Start a **New Chat** with ⌘N. Open [**Previous Chats**](docs/chat.md#previous-chats)
    to resume, archive or delete a conversation. You can also ask Fritz to look
-   up a previous discussion in the same project.
-   A model with tool support can read matching messages on demand.
+   up a previous discussion in the same project. In long chats, a model with tool
+   support can look up original messages even after Fritz summarizes them.
+   Manage both lookups in **Context → Tool Definitions → Search Chat History**.
 6. Choose [**New Project**](docs/chat.md#projects) (⇧⌘N) to add a project to the sidebar.
    In **Directory**, keep the suggested path, choose an existing folder or select **No Directory**.
    Fritz suggests the folder’s name unless you’ve entered your own.
