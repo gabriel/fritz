@@ -90,6 +90,13 @@ import Observation
     private(set) var downloadDirectory: URL?
     private(set) var completedDownloadID: String?
     var activeStatus: String? { isDownloading ? state.downloadStatus : nil }
+    // A background inventory check also uses .checking. Only an installation
+    // should replace the catalog's size or running status with a progress bar.
+    var catalogDownload: LocalModelInstallState? {
+        if isDownloading { return state }
+        if case .failed = state { return state }
+        return nil
+    }
     private let model: NativeModelDescriptor
     @ObservationIgnored private weak var store: (any ModelsProviderStore)?
     @ObservationIgnored private let onInstalled: () -> Void

@@ -14,7 +14,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/gabriel/model-catalog.git",
       "state" : {
-        "revision" : "f782a0edaf626262965bc511b6fc746bbd8ab46d"
+        "revision" : "b10b24e5640e84b0f790212b24d499f0a96235f9"
       }
     },
     {

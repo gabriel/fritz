@@ -7,11 +7,13 @@ public struct LocalModelHardware: Sendable {
     public let memoryGB: Int
     public let appleSilicon: Bool
     public let metalAvailable: Bool
+    public let chip: String?
 
-    public init(memoryGB: Int, appleSilicon: Bool, metalAvailable: Bool = true) {
+    public init(memoryGB: Int, appleSilicon: Bool, metalAvailable: Bool = true, chip: String? = nil) {
         self.memoryGB = memoryGB
         self.appleSilicon = appleSilicon
         self.metalAvailable = metalAvailable
+        self.chip = chip
     }
 
     public static var current: Self {
@@ -20,10 +22,11 @@ public struct LocalModelHardware: Sendable {
         #else
         let appleSilicon = false
         #endif
+        let device = MTLCreateSystemDefaultDevice()
         return Self(
             memoryGB: Int(ProcessInfo.processInfo.physicalMemory / 1_073_741_824),
             appleSilicon: appleSilicon,
-            metalAvailable: MTLCreateSystemDefaultDevice() != nil
+            metalAvailable: device != nil, chip: device?.name
         )
     }
 
@@ -76,6 +79,7 @@ public struct LocalModelUsage: Decodable, Equatable, Sendable {
 // Preserve the public FritzChatCore names for hosts that only link the chat UI.
 public typealias KVCacheEstimate = ModelCatalogTypes.KVCacheEstimate
 public typealias LocalModelVerification = ModelCatalogTypes.LocalModelVerification
+public typealias LocalModelEvaluation = ModelCatalogTypes.LocalModelEvaluation
 public typealias NativeCatalogUpdates = ModelCatalogUpdates.CatalogUpdates
 public typealias NativeCatalogRelease = ModelCatalogUpdates.CatalogRelease
 
@@ -192,6 +196,7 @@ public protocol LocalModelMetadata: Sendable {
     var isArchived: Bool { get }
     var releaseDate: String? { get }
     var runtimeVerified: Bool? { get }
+    var localEvaluation: LocalModelEvaluation? { get }
     var hardwareVerifications: [LocalModelVerification]? { get }
     var catalogCapabilities: [String] { get }
     var kvCacheEstimate: KVCacheEstimate? { get }
@@ -202,6 +207,7 @@ public protocol LocalModelMetadata: Sendable {
 
 public extension LocalModelMetadata {
     var isArchived: Bool { false }
+    var localEvaluation: LocalModelEvaluation? { nil }
     var hardwareVerifications: [LocalModelVerification]? { nil }
 
     /// An archive flag only changes discovery. Installed weights stay in the main list.

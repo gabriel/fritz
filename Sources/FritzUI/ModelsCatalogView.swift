@@ -61,7 +61,9 @@ public struct ModelsCatalogView: View {
     @State private var installedDecisionIDs: Set<String>?
     @State private var decisionInventoryError: String?
     @State private var selection: String?
-    @State private var setup: LocalModelSetup?
+    @State private var localSelection: String?
+    @State private var localTarget: ((ChatModelOption) -> Void)?
+    @State private var editingConnection: ProviderConnection?
     @State private var ollamaDetails: OllamaModelListing?
     @State private var providerSetup: RemoteProviderRow?
     @State private var providerModels: RemoteProviderRow?
@@ -89,14 +91,14 @@ public struct ModelsCatalogView: View {
         self.onUseModel = onUseModel
     }
 
-    private struct LocalModelSetup: Identifiable {
-        let model: ChatModelOption
-        let onUseModel: ((ChatModelOption) -> Void)?
-        var id: String { model.id }
-    }
-
-    private func presentSetup(for model: ChatModelOption) {
-        setup = LocalModelSetup(model: model, onUseModel: onUseModel)
+    // Keep the chat that owned the selection even if another window
+    // becomes active while this row is open or its weights download.
+    private var selectedLocalID: Binding<String?> {
+        Binding(get: { localSelection }, set: { id in
+            guard localSelection != id else { return }
+            localSelection = id
+            localTarget = id == nil ? nil : onUseModel
+        })
     }
 
     private enum LocalSource: String {
@@ -121,14 +123,13 @@ public struct ModelsCatalogView: View {
         }
         let capabilities = Set(store.nativeModelCatalog.flatMap(\.catalogCapabilities)
                                + NativeModelDescriptor.standaloneOllamaListings.flatMap(\.catalogCapabilities))
-        // Read each observable status before Table asks for the visible cells.
+        // Read each observable status before the list asks for the visible cells.
         let rows = models.map { model in
             let id = model.modelID
             let descriptor = descriptors[id]
             let live = model.provider == .fritz && chatModel?.id == id ? chatModel : nil
             let running = sessions[id]?.status == .running || live?.phase == .running || live?.phase == .loaded
-            let status = store.modelDownloads[id]?.activeStatus ?? live?.title
-                ?? (running ? ModelsRuntimeSession.Status.running.title : self.status(model))
+            let status = live?.title ?? (running ? ModelsRuntimeSession.Status.running.title : self.status(model))
             let kind: OllamaModelListing.Kind = model.category == .decision ? .decision : .llm
             let cache = model.provider == .fritz ? LocalModelRow.Cache(
                 quantized: quantizedKVCacheModelIDs?.wrappedValue.contains(id) == true, active: live?.memory,
@@ -138,18 +139,15 @@ public struct ModelsCatalogView: View {
                 help: [id, model.guidance.details].joined(separator: "\n"),
                 searchTerms: descriptor?.ollamaListing?.searchTerms ?? [descriptor?.family ?? model.displayProvider.displayName],
                 descriptor: descriptor, status: status, isRunning: running, installed: isDownloaded(model),
-                context: model.context, isChat: kind == .llm, cache: cache)
+                context: model.context, isChat: kind == .llm, cache: cache,
+                download: store.modelDownloads[id]?.catalogDownload)
         }
         return LocalModelsCatalog(
-            rows: rows + listings.map(\.catalogRow), capabilities: capabilities,
+            rows: rows + listings.map(\.catalogRow), selection: selectedLocalID, capabilities: capabilities,
             allowsDownloadFilters: localSource != .ollama,
             clearHostFilters: localKind != nil || localSource != .all ? { localKind = nil; localSource = .all } : nil,
             resetID: localReset, importStatus: store.huggingFaceImport.selectedFile.flatMap { store.modelDownloads[$0.id]?.activeStatus },
-            importModel: { showsHuggingFaceImport = true },
-            setUp: { id in
-                if let model = models.first(where: { $0.id == id }) { presentSetup(for: model) }
-                else { ollamaDetails = listings.first { $0.rowID == id } }
-            }
+            importModel: { showsHuggingFaceImport = true }
         ) {
             HStack(spacing: 6) {
                 ModelPickerFilterButton(title: "Local", isSelected: localSource == .fritz) {
@@ -165,14 +163,23 @@ public struct ModelsCatalogView: View {
             .accessibilityLabel("Source")
             .padding(.trailing, 12)
         } kinds: {
-            HStack(spacing: 6) {
-                ForEach(OllamaModelListing.Kind.allCases, id: \.self) { kind in
-                    ModelPickerFilterButton(title: kind.filterTitle, isSelected: localKind == kind) {
-                        localKind = localKind == kind ? nil : kind
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) {
+                    ForEach(OllamaModelListing.Kind.allCases, id: \.self) { kind in
+                        ModelPickerFilterButton(title: kind.filterTitle, isSelected: localKind == kind) {
+                            localKind = localKind == kind ? nil : kind
+                        }
                     }
                 }
+                .fixedSize()
+                Picker("Model Type", selection: $localKind) {
+                    Text("All Types").tag(nil as OllamaModelListing.Kind?)
+                    ForEach(OllamaModelListing.Kind.allCases, id: \.self) { kind in
+                        Text(kind.filterTitle).tag(Optional(kind))
+                    }
+                }
+                .labelsHidden().fixedSize()
             }
-            .fixedSize()
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Model Type")
         } actions: { id in
@@ -185,8 +192,28 @@ public struct ModelsCatalogView: View {
                 }
                 if let connectionID = model.connectionID,
                    let connection = store.connections.first(where: { $0.id == connectionID }) {
+                    Button("Edit Connection…") { editingConnection = connection }
                     Button("Remove Connection…", role: .destructive) { removing = connection }
                 }
+            }
+        } details: { id in
+            if let model = models.first(where: { $0.id == id }), descriptors[model.modelID] != nil {
+                ModelsProviderEditor(store: store, localModels: runtime, existing: store.setupConnection(for: model),
+                                     initialModel: model, providerOptions: [model.displayProvider],
+                                     quantizedKVCacheModelIDs: quantizedKVCacheModelIDs, inlineSetup: true) { [localTarget] saved in
+                    guard localSelection == id, model.category == .llm, saved.category == .llm else { return }
+                    localTarget?(ChatModelOption(connection: saved,
+                        model: DiscoveredAIModel(id: saved.modelID, displayName: model.displayName)))
+                    selectedLocalID.wrappedValue = nil
+                }
+            } else if let listing = listings.first(where: { $0.rowID == id }) {
+                VStack(alignment: .leading, spacing: 6) {
+                    if let description = listing.description { Text(description) }
+                    Text(listing.capabilitySummary).foregroundStyle(.secondary)
+                    FritzButton("Ollama Details…") { ollamaDetails = listing }
+                }
+            } else {
+                Text("This model is no longer available in the local catalog.").foregroundStyle(.secondary)
             }
         }
         .task(id: inventoryRevision) { await refreshInventory() }
@@ -467,18 +494,10 @@ public struct ModelsCatalogView: View {
                 decisionFilterRequest = nil
             }
         }
-        .sheet(item: $setup, onDismiss: { inventoryRevision += 1 }) { setup in
-            let model = setup.model
-            let connection = store.setupConnection(for: model)
-            let initialModel = model.connectionID != nil && connection?.modelID == model.modelID ? nil : model
+        .sheet(item: $editingConnection, onDismiss: { inventoryRevision += 1 }) { connection in
             ModelsProviderEditor(store: store, localModels: runtime, existing: connection,
-                                 initialModel: initialModel, providerOptions: [model.displayProvider],
-                                 quantizedKVCacheModelIDs: quantizedKVCacheModelIDs) { saved in
-                guard initialModel?.category == .llm, saved.category == .llm else { return }
-                let selected = ChatModelOption(connection: saved,
-                    model: DiscoveredAIModel(id: saved.modelID, displayName: model.displayName))
-                setup.onUseModel?(selected)
-            }
+                                 providerOptions: [.adapter(connection.provider)],
+                                 quantizedKVCacheModelIDs: quantizedKVCacheModelIDs)
         }
         .onChange(of: store.modelDownloads.completedDownloads) {
             if location == .local { inventoryRevision += 1 }
@@ -545,11 +564,11 @@ public struct ModelsCatalogView: View {
         }
     }
 
-    private func status(_ model: ChatModelOption) -> String {
+    private func status(_ model: ChatModelOption) -> String? {
         if let id = model.connectionID {
             return store.discoveryErrors[id] == nil ? "Ready" : "Needs Setup"
         }
-        if let downloaded = isDownloaded(model) { return downloaded ? "Downloaded" : "Not Downloaded" }
+        if isDownloaded(model) != nil { return nil }
         return (model.category == .decision ? decisionInventoryError : runtime.error) == nil
             ? "Checking…" : "Unavailable"
     }
@@ -727,7 +746,7 @@ private extension OllamaModelListing {
     }
 
     var catalogRow: LocalModelRow {
-        LocalModelRow(id: rowID, name: name, kind: kind.rawValue,
+        LocalModelRow(id: rowID, name: name, kind: kind.rawValue, family: family,
                       help: [id, description].compactMap { $0 }.joined(separator: "\n"),
                       searchTerms: searchTerms, capabilities: catalogCapabilities,
                       releaseDate: releaseDate, status: "Ollama Library",

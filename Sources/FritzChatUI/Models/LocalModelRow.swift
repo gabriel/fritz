@@ -34,11 +34,18 @@ public struct LocalModelRow: Identifiable {
     public let id: String
     let name: String
     let kind: String
+    let family: String
+    let download: LocalModelInstallState?
     let help: String
     let searchTerms: [String]
     let capabilities: [String]
     let releaseDate: String?
-    let status: String
+    let activity: String?
+    var status: String {
+        if case .failed = download { return "Failed" }
+        if download?.isBusy == true { return "Downloading" }
+        return activity ?? (installed == true ? "Downloaded" : "Not Downloaded")
+    }
     let isRunning: Bool
     let installed: Bool?
     let descriptor: (any LocalModelMetadata)?
@@ -92,18 +99,21 @@ public struct LocalModelRow: Identifiable {
 
     public init(id: String, name: String, kind: String = "LLM", help: String,
                 searchTerms: [String] = [], descriptor: (any LocalModelMetadata)?,
-                status: String, isRunning: Bool, installed: Bool?,
-                context: ModelContext? = nil, isChat: Bool = true, cache: Cache? = nil) {
+                status: String?, isRunning: Bool, installed: Bool?,
+                context: ModelContext? = nil, isChat: Bool = true, cache: Cache? = nil,
+                download: LocalModelInstallState? = nil) {
         self.id = id
         self.name = name
         self.kind = kind
+        self.family = descriptor?.discoveryFamily ?? "Other"
+        self.download = download
         let verifications = descriptor?.hardwareVerifications?.map { "Verified on \($0.hardware)\n\($0.details)" } ?? []
         self.help = ([help] + verifications).filter { !$0.isEmpty }.joined(separator: "\n")
         self.searchTerms = searchTerms
         self.descriptor = descriptor
         self.capabilities = descriptor?.catalogCapabilities ?? []
         self.releaseDate = descriptor?.releaseDate
-        self.status = status
+        self.activity = status
         self.isRunning = isRunning
         self.installed = installed
         self.context = descriptor?.context ?? context
@@ -112,16 +122,23 @@ public struct LocalModelRow: Identifiable {
         self.reference = nil
     }
 
-    package init(id: String, name: String, kind: String, help: String, searchTerms: [String],
+    private static func familyName(_ raw: String) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? "Other" : trimmed
+    }
+
+    package init(id: String, name: String, kind: String, family: String, help: String, searchTerms: [String],
                  capabilities: [String], releaseDate: String?, status: String, reference: Reference) {
         self.id = id
         self.name = name
         self.kind = kind
+        self.family = Self.familyName(family)
+        self.download = nil
         self.help = help
         self.searchTerms = searchTerms
         self.capabilities = capabilities
         self.releaseDate = releaseDate
-        self.status = status
+        self.activity = status
         self.reference = reference
         isRunning = false
         installed = nil
@@ -134,7 +151,7 @@ public struct LocalModelRow: Identifiable {
     func matches(_ query: String) -> Bool {
         query.isEmpty || name.localizedStandardContains(query)
             || help.localizedStandardContains(query)
-            || descriptor?.family.localizedStandardContains(query) == true
+            || family.localizedStandardContains(query)
             || capabilities.joined(separator: " ").localizedStandardContains(query)
             || searchTerms.contains { $0.localizedStandardContains(query) }
     }

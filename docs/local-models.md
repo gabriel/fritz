@@ -13,15 +13,16 @@ Ollama service, use [Remote Models](providers.md) even if it runs on this Mac.
 2. Choose **LLMs** for chat and **Runnable** to check the recommended RAM and
    Metal requirements against this Mac. Available memory and disk space can
    still affect installation and startup.
-3. Double-click a model to open **Set Up Model**. Review its download source,
-   size, memory recommendation and destination, then choose **Download**.
+3. Select a model to expand it. Review its download source, size, memory
+   recommendation and destination, then choose **Download**.
 4. Choose **Use Model** to select it in the composer, or find it later under
    **Installed** in the chat model picker. Send a message to load it.
 
-Downloads continue while Fritz is open. Close the sheet to follow progress in
-Local Models, or reopen it to see transfer speed and estimated time remaining.
-Choose **Stop Download** in the sheet or the model’s context menu. Restart in
-the same folder to resume. Find licenses in **Settings → General → Licenses**.
+Downloads continue while Fritz is open. Click the disclosure arrow or press
+Escape to collapse a row. A small progress bar stays in the row. Select it
+again to see bytes, speed and estimated time remaining. Choose **Stop Download**
+in the expanded row or its context menu. Restart in the same folder to resume.
+Find licenses in **Settings → General → Licenses**.
 
 ### Mistral 5
 
@@ -43,26 +44,39 @@ download running. Reopen it to check progress or stop the download.
 
 ## Compare models
 
-Local Models opens with **Local** selected and the newest releases first.
-Search by name, family, capability or ID. Click a sortable column header to
-change the order and click again to reverse it. Missing values appear last.
-Download ranges sort by their lower bound. Fritz remembers the sort order
-and source selection across launches.
+Local Models opens with **Local**, **List** and **For This Mac** selected.
+The list starts with up to three picks from different families. Each meets
+the Mac’s memory and Metal requirements and passed all three conversation
+checks in [one Fritz evaluation](../evals/results/2026-12-14-local-models.md).
+Those checks cover keeping details, revising an answer and doing time
+arithmetic. The two file tasks have no effect on the order.
 
-- **Local** shows Fritz-managed downloads. Double-click a model to see its
-  **Download source** before or after installation. Fritz runs GGUFs from
-  Ollama and Hugging Face directly on your Mac.
+The rest of the list includes other variants, untested downloads and models
+above this Mac’s recommended memory. Within each fit category, three passes
+come first, then two, unknown, one and zero. A completed chat on the same
+chip and RAM breaks ties before release date. A single run gives a starting
+point. Speed, writing style and performance on your own tasks can differ.
+
+- Switch to **Families** to compare variants together. Groups follow the
+  order of their first match. **Pick a Random Model** expands another matching
+  row. Selection alone never downloads weights or changes the active model.
+- Search by name, family, capability, tested chip or ID. Choose **Released**
+  for newest first. Click a sortable column again to reverse its order.
+  Missing values appear last. Download ranges sort by their lower bound.
+  Return to **For This Mac** from the sort menu. Fritz remembers the view,
+  sort order and source across launches.
+- **Local** shows Fritz-managed downloads. Select a model to see its source.
+  Fritz runs GGUFs from Ollama and Hugging Face directly on your Mac.
 - **Ollama** shows Ollama-sourced builds and Library listings. A matching Fritz
   variant replaces its Library listing. Control-click it for **Ollama Details**.
-  Double-click a standalone listing to see its description, source, capabilities
-  and installation status. **Install in Ollama** downloads the displayed variant
-  into Ollama. Fritz shows the `:latest` tag when it has a local download, or
-  the first downloadable tag otherwise.
-- **Capabilities** requires every selected tag. The type buttons narrow the list
-  to LLMs, decision models, embeddings, speech or OCR. Click a selected filter
-  again to remove it.
-- Control-click the table and choose **Filter Models** for download status,
-  **Runnable on This Mac** or **Abliterated**. Choose **Clear** to reset filters.
+  Select a standalone listing for a summary, then choose **Ollama Details**
+  for its installation status. **Install in Ollama** downloads the displayed
+  variant into Ollama. Fritz shows the `:latest` tag when it has a local
+  download, or the first downloadable tag otherwise.
+- **Filters → Capabilities** requires every selected tag. The type controls
+  narrow the list to LLMs, decision models, embeddings, speech or OCR.
+  Use **Filters** for download status, **Runnable on This Mac** or
+  **Abliterated**. Choose **Clear Filters** to reset them.
 
 **Native tools** uses the model’s tool format. **Emulated tools** asks for
 one structured action or answer at a time. The green **Verified tools** seal
@@ -88,10 +102,11 @@ Library listings, estimate weight memory from download size when available.
 
 ### Verified on a Mac
 
-In Local Models, search for a chip such as **M2 Pro**. A checkmark beside the
-chip and memory shows a completed chat on that hardware. **GiB left** is the
-lowest estimated system memory available during the recorded runs. Open the
-model to compare starting and lowest values for each app and KV cache mode.
+In Local Models, search for a chip such as **M2 Pro**. For a matching chip
+and memory size, **Test** shows the lowest estimated system memory available
+during those runs in GiB. **Likely fits** relies on the published requirements.
+**Less context** means the reference memory estimate could fill this Mac’s RAM.
+Expand the model to compare starting and lowest values for each tested app and KV cache mode.
 The window size describes the allocated context. A chat can use fewer tokens.
 
 For example, on a 32 GB M2 Pro with a 32,768-token window, Qwen4 35B-A3B
@@ -126,7 +141,7 @@ controls whether Fritz can summarize earlier turns. A fixed Context Budget
 keeps the requested size up to the model limit. Stop and reload the model to
 apply a changed budget.
 
-Leave **8-bit Chat KV Cache** off in **Local Models → Set Up Model** to let
+Leave **8-bit Chat KV Cache** off in the expanded **Local Models** row to let
 Fritz choose. Turning it on requests 8-bit whenever that model starts in chat.
 Automatic selection leaves the saved choice alone. **Model Status** reports
 the active cache and the last call’s speed. First text and tokens per second
@@ -250,9 +265,8 @@ are installed. Its address and process ID are in **Settings → Service**. Open
 a Fritz model in **Local Models** to access its installed path, download, and
 startup controls. **Start** makes the model available through the API and loads
 it if needed. **Stop** releases that model for Chat and the API, leaving the
-listener available. The
-**Status** column in **Local Models** shows **Running** while the API has loaded
-the model.
+listener available. The last column in **Local Models** shows **Running**
+while the API has loaded the model.
 
 Local Models displays the last successful chat model inventory while checking
 for changes. If an inventory check times out after ten seconds, make sure the

@@ -108,6 +108,7 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
     let existing: ProviderConnection?
     let exportSelection: Binding<ProviderConnection?>?
     let initialModel: ChatModelOption?
+    let inlineSetup: Bool
     private let sharedDecisionSetup: Bool
     let decisionSelection: Binding<String>?
     let onSaved: ((ProviderConnection) -> Void)?
@@ -143,11 +144,12 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
     public init(store: Store, localModels: Runtime, existing: ProviderConnection?, initialPreset: AIProviderPreset? = nil, initialModel: ChatModelOption? = nil,
                 remoteOnly: Bool = false, providerOptions: [AIProviderPreset]? = nil,
                 quantizedKVCacheModelIDs: Binding<Set<String>>? = nil, exportSelection: Binding<ProviderConnection?>? = nil,
-                decisionSelection: Binding<String>? = nil,
+                decisionSelection: Binding<String>? = nil, inlineSetup: Bool = false,
                 onSaved: ((ProviderConnection) -> Void)? = nil) {
         self.store = store; self.localModels = localModels; self.existing = existing
         self.exportSelection = exportSelection
         self.decisionSelection = decisionSelection
+        self.inlineSetup = inlineSetup
         self.initialModel = initialModel; self.remoteOnly = remoteOnly; self.onSaved = onSaved; self.providerOptions = providerOptions
         self.quantizedKVCacheModelIDs = quantizedKVCacheModelIDs
         let addedPresets = Set(store.connections.map {
@@ -190,7 +192,7 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
     public var body: some View {
         Group {
             if initialModel != nil && managesLocalModels {
-                LocalModelSetupSheet(model: nativeModel.selectedModel, state: nativeModel.state,
+                LocalModelSetupSheet(inline: inlineSetup, model: nativeModel.selectedModel, state: nativeModel.state,
                     memoryGB: LocalModelHardware.current.memoryGB, storage: store.modelStorage,
                     installedDirectory: nativeModel.downloadDirectory,
                     quantizedKVCache: quantizedKVCache,
@@ -243,10 +245,11 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
                 nativeModel = ConfigurationNativeModel(store: store, category: category)
             }
             if managesLocalModels { nativeModel.refresh() }
-            if preset.provider == .fritz { await localModels.refresh() }
+            // The catalog owns its inventory task and observes completed transfers.
+            if !inlineSetup && preset.provider == .fritz { await localModels.refresh() }
         }
         .task(id: nativeModel.state == .installed) {
-            if nativeModel.state == .installed { await localModels.refresh() }
+            if !inlineSetup && nativeModel.state == .installed { await localModels.refresh() }
         }
         .onDisappear { saveTask?.cancel() }
         .task(id: discoveryKey) { await discover() }
@@ -581,7 +584,7 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
             else if localSession.status != .stopping { localModels.start(nativeModel.selectedModelID) }
         } else if initialModel != nil && managesLocalModels && nativeModel.state != .installed {
             let download = nativeModel.install()
-            if category == .llm || decisionSelection != nil { useAfterInstall = download }
+            if !inlineSetup && (category == .llm || decisionSelection != nil) { useAfterInstall = download }
         } else { useModel() }
     }
     private func useModel() {
@@ -699,7 +702,9 @@ public struct ModelsProviderEditor<Store: ModelsProviderStore, Runtime: ModelsRu
                 if !saved.provider.isNative, saved.category == .decision || sharedDecisionSetup {
                     decisionSelection?.wrappedValue = "remote:\(saved.id.uuidString.lowercased())"
                 }
-                apiKey = ""; onSaved?(saved); dismiss()
+                apiKey = ""
+                onSaved?(saved)
+                if !inlineSetup { dismiss() }
             } catch is CancellationError {
             } catch { self.error = error.localizedDescription }
         }

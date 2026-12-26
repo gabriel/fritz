@@ -378,12 +378,20 @@ the following surfaces, include these behaviors:
   the grid with the other model details. Verify Change Folder appears in the
   action area with Close and the current download action until installation. Check long names, wrapped errors, linear progress, memory
   warnings, Settings navigation, Escape, and Command-Q after presentation updates.
-  With fresh preferences, Local Models selects Local and sorts the flat table
-  by release date, newest first. Verify standalone Ollama Library entries are
-  hidden by default.
+  With fresh preferences, Local Models selects Local, List and For This Mac.
+  Check that eligible picks represent distinct families, the remaining results
+  include untested and larger models, and standalone Ollama listings are hidden.
+  Switch between List and Families with a selection. Verify the same results,
+  one expanded row, and no change of chat or download. Check that shuffle stays
+  within search and filters, opens a different row when possible and scrolls
+  it into view. Navigate with the arrow keys and collapse with Escape.
+  Use a controlled transfer. Verify the full progress, stop and retry actions,
+  then collapse or select a different model and check the live one-line bar.
+  Check that successful download waits for Use Model, and that hiding a row
+  clears its selection without stopping its transfer.
   Clear Local, quit and relaunch, and verify both sources appear. Check
-  searching by family and model name and opening setup directly from a model
-  row. Click each column header twice and verify the sort direction changes.
+  searching by family and model name. Click each sortable column header twice
+  and verify the sort direction changes. Restore For This Mac from the menu.
   Check numeric ordering for Download, Est. RAM, and Context, including mixed
   units and unavailable values. Check that the Context sort uses the first
   displayed value when Automatic and maximum differ. Check each model type filter, clearing it
@@ -392,8 +400,8 @@ the following surfaces, include these behaviors:
   and table-menu filters. Reopen Local Models and verify that the sort direction,
   active filters, and matching rows are restored.
   Resize the window and check the leading source filters, trailing model type
-  filters, and separator above the table.
-  Check that Runnable fits at minimum width and shows “Runnable on this Mac”
+  filters, their compact type picker, and separator above the list.
+  Check that Runnable fits at minimum width and explains memory and Metal
   on hover. Toggle it from the filter row and from Filter Models and verify
   both controls and the displayed rows track the same selection. Quit and
   relaunch with Runnable selected, then switch to Ollama and verify it clears
@@ -404,25 +412,25 @@ the following surfaces, include these behaviors:
   and KV cache memory where available. Check whole and half GiB totals, the
   `≅` prefix when 8-bit is selected, and a weights-only estimate when cache data
   is unavailable. Check the reference context and cache modes in the estimate's help.
-  Double-click an Ollama Library row to verify its description and capability
-  list are available in Model Details. Search for TinyLlama and PPLX Decider Flash
+  Select an Ollama Library row and verify its description and capabilities
+  appear inline. Open Ollama Details. Search for TinyLlama and PPLX Decider Flash
   and check that each appears through its Fritz row, with Ollama Details in
   its context menu. Search for Qwen 3.6 and check that the Ollama 35B reference
   remains alongside the Fritz 27B variant. Check that Install in Ollama appears for
   a missing variant, and that an installed variant shows its status on reopen.
   Verify that Local includes Fritz builds sourced from Ollama and hides
   standalone Ollama Library listings and the Ollama Capability menu item.
-  Search for Qwen 4 under Local and open its native setup sheet. Check the
+  Search for Qwen 4 under Local and expand the model. Check the
   download size and memory recommendation.
   Search for M2 Pro. Check that the IQ3_XXS result shows the tested Mac and
-  lowest available memory. Its setup sheet should distinguish the tested
+  lowest available memory. Its expanded row should distinguish the tested
   window and results for each app and cache from the live context. Check
   that the IQ1_M row and a custom GGUF have no borrowed results.
   Switch to Ollama and verify that both Ollama row types appear and that
   capability filtering narrows the results.
   Clear the source and verify that previous source changes cleared inapplicable
   filters. In Local Models, Control-click the table to open Filter Models.
-  Check that Clear appears first with active filters, resets them, and disappears.
+  Check that Clear Filters appears first with active filters, resets them, and disappears.
   In Remote Models, check that the toolbar has no sort, filter or Show Models
   button. Control-click a provider and choose Show Models. Check the inline
   search by name and ID, clearing, no matches, recent grouping, scrolling and

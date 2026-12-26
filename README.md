@@ -23,8 +23,13 @@ uses the latest verified catalog or the copy shipped with the app.
 Compare [local models](https://getfritz.app/catalog#local) by download size,
 estimated RAM and context window, or check [remote models](https://getfritz.app/catalog#remote)
 for provider pricing and limits. Filter by capabilities such as reasoning and
-tool use. In the Mac app, choose **Models → Local Models…** and click **Runnable**
-to filter by your Mac’s memory and Metal support. With **Context Budget** set to
+tool use. In **Models → Local Models…**, [**For This Mac**](docs/local-models.md#compare-models)
+highlights compatible downloads that passed three chat checks. Compare variants
+under **Families** or pick a random result with the shuffle button. Select a
+model for details and download controls. **Runnable** limits the list to
+your Mac’s memory and Metal support.
+
+With **Context Budget** set to
 **Automatic**, Fritz [fits the chat window](docs/local-models.md#context-and-memory)
 to available memory, starting at up to 32,768 tokens. Leave **8-bit Chat KV Cache**
 off for automatic cache selection. Long conversations can grow before compaction.
