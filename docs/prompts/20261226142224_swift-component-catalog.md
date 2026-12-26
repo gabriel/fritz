@@ -31,3 +31,7 @@
 ## Diagnose the catalog test timeout
 
 > Monitor gabriel/fritz PR #413 on the updated branch through completion. This run collects a bounded main-thread sample only from the stuck CatalogTests child of this run. Report all results and let me handle the gallery failure. Do not edit this checkout during diagnosis.
+
+## Check the shared transcript update
+
+> Monitor the new head of gabriel/fritz PR #413 with the updated chat scrolling behavior in the catalog. Verify all jobs through completion, including the aggregate, and report SHA, checks and run URL. Notify me of any gallery failure and leave catalog fixes to me. Keep the other original instructions in effect.

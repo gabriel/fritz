@@ -158,7 +158,7 @@ set -f
 set -- ${SWIFT_TEST_FLAGS:-}
 swift test "$@" --scratch-path "$FRITZ_SWIFT_BUILD" --cache-path "$FRITZ_SWIFT_CACHE"
 echo "Running the pinned Swift Component Catalog tests and gallery renders"
-NSUnbufferedIO=YES python3 scripts/sample-stalled-catalog.py swift test "$@" --package-path "$FRITZ_SWIFT_BUILD/checkouts/swift-component-catalog" \
+NSUnbufferedIO=YES swift test "$@" --package-path "$FRITZ_SWIFT_BUILD/checkouts/swift-component-catalog" \
   --scratch-path "$FRITZ_COMPONENT_SWIFT_BUILD" --cache-path "$FRITZ_SWIFT_CACHE" --force-resolved-versions
 swift test "$@" --package-path app --scratch-path "$FRITZ_APP_SWIFT_BUILD" --cache-path "$FRITZ_SWIFT_CACHE"
 '''
