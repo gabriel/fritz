@@ -35,7 +35,8 @@ public struct LocalModelsCatalog<Sources: View, Kinds: View, Actions: View, Deta
     private let kinds: Kinds
     private let actions: (String) -> Actions
     private let details: (String) -> Details
-    private let hardware = LocalModelHardware.current
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var hardware = LocalModelHardware.current
     @Binding private var selection: String?
     @State private var query = ""
     @State private var catalogCurrent = false
@@ -91,6 +92,7 @@ public struct LocalModelsCatalog<Sources: View, Kinds: View, Actions: View, Deta
     }
 
     public var body: some View {
+        let active = rows.lazy.compactMap { $0.cache?.active }.first
         let sort = sortOrder
         let results = LocalModelResults(rows, hardware: hardware, layout: layout, sort: sort, query: query,
             archive: showingArchive, capabilities: requiredCapabilities, runnable: runnableOnly && allowsDownloadFilters,
@@ -132,6 +134,7 @@ public struct LocalModelsCatalog<Sources: View, Kinds: View, Actions: View, Deta
             ToolbarItemGroup(placement: .primaryAction) {
                 if let refreshCatalog {
                     Button("Refresh Catalog", systemImage: catalogCurrent ? "checkmark" : "arrow.clockwise") {
+                        hardware = .current(replacing: active)
                         catalogCurrent = false
                         Task {
                             refreshError = await refreshCatalog()
@@ -163,6 +166,12 @@ public struct LocalModelsCatalog<Sources: View, Kinds: View, Actions: View, Deta
                 .help("Import from Hugging Face…")
             }
         }
+        // Keep one memory snapshot while browsing. Download progress and
+        // individual tokens must not reorder the list under the selection.
+        .onChange(of: scenePhase, initial: true) {
+            if scenePhase == .active { hardware = .current(replacing: active) }
+        }
+        .onChange(of: active) { hardware = .current(replacing: active) }
         .task(id: catalogCurrent) {
             guard catalogCurrent else { return }
             do { try await Task.sleep(for: .seconds(2)) } catch { return }
@@ -272,11 +281,20 @@ public struct LocalModelsCatalog<Sources: View, Kinds: View, Actions: View, Deta
             .help("For This Mac favors compatible models with strong chat checks, then matching Mac tests and newer releases.")
             ModelPickerFilterButton(title: "Runnable", isSelected: runnableOnly) { runnableOnly.toggle() }
                 .disabled(!allowsDownloadFilters)
-                .help("Matches recommended RAM and Metal requirements")
+                .help("Meets hardware requirements and fits the estimated memory budget at the reference context")
             Menu(active == 0 ? "Filters" : "Filters (\(active))") { localFilterOptions }
                 .fixedSize().help("Filter by capabilities, download status and more")
             Spacer(minLength: 0)
-            kinds
+            if Kinds.self == EmptyView.self {
+                let mac = hardware.chip.map { "\($0) · \(hardware.memoryGB) GB" } ?? hardware.summary
+                let budget = hardware.metalAvailable
+                    ? "\(hardware.formattedBudget(requiresMetal: true)) for models" : "Metal unavailable"
+                Label("\(mac) · \(budget)", systemImage: "cpu")
+                    .font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                    .help("Estimated budget for one model after allowing for other apps and Metal reserves. Chat checks again at load time.")
+            } else {
+                kinds
+            }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
@@ -332,7 +350,7 @@ public struct LocalModelsCatalog<Sources: View, Kinds: View, Actions: View, Deta
             .disabled(!allowsDownloadFilters)
         }
         Toggle("Runnable on This Mac", isOn: $runnableOnly)
-            .help("Matches recommended RAM and Metal requirements")
+            .help("Meets hardware requirements and fits the estimated memory budget at the reference context")
             .disabled(!allowsDownloadFilters)
         Toggle("Abliterated", isOn: $abliteratedOnly)
             .disabled(!allowsDownloadFilters)

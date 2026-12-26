@@ -66,8 +66,7 @@ struct LocalModelResults {
             let archived = model?.belongsInArchive(installed: row.installed == true || row.isRunning) ?? false
             guard archived == archive, row.matches(search), capabilities.isSubset(of: row.capabilities) else { return false }
             if runnable {
-                guard let model, hardware.canRun(memoryGB: model.memoryGB, requiresMetal: model.requiresMetal)
-                else { return false }
+                guard let model, hardware.fit(for: model, quantized: row.quantized) == .likely else { return false }
             }
             if abliterated && model?.isAbliterated != true { return false }
             if archive { return true }
@@ -80,7 +79,7 @@ struct LocalModelResults {
 
         let ordered: [LocalModelRow]
         if sort.isEmpty {
-            let (picks, rest) = hardware.recommendations(from: matches) { $0.descriptor }
+            let (picks, rest) = hardware.recommendations(from: matches, quantized: \.quantized) { $0.descriptor }
             if layout == .list, search.isEmpty, !archive, !picks.isEmpty {
                 var result = [Group(id: .picks, title: "Picks for this Mac", rows: picks)]
                 if !rest.isEmpty { result.append(Group(id: .models, title: "More models", rows: rest)) }

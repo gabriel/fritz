@@ -46,8 +46,12 @@ final class SharedControlSnapshots: XCTestCase {
                                               standardFit: 8192, quantizedFit: 16384))
         }
         let automatic = try row(forced: false, live: nil)
-        XCTAssertEqual(automatic.cache?.title, "Auto")
+        XCTAssertNil(automatic.cache?.title)
         XCTAssertEqual(automatic.contextTokens, 8192)
+        let lastFit = LocalModelRow(id: "idle", name: "Idle", help: "", descriptor: nil, status: nil,
+                                    isRunning: false, installed: true, cache: .init(quantizedFit: 16_384))
+        XCTAssertEqual(lastFit.contextTokens, 16_384)
+        XCTAssertNil(lastFit.cache?.title)
         XCTAssertEqual(try row(forced: true, live: nil).cache?.title, "8-bit")
         let active = try row(forced: false, live: true)
         XCTAssertEqual(active.cache?.title, "8-bit")

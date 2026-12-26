@@ -9,12 +9,17 @@ final class LocalModelResultsTests: XCTestCase {
     private func row(_ id: String, family: String? = nil, memory: Int = 8, released: String? = nil,
                      passed: Int? = nil, archived: Bool = false, verified: Bool? = nil, tested: Bool = false,
                      installed: Bool = false, running: Bool = false, capabilities: [String] = [],
-                     category: AIModelCategory = .llm, state: LocalModelInstallState? = nil) throws -> LocalModelRow {
+                     category: AIModelCategory = .llm, state: LocalModelInstallState? = nil,
+                     weights: UInt64? = nil, cache: UInt64? = nil) throws -> LocalModelRow {
         var properties: [String: Any] = [
             "id": id, "name": id, "family": family ?? id, "size": memory * 1_000_000_000,
             "memory_gb": memory, "category": category.rawValue, "archived": archived,
             "license_url": "https://example.com/license", "capabilities": capabilities,
         ]
+        if let weights { properties["size"] = weights }
+        if let cache {
+            properties["kv_cache_estimate"] = ["tokens": 262_144, "standard_bytes": cache] as [String: Any]
+        }
         if let verified { properties["runtime_verified"] = verified }
         if let released { properties["release_date"] = released }
         if let passed {
@@ -54,6 +59,49 @@ final class LocalModelResultsTests: XCTestCase {
             let result = LocalModelResults(Array(rows.suffix(2)), hardware: other)
             XCTAssertEqual(result.rows.map(\.id), ["Recent", "Measured"])
         }
+    }
+
+    func testReferenceWindowMustFitTheBudgetForPicksAndRunnable() throws {
+        // This 31.8 GiB estimate rounds to 32G. The recommended Mac size is
+        // the same as the smaller model's, but its cache is much larger.
+        let rows = try [
+            row("Large cache", memory: 32, passed: 3, weights: 16_810_000_000, cache: 17_336_762_368),
+            row("Small cache", memory: 32, passed: 3, weights: 16_810_000_000, cache: 275_873_792),
+        ]
+        let list = LocalModelResults(rows, hardware: mac)
+        XCTAssertEqual(list.groups.map(\.id), [.picks, .models])
+        XCTAssertEqual(list.groups.first?.rows.map(\.id), ["Small cache"])
+        XCTAssertEqual(list.groups.last?.rows.map(\.id), ["Large cache"])
+        for layout in LocalModelLayout.allCases {
+            let filtered = LocalModelResults(rows, hardware: mac, layout: layout, runnable: true)
+            XCTAssertEqual(filtered.rows.map(\.id), ["Small cache"])
+        }
+    }
+
+    func testFitChecksSystemAndMetalHeadroomBeforeShowingHardwareResults() throws {
+        let gib: UInt64 = 1 << 30
+        let model = try XCTUnwrap(row("Measured", memory: 32, tested: true, weights: 15 * gib, cache: 3 * gib).descriptor)
+        func fit(available: UInt64, workingSet: UInt64 = 25, allocated: UInt64 = 0) -> LocalModelHardware.Fit {
+            let hardware = LocalModelHardware(memoryGB: 32, appleSilicon: true, chip: "Apple M2 Pro",
+                availableMemoryBytes: available * gib, recommendedWorkingSetBytes: workingSet * gib,
+                allocatedMetalBytes: allocated * gib)
+            return hardware.fit(for: model)
+        }
+        // 18 GiB fits each budget independently, even though their reserves
+        // would leave too little memory if subtracted from a single pool.
+        XCTAssertEqual(fit(available: 21), .likely)
+        XCTAssertEqual(fit(available: 20), .reducedContext)
+        XCTAssertEqual(fit(available: 17), .insufficientMemory)
+        XCTAssertEqual(fit(available: 32, workingSet: 24), .reducedContext)
+        XCTAssertEqual(fit(available: 32, allocated: 4), .insufficientMemory)
+        XCTAssertEqual(fit(available: 1), .insufficientMemory)
+        XCTAssertEqual(fit(available: 32, allocated: 30), .insufficientMemory)
+
+        let weightsOnly = try XCTUnwrap(row("Imported", weights: 24 * gib).descriptor)
+        XCTAssertEqual(mac.fit(for: weightsOnly), .insufficientMemory)
+        let smallMac = LocalModelHardware(memoryGB: 16, appleSilicon: true, recommendedWorkingSetBytes: 12 * gib)
+        let smallModel = try XCTUnwrap(row("Small", weights: 8 * gib).descriptor)
+        XCTAssertEqual(smallMac.fit(for: smallModel), .insufficientMemory)
     }
 
     func testPicksAreDiverseAndFamiliesPreserveEveryVariant() throws {

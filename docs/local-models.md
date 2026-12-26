@@ -104,9 +104,9 @@ Library listings, estimate weight memory from download size when available.
 
 In Local Models, search for a chip such as **M2 Pro**. For a matching chip
 and memory size, **Test** shows the lowest estimated system memory available
-during those runs in GiB. **Likely fits** relies on the published requirements.
-**Less context** means the reference memory estimate could fill this Mac’s RAM.
-Expand the model to compare starting and lowest values for each tested app and KV cache mode.
+during those runs in GiB. Expand the model to compare starting and lowest
+values for each tested app and KV cache mode. A current memory warning takes
+precedence over a historical test in the list.
 The window size describes the allocated context. A chat can use fewer tokens.
 
 For example, on a 32 GB M2 Pro with a 32,768-token window, Qwen4 35B-A3B
@@ -118,10 +118,24 @@ macOS can change how much room a new chat has.
 
 ## Context and memory
 
+**Likely fits**, **Runnable** and the picks for this Mac check both the
+published requirements and the estimated weights and cache at the reference
+window. The catalog caps the model budget at 75% of physical RAM and leaves
+2 GiB of available system memory in reserve. For Metal it also allows for
+current allocations and reserves at least 4 GiB or a quarter of the recommended
+working set, whichever is larger. The lower budget applies. Hover over the
+fit label for the estimate. Returning to the window or choosing **Refresh
+Catalog** updates the budget.
+
+**Less context** means the reference window would use up the budget. Chat
+can try a shorter window. **Low memory** means the resident weights alone
+could use up the budget. Close other apps or choose a smaller model. The
+loader measures the full allocation, including compute buffers, at startup.
+
 **Context** shows the active context window and cache mode while a model
-is loaded. Before loading it shows **Auto** or your explicit **8-bit**
-preference, with the previous measured fit for that mode and the model
-maximum when available. Hover over the counts for exact token limits.
+is loaded. Before loading it shows the model maximum and the previous
+measured fit when available. An explicit **8-bit** preference appears
+beside the counts. Hover over the counts for exact token limits.
 
 With **Settings → Harness → Context Budget** set to **Automatic**, Fritz
 starts with up to 32,768 tokens. It fits the weights, cache, state and compute

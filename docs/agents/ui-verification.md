@@ -455,8 +455,11 @@ the following surfaces, include these behaviors:
   summary. Undated providers should sort last in both directions. Confirm the
   selected provider and recent-first model summaries survive sorting.
   Check compact Context values, exact token counts in help, and the selected
-  cache mode alongside the count. Check Auto before loading and Standard or
-  8-bit during chat. The live window takes precedence over a saved estimate.
+  cache mode alongside the count. Check that automatic mode has no idle badge
+  and shows Standard or 8-bit during chat. The live window takes precedence
+  over a saved estimate. Check that an estimate near installed RAM shows
+  Less context or Low memory and stays out of picks and Runnable. Return to
+  the window after freeing memory and verify that the budget refreshes.
   Before the first Automatic load, check that Context shows the model maximum
   and help explains startup fitting. Afterward, check that Context uses the
   latest measured Automatic fit for the active KV mode. It shows

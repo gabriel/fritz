@@ -1,6 +1,13 @@
 import FritzChatCore
 import SwiftUI
 
+extension LocalModelHardware {
+    func formattedBudget(requiresMetal: Bool) -> String {
+        let gib = Double(memoryBudget(requiresMetal: requiresMetal)) / 1_073_741_824
+        return gib.formatted(.number.precision(.fractionLength(1))) + " GiB"
+    }
+}
+
 /// Share the column layout between the sort buttons and the single-line
 /// summaries. The selected model's controls span the full list width below it.
 struct LocalModelLine: View {
@@ -66,12 +73,12 @@ struct LocalModelLine: View {
                     let context = localContext(for: row)
                     HStack(spacing: 5) {
                         Text(context.title).help(context.details).accessibilityLabel(context.details)
-                        if let cache = row.cache {
-                            Text(cache.title)
+                        if let title = row.cache?.title {
+                            Text(title)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .help(row.kvCacheDetails)
-                                .accessibilityLabel("KV cache: \(cache.title)")
+                                .accessibilityLabel("KV cache: \(title)")
                         }
                     }
                 }
@@ -147,23 +154,31 @@ struct LocalModelLine: View {
 
     @ViewBuilder private func fit(_ row: LocalModelRow) -> some View {
         if let model = row.descriptor {
-            if model.requiresMetal && !hardware.metalAvailable {
+            let amount = hardware.formattedBudget(requiresMetal: model.requiresMetal)
+            let budget = "About \(amount) available for model buffers after accounting for other apps and memory reserves."
+            switch hardware.fit(for: model, quantized: row.quantized) {
+            case .needsMetal:
                 Text("Needs Metal").foregroundStyle(.orange)
-            } else if hardware.memoryGB < model.memoryGB {
+            case .belowRecommendation:
                 Text("\(model.memoryGB) GB rec.").foregroundStyle(.orange)
                     .help("\(model.memoryGB) GB recommended. This Mac has \(hardware.memoryGB) GB.")
-            } else if let run = hardware.matchingRun(for: model),
-                      let low = run.minimumAvailableGiB, let summary = run.summary {
-                Text("Test · \(low.formatted(.number.precision(.fractionLength(2)))) GiB left")
-                    .font(.caption)
-                    .help("Lowest estimated memory available during a test on \(summary)")
-                    .accessibilityLabel("Verified on \(summary)")
-            } else if let estimate = row.memoryBytes, estimate >= Double(hardware.memoryGB) * 1_073_741_824 {
-                Text("Less context").foregroundStyle(.secondary)
-                    .help("Meets the RAM recommendation, but the reference window would fill memory. Chat can use a shorter window.")
-            } else {
-                Text("Likely fits").foregroundStyle(.secondary)
-                    .help("\(model.memoryGB) GB recommended. Available memory varies with other apps.")
+            case .insufficientMemory:
+                Text("Low memory").foregroundStyle(.orange)
+                    .help("The weights alone could use the entire memory budget. \(budget)")
+            case .reducedContext:
+                Text("Less context").foregroundStyle(.orange)
+                    .help("The reference window would use up the memory budget. Chat can try a shorter window. \(budget)")
+            case .likely:
+                if let run = hardware.matchingRun(for: model),
+                   let low = run.minimumAvailableGiB, let summary = run.summary {
+                    Text("Test · \(low.formatted(.number.precision(.fractionLength(2)))) GiB left")
+                        .font(.caption)
+                        .help("Lowest estimated memory available during a test on \(summary)")
+                        .accessibilityLabel("Verified on \(summary)")
+                } else {
+                    Text("Likely fits").foregroundStyle(.secondary)
+                        .help("\(budget) The runtime checks the full allocation at load time.")
+                }
             }
         } else {
             Text("—").help("No hardware recommendation available.")
@@ -217,8 +232,8 @@ struct LocalModelLine: View {
         }
         if let fit = row.automaticContextFit {
             return (title,
-                    "Last Automatic fit on this Mac: \(fit.formatted()) tokens. \(maximumDetails) Available memory can change between chats.")
+                    "Last window on this Mac: \(fit.formatted()) tokens. \(maximumDetails) Available memory can change between chats.")
         }
-        return (title, "\(maximumDetails) Automatic fits the context to available memory when the model loads.")
+        return (title, "\(maximumDetails) Chat fits the window to available memory when the model loads.")
     }
 }

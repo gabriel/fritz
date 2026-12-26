@@ -61,9 +61,9 @@ public struct LocalModelRow: Identifiable {
         let quantizedFit: UInt32?
 
         var quantized: Bool { active?.quantized ?? forceQuantized }
-        var title: String { quantized ? "8-bit" : active == nil ? "Auto" : "Standard" }
+        var title: String? { quantized ? "8-bit" : active == nil ? nil : "Standard" }
 
-        public init(quantized: Bool, active: LocalModelMemory? = nil,
+        public init(quantized: Bool = false, active: LocalModelMemory? = nil,
                     standardFit: UInt32? = nil, quantizedFit: UInt32? = nil) {
             forceQuantized = quantized
             self.active = active
@@ -157,7 +157,10 @@ public struct LocalModelRow: Identifiable {
     }
 
     var quantized: Bool { cache?.quantized == true }
-    var automaticContextFit: UInt32? { quantized ? cache?.quantizedFit : cache?.standardFit }
+    var automaticContextFit: UInt32? {
+        if quantized { return cache?.quantizedFit }
+        return cache?.standardFit ?? cache?.quantizedFit
+    }
     var maximumContext: UInt32? { context?.windowTokens ?? context?.inputTokens }
     var contextTokens: UInt32? {
         isChat ? cache?.active?.contextTokens ?? automaticContextFit ?? maximumContext : maximumContext
@@ -179,13 +182,6 @@ public struct LocalModelRow: Identifiable {
             details += " Automatic last fit \(standard.formatted()) tokens with Standard and \(quantized.formatted()) with 8-bit."
         }
         return details
-    }
-}
-
-extension LocalModelMetadata {
-    func estimatedMemoryBytes(quantized: Bool) -> Double {
-        let cacheBytes = quantized ? kvCacheEstimate?.quantizedBytes : kvCacheEstimate?.standardBytes
-        return Double(residentWeightBytes) + Double(cacheBytes ?? 0)
     }
 }
 
