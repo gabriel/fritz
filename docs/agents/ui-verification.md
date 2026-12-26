@@ -570,10 +570,12 @@ selection.
 
 The Mac mini runs the component package tests from SwiftPM’s pinned checkout
 with separate build storage. The `component-catalog-previews` CI artifact contains
-light and dark offscreen renders of each example and the sample windows.
-Review these alongside the app’s reference comparisons. The renders exercise
-native layout with opaque controls. They do not verify WindowServer glass or
-keyboard interaction.
+light and dark renders of each example and the sample windows. The gallery
+uses fixed-size, nonactivating panels. ScreenCaptureKit captures each panel
+by window ID and test process ID, excluding the desktop and other windows.
+Review these alongside the app’s reference comparisons. They show native
+composition, including the toolbar and glass. Check keyboard routing and
+interactive states separately.
 
 `tests/FritzUISnapshotTests` compares the public FritzUI controls using
 [swift-snapshot-testing](https://github.com/pointfreeco/swift-snapshot-testing).

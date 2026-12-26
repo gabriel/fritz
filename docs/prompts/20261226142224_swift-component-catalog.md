@@ -23,3 +23,7 @@
 ## Monitoring after moving the inline sidebar and remaining shared controls
 
 > Monitor the updated head of gabriel/fritz PR #413 through completion, including the aggregate job. I canceled the previous run after XCTest stopped producing output. Check the full logs if the Mac mini run fails or stalls. Let me know before editing and defer changes to catalog code to me. Otherwise fix failures caused by this migration as previously instructed and monitor each updated head. Report the PR, head SHA, run links and final checks.
+
+## Native window verification
+
+> Monitor the updated gabriel/fritz PR #413 after its native gallery test fix. Check all jobs including the aggregate through completion, report the latest SHA, checks and run URL. Notify me if a catalog test fails and leave catalog fixes to me. Keep all other original monitoring instructions in effect.

@@ -202,7 +202,7 @@ model store, and `local::generate_with_engine` uses that host-created engine.
 
 ## Tabs and split panes
 
-Swift Component Catalog exports [Bonsplit](https://github.com/gabriel/swift-component-catalog/tree/12bd823d40d88459933856973cbef603a3488c0a/Packages/Bonsplit),
+Swift Component Catalog exports [Bonsplit](https://github.com/gabriel/swift-component-catalog/tree/3a56a01f85fa4262626221e7c642f92beb1c2dfb/Packages/Bonsplit),
 a self-contained MIT-licensed package. It includes the REL tab customization: rounded selected
 tab shoulders, adaptive strip/content/hover colors, reserved close targets,
 passive AppKit hover tracking, compact tabs with tail-truncated titles and reduced
