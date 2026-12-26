@@ -414,6 +414,10 @@ the following surfaces, include these behaviors:
   standalone Ollama Library listings and the Ollama Capability menu item.
   Search for Qwen 4 under Local and open its native setup sheet. Check the
   download size and memory recommendation.
+  Search for M2 Pro. Check that the IQ3_XXS result shows the tested Mac and
+  lowest available memory. Its setup sheet should distinguish the tested
+  window and results for each app and cache from the live context. Check
+  that the IQ1_M row and a custom GGUF have no borrowed results.
   Switch to Ollama and verify that both Ollama row types appear and that
   capability filtering narrows the results.
   Clear the source and verify that previous source changes cleared inapplicable

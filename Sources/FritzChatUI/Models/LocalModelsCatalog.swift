@@ -168,7 +168,7 @@ public struct LocalModelsCatalog<Sources: View, Kinds: View, Actions: View>: Vie
     private func table(_ rows: [LocalModelRow]) -> some View {
         Table(rows, selection: $selection, sortOrder: localSortOrder) {
             TableColumn("Model", sortUsing: LocalModelSort(column: .name)) { row in
-                modelName(row.name, type: row.kind, unverified: row.descriptor?.runtimeVerified == false)
+                modelName(row)
                     .help(row.help)
             }.width(min: 180, max: .infinity)
             TableColumn("Capabilities") { row in
@@ -256,13 +256,22 @@ public struct LocalModelsCatalog<Sources: View, Kinds: View, Actions: View>: Vie
         .accessibilityLabel(summary)
     }
 
-    private func modelName(_ name: String, type: String, unverified: Bool = false) -> some View {
-        HStack(spacing: 6) {
-            Text(name)
-            Text(unverified ? "\(type) · Unverified" : type)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: true, vertical: false)
+    private func modelName(_ row: LocalModelRow) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            HStack(spacing: 6) {
+                Text(row.name)
+                Text(row.descriptor?.runtimeVerified == false ? "\(row.kind) · Unverified" : row.kind)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+            if let summary = row.descriptor?.hardwareVerifications?.first?.summary {
+                Label(summary, systemImage: "checkmark.circle")
+                    .labelStyle(.titleAndIcon)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel("Verified on \(summary)")
+            }
         }
         .lineLimit(1)
         .accessibilityElement(children: .combine)

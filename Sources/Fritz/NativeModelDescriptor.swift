@@ -85,6 +85,7 @@ public struct NativeModelDescriptor: LocalModelMetadata, Decodable, Identifiable
     public let benchmarkScore: BenchmarkScore?
     public let kvCacheEstimate: KVCacheEstimate?
     public let runtimeVerified: Bool?
+    public let hardwareVerifications: [LocalModelVerification]?
     private let capabilities: [String]?
     public let capabilityTests: [String: Bool]?
 
@@ -180,6 +181,7 @@ public struct NativeModelDescriptor: LocalModelMetadata, Decodable, Identifiable
         benchmarkScore = nil
         kvCacheEstimate = nil
         runtimeVerified = nil
+        hardwareVerifications = nil
         capabilities = nil
         capabilityTests = nil
         engine = nil
@@ -202,6 +204,7 @@ public struct NativeModelDescriptor: LocalModelMetadata, Decodable, Identifiable
         case benchmarkScore = "benchmark_score"
         case kvCacheEstimate = "kv_cache_estimate"
         case runtimeVerified = "runtime_verified"
+        case hardwareVerifications = "hardware_verifications"
         case capabilities
         case capabilityTests = "capability_tests"
         case quantizedKVCacheRecommendedThroughGB = "quantized_kv_cache_recommended_through_gb"

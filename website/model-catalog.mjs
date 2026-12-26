@@ -75,6 +75,31 @@ function localEvaluation(model) {
   return `<p><a href="${report}">${label} · ${result.passed.length} of 5 passed</a> in one local run</p>`;
 }
 
+function hardwareResults(model) {
+  const runs = model.hardware_verifications?.filter(run => run.measurements.length);
+  if (!runs?.length) return { summary: '', details: '' };
+  const first = runs[0];
+  const low = Math.min(...first.measurements.map(result => result.minimum_available_gib));
+  const chip = first.chip.replace(/^Apple /, '');
+  const apps = new Set(first.measurements.map(result => result.app));
+  const scope = apps.size === 1 ? ` in ${escape(first.measurements[0].app)}` : '';
+  const summary = `<span class="hardware-summary"><span>Verified on ${escape(chip)} · ${number(first.memory_gb)} GB</span> · <span>${low.toFixed(2)} GiB left${scope}</span></span>`;
+  const details = runs.map(run => {
+    const rows = run.measurements.map(result => {
+      const cache = result.kv_cache === 'q8_0' ? '8-bit' : 'Standard';
+      return `<dt>${escape(result.app)} · ${cache} KV</dt><dd>${result.start_available_gib.toFixed(2)} → ${result.minimum_available_gib.toFixed(2)} GiB</dd>`;
+    }).join('');
+    return `<div class="hardware-results">
+      <strong>Verified on ${escape(run.chip)} · ${number(run.memory_gb)} GB</strong>
+      <small>${escape(run.verified_at)} · ${number(run.context_tokens)}-token window</small>
+      <p>Estimated available memory at start → lowest during chat</p>
+      <dl>${rows}</dl>
+      <small>Other apps affect available memory.</small>
+    </div>`;
+  }).join('');
+  return { summary, details };
+}
+
 function reasoningSummary(model) {
   const reviewed = model.reviewed_request_capabilities;
   const option = model.reasoning_options?.find(item => item.default &&
@@ -93,6 +118,7 @@ function reasoningSummary(model) {
 }
 
 function modelDetails(id, name, creator, type, metadata, listing = metadata) {
+  const hardware = hardwareResults(metadata);
   const guidance = [metadata.description ?? listing.description, reasoningSummary(metadata)]
     .filter(Boolean).map(text => `<p class="guidance">${escape(text)}</p>`).join('');
   const verification = metadata.runtime_verified === false
@@ -104,8 +130,8 @@ function modelDetails(id, name, creator, type, metadata, listing = metadata) {
     `<li><a href="${ollamaURL(`${listing.id ?? id}:${tag}`)}">${escape(tag)}</a> · ${escape(sizes.join('–'))}</li>`).join('');
   const tags = variants ? `<ul aria-label="Ollama tags">${variants}</ul>` : '';
   return `<details><summary>
-    <span class="identity">${escape(name || id)} <span class="model-type">${escape(type)}</span></span>${verification}
-    </summary><div class="metadata"><small>${escape(creator)} · ${escape(id)}</small>${guidance}${localEvaluation(metadata)}${weights}${tags}<details><summary>Technical details</summary><pre>${escape(JSON.stringify(metadata, null, 2))}</pre></details></div></details>`;
+    <span class="identity">${escape(name || id)} <span class="model-type">${escape(type)}</span>${hardware.summary}</span>${verification}
+    </summary><div class="metadata"><small>${escape(creator)} · ${escape(id)}</small>${hardware.details}${guidance}${localEvaluation(metadata)}${weights}${tags}<details><summary>Technical details</summary><pre>${escape(JSON.stringify(metadata, null, 2))}</pre></details></div></details>`;
 }
 
 function cell(value, format = escape, className = '') {
@@ -340,7 +366,7 @@ function renderPage() {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fritz model catalog</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/styles.css">
-<link rel="stylesheet" href="/catalog.css?v=9"><script src="/catalog.mjs?v=9" type="module"></script></head>
+<link rel="stylesheet" href="/catalog.css?v=10"><script src="/catalog.mjs?v=10" type="module"></script></head>
 <body><header><div class="bar">
   <a class="wordmark" href="/" aria-label="Fritz home"><span class="raven raven--mark" aria-hidden="true"></span><span>fritz</span></a>
   <a class="github" href="https://github.com/gabriel/fritz"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.49c-2.23.48-2.7-.95-2.7-.95-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.81.06 1.23.83 1.23.83.72 1.23 1.88.87 2.34.67.07-.52.28-.88.51-1.08-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg><span>GitHub</span></a>

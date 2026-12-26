@@ -10,6 +10,23 @@ Increase the top-level integer `catalog_version` on every content change.
 CI compares catalog content and version with the PR base. The import script
 bumps the version when it changes provider metadata.
 
+## Verified hardware runs
+
+Record completed local chats under `hardware_verifications` on the exact
+`local_chat` pin. Include the tested file's `weights_sha256` so CI catches
+stale results if the download changes. Group measurements by chip, installed
+memory, date and allocated context. The first group supplies the short label.
+FritzChatUI and the website show all groups in the model details. Hancho uses
+the same views and the `fritz-gguf` chat catalog.
+
+For each app and KV cache (`standard` or `q8_0`), use the completed run with
+the lowest sampled available memory and pair it with that run's own starting
+value. Round GiB to two decimals. The M2 Pro measurements used physical memory
+minus internal, wired and compressor pages, adding back purgeable pages.
+All included runs stayed at normal pressure without new swap-outs. Exclude
+interrupted sessions. Keep results separate from runtime verification,
+capability tests, RAM recommendations and live admission checks.
+
 ## Descriptions and reasoning
 
 Each model needs a short description covering what distinguishes it. Local

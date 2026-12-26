@@ -97,6 +97,23 @@ public struct LocalModelSetupDialog<Destination: View, StorageAction: View, Stat
                         Text("\(model.memoryGB) GB recommended")
                             .foregroundStyle(memoryGB < model.memoryGB ? .orange : .secondary)
                     }
+                    if let verifications = model.hardwareVerifications, !verifications.isEmpty {
+                        GridRow(alignment: .top) {
+                            Text("Verified on").foregroundStyle(.secondary)
+                            VStack(alignment: .leading, spacing: 6) {
+                                ForEach(verifications.indices, id: \.self) { index in
+                                    let result = verifications[index]
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(result.hardware)
+                                        Text(result.details).font(.caption).monospacedDigit()
+                                    }
+                                }
+                                Text("Other apps affect available memory.")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                            .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                     if state != .installed {
                         GridRow {
                             Text("Saving to").foregroundStyle(.secondary)

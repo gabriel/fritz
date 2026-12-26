@@ -86,6 +86,21 @@ the catalog identifies weights read from disk on demand, the estimate uses
 the remaining weight size. Other rows without cache data, including Ollama
 Library listings, estimate weight memory from download size when available.
 
+### Verified on a Mac
+
+In Local Models, search for a chip such as **M2 Pro**. A checkmark beside the
+chip and memory shows a completed chat on that hardware. **GiB left** is the
+lowest estimated system memory available during the recorded runs. Open the
+model to compare starting and lowest values for each app and KV cache mode.
+The window size describes the allocated context. A chat can use fewer tokens.
+
+For example, on a 32 GB M2 Pro with a 32,768-token window, Qwen4 35B-A3B
+IQ3_XXS dipped to 3.38 GiB left in Fritz and 3.43 GiB in Hancho with the
+standard cache. The 8-bit runs started with more room and dipped to 4.09 and
+4.13 GiB respectively. These are historical measurements. An earlier startup
+with 17.65 GiB available stopped when memory pressure rose. Other apps and
+macOS can change how much room a new chat has.
+
 ## Context and memory
 
 **Context** shows the active context window and cache mode while a model

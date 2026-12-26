@@ -1,6 +1,33 @@
 import FritzChatCore
 import Foundation
 
+extension LocalModelVerification {
+    var hardware: String { "\(chip) · \(memoryGB) GB" }
+
+    var summary: String? {
+        guard let low = minimumAvailableGiB else { return nil }
+        let apps = Set(measurements.map(\.app))
+        let scope = apps.count == 1 ? " in \(measurements[0].app)" : ""
+        return "\(hardware.trimmingPrefix("Apple ")) · \(Self.gib(low)) GiB left\(scope)"
+    }
+
+    var details: String {
+        let results = measurements.map { measurement in
+            let cache = measurement.kvCache == .standard ? "Standard" : "8-bit"
+            let start = Self.gib(measurement.startAvailableGiB)
+            let low = Self.gib(measurement.minimumAvailableGiB)
+            return "\(measurement.app) · \(cache) KV · \(start) → \(low) GiB"
+        }
+        return (["\(verifiedAt) · \(contextTokens.formatted())-token window",
+                 "Estimated available memory at start → lowest during chat"] + results)
+            .joined(separator: "\n")
+    }
+
+    private static func gib(_ value: Double) -> String {
+        value.formatted(.number.precision(.fractionLength(2)))
+    }
+}
+
 /// A snapshot of one catalog entry. Identity belongs to the host, which may
 /// have several saved connections referring to the same weights.
 public struct LocalModelRow: Identifiable {
@@ -70,7 +97,8 @@ public struct LocalModelRow: Identifiable {
         self.id = id
         self.name = name
         self.kind = kind
-        self.help = help
+        let verifications = descriptor?.hardwareVerifications?.map { "Verified on \($0.hardware)\n\($0.details)" } ?? []
+        self.help = ([help] + verifications).filter { !$0.isEmpty }.joined(separator: "\n")
         self.searchTerms = searchTerms
         self.descriptor = descriptor
         self.capabilities = descriptor?.catalogCapabilities ?? []

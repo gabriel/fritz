@@ -83,6 +83,44 @@ public struct KVCacheEstimate: Decodable, Equatable, Sendable {
     }
 }
 
+/// Observations for one GGUF on a named Mac configuration, independent of the
+/// live memory budget, catalog estimate and streaming/cancellation checks.
+public struct LocalModelVerification: Decodable, Equatable, Sendable {
+    public struct Measurement: Decodable, Equatable, Sendable {
+        public enum Cache: String, Decodable, Sendable {
+            case standard
+            case q8 = "q8_0"
+        }
+
+        public let app: String
+        public let kvCache: Cache
+        public let startAvailableGiB: Double
+        public let minimumAvailableGiB: Double
+
+        private enum CodingKeys: String, CodingKey {
+            case app
+            case kvCache = "kv_cache"
+            case startAvailableGiB = "start_available_gib"
+            case minimumAvailableGiB = "minimum_available_gib"
+        }
+    }
+
+    public let chip: String
+    public let memoryGB: Int
+    public let verifiedAt: String
+    public let contextTokens: UInt32
+    public let measurements: [Measurement]
+
+    public var minimumAvailableGiB: Double? { measurements.map(\.minimumAvailableGiB).min() }
+
+    private enum CodingKeys: String, CodingKey {
+        case chip, measurements
+        case memoryGB = "memory_gb"
+        case verifiedAt = "verified_at"
+        case contextTokens = "context_tokens"
+    }
+}
+
 public enum LocalModelCapabilities {
     public static func tags(_ capabilities: [String]?, tests capabilityTests: [String: Bool]?,
                             runtimeVerified: Bool?, additional: [String] = []) -> [String] {
@@ -196,6 +234,7 @@ public protocol LocalModelMetadata: Sendable {
     var isArchived: Bool { get }
     var releaseDate: String? { get }
     var runtimeVerified: Bool? { get }
+    var hardwareVerifications: [LocalModelVerification]? { get }
     var catalogCapabilities: [String] { get }
     var kvCacheEstimate: KVCacheEstimate? { get }
     var context: ModelContext? { get }
@@ -205,6 +244,7 @@ public protocol LocalModelMetadata: Sendable {
 
 public extension LocalModelMetadata {
     var isArchived: Bool { false }
+    var hardwareVerifications: [LocalModelVerification]? { nil }
 
     /// An archive flag only changes discovery. Installed weights stay in the main list.
     func belongsInArchive(installed: Bool) -> Bool {
