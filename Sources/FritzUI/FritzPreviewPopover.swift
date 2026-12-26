@@ -22,13 +22,16 @@ private struct FritzPreviewPopover<Details: View>: ViewModifier {
     @State private var isHoveringSource = false
     @State private var isHoveringPopover = false
     @FocusState private var isFocused: Bool
-    @State private var escapeMonitor: Any?
 
     func body(content: Content) -> some View {
         content
             .onHover { isHoveringSource = $0 }
+            .background {
+                if isPresented { PreviewEscapeHandler(isPresented: $isPresented) }
+            }
             .popover(isPresented: $isPresented) {
                 details()
+                    .background { PreviewEscapeHandler(isPresented: $isPresented) }
                     .onHover { isHoveringPopover = $0 }
                     .focusable(isPinned)
                     .focusEffectDisabled()
@@ -41,15 +44,11 @@ private struct FritzPreviewPopover<Details: View>: ViewModifier {
             }
             .onChange(of: isPinned) { _, pinned in isPresented = pinned }
             .onChange(of: isPresented) { _, presented in
-                if presented {
-                    installEscapeMonitor()
-                } else {
-                    removeEscapeMonitor()
+                if !presented {
                     isPinned = false
                     isHoveringPopover = false
                 }
             }
-            .onDisappear { removeEscapeMonitor() }
             .task(id: isHoveringSource) {
                 guard isHoveringSource, allowsPreview, !isPresented else { return }
                 if delay > .zero { try? await Task.sleep(for: delay) }
@@ -65,22 +64,46 @@ private struct FritzPreviewPopover<Details: View>: ViewModifier {
     }
 
     private var shouldDismiss: Bool { isPresented && !isPinned && !isHoveringSource && !isHoveringPopover }
+}
 
-    /// Escape closes the preview before the main window sees it, so it does not also stop a reply.
-    private func installEscapeMonitor() {
-        removeEscapeMonitor()
-        let presented = $isPresented
-        escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            guard event.keyCode == 53, event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty else {
-                return event
-            }
-            presented.wrappedValue = false
-            return nil
-        }
+/// Hover leaves focus in the source window, while a pinned preview can take
+/// focus in the popover. Intercept Escape only in those two windows, before
+/// the chat's cancel shortcut can stop a reply.
+private struct PreviewEscapeHandler: NSViewRepresentable {
+    @Binding var isPresented: Bool
+
+    func makeNSView(context: Context) -> Handler { Handler() }
+
+    func updateNSView(_ view: Handler, context: Context) {
+        view.presentation = $isPresented
     }
 
-    private func removeEscapeMonitor() {
-        if let escapeMonitor { NSEvent.removeMonitor(escapeMonitor) }
-        escapeMonitor = nil
+    static func dismantleNSView(_ view: Handler, coordinator: ()) {
+        view.stop()
+    }
+
+    final class Handler: NSView {
+        var presentation: Binding<Bool>?
+        private var monitor: Any?
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            stop()
+            guard window != nil else { return }
+            monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                guard event.keyCode == 53, event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty,
+                      let self, let window, event.window === window,
+                      let presentation, presentation.wrappedValue else { return event }
+                presentation.wrappedValue = false
+                return nil
+            }
+        }
+
+        func stop() {
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            monitor = nil
+        }
     }
 }

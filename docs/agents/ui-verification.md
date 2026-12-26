@@ -255,7 +255,9 @@ the following surfaces, include these behaviors:
   the sidebar, transcript position, draft and composer width. Resize while open,
   then hide and reopen. Repeat against the screen edge and in full screen,
   where the browser can overlap the chat. Check the menu bar Show Browser
-  command with the main window closed. Visit an HTTP or
+  command with the main window closed. Close with the browser visible,
+  reopen and hide it. Check that the new window gives back only the width it gained.
+  Visit an HTTP or
   HTTPS test page, follow a link, and exercise back, forward, reload, and stop.
   During a slow load, verify the progress overlay stays inside the address field
   without shifting the page and clears after completion, Stop, or an error.
@@ -277,6 +279,10 @@ the following surfaces, include these behaviors:
 - **Composer and chat:** model search/filter/recent choices, Return to send,
   Shift-Return for a newline, Escape to stop, Markdown rendering, scrolling,
   and error feedback. Empty chat should show the composer without a placeholder.
+  Type a mention in the middle of a draft and select with Tab and with
+  the mouse. Check undo, marked text, scrolling beyond 20 lines, and highlights
+  after switching focus to the browser address field and back. Check Escape
+  with a hover preview visible while another window has keyboard focus.
   Use the paperclip, cancel the picker, then attach
   a photo, PDF and text file. Check removal, attachment-only sending, filename
   display in the transcript, and attachment drafts after relaunching. Verify that a
@@ -539,8 +545,8 @@ The native composer keyboard test runs with application activation prohibited
 and an offscreen panel that cannot become key, while another window contains
 matching text. It dispatches events to the real owning window and verifies mention
 insertion, stable references, Return-to-send, Escape dismissal, and Shift-Return,
-and checks that the other window is unchanged. The composer resolves its editor
-through its own containing window, so this test needs no unlocked foreground session.
+and checks that the other window is unchanged. The mention field uses its own
+AppKit editor, so this test needs no unlocked foreground session.
 A scoped event monitor excludes
 unrelated desktop keyboard input, and a common-mode watchdog bounds the modal
 session. The fixture restores the prior activation policy on teardown.

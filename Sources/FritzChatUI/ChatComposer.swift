@@ -24,7 +24,7 @@ public struct ChatComposer<Models: View>: View {
     @State private var selectedMentionID: ChatMentionItem.ID?
     @State private var hoveredMentionID: ChatMentionItem.ID?
     @State private var dismissedQuery: NSRange?
-    @State private var editorWindow = ComposerEditorWindow()
+    @State private var mentionEditor = MentionEditor()
 
     public init(draft: Binding<String>, placeholder: String, canSend: Bool,
                 isResponding: Bool, isFocused: FocusState<Bool>.Binding,
@@ -78,73 +78,12 @@ public struct ChatComposer<Models: View>: View {
 
     public var body: some View {
         VStack(spacing: 0) {
-            TextField(
-                placeholder,
-                text: $draft,
-                prompt: Text(placeholder)
-                    .foregroundStyle(Color.secondary),
-                axis: .vertical
-            )
-            .textFieldStyle(.plain)
-            .font(inputFont)
-            .accessibilityLabel("Message")
-            .lineLimit(1...20)
-            .fixedSize(horizontal: false, vertical: true)
-            .focused(isFocused)
-            .background {
-                ComposerWindowAnchor(reference: editorWindow, mentionDraft: mentionDraft?.wrappedValue,
-                                     isFocused: isFocused.wrappedValue)
-                    .padding(.horizontal, -MentionCapsuleBackground.horizontalOutset)
-                    .accessibilityHidden(true)
-                    .allowsHitTesting(false)
-            }
-            .onSubmit(submitMessage)
-            .onKeyPress(.return, phases: .down) { key in
-                if !key.modifiers.contains(.shift), chooseCurrentMention() { return .handled }
-                if key.modifiers.contains(.shift) {
-                    guard let editor = nativeEditor else {
-                        return .ignored
-                    }
-                    editor.insertText("\n", replacementRange: editor.selectedRange())
-                    return .handled
-                }
-                submitMessage()
-                return .handled
-            }
-            .onKeyPress(.upArrow) { moveMentionSelection(-1) }
-            .onKeyPress(.downArrow) { moveMentionSelection(1) }
-            .onKeyPress(.tab) { chooseCurrentMention() ? .handled : .ignored }
-            .onKeyPress(.escape) {
-                guard let query = activeMentionQuery else { return .ignored }
-                dismissedQuery = query.range
-                return .handled
-            }
-            .onReceive(NotificationCenter.default.publisher(for: NSTextView.didChangeSelectionNotification)) { note in
-                guard mentionDraft != nil, isFocused.wrappedValue,
-                      let editor = note.object as? NSTextView,
-                      editor === nativeEditor,
-                      editor.string == draft else { return }
-                updateSelection(editor)
-            }
-            .onReceive(NotificationCenter.default.publisher(for: NSView.boundsDidChangeNotification)) { note in
-                guard mentionDraft?.wrappedValue.references.isEmpty == false,
-                      let clip = note.object as? NSClipView, let editor = nativeEditor,
-                      editor.superview === clip else { return }
-                editorWindow.anchor?.needsDisplay = true
-            }
-            .onChange(of: draft) {
-                if dismissedQuery != nil { dismissedQuery = nil }
-                if selectedMentionID != nil { selectedMentionID = nil }
-                if isFocused.wrappedValue,
-                   let editor = nativeEditor,
-                   editor.string == draft {
-                    updateSelection(editor)
-                }
-            }
-            .frame(minHeight: 44, alignment: .topLeading)
-            .padding(.horizontal, 16)
-            .padding(.top, 15)
-            .padding(.bottom, 6)
+            messageField
+                .focused(isFocused)
+                .frame(minHeight: 44, alignment: .topLeading)
+                .padding(.horizontal, 16)
+                .padding(.top, 15)
+                .padding(.bottom, 6)
 
             HStack(spacing: 6) {
                 if let attach {
@@ -202,21 +141,30 @@ public struct ChatComposer<Models: View>: View {
         }
     }
 
-    private func updateSelection(_ editor: NSTextView) {
-        // Moving the caret through plain text doesn't change the mention picker.
-        guard let value = mentionDraft?.wrappedValue, value.text.utf8.contains(UInt8(ascii: "@")) else { return }
-        let selection = editor.selectedRange()
-        if mentionSelection != selection { mentionSelection = selection }
-        if !value.references.isEmpty {
-            editorWindow.anchor?.needsDisplay = true
+    @ViewBuilder private var messageField: some View {
+        if let mentionDraft {
+            MentionField(draft: mentionDraft, placeholder: placeholder, editor: mentionEditor,
+                         selection: $mentionSelection, submit: submitMessage,
+                         move: moveMentionSelection, choose: chooseCurrentMention,
+                         dismiss: {
+                guard let query = activeMentionQuery else { return false }
+                dismissedQuery = query.range
+                return true
+            })
+            .fixedSize(horizontal: false, vertical: true)
+            .onChange(of: draft) {
+                dismissedQuery = nil
+                selectedMentionID = nil
+            }
+        } else {
+            TextField(placeholder, text: $draft, prompt: Text(placeholder).foregroundStyle(.secondary), axis: .vertical)
+                .textFieldStyle(.plain)
+                .font(inputFont)
+                .accessibilityLabel("Message")
+                .lineLimit(1...20)
+                .fixedSize(horizontal: false, vertical: true)
+                .onSubmit(submitMessage)
         }
-    }
-
-    private var nativeEditor: NSTextView? {
-        guard isFocused.wrappedValue, let window = editorWindow.anchor?.window,
-              let editor = window.firstResponder as? NSTextView,
-              editor.window === window else { return nil }
-        return editor
     }
 
     private var activeMentionQuery: (range: NSRange, text: String)? {
@@ -327,12 +275,12 @@ public struct ChatComposer<Models: View>: View {
         .accessibilityLabel("References")
     }
 
-    private func moveMentionSelection(_ delta: Int) -> KeyPress.Result {
+    private func moveMentionSelection(_ delta: Int) -> Bool {
         let items = mentionMatches
-        guard !items.isEmpty else { return .ignored }
+        guard !items.isEmpty else { return false }
         let index = items.firstIndex { $0.id == currentMention?.id } ?? 0
         selectedMentionID = items[(index + delta + items.count) % items.count].id
-        return .handled
+        return true
     }
 
     private func chooseCurrentMention() -> Bool {
@@ -343,14 +291,7 @@ public struct ChatComposer<Models: View>: View {
 
     private func chooseMention(_ item: ChatMentionItem) {
         guard let mentionDraft, let query = activeMentionQuery else { return }
-        // Use the native edit operation so undo, selection and IME ownership remain native.
-        guard let editor = nativeEditor,
-              editor.string == draft else { return }
-        var value = mentionDraft.wrappedValue
-        editor.insertText("@" + item.name + " ", replacementRange: query.range)
-        _ = value.insert(item, replacing: query.range)
-        mentionDraft.wrappedValue = value
-        mentionSelection = editor.selectedRange()
+        guard mentionEditor.insert(item, into: mentionDraft, replacing: query.range) else { return }
         selectedMentionID = nil
     }
 
@@ -370,130 +311,5 @@ public struct ChatComposer<Models: View>: View {
 
     private func focusMessageField() {
         isFocused.wrappedValue = true
-    }
-}
-
-// A weak view anchor follows AppKit window moves/detachment without publishing
-// SwiftUI state during layout or retaining the window after its scene closes.
-@MainActor private final class ComposerEditorWindow {
-    weak var anchor: NSView?
-}
-
-private struct ComposerWindowAnchor: NSViewRepresentable {
-    let reference: ComposerEditorWindow
-    let mentionDraft: ChatMentionDraft?
-    // A focus change replaces the field editor with the field's static label.
-    let isFocused: Bool
-
-    func makeNSView(context: Context) -> MentionCapsuleBackground {
-        let view = MentionCapsuleBackground()
-        reference.anchor = view
-        return view
-    }
-
-    func updateNSView(_ nsView: MentionCapsuleBackground, context: Context) {
-        reference.anchor = nsView
-        guard nsView.draft != nil || mentionDraft?.references.isEmpty == false else { return }
-        nsView.draft = mentionDraft?.references.isEmpty == false ? mentionDraft : nil
-        nsView.needsDisplay = true
-    }
-}
-
-/// Draw behind the native field so editing, selection, and plain-text copy remain AppKit's.
-private final class MentionCapsuleBackground: NSView {
-    static let horizontalOutset: CGFloat = 2
-    var draft: ChatMentionDraft?
-
-    override var isFlipped: Bool { true }
-
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-    override func setFrameSize(_ newSize: NSSize) {
-        super.setFrameSize(newSize)
-        needsDisplay = true
-    }
-
-    override func draw(_ dirtyRect: NSRect) {
-        guard let draft, !draft.references.isEmpty, let content = window?.contentView,
-              let field = matchingField(in: content, text: draft.text) else { return }
-        NSColor.controlAccentColor.withAlphaComponent(0.20).setFill()
-
-        if let editor = field.currentEditor() as? NSTextView {
-            guard editor.string == draft.text else { return }
-            let origin = editor.textContainerOrigin
-            NSBezierPath(rect: convert(editor.visibleRect, from: editor).intersection(bounds)).addClip()
-            if let layout = editor.textLayoutManager {
-                drawCapsules(draft, layout: layout, source: editor, origin: origin)
-            } else if let layout = editor.layoutManager, let container = editor.textContainer {
-                drawCapsules(draft, layout: layout, container: container, source: editor, origin: origin)
-            }
-        } else {
-            // When unfocused, NSTextField removes its editor and draws the attributed value itself.
-            let fieldRect = field.cell?.drawingRect(forBounds: field.bounds) ?? field.bounds
-            let drawingRect = convert(fieldRect, from: field)
-            let content = NSTextContentStorage()
-            content.attributedString = field.attributedStringValue
-            let layout = NSTextLayoutManager()
-            let container = NSTextContainer(size: NSSize(width: drawingRect.width, height: .greatestFiniteMagnitude))
-            container.lineFragmentPadding = max(0, Self.horizontalOutset - drawingRect.minX)
-            layout.textContainer = container
-            content.addTextLayoutManager(layout)
-            layout.ensureLayout(for: content.documentRange)
-            withExtendedLifetime(content) {
-                drawCapsules(draft, layout: layout, source: self, origin: drawingRect.origin)
-            }
-        }
-    }
-
-    private func drawCapsules(_ draft: ChatMentionDraft, layout: NSTextLayoutManager, source: NSView, origin: NSPoint) {
-        guard let content = layout.textContentManager else { return }
-        for reference in draft.references {
-            let range = reference.range
-            guard Range(range, in: draft.text) != nil,
-                  let start = content.location(content.documentRange.location, offsetBy: range.location),
-                  let end = content.location(start, offsetBy: range.length),
-                  let textRange = NSTextRange(location: start, end: end) else { continue }
-            layout.enumerateTextSegments(in: textRange, type: .standard, options: [.rangeNotRequired]) {
-                _, rect, _, _ in
-                self.fillCapsule(self.convert(rect.offsetBy(dx: origin.x, dy: origin.y), from: source))
-                return true
-            }
-        }
-    }
-
-    private func matchingField(in root: NSView, text: String) -> NSTextField? {
-        // The representable and the field are separate children of the hosting view.
-        // Use the anchor's position so another field with matching text cannot draw here.
-        let center = NSPoint(x: bounds.midX, y: bounds.midY)
-        for view in root.subviews where !view.isHidden {
-            if let field = view as? NSTextField {
-                guard field.bounds.contains(convert(center, to: field)) else { continue }
-                let value = (field.currentEditor() as? NSTextView)?.string ?? field.stringValue
-                if value == text { return field }
-            } else if let field = matchingField(in: view, text: text) {
-                return field
-            }
-        }
-        return nil
-    }
-
-    private func drawCapsules(_ draft: ChatMentionDraft, layout: NSLayoutManager, container: NSTextContainer,
-                              source: NSView, origin: NSPoint) {
-        layout.ensureLayout(for: container)
-        for reference in draft.references where Range(reference.range, in: draft.text) != nil {
-            let glyphs = layout.glyphRange(forCharacterRange: reference.range, actualCharacterRange: nil)
-            layout.enumerateEnclosingRects(forGlyphRange: glyphs,
-                                           withinSelectedGlyphRange: NSRange(location: NSNotFound, length: 0),
-                                           in: container) { rect, _ in
-                self.fillCapsule(self.convert(rect.offsetBy(dx: origin.x, dy: origin.y), from: source))
-            }
-        }
-    }
-
-    private func fillCapsule(_ rect: NSRect) {
-        let capsule = rect.insetBy(dx: -Self.horizontalOutset, dy: 0)
-        guard !capsule.isEmpty, capsule.intersects(bounds) else { return }
-        let radius = min(capsule.height, capsule.width) / 2
-        NSBezierPath(roundedRect: capsule, xRadius: radius, yRadius: radius).fill()
     }
 }
