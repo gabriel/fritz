@@ -1,6 +1,13 @@
 import FritzChatCore
 import SwiftUI
 
+extension LocalModelHardware {
+    func formattedBudget(requiresMetal: Bool) -> String {
+        let gib = Double(memoryBudget(requiresMetal: requiresMetal)) / 1_073_741_824
+        return gib.formatted(.number.precision(.fractionLength(1))) + " GiB"
+    }
+}
+
 /// Share the column layout between the sort buttons and the single-line
 /// summaries. The selected model's controls span the full list width below it.
 struct LocalModelLine: View {
@@ -147,9 +154,8 @@ struct LocalModelLine: View {
 
     @ViewBuilder private func fit(_ row: LocalModelRow) -> some View {
         if let model = row.descriptor {
-            let bytes = hardware.memoryBudget(requiresMetal: model.requiresMetal)
-            let amount = (Double(bytes) / 1_073_741_824).formatted(.number.precision(.fractionLength(1)))
-            let budget = "About \(amount) GiB available for model buffers after accounting for other apps and memory reserves."
+            let amount = hardware.formattedBudget(requiresMetal: model.requiresMetal)
+            let budget = "About \(amount) available for model buffers after accounting for other apps and memory reserves."
             switch hardware.fit(for: model, quantized: row.quantized) {
             case .needsMetal:
                 Text("Needs Metal").foregroundStyle(.orange)

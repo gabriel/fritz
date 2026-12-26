@@ -254,7 +254,16 @@ public struct LocalModelsCatalog<Sources: View, Kinds: View, Actions: View, Deta
             Menu(active == 0 ? "Filters" : "Filters (\(active))") { localFilterOptions }
                 .fixedSize().help("Filter by capabilities, download status and more")
             Spacer(minLength: 0)
-            kinds
+            if Kinds.self == EmptyView.self {
+                let mac = hardware.chip.map { "\($0) · \(hardware.memoryGB) GB" } ?? hardware.summary
+                let budget = hardware.metalAvailable
+                    ? "\(hardware.formattedBudget(requiresMetal: true)) for models" : "Metal unavailable"
+                Label("\(mac) · \(budget)", systemImage: "cpu")
+                    .font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                    .help("Estimated budget for one model after allowing for other apps and Metal reserves. Chat checks again at load time.")
+            } else {
+                kinds
+            }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)

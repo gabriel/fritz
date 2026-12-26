@@ -552,7 +552,9 @@ a selection binding and a `details` builder keyed by the row ID. Capture the
 target conversation on selection. Keep transfers in the host so collapsing
 the row leaves the download running. `LocalModelSetupDialog(inline: true)`
 uses the same actions in the expanded row as the standalone setup flow.
-`LocalModelHardware.recommendations(from:model:)` shares the order with
+Omit the `kinds` builder to show the Mac and its estimated Metal model budget
+beside the filters. The summary and rows share a single memory snapshot.
+`LocalModelHardware.recommendations(from:quantized:model:)` shares the order with
 hosts that also present compact lists. Bind `HuggingFaceImportDialog`,
 `ModelStatusButton` and `ModelStatusDialog` to the host’s state. `ModelPickerContent` supplies
 search, recent and installed sections. `ChatModelConfiguration` presents the
