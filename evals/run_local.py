@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run five offline scenarios through the staged app's resident agent, one pin at a time."""
+"""Run offline scenarios through the staged app's resident agent, one pin at a time."""
 import argparse
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -15,6 +15,7 @@ import threading
 import time
 import uuid
 
+import context_cases
 from run_tools import ROOT, digest, grade, load_cases
 
 sys.path.insert(0, str(ROOT / "tests"))
@@ -35,7 +36,7 @@ DEADLINE = 180
 def agent(directory, models):
     env = {key: os.environ[key] for key in ("HOME", "PATH", "TMPDIR", "LANG") if key in os.environ}
     env.update(FRITZ_DATA_DIR=str(directory), FRITZ_MODELS_DIR=str(models),
-               FRITZ_KEYCHAIN_SERVICE=f"dev.fritz.eval.{uuid.uuid4()}")
+               FRITZ_KEYCHAIN_SERVICE=f"dev.fritz.provider-credentials.eval.{uuid.uuid4()}")
     child = subprocess.Popen([BIN / "fritz", "--agent"], env=env, text=True,
                              stdin=subprocess.PIPE, stdout=subprocess.PIPE)
     inbox = queue.Queue()
@@ -138,14 +139,21 @@ def decide(send, connection, case):
                  squared_error=(probability - int(expected)) ** 2, usage=result["usage"])]
 
 
-def evaluate(model, models, cases, output):
+def evaluate(model, models, cases, output, *, context_suite):
     decision = any(m["id"] == model for m in json.loads(CATALOG.read_text())["local_decision"]["models"])
+    if context_suite:
+        target = "decision" if decision else "chat"
+        cases = [case for case in cases if case["target"] == target]
+        if not cases:
+            raise ValueError(f"No context cases for {target}")
     pin = inspect_model(CATALOG, model, models, decision=decision)
     report = dict(model=model, revision=pin["manifest"]["revision"], hashes={
         f["file"]: f["actual_sha256"] for f in pin["artifacts"]}, attempts=[])
     path = output / (model + ".json")
 
     def save():
+        if context_suite:
+            report["scores"] = context_cases.scores(cases, report["attempts"])
         temporary = path.with_suffix(".tmp")
         temporary.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n")
         temporary.replace(path)
@@ -154,20 +162,23 @@ def evaluate(model, models, cases, output):
     remaining = iter(cases)
     while len(report["attempts"]) < len(cases):
         with tempfile.TemporaryDirectory() as tmp, agent(Path(tmp) / "data", models) as send:
-            session(send, Path(tmp), remaining, connection, report, save, decision)
+            session(send, Path(tmp), remaining, connection, report, save, decision, context_suite=context_suite)
         if report.get("setup") or report["startup"]["status"] != "ready":
             return False
+    if context_suite:
+        print(model, "scores", json.dumps(report["scores"]), flush=True)
     return all(a["passed"] for a in report["attempts"])
 
 
-def session(send, root, cases, connection, report, save, decision):
+def session(send, root, cases, connection, report, save, decision, *, context_suite):
     model = connection["modelId"]
     setup = send("providers.save", dict(connection=connection))
     if setup["status"] != "result":
         report["setup"] = setup
         save()
         return
-    params = dict(connectionId=connection["id"], model=model, context=CONTEXT)
+    params = dict(connectionId=connection["id"], model=model,
+                  context=context_cases.CONTEXT if context_suite else CONTEXT)
     start = send("decisions.startLocal", dict(modelId=model)) if decision else send("chat.startLocal", params)
     if "startup" in report:
         report.setdefault("previous_starts", []).append(report["startup"])
@@ -181,14 +192,18 @@ def session(send, root, cases, connection, report, save, decision):
     params["localSessionId"] = start["id"]
     for case in cases:
         with tempfile.TemporaryDirectory(dir=root) as project:
-            turns = decide(send, connection, case) if decision else chat(send, params, case, Path(project))
+            if context_suite:
+                turns = context_cases.evaluate(send, params, case, Path(project))
+            else:
+                turns = decide(send, connection, case) if decision else chat(send, params, case, Path(project))
         passed = all(turn["passed"] for turn in turns)
         report["attempts"].append(dict(case=case["id"], passed=passed, turns=turns))
         save()
         print(model, case["id"], passed, [(t["status"], t["seconds"]) for t in turns], flush=True)
         if turns[-1]["status"] == "cancelled":
             raise KeyboardInterrupt
-        if turns[-1]["status"] not in ("result", "error"):
+        # Memory probes need a fresh profile, even after a successful write.
+        if context_suite or turns[-1]["status"] not in ("result", "error"):
             return
 
 
@@ -196,28 +211,33 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("models", nargs="+")
     parser.add_argument("--models-dir", type=Path, default=Path.home() / "Models")
+    parser.add_argument("--suite", choices=("local", "context"), default="local")
     args = parser.parse_args()
     if len(set(args.models)) != len(args.models):
         parser.error("Give each model once. Start a new run for repetitions.")
     if not CATALOG.is_file() or digest(CATALOG) != digest(pinned_catalog()):
         parser.error("Stage this catalog first with CONFIGURATION=release mise build")
-    cases = load_cases(CASES)["cases"]
+    context_suite = args.suite == "context"
+    corpus = CASES.with_name("context_cases.json") if context_suite else CASES
+    cases = load_cases(corpus)["cases"]
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
     output = ROOT / "dist/evals" / run_id
     output.mkdir(parents=True)
     print(output, flush=True)
-    meta = dict(run_id=run_id, models=args.models, context=CONTEXT, max_turns=MAX_TURNS, deadline=DEADLINE,
-                macos=platform.mac_ver()[0], provider="fritz/ollaya", repetitions=1, max_tool_calls=64,
+    meta = dict(run_id=run_id, models=args.models, suite=args.suite,
+                context=context_cases.CONTEXT if context_suite else CONTEXT,
+                max_turns=1 if context_suite else MAX_TURNS, deadline=DEADLINE,
+                macos=platform.mac_ver()[0], provider="fritz/ollaya", repetitions=1, max_tool_calls=0 if context_suite else 64,
                 sampling="bundled defaults", kv_cache="standard",
                 commit=subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
                 dirty=bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT)),
-                sha256={p.name: digest(p) for p in (CASES, Path(__file__), Path(__file__).with_name("run_tools.py"),
-                                                   BIN / "fritz", CATALOG)})
+                sha256={p.name: digest(p) for p in (corpus, Path(__file__), Path(__file__).with_name("run_tools.py"),
+                                                   Path(context_cases.__file__), BIN / "fritz", CATALOG)})
     (output / "run.json").write_text(json.dumps(meta, indent=2) + "\n")
     passed = True
     for model in args.models:
         try:
-            if not evaluate(model, args.models_dir.resolve(), cases, output):
+            if not evaluate(model, args.models_dir.resolve(), cases, output, context_suite=context_suite):
                 passed = False
         except ConfigurationError as error:
             print(f"{model}: {error}", file=sys.stderr)

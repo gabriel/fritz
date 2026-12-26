@@ -735,16 +735,18 @@ recent_messages, summary_max_chars })` and delegate the model's
 `Some(session.conversation())` on every turn, including turns that need no
 further reduction. Compaction runs before the
 host's `prepare` hook, so budget policy sees the actual bounded request history.
-The Fritz app enables the default 16,000 approximate readable-text token
-threshold, up to eight recent messages, and 4,000-character summary. Embedding hosts
-opt in explicitly. The summary contains bounded excerpts of older user and
-assistant text labeled as untrusted transcript data; it excludes tool payloads,
-images and opaque reasoning. Retained tool receipts keep their complete calls,
-and the native suffix retains exact reasoning/signature fields. Current system
-instructions remain outside the compacted prefix. A large recent suffix may
-still exceed the provider limit; compaction does not truncate active tool pairs
-or replace provider context errors. This is deterministic transcript reduction,
-not an additional model request.
+Fritz requests without `context` use a default threshold of approximately
+16,000 readable-text tokens, up to eight recent messages and a 4,000-character
+summary. Embedding hosts opt in explicitly. This path needs no model call.
+It shares the excerpt budget between the first entry and recent exchanges,
+preserving both ends of long messages. It labels these excerpts as untrusted
+transcript data and excludes native tool payloads, images and opaque reasoning.
+Retained tool receipts keep their complete calls and the native suffix retains
+exact reasoning and signature fields. Current system instructions remain
+outside the compacted prefix. A large recent suffix can still exceed the
+provider limit. Fritz preserves active tool pairs and surfaces provider errors.
+Desktop chat sends `context` and uses the model-specific budget described
+in the [agent protocol](protocol.md#context-budgets-and-compaction).
 
 Local text inference escapes literal `<|` chat-template delimiters in supplied
 message text, tool arguments/results and tool descriptions/schema data before

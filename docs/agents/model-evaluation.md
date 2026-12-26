@@ -3,8 +3,8 @@
 Use this procedure when comparing chat models or qualifying a decision backend
 for a specific Fritz workflow. The existing mock-provider checks verify the
 runtime and protocol. They do not measure whether a real model answers well.
-Fritz ships an opt-in tool-use corpus and runner in `evals/`. It evaluates
-observable folder actions through the staged harness. Broader writing-quality
+Fritz ships opt-in corpora and runners in `evals/` for folder actions,
+[compaction and personal memory](context-evaluation.md), and local models. Broader writing-quality
 and decision-backend evaluations still follow the design procedure below. Live
 provider calls are never part of automatic CI.
 
@@ -184,8 +184,9 @@ will inform. Choose cases from Fritz's current capabilities:
 - Decisions: answer narrow typed questions about synthetic state, including
   ambiguous and insufficient evidence, through the decision-model contract.
 
-Do not treat planned calendar, mail, memory, or reminder integrations as current
-capabilities. See the [product plan](../personal-assistant-plan.md).
+Limit each case to [available integrations](../connected-apps.md) and
+[personal memory controls](../chat.md#personal-memory). See the
+[product plan](../personal-assistant-plan.md) for future capabilities.
 
 Version the cases, prompts, fixtures, and scoring rubrics together. Each case
 needs a stable ID, starting state, expected observable outcome, and failure
