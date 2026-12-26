@@ -406,6 +406,7 @@ private extension WorkspaceStore {
         await send("I live in Oslo. I like tea. I prefer trains. I like snow. Please don’t remember any of this.")
         await send("Do not save this to memory. My favorite color is red.")
         await send("My favorite city is Kyoto. Can you keep this out of memory?")
+        await send("I don’t want you to save this. My nearest station is Lakeside.")
 
         let file = root.appendingPathComponent("note.txt")
         try Data("Attachment text.".utf8).write(to: file)

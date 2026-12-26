@@ -79,6 +79,15 @@ class AuthenticatedProvider(Provider):
         if payload["model"] == "summary-error-test" and is_summary:
             self.send_error(400)
             return True
+        if payload["model"] == "summary-size-test" and is_summary:
+            # This provider ignores its output limit. The final correction is essential.
+            text = "Pier N3. " + "schedule " * 250 + "Correction: use pier W8."
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.end_headers()
+            event = dict(choices=[dict(delta=dict(content=text), finish_reason="stop")])
+            self.wfile.write(f"data: {json.dumps(event)}\n\ndata: [DONE]\n\n".encode())
+            return True
         if payload["model"] in ("compact-test", "summary-error-test") and not is_summary:
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")
@@ -359,6 +368,29 @@ def context_management(send, receive, connection_id):
     assert estimate["estimated"] and estimate["usedContextTokens"] <= 3072, estimate
     assert "Meet at W8." in Provider.requests[-1]["messages"][1]["content"]
     assert Provider.requests[-1]["messages"][-1] == large
+
+    # Never persist a partial summary ending before a correction.
+    index = len(Provider.requests)
+    events = chat("summary-size-test", [user("Pier N3. " + "schedule " * 250),
+                                        assistant("Correction: use pier W8."), large], options)
+    attempt, answer = Provider.requests[index:]
+    receipt, = (e for e in events if e["type"] == "context_compacted")
+    assert "pier W8" in receipt["summary"] and answer["messages"][1]["content"] == receipt["summary"]
+    assert receipt["strategy"] == "excerpts" and answer["messages"][-1] == large
+
+    # Saved receipts can dwarf the actual dialogue. The summary model needs
+    # the status, and raw payloads must stay out of the extra request.
+    index = len(Provider.requests)
+    tools = [dict(id="call_old", name="read_file", arguments='{"path":"OLD_PATH"}',
+                  result=json.dumps("OLD_BODY" * 2500), failed=True)]
+    transcript = [user("Check ticket Z472."), dict(assistant("The reservation is unverified."), tools=tools),
+                  *messages[2:]]
+    events = chat("compact-test", transcript, options)
+    prompt, answer = Provider.requests[index:]
+    summary_request = prompt["messages"][-1]["content"]
+    assert all(term in summary_request for term in ("Z472", "unverified", "read_file", "failed"))
+    assert "OLD_" not in summary_request and "tools" not in prompt
+    assert answer["messages"][2:] == messages[2:]
 
     # Both the original decision and later corrections must survive when the
     # prefix is too big for a summary request, including on the next reduction.
