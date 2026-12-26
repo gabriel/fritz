@@ -234,14 +234,9 @@ public struct LocalModelsCatalog<Sources: View, Kinds: View, Actions: View, Deta
         let current = sortOrder.first
         return HStack(spacing: 8) {
             sources
-            Menu {
-                Button("For This Mac") { localSortData = nil }
-                Divider()
-                ForEach(LocalModelSort.Column.allCases, id: \.self) { column in
-                    Button(column.title) { sort(by: column) }
-                }
-            } label: {
-                Label(current?.column.title ?? "For This Mac", systemImage: "arrow.up.arrow.down")
+            LocalModelSortMenu(column: current?.column) { column in
+                if let column { sort(by: column) }
+                else { localSortData = nil }
             }
             .fixedSize()
             .help("For This Mac favors compatible models with strong chat checks, then matching Mac tests and newer releases.")
@@ -311,6 +306,43 @@ public struct LocalModelsCatalog<Sources: View, Kinds: View, Actions: View, Deta
             .disabled(!allowsDownloadFilters)
         Toggle("Abliterated", isOn: $abliteratedOnly)
             .disabled(!allowsDownloadFilters)
+    }
+}
+
+// Keep the same items under the pointer while the catalog updates during menu tracking.
+private struct LocalModelSortMenu: NSViewRepresentable {
+    let column: LocalModelSort.Column?
+    let choose: (LocalModelSort.Column?) -> Void
+    private var title: String { column?.title ?? "For This Mac" }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeNSView(context: Context) -> NSPopUpButton {
+        let menu = NSMenu()
+        func add(_ column: LocalModelSort.Column?) {
+            let item = menu.addItem(withTitle: column?.title ?? "For This Mac",
+                                    action: #selector(Coordinator.select(_:)), keyEquivalent: "")
+            item.representedObject = column
+            item.target = context.coordinator
+        }
+        add(nil)
+        menu.addItem(.separator())
+        for column in LocalModelSort.Column.allCases { add(column) }
+        let icon = NSImage(systemSymbolName: "arrow.up.arrow.down", accessibilityDescription: "Sort by")
+        return NSPopUpButton(title: title, image: icon, pullDownMenu: menu)
+    }
+
+    func updateNSView(_ button: NSPopUpButton, context: Context) {
+        context.coordinator.choose = choose
+        if button.title != title { button.title = title }
+    }
+
+    @MainActor final class Coordinator: NSObject {
+        var choose: ((LocalModelSort.Column?) -> Void)?
+
+        @objc func select(_ item: NSMenuItem) {
+            choose?(item.representedObject as? LocalModelSort.Column)
+        }
     }
 }
 

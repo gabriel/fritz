@@ -153,7 +153,7 @@ public struct ModelStatusButton: View {
         .popover(isPresented: $showingDetails, arrowEdge: .bottom) {
             VStack(alignment: .leading, spacing: 12) {
                 if models.isEmpty {
-                    Text(summary).foregroundStyle(.secondary)
+                    Text(summary).font(.headline)
                 } else {
                     ForEach(models) { model in
                         Button {
@@ -161,7 +161,7 @@ public struct ModelStatusButton: View {
                             selectModel(model)
                         } label: {
                             HStack {
-                                Text(statusName(model))
+                                Text(statusName(model)).font(.headline)
                                 Spacer()
                                 Text(model.title).foregroundStyle(.secondary)
                                 Image(systemName: "chevron.right").font(.caption)
@@ -181,13 +181,21 @@ public struct ModelStatusButton: View {
                     MemoryRow(label, weights)
                 }
                 MemoryRow("Free memory", "\(free) / \(total)")
-                Divider()
-                VStack(spacing: 4) {
+                VStack(spacing: 8) {
                     ForEach(shortcuts, id: \.systemImage) { item in
-                        shortcut(item.title, systemImage: item.systemImage, action: item.action)
-                            .accessibilityHint(item.hint)
+                        FritzButton(isPrimary: shortcuts.count == 1) {
+                            showingDetails = false
+                            item.action()
+                        } label: {
+                            Label(item.title, systemImage: item.systemImage)
+                                .labelStyle(.titleAndIcon)
+                                .frame(maxWidth: .infinity)
+                        }
+                        .accessibilityHint(item.hint)
                     }
                 }
+                .controlSize(.large)
+                .modifier(FritzGlassControlGroup())
             }
             .monospacedDigit()
             .frame(minWidth: 270, idealWidth: 320, maxWidth: 380)
@@ -199,20 +207,6 @@ public struct ModelStatusButton: View {
                 try? await Task.sleep(for: .seconds(2))
             }
         }
-    }
-
-    private func shortcut(_ title: LocalizedStringKey, systemImage: String, action: @escaping () -> Void) -> some View {
-        Button {
-            showingDetails = false
-            action()
-        } label: {
-            Label(title, systemImage: systemImage)
-                .labelStyle(.titleAndIcon)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, 4)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(FritzButtonStyle(.panel))
     }
 }
 
