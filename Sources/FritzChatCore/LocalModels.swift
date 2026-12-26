@@ -8,26 +8,78 @@ public struct LocalModelHardware: Sendable {
     public let appleSilicon: Bool
     public let metalAvailable: Bool
     public let chip: String?
+    private let systemBudget: UInt64
+    private let metalBudget: UInt64
 
-    public init(memoryGB: Int, appleSilicon: Bool, metalAvailable: Bool = true, chip: String? = nil) {
+    public init(memoryGB: Int, appleSilicon: Bool, metalAvailable: Bool = true, chip: String? = nil,
+                availableMemoryBytes: UInt64? = nil, recommendedWorkingSetBytes: UInt64? = nil,
+                allocatedMetalBytes: UInt64 = 0) {
         self.memoryGB = memoryGB
         self.appleSilicon = appleSilicon
         self.metalAvailable = metalAvailable
         self.chip = chip
+
+        // Mirror the adaptive loader's reserves in native/chat-fit.h. The
+        // catalog has a single estimate for weights and cache, so compare it
+        // with both overlapping budgets and leave room for compute buffers.
+        let gib: UInt64 = 1 << 30
+        let physical = UInt64(max(0, memoryGB)) * gib
+        let available = availableMemoryBytes ?? physical
+        systemBudget = min(physical / 4 * 3, available - min(available, 2 * gib))
+        let workingSet = recommendedWorkingSetBytes ?? physical
+        let free = workingSet - min(workingSet, allocatedMetalBytes)
+        metalBudget = free - min(free, max(4 * gib, workingSet / 4))
     }
 
-    public static var current: Self {
+    package func memoryBudget(requiresMetal: Bool) -> UInt64 {
+        requiresMetal ? min(systemBudget, metalBudget) : systemBudget
+    }
+
+    public static var current: Self { current(replacing: nil) }
+
+    /// Both hosts unload their resident chat model before switching weights.
+    /// Count those buffers once, excluding lazily mapped pages.
+    public static func current(replacing active: LocalModelMemory?) -> Self {
         #if arch(arm64)
         let appleSilicon = true
         #else
         let appleSilicon = false
         #endif
         let device = MTLCreateSystemDefaultDevice()
+        let physical = ProcessInfo.processInfo.physicalMemory
+        let reclaimable = active?.bufferBytes ?? 0
+        let allocated = UInt64(device?.currentAllocatedSize ?? 0)
         return Self(
-            memoryGB: Int(ProcessInfo.processInfo.physicalMemory / 1_073_741_824),
+            memoryGB: Int(physical / 1_073_741_824),
             appleSilicon: appleSilicon,
-            metalAvailable: device != nil, chip: device?.name
+            metalAvailable: device != nil, chip: device?.name,
+            availableMemoryBytes: usedMemoryBytes.map { physical - $0 + min($0, reclaimable) },
+            recommendedWorkingSetBytes: device?.recommendedMaxWorkingSetSize,
+            allocatedMetalBytes: allocated - min(allocated, reclaimable)
         )
+    }
+
+    /// System-wide physical memory in use, including wired and compressed pages.
+    package static var usedMemoryBytes: UInt64? {
+        guard let (stats, pageSize) = memoryStatistics() else { return nil }
+        let occupied = Int64(stats.internal_page_count) + Int64(stats.wire_count)
+            + Int64(stats.compressor_page_count) - Int64(stats.purgeable_count)
+        return min(UInt64(max(0, occupied)) * pageSize, ProcessInfo.processInfo.physicalMemory)
+    }
+
+    private static func memoryStatistics() -> (vm_statistics64, UInt64)? {
+        let host = mach_host_self()
+        defer { mach_port_deallocate(mach_task_self_, host) }
+        var stats = vm_statistics64()
+        var count = mach_msg_type_number_t(MemoryLayout<vm_statistics64>.size / MemoryLayout<integer_t>.size)
+        let result = withUnsafeMutablePointer(to: &stats) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                host_statistics64(host, HOST_VM_INFO64, $0, &count)
+            }
+        }
+        var pageSize: vm_size_t = 0
+        guard result == KERN_SUCCESS, host_page_size(host, &pageSize) == KERN_SUCCESS else { return nil }
+        return (stats, UInt64(pageSize))
     }
 
     public var summary: String {

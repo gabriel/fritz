@@ -78,6 +78,32 @@ final class LocalModelResultsTests: XCTestCase {
         }
     }
 
+    func testFitChecksSystemAndMetalHeadroomBeforeShowingHardwareResults() throws {
+        let gib: UInt64 = 1 << 30
+        let model = try XCTUnwrap(row("Measured", memory: 32, tested: true, weights: 15 * gib, cache: 3 * gib).descriptor)
+        func fit(available: UInt64, workingSet: UInt64 = 25, allocated: UInt64 = 0) -> LocalModelHardware.Fit {
+            let hardware = LocalModelHardware(memoryGB: 32, appleSilicon: true, chip: "Apple M2 Pro",
+                availableMemoryBytes: available * gib, recommendedWorkingSetBytes: workingSet * gib,
+                allocatedMetalBytes: allocated * gib)
+            return hardware.fit(for: model)
+        }
+        // 18 GiB fits each budget independently, even though their reserves
+        // would leave too little memory if subtracted from a single pool.
+        XCTAssertEqual(fit(available: 21), .likely)
+        XCTAssertEqual(fit(available: 20), .reducedContext)
+        XCTAssertEqual(fit(available: 17), .insufficientMemory)
+        XCTAssertEqual(fit(available: 32, workingSet: 24), .reducedContext)
+        XCTAssertEqual(fit(available: 32, allocated: 4), .insufficientMemory)
+        XCTAssertEqual(fit(available: 1), .insufficientMemory)
+        XCTAssertEqual(fit(available: 32, allocated: 30), .insufficientMemory)
+
+        let weightsOnly = try XCTUnwrap(row("Imported", weights: 24 * gib).descriptor)
+        XCTAssertEqual(mac.fit(for: weightsOnly), .insufficientMemory)
+        let smallMac = LocalModelHardware(memoryGB: 16, appleSilicon: true, recommendedWorkingSetBytes: 12 * gib)
+        let smallModel = try XCTUnwrap(row("Small", weights: 8 * gib).descriptor)
+        XCTAssertEqual(smallMac.fit(for: smallModel), .insufficientMemory)
+    }
+
     func testPicksAreDiverseAndFamiliesPreserveEveryVariant() throws {
         let rows = try [
             row("A1", family: "Alpha", passed: 3), row("A2", family: " alpha ", passed: 3),

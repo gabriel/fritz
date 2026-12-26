@@ -33,7 +33,8 @@ public struct LocalModelsCatalog<Sources: View, Kinds: View, Actions: View, Deta
     private let kinds: Kinds
     private let actions: (String) -> Actions
     private let details: (String) -> Details
-    private let hardware = LocalModelHardware.current
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var hardware = LocalModelHardware.current
     @Binding private var selection: String?
     @State private var query = ""
     @State private var lineWidth: CGFloat?
@@ -82,6 +83,7 @@ public struct LocalModelsCatalog<Sources: View, Kinds: View, Actions: View, Deta
     }
 
     public var body: some View {
+        let active = rows.lazy.compactMap { $0.cache?.active }.first
         let sort = sortOrder
         let results = LocalModelResults(rows, hardware: hardware, layout: layout, sort: sort, query: query,
             archive: showingArchive, capabilities: requiredCapabilities, runnable: runnableOnly && allowsDownloadFilters,
@@ -141,6 +143,12 @@ public struct LocalModelsCatalog<Sources: View, Kinds: View, Actions: View, Deta
                 .help("Import from Hugging Face…")
             }
         }
+        // Keep one memory snapshot while browsing. Download progress and
+        // individual tokens must not reorder the list under the selection.
+        .onChange(of: scenePhase, initial: true) {
+            if scenePhase == .active { hardware = .current(replacing: active) }
+        }
+        .onChange(of: active) { hardware = .current(replacing: active) }
         .onChange(of: ids, initial: true) {
             if let selection, !ids.contains(selection) { self.selection = nil }
         }
@@ -242,7 +250,7 @@ public struct LocalModelsCatalog<Sources: View, Kinds: View, Actions: View, Deta
             .help("For This Mac favors compatible models with strong chat checks, then matching Mac tests and newer releases.")
             ModelPickerFilterButton(title: "Runnable", isSelected: runnableOnly) { runnableOnly.toggle() }
                 .disabled(!allowsDownloadFilters)
-                .help("Matches recommended RAM and Metal requirements")
+                .help("Meets hardware requirements and fits the estimated memory budget at the reference context")
             Menu(active == 0 ? "Filters" : "Filters (\(active))") { localFilterOptions }
                 .fixedSize().help("Filter by capabilities, download status and more")
             Spacer(minLength: 0)
@@ -302,7 +310,7 @@ public struct LocalModelsCatalog<Sources: View, Kinds: View, Actions: View, Deta
             .disabled(!allowsDownloadFilters)
         }
         Toggle("Runnable on This Mac", isOn: $runnableOnly)
-            .help("Matches recommended RAM and Metal requirements")
+            .help("Meets hardware requirements and fits the estimated memory budget at the reference context")
             .disabled(!allowsDownloadFilters)
         Toggle("Abliterated", isOn: $abliteratedOnly)
             .disabled(!allowsDownloadFilters)
