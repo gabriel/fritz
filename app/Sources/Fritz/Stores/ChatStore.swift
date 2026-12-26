@@ -188,6 +188,9 @@ private struct CompactionReceipt: Decodable {
     }
 
     func editDraft(_ value: ChatMentionDraft) {
+        // TextField can echo the empty draft after Send. Counting that as an
+        // edit would prevent recovery if memory pressure stops the reply.
+        guard value != draftValue else { return }
         if value.text.utf8.contains(UInt8(ascii: "@")) || draftValue.text.utf8.contains(UInt8(ascii: "@")) {
             mentionDraft = value
         } else {
