@@ -7,6 +7,8 @@ files through the `.claude/skills` symlink, and `CLAUDE.md` imports `AGENTS.md`,
 so edit skills only in `.agents/skills/`. Keep entry points short and load
 only references needed for a task; preserve project safeguards in AGENTS.md.
 
+- [`apple-ui-frameworks`](../../.agents/skills/apple-ui-frameworks/SKILL.md) helps choose
+  which behaviors belong in SwiftUI, AppKit, or UIKit and how to verify a conversion.
 - `swift-concurrency`: diagnose isolation, Sendable, task lifetime, and async code.
 - `build-macos-apps`: build/debug Fritz, triage tests and signing, and bridge AppKit.
 - `swiftui-patterns`: implement desktop UI.

@@ -284,6 +284,39 @@ private extension WorkspaceStore {
         }
     }
 
+    func testBrowserMeasuresEachWorkspaceWindowWhenAlreadyPresented() async throws {
+        let tabs = BrowserTabs(database: AppDatabase(directory: try directory()))
+        defer { tabs.shutDown() }
+        // The menu can ask for the browser before a workspace exists.
+        tabs.sidebar.show()
+        let host = NSHostingView(rootView: BrowserWorkspace(tabs: tabs) { Color.clear })
+        host.sizingOptions = []
+        for width: CGFloat in [720, 960] {
+            let window = NSWindow(contentRect: NSRect(x: -10_000, y: -10_000, width: width, height: 680),
+                                  styleMask: [.titled, .resizable], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            defer { window.close() }
+            window.orderBack(nil)
+            window.setContentSize(NSSize(width: width, height: 680))
+            window.contentView = host
+            host.layoutSubtreeIfNeeded()
+            let baseline = window.frame
+            let deadline = ContinuousClock.now + .seconds(2)
+            while window.frame.width == baseline.width, ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            XCTAssertGreaterThan(window.frame.width, baseline.width)
+            XCTAssertEqual(tabs.sidebar.reservedWidth, window.frame.width - baseline.width)
+            if width == 960 {
+                let expanded = window.frame
+                tabs.sidebar.toggle()
+                XCTAssertEqual(window.frame.size, baseline.size)
+                XCTAssertEqual(window.frame.origin, expanded.origin)
+            }
+            window.contentView = nil
+        }
+    }
+
     func testRestoresDraftWithoutInheritingLegacyHistoryOrFolderAccess() async throws {
         let root = try directory()
         let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: root)

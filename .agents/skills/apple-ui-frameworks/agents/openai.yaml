@@ -1,0 +1,3 @@
+interface:
+  display_name: "SwiftUI, AppKit, and UIKit"
+  short_description: "Choose which framework should own Apple UI behavior"
