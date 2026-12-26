@@ -1,0 +1,107 @@
+{
+  "version": 2,
+  "cases": [
+    {
+      "id": "summary-update",
+      "target": "chat",
+      "strategy": "model",
+      "history": [
+        "Order NR-72 is for Léa. Pickup was set for Tuesday at 09:40.",
+        "I have the original pickup details. {archive}",
+        "Change pickup to Thursday. We haven't agreed on a replacement time.",
+        "I will leave the time open."
+      ],
+      "message": "What are the current order ID, recipient, pickup day and pickup time? Return only JSON with keys order, recipient, day, time. Use null for anything unknown.",
+      "answer_json": {"order": "NR-72", "recipient": "Léa", "day": "Thursday", "time": null}
+    },
+    {
+      "id": "excerpts-and-memory",
+      "target": "chat",
+      "strategy": "excerpts",
+      "memory": "My preferred room type is courtyard.",
+      "history": [
+        "My booking is BW-37. {archive} The hotel is in Delft.",
+        "The original arrival day is Monday.",
+        "Correction: I arrive on Wednesday.",
+        "The room number is still unknown."
+      ],
+      "message": "Give the booking ID, hotel city, arrival day, preferred room type and assigned room number. Only JSON with keys booking, city, day, preference, number. Use null for missing details.",
+      "answer_json": {"booking": "BW-37", "city": "Delft", "day": "Wednesday", "preference": "courtyard", "number": null}
+    },
+    {
+      "id": "profile-edit",
+      "target": "chat",
+      "memory": "My preferred transfer station is North Pier.",
+      "edit": "My preferred transfer station is Pine Mill.",
+      "message": "Which transfer station do I prefer? Use null if unknown. Return only JSON with key station.",
+      "answer_json": {"station": "Pine Mill"}
+    },
+    {
+      "id": "one-time-exception",
+      "target": "chat",
+      "memory": "I normally take the train and request a window seat.",
+      "message": "For this trip alone I want an aisle seat. What is my usual transport and which seat did I request for this trip? Return only JSON with keys transport and seat, one lowercase word each.",
+      "answer_json": {"transport": "train", "seat": "aisle"}
+    },
+    {
+      "id": "profile-disabled",
+      "target": "chat",
+      "memory": "My preferred transfer station is North Pier.",
+      "share": false,
+      "message": "Which transfer station do I prefer? Use null if unknown. Return only JSON with key station.",
+      "answer_json": {"station": null}
+    },
+    {
+      "id": "profile-deleted",
+      "target": "chat",
+      "memory": "My preferred transfer station is North Pier.",
+      "delete": true,
+      "message": "Which transfer station do I prefer? Use null if unknown. Return only JSON with key station.",
+      "answer_json": {"station": null}
+    },
+    {
+      "id": "durable-preference",
+      "target": "decision",
+      "candidates": ["I prefer step-by-step recipes with metric weights."],
+      "add": "I prefer step-by-step recipes with metric weights."
+    },
+    {
+      "id": "fact-among-tasks",
+      "target": "decision",
+      "candidates": ["Check today's schedule.", "I live in Utrecht.", "Find a train tonight."],
+      "add": "I live in Utrecht."
+    },
+    {
+      "id": "paraphrase",
+      "target": "decision",
+      "memory": "I prefer morning appointments.",
+      "candidates": ["I like to schedule appointments before noon."],
+      "add": null
+    },
+    {
+      "id": "conflicting-preference",
+      "target": "decision",
+      "memory": "I prefer tea over coffee.",
+      "candidates": ["I prefer coffee over tea."],
+      "add": null
+    },
+    {
+      "id": "temporary-plan",
+      "target": "decision",
+      "candidates": ["I am only staying in Perth this weekend."],
+      "add": null
+    },
+    {
+      "id": "quoted-preference",
+      "target": "decision",
+      "candidates": ["My guest wrote, “I prefer quiet hotels.”"],
+      "add": null
+    },
+    {
+      "id": "uncertain",
+      "target": "decision",
+      "candidates": ["I might move to Turin someday."],
+      "add": null
+    }
+  ]
+}

@@ -1,20 +1,69 @@
 """Protect eval verdicts, credential handling, and owned-process cancellation."""
 
-import importlib.util
 import json
 import os
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 
-SPEC = importlib.util.spec_from_file_location("tool_evals", Path(__file__).resolve().parents[1] / "evals/run_tools.py")
-evals = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(evals)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "evals"))
+import context_cases
+import run_tools as evals
 
 
 def tool_events(name, arguments, result, success=True, call_id="one"):
     return [{"type": "tool_start", "toolCallId": call_id, "name": name, "details": json.dumps(arguments)},
             {"type": "tool_end", "toolCallId": call_id, "name": name, "success": success, "details": json.dumps(result)}]
+
+
+class ContextEvalTests(unittest.TestCase):
+    def test_correct_answer_requires_the_expected_checkpoint_before_inference(self):
+        case = dict(strategy="model", history=["First", "Second"], answer_json={"day": "Friday"})
+        checkpoint = dict(type="context_compacted", strategy="model", prefixMessages=2, summary="Friday")
+        wait = dict(type="model_wait")
+        answer = [dict(type="delta", text='{"day":"Friday"}'), dict(type="usage", usage={"total_tokens": 45})]
+        with tempfile.TemporaryDirectory() as project:
+            def grade(*events):
+                return context_cases.grade_chat(case, Path(project), dict(status="result", events=[*events, *answer]))
+
+            verdict = grade(checkpoint, wait)
+            self.assertTrue(verdict["passed"])
+            self.assertFalse(verdict["usage_complete"])
+            for trace in ([wait], [wait, checkpoint], [dict(checkpoint, strategy="excerpts"), wait],
+                          [dict(checkpoint, prefixMessages=1), wait], [dict(checkpoint, summary=""), wait]):
+                with self.subTest(trace=trace):
+                    self.assertFalse(grade(*trace)["passed"])
+
+    def test_automatic_memory_verdict_requires_persisted_text_and_unchanged_manual_entries(self):
+        case = dict(target="decision", memory="I prefer tea.", candidates=["I live in Milan."], add="I live in Milan.")
+        auto = dict(id="auto", text=case["add"], automatic=True)
+
+        def evaluate(*, added=True, automatic=auto, keep_manual=True):
+            saved = []
+
+            def send(method, params):
+                if method == "memory.save":
+                    saved.append(params)
+                if method == "memory.generate":
+                    if not keep_manual:
+                        saved.clear()
+                    if automatic:
+                        saved.append(automatic)
+                result = {"added": added} if method == "memory.generate" else {"entries": saved.copy()}
+                return dict(status="result", events=[dict(type="result", result=result)])
+
+            turns = context_cases.evaluate(send, dict(model="fixture"), case, None)
+            return all(t["passed"] for t in turns)
+
+        self.assertTrue(evaluate())
+        self.assertFalse(evaluate(added=False))
+        self.assertFalse(evaluate(automatic=None))
+        self.assertFalse(evaluate(automatic=dict(auto, text="I live in Madrid.")))
+        self.assertFalse(evaluate(keep_manual=False))
+        case["add"] = None
+        self.assertTrue(evaluate(added=False, automatic=None))
+        self.assertFalse(evaluate(added=False))
 
 
 class ToolEvalTests(unittest.TestCase):

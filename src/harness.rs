@@ -1223,6 +1223,11 @@ impl<E: Fn(Value) + Sync> NativeModel<'_, E> {
         } else {
             None
         };
+        let strategy = if generated.is_some() {
+            "model"
+        } else {
+            "excerpts"
+        };
         let summary = if let Some(summary) = generated {
             let mut left = room * 2;
             summary
@@ -1256,7 +1261,7 @@ impl<E: Fn(Value) + Sync> NativeModel<'_, E> {
         self.usage_anchor = None;
         self.summarized_messages += cut - start;
         (self.emit)(
-            json!({"type":"context_compacted","prefixMessages":self.summarized_messages,"summary":framed}),
+            json!({"type":"context_compacted","prefixMessages":self.summarized_messages,"summary":framed,"strategy":strategy}),
         );
         self.summary = Some(state);
         Ok(true)
