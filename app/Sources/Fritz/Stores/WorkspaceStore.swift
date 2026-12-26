@@ -213,6 +213,7 @@ import ToastUI
         // Avoid sending documents, code blocks and common secret-bearing messages
         // for an independent judgment. Only complete sentences are eligible.
         guard message.utf8.count <= 4096,
+              !Self.declinesAutomaticMemory(message),
               !["```", "password", "api key", "api_key", "secret", "token", "sk-", "private key"]
                 .contains(where: message.localizedCaseInsensitiveContains) else { return }
         var candidates: [String] = []
@@ -247,5 +248,19 @@ import ToastUI
                 }
             }
         }
+    }
+
+    // Check the whole message before sentence selection. An opt-out can be a
+    // question or follow a fact that would otherwise go to a remote judge.
+    private static func declinesAutomaticMemory(_ message: String) -> Bool {
+        let text = message.lowercased().replacingOccurrences(of: "’", with: "'")
+            .split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        return text.range(
+            of: #"\b(?:do not|don't|dont|never|not to) (?:ever )?(?:remember|save|store|memori[sz]e|retain|record|keep|learn|add (?:this|that|it) to (?:your )?memor(?:y|ies))\b"#,
+            options: .regularExpression
+        ) != nil || text.range(
+            of: #"\b(?:out of (?:your )?memor(?:y|ies)|off the record|for this (?:chat|conversation) only)\b"#,
+            options: .regularExpression
+        ) != nil
     }
 }
