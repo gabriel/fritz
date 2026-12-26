@@ -54,13 +54,14 @@ impl ResidentOllaya {
         let busy = Arc::new(AtomicBool::new(false));
         let worker_busy = Arc::clone(&busy);
         let worker_directory = directory.clone();
+        let worker_pin = pin.clone();
         let (ready, opened) = tokio::sync::oneshot::channel();
         std::thread::Builder::new()
             .name("resident-ollaya-decision".into())
             .spawn(move || {
                 let _storage_use = storage_use;
                 let mut loaded = if preload {
-                    match LoadedModel::load(pin, &worker_directory) {
+                    match LoadedModel::load(worker_pin.clone(), &worker_directory) {
                         Ok(loaded) => Some(loaded),
                         Err(error) => {
                             let _ = ready.send(Err(error));
@@ -80,7 +81,8 @@ impl ResidentOllaya {
                             bail!("{error}");
                         }
                         if loaded.is_none() {
-                            loaded = Some(LoadedModel::load(pin, &worker_directory)?);
+                            loaded =
+                                Some(LoadedModel::load(worker_pin.clone(), &worker_directory)?);
                         }
                         let questions = ollaya_decision::parse_questions(&serde_json::to_value(
                             &job.request.questions,

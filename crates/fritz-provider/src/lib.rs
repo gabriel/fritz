@@ -54,7 +54,7 @@ pub struct OpenAIModelMetadata {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct OpenAIModelCatalog {
+pub struct OpenAIModelCatalog {
     schema_version: u32,
     revision: u64,
     models: HashMap<String, OpenAIModelMetadata>,
@@ -62,38 +62,51 @@ struct OpenAIModelCatalog {
 
 fn parse_openai_catalog(data: &str) -> Result<OpenAIModelCatalog> {
     let value: Value = serde_json::from_str(data)?;
-    let catalog: OpenAIModelCatalog = serde_json::from_value(value["reviewed_openai"].clone())?;
-    if catalog.schema_version != 1 || catalog.revision == 0 || catalog.models.is_empty() {
-        bail!("Unsupported or empty OpenAI model catalog");
+    OpenAIModelCatalog::parse(&value)
+}
+
+impl OpenAIModelCatalog {
+    pub fn metadata(&self, model: &str) -> Option<&OpenAIModelMetadata> {
+        self.models.get(model)
     }
-    for entry in catalog.models.values() {
-        if entry.display_name.is_empty()
-            || !entry.speeds.contains(&entry.default_speed)
-            || !entry.reasoning_efforts.iter().all(|value| {
-                ["none", "minimal", "low", "medium", "high", "xhigh", "max"]
-                    .contains(&value.as_str())
-            })
-            || !entry
-                .speeds
-                .iter()
-                .all(|value| ["standard", "priority", "flex"].contains(&value.as_str()))
-            || !match &entry.default_reasoning {
-                Some(value) => entry.reasoning_efforts.contains(value),
-                None => entry.reasoning_efforts.is_empty(),
-            }
-        {
-            bail!("Model defaults must be supported capabilities");
+
+    pub fn parse(value: &Value) -> Result<Self> {
+        let catalog: Self = Deserialize::deserialize(&value["reviewed_openai"])?;
+        if catalog.schema_version != 1 || catalog.revision == 0 || catalog.models.is_empty() {
+            bail!("Unsupported or empty OpenAI model catalog");
         }
+        for entry in catalog.models.values() {
+            if entry.display_name.is_empty()
+                || !entry.speeds.contains(&entry.default_speed)
+                || !entry.reasoning_efforts.iter().all(|value| {
+                    ["none", "minimal", "low", "medium", "high", "xhigh", "max"]
+                        .contains(&value.as_str())
+                })
+                || !entry
+                    .speeds
+                    .iter()
+                    .all(|value| ["standard", "priority", "flex"].contains(&value.as_str()))
+                || !match &entry.default_reasoning {
+                    Some(value) => entry.reasoning_efforts.contains(value),
+                    None => entry.reasoning_efforts.is_empty(),
+                }
+            {
+                bail!("Model defaults must be supported capabilities");
+            }
+        }
+        Ok(catalog)
     }
-    Ok(catalog)
 }
 
 pub fn openai_metadata(model: &str) -> Option<&'static OpenAIModelMetadata> {
+    bundled_openai().metadata(model)
+}
+
+fn bundled_openai() -> &'static OpenAIModelCatalog {
     static CATALOG: OnceLock<OpenAIModelCatalog> = OnceLock::new();
-    let catalog = CATALOG.get_or_init(|| {
+    CATALOG.get_or_init(|| {
         parse_openai_catalog(model_catalog::JSON).expect("Invalid bundled OpenAI model catalog")
-    });
-    catalog.models.get(model)
+    })
 }
 
 pub fn responses_payload(model: &str, system: &str, messages: Vec<Value>) -> Value {
@@ -168,6 +181,16 @@ fn check_response_status(status: reqwest::StatusCode) -> Result<()> {
 }
 
 pub async fn discover(kind: ProviderApi, base_url: &str, key: Option<&str>) -> Result<Vec<Model>> {
+    discover_with_catalog(kind, base_url, key, bundled_openai()).await
+}
+
+/// Use one reviewed snapshot for every page of a provider listing.
+pub async fn discover_with_catalog(
+    kind: ProviderApi,
+    base_url: &str,
+    key: Option<&str>,
+    catalog: &OpenAIModelCatalog,
+) -> Result<Vec<Model>> {
     let client = client()?;
     let suffix = if kind == ProviderApi::Ollama {
         "api/tags"
@@ -207,7 +230,8 @@ pub async fn discover(kind: ProviderApi, base_url: &str, key: Option<&str>) -> R
             };
             let id = id.trim_start_matches("models/").to_string();
             if kind == ProviderApi::Openai
-                && openai_metadata(&id)
+                && catalog
+                    .metadata(&id)
                     .is_some_and(|entry| matches!(entry.status, OpenAIModelStatus::Retired))
             {
                 continue;
@@ -220,7 +244,7 @@ pub async fn discover(kind: ProviderApi, base_url: &str, key: Option<&str>) -> R
                 .to_string();
             if kind == ProviderApi::Openai
                 && display_name == id
-                && let Some(metadata) = openai_metadata(&id)
+                && let Some(metadata) = catalog.metadata(&id)
             {
                 display_name.clone_from(&metadata.display_name);
             }

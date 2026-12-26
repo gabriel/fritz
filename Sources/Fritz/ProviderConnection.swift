@@ -40,7 +40,7 @@ public enum AIProviderKind: String, CaseIterable, Codable, Hashable, Identifiabl
     public var category: AIModelCategory { self == .jev || self == .ollaya || self == .openAIDecisions ? .decision : .llm }
     public var decisionModel: DiscoveredAIModel? {
         switch self {
-        case .openAIDecisions, .jev: BundledModelCatalog.decisionModel(for: self)
+        case .openAIDecisions, .jev: ModelCatalogSnapshot.current.decisionModel(for: self)
         default: nil
         }
     }

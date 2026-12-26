@@ -10,9 +10,12 @@ Make data and importer changes in [gabriel/model-catalog](https://github.com/gab
 Increase `catalog_version` when changing data and update `generated_at` in UTC.
 The importer does both. Use the [refresh instructions](../local-models.md#refresh-the-catalog-from-source)
 to select Fritz's llama.cpp revision. Merging data publishes both web views and
-the supplemental feed independently of an application release.
+signed native feeds independently of an application release. Existing model IDs
+keep their artifact identity. Archive old entries and assign new IDs to new
+weights. Set `minimum_native_runtime` above 1 for models that need a newer
+engine, template or protocol, even if their GGUF architecture already exists.
 
-## Adopt a new revision in Fritz
+## Upgrade the bundled fallback or the runtime
 
 Update the full commit in `Cargo.toml`, `Package.swift` and the test dependency in
 `website/package.json`. Resolve the workspace, both Swift packages, Xcode and the
@@ -123,18 +126,22 @@ and the verified-model inventory. IDs missing from a refreshed feed are marked
 returns. Curated `catalog_only` listings are maintained separately.
 Imports never enable optional request parameters
 or mark a model verified. The Rust request builder and Swift
-controls continue using the same bundled reviewed capabilities.
+controls use the same reviewed release. Provider APIs still determine which
+models an account can use.
 
-`RemoteModelCatalog` seeds from this bundled file and revalidates supplemental
-metadata at `https://getfritz.app/supported-models.json` on each Models load. Provider
-APIs still determine availability; metadata lookup never adds an account's models.
-Concurrent loads share one bounded-time request. ETag / If-None-Match avoids
-redownloading unchanged data, with Last-Modified used when ETag is absent. Valid
-responses at least as recent as the catalog already in use atomically replace
-a host-supplied cache. Errors retain validated data and remain available through
-the catalog's `error`. Hosts supply isolated cache paths. Without a path, the
-cache lives in memory. Local manifests and reviewed request capabilities stay
-pinned to the bundled copy so they match the runtime in that build.
+The Mac app uses `RemoteModelCatalog(workspace:agent:)`. It revalidates
+`https://getfritz.app/catalog/native-v1.json` at launch, when Models loads
+and every six hours while the main window is open. The shared updater coalesces
+requests, reuses verified ETags and throttles repeated checks for 15 minutes
+after success or five minutes after a network failure. Requests contain no
+chat content, local file inventory or account credentials.
+
+Swift validates the Ed25519 signature, audience, schema, increasing version and
+typed projections. The Rust agent independently validates the staged release
+before committing it. Both processes keep the last accepted release on failure.
+See [the agent protocol](../protocol.md#catalog-updates). The standalone
+`RemoteModelCatalog(cacheURL:session:)` API remains available to pricing clients.
+Its unsigned supplemental feed cannot replace native manifests or request options.
 
 The shared [catalog Worker](https://github.com/gabriel/model-catalog/tree/main/worker) serves the canonical catalog with a content-derived
 ETag and conditional GET/HEAD. The HTML view at

@@ -12,9 +12,28 @@ distinct connections and copies their keys within Keychain. Conflicting names,
 identities and targets keep the shared record. A transaction records completion
 so removing an imported provider does not repeat the import on restart.
 
+## Catalog updates
+
+`catalog.activate` accepts `{"version":45}` and returns the installed version
+in the same shape. The Mac app stages the Ed25519 signature (64 bytes) followed
+by the original UTF-8 JSON in `model-catalog-v1.signed.pending` under
+`FRITZ_WORKSPACE_DIR`. The agent accepts no path or download URL. It checks
+the signature, version, audience, format, artifact pins and typed projections
+before atomically saving `model-catalog-v1.signed` and switching its in-memory
+catalog. Swift updates the UI only after the matching acknowledgement.
+
+The CLI and private harnesses recheck this file at startup. The Local API also
+checks for a replacement at request boundaries. In-flight operations retain
+their pins. Each process falls back to its bundled revision for a missing,
+incompatible or damaged startup cache. Catalog activation never installs weights,
+starts inference or changes provider credentials.
+
+## Methods
+
 | Method | Parameters | Result |
 | --- | --- | --- |
 | `health` | `{}` | Agent name and version |
+| `catalog.activate` | `version` | Accepted catalog version |
 | `providers.list` | `{}` | Registry |
 | `providers.save` | `connection`, optional `apiKey`, `makeDefault` | Updated registry |
 | `providers.import` | `providers`: array of `connection` and optional `apiKey` | Updated registry; permits missing keys |

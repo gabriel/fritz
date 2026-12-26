@@ -1,17 +1,21 @@
 import Foundation
+import FritzChatCore
 import Observation
 
-/// Public USD-per-million-token prices. Provider discovery remains owned by Fritz.
+/// The desktop app updates all catalog sections together. Standalone pricing
+/// clients can still use the public, read-only prices without a native agent.
 @MainActor @Observable
 public final class RemoteModelCatalog {
     public private(set) var error: String?
     private var cache: Cache?
-    private var catalogVersion = 0
+    public private(set) var catalogVersion = 0
     private var providers: [String: Provider] = [:]
     private var decisionModels: [String: Model] = [:]
     private let cacheURL: URL?
     private let session: URLSession
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
+    @ObservationIgnored private var desktop: (updater: NativeCatalogUpdates, agent: AgentClient)?
+    @ObservationIgnored private var release: NativeCatalogRelease?
 
     public struct Rates: Codable, Equatable, Sendable {
         public let input: Double
@@ -70,21 +74,19 @@ public final class RemoteModelCatalog {
         }
     }
     struct Provider: Decodable, Sendable { let models: [String: Model] }
-    private struct Catalog: Decodable {
+    struct Catalog: Decodable, Sendable {
         let schema_version: Int
         let catalog_version: Int
         let model_info: ModelInfo
         let remote_decision: [String: Model]?
-        struct ModelInfo: Decodable { let currency: String; let unit: String; let providers: [String: Provider] }
+        struct ModelInfo: Decodable, Sendable { let currency: String; let unit: String; let providers: [String: Provider] }
     }
     private struct Cache: Codable { let catalog: Data; let etag: String?; let lastModified: String? }
 
     public init(cacheURL: URL? = nil, session: URLSession = .shared) {
         self.cacheURL = cacheURL
         self.session = session
-        do {
-            use(try Self.validate(BundledModelCatalog.decode(Catalog.self)))
-        } catch { self.error = "Could not read bundled model catalog: \(error.localizedDescription)" }
+        use(ModelCatalogSnapshot.bundled.pricing)
         if let cacheURL, FileManager.default.fileExists(atPath: cacheURL.path) {
             do {
                 let saved = try JSONDecoder().decode(Cache.self, from: Data(contentsOf: cacheURL))
@@ -104,6 +106,25 @@ public final class RemoteModelCatalog {
         }
     }
 
+    public convenience init(workspace: URL, agent: AgentClient) {
+        self.init()
+        let url = workspace.appendingPathComponent("model-catalog-v1.signed")
+        let updater = NativeCatalogUpdates(app: .fritz, cacheURL: url)
+        desktop = (updater, agent)
+        do {
+            if let cached = try updater.cached(after: catalogVersion) {
+                let snapshot = try JSONDecoder().decode(ModelCatalogSnapshot.self, from: cached.data)
+                adopt(snapshot, release: cached)
+            }
+        } catch { self.error = "Could not read saved model catalog: \(error.localizedDescription)" }
+    }
+
+    private func adopt(_ snapshot: ModelCatalogSnapshot, release: NativeCatalogRelease) {
+        self.release = release
+        ModelCatalogSnapshot.active.install(snapshot)
+        use(snapshot.pricing)
+    }
+
     /// Revalidate on every Models load; concurrent consumers share the same request.
     public func refresh() async {
         if let refreshTask { await refreshTask.value; return }
@@ -114,6 +135,20 @@ public final class RemoteModelCatalog {
     }
 
     private func revalidate() async {
+        if let desktop {
+            do {
+                if let next = try await desktop.updater.check(after: catalogVersion, current: release) {
+                    let snapshot = try await ModelCatalogSnapshot.prepare(next.data)
+                    try await desktop.updater.save(next, staging: true)
+                    struct Activation: Decodable { let version: Int }
+                    let accepted: Activation = try await desktop.agent.request("catalog.activate", params: ["version": next.version])
+                    guard accepted.version == next.version else { throw URLError(.badServerResponse) }
+                    adopt(snapshot, release: next)
+                }
+                error = nil
+            } catch { self.error = "Could not refresh model catalog: \(error.localizedDescription)" }
+            return
+        }
         do {
             var request = URLRequest(url: URL(string: "https://getfritz.app/supported-models.json")!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
             if let etag = cache?.etag { request.setValue(etag, forHTTPHeaderField: "If-None-Match") }
@@ -174,7 +209,7 @@ public final class RemoteModelCatalog {
         try validate(JSONDecoder().decode(Catalog.self, from: data))
     }
 
-    private static func validate(_ catalog: Catalog) throws -> Catalog {
+    nonisolated static func validate(_ catalog: Catalog) throws -> Catalog {
         guard catalog.schema_version == 1, catalog.catalog_version > 0,
               catalog.model_info.currency == "USD", catalog.model_info.unit == "per_million_tokens",
               !catalog.model_info.providers.isEmpty,

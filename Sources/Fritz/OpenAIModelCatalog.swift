@@ -42,15 +42,15 @@ public enum OpenAIModelCatalog {
     }
     private struct RootCatalog: Decodable { let reviewed_openai: Catalog }
 
-    private static let models: [String: Entry] = {
-        guard let catalog = try? BundledModelCatalog.decode(RootCatalog.self).reviewed_openai,
-              catalog.schemaVersion == 1, catalog.revision > 0, !catalog.models.isEmpty else {
-            preconditionFailure("Missing or invalid bundled OpenAI model catalog")
+    static func models(from decoder: any Decoder) throws -> [String: Entry] {
+        let catalog = try RootCatalog(from: decoder).reviewed_openai
+        guard catalog.schemaVersion == 1, catalog.revision > 0, !catalog.models.isEmpty else {
+            throw URLError(.cannotParseResponse)
         }
         return catalog.models
-    }()
+    }
 
-    static func entry(for modelID: String) -> Entry? { models[modelID.lowercased()] }
+    static func entry(for modelID: String) -> Entry? { ModelCatalogSnapshot.current.openAI[modelID.lowercased()] }
 
     public static func displayName(modelID: String, fallback: String) -> String {
         // Keep names supplied by the provider or host. Formatting never changes the API ID.

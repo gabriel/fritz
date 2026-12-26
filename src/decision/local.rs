@@ -22,7 +22,7 @@ pub(super) async fn open_resident(
     if manifest(model)?.engine == Engine::Pplx {
         let pin = manifest(model)?;
         let directory = std::fs::canonicalize(store.installed_path(model).await?)?;
-        let session = pplx::Resident::open(pin, &directory).await?;
+        let session = pplx::Resident::open(pin.clone(), &directory).await?;
         return Ok((
             Box::new(session),
             format!("{}@{}", pin.id, pin.revision),
@@ -34,7 +34,7 @@ pub(super) async fn open_resident(
     if managed && manifest(model)?.engine == Engine::Bosun {
         let pin = manifest(model)?;
         let directory = std::fs::canonicalize(store.installed_path(model).await?)?;
-        let session = bosun::Resident::open(pin, &directory).await?;
+        let session = bosun::Resident::open(pin.clone(), &directory).await?;
         return Ok((
             Box::new(session),
             format!("{}@{}", pin.id, pin.revision),
@@ -78,28 +78,18 @@ pub(crate) struct ModelFile {
     pub(crate) sha256: String,
 }
 
-pub fn catalog() -> &'static [Manifest] {
-    #[derive(Deserialize)]
-    struct Inventory {
-        models: Vec<Manifest>,
-    }
-    #[derive(Deserialize)]
-    struct Catalog {
-        local_decision: Inventory,
-    }
-    static CATALOG: std::sync::OnceLock<Vec<Manifest>> = std::sync::OnceLock::new();
-    CATALOG.get_or_init(|| {
-        serde_json::from_str::<Catalog>(crate::MODEL_CATALOG_JSON)
-            .expect("checked-in decision model catalog")
-            .local_decision
-            .models
-    })
+pub type Pin = std::sync::Arc<Manifest>;
+
+pub fn catalog() -> Vec<Pin> {
+    crate::live_catalog::current().decisions.clone()
 }
 
-pub fn manifest(id: &str) -> Result<&'static Manifest> {
-    catalog()
+pub fn manifest(id: &str) -> Result<Pin> {
+    crate::live_catalog::current()
+        .decisions
         .iter()
         .find(|pin| pin.id == id)
+        .cloned()
         .with_context(|| format!("Unknown local decision model: {id}"))
 }
 
@@ -183,7 +173,7 @@ impl ModelStore {
 
     pub async fn installed_path(&self, id: &str) -> Result<PathBuf> {
         let pin = manifest(id)?;
-        if !self.is_installed(pin).await {
+        if !self.is_installed(&pin).await {
             bail!(
                 "{} ({id}) is not installed. Download it through the owning app's Models → + → Provider → Ollaya.",
                 pin.name
@@ -195,11 +185,11 @@ impl ModelStore {
     pub async fn inventory(&self, id: Option<&str>) -> Result<Value> {
         let pins = match id {
             Some(id) => vec![manifest(id)?],
-            None => catalog().iter().collect(),
+            None => catalog(),
         };
         let mut models = Vec::new();
         for pin in pins {
-            let installed = self.is_installed(pin).await;
+            let installed = self.is_installed(&pin).await;
             models.push(json!({"id":pin.id,"name":pin.name,"size":pin.size,
                 "installed":installed,
                 "path":installed.then(|| self.directory_for(&pin.id).join(pin.entry_file.clone().unwrap_or_else(|| format!("{}.onnx", pin.id)))),
@@ -280,7 +270,7 @@ impl DecisionModel for Ollaya {
 }
 
 fn infer(
-    pin: &'static Manifest,
+    pin: Pin,
     directory: PathBuf,
     state: Value,
     questions: ollaya_decision::Questions,
@@ -291,13 +281,13 @@ fn infer(
 /// A scoped loaded ONNX engine. Each run receives fresh state and question tensors.
 struct LoadedModel {
     _storage_use: Vec<std::fs::File>,
-    pin: &'static Manifest,
+    pin: Pin,
     model: Box<dyn ollaya_runner::engine::Engine>,
     calibration: ollaya_decision::Calibration,
 }
 
 impl LoadedModel {
-    fn load(pin: &'static Manifest, directory: &std::path::Path) -> Result<Self> {
+    fn load(pin: Pin, directory: &std::path::Path) -> Result<Self> {
         let storage_use = pin
             .files
             .iter()

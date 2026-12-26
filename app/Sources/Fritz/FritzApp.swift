@@ -40,7 +40,8 @@ import ToastUI
         let modelSlot = LocalModelSlot()
         localChat = LocalChatRuntime(agent: agent, slot: modelSlot, shareLocalAPI: true)
         workspace = WorkspaceStore(agent: agent, dataDirectory: profile.directory(in: root),
-                                   configurationDirectory: profile.isPrimary ? configurationRoot : nil, localChat: localChat)
+                                   configurationDirectory: profile.isPrimary ? configurationRoot : nil,
+                                   localChat: localChat, liveCatalog: true)
         providers = ProviderStore(agent: agent, preferences: workspace.configuration, keychainService: profile.keychainService,
                                   modelCatalog: workspace.modelCatalog)
         settings = workspace.appSettings
@@ -247,6 +248,17 @@ struct FritzApp: App {
                     state.localModels.startService()
                     await state.providers.refresh()
                     await state.localModels.refresh()
+                    while !Task.isCancelled {
+                        do { try await Task.sleep(for: .seconds(6 * 60 * 60)) }
+                        catch { return }
+                        await state.workspace.modelCatalog.refresh()
+                    }
+                }
+                .onChange(of: state.workspace.modelCatalog.catalogVersion) {
+                    Task {
+                        await state.providers.refreshConnections()
+                        await state.localModels.refresh()
+                    }
                 }
         }
         .defaultAppStorage(preferences)

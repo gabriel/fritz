@@ -1,6 +1,7 @@
 import Foundation
 import Metal
 import ModelCatalogTypes
+import ModelCatalogUpdates
 
 public struct LocalModelHardware: Sendable {
     public let memoryGB: Int
@@ -75,6 +76,8 @@ public struct LocalModelUsage: Decodable, Equatable, Sendable {
 // Preserve the public FritzChatCore names for hosts that only link the chat UI.
 public typealias KVCacheEstimate = ModelCatalogTypes.KVCacheEstimate
 public typealias LocalModelVerification = ModelCatalogTypes.LocalModelVerification
+public typealias NativeCatalogUpdates = ModelCatalogUpdates.CatalogUpdates
+public typealias NativeCatalogRelease = ModelCatalogUpdates.CatalogRelease
 
 public enum LocalModelCapabilities {
     public static func tags(_ capabilities: [String]?, tests capabilityTests: [String: Bool]?,

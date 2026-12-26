@@ -366,7 +366,7 @@ fn answer(row: &Row, slot_logits: &[f32]) -> Result<Answer> {
 
 #[cfg(not(target_os = "macos"))]
 pub(super) async fn evaluate(
-    _: &Manifest,
+    _: super::Pin,
     _: PathBuf,
     _: DecisionRequest,
 ) -> Result<DecisionResponse> {
@@ -375,7 +375,7 @@ pub(super) async fn evaluate(
 
 #[cfg(target_os = "macos")]
 pub(super) async fn evaluate(
-    pin: &'static Manifest,
+    pin: super::Pin,
     directory: PathBuf,
     request: DecisionRequest,
 ) -> Result<DecisionResponse> {
@@ -520,27 +520,27 @@ async fn slot_logits(
 }
 
 #[cfg(target_os = "macos")]
-async fn infer(pin: &Manifest, directory: PathBuf, rows: Vec<Row>) -> Result<DecisionResponse> {
+async fn infer(pin: super::Pin, directory: PathBuf, rows: Vec<Row>) -> Result<DecisionResponse> {
     let session = Resident::open(pin, &directory).await?;
     session.infer(rows).await
 }
 
 #[cfg(target_os = "macos")]
-pub(super) struct Resident<'a> {
-    pin: &'a Manifest,
+pub(super) struct Resident {
+    pin: super::Pin,
     model: std::sync::Arc<crate::local::native::Model>,
     _storage_use: Vec<std::fs::File>,
 }
 
 #[cfg(target_os = "macos")]
-impl<'a> Resident<'a> {
-    pub(super) async fn open(pin: &'a Manifest, directory: &std::path::Path) -> Result<Self> {
+impl Resident {
+    pub(super) async fn open(pin: super::Pin, directory: &std::path::Path) -> Result<Self> {
         let storage_use = pin
             .files
             .iter()
             .map(|file| crate::model_storage::use_file(&directory.join(&file.file)))
             .collect::<Result<Vec<_>>>()?;
-        let model = load(pin, directory).await?;
+        let model = load(&pin, directory).await?;
         Ok(Self {
             pin,
             model,
@@ -550,7 +550,7 @@ impl<'a> Resident<'a> {
 
     async fn infer(&self, rows: Vec<Row>) -> Result<DecisionResponse> {
         let model = &self.model;
-        let pin = self.pin;
+        let pin = &self.pin;
         let mut encoded = Vec::with_capacity(rows.len());
         // Admit every head before inference: one oversized head rejects the complete request.
         for row in &rows {
@@ -580,7 +580,7 @@ impl<'a> Resident<'a> {
 }
 
 #[cfg(target_os = "macos")]
-impl crate::decision::DecisionModel for Resident<'_> {
+impl crate::decision::DecisionModel for Resident {
     fn evaluate<'a>(&'a self, request: &'a DecisionRequest) -> crate::decision::DecisionFuture<'a> {
         Box::pin(async move {
             ensure!(
@@ -831,7 +831,7 @@ mod tests {
             "artifacts":artifacts,"rows":[],"cleanup":null
         });
         write_native_receipt(&receipt_path, &receipt, true);
-        let model = load(pin, &directory).await.unwrap();
+        let model = load(&pin, &directory).await.unwrap();
         let expected_rows = compiler_reference();
         assert_eq!(
             reference["rows"].as_array().unwrap().len(),
@@ -986,7 +986,7 @@ mod tests {
             receipt["phase"] = json!("load");
             write_native_receipt(&receipt_path, &receipt, false);
             let phase = Instant::now();
-            let loaded = load(pin, &directory).await;
+            let loaded = load(&pin, &directory).await;
             receipt["load_seconds"] = json!(phase.elapsed().as_secs_f64());
             write_native_receipt(&receipt_path, &receipt, false);
             let model = loaded?;
