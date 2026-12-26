@@ -27,3 +27,7 @@
 ## Native window verification
 
 > Monitor the updated gabriel/fritz PR #413 after its native gallery test fix. Check all jobs including the aggregate through completion, report the latest SHA, checks and run URL. Notify me if a catalog test fails and leave catalog fixes to me. Keep all other original monitoring instructions in effect.
+
+## Diagnose the catalog test timeout
+
+> Monitor gabriel/fritz PR #413 on the updated branch through completion. This run collects a bounded main-thread sample only from the stuck CatalogTests child of this run. Report all results and let me handle the gallery failure. Do not edit this checkout during diagnosis.
