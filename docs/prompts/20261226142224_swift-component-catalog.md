@@ -35,3 +35,7 @@
 ## Check the shared transcript update
 
 > Monitor the new head of gabriel/fritz PR #413 with the updated chat scrolling behavior in the catalog. Verify all jobs through completion, including the aggregate, and report SHA, checks and run URL. Notify me of any gallery failure and leave catalog fixes to me. Keep the other original instructions in effect.
+
+## Check the upstream model changes and native gallery
+
+> Monitor gabriel/fritz PR #413 on the updated head incorporating the shared local model memory checks and gallery changes. Verify every automatic check through completion, including the aggregate. Send the latest SHA, run URL and results. Leave catalog fixes to me and notify me before editing this checkout.
