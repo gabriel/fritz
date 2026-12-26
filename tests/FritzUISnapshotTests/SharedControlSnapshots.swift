@@ -22,11 +22,13 @@ final class SharedControlSnapshots: XCTestCase {
         XCTAssertTrue(tested.matches("Verified on"))
         XCTAssertTrue(tested.help.contains("Hancho · 8-bit"))
         XCTAssertEqual(run.minimumAvailableGiB, 3.38)
+        XCTAssertEqual(model.localEvaluation?.chatChecksPassed, 3)
         XCTAssertEqual(tested.maximumContext, 1_048_576)
         let imported = row(NativeModelDescriptor(id: "custom", name: model.name, size: model.size,
                                                   memoryGB: model.memoryGB, licenseURL: model.licenseURL))
         XCTAssertFalse(imported.matches("M2 Pro"))
         XCTAssertEqual(imported.help, "GGUF")
+        XCTAssertNil(imported.descriptor?.localEvaluation)
     }
 
     func testLocalCacheReflectsTheActiveAllocationBeforeTheNextLoadPreference() throws {
@@ -259,8 +261,11 @@ final class SharedControlSnapshots: XCTestCase {
             try await Task.sleep(for: .milliseconds(10))
         }
         XCTAssertEqual(model.state, .downloading(downloaded: 25, total: 100))
+        let transfer = try XCTUnwrap(store.modelDownloads[model.selectedModelID])
+        XCTAssertEqual(transfer.catalogDownload, model.state)
         model.stopDownload()
         XCTAssertFalse(model.isDownloading)
+        XCTAssertNil(transfer.catalogDownload)
         XCTAssertEqual(store.stoppedDownloads, [requestID])
 
         let retryID = try XCTUnwrap(model.install())
@@ -271,6 +276,7 @@ final class SharedControlSnapshots: XCTestCase {
             try await Task.sleep(for: .milliseconds(10))
         }
         XCTAssertEqual(model.state, .installed)
+        XCTAssertNil(transfer.catalogDownload)
         XCTAssertEqual(model.installedURL?.path, "/Models/Test.gguf")
     }
 

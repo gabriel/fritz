@@ -3,6 +3,7 @@ import SwiftUI
 
 /// A single-model task uses a content-sized native sheet rather than a configuration page.
 struct LocalModelSetupSheet<Feedback: View>: View {
+    var inline = false
     let model: NativeModelDescriptor
     let state: LocalModelInstallState
     let memoryGB: Int
@@ -22,7 +23,7 @@ struct LocalModelSetupSheet<Feedback: View>: View {
     var body: some View {
         let guidance = ModelGuidance.lookup(.adapter(model.category == .llm ? .fritz : .ollaya), modelID: model.id)
         LocalModelSetupDialog(
-            model: model, guidance: guidance, state: state, memoryGB: memoryGB, installedDirectory: installedDirectory,
+            model: model, guidance: guidance, state: state, memoryGB: memoryGB, installedDirectory: installedDirectory, inline: inline,
             quantizedKVCache: quantizedKVCache, installedTitle: decisionSession == nil ? "Use Model" : "Decision Model",
             primaryActionTitle: primaryActionTitle, canSubmit: canSubmit, isSaving: isSaving, isDownloading: isDownloading,
             close: close, stopDownload: stopDownload, submit: submit

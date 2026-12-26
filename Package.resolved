@@ -1,12 +1,12 @@
 {
-  "originHash" : "762273a4e2e2ab9550df76aeeed48c6599c07fb284c4d34d58bd9c7a67e7333a",
+  "originHash" : "2268c50e4f857c93b416a4a3c8631ba97abcef1095150d066c0ef8552cf59340",
   "pins" : [
     {
       "identity" : "model-catalog",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/gabriel/model-catalog.git",
       "state" : {
-        "revision" : "f782a0edaf626262965bc511b6fc746bbd8ab46d"
+        "revision" : "4c7c3e54fefd2ede6604a24866bed6d737c84f53"
       }
     },
     {

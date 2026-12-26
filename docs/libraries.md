@@ -36,7 +36,7 @@ for adding verified model IDs and the getfritz.app distribution format.
 | `Fritz` | Provider connections and registry wire models, endpoint presets/categories, discovered models, model capabilities and picker grouping, pinned local-model descriptors and hardware information, appearance, CLI symlink installation, private-pipe agent client |
 | `FritzUI` | Shared native controls, complete Models screen/editor/download/import/export flow, observable `ModelsStore` and `ModelsLocalRuntime` owners |
 | `FritzChatCore` | Chat history and mention types, hardware checks, local model metadata, capability labels and reasoning options |
-| `FritzChatUI` | Chat window, projects, previous chats, conversation, model picker, Local Models table and dialogs. Uses FormsUI and BonsplitPalette. |
+| `FritzChatUI` | Chat window, projects, previous chats, conversation, model picker, Local Models list and dialogs. Uses FormsUI and BonsplitPalette. |
 | `FritzChatMarkdown` | Selectable Textual rendering with optional offline attachment handling |
 | `FritzState` | Host-owned SQLite connections, bound values, transactions, ordered migrations and schema validation; no app models, Sparkle or inference dependency |
 | `FritzUpdates` | Sparkle configuration validation, updater lifecycle and required-update state, release/beta/staging channels, shared Settings controls and Check for Updates command |
@@ -547,9 +547,14 @@ position and composer placement. Hosts provide rows, history loading and actions
 Use `ChatMarkdown(text, allowsAttachments: false)` for offline replies.
 
 `LocalModelsWindow` and `LocalModelsCatalog` present the same titled, searchable
-table in each host. Supply `LocalModelRow` snapshots and bind
-`LocalModelSetupDialog`, `HuggingFaceImportDialog`, `ModelStatusButton` and
-`ModelStatusDialog` to the app’s own state. `ModelPickerContent` supplies
+list in each host. Supply `LocalModelRow` snapshots including transfer state,
+a selection binding and a `details` builder keyed by the row ID. Capture the
+target conversation on selection. Keep transfers in the host so collapsing
+the row leaves the download running. `LocalModelSetupDialog(inline: true)`
+uses the same actions in the expanded row as the standalone setup flow.
+`LocalModelHardware.recommendations(from:model:)` shares the order with
+hosts that also present compact lists. Bind `HuggingFaceImportDialog`,
+`ModelStatusButton` and `ModelStatusDialog` to the host’s state. `ModelPickerContent` supplies
 search, recent and installed sections. `ChatModelConfiguration` presents the
 model’s supported thinking levels. Extra provider controls are supplied by Fritz.
 

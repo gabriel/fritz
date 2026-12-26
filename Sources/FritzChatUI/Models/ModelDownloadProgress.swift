@@ -14,11 +14,16 @@ public enum LocalModelInstallState: Equatable, Sendable {
     }
   }
 
+  var fraction: Double? {
+    guard case let .downloading(downloaded, total, _) = self, total > 0 else { return nil }
+    return Double(min(downloaded, total)) / Double(total)
+  }
+
   public var downloadStatus: String? {
     switch self {
     case .checking: "Preparing download…"
-    case let .downloading(bytes, total, _):
-      "Downloading \((Double(bytes) / Double(max(1, total))).formatted(.percent.precision(.fractionLength(0))))"
+    case .downloading:
+      fraction.map { "Downloading \($0.formatted(.percent.precision(.fractionLength(0))))" } ?? "Downloading…"
     default: nil
     }
   }
@@ -38,9 +43,11 @@ package struct ModelDownloadProgress: View {
     }
 
     package var body: some View {
-        let byteProgress = Text("\(byteCount(downloaded)) of \(byteCount(total))")
+        let state = LocalModelInstallState.downloading(downloaded: downloaded, total: total)
+        let byteProgress = total == 0 ? Text("\(byteCount(downloaded)) downloaded")
+            : Text("\(byteCount(downloaded)) of \(byteCount(total))")
         let transferEstimate = transferEstimate
-        ProgressView(value: Double(downloaded), total: Double(total)) {
+        ProgressView(value: state.fraction) {
             if showsTitle { Text("Downloading…") }
         } currentValueLabel: {
             VStack(alignment: .leading, spacing: 3) {
