@@ -256,6 +256,7 @@ def context_probes(send, receive, connection_id):
         system, *messages = calls[-1]["messages"]
         assert system["role"] == "system" and all("tools" not in call for call in calls)
         if "memory" in case:
+            assert case["memory"] not in json.dumps(calls[:-1])
             if case.get("share", True) and not case.get("delete"):
                 assert json.loads(system["content"].splitlines()[-1]) == [case.get("edit", case["memory"])]
             if "edit" in case or case.get("delete") or not case.get("share", True):
@@ -375,6 +376,7 @@ def context_management(send, receive, connection_id):
                                         assistant("Correction: use pier W8."), large], options)
     attempt, answer = Provider.requests[index:]
     receipt, = (e for e in events if e["type"] == "context_compacted")
+    assert 0 < attempt["max_tokens"] < 1024
     assert "pier W8" in receipt["summary"] and answer["messages"][1]["content"] == receipt["summary"]
     assert receipt["strategy"] == "excerpts" and answer["messages"][-1] == large
 
@@ -385,7 +387,7 @@ def context_management(send, receive, connection_id):
                   result=json.dumps("OLD_BODY" * 2500), failed=True)]
     transcript = [user("Check ticket Z472."), dict(assistant("The reservation is unverified."), tools=tools),
                   *messages[2:]]
-    events = chat("compact-test", transcript, options)
+    chat("compact-test", transcript, options)
     prompt, answer = Provider.requests[index:]
     summary_request = prompt["messages"][-1]["content"]
     assert all(term in summary_request for term in ("Z472", "unverified", "read_file", "failed"))

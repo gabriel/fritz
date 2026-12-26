@@ -144,13 +144,19 @@ passes the selected model’s live limits in `context.reportedContext`. Rig esti
 definitions. Reported model usage refines the estimate between tool rounds.
 Compaction summarizes older complete turns with the selected model in a
 tool-free request of up to 1,024 output tokens and 45 seconds. The summary
-prompt includes the previous checkpoint when present. It does not load the
-saved profile. The next chat request loads the current profile independently.
-When the summary request would exceed its input budget or cannot complete,
-Fritz emits an activity event and uses up to 1,536 characters of transcript
-excerpts. The first entry or prior checkpoint shares this space with recent
-exchanges. Long entries contribute both ends. The retained suffix, system
-prompt and tool definitions determine how much space remains. If an explicit
+prompt includes the previous checkpoint when present. In older messages with
+typed tool records it keeps the tool names and success or failure but omits
+raw arguments and results. Existing prose can still quote tool data. The
+summary request does not load the saved profile. The answering model receives
+the current profile separately when enabled.
+
+Fritz keeps a generated summary only if it fits in the next request and
+contains at most 4,096 characters. If the input or output is too large or
+the summary call fails, Fritz emits an activity event and uses up to 1,536
+characters of transcript excerpts. The first entry or prior checkpoint shares
+this space with recent exchanges. Fritz keeps both ends of long entries. The
+retained suffix, system prompt and tool definitions determine how much space
+remains. If an explicit
 cap leaves too little room for even a short excerpt, Fritz reports the budget
 error without replacing the checkpoint. A recognized context rejection before
 any text is streamed can trigger one compaction retry.
