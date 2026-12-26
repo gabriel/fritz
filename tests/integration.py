@@ -290,6 +290,34 @@ def context_management(send, receive, connection_id):
     assert len(Provider.requests[index:]) == 1
     assert all(event["type"] != "context_compacted" for event in events)
 
+    # Both the original decision and later corrections must survive when the
+    # prefix is too big for a summary request, including on the next reduction.
+    tight = dict(options, keepRecentTokens=256)
+    question = user("What is our current booking? " + "context " * 140)
+    history = [
+        user("Ferry F42 to Malmö. " + "timetable " * 1800 + "Bring Zoë's bicycle."),
+        dict(assistant("The initial booking is Tuesday at 10:00."), tools=[
+            dict(id="call_ticket", name="read_file", arguments='{"path":"RAW_TOOL_ARG"}',
+                 result='"RAW_TOOL_OUTPUT"', failed=False)]),
+        user("Correction: Friday at 14:35. Keep the bicycle."),
+        assistant("The seat is still unconfirmed."),
+    ]
+    for facts in (["F42", "Malmö", "Zoë", "Friday at 14:35", "unconfirmed"],
+                  ["F42", "Friday at 14:35", "seat 12B", "pier 7"]):
+        index = len(Provider.requests)
+        events = chat("compact-test", history + [question], tight)
+        receipt, = (e for e in events if e["type"] == "context_compacted")
+        assert receipt["prefixMessages"] == len(history)
+        summary = receipt["summary"]
+        assert all(fact in summary for fact in facts), (facts, summary)
+        assert summary.count("<summary>") == 1 and len(summary) < 1700
+        assert "RAW_TOOL" not in summary and question["content"] not in summary
+        answer, = Provider.requests[index:]
+        assert answer["messages"][1:] == [user(summary), question]
+        tight["hasPreviousSummary"] = True
+        history = [user(summary), user("Update to seat 12B. " + "manifest " * 1600),
+                   assistant("The departure is from pier 7.")]
+
     index = len(Provider.requests)
     events = chat("compact-test", messages, {**options, "automaticCompaction": False}, success=False)
     assert "configured Harness context budget" in events[-1]["message"]

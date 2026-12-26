@@ -402,6 +402,10 @@ private extension WorkspaceStore {
         XCTAssertTrue(AppSettings(database: workspace.database).automaticMemories)
         await send("This turn fails.")
         await send("My password is a test value.")
+        // The opt-out applies to the whole message, even after the four-sentence limit.
+        await send("I live in Oslo. I like tea. I prefer trains. I like snow. Please don’t remember any of this.")
+        await send("Do not save this to memory. My favorite color is red.")
+        await send("My favorite city is Kyoto. Can you keep this out of memory?")
 
         let file = root.appendingPathComponent("note.txt")
         try Data("Attachment text.".utf8).write(to: file)
