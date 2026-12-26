@@ -52,6 +52,12 @@ import SwiftUI
         updateSelection(editor)
     }
 
+    func insertNewline() -> Bool {
+        guard let editor = field?.currentEditor() as? NSTextView, !editor.hasMarkedText() else { return false }
+        editor.insertNewlineIgnoringFieldEditor(nil)
+        return true
+    }
+
     @objc private func selectionChanged(_ note: Notification) {
         guard let editor = note.object as? NSTextView, editor === field?.currentEditor(),
               editor.string == field?.input?.draft.text else { return }
@@ -72,11 +78,7 @@ import SwiftUI
         guard let input = field?.input, !textView.hasMarkedText() else { return false }
         switch command {
         case #selector(NSResponder.insertNewline(_:)):
-            if NSApp.currentEvent?.modifierFlags.contains(.shift) == true {
-                textView.insertNewlineIgnoringFieldEditor(nil)
-            } else {
-                input.submit()
-            }
+            input.submit()
             return true
         case #selector(NSResponder.moveUp(_:)): return input.move(-1)
         case #selector(NSResponder.moveDown(_:)): return input.move(1)

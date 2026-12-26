@@ -9,3 +9,7 @@
 ## Delegated PR monitoring
 
 > Monitor the ready PR for gabriel/fritz branch codex/native-ui-ownership in /Users/gabe/.codex/worktrees/4da9/Fritz. Check every automatic job including the Mac mini. Diagnose and fix change-related failures, coordinating with me before editing. Follow AGENTS.md, use Mac mini CI for tests, commit and push fixes, recheck every changed head until green, and report final SHA, checks and blockers. Do not merge or launch the app.
+
+## Delegated follow-up after the native keyboard test failed
+
+> Please fix Shift-Return in the mention composer. Read the modifiers on the delivered key using SwiftUI onKeyPress for Shift-Return on the focused field, and have MentionEditor perform the edit on its own current field editor, preserving marked text. Keep ordinary Return in the delegate. Remove the reliance on NSApp.currentEvent. Keep the existing test intact, run mise build and diff checks, commit, push and monitor the updated PR through completion. I will log this prompt alongside the original. Include the updated log in your commit.

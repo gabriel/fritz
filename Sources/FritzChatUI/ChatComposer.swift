@@ -152,6 +152,10 @@ public struct ChatComposer<Models: View>: View {
                 return true
             })
             .fixedSize(horizontal: false, vertical: true)
+            .onKeyPress(.return, phases: .down) { key in
+                guard key.modifiers.contains(.shift) else { return .ignored }
+                return mentionEditor.insertNewline() ? .handled : .ignored
+            }
             .onChange(of: draft) {
                 dismissedQuery = nil
                 selectedMentionID = nil
