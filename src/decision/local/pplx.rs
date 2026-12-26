@@ -2,7 +2,6 @@
 //! Reference: perplexity-ai/pplx-decider-flash-v1.2 at
 //! 281b36bf3a1107754a1c9ad5ae30851ac83579c3, source/src/pplx_decider/protocol.py.
 
-use super::Manifest;
 use crate::{
     decision::{
         Answer, DecisionFuture, DecisionModel, DecisionRequest, DecisionResponse, Question, Usage,
@@ -31,14 +30,14 @@ struct Protocol {
 }
 
 pub(super) struct Resident {
-    pin: &'static Manifest,
+    pin: super::Pin,
     model: Arc<Model>,
     marker_id: u32,
     protocol: Protocol,
 }
 
 impl Resident {
-    pub(super) async fn open(pin: &'static Manifest, directory: &Path) -> Result<Self> {
+    pub(super) async fn open(pin: super::Pin, directory: &Path) -> Result<Self> {
         let file = pin
             .entry_file
             .as_deref()

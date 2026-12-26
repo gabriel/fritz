@@ -149,7 +149,11 @@ enum Record {
 fn thinking_settings(model: &str, requested: Option<&str>) -> Result<Value> {
     let option =
         crate::provider::model_context::reasoning_option(crate::config::ProviderKind::Fritz, model);
-    fritz_gguf::thinking::settings(option, requested, models::manifest(model)?.disable_thinking)
+    fritz_gguf::thinking::settings(
+        option.as_ref(),
+        requested,
+        models::manifest(model)?.disable_thinking,
+    )
 }
 
 /// The resident worker and one-shot chat sessions use the same allocation event.

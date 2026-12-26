@@ -14,6 +14,7 @@ pub mod decision;
 pub mod decision_client;
 pub mod harness;
 pub mod harness_client;
+pub mod live_catalog;
 pub mod local;
 pub mod model_storage;
 #[cfg(target_os = "macos")]

@@ -4,12 +4,12 @@ pub use fritz_provider::{ContextOverflow, ContextSource, ModelContext};
 use crate::config::{self, Connection, ProviderKind};
 use anyhow::{Context, Result, bail};
 pub use fritz_provider::Model;
-use fritz_provider::{OpenAIModelStatus, ProviderApi, openai_metadata};
+use fritz_provider::{OpenAIModelStatus, ProviderApi};
 pub(crate) use fritz_provider::{checked, client};
 use reqwest::RequestBuilder;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::{collections::HashMap, sync::OnceLock, time::Duration};
+use std::time::Duration;
 
 pub(crate) const SYSTEM: &str = "You are Fritz, a helpful assistant.";
 
@@ -181,35 +181,19 @@ pub async fn discover(connection: &Connection, supplied_key: Option<&str>) -> Re
     discover_with_key(connection, key.as_deref()).await
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 pub(crate) struct RemoteDecisionModel {
     pub id: String,
     name: String,
 }
 
-pub(crate) fn remote_decision_model(
-    provider: ProviderKind,
-) -> Option<&'static RemoteDecisionModel> {
-    #[derive(Deserialize)]
-    struct Catalog {
-        remote_decision: HashMap<String, RemoteDecisionModel>,
-    }
-    static MODELS: OnceLock<HashMap<String, RemoteDecisionModel>> = OnceLock::new();
+pub(crate) fn remote_decision_model(provider: ProviderKind) -> Option<RemoteDecisionModel> {
     let key = match provider {
         ProviderKind::OpenaiDecisions => "openai-decisions",
         ProviderKind::Jev => "jev",
         _ => return None,
     };
-    let models = MODELS.get_or_init(|| {
-        serde_json::from_str::<Catalog>(crate::MODEL_CATALOG_JSON)
-            .expect("checked-in remote decision catalog")
-            .remote_decision
-    });
-    Some(
-        models
-            .get(key)
-            .expect("remote decision provider in catalog"),
-    )
+    crate::live_catalog::current().remote.get(key).cloned()
 }
 
 /// Discovers a remote catalog using only the supplied credential, without reading Fritz's Keychain.
@@ -269,8 +253,13 @@ pub async fn discover_with_key(connection: &Connection, key: Option<&str>) -> Re
             context: model_context::bundled(connection, id),
         }]);
     }
-    let mut models =
-        fritz_provider::discover(connection.provider.into(), connection.base_url(), key).await?;
+    let mut models = fritz_provider::discover_with_catalog(
+        connection.provider.into(),
+        connection.base_url(),
+        key,
+        &crate::live_catalog::current().openai,
+    )
+    .await?;
     for model in &mut models {
         if matches!(model.context.source, ContextSource::Unknown) {
             model.context = model_context::bundled(connection, &model.id);
@@ -304,15 +293,6 @@ pub async fn output_ceiling(
     .json()
     .await?;
     metadata["max_tokens"].as_u64().filter(|limit| *limit > 0).and_then(|limit| usize::try_from(limit).ok()).context("Anthropic model metadata must advertise a positive max_tokens ceiling; no smaller output cap will be substituted.")
-}
-
-pub(crate) fn checked_effort<'a>(
-    kind: ProviderKind,
-    model: &str,
-    requested: Option<&'a str>,
-) -> Result<Option<(&'a str, &'static Value)>> {
-    let option = model_context::reasoning_option(kind, model);
-    fritz_gguf::thinking::checked_effort(option, requested)
 }
 
 pub(crate) fn payload(
@@ -406,7 +386,8 @@ pub(crate) fn payload(
             let mut body =
                 fritz_provider::responses_payload(&request.model, SYSTEM, plain_messages);
             let model = request.model.to_lowercase();
-            let metadata = openai_metadata(&model);
+            let catalog = crate::live_catalog::current();
+            let metadata = catalog.openai.metadata(&model);
             if metadata.is_some_and(|entry| matches!(entry.status, OpenAIModelStatus::Retired)) {
                 bail!("This model is retired. Choose another model.");
             }
@@ -455,8 +436,10 @@ pub(crate) fn payload(
             connection.provider,
             ProviderKind::Openai | ProviderKind::OpenaiCompatible
         )
-        && let Some((effort, option)) =
-            checked_effort(connection.provider, &request.model, Some(requested))?
+        && let Some((effort, option)) = fritz_gguf::thinking::checked_effort(
+            model_context::reasoning_option(connection.provider, &request.model).as_ref(),
+            Some(requested),
+        )?
     {
         match connection.provider {
             ProviderKind::Anthropic => body["output_config"]["effort"] = json!(effort),

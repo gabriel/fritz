@@ -164,6 +164,14 @@ async fn dispatch(
     emit: impl Fn(Value) + Sync,
 ) -> Result<Value> {
     let params = &request.params;
+    if request.method == "catalog.activate" {
+        let version = params["version"]
+            .as_u64()
+            .context("A catalog version is required.")?;
+        let installed =
+            tokio::task::spawn_blocking(move || fritz::live_catalog::activate(version)).await??;
+        return Ok(json!({"version":installed}));
+    }
     #[cfg(target_os = "macos")]
     match request.method.as_str() {
         "cloudflare.subdomain" | "cloudflare.create" | "cloudflare.deploy" => {
@@ -457,6 +465,7 @@ fn envelope(id: &str, result: Result<Value>) -> Value {
 
 #[tokio::main]
 async fn main() {
+    fritz::live_catalog::restore();
     // The app bundles one executable with harness aliases. Inspect argv[0],
     // since current_exe() resolves the symlink back to the shared executable.
     let invocation = std::env::args_os().next().map(std::path::PathBuf::from);

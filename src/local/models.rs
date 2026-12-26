@@ -38,10 +38,14 @@ pub(crate) struct ContextLimit {
 }
 
 impl Manifest {
+    pub(crate) fn is_supported(&self) -> bool {
+        self.status.as_deref() != Some("unavailable")
+    }
+
     // Keep known IDs resolvable for saved connections and storage relocation.
     // An imported copy of the same incompatible blob cannot run either.
     fn unavailable(&self) -> bool {
-        self.status.as_deref() == Some("unavailable")
+        !self.is_supported()
             || (self.id.starts_with("hf-")
                 && all_pins().iter().any(|pin| {
                     pin.sha256 == self.sha256 && pin.status.as_deref() == Some("unavailable")
@@ -74,30 +78,12 @@ impl Manifest {
 }
 
 /// The same supported pins exposed by ModelStore inventory, excluding imports.
-pub fn catalog() -> &'static [Manifest] {
-    let pins = all_pins();
-    &pins[..pins.partition_point(|pin| pin.status.as_deref() != Some("unavailable"))]
+pub fn catalog() -> std::sync::Arc<[Manifest]> {
+    crate::live_catalog::current().supported.clone()
 }
 
-pub(crate) fn all_pins() -> &'static [Manifest] {
-    #[derive(Deserialize)]
-    struct Inventory {
-        models: Vec<Manifest>,
-    }
-    #[derive(Deserialize)]
-    struct Catalog {
-        local_chat: Inventory,
-    }
-    static CATALOG: std::sync::OnceLock<Vec<Manifest>> = std::sync::OnceLock::new();
-    CATALOG.get_or_init(|| {
-        let mut pins = serde_json::from_str::<Catalog>(crate::MODEL_CATALOG_JSON)
-            .expect("checked-in local model catalog")
-            .local_chat
-            .models;
-        // Preserve display order within the supported portion of the catalog.
-        pins.sort_by_key(|pin| pin.status.as_deref() == Some("unavailable"));
-        pins
-    })
+pub(crate) fn all_pins() -> std::sync::Arc<[Manifest]> {
+    crate::live_catalog::current().chat.clone()
 }
 
 pub fn manifest(id: &str) -> Result<Cow<'static, Manifest>> {
@@ -107,7 +93,8 @@ pub fn manifest(id: &str) -> Result<Cow<'static, Manifest>> {
     all_pins()
         .iter()
         .find(|model| model.id == id)
-        .map(Cow::Borrowed)
+        .cloned()
+        .map(Cow::Owned)
         .ok_or_else(|| anyhow!("Unknown Fritz local model: {id}"))
 }
 
@@ -254,7 +241,7 @@ mod tests {
     fn catalog_pins_are_complete_unique_and_confined_to_model_directories() {
         let mut ids = std::collections::HashSet::new();
         let mut paths = std::collections::HashSet::new();
-        for pin in all_pins() {
+        for pin in all_pins().iter() {
             assert!(ids.insert(&pin.id));
             assert!(
                 pin.id

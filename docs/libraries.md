@@ -759,7 +759,14 @@ with provider metadata and pricing. Models.dev is an import source used by the
 repository maintenance script; apps fetch only the getfritz.app representation. Provider
 APIs always remain the authority for account-visible models.
 
-A host can pass `RemoteModelCatalog(cacheURL: ...)` to `ModelsStore`. Every Models
+Fritz passes `RemoteModelCatalog(workspace:agent:)` to `ModelsStore` for signed
+updates to native weights metadata, reasoning, reviewed capabilities and prices.
+See [catalog updates](protocol.md#catalog-updates) for the workspace contract.
+Standalone GGUF hosts can use `FritzChatCore.NativeCatalogUpdates` and
+`fritz_gguf::catalog::ChatCatalog` with the signed Hancho feed. Apply a release
+on the session's queue before refreshing any visible model list.
+
+A pricing-only host can pass `RemoteModelCatalog(cacheURL: ...)` to `ModelsStore`. Every Models
 refresh revalidates it, sharing in-flight requests and sending saved ETags. The
 catalog exposes `metadata(provider:modelID:)`, `pricing(provider:modelID:)`, and
 `summary(usage:provider:modelID:modelName:speed:)`. `ChatUsageCall` accepts either

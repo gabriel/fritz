@@ -1,11 +1,67 @@
 import Foundation
 import ModelCatalog
+import Observation
 import Synchronization
 import XCTest
 @testable import Fritz
 
 @MainActor
 final class RemoteModelCatalogTests: XCTestCase {
+    func testDesktopRejectsUnsignedCacheWithoutLosingOfflineModels() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try PinnedCatalog.data().write(to: directory.appendingPathComponent("model-catalog-v1.signed"))
+        let desktop = RemoteModelCatalog(workspace: directory, agent: AgentClient(executableURL: nil))
+        XCTAssertNotNil(desktop.error)
+        XCTAssertEqual(desktop.catalogVersion, ModelCatalogSnapshot.bundled.pricing.catalog_version)
+        XCTAssertFalse(desktop.chatModels.isEmpty)
+        XCTAssertFalse(NativeModelDescriptor.catalog.isEmpty)
+    }
+
+    func testCatalogChangeIsObservedOnlyAfterCompleteTypedValidation() async throws {
+        let initial = ModelCatalogSnapshot.bundled
+        let active = ActiveModelCatalog(initial)
+        let changed = Mutex(false)
+        withObservationTracking {
+            _ = active.snapshot.native.chat
+        } onChange: {
+            changed.withLock { $0 = true }
+        }
+        var root = try XCTUnwrap(JSONSerialization.jsonObject(with: PinnedCatalog.data()) as? [String: Any])
+        root["catalog_version"] = initial.pricing.catalog_version + 1
+        var inventory = try XCTUnwrap(root["local_chat"] as? [String: Any])
+        var models = try XCTUnwrap(inventory["models"] as? [[String: Any]])
+        var added = try XCTUnwrap(models.first { $0["status"] as? String != "unavailable" })
+        added["id"] = "new-gguf"
+        added["file"] = "new-gguf.gguf"
+        added["description"] = "A new local model"
+        models.append(added)
+        inventory["models"] = models
+        root["local_chat"] = inventory
+        let data = try JSONSerialization.data(withJSONObject: root)
+        let candidate = try await ModelCatalogSnapshot.prepare(data)
+        XCTAssertFalse(changed.withLock { $0 })
+        XCTAssertNil(active.snapshot.guidance["fritz"]?["new-gguf"])
+        active.install(candidate)
+        XCTAssertTrue(changed.withLock { $0 })
+        XCTAssertEqual(active.snapshot.native.chat.last?.id, "new-gguf")
+        XCTAssertEqual(active.snapshot.guidance["fritz"]?["new-gguf"]?.description, "A new local model")
+        active.install(initial)
+        XCTAssertEqual(active.snapshot.pricing.catalog_version, initial.pricing.catalog_version + 1)
+
+        for key in ["remote_decision", "reviewed_openai", "model_info", "local_chat"] {
+            var invalid = root
+            invalid[key] = NSNull()
+            let broken = try JSONSerialization.data(withJSONObject: invalid)
+            XCTAssertThrowsError(try JSONDecoder().decode(ModelCatalogSnapshot.self, from: broken))
+        }
+        inventory["models"] = models + [added]
+        root["local_chat"] = inventory
+        let duplicate = try JSONSerialization.data(withJSONObject: root)
+        XCTAssertThrowsError(try JSONDecoder().decode(ModelCatalogSnapshot.self, from: duplicate))
+    }
+
     func testBrowsableModelsProvideGuidanceAndOnlySelectableDefaults() {
         let choices = RemoteModelCatalog().chatModels
         XCTAssertFalse(choices.isEmpty)

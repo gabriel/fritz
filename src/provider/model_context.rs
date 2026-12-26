@@ -1,8 +1,8 @@
 use crate::config::{Connection, ProviderKind};
+use crate::live_catalog::current;
 use fritz_provider::{ContextSource, ModelContext};
 use rig_core::{catalog::Catalog, providers::registry::ProviderId};
 use serde_json::Value;
-use std::sync::OnceLock;
 
 fn tokens(value: &Value) -> Option<u32> {
     value
@@ -11,16 +11,10 @@ fn tokens(value: &Value) -> Option<u32> {
         .filter(|&value| value > 0)
 }
 
-fn catalog() -> &'static Value {
-    static CATALOG: OnceLock<Value> = OnceLock::new();
-    CATALOG.get_or_init(|| {
-        serde_json::from_str(crate::MODEL_CATALOG_JSON).expect("checked-in model catalog")
-    })
-}
-
 /// Only options with a reviewed default are enabled in the bundled client.
-pub(crate) fn reasoning_option(kind: ProviderKind, model: &str) -> Option<&'static Value> {
-    let catalog = catalog();
+pub(crate) fn reasoning_option(kind: ProviderKind, model: &str) -> Option<Value> {
+    let snapshot = current();
+    let catalog = &snapshot.json;
     let providers = &catalog["model_info"]["providers"];
     let entry = match kind {
         ProviderKind::Fritz => catalog["local_chat"]["models"]
@@ -37,13 +31,17 @@ pub(crate) fn reasoning_option(kind: ProviderKind, model: &str) -> Option<&'stat
                         .as_str()
                         .is_some_and(|id| id.eq_ignore_ascii_case(name))
                 })?;
-            return entry["reasoning_options"].as_array()?.iter().find(|o| {
-                o["default"].is_string()
-                    && o["tags"].as_array().is_some_and(|tags| {
-                        tags.iter()
-                            .any(|t| t.as_str().is_some_and(|t| t.eq_ignore_ascii_case(tag)))
-                    })
-            });
+            return entry["reasoning_options"]
+                .as_array()?
+                .iter()
+                .find(|o| {
+                    o["default"].is_string()
+                        && o["tags"].as_array().is_some_and(|tags| {
+                            tags.iter()
+                                .any(|t| t.as_str().is_some_and(|t| t.eq_ignore_ascii_case(tag)))
+                        })
+                })
+                .cloned();
         }
         ProviderKind::Anthropic => &providers["anthropic"]["models"][model],
         ProviderKind::Gemini => &providers["gemini"]["models"][model],
@@ -54,24 +52,25 @@ pub(crate) fn reasoning_option(kind: ProviderKind, model: &str) -> Option<&'stat
         .as_array()?
         .iter()
         .find(|o| o["default"].is_string())
+        .cloned()
 }
 
 /// Custom endpoints can use a familiar ID with a completely different model.
-pub(crate) fn worker_metadata(connection: &Connection, model: &str) -> &'static Value {
+pub(crate) fn worker_metadata(connection: &Connection, model: &str) -> Value {
     if connection.is_bedrock_runtime() {
         return bedrock_runtime_model(model);
     }
     if connection.base_url() != connection.provider.default_url() {
-        return &Value::Null;
+        return Value::Null;
     }
     let provider = match connection.provider {
         ProviderKind::Openai => "openai",
         ProviderKind::Anthropic => "anthropic",
         ProviderKind::Gemini => "gemini",
         ProviderKind::Openrouter => "openrouter",
-        _ => return &Value::Null,
+        _ => return Value::Null,
     };
-    &catalog()["model_info"]["providers"][provider]["models"][model]
+    current().json["model_info"]["providers"][provider]["models"][model].clone()
 }
 
 pub(crate) fn emulates_tools(connection: &Connection, model: &str) -> bool {
@@ -80,7 +79,7 @@ pub(crate) fn emulates_tools(connection: &Connection, model: &str) -> bool {
     {
         return false;
     }
-    let entry = &catalog()["model_info"]["providers"]["openrouter"]["models"][model];
+    let entry = &current().json["model_info"]["providers"]["openrouter"]["models"][model];
     entry["tool_call"] == false
         && entry["structured_output"] == true
         && entry["modalities"]["output"]
@@ -88,12 +87,13 @@ pub(crate) fn emulates_tools(connection: &Connection, model: &str) -> bool {
             .is_some_and(|values| values.iter().any(|v| v == "text"))
 }
 
-pub(super) fn bedrock_runtime_model(model: &str) -> &'static Value {
-    &catalog()["model_info"]["providers"]["amazon-bedrock-runtime"]["models"][model]
+pub(super) fn bedrock_runtime_model(model: &str) -> Value {
+    current().json["model_info"]["providers"]["amazon-bedrock-runtime"]["models"][model].clone()
 }
 
 pub(crate) fn bundled(connection: &Connection, model: &str) -> ModelContext {
-    let catalog = catalog();
+    let snapshot = current();
+    let catalog = &snapshot.json;
     let local_entry = |category: &str| {
         catalog[category]["models"]
             .as_array()

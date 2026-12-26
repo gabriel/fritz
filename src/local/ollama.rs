@@ -397,6 +397,7 @@ impl Managed {
                     }
                 }
                 Control::Start { model_id: id } => {
+                    crate::live_catalog::refresh_if_changed();
                     let operation = model_operation.clone().lock_owned().await;
                     emit(json!({"type":"model", "modelId":id, "status":"starting"}));
                     let model_id = id;
@@ -704,6 +705,7 @@ async fn handle(
             return Ok(());
         }
     };
+    crate::live_catalog::refresh_if_changed();
     let route = match (remote, method.as_str(), path.as_str()) {
         (true, "GET", "/fritz/v1/models") => "/api/tags",
         (true, "POST", "/fritz/v1/chat/completions") => "/api/chat",

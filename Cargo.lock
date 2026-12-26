@@ -2200,8 +2200,9 @@ dependencies = [
 [[package]]
 name = "model-catalog"
 version = "0.1.0"
-source = "git+https://github.com/gabriel/model-catalog.git?rev=0b2764d2a03d234dab801c1cb70eb614506d03a5#0b2764d2a03d234dab801c1cb70eb614506d03a5"
+source = "git+https://github.com/gabriel/model-catalog.git?rev=f782a0edaf626262965bc511b6fc746bbd8ab46d#f782a0edaf626262965bc511b6fc746bbd8ab46d"
 dependencies = [
+ "ring",
  "serde_json",
 ]
 

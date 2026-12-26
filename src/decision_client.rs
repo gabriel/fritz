@@ -106,14 +106,14 @@ async fn available_models(
     include_shared: bool,
     selected: Option<&str>,
 ) -> Result<Vec<ModelOption>> {
-    let mut local_models = local::catalog().iter().collect::<Vec<_>>();
+    let mut local_models = local::catalog();
     local_models.sort_by_key(|model| model.size);
     let mut options = Vec::new();
     for model in local_models {
         if selected.is_some_and(|id| id != format!("local:{}", model.id)) {
             continue;
         }
-        if store.is_installed(model).await {
+        if store.is_installed(&model).await {
             options.push(ModelOption {
                 id: format!("local:{}", model.id),
                 name: model.name.clone(),

@@ -15,7 +15,7 @@ let package = Package(
         .library(name: "FritzUpdates", targets: ["FritzUpdates"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/gabriel/model-catalog.git", revision: "0b2764d2a03d234dab801c1cb70eb614506d03a5"),
+        .package(url: "https://github.com/gabriel/model-catalog.git", revision: "f782a0edaf626262965bc511b6fc746bbd8ab46d"),
         .package(url: "https://github.com/gonzalezreal/textual", exact: "0.5.0"),
         .package(url: "https://github.com/gabriel/swift-forms-ui.git", revision: "5e31d464141e9e1037fb8adc91d1a4c541dd707a"),
         .package(url: "https://github.com/gabriel/swift-settings-ui.git", exact: "0.1.8"),
@@ -28,6 +28,7 @@ let package = Package(
         .testTarget(name: "BonsplitTests", dependencies: ["Bonsplit"], path: "Packages/Bonsplit/Tests/BonsplitTests", swiftSettings: [.swiftLanguageMode(.v5)]),
         .target(name: "FritzChatCore", dependencies: [
             .product(name: "ModelCatalogTypes", package: "model-catalog"),
+            .product(name: "ModelCatalogUpdates", package: "model-catalog"),
         ]),
         .target(name: "FritzChatMarkdown", dependencies: [.product(name: "Textual", package: "textual")]),
         .target(name: "FritzChatUI", dependencies: [

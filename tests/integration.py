@@ -598,6 +598,20 @@ def main():
         health = send("health")
         event = receive()
         assert event["id"] == health and event["result"]["name"] == "fritz"
+        # Only signed releases staged in this profile can become active. The
+        # same unsigned data remains harmless on restart in a separate CLI.
+        workspace = Path(env["FRITZ_WORKSPACE_DIR"])
+        workspace.mkdir(exist_ok=True)
+        pending = workspace / "model-catalog-v1.signed.pending"
+        current = workspace / "model-catalog-v1.signed"
+        pending.write_bytes(pinned_catalog().read_bytes())
+        invalid = send("catalog.activate", {"version": 999999})
+        event = receive()
+        assert event["id"] == invalid and event["type"] == "error", event
+        assert "signature" in event["message"] and not current.exists()
+        pending.rename(current)
+        assert json.loads(cli("local-models", "list", native_id).stdout)["models"][0]["id"] == native_id
+        current.unlink()
         if sys.platform == "darwin":
             # The bundled agent must reject endpoint injection before any network I/O.
             invalid = send("integrations.request", {

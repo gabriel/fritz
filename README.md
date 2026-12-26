@@ -13,6 +13,10 @@ choose what Fritz remembers, and switch between models on your Mac and remote pr
 For a smaller app with the same chat and Local Models interface, see
 [Hancho](https://hancho.app). It runs GGUF models inside the Mac app.
 Both apps and websites use the same [shared model catalog](https://github.com/gabriel/model-catalog).
+Fritz checks for signed catalog updates at launch, when you open Models and every
+six hours while the main window is open. Compatible models, hardware results and
+prices appear automatically. You choose which weights to download. Offline, Fritz
+uses the latest verified catalog or the copy shipped with the app.
 
 ## Choose a model
 

@@ -28,7 +28,7 @@ import ToastUI
     private let localChat: LocalChatRuntime
 
     init(agent: AgentClient, dataDirectory: URL = FritzPaths.data,
-         configurationDirectory: URL? = nil, localChat: LocalChatRuntime? = nil) {
+         configurationDirectory: URL? = nil, localChat: LocalChatRuntime? = nil, liveCatalog: Bool = false) {
         self.agent = agent
         self.localChat = localChat ?? LocalChatRuntime(agent: agent)
         let database = AppDatabase(directory: dataDirectory)
@@ -36,7 +36,9 @@ import ToastUI
         configuration = configurationDirectory.map(AppDatabase.init(directory:)) ?? database
         appSettings = AppSettings(database: configuration, workspace: database)
         repository = ChatRepository(directory: dataDirectory)
-        modelCatalog = RemoteModelCatalog(cacheURL: dataDirectory.appendingPathComponent("model-catalog-cache.json"))
+        modelCatalog = liveCatalog
+            ? RemoteModelCatalog(workspace: dataDirectory, agent: agent)
+            : RemoteModelCatalog(cacheURL: dataDirectory.appendingPathComponent("model-catalog-cache.json"))
     }
 
     var canEditProjects: Bool {

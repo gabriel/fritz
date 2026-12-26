@@ -1,5 +1,5 @@
 {
-  "originHash" : "388ca6595323e97e60ce4bf5793b5856bd60d2e82b7cf8298ac1fb25402dbb69",
+  "originHash" : "e433162a26f1ee4805bbf83d07505a082f3fb8bf31b20ca398d5fc4de51a8167",
   "pins" : [
     {
       "identity" : "inferno",
@@ -14,7 +14,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/gabriel/model-catalog.git",
       "state" : {
-        "revision" : "0b2764d2a03d234dab801c1cb70eb614506d03a5"
+        "revision" : "f782a0edaf626262965bc511b6fc746bbd8ab46d"
       }
     },
     {

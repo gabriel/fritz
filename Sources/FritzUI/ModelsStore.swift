@@ -50,7 +50,7 @@ import Security
         let archived = archivedLocalIDs
         return (recorded + earlierSetups).filter { $0.provider != .fritz || !archived.contains($0.modelID) }
     }
-    public static let decisionCatalog: [ChatModelOption] = {
+    public static var decisionCatalog: [ChatModelOption] {
         let local = NativeModelDescriptor.decisionCatalog.map {
             ChatModelOption(id: "catalog:\($0.id)", displayName: $0.name, provider: .ollaya, modelID: $0.id)
         }
@@ -60,7 +60,7 @@ import Security
                                    provider: provider, modelID: model.id)
         }
         return local + remote
-    }()
+    }
 
     public var availableModels: [ChatModelOption] {
         let discovered = models + connections.filter { $0.category == .decision }.flatMap { connection in
@@ -169,6 +169,11 @@ import Security
 
     public func refresh() async {
         async let catalogRefresh: Void = modelCatalog.refresh()
+        await refreshConnections()
+        await catalogRefresh
+    }
+
+    public func refreshConnections() async {
         async let localRefresh: Void = refreshLocalInventory()
         let revision = UUID()
         refreshID = revision
@@ -207,7 +212,6 @@ import Security
             guard refreshID == revision else { return }
             models = nextModels; catalog = nextCatalog; discoveryErrors = nextErrors
             hasLoadedModels = true
-            await catalogRefresh
             await localRefresh
         } catch { if refreshID == revision { self.error = error.localizedDescription } }
     }

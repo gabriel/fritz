@@ -132,7 +132,7 @@ public struct NativeModelDescriptor: LocalModelMetadata, Decodable, Identifiable
     }
 
     public var ollamaListing: OllamaModelListing? {
-        linkedOllamaID.flatMap { Self.ollamaListingsByID[$0] }
+        linkedOllamaID.flatMap { ModelCatalogSnapshot.current.native.ollamaByID[$0] }
     }
 
     public func recommendsQuantizedKVCache(on hardware: LocalModelHardware) -> Bool {
@@ -226,22 +226,34 @@ public struct NativeModelDescriptor: LocalModelMetadata, Decodable, Identifiable
         let ollama_local: OllamaInventory
     }
 
-    private static let inventories: Catalog = {
-        guard let catalog = try? BundledModelCatalog.decode(Catalog.self),
-              !catalog.local_chat.models.isEmpty, !catalog.local_decision.models.isEmpty else {
-            preconditionFailure("Missing or invalid bundled local model catalog")
+    struct Inventories: Sendable {
+        let chat: [NativeModelDescriptor]
+        let decisions: [NativeModelDescriptor]
+        let ollama: [OllamaModelListing]
+        let standalone: [OllamaModelListing]
+        let capabilities: [String]
+        let ollamaByID: [String: OllamaModelListing]
+
+        init(from decoder: any Decoder) throws {
+            let catalog = try Catalog(from: decoder)
+            chat = catalog.local_chat.models.filter { $0.status != "unavailable" }
+            decisions = catalog.local_decision.models
+            ollama = catalog.ollama_local.models
+            let ids = (catalog.local_chat.models + decisions).map(\.id)
+            guard !chat.isEmpty, !decisions.isEmpty, !ids.contains(""),
+                  Set(ids).count == ids.count, Set(ollama.map(\.id)).count == ollama.count else {
+                throw URLError(.cannotParseResponse)
+            }
+            let nativeIDs = Set((chat + decisions).compactMap(\.linkedOllamaID))
+            standalone = ollama.filter { !nativeIDs.contains($0.id) }
+            capabilities = Set(ollama.flatMap(\.capabilities)).sorted()
+            ollamaByID = Dictionary(uniqueKeysWithValues: ollama.map { ($0.id, $0) })
         }
-        return catalog
-    }()
+    }
 
-    public static let catalog = inventories.local_chat.models.filter { $0.status != "unavailable" }
-    public static let decisionCatalog = inventories.local_decision.models
-    public static let ollamaCatalog = inventories.ollama_local.models
-    public static let standaloneOllamaListings: [OllamaModelListing] = {
-        let nativeIDs = Set((catalog + decisionCatalog).compactMap(\.linkedOllamaID))
-        return ollamaCatalog.filter { !nativeIDs.contains($0.id) }
-    }()
-    public static let ollamaCapabilities = Set(ollamaCatalog.flatMap(\.capabilities)).sorted()
-    private static let ollamaListingsByID = Dictionary(uniqueKeysWithValues: ollamaCatalog.map { ($0.id, $0) })
+    public static var catalog: [Self] { ModelCatalogSnapshot.current.native.chat }
+    public static var decisionCatalog: [Self] { ModelCatalogSnapshot.current.native.decisions }
+    public static var ollamaCatalog: [OllamaModelListing] { ModelCatalogSnapshot.current.native.ollama }
+    public static var standaloneOllamaListings: [OllamaModelListing] { ModelCatalogSnapshot.current.native.standalone }
+    public static var ollamaCapabilities: [String] { ModelCatalogSnapshot.current.native.capabilities }
 }
-
