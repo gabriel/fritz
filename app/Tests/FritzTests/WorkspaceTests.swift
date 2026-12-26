@@ -1001,8 +1001,15 @@ private extension WorkspaceStore {
         let read = "{\"chatId\":\"\(old.uuidString)\"}"
         let active = await repository.searchPastChats(read, excluding: old)
         XCTAssertNotNil(active["error"])
+        let query = #"{"query":"Travel"}"#
+        let selected = await repository.searchThisChat(query, thread: old, before: 3)
+        XCTAssertEqual((selected["matches"] as? [[String: Any]])?.count, 1)
         let projectID = try await repository.projectID(for: old)
         let current = try await repository.newSession(preferences: .init(), projectID: projectID)
+        // Even an unarchived chat in the same project cannot be searched
+        // with a stale current-chat binding after navigation.
+        let switched = await repository.searchThisChat(query, thread: old, before: 3)
+        XCTAssertTrue(try XCTUnwrap(switched["matches"] as? [[String: Any]]).isEmpty)
         let first = await repository.searchPastChats(read, excluding: current)
         let cursor = try XCTUnwrap(first["nextCursor"] as? String)
         let more = "{\"chatId\":\"\(old.uuidString)\",\"cursor\":\"\(cursor)\"}"
@@ -1875,8 +1882,8 @@ private extension WorkspaceStore {
                                                            preferences: .init(), model: model)
         let exchange = ChatToolActivity(id: "example", name: "read_file", summary: "Read file",
                                         arguments: "{}", result: "1", success: true)
-        for name in ["route_workers", "run_workers", "worker_read"] {
-            let activity = ChatToolActivity(id: name, name: name, summary: "Worker", arguments: "{}", result: "{}", success: true)
+        for name in ["route_workers", "run_workers", "worker_read", "search_this_chat", "search_past_chats"] {
+            let activity = ChatToolActivity(id: name, name: name, summary: name, arguments: "{}", result: "{}", success: true)
             try await chat.repository.checkpoint(turn: turn, text: "", tool: activity)
         }
         try await chat.repository.checkpoint(turn: turn, text: "Original answer", tool: exchange,

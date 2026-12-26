@@ -255,12 +255,10 @@ import ToastUI
     private static func declinesAutomaticMemory(_ message: String) -> Bool {
         let text = message.lowercased().replacingOccurrences(of: "’", with: "'")
             .split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        return text.range(
-            of: #"\b(?:do not|don't|dont|never|not to) (?:ever )?(?:remember|save|store|memori[sz]e|retain|record|keep|learn|add (?:this|that|it) to (?:your )?memor(?:y|ies))\b"#,
-            options: .regularExpression
-        ) != nil || text.range(
-            of: #"\b(?:out of (?:your )?memor(?:y|ies)|off the record|for this (?:chat|conversation) only)\b"#,
-            options: .regularExpression
-        ) != nil
+        let refusal = #"\b(?:do not|don't|dont|never|not to) (?:want (?:you|fritz) to )?(?:ever )?"#
+        let action = #"(?:remember|save|store|memori[sz]e|retain|record|keep|learn|add (?:this|that|it) to (?:your |my )?memor(?:y|ies))\b"#
+        let privateScope = #"\b(?:out of (?:your |my )?memor(?:y|ies)|off the record|for this (?:chat|conversation) only)\b"#
+        return text.range(of: refusal + action, options: .regularExpression) != nil
+            || text.range(of: privateScope, options: .regularExpression) != nil
     }
 }
