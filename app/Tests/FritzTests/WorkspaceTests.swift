@@ -908,6 +908,85 @@ private extension WorkspaceStore {
         XCTAssertEqual(reopened.selectedChat?.draft, "Another question")
     }
 
+    func testSearchRecoversOriginalTextAfterCompactionAndRespectsHistoryControls() async throws {
+        let script = #"""
+        import json, sys
+        def emit(request, **event):
+            print(json.dumps(dict(event, id=request)), flush=True)
+        def done(request, text):
+            emit(request, type="delta", text=text)
+            emit(request, type="result", result={})
+        def search(request, call, **args):
+            emit(request, type="host_tool_call", toolCallId=call, name="search_this_chat",
+                 details=json.dumps(dict(query="ferry", **args)))
+        for line in sys.stdin:
+            request = json.loads(line)
+            params = request["params"]
+            if request["method"] == "chat":
+                question = params["messages"][-1]["content"]
+                if question == "Continue":
+                    emit(request["id"], type="context_compacted", prefixMessages=len(params["messages"]) - 1, summary="Trip planning")
+                    done(request["id"], "OK")
+                    continue
+                assert params["context"]["hasPreviousSummary"] and "N602" not in json.dumps(params)
+                enabled = question == "Which ferry?"
+                assert ("search_this_chat" in params["desktopTools"]) == enabled
+                search(request["id"], "first" if enabled else "stale")
+            elif request["method"] == "chat.toolResult":
+                turn = params["requestId"]
+                result = params["result"]
+                if params["toolCallId"] == "stale":
+                    assert "error" in result and "matches" not in result
+                    done(turn, "Blocked")
+                elif params["toolCallId"] == "first":
+                    assert [m["sequence"] for m in result["matches"]] == [5, 4, 3, 2]
+                    assert result["matches"][1]["role"] == "assistant"
+                    assert all(m["sentUTC"] for m in result["matches"])
+                    search(turn, "older", cursor=result["nextCursor"])
+                elif params["toolCallId"] == "older":
+                    match, = result["matches"]
+                    assert "nextCursor" not in result and match["role"] == "user"
+                    assert "Ferry N602" in match["excerpt"] and len(match["excerpt"]) <= 384
+                    search(turn, "forged", cursor="999999")
+                else:
+                    assert "error" in result
+                    done(turn, "Found original")
+        """#
+        let agent = AgentClient(executableURL: URL(fileURLWithPath: "/usr/bin/python3"),
+                                arguments: ["-u", "-c", script], environment: ["PATH": "/usr/bin:/bin"])
+        agent.start()
+        defer { agent.stop() }
+        let workspace = WorkspaceStore(agent: agent, dataDirectory: try directory())
+        try await workspace.openTestProject()
+        let chat = try XCTUnwrap(workspace.selectedChat)
+        let model = ChatModelOption(connection: ProviderConnection(name: "Test", provider: .openAICompatible, modelID: "fixture"))
+        chat.select(model)
+        // The oldest match straddles two body chunks, well past the preview.
+        for (index, prompt) in [String(repeating: "x", count: ChatRepository.bodyChunkBytes - 2) + "Ferry N602",
+                                "Ferry timetable", "Ferry ticket"].enumerated() {
+            let turn = UUID()
+            _ = try await chat.repository.beginTurn(thread: chat.threadID, turn: turn, prompt: prompt, preferences: .init(), model: model)
+            try await chat.repository.checkpoint(turn: turn, text: "Ferry status", terminal: .init(
+                complete: index != 2, provider: model.provider, modelID: model.modelID))
+        }
+        func send(_ prompt: String, expecting answer: String) async {
+            let idle = expectation(description: prompt)
+            chat.onIdle = { idle.fulfill() }
+            chat.draft = prompt
+            chat.send()
+            await fulfillment(of: [idle], timeout: 5)
+            XCTAssertEqual(chat.messages.last?.content, answer)
+        }
+        await send("Continue", expecting: "OK")
+        await send("Which ferry?", expecting: "Found original")
+        try chat.historyEdits.set("Edited", for: .message(nil, "Trip planning"))
+        await send("Edited history", expecting: "Blocked")
+        chat.historyEdits = .init()
+        workspace.appSettings.disabledToolGroups.insert(.history)
+        await send("Disabled history", expecting: "Blocked")
+        await workspace.shutdown()
+    }
+
     func testHistoryPagesRespectArchiveAndDeletionEvenWithSavedIDs() async throws {
         let root = try directory()
         let repository = ChatRepository(directory: root)

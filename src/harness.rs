@@ -1468,11 +1468,13 @@ impl Host for WorkspaceHost {
             format!("Unknown tool: {}", call.name)
         };
         let value = json!({"error":message});
-        // Only the worker pool can supply metadata for the orchestration monitor.
-        let arguments = if matches!(
-            call.name.as_str(),
-            workers::TOOL | workers::READ | routing::ROUTE
-        ) {
+        // A stale desktop call still needs redaction. Only the worker pool
+        // can supply metadata for the orchestration monitor.
+        let arguments = if desktop_tool_timeout(&call.name).is_some()
+            || matches!(
+                call.name.as_str(),
+                workers::TOOL | workers::READ | routing::ROUTE
+            ) {
             "{}"
         } else {
             &call.arguments
@@ -1516,6 +1518,7 @@ impl Host for WorkspaceHost {
                 "click_element" => "browser element",
                 "fill_field" => "browser field",
                 "load_skill" => "(unavailable)",
+                "search_this_chat" => "this chat",
                 "search_past_chats" => "previous chats",
                 "list_projects" => "projects",
                 "inspect_project" => "project",
@@ -1542,9 +1545,11 @@ impl Host for WorkspaceHost {
             "click_element" => "Click",
             "fill_field" => "Fill",
             "read_web_result" => "Read",
-            "search_web" | "search_past_chats" | "search_project_chats" | "search_messages" => {
-                "Search"
-            }
+            "search_web"
+            | "search_this_chat"
+            | "search_past_chats"
+            | "search_project_chats"
+            | "search_messages" => "Search",
             "read_calendar_events" => "Read",
             "cloudflare_deploy_site" => "Publish",
             "draft_message" => "Draft",

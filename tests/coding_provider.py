@@ -288,7 +288,7 @@ class CodingProvider(Provider):
         elif model == "integration-tools":
             assert kind == "compatible"
             advertised = {tool["function"]["name"] for tool in payload.get("tools", [])}
-            assert advertised == {"read_calendar_events", "channel_send", "draft_message", "search_messages", "search_past_chats", "load_skill"}, advertised
+            assert advertised == {"read_calendar_events", "channel_send", "draft_message", "search_messages", "search_past_chats", "search_this_chat", "load_skill"}, advertised
             send_tool = next(tool["function"] for tool in payload["tools"] if tool["function"]["name"] == "channel_send")
             assert send_tool["parameters"]["properties"]["channel"]["enum"] == ["whatsapp", "telegram", "slack"]
             if n == 0:
@@ -302,18 +302,22 @@ class CodingProvider(Provider):
             elif n == 2:
                 match, = json.loads(results[-1]["content"])["chats"]
                 assert match["excerpt"] == "Synthetic Private Appointment"
-                call = ("read_calendar_events", {"startDate": "2027-01-12", "endDate": "2027-01-13"})
+                call = ("search_this_chat", {"query": "Private booking"})
             elif n == 3:
-                call = ("search_messages", {"query": "Private venue"})
+                match, = json.loads(results[-1]["content"])["matches"]
+                assert match["excerpt"] == "Private pier 7"
+                call = ("read_calendar_events", {"startDate": "2027-01-12", "endDate": "2027-01-13"})
             elif n == 4:
+                call = ("search_messages", {"query": "Private venue"})
+            elif n == 5:
                 event, = json.loads(results[-2]["content"])["events"]
                 message, = json.loads(results[-1]["content"])["messages"]
                 call = ("draft_message", {"to": "+12025550123", "text": f'Tomorrow: {event["title"]} at {message["text"]}'})
-            elif n == 5:
+            elif n == 6:
                 assert json.loads(results[-1]["content"]) == {"composerRequested": True}
                 event, = json.loads(results[-3]["content"])["events"]
                 call = ("channel_send", {"channel": "whatsapp", "text": f'Tomorrow: {event["title"]}'})
-            elif n == 6:
+            elif n == 7:
                 assert "not approved" in json.loads(results[-1]["content"])["error"]
         elif "loop-test" in model:
             call = ("list_files", {"path": "."})
