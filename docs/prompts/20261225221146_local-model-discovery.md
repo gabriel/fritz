@@ -17,3 +17,7 @@
 ## Delegated prompt for GPT-6 Luna
 
 > Monitor the ready PR for gabriel/fritz branch codex/local-model-discovery in /Users/gabe/.codex/worktrees/4bc9/fritz using GPT-6 Luna. Check all automatic jobs on the latest head, including the Mac mini. Fix failures caused by the change, commit and push necessary corrections, and monitor any new head until green. Follow AGENTS.md and work only in this checkout. This prompt is already logged in docs/prompts/20261225221146_local-model-discovery.md. Do not merge, deploy, run local tests or access secrets. Report the final SHA, results and any blockers.
+
+## Follow-up for GPT-6 Luna
+
+> The shared browser changed after the green run on gabriel/fritz#403. Monitor the new head of codex/local-model-discovery in /Users/gabe/.codex/worktrees/4bc9/fritz using GPT-6 Luna. Recheck all automatic jobs, including the Mac mini. Fix failures caused by this change, commit and push necessary corrections, and monitor any new head until green. This follow-up is logged in docs/prompts/20261225221146_local-model-discovery.md. Follow AGENTS.md, work only here, and do not merge, deploy, run local tests or access secrets. Report the final SHA and results or blockers.

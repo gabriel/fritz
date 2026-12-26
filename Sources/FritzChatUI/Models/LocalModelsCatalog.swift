@@ -90,7 +90,7 @@ public struct LocalModelsCatalog<Sources: View, Kinds: View, Actions: View, Deta
         VStack(spacing: 0) {
             modelFilters
             LocalModelLine(hardware: hardware, sortedBy: sort.first, sort: self.sort)
-                .frame(width: lineWidth)
+                .frame(width: ids.isEmpty ? nil : lineWidth)
                 .padding(.leading, 16).padding(.vertical, 6)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Divider()
@@ -178,19 +178,26 @@ public struct LocalModelsCatalog<Sources: View, Kinds: View, Actions: View, Deta
                     }
                 }
             }
-            .listStyle(.inset(alternatesRowBackgrounds: true))
+            .listStyle(.inset(alternatesRowBackgrounds: !results.groups.isEmpty))
             .accessibilityLabel("Local Models")
             .onKeyPress(keys: [.escape, .leftArrow]) { _ in
                 guard selection != nil else { return .ignored }
                 selection = nil
                 return .handled
             }
-            .onChange(of: selection) {
-                if let selection { proxy.scrollTo(DetailID(model: selection)) }
+            .task(id: selection) {
+                guard let selection else { return }
+                // Wait for AppKit to finish changing selection and inserting the
+                // detail before scrolling. A later selection cancels this reveal.
+                await Task.yield()
+                guard !Task.isCancelled else { return }
+                // When moving up the list, keep the summary above the detail
+                // visible below the pinned section header.
+                proxy.scrollTo(DetailID(model: selection), anchor: .bottom)
             }
-            .onChange(of: layout) {
-                if let selection { proxy.scrollTo(DetailID(model: selection)) }
-            }
+            // Give each section structure its own outline. Rebuilding the
+            // list also reveals the current selection in the new layout.
+            .id(layout)
         }
     }
 
@@ -200,8 +207,9 @@ public struct LocalModelsCatalog<Sources: View, Kinds: View, Actions: View, Deta
                        toggle: { selection = expanded ? nil : row.id })
             // The list may reserve a gutter for a persistent scrollbar.
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
-                if width > 0 { lineWidth = width }
+                if width > 0, lineWidth != width { lineWidth = width }
             }
+            .id(row.id)
             .tag(row.id)
             .contextMenu {
                 Button(expanded ? "Collapse Details" : "Show Details") {
