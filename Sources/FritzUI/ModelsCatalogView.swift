@@ -147,7 +147,12 @@ public struct ModelsCatalogView: View {
             allowsDownloadFilters: localSource != .ollama,
             clearHostFilters: localKind != nil || localSource != .all ? { localKind = nil; localSource = .all } : nil,
             resetID: localReset, importStatus: store.huggingFaceImport.selectedFile.flatMap { store.modelDownloads[$0.id]?.activeStatus },
-            importModel: { showsHuggingFaceImport = true }
+            importModel: { showsHuggingFaceImport = true },
+            isRefreshingCatalog: store.modelCatalog.isRefreshing,
+            refreshCatalog: {
+                await store.modelCatalog.refresh(manual: true)
+                return store.modelCatalog.error
+            }
         ) {
             HStack(spacing: 6) {
                 ModelPickerFilterButton(title: "Local", isSelected: localSource == .fritz) {

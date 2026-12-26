@@ -133,7 +133,8 @@ The Mac app uses `RemoteModelCatalog(workspace:agent:)`. It revalidates
 `https://getfritz.app/catalog/native-v1.json` at launch, when Models loads
 and every six hours while the main window is open. The shared updater coalesces
 requests, reuses verified ETags and throttles repeated checks for 15 minutes
-after success or five minutes after a network failure. Requests contain no
+after success or five minutes after a network failure. **Refresh Catalog** (⌘R)
+in Local Models skips both delays and uses the same signed update path. Requests contain no
 chat content, local file inventory or account credentials.
 
 Swift validates the Ed25519 signature, audience, schema, increasing version and
