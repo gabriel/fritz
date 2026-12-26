@@ -162,7 +162,7 @@
       <div class="wrap">
         <div class="dev-head">
           <h2 id="dev-title">Dev</h2>
-          <p>Fritz is open source under AGPL-3.0: a SwiftUI and AppKit app with a Rust agent, connected by private pipes. These are the shared libraries it’s built from. Pin a Git revision to use Fritz’s own in your app.</p>
+          <p>Fritz is open source under AGPL-3.0: a SwiftUI and AppKit app with a Rust agent, connected by private pipes. Its app-specific libraries and shared Swift components are available here.</p>
           <ul class="dev-links">
             <li><a href="https://github.com/gabriel/fritz">Source</a></li>
             <li><a href="https://github.com/gabriel/fritz/blob/main/docs/libraries.md">Library guide</a></li>
@@ -179,15 +179,21 @@
             <h4>In the Fritz repository</h4>
             <dl>
               <div><dt><a href="https://github.com/gabriel/fritz/tree/main/Sources/Fritz">Fritz</a></dt><dd>Provider and model types, and the agent client</dd></div>
-              <div><dt><a href="https://github.com/gabriel/fritz/tree/main/Sources/FritzUI">FritzUI</a></dt><dd>Model setup, pickers and shared controls</dd></div>
-              <div><dt><a href="https://github.com/gabriel/fritz/tree/main/Sources/FritzChatCore">FritzChatCore</a></dt><dd>Chat history and local model types</dd></div>
-              <div><dt><a href="https://github.com/gabriel/fritz/tree/main/Sources/FritzChatUI">FritzChatUI</a></dt><dd>Chat window, projects and Local Models</dd></div>
-              <div><dt><a href="https://github.com/gabriel/fritz/tree/main/Sources/FritzChatMarkdown">FritzChatMarkdown</a></dt><dd>Selectable Markdown replies</dd></div>
               <div><dt><a href="https://github.com/gabriel/fritz/tree/main/Sources/FritzState">FritzState</a></dt><dd>SQLite connections and migrations</dd></div>
+              <div><dt><a href="https://github.com/gabriel/fritz/tree/main/Sources/FritzModelsRuntime">FritzModelsRuntime</a></dt><dd>Agent-backed model store and local runtime</dd></div>
               <div><dt><a href="https://github.com/gabriel/fritz/tree/main/Sources/FritzUpdates">FritzUpdates</a></dt><dd>Update channels, using Sparkle</dd></div>
-              <div><dt><a href="https://github.com/gabriel/fritz/tree/main/Packages/Bonsplit">Bonsplit</a></dt><dd>Tabs and split panes</dd></div>
             </dl>
-            <h4>Shared packages</h4>
+            <h4>Swift Component Catalog</h4>
+            <dl>
+              <div><dt><a href="https://github.com/gabriel/swift-component-catalog">FritzChatCore</a></dt><dd>Chat history and local model types</dd></div>
+              <div><dt><a href="https://github.com/gabriel/swift-component-catalog">FritzChatUI</a></dt><dd>Chat window, projects and Local Models</dd></div>
+              <div><dt><a href="https://github.com/gabriel/swift-component-catalog">FritzChatMarkdown</a></dt><dd>Selectable Markdown replies</dd></div>
+              <div><dt><a href="https://github.com/gabriel/swift-component-catalog">FritzModelCore</a></dt><dd>Shared model types</dd></div>
+              <div><dt><a href="https://github.com/gabriel/swift-component-catalog">FritzUI</a></dt><dd>Model setup, pickers and shared controls</dd></div>
+              <div><dt><a href="https://github.com/gabriel/swift-component-catalog">FritzUpdateUI</a></dt><dd>Update interface components</dd></div>
+              <div><dt><a href="https://github.com/gabriel/swift-component-catalog">Bonsplit</a></dt><dd>Tabs and split panes</dd></div>
+            </dl>
+            <h4>Other shared packages</h4>
             <dl>
               <div><dt><a href="https://github.com/gabriel/swift-forms-ui">swift-forms-ui</a></dt><dd>Grouped SwiftUI forms</dd></div>
               <div><dt><a href="https://github.com/gabriel/model-catalog">model-catalog</a></dt><dd>Shared models, hardware results and catalog publishing</dd></div>
