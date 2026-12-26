@@ -121,6 +121,40 @@ test('local catalog separates the RAM reference window from the model limit', as
   assert.doesNotMatch(html, /name="score"|>Score<|benchmark_score|artificialanalysis\.ai/);
 });
 
+test('hardware observations belong to the tested weights and appear outside technical JSON', async () => {
+  const { local_chat } = await (await request('/supported-models.json')).json();
+  const html = await (await request('/catalog')).text();
+  const visible = id => {
+    const start = html.indexOf(`data-model-id="${id}"`);
+    assert.ok(start >= 0, id);
+    return html.slice(start, html.indexOf('<pre>', start));
+  };
+  for (const model of local_chat.models) {
+    for (const run of model.hardware_verifications ?? []) {
+      assert.match(run.weights_sha256, /^[a-f0-9]{64}$/);
+      assert.equal(run.weights_sha256, model.sha256, `Stale measurements for ${model.id}`);
+      assert.ok(run.context_tokens > 0 && run.context_tokens <= model.limit.context);
+      assert.ok(run.measurements.length);
+      for (const result of run.measurements) {
+        assert.ok(['standard', 'q8_0'].includes(result.kv_cache));
+        assert.ok(0 <= result.minimum_available_gib && result.minimum_available_gib <= result.start_available_gib);
+        assert.ok(result.start_available_gib <= run.memory_gb);
+      }
+    }
+  }
+  const [summary, details] = visible('qwen4-35b-a3b-iq3_xxs').split('</summary>')
+    .map(part => part.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '));
+  assert.match(summary, /Verified on M2 Pro · 32 GB · 3\.38 GiB left/);
+  assert.match(details, /2026-12-25 · 32,768-token window/);
+  assert.match(details, /Fritz · Standard KV 19\.60 → 3\.38 GiB/);
+  assert.match(details, /Hancho · 8-bit KV 20\.02 → 4\.13 GiB/);
+  const reference = visible('qwen3-8b-abliterated-v2-q4_k_m');
+  assert.match(reference, /7\.84 GiB left in Fritz/);
+  assert.doesNotMatch(reference, /Hancho/);
+  assert.doesNotMatch(visible('qwen4-35b-a3b-iq1_m'), /Verified on/);
+  assert.doesNotMatch(visible('qwen4-35b-a3b-ollama-q4_k_m'), /Verified on/);
+});
+
 test('Hugging Face pins remain visible with verification status and weight links', async () => {
   const catalog = await (await request('/supported-models.json')).json();
   const html = await (await request('/catalog')).text();

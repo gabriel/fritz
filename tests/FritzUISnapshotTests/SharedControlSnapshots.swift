@@ -10,6 +10,25 @@ import XCTest
 
 @MainActor
 final class SharedControlSnapshots: XCTestCase {
+    func testLocalHardwareSearchAndHelpOnlyUseTheVerifiedDownload() throws {
+        let model = try XCTUnwrap(NativeModelDescriptor.catalog.first { $0.id == "qwen4-35b-a3b-iq3_xxs" })
+        func row(_ descriptor: NativeModelDescriptor) -> LocalModelRow {
+            LocalModelRow(id: descriptor.id, name: descriptor.name, help: "GGUF", descriptor: descriptor,
+                          status: "", isRunning: false, installed: false)
+        }
+        let tested = row(model)
+        let run = try XCTUnwrap(tested.descriptor?.hardwareVerifications?.first)
+        XCTAssertTrue(tested.matches("M2 Pro"))
+        XCTAssertTrue(tested.matches("Verified on"))
+        XCTAssertTrue(tested.help.contains("Hancho · 8-bit"))
+        XCTAssertEqual(run.minimumAvailableGiB, 3.38)
+        XCTAssertEqual(tested.maximumContext, 1_048_576)
+        let imported = row(NativeModelDescriptor(id: "custom", name: model.name, size: model.size,
+                                                  memoryGB: model.memoryGB, licenseURL: model.licenseURL))
+        XCTAssertFalse(imported.matches("M2 Pro"))
+        XCTAssertEqual(imported.help, "GGUF")
+    }
+
     func testLocalCacheReflectsTheActiveAllocationBeforeTheNextLoadPreference() throws {
         func row(forced: Bool, live: Bool?) throws -> LocalModelRow {
             let memory = try live.map { quantized in

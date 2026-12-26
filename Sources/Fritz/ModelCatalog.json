@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "catalog_version": 43,
-  "generated_at": "2026-12-25T02:14:29+00:00",
+  "catalog_version": 44,
+  "generated_at": "2026-12-26T00:17:12+00:00",
   "minimum_rel_version": "0.1.11",
   "verification_contract": "A verified model completed REL's bounded text generation and synthetic tool-call round trip through the named provider adapter.",
   "providers": [
@@ -29709,6 +29709,41 @@
           "Native tools",
           "Reasoning"
         ],
+        "hardware_verifications": [
+          {
+            "weights_sha256": "acae4d8c665486f639bea9dcc43f57a889d8a9c4f1a8b8f0b82cdfb7be005739",
+            "chip": "Apple M2 Pro",
+            "memory_gb": 32,
+            "verified_at": "2026-12-25",
+            "context_tokens": 32768,
+            "measurements": [
+              {
+                "app": "Fritz",
+                "kv_cache": "standard",
+                "start_available_gib": 19.6,
+                "minimum_available_gib": 3.38
+              },
+              {
+                "app": "Hancho",
+                "kv_cache": "standard",
+                "start_available_gib": 19.69,
+                "minimum_available_gib": 3.43
+              },
+              {
+                "app": "Fritz",
+                "kv_cache": "q8_0",
+                "start_available_gib": 20.08,
+                "minimum_available_gib": 4.09
+              },
+              {
+                "app": "Hancho",
+                "kv_cache": "q8_0",
+                "start_available_gib": 20.02,
+                "minimum_available_gib": 4.13
+              }
+            ]
+          }
+        ],
         "local_evaluation": {
           "suite": "2026-12-14",
           "passed": [
@@ -30398,6 +30433,23 @@
         "capabilities": [
           "Native tools",
           "Reasoning"
+        ],
+        "hardware_verifications": [
+          {
+            "weights_sha256": "968d935f911a0c5b84f498f53bfc80f2fc0a40f693e9bc9682b772e471e11455",
+            "chip": "Apple M2 Pro",
+            "memory_gb": 32,
+            "verified_at": "2026-12-25",
+            "context_tokens": 32768,
+            "measurements": [
+              {
+                "app": "Fritz",
+                "kv_cache": "standard",
+                "start_available_gib": 19.35,
+                "minimum_available_gib": 7.84
+              }
+            ]
+          }
         ],
         "local_evaluation": {
           "suite": "2026-12-14",

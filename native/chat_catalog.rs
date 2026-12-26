@@ -48,6 +48,7 @@ pub fn generate() {
             "capabilities",
             "capability_tests",
             "runtime_verified",
+            "hardware_verifications",
             "quantized_kv_cache_recommended_through_gb",
             "reasoning_options",
         ] {
