@@ -13,6 +13,7 @@ from http.server import ThreadingHTTPServer
 import urllib.request
 import urllib.error
 from mock_provider import Provider
+from pinned_catalog import pinned_catalog
 
 ROOT = Path(__file__).resolve().parents[1]
 EXECUTABLE = Path(os.environ.get("FRITZ_TEST_BIN_DIR", ROOT / "target/debug")) / "fritz"
@@ -696,7 +697,7 @@ def main():
         assert receive()["type"] == "error"
         # Model-specific folders travel through the real pipe and survive a fresh
         # process. Existing file-presence installations avoid network/weight downloads.
-        catalog = json.loads((ROOT / "Sources/Fritz/ModelCatalog.json").read_text())
+        catalog = json.loads(pinned_catalog().read_text())
         llm_pin = next(pin for pin in catalog["local_chat"]["models"] if pin["id"] == native_id)
         decision_pin = catalog["local_decision"]["models"][0]
         for prefix, command, kind, pin, filenames in [

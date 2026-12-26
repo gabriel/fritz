@@ -22,8 +22,10 @@ Add this repository's root package, then select the products your target uses:
 ```
 
 Requires Swift 6.3 and macOS 15. The `Fritz` product has no Sparkle or Textual
-target dependency. Its model catalog is a package resource; hosts must bundle
-SwiftPM resources using their normal Xcode/SwiftPM build integration.
+target dependency. Include the `ModelCatalog` package's resource bundle through
+normal Xcode or SwiftPM integration. `FritzChatCore` only needs `ModelCatalogTypes`.
+Hosts using `fritz-gguf` with `chat-catalog` get the chat selection from the same
+revision without linking provider metadata or the full resource.
 
 OpenAI chat capabilities come from the shared `ModelCatalog.json` resource,
 also embedded by Rust. See [catalog maintenance](agents/model-capabilities.md)
@@ -752,7 +754,7 @@ retain their original text.
 
 ## Response usage and supplemental model metadata
 
-The single `Sources/Fritz/ModelCatalog.json` combines reviewed request capabilities
+The shared [ModelCatalog.json](https://github.com/gabriel/model-catalog/blob/main/Sources/ModelCatalog/ModelCatalog.json) combines reviewed request capabilities
 with provider metadata and pricing. Models.dev is an import source used by the
 repository maintenance script; apps fetch only the getfritz.app representation. Provider
 APIs always remain the authority for account-visible models.

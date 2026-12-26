@@ -1,4 +1,5 @@
 import Foundation
+import ModelCatalog
 import Synchronization
 import XCTest
 @testable import Fritz
@@ -147,8 +148,7 @@ final class RemoteModelCatalogTests: XCTestCase {
     func testConcurrentLoadsShareOneRequestAndPublishedCatalogDecodes() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory); PricingURLProtocol.handler = nil }
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let body = try Data(contentsOf: root.appendingPathComponent("Sources/Fritz/ModelCatalog.json"))
+        let body = try PinnedCatalog.data()
         let count = Mutex(0)
         PricingURLProtocol.handler = { _ in
             count.withLock { $0 += 1 }

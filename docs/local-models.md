@@ -277,6 +277,19 @@ and retain one model between requests.
 
 ## Refresh the catalog from source
 
+Use sibling checkouts of Fritz and [model-catalog](https://github.com/gabriel/model-catalog).
+From the Fritz root, run `mise setup` and then switch to the catalog repository
+with the path to the runtime's pinned llama.cpp sources.
+
+```sh
+export FRITZ_LLAMA_SOURCE="$(mise where http:llama-cpp)"
+cd ../model-catalog
+```
+
+Review and merge data changes in the catalog repository. Both sites publish
+automatically. [Update the Fritz dependency](agents/model-capabilities.md#adopt-a-new-revision-in-fritz)
+to change the native downloads shipped in an app.
+
 ### Hugging Face refresh
 
 Run `mise exec -- python3 scripts/update-model-catalog.py` for models.dev and
@@ -292,7 +305,7 @@ header against the pinned engine and requires a chat template. It skips split
 files and gated repositories. Existing pins retain their verification status.
 New pins start with `runtime_verified: false` regardless of Mac memory.
 Only set this to true after verifying the full checksum and passing
-`tests/local_inference.py` with those exact weights and catalog settings.
+Fritz's `tests/local_inference.py` with those exact weights and catalog settings.
 This checks text inference, not output quality or tool support.
 
 ### Archived models
@@ -334,14 +347,14 @@ again before restoring availability after an engine upgrade. Check the resulting
 and smoke-test representative downloads on the bundled runtime.
 
 To refresh missing or outdated KV cache estimates for pinned GGUFs, build the catalog estimator
-on a Metal-capable Mac and run it against the catalog:
+on a Metal-capable Mac. Run this command from the Fritz root with the catalog checkout next to it.
 
 ```sh
 mise exec -- python3 scripts/build-cache.py sh -c '
   cmake -S native -B "$FRITZ_SWIFT_BUILD/kv-estimator" -DFRITZ_LLAMA_SOURCE="$FRITZ_LLAMA_SOURCE" \
     -DCMAKE_OSX_SYSROOT="$(xcrun --sdk macosx --show-sdk-path)" &&
   cmake --build "$FRITZ_SWIFT_BUILD/kv-estimator" --target fritz_cache_estimate --parallel &&
-  python3 scripts/update-model-catalog.py --estimate-kv-cache "$FRITZ_SWIFT_BUILD/kv-estimator/fritz_cache_estimate"
+  python3 ../model-catalog/scripts/update-model-catalog.py --estimate-kv-cache "$FRITZ_SWIFT_BUILD/kv-estimator/fritz_cache_estimate"
 '
 ```
 

@@ -106,8 +106,6 @@ test("legacy pages preserve paths and queries when moving to getfritz.app", asyn
     assert.equal(response.status, 308);
     assert.equal(response.headers.get("location"), `https://getfritz.app${path}?q=a%20b`);
   }
-  const catalog = await siteWorker.fetch(new Request("https://fritz.rel.me/supported-models.json"));
-  assert.equal(catalog.status, 200);
 });
 
 function item(version, build, channel) {

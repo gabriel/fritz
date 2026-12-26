@@ -11,9 +11,10 @@ publish = false
 # Only the full Fritz runtime scores decision prompts.
 decision = []
 # The host may opt into the curated public chat weights without provider metadata.
-chat-catalog = []
+chat-catalog = ["dep:model-catalog"]
 
 [dependencies]
+model-catalog = { workspace = true, optional = true, features = ["chat"] }
 anyhow = "1"
 fs2 = "0.4"
 futures-util = "0.3"
@@ -25,8 +26,6 @@ serde = { version = "1", features = ["derive"] }
 sha2 = "0.11"
 tokio = { version = "1", features = ["macros", "rt", "fs", "io-util", "sync", "time"] }
 
-[build-dependencies]
-serde_json = "1"
-
 [dev-dependencies]
+model-catalog = { workspace = true, features = ["full"] }
 tempfile = "3"

@@ -7,7 +7,7 @@
 //! [`harness::run`] accepts explicit connection/credential input; its folder
 //! actions execute with the current user's permissions, not an OS sandbox.
 
-pub(crate) const MODEL_CATALOG_JSON: &str = include_str!("../Sources/Fritz/ModelCatalog.json");
+pub(crate) const MODEL_CATALOG_JSON: &str = model_catalog::JSON;
 
 pub mod config;
 pub mod decision;

@@ -201,7 +201,7 @@ package_checkouts="$FRITZ_DERIVED_DATA/SourcePackages/checkouts"
 mkdir -p "$app_bundle/Contents/Resources/Licenses"
 cp Packages/Bonsplit/LICENSE "$app_bundle/Contents/Resources/Licenses/Bonsplit.txt"
 cp LICENSE "$app_bundle/Contents/Resources/Licenses/Fritz-AGPL-3.0.txt"
-for dependency in textual swiftui-math swift-concurrency-extras Inferno; do
+for dependency in model-catalog textual swiftui-math swift-concurrency-extras Inferno; do
   cp "$package_checkouts/$dependency/LICENSE" "$app_bundle/Contents/Resources/Licenses/$dependency.txt"
 done
 cp "$package_checkouts/textual/LICENSE-3rdparty.csv" "$app_bundle/Contents/Resources/Licenses/"

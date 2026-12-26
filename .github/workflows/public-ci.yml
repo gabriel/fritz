@@ -26,11 +26,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24.22.2'
-      - name: Require a catalog version increase
-        if: github.event_name == 'pull_request'
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-        run: python3 scripts/update-model-catalog.py --check-version "$BASE"
+      - name: Check native and website catalog revisions
+        run: python3 scripts/check-catalog-pin.py
       - run: npm --prefix website ci --ignore-scripts
       - run: npm --prefix website test
 

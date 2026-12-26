@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
+import catalog from "@gabriel/model-catalog/catalog.json" with { type: "json" };
 
 const WORKER_ROUTES = new Set(["/download", "/appcast.xml", "/catalog"]);
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -66,7 +67,6 @@ test("the Dev section lists every library in the Swift and Cargo manifests", () 
 test("the published report includes every measured model and separates unscored entries", async () => {
   const { renderReport } = await import("./build-report.mjs");
   const html = renderReport();
-  const catalog = JSON.parse(read("../Sources/Fritz/ModelCatalog.json"));
   const rows = new Map([...html.matchAll(/<tr id="model-([^"]+)">(.+?)<\/tr>/g)]
     .map(([, id, row]) => [id, row]));
   assert.equal(rows.size, 183);

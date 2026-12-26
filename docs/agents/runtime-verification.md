@@ -462,7 +462,7 @@ task with **Insufficient evidence** and its dependent task **Not started**.
 
 The root `Package.swift` publishes `Fritz`, `FritzState` and `FritzUpdates`; the app package
 and Xcode target consume them. Use `mise test` for public-library and application tests on the Mac mini. The model catalog lives
-in `Sources/Fritz/ModelCatalog.json` and is consumed by both Swift and Rust.
+in [ModelCatalog.json](https://github.com/gabriel/model-catalog/blob/main/Sources/ModelCatalog/ModelCatalog.json) and is consumed by both Swift and Rust.
 The staged Xcode app must include the Fritz resource bundle as well as Sparkle
 and Textual resources. See [the library guide](../libraries.md).
 

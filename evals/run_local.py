@@ -19,12 +19,13 @@ from run_tools import ROOT, digest, grade, load_cases
 
 sys.path.insert(0, str(ROOT / "tests"))
 from evaluation_model_catalog import inspect_model
+from pinned_catalog import pinned_catalog
 from local_browser_pairing import ConfigurationError
 from local_decision_inference import request as decision_request
 
 CASES = Path(__file__).with_name("local_cases.json")
 BIN = ROOT / "dist/Fritz.app/Contents/Resources"
-CATALOG = BIN / "Fritz_Fritz.bundle/Contents/Resources/ModelCatalog.json"
+CATALOG = BIN / "ModelCatalog_ModelCatalog.bundle/Contents/Resources/ModelCatalog.json"
 CONTEXT = {"contextTokens": 4096, "reserveTokens": 1024, "automaticCompaction": False}
 MAX_TURNS = 6
 DEADLINE = 180
@@ -198,7 +199,7 @@ def main():
     args = parser.parse_args()
     if len(set(args.models)) != len(args.models):
         parser.error("Give each model once. Start a new run for repetitions.")
-    if not CATALOG.is_file() or digest(CATALOG) != digest(ROOT / "Sources/Fritz/ModelCatalog.json"):
+    if not CATALOG.is_file() or digest(CATALOG) != digest(pinned_catalog()):
         parser.error("Stage this catalog first with CONFIGURATION=release mise build")
     cases = load_cases(CASES)["cases"]
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]

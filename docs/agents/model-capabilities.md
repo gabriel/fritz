@@ -1,14 +1,24 @@
 # Fritz model catalog
 
-`Sources/Fritz/ModelCatalog.json` is the source for Fritz's local download
+[ModelCatalog.json](https://github.com/gabriel/model-catalog/blob/main/Sources/ModelCatalog/ModelCatalog.json) is the source for Fritz's local download
 manifests (`local_chat` and `local_decision`), fixed remote decision model IDs
 (`remote_decision`), reviewed OpenAI chat capabilities, and supplemental remote
-metadata and pricing. Swift loads it as a package resource, Rust embeds it, and
-the Fritz website Worker serves and renders it directly.
+metadata and pricing. Swift loads the package resource and Rust embeds the
+same revision. The catalog repository publishes both websites on merge.
 
-Increase the top-level integer `catalog_version` on every content change.
-CI compares catalog content and version with the PR base. The import script
-bumps the version when it changes provider metadata.
+Make data and importer changes in [gabriel/model-catalog](https://github.com/gabriel/model-catalog).
+Increase `catalog_version` when changing data and update `generated_at` in UTC.
+The importer does both. Use the [refresh instructions](../local-models.md#refresh-the-catalog-from-source)
+to select Fritz's llama.cpp revision. Merging data publishes both web views and
+the supplemental feed independently of an application release.
+
+## Adopt a new revision in Fritz
+
+Update the full commit in `Cargo.toml`, `Package.swift` and the test dependency in
+`website/package.json`. Resolve the workspace, both Swift packages, Xcode and the
+website lockfile. Run `mise exec -- python3 scripts/check-catalog-pin.py` and
+`mise setup`. CI verifies all the pins before testing. After merge, update Hancho's
+Fritz dependency to adopt the same native chat selection and shared types.
 
 ## Verified hardware runs
 
@@ -105,7 +115,7 @@ silently discarded. Refreshing discovery updates metadata for saved selections.
 
 The same file includes `model_info`: full provider/model metadata imported from
 Models.dev, with USD-per-million-token prices and import provenance. Refresh it
-with `mise exec -- python3 scripts/update-model-catalog.py` and review the diff.
+in the catalog checkout with `mise exec -- python3 scripts/update-model-catalog.py` and review the diff.
 This also discovers [Hugging Face GGUFs](../local-models.md#hugging-face-refresh). Imports preserve
 `reviewed_openai`, previously recorded model IDs, curated release-date sources,
 and the verified-model inventory. IDs missing from a refreshed feed are marked
@@ -126,7 +136,7 @@ the catalog's `error`. Hosts supply isolated cache paths. Without a path, the
 cache lives in memory. Local manifests and reviewed request capabilities stay
 pinned to the bundled copy so they match the runtime in that build.
 
-`website/model-catalog.mjs` serves the canonical catalog with a content-derived
+The shared [catalog Worker](https://github.com/gabriel/model-catalog/tree/main/worker) serves the canonical catalog with a content-derived
 ETag and conditional GET/HEAD. The HTML view at
 [Catalog](https://getfritz.app/catalog) has separate Local and Remote views,
 each with a flat list sorted by release date, newest first. Column sorting
@@ -141,8 +151,8 @@ outside the app's chat flow and restricted model listings. Dates reflect
 published releases or publisher weight publication. Unknown dates sort last.
 Local hardware filters use the visitor's RAM and Metal selections. Remote
 filters use the published provider and capability metadata. Clients fetch
-Fritz's catalog only. See [the website deployment
-procedure](releases.md#home-page) to publish catalog changes.
+Fritz's catalog only. See [publishing and recovery](https://github.com/gabriel/model-catalog/blob/main/docs/publishing.md)
+for the automatic deployment and live checks.
 
 Use official docs as evidence, not model-name guesses or automatic paid probes.
 Run `mise test`, `mise check`, UI snapshot comparisons, and the staged native
@@ -187,11 +197,11 @@ by intersection.
 Run an offline probe against one installed pin. The probe hashes the weights
 before loading them. Set `FRITZ_MODELS_DIR` to the folder with the pinned files
 when using an isolated store. No provider account or real folder action is
-needed. Capture the report and review it before importing.
+needed. Review the report before importing into a sibling `model-catalog` checkout.
 
 ```sh
 mise probe-capabilities qwen3-0.6b-q4_k_m > /tmp/fritz-probe.log
-mise exec -- python3 scripts/update-model-catalog.py --capability-results /tmp/fritz-probe.log
+mise exec -- python3 ../model-catalog/scripts/update-model-catalog.py --capability-results /tmp/fritz-probe.log
 ```
 
 The probe compares reasoning output with thinking enabled and disabled,

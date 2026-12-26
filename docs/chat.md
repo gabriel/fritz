@@ -154,8 +154,8 @@ nonstandard speed (Fast or Flex) beside the model name. The first chat defaults 
 reasoning and Standard speed. None reasoning is offered only for models with confirmed
 support.
 
-Reasoning and speed choices come from the bundled `Sources/Fritz/ModelCatalog.json`
-catalog shared by Swift and Rust. The catalog declares lifecycle status and supported
+Reasoning and speed choices come from the [catalog](https://github.com/gabriel/model-catalog)
+revision bundled by Swift and Rust. The catalog declares lifecycle status and supported
 defaults per model. Deprecated models remain selectable but are omitted from
 recommendations; retired models are unavailable for chat. Unknown model IDs remain
 selectable without extra controls until their capabilities are reviewed and added.

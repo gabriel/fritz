@@ -10,6 +10,14 @@
       }
     },
     {
+      "identity" : "model-catalog",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/gabriel/model-catalog.git",
+      "state" : {
+        "revision" : "0b2764d2a03d234dab801c1cb70eb614506d03a5"
+      }
+    },
+    {
       "identity" : "sparkle",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/sparkle-project/Sparkle",

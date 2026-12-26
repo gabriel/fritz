@@ -1,6 +1,3 @@
-#[cfg(feature = "chat-catalog")]
-mod chat_catalog;
-
 use std::{
     env,
     hash::{DefaultHasher, Hash, Hasher},
@@ -19,8 +16,6 @@ fn run(command: &mut Command) {
 }
 
 fn main() {
-    #[cfg(feature = "chat-catalog")]
-    chat_catalog::generate();
     if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("macos") {
         return;
     }

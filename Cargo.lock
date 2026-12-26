@@ -1124,6 +1124,7 @@ dependencies = [
  "futures-util",
  "hex",
  "libc",
+ "model-catalog",
  "objc2",
  "objc2-foundation",
  "ollaya-decision",
@@ -1218,6 +1219,7 @@ dependencies = [
  "futures-util",
  "hex",
  "libc",
+ "model-catalog",
  "reqwest",
  "serde",
  "serde_json",
@@ -1316,6 +1318,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "futures-util",
+ "model-catalog",
  "reqwest",
  "serde",
  "serde_json",
@@ -2192,6 +2195,14 @@ dependencies = [
  "libc",
  "wasi",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "model-catalog"
+version = "0.1.0"
+source = "git+https://github.com/gabriel/model-catalog.git?rev=0b2764d2a03d234dab801c1cb70eb614506d03a5#0b2764d2a03d234dab801c1cb70eb614506d03a5"
+dependencies = [
+ "serde_json",
 ]
 
 [[package]]
