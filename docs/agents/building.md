@@ -6,7 +6,7 @@
 
 Requires macOS 15+, full Xcode with Swift 6.3+, and [mise](https://mise.jdx.dev/getting-started.html). `mise.toml` is the
 source of truth for development tasks as well as Rust (including rustfmt and Clippy), Python, CMake, Node/npm,
-XcodeGen, GitHub CLI, sccache, and the checksum-verified llama.cpp source archive.
+XcodeGen, GitHub CLI, sccache, and checksum-verified archives of llama.cpp and [macos-release](https://github.com/gabriel/macos-release).
 On first use or after a pin changes, run `mise install` before `mise setup`
 so mise can resolve the llama.cpp source path when it loads the task environment. Xcode
 supplies Swift, Apple SDKs, signing, and packaging tools.
@@ -32,14 +32,12 @@ checkout on any branch, or on `main` in a linked worktree, without a PR lookup. 
 linked branches use `dist/FritzDebug{PR number}.app` when GitHub CLI can resolve a PR;
 linked branches without a resolvable PR and all detached checkouts use
 `dist/FritzDebug{checkout hash}.app`. Chromium uses the same naming rules with
-the `FritzCrDebug` prefix. Each checkout has its own workspace and UserDefaults domain. Signed builds share
-the default profile’s provider registry, Keychain service and general settings.
+the `FritzCrDebug` prefix. Each checkout has its own workspace and UserDefaults domain. Certificate-signed Debug builds share
+a development-only provider registry, Keychain service and general settings.
 `mise beta-build` stages `dist/Fritz Beta.app` with ID `dev.fritz.app.beta` for
 side-by-side use. This local build does not publish an update.
-WebKit Debug builds share a bundle ID and Apple Development signing identity
-so macOS can recognize them across rebuilds. Set `FRITZ_CODE_SIGN_IDENTITY`
-to your Apple Development certificate name if you build with a different identity.
-Chromium Debug builds have checkout-specific IDs. Debug builds have no update feed. When a new Debug instance starts, it waits for earlier
+Debug builds have no update feed.
+When a new Debug instance starts, it waits for earlier
 instances of the same bundle identity in its staging directory to quit normally
 before opening its data. `CONFIGURATION=release mise build` stages the optimized
 `dist/Fritz.app`; neither command installs to `/Applications`. Both bundles include the
@@ -63,6 +61,31 @@ workspace specific to the checkout. When testing any build, set
 `FRITZ_DATA_DIR` to an isolated directory to protect your regular profile from
 schema upgrades.
 
+## Debug signing
+
+Use `mise build` or `mise dev-open` for a complete signed build. WebKit uses
+`dev.fritz.FritzDebug` and Chromium uses `dev.fritz.FritzCrDebug` regardless of
+checkout or PR. The bundled Rust executable uses `dev.fritz.agent.debug` in both.
+macOS can remember access to protected folders or volumes across rebuilds with
+the same [designated requirement](https://developer.apple.com/documentation/technotes/tn3127-inside-code-signing-requirements).
+It may prompt the first time, when the signing identity changes, or for a new
+resource. The installed app and its agent have different identifiers.
+
+The shared tool automatically chooses a single valid Apple Development certificate.
+For multiple certificates, set `FRITZ_CODE_SIGN_IDENTITY` to the exact name or
+fingerprint from `security find-identity -v -p codesigning`, or save one line in
+`~/.config/fritz/debug-signing-identity` or `~/.config/macos-release/debug-signing-identity`
+(in that order, respecting `XDG_CONFIG_HOME`). Use `-` to force ad hoc signing.
+CI and Macs without a development certificate use ad hoc signatures by default.
+These builds may prompt again and keep provider settings per checkout.
+
+Signed Debug builds and the macOS debug CLI use
+`~/Library/Application Support/FritzDebug/Data` and
+`dev.fritz.provider-credentials.debug` by default. Older checkout-only providers
+may import into that development profile. Providers added to the installed app
+stay there. Only sign trusted checkouts with your usual identity. The separate
+namespaces protect against accidental sharing and do not constitute a sandbox.
+
 ## Chromium edition
 
 The default app uses system WebKit. To build the Chromium edition from the same
@@ -81,9 +104,9 @@ when running the Chromium build. The bridge builds against the supplied headers
 and the app bundles the matching framework. The build uses the distribution’s `CEFPreferenceDefaults.json` when present.
 To override its request-context preferences, set `FRITZ_CEF_PREFERENCES` to a JSON object mapping
 preference names to their typed defaults. Fritz bundles this file at build time. The optimized app stages
-at `dist/Fritz Chromium.app`. Chromium has its own app identity, workspace and website data. Each Chromium Debug or ad-hoc rebuild receives its own encrypted
-browser profile and Keychain namespace. A certificate-signed Release build uses
-a stable Fritz Chromium namespace across updates.
+at `dist/Fritz Chromium.app`. Chromium has its own app identity, workspace and website data. Signed Chromium Debug builds reuse one encrypted
+browser profile and Keychain namespace per checkout. Ad hoc Chromium builds
+start fresh. Signed releases retain their own stable Chromium namespace.
 
 The [Fritz download page](https://getfritz.app/) offers a separate Apple silicon
 installer. Use that installer or rebuild from source to update Chromium.

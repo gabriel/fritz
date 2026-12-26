@@ -263,8 +263,9 @@ the following surfaces, include these behaviors:
   connection, light and dark appearance, resize, and app quit with pages open.
   For Chromium, verify nested signatures and confirm that its helpers exit with
   the app. Check that a fresh Chromium launch can browse without a Keychain
-  prompt. Check that rebuilds have distinct Keychain service/account values
-  and browser profile identifiers in their Info.plist. The default bundle should
+  prompt. Check that signed Debug rebuilds reuse the Keychain service, account and
+  browser profile identifier within one checkout. Other checkouts and ad hoc
+  Chromium rebuilds should have distinct values. The default bundle should
   contain no CEF framework or helpers.
 - **Composer and chat:** model search/filter/recent choices, Return to send,
   Shift-Return for a newline, Escape to stop, Markdown rendering, scrolling,

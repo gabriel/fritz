@@ -1,16 +1,24 @@
 # Fritz releases
 
+`make beta` and `mise beta` run the [macos-release](https://github.com/gabriel/macos-release)
+CLI under Fritz’s build lock. The mise HTTP tool is pinned by full commit and
+SHA-256. When updating it, change both fields and run `mise install` and the
+release tests. Fritz owns `release.toml`, the app build and the installer layout.
+The shared CLI handles signing helpers, version selection, packaging, notarization,
+appcasts, GitHub and R2. Run helper commands through `mise exec` so they use
+the same pinned revision.
+
 Fritz's release identity uses bundle ID `dev.fritz.app`, Sparkle Keychain
 account `fritz`, the custom domain configured in `website/wrangler.jsonc`,
 and R2 bucket `fritz-updates`. The Apple notarization profile is configured
-through `FRITZ_NOTARY_PROFILE` in `scripts/release-config.sh`.
+through `FRITZ_NOTARY_PROFILE` (default `REL`).
 
 Both editions package the signed app and Finder layout in an HFS+ DMG with
 lossless LZMA (`ULMO`) compression. macOS 10.15 and later can mount this format.
 
 ## One-time setup
 
-The public Sparkle key is in `scripts/release-config.sh`. Its private half was
+The public Sparkle key is in `release.toml`. Its private half was
 generated with the pinned Sparkle `generate_keys --account fritz` tool and stays
 in this macOS user's Keychain. To inspect the public key on this machine:
 
@@ -36,7 +44,7 @@ following commands from a Fritz checkout:
 
 ```sh
 release_credentials="$HOME/Library/Application Support/Fritz Release"
-swift -suppress-warnings scripts/release-keychain.swift init "$release_credentials"
+mise exec -- macos-release keychain init "$release_credentials"
 ```
 
 The directory is owner-only. It contains the release keychain and a generated
@@ -66,7 +74,7 @@ Populate `signing.keychain-db` with these existing Fritz credentials:
    Developer ID private key.
 
 ```sh
-swift -suppress-warnings scripts/release-keychain.swift import-sparkle \
+mise exec -- macos-release keychain import-sparkle \
   "$release_credentials" fritz < /secure/path/to/existing-sparkle-export
 xcrun notarytool store-credentials REL --keychain "$release_credentials/signing.keychain-db"
 FRITZ_RELEASE_CREDENTIALS_DIR="$release_credentials" mise check-release-credentials
@@ -115,9 +123,7 @@ prerelease tag. It uses manual installs for updates. Build on Apple silicon from
 a clean, committed checkout with the release credentials configured:
 
 ```sh
-FRITZ_DISTRIBUTION=1
-source scripts/release-config.sh
-xcrun notarytool history --keychain-profile "$FRITZ_NOTARY_PROFILE"
+mise check-release-credentials
 FRITZ_VERSION=0.1.20 FRITZ_BUILD_NUMBER=21 mise chromium-archive
 ```
 
@@ -224,9 +230,7 @@ Application certificate. Check access to the configured notarization profile
 before building:
 
 ```sh
-FRITZ_DISTRIBUTION=1
-source scripts/release-config.sh
-xcrun notarytool history --keychain-profile "$FRITZ_NOTARY_PROFILE"
+mise check-release-credentials
 ```
 
 ## Staging, Beta, and promotion
@@ -247,7 +251,7 @@ Archive creation installs the hash-locked `dmgbuild`, `ds_store`, and `mac_alias
 release tools into a Python virtual environment under the build cache on first
 use. These tools write the Finder metadata directly and are never bundled into
 the app. The build works without a logged-in Finder session or Finder automation
-permission. Tool versions and wheel hashes are in `scripts/dmg-requirements.txt`.
+permission. Tool versions and wheel hashes are in the pinned tool’s `dmg-requirements.txt`.
 
 Keep `Cargo.toml`, `Cargo.lock`, `app/project.yml`, and the generated Xcode
 project at the same source app version. Prerelease targets use these as minimum
@@ -296,7 +300,7 @@ targets read the version and build number from the staged app. Keep the
 staged app, archive, source metadata, and appcast together until publication
 finishes. An explicit `FRITZ_BUILD_NUMBER` must exceed every known build.
 
-Release defaults in `scripts/release-config.sh` can be overridden through
+Release defaults in `release.toml` can be overridden through
 `FRITZ_VERSION`, `FRITZ_BUILD_NUMBER`, `FRITZ_CODE_SIGN_IDENTITY`,
 `FRITZ_NOTARY_PROFILE`, `FRITZ_SPARKLE_FEED_URL`,
 `FRITZ_SPARKLE_PUBLIC_ED_KEY`, `FRITZ_UPDATE_DOWNLOAD_URL_PREFIX`, and
@@ -313,7 +317,7 @@ Staging stays on the Fritz update service. Authenticate GitHub CLI with
 running `mise beta`, `mise publish-beta`, or `mise promote`.
 On another Mac or over SSH, check access from the account and shell that
 run the release. From the checkout, run
-`mise exec -- python3 scripts/publish-github-release.py beta --check`.
+`mise exec -- macos-release check-github`.
 This checks repository write permission without building or publishing.
 
 Beta version selection includes GitHub releases as well as local artifacts and
@@ -343,9 +347,7 @@ publication immediately.
 If the service remains unavailable, keep `dist/` intact. Check the
 [live appcast](https://getfritz.app/appcast.xml) before retrying. If no
 newer update has gone live, run `make publish-beta` or `make publish-release`
-in the checkout that prepared the update. These targets republish the staged
-appcast, so running them after another machine has published a newer build
-would roll the feed back.
+in the checkout that prepared the update. These targets check the live feed before writing and reject a newer or conflicting build.
 
 GitHub uploads are prepared as a draft and verified before publication. Retries
 resume missing assets and check existing asset checksums and the tag's source

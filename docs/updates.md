@@ -24,7 +24,7 @@ channel in Fritz continue to update **Fritz** in place.
 The source version is `0.1.1` in `Cargo.toml` and `app/project.yml`, with Sparkle build
 number `2`. Release builds use those values by default. Ordinary local builds have no
 update feed. Standalone Beta has no Sparkle feed. In-place updates use Fritz's Sparkle public key and the feed URL
-configured in `scripts/release-config.sh`. The private key remains in the macOS Keychain
+configured in `release.toml`. The private key remains in the macOS Keychain
 under the `fritz` Sparkle account.
 
 ## Publishing updates

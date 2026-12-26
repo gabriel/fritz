@@ -206,6 +206,16 @@ jobs:
           FRITZ_CODE_SIGN_IDENTITY=- BROWSER_ENGINE=chromium mise build
           chromium_app=$(cat dist/.last-built-app)
           test -d "$chromium_app/Contents/Frameworks/Chromium Embedded Framework.framework"
+          for app in "$webkit_app" "$chromium_app"; do
+            plist="$app/Contents/Info.plist"
+            service=$(plutil -extract FritzKeychainService raw "$plist")
+            [[ "$service" == dev.fritz.provider-credentials.* ]]
+            test "$service" = "$(plutil -extract FritzSessionKeychainService raw "$plist")"
+            codesign --verify --strict -R='identifier "dev.fritz.agent.debug"' "$app/Contents/Resources/fritz"
+            if plutil -extract SUFeedURL raw "$plist" >/dev/null 2>&1; then exit 1; fi
+          done
+          test "$(plutil -extract CFBundleIdentifier raw "$webkit_app/Contents/Info.plist")" = dev.fritz.FritzDebug
+          test "$(plutil -extract CFBundleIdentifier raw "$chromium_app/Contents/Info.plist")" = dev.fritz.FritzCrDebug
 
   # Preserve the original required-check name and propagate failure/cancellation.
   complete:

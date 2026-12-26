@@ -1,5 +1,6 @@
 """Exercise Debug app naming with real Git branches and no GitHub setup."""
 
+import hashlib
 import os
 from pathlib import Path
 import shutil
@@ -59,23 +60,32 @@ class DevRuntimeTests(unittest.TestCase):
         self.assertRegex(detached.stdout, r"(?m)^app_name=FritzDebug[0-9a-f]{8}$")
 
     def test_linked_main_shares_configuration_but_owns_its_sessions(self):
-        primary = self.resolve()
+        def runtime(engine):
+            self.environment["BROWSER_ENGINE"] = engine
+            result = self.resolve()
+            self.assertEqual(result.returncode, 0, result.stderr)
+            values = dict(line.split("=", 1) for line in result.stdout.splitlines())
+            checkout = hashlib.sha256(os.fsencode(self.root.resolve())).hexdigest()[:8]
+            suffix = ".chromium" if engine == "chromium" else ""
+            self.assertEqual(values["session_service"], f"dev.fritz.provider-credentials.{checkout}{suffix}")
+            return values
+
+        primary = {engine: runtime(engine) for engine in ("webkit", "chromium")}
         self.git("switch", "-c", "feature")
         self.use_linked_worktree("main")
-        result = self.resolve()
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("app_name=FritzDebug\n", result.stdout)
-        original = dict(line.split("=", 1) for line in primary.stdout.splitlines())
-        linked = dict(line.split("=", 1) for line in result.stdout.splitlines())
-        self.assertEqual(original["bundle_id"], linked["bundle_id"])
-        for runtime in (original, linked):
-            self.assertEqual(runtime["keychain_service"], "dev.fritz.provider-credentials")
-            self.assertEqual(Path(runtime["configuration_directory"]).expanduser(),
-                             Path.home() / "Library/Application Support/Fritz/Data")
-        for key in ("session_service", "data_directory"):
-            self.assertNotEqual(original[key], linked[key])
-        for output in (primary.stdout, result.stdout):
-            self.assertIn(f"models_directory={Path.home() / 'Models'}\n", output)
+        for engine, name in (("webkit", "FritzDebug"), ("chromium", "FritzCrDebug")):
+            with self.subTest(engine=engine):
+                linked = runtime(engine)
+                self.assertEqual(linked["app_name"], name)
+                for build in (primary[engine], linked):
+                    self.assertEqual(build["bundle_id"], f"dev.fritz.{name}")
+                    self.assertEqual(build["keychain_service"], "dev.fritz.provider-credentials.debug")
+                    self.assertEqual(Path(build["configuration_directory"]).expanduser(),
+                                     Path.home() / "Library/Application Support/FritzDebug/Data")
+                    self.assertEqual(build["models_directory"], str(Path.home() / "Models"))
+                for key in ("session_service", "data_directory"):
+                    self.assertNotEqual(primary[engine][key], linked[key])
+                    self.assertNotEqual(primary["webkit"][key], primary["chromium"][key])
 
     def test_feature_and_detached_head_share_checkout_name_without_pr(self):
         self.git("branch", "feature")

@@ -205,8 +205,13 @@ pub fn data_dir() -> PathBuf {
     std::env::var_os("FRITZ_DATA_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(|| {
-            PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
-                .join("Library/Application Support/Fritz/Data")
+            PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(
+                if cfg!(all(target_os = "macos", debug_assertions)) {
+                    "Library/Application Support/FritzDebug/Data"
+                } else {
+                    "Library/Application Support/Fritz/Data"
+                },
+            )
         })
 }
 
@@ -388,7 +393,12 @@ fn write_registry(transaction: &rusqlite::Connection, registry: &Registry) -> Re
     Ok(())
 }
 
-const KEYCHAIN_SERVICE: &str = "dev.fritz.provider-credentials";
+// A directly invoked debug CLI has no host plist to supply its environment.
+const KEYCHAIN_SERVICE: &str = if cfg!(all(target_os = "macos", debug_assertions)) {
+    "dev.fritz.provider-credentials.debug"
+} else {
+    "dev.fritz.provider-credentials"
+};
 
 pub fn keychain_service() -> String {
     service_override("FRITZ_KEYCHAIN_SERVICE").unwrap_or_else(|| KEYCHAIN_SERVICE.to_owned())

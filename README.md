@@ -120,15 +120,16 @@ follow-up questions, time calculations, file actions and reminder intent.
 
 ## Using multiple Mac builds
 
-Fritz, Fritz Beta and signed Debug builds share provider connections, saved API keys,
-model storage and general settings for the default profile. Changes and removals
-apply across builds. Reopen an app to pick up settings changed in another copy.
-macOS may prompt you to allow Keychain access on first use.
+Fritz and Fritz Beta share the default profile’s provider connections, saved
+API keys and general settings. Certificate-signed Debug builds share a separate
+development profile across trusted checkouts. Configure development providers
+once there. Switching to this profile leaves the installed app’s credentials and
+settings in place. No production keys are copied.
 
-Each app keeps its own projects, chats, memories, browser state and active sessions.
-When an older Debug checkout first loads its providers, Fritz imports connections
-and their keys if the name, ID and endpoint are all new. Existing Fritz connections
-take priority. The original Debug records remain in place.
+Each checkout and browser edition keeps its own projects, chats, memories,
+browser state and active sessions. The default model folder remains `~/Models`.
+macOS can ask for access on first use. See [debug signing](docs/agents/building.md#debug-signing)
+for how to keep those approvals across rebuilds.
 
 Choose the **Fritz-Beta-** installer from a [Beta release](https://github.com/gabriel/fritz/releases)
 to run Fritz Beta alongside Fritz. [Update channels](docs/updates.md) in the regular

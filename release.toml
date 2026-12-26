@@ -1,0 +1,17 @@
+workflow = "rolling"
+name = "Fritz"
+prefix = "FRITZ"
+bundle_id = "dev.fritz.app"
+repo = "gabriel/fritz"
+domain = "https://getfritz.app"
+bucket = "fritz-updates"
+identity = "Developer ID Application: Gabriel Handford (U2622K69A6)"
+account = "fritz"
+public_key = "zPiF+/oTWNOkR4pu0JwQBE+kY2koW5DsSiP+gTeDESs="
+credentials_dir = "~/Library/Application Support/Fritz Release"
+marker = "enabled"
+setup = ["mise", "setup"]
+build = ["scripts/build-app.sh"]
+build_project = "app/project.yml"
+standalone_beta = true
+notes = "Model weights download separately on request."
