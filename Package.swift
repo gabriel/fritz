@@ -15,7 +15,7 @@ let package = Package(
         .library(name: "FritzUpdates", targets: ["FritzUpdates"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/gabriel/model-catalog.git", revision: "b10b24e5640e84b0f790212b24d499f0a96235f9"),
+        .package(url: "https://github.com/gabriel/model-catalog.git", revision: "4c7c3e54fefd2ede6604a24866bed6d737c84f53"),
         .package(url: "https://github.com/gonzalezreal/textual", exact: "0.5.0"),
         .package(url: "https://github.com/gabriel/swift-forms-ui.git", revision: "5e31d464141e9e1037fb8adc91d1a4c541dd707a"),
         .package(url: "https://github.com/gabriel/swift-settings-ui.git", exact: "0.1.8"),

@@ -21,3 +21,11 @@
 ## Follow-up for GPT-6 Luna
 
 > The shared browser changed after the green run on gabriel/fritz#403. Monitor the new head of codex/local-model-discovery in /Users/gabe/.codex/worktrees/4bc9/fritz using GPT-6 Luna. Recheck all automatic jobs, including the Mac mini. Fix failures caused by this change, commit and push necessary corrections, and monitor any new head until green. This follow-up is logged in docs/prompts/20261225221146_local-model-discovery.md. Follow AGENTS.md, work only here, and do not merge, deploy, run local tests or access secrets. Report the final SHA and results or blockers.
+
+## User follow-up
+
+> Merge all three PRs in dependency order, updating the pins as needed and making sure CI passes after each change.
+
+## Follow-up for GPT-6 Luna
+
+> Recheck every automatic job on the updated head of gabriel/fritz#403 as GPT-6 Luna, including the Mac mini. Work only in /Users/gabe/.codex/worktrees/4bc9/fritz and follow AGENTS.md. The user requested a dependency-ordered merge. I will merge and verify main after your green report. Fix failures caused by this change, commit and push any necessary corrections, and monitor the new head until green. Do not merge, deploy, run local tests or access secrets. Report the tested SHA and job results or blockers. This delegation is logged in docs/prompts/20261225221146_local-model-discovery.md.
