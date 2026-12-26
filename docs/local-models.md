@@ -124,7 +124,8 @@ window. The catalog caps the model budget at 75% of physical RAM and leaves
 2 GiB of available system memory in reserve. For Metal it also allows for
 current allocations and reserves at least 4 GiB or a quarter of the recommended
 working set, whichever is larger. The lower budget applies. Hover over the
-fit label for the estimate. Returning to the window refreshes the budget.
+fit label for the estimate. Returning to the window or choosing **Refresh
+Catalog** updates the budget.
 
 **Less context** means the reference window would use up the budget. Chat
 can try a shorter window. **Low memory** means the resident weights alone

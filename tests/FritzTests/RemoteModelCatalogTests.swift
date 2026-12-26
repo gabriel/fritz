@@ -214,8 +214,9 @@ final class RemoteModelCatalogTests: XCTestCase {
         defer { session.invalidateAndCancel() }
         let catalog = RemoteModelCatalog(cacheURL: directory.appendingPathComponent("catalog.json"), session: session)
         async let first: Void = catalog.refresh()
-        async let second: Void = catalog.refresh()
+        async let second: Void = catalog.refresh(manual: true)
         _ = await (first, second)
+        XCTAssertFalse(catalog.isRefreshing)
         XCTAssertNil(catalog.error)
         XCTAssertEqual(count.withLock { $0 }, 1)
         XCTAssertEqual(catalog.releaseDate(provider: .adapter(.jev), modelID: "jev-latest"), "2026-09-15")

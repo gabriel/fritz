@@ -13,7 +13,8 @@ public final class RemoteModelCatalog {
     private var decisionModels: [String: Model] = [:]
     private let cacheURL: URL?
     private let session: URLSession
-    @ObservationIgnored private var refreshTask: Task<Void, Never>?
+    private var refreshTask: Task<Void, Never>?
+    public var isRefreshing: Bool { refreshTask != nil }
     @ObservationIgnored private var desktop: (updater: NativeCatalogUpdates, agent: AgentClient)?
     @ObservationIgnored private var release: NativeCatalogRelease?
 
@@ -126,18 +127,18 @@ public final class RemoteModelCatalog {
     }
 
     /// Revalidate on every Models load; concurrent consumers share the same request.
-    public func refresh() async {
+    public func refresh(manual: Bool = false) async {
         if let refreshTask { await refreshTask.value; return }
-        let task = Task { await revalidate() }
+        let task = Task { await revalidate(manual: manual) }
         refreshTask = task
         await task.value
         refreshTask = nil
     }
 
-    private func revalidate() async {
+    private func revalidate(manual: Bool) async {
         if let desktop {
             do {
-                if let next = try await desktop.updater.check(after: catalogVersion, current: release) {
+                if let next = try await desktop.updater.check(after: catalogVersion, current: release, manual: manual) {
                     let snapshot = try await ModelCatalogSnapshot.prepare(next.data)
                     try await desktop.updater.save(next, staging: true)
                     struct Activation: Decodable { let version: Int }
