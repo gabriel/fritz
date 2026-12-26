@@ -3,19 +3,9 @@ use crate::{download::download_file, hugging_face::Repository};
 use anyhow::{Context, Result};
 use serde::Deserialize;
 use serde_json::Value;
-use std::{ffi::CStr, path::Path, sync::LazyLock};
+use std::{path::Path, sync::LazyLock};
 
-/// UTF-8 JSON for native hosts, including model display and memory metadata.
-pub const CHAT_MODELS: &CStr = match CStr::from_bytes_with_nul(
-    concat!(
-        include_str!(concat!(env!("OUT_DIR"), "/chat-models.json")),
-        "\0"
-    )
-    .as_bytes(),
-) {
-    Ok(json) => json,
-    Err(_) => panic!("invalid GGUF chat catalog"),
-};
+pub use model_catalog::CHAT_MODELS;
 
 #[derive(Deserialize)]
 pub struct ChatModel {
@@ -75,8 +65,7 @@ mod tests {
 
     #[test]
     fn chat_downloads_exclude_external_and_unavailable_models() {
-        let source: Value =
-            serde_json::from_str(include_str!("../../Sources/Fritz/ModelCatalog.json")).unwrap();
+        let source: Value = serde_json::from_str(model_catalog::JSON).unwrap();
         let mut allowed = 0;
         for section in ["local_chat", "local_decision", "ollama_local"] {
             for entry in source[section]["models"].as_array().unwrap() {

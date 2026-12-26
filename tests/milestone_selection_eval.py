@@ -346,7 +346,7 @@ def prepare(options):
     core.require(now()<CUTOFF,'Model cutoff already expired')
     readiness=core.pin(options.readiness_receipt);receipt=core.strict_json(options.readiness_receipt.read_bytes())
     core.require(readiness['sha256']==options.readiness_receipt_sha256,'Frozen readiness receipt SHA mismatch')
-    binaries=core.inspect_binaries(options.bin_dir);catalogs=Path(options.bin_dir)/'Fritz_Fritz.bundle/Contents/Resources'
+    binaries=core.inspect_binaries(options.bin_dir);catalogs=Path(options.bin_dir)/'ModelCatalog_ModelCatalog.bundle/Contents/Resources'
     validate_readiness(receipt,options.resident_ready,binaries['decision']['sha256'])
     catalog = catalogs / 'ModelCatalog.json'
     models = {

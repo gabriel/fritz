@@ -139,8 +139,8 @@ the WebKit edition.
 
 ## Home page
 
-Cloudflare Workers Builds watches `gabriel/fritz` on `main` for changes to
-`website/*` and `Sources/Fritz/ModelCatalog.json`. Preview builds are off.
+Cloudflare Workers Builds redeploys the home page for changes to `website/*` on
+`gabriel/fritz` main. Preview builds are off.
 In the `fritz-updates` Worker’s **Settings → Builds**, the production root is
 `/website`. Cloudflare runs `npm test` on Node 24.22.2 before deploying with
 `npx wrangler deploy --keep-vars`. A failed test stops the deployment.
@@ -149,8 +149,13 @@ Check the build for the merged commit in Cloudflare. If a manual deployment
 is needed, authenticate Wrangler and run
 `cd website && npm ci && npm test && npm run deploy` from the intended commit.
 Both paths preserve dashboard variables and leave release archives and the
-appcast in R2 untouched. Verify `https://getfritz.app/supported-models.json`
-against `Sources/Fritz/ModelCatalog.json` and check the rendered `/catalog`.
+appcast in R2 untouched. Check the homepage, appcast and download redirect.
+
+The independent [model-catalog workflow](https://github.com/gabriel/model-catalog/actions/workflows/catalog.yml)
+publishes `/catalog` and `/supported-models.json`, including the legacy JSON URL.
+Its Worker owns only the catalog routes and uses a dedicated R2 bucket. For
+verification and recovery use the [catalog runbook](https://github.com/gabriel/model-catalog/blob/main/docs/publishing.md).
+A homepage deployment does not change the active catalog.
 
 The Worker redirects legacy page URLs before serving the home page and
 Chromium page from `website/public/`. Other static assets are served directly.

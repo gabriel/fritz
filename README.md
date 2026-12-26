@@ -12,6 +12,7 @@ choose what Fritz remembers, and switch between models on your Mac and remote pr
 
 For a smaller app with the same chat and Local Models interface, see
 [Hancho](https://hancho.app). It runs GGUF models inside the Mac app.
+Both apps and websites use the same [shared model catalog](https://github.com/gabriel/model-catalog).
 
 ## Choose a model
 

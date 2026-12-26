@@ -156,8 +156,8 @@ immediately or select another to see its setup requirements. See
 
 ## Model metadata
 
-Supplemental model capabilities, metadata, and prices live in the single
-`Sources/Fritz/ModelCatalog.json`. The app seeds from the bundled file and checks the
+Supplemental model capabilities, metadata, and prices come from
+[ModelCatalog.json](https://github.com/gabriel/model-catalog/blob/main/Sources/ModelCatalog/ModelCatalog.json). The app seeds from the bundled file and checks the
 getfritz.app catalog on every Models load with HTTP conditional requests. Provider APIs
 continue to determine which models your account can access. Models.dev is used only by
 the repository's import script, never by the app.

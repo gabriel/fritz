@@ -91,8 +91,7 @@ fn parse_openai_catalog(data: &str) -> Result<OpenAIModelCatalog> {
 pub fn openai_metadata(model: &str) -> Option<&'static OpenAIModelMetadata> {
     static CATALOG: OnceLock<OpenAIModelCatalog> = OnceLock::new();
     let catalog = CATALOG.get_or_init(|| {
-        parse_openai_catalog(include_str!("../../../Sources/Fritz/ModelCatalog.json"))
-            .expect("Invalid bundled OpenAI model catalog")
+        parse_openai_catalog(model_catalog::JSON).expect("Invalid bundled OpenAI model catalog")
     });
     catalog.models.get(model)
 }

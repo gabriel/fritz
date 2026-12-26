@@ -1,5 +1,5 @@
 {
-  "originHash" : "9f959f85b5a1e328ea4e27c75917d89ec893503aeb09f6fe2b47bcccf4ef26e0",
+  "originHash" : "388ca6595323e97e60ce4bf5793b5856bd60d2e82b7cf8298ac1fb25402dbb69",
   "pins" : [
     {
       "identity" : "inferno",
@@ -7,6 +7,14 @@
       "location" : "https://github.com/twostraws/Inferno",
       "state" : {
         "revision" : "a40c7a0bdec03aae1bd0b96c41d6a75451bafd2c"
+      }
+    },
+    {
+      "identity" : "model-catalog",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/gabriel/model-catalog.git",
+      "state" : {
+        "revision" : "0b2764d2a03d234dab801c1cb70eb614506d03a5"
       }
     },
     {

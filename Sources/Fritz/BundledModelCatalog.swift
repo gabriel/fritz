@@ -1,15 +1,8 @@
-import Foundation
+import ModelCatalog
 
 enum BundledModelCatalog {
-    private static let data = Result {
-        guard let url = Bundle.module.url(forResource: "ModelCatalog", withExtension: "json") else {
-            throw URLError(.fileDoesNotExist)
-        }
-        return try Data(contentsOf: url)
-    }
-
     static func decode<T: Decodable>(_ type: T.Type) throws -> T {
-        try JSONDecoder().decode(type, from: data.get())
+        try PinnedCatalog.decode(type)
     }
 
     private struct Decision: Decodable { let id: String; let name: String }
