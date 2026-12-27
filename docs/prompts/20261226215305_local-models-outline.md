@@ -15,3 +15,9 @@
 ## Shared component PR monitoring
 
 > Monitor the ready PR for gabriel/swift-component-catalog branch codex/local-models-outline. Verify every automatic job. Diagnose and fix change-related failures, coordinating with me before editing or pushing, and recheck any updated head until green. Do not merge, run local tests, or launch the app. Report the final SHA and checks.
+
+## Verification follow-up
+
+> Recheck Swift Component Catalog #2 after the disclosure spacing and gallery changes. Monitor all automatic jobs on the new head, coordinate any necessary fixes with me before editing or pushing, and report the final SHA and results. Do not merge, run local tests, or launch the app.
+
+> Recheck Fritz #415 after the shared catalog pin update for disclosure spacing. Monitor every automatic job, including the Mac mini tests and both browser builds. Coordinate any fixes with me before editing or pushing, and report the final SHA and checks. Do not merge, run local tests, or launch the app.
