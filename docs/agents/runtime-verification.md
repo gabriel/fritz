@@ -181,29 +181,58 @@ distribution signing or notarization.
 
 ## CI
 
-CI runs for PRs authored by `gabriel`, pushes to `main`, and manual dispatches.
-PRs by other authors skip every job, including the final check; rerunning one as
-`gabriel` does not change eligibility. Feature-branch pushes do not start a
-duplicate run. New commits cancel older runs for the same PR or branch.
+[Fritz CI](../../.github/workflows/public-ci.yml) runs catalog and website
+checks for every PR, main push and manual dispatch. Trusted macOS jobs run for
+`gabriel` on same-repository PRs by `gabriel`, pushes to `main` and branch
+dispatches. A rerun cannot make a fork eligible. New pushes replace pending
+runs and allow the active job to finish restoring the Keychain.
 
-macOS checks require a runner registered with `gabriel/fritz`. The previous
-`rel-me` organization runner group serves repositories in that organization.
-Give each Fritz runner its own installation and `_work` directory under the
-Standard `runner-ci` macOS account.
+Pin the [shared workflow and CLI](https://github.com/gabriel/macos-release/blob/3995cf910e8ea736017498cb14e0385cd09bafa0/docs/runner-ci.md)
+to the same full commit in the caller workflow and `mise.toml`. Update the
+archive checksum with the pin. The shared `macos-release test --workflow
+public-ci.yml` command checks that the real GUI step passed on the dedicated
+runner for the pushed commit.
+
+Register a separate runner installation and checkout for `gabriel/fritz`
+under the standard `runner-ci` account. Require approval for all outside
+contributors. With the runner idle and stopped, install the shared job-start
+guard from the pinned package in the runner's own installation directory.
+For the existing service, preserve its external build storage.
+
+```sh
+ssh runner-ci@mini.local \
+  'cd ~/actions-runners/actions-runner-gabriel-fritz && /usr/bin/python3 - gabriel/fritz --workflow public-ci.yml --keep-storage' \
+  < "$MACOS_RELEASE_ROOT/runner_setup.py"
+```
+
 Fritz macOS CI additionally requires the `fritz-isolated-account` label, assigned
 only to runners installed and run under `runner-ci`. Do not assign this label to
 a desktop-account runner. The wrapper checks the actual account name before
 reading or changing any Keychain preferences and refuses every other account.
-One job first runs `mise ci-prepare` outside the login-session lock.
+
+Before taking the session lock, `mise ci-build` selects the pinned Xcode
+with a SwiftPM Metal probe, sets up the runner caches, builds both Debug
+editions and checks their framework contents, licenses, service names and signing
+identifiers. It finishes with `mise ci-prepare`.
 This compiles Rust test executables and runtime binaries, runs Rust formatting
-and Clippy checks, and builds both Swift test packages, with Rust and Swift
+and Clippy checks, and builds all three Swift test packages, with Rust and Swift
 preparation concurrent. It uses the normal build-cache locks without touching
 Keychain preferences or running UI tests.
-The job then runs
-`SWIFT_TEST_FLAGS=--skip-build python3 scripts/with-test-keychain.py mise test-local`
-with `FRITZ_SNAPSHOT_MODE=compare` and `SNAPSHOT_ARTIFACTS` pointing to
-`dist/snapshot-failures`. Rust/runtime and Swift test groups run concurrently;
-visual comparisons execute in the root Swift suite instead of a separate
+The shared workflow runs `mise ci-test` under the session lock. Inside the
+temporary Keychain, `macos-release debug-app` stages the WebKit Debug app at
+`~/Library/Developer/Fritz/Debug/Fritz.app`, launches it with fresh data and
+model directories, waits for `workspace.sqlite` and quits that process.
+The bundle carries `FritzDataIdentifier` so the helper can check ownership.
+Manual launches retain their normal checkout paths.
+
+The same Keychain wraps `mise test-local` with `SWIFT_TEST_FLAGS=--skip-build`,
+`FRITZ_SNAPSHOT_MODE=compare` and `SNAPSHOT_ARTIFACTS` pointing to
+`dist/snapshot-failures`. On failure CI uploads diagnostics from that directory
+as `fritz-ui-snapshot-failures`. The shared workflow also uploads gallery PNGs
+from `dist/component-catalog-previews` as `component-catalog-previews` for
+seven days. A successful GUI run must produce previews. Rust/runtime and
+Swift test groups run concurrently.
+Visual comparisons execute in the root Swift suite instead of a separate
 SwiftPM invocation. Ordinary `mise test-local` still builds as needed and skips
 visual comparisons. Use `--skip-build` only after preparation for that checkout.
 Cargo still checks freshness during execution. The pinned WhatsApp protocol
@@ -240,9 +269,7 @@ Verify the runner processes run as `runner-ci`, are online in GitHub, and leave
 the desktop account's default Keychain unchanged before enabling the workflow.
 Without a matching online runner, jobs stay queued; do not remove the account
 guard to make them run.
-Tests compile the Rust and Swift code they
-exercise. After tests, CI also builds both Debug app editions and checks their
-framework contents. CI does not build, stage, or sign a release app. Verify packaging and signing separately
+CI uses ad hoc signing for both Debug editions. Verify packaging and signing separately
 with `CONFIGURATION=release mise build` when needed.
 The catalog and website job and the final “Libraries, app, and runtime” check
 use GitHub-hosted Ubuntu 24.04 runners. The final check requires both the
