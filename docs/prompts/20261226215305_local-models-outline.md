@@ -25,3 +25,11 @@
 > Monitor Swift Component Catalog #2 again after the expanded-row verification update. Check every automatic job on the latest head and coordinate any fixes with me before editing or pushing. Report the final commit and results. Do not merge, launch the app or run tests locally.
 
 > Monitor Fritz #415 again after pinning the expanded-row verification update. Check all jobs including the Mac mini tests, previews and both browser builds. Coordinate any fixes with me before editing or pushing. Report the final head and checks. Do not merge, launch the app or run tests locally.
+
+## Merge follow-up
+
+> merge both PRs
+
+### Delegated merge verification
+
+> Monitor gabriel/fritz PR #415 on the updated head after the merge request log entry. Report when all automatic checks pass so I can merge, then verify the automatic main-branch run for the merge commit. Diagnose and fix change-related failures, coordinating with me before editing or pushing. Recheck any changed head and report final SHAs, run links and blockers. Follow AGENTS.md, keep tests on the Mac mini, and do not merge or launch the app locally.
