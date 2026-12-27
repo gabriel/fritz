@@ -19,3 +19,7 @@ I updated Fritz PR #414 to the shared queued-run fix. I am dropping the supersed
 ## Delegated follow-up (GPT-6 Luna)
 
 I have added a real WebKit Debug smoke launch with fresh data under the shared session and disposable Keychain in Fritz PR #414. Please monitor the new head and verify launch, shutdown, component previews and the full check suite. Follow the original monitoring and runner-only instructions. If the new launch fails, send me the relevant logs before making any code change. This follow-up is logged.
+
+## Delegated follow-up (GPT-6 Luna)
+
+Please recheck gabriel/fritz PR #414 as GPT-6 Luna after I repin it to the shared monitor change at 3995cf9. Verify the final commit passes both macOS builds, the actual smoke launch, Swift, Rust and snapshot tests, gallery previews and the required gate. Follow Fritz AGENTS.md and run tests only on the Mac mini as runner-ci. Fix any newly introduced Fritz failures, commit and push fixes and recheck. Do not merge, publish, change the host or launch a local GUI. Prefer the GitHub connector and allow at least a minute between polls. This prompt is logged.

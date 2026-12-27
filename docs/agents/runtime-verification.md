@@ -187,7 +187,7 @@ checks for every PR, main push and manual dispatch. Trusted macOS jobs run for
 dispatches. A rerun cannot make a fork eligible. New pushes replace pending
 runs and allow the active job to finish restoring the Keychain.
 
-Pin the [shared workflow and CLI](https://github.com/gabriel/macos-release/blob/1f2eac140b02d8e9af2e510e0ebbc40e2775aa02/docs/runner-ci.md)
+Pin the [shared workflow and CLI](https://github.com/gabriel/macos-release/blob/3995cf910e8ea736017498cb14e0385cd09bafa0/docs/runner-ci.md)
 to the same full commit in the caller workflow and `mise.toml`. Update the
 archive checksum with the pin. The shared `macos-release test --workflow
 public-ci.yml` command checks that the real GUI step passed on the dedicated
