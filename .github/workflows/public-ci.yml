@@ -39,7 +39,7 @@ jobs:
       (github.event_name != 'pull_request' ||
        (github.event.pull_request.user.login == 'gabriel' &&
         github.event.pull_request.head.repo.full_name == github.repository))
-    uses: gabriel/macos-release/.github/workflows/runner-ci.yml@c93c3c9506415655f84fde10205637850570e49e
+    uses: gabriel/macos-release/.github/workflows/runner-ci.yml@1f2eac140b02d8e9af2e510e0ebbc40e2775aa02
     with:
       repository: gabriel/fritz
       app: Fritz

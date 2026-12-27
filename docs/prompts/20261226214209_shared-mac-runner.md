@@ -11,3 +11,7 @@ Monitor the ready PR for gabriel/fritz on codex/shared-mac-runner as GPT-6 Luna 
 ## Delegated follow-up (GPT-6 Luna)
 
 Fritz main changed during the migration. I cancelled my obsolete queued dispatch 52065427890 and am merging main into the branch myself. Please monitor the updated PR #414 head and its automatic CI once pushed, following the same instructions. No action needed on the cancelled dispatch.
+
+## Delegated follow-up (GPT-6 Luna)
+
+I updated Fritz PR #414 to the shared queued-run fix. I am dropping the superseded queued job if it is still waiting. Monitor the latest PR head through completion and ignore obsolete runs, including the aggregate check on a cancelled run. Follow the same scope and test rules. This message is logged.
