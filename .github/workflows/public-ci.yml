@@ -12,7 +12,8 @@ permissions:
 
 concurrency:
   group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.ref }}
-  cancel-in-progress: true
+  # Allow an active job to restore the disposable Keychain before exiting.
+  cancel-in-progress: false
 
 jobs:
   catalog:
@@ -32,190 +33,18 @@ jobs:
       - run: npm --prefix website test
 
   macos:
-    name: Mac mini tests and Rust checks
-    # Check the PR author, not the actor who happens to rerun the workflow.
-    if: github.event_name != 'pull_request' || github.event.pull_request.user.login == 'gabriel'
-    # Assign fritz-isolated-account only to a runner owned by runner-ci.
-    # The Keychain wrapper also verifies the account before changing preferences.
-    runs-on: [self-hosted, macOS, ARM64, runner-ci, fritz-isolated-account]
-    # Includes waiting for the dedicated CI account's session lock.
-    timeout-minutes: 300
-    steps:
-      - name: Locate local build tools
-        run: |
-          # Keep Cargo's writable registry/git cache independent of ~/.cargo,
-          # which may be a stale toolchain-storage symlink on a runner.
-          mkdir -p "${BUILDS_ROOT:-$HOME/Builds}/Machine/Fritz/ci/cargo-home"
-          echo "CARGO_HOME=${BUILDS_ROOT:-$HOME/Builds}/Machine/Fritz/ci/cargo-home" >> "$GITHUB_ENV"
-          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
-          echo /opt/homebrew/bin >> "$GITHUB_PATH"
-          # Use Apple Git for checkout and builds without Homebrew's gettext dependency.
-          mkdir -p "$RUNNER_TEMP/fritz-ci-bin"
-          ln -sf /usr/bin/git "$RUNNER_TEMP/fritz-ci-bin/git"
-          echo "$RUNNER_TEMP/fritz-ci-bin" >> "$GITHUB_PATH"
-          /usr/bin/git --version
-      - uses: actions/checkout@v5
-        with:
-          persist-credentials: false
-          # Build storage lives outside the checkout.
-          clean: false
-      - name: Clean sources
-        run: |
-          git reset --hard HEAD
-          git clean -ffdx
-      - name: Install pinned development tools
-        uses: jdx/mise-action@v5.2.7
-        with:
-          version: 2026.8.8
-      - name: Select the pinned Xcode with Swift and Metal
-        run: |
-          mise exec -- python3 - <<'PY'
-          import glob, os, subprocess, tempfile
-          from pathlib import Path
-
-          def run(args, env):
-              return subprocess.run(args, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-
-          candidates = []
-          found = []
-          required_version = os.environ['FRITZ_CI_XCODE_VERSION']
-          required_build = os.environ['FRITZ_CI_XCODE_BUILD']
-          required = {f'Xcode {required_version}', f'Build version {required_build}'}
-          for xcode in sorted(glob.glob('/Applications/Xcode*.app')):
-              developer = xcode + '/Contents/Developer'
-              if not Path(developer).is_dir():
-                  continue
-              env = dict(os.environ, DEVELOPER_DIR=developer)
-              version = run(['xcodebuild', '-version'], env)
-              found.append(f'{xcode}: {" ".join(version.stdout.splitlines())}')
-              if version.returncode == 0 and required.issubset(version.stdout.splitlines()):
-                  candidates.append(developer)
-          if not candidates:
-              raise SystemExit(
-                  f'CI requires Xcode {required_version} ({required_build}) from mise.toml. '
-                  f'Installed candidates: {", ".join(found) or "none"}.'
-              )
-
-          # SwiftPM needs to build a package that processes Metal resources (Inferno).
-          # Resolving metal through xcrun also activates Xcode's optional Metal Toolchain.
-          with tempfile.TemporaryDirectory(prefix='fritz-xcode-probe-') as probe:
-              package = Path(probe)
-              target = package / 'Sources' / 'MetalProbe'
-              target.mkdir(parents=True)
-              (package / 'Package.swift').write_text(
-                  '// swift-tools-version: 6.3\n'
-                  'import PackageDescription\n'
-                  'let package = Package(name: "MetalProbe", targets: ['
-                  '.target(name: "MetalProbe", resources: [.process("Probe.metal")])])\n'
-              )
-              (target / 'Probe.swift').write_text('enum Probe {}\n')
-              shader = target / 'Probe.metal'
-              shader.write_text(
-                  '#include <metal_stdlib>\n'
-                  'using namespace metal;\n'
-                  'kernel void probe(device uint *value [[buffer(0)]]) { *value += 1; }\n'
-              )
-              for index, developer in enumerate(candidates):
-                  env = dict(os.environ, DEVELOPER_DIR=developer)
-                  sdk = run(['xcrun', '--sdk', 'macosx', '--show-sdk-path'], env)
-                  if sdk.returncode:
-                      print(f'Skipping {developer}: {sdk.stdout.strip()}')
-                      continue
-                  metal_version = run(['xcrun', 'metal', '--version'], env)
-                  if metal_version.returncode:
-                      component = run(['xcodebuild', '-downloadComponent', 'MetalToolchain'], env)
-                      if component.returncode:
-                          print(f'Skipping {developer}: {component.stdout.strip()}')
-                          continue
-                  env['SDKROOT'] = sdk.stdout.strip()
-                  metal = run(['xcrun', '--sdk', 'macosx', 'metal', '-c', str(shader), '-o', str(package / 'Probe.air')], env)
-                  if metal.returncode:
-                      print(f'Skipping {developer}: {metal.stdout.strip()}')
-                      continue
-                  build = run(['swift', 'build', '--build-tests', '--package-path', probe,
-                               '--scratch-path', str(package / f'build-{index}')], env)
-                  if build.returncode:
-                      print(f'Skipping {developer}: the SwiftPM Metal probe failed.\n'
-                            + '\n'.join(build.stdout.splitlines()[-12:]))
-                      continue
-                  with open(os.environ['GITHUB_ENV'], 'a') as output:
-                      output.write(f'DEVELOPER_DIR={developer}\nSDKROOT={env["SDKROOT"]}\n')
-                  print(f'Using Xcode {required_version} ({required_build}) at {developer} with {env["SDKROOT"]}')
-                  break
-              else:
-                  raise SystemExit(f'Xcode {required_version} ({required_build}) could not build the SwiftPM Metal probe.')
-          PY
-      - name: Select runner outputs and shared caches for this toolchain
-        run: |
-          fingerprint=$( { xcodebuild -version; swift --version; xcrun --sdk macosx --show-sdk-version; rustc -vV; cmake --version; } | shasum -a 256 | cut -d ' ' -f 1)
-          # SwiftPM and CMake store absolute paths. Moving the output tree
-          # must not reuse build state pointing at the previous volume.
-          ci_root=$(cd "${BUILDS_ROOT:-$HOME/Builds}/Machine/Fritz/ci" && pwd -P)
-          runner_key=$(printf '%s\0' "$RUNNER_NAME" "$ci_root" | shasum -a 256 | cut -c 1-16)
-          metal_compiler=$(xcrun --sdk macosx --find metal)
-          echo "FRITZ_CI_METAL_COMPILER=$metal_compiler" >> "$GITHUB_ENV"
-          # Keep Cargo/CMake outputs, Swift scratch, DerivedData, and their locks
-          # runner-local. Retain the existing shared download/compiler caches.
-          echo "FRITZ_BUILD_ROOT=$ci_root/runners/$runner_key/$fingerprint" >> "$GITHUB_ENV"
-          echo "FRITZ_CACHE_ROOT=$ci_root/shared/$fingerprint" >> "$GITHUB_ENV"
-      - name: Check toolchains
-        run: |
-          xcodebuild -version
-          swift --version
-          cargo --version
-          cmake --version
-          python3 --version
-          node --version
-          xcodegen --version
-          gh --version
-      - name: Compile tests and check Rust outside the session lock
-        run: mise ci-prepare
-      - name: Report macOS graphical session
-        run: |
-          sw_vers -productVersion
-          swift -e '
-            import CoreGraphics
-            import Foundation
-
-            let session = CGSessionCopyCurrentDictionary() as? [String: Any]
-            let onConsole = session?[kCGSessionOnConsoleKey as String] as? Bool
-            let loginDone = session?[kCGSessionLoginDoneKey as String] as? Bool
-            print("Quartz session: \(session != nil), on console: \(onConsole.map(String.init) ?? "unknown"), login complete: \(loginDone.map(String.init) ?? "unknown")")
-          '
-      - name: Test Rust, runtime, libraries, application, and snapshots
-        env:
-          SWIFT_TEST_FLAGS: --skip-build
-          FRITZ_SNAPSHOT_MODE: compare
-          SNAPSHOT_ARTIFACTS: ${{ github.workspace }}/dist/snapshot-failures
-        # Compile first, then serialize only execution in the login session.
-        # Take the session lock before the build-cache lock, matching other jobs.
-        # Swift scratch state is checkout-specific and protected by that lock.
-        run: lockf -k "$HOME/Library/Caches/runner-mac-mini-session.lock" python3 scripts/with-test-keychain.py mise test-local
-      - name: Upload snapshot failures
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: fritz-ui-snapshot-failures
-          path: dist/snapshot-failures
-          if-no-files-found: ignore
-      - name: Build both browser editions
-        run: |
-          FRITZ_CODE_SIGN_IDENTITY=- mise build
-          webkit_app=$(cat dist/.last-built-app)
-          test ! -e "$webkit_app/Contents/Frameworks/Chromium Embedded Framework.framework"
-          FRITZ_CODE_SIGN_IDENTITY=- BROWSER_ENGINE=chromium mise build
-          chromium_app=$(cat dist/.last-built-app)
-          test -d "$chromium_app/Contents/Frameworks/Chromium Embedded Framework.framework"
-          for app in "$webkit_app" "$chromium_app"; do
-            plist="$app/Contents/Info.plist"
-            service=$(plutil -extract FritzKeychainService raw "$plist")
-            [[ "$service" == dev.fritz.provider-credentials.* ]]
-            test "$service" = "$(plutil -extract FritzSessionKeychainService raw "$plist")"
-            codesign --verify --strict -R='identifier "dev.fritz.agent.debug"' "$app/Contents/Resources/fritz"
-            if plutil -extract SUFeedURL raw "$plist" >/dev/null 2>&1; then exit 1; fi
-          done
-          test "$(plutil -extract CFBundleIdentifier raw "$webkit_app/Contents/Info.plist")" = dev.fritz.FritzDebug
-          test "$(plutil -extract CFBundleIdentifier raw "$chromium_app/Contents/Info.plist")" = dev.fritz.FritzCrDebug
+    # Keep fork and outside-contributor code off the mini, including reruns.
+    if: >-
+      github.actor == 'gabriel' &&
+      (github.event_name != 'pull_request' ||
+       (github.event.pull_request.user.login == 'gabriel' &&
+        github.event.pull_request.head.repo.full_name == github.repository))
+    uses: gabriel/macos-release/.github/workflows/runner-ci.yml@c93c3c9506415655f84fde10205637850570e49e
+    with:
+      repository: gabriel/fritz
+      app: Fritz
+      timeout-minutes: 300
+      snapshot-failures: fritz-ui-snapshot-failures
 
   # Preserve the original required-check name and propagate failure/cancellation.
   complete:
