@@ -5,6 +5,9 @@ options:
     macOS: "15.0"
     iOS: "18.0"
 packages:
+  SwiftComponentCatalog:
+    url: https://github.com/gabriel/swift-component-catalog.git
+    revision: d8dd27878a449f5b3a48ced6c576db6aa23792d4
   Fritz:
     path: ..
   SwiftFormsUI:
@@ -47,17 +50,21 @@ targets:
       - path: Resources/FritzRaven.icns
         buildPhase: resources
     dependencies:
-      - package: Fritz
+      - package: SwiftComponentCatalog
         product: Bonsplit
       - package: Fritz
         product: Fritz
-      - package: Fritz
+      - package: SwiftComponentCatalog
         product: FritzUI
       - package: Fritz
+        product: FritzModelsRuntime
+      - package: Fritz
         product: FritzUpdates
+      - package: SwiftComponentCatalog
+        product: FritzUpdateUI
       - package: Fritz
         product: FritzState
-      - package: Fritz
+      - package: SwiftComponentCatalog
         product: FritzChatMarkdown
       - package: Inferno
       - package: SwiftOpenUI

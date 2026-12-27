@@ -143,6 +143,13 @@ The native Xcode project is `app/Fritz.xcodeproj`; its source specification is
 app/project.yml`. Use `mise build` to stage the complete app with its Rust agent.
 `app/Package.swift` supports fast Swift builds and unit tests.
 
+To upgrade [Swift Component Catalog](https://github.com/gabriel/swift-component-catalog),
+set the same full revision in `Package.swift`, `app/Package.swift`, and
+`app/project.yml`. Regenerate the Xcode project and resolve all three package
+graphs using the build-cache wrapper. Commit all three `Package.resolved` files.
+Run `mise exec -- python3 scripts/check-catalog-pin.py` to check the pins.
+The component catalog must use the same model catalog revision as Fritz.
+
 ## Verification
 
 ```sh

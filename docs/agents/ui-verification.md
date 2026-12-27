@@ -1,10 +1,15 @@
 # Native UI verification
 
 Fritz and [Hancho](https://github.com/gabriel/hancho) use the same chat,
-project and Local Models views in `FritzChatUI`. Keep host-specific actions in
+project and Local Models views in `FritzChatUI` from
+[Swift Component Catalog](https://github.com/gabriel/swift-component-catalog). Keep host-specific actions in
 the host. Exercise the local-only presentation when changing those views.
 Hancho owns its app tests and screenshots in its repository.
 
+Check the project list in the catalog’s **Projects & History** example and
+the sample workspace. Fritz embeds the same `ChatProjectsSidebar` in an
+AppKit split. The [workspace tests](../../app/Tests/FritzTests/WorkspaceTests.swift)
+cover native window resizing, sidebar collapse and browser expansion.
 
 Use `mise build` for incremental Debug builds of the complete staged app during
 UI development and verification. Use the mock-provider setup in
@@ -571,11 +576,12 @@ Use `FritzButton` for standalone actions, `FritzIconButton` for circular icon
 actions and `FritzIconMenu` for menus beside them. Set `isPrimary: true` for
 the emphasized button. Use `FritzFormActions` in a section footer to keep actions
 outside filled rows. Set keyboard shortcuts, roles and disabled states
-independently. The shared style in `Sources/FritzUI/FritzButton.swift` owns
+independently. The component package’s `Sources/FritzChatUI/FritzButton.swift` owns
 Liquid Glass and the native fallback. Keep system dialogs, toolbar commands,
 menu items and full-row disclosures native.
 
-Review uses with `rg '\bFritz(Button|IconButton|IconMenu)\s*[({]' Sources/FritzUI app/Sources/Fritz`.
+Review uses with `rg '\bFritz(Button|IconButton|IconMenu)\s*[({]' app/Sources/Fritz`
+and repeat in the component package’s `Sources` directory.
 In both appearances, check the primary tint, disabled states, keyboard
 activation, and the accessible names and help of icon controls. In chat,
 check Attach, local model controls, Send and Stop at minimum width, Jump
@@ -584,6 +590,15 @@ Models header, verify Import and Export opens a menu and Export requires a
 selection.
 
 ## Shared UI snapshots
+
+The Mac mini runs the component package tests from SwiftPM’s pinned checkout
+with separate build storage. The `component-catalog-previews` CI artifact contains
+light and dark renders of each example and the sample windows. The gallery
+uses fixed-size, nonactivating panels. ScreenCaptureKit captures each panel
+by window ID and test process ID, excluding the desktop and other windows.
+Review these alongside the app’s reference comparisons. They show native
+composition, including the toolbar and glass. Check keyboard routing and
+interactive states separately.
 
 `tests/FritzUISnapshotTests` compares the public FritzUI controls using
 [swift-snapshot-testing](https://github.com/pointfreeco/swift-snapshot-testing).

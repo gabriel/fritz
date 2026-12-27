@@ -104,7 +104,7 @@ struct ChatComposer: View {
             mentions: $draft, registry: mentionRegistry, placeholder: placeholder, canSend: canSend,
             isResponding: isResponding, isFocused: isFocused,
             background: FritzWindowStyle.chatInputBackground,
-            cornerRadius: ChatVisualStyle.composerCornerRadius,
+            cornerRadius: FritzWindowStyle.cornerRadius,
             send: send, stop: stop, attach: chooseAttachments,
             canAttach: !isResponding && !isImportingAttachments
         ) {

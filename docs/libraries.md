@@ -7,23 +7,35 @@ XCFramework download or crates.io release yet.
 
 ## Swift Package Manager
 
-Add this repository's root package, then select the products your target uses:
+Use [Swift Component Catalog](https://github.com/gabriel/swift-component-catalog)
+for reusable UI. Open its catalog app with `mise dev-open` in that checkout to
+try components with sample data. The Fritz repository supplies the agent,
+SQLite and Sparkle adapters. Add the packages you need and select only the
+products you use. When using both packages, match the component revision in
+[Fritz’s manifest](../Package.swift).
 
 ```swift
-.package(url: "https://github.com/gabriel/fritz", revision: "<commit-sha>")
+.package(url: "https://github.com/gabriel/swift-component-catalog.git", revision: "<component-sha>"),
+.package(url: "https://github.com/gabriel/fritz.git", revision: "<fritz-sha>"),
 
-// Target dependencies:
-.product(name: "FritzState", package: "fritz") // optional; SQLite only
-.product(name: "FritzChatCore", package: "fritz") // chat and local model types
-.product(name: "FritzChatUI", package: "fritz") // chat and local model views
-.product(name: "FritzChatMarkdown", package: "fritz") // optional Textual renderer
-.product(name: "Fritz", package: "fritz")
-.product(name: "FritzUpdates", package: "fritz") // optional; adds Sparkle
+// Target dependencies
+.product(name: "FritzChatCore", package: "swift-component-catalog"),
+.product(name: "FritzChatUI", package: "swift-component-catalog"),
+.product(name: "FritzChatMarkdown", package: "swift-component-catalog"),
+.product(name: "FritzModelCore", package: "swift-component-catalog"),
+.product(name: "FritzUI", package: "swift-component-catalog"),
+.product(name: "FritzUpdateUI", package: "swift-component-catalog"),
+.product(name: "Bonsplit", package: "swift-component-catalog"),
+.product(name: "FritzState", package: "fritz"),
+.product(name: "Fritz", package: "fritz"),
+.product(name: "FritzModelsRuntime", package: "fritz"),
+.product(name: "FritzUpdates", package: "fritz"),
 ```
 
 Requires Swift 6.3 and macOS 15. The `Fritz` product has no Sparkle or Textual
 target dependency. Include the `ModelCatalog` package's resource bundle through
-normal Xcode or SwiftPM integration. `FritzChatCore` only needs `ModelCatalogTypes`.
+normal Xcode or SwiftPM integration. `FritzChatCore` uses `ModelCatalogTypes`
+and `ModelCatalogUpdates`.
 Hosts using `fritz-gguf` with `chat-catalog` get the chat selection from the same
 revision without linking provider metadata or the full resource.
 
@@ -33,20 +45,24 @@ for adding verified model IDs and the getfritz.app distribution format.
 
 | Module | Public infrastructure |
 | --- | --- |
-| `Fritz` | Provider connections and registry wire models, endpoint presets/categories, discovered models, model capabilities and picker grouping, pinned local-model descriptors and hardware information, appearance, CLI symlink installation, private-pipe agent client |
-| `FritzUI` | Shared native controls, complete Models screen/editor/download/import/export flow, observable `ModelsStore` and `ModelsLocalRuntime` owners |
+| `Fritz` | Agent client, CLI installation, model catalog refresh and activation, and re-exported model and chat types |
+| `FritzModelsRuntime` | Agent-backed `ModelsStore`, `ModelsLocalRuntime`, preferences and provider configuration transfers |
+| `FritzModelCore` | Model and provider values, presets, usage, model guidance, catalog projections and integration contracts |
+| `FritzUI` | Shared controls, Models screens, editors, download and transfer sheets, connected app rows and integration settings |
+| `FritzUpdateUI` | Release, beta and staging channels, Settings controls and Check for Updates command |
+| `Bonsplit` | Tab strips, new-tab controls, pane management and the adaptive palette |
 | `FritzChatCore` | Chat history and mention types, hardware checks, local model metadata, capability labels and reasoning options |
-| `FritzChatUI` | Chat window, projects, previous chats, conversation, model picker, Local Models list and dialogs. Uses FormsUI and BonsplitPalette. |
+| `FritzChatUI` | Chat window, projects, thread navigation, previous chats, composer, pickers, list styling, Local Models list and dialogs |
 | `FritzChatMarkdown` | Selectable Textual rendering with optional offline attachment handling |
-| `FritzState` | Host-owned SQLite connections, bound values, transactions, ordered migrations and schema validation; no app models, Sparkle or inference dependency |
-| `FritzUpdates` | Sparkle configuration validation, updater lifecycle and required-update state, release/beta/staging channels, shared Settings controls and Check for Updates command |
-| `FritzApp` | Executable module: scenes, chat persistence, observable app stores, settings and chat UI, app-specific process configuration |
+| `FritzState` | Host-owned SQLite connections, bound values, transactions, ordered migrations and schema validation |
+| `FritzUpdates` | Sparkle configuration validation, updater lifecycle and required-update state |
+| `FritzApp` | Application scenes, chat persistence, observable stores, settings and chat composition, app-specific process configuration |
 
 The `Fritz` scheme builds the full application. `app/Package.swift` supplies the
 `FritzApp` executable for Swift tests. Use `mise build` for a complete signed
 application. [Hancho](https://github.com/gabriel/hancho) builds in its own repository.
-It pins the chat products, `FritzState` and the `fritz-gguf` crate to the same
-Fritz revision. Each app owns its executable, storage, runtime policy and tests.
+It pins the chat and update controls directly to the component package.
+`FritzState`, `FritzUpdates` and `fritz-gguf` share a Fritz revision. Each app owns its executable, storage, runtime policy and tests.
 
 ```swift
 import Fritz
@@ -69,7 +85,8 @@ consumer stops. The owner must call `stop()` on shutdown. No process launches at
 module import. Never pass credentials through arguments or environment; use the
 private protocol. See [protocol.md](protocol.md).
 
-Use `AppUpdateChannelPicker` with the host’s persisted channel and supported
+Import `FritzUpdateUI` for the shared controls. Use `AppUpdateChannelPicker`
+with the host’s persisted channel and supported
 channels. The picker updates the live `AppUpdater`. `AppUpdateChecksToggle`
 binds directly to Sparkle’s automatic check preference in configured builds.
 Both controls use Swift Settings UI.
@@ -111,10 +128,10 @@ binding so each Advanced field remains a separate form row. Swift Forms UI
 owns the full-row click test. Fritz verifies resizing and interaction in
 the attached provider sheet.
 
-The `FritzUI` product provides SwiftUI controls and the complete Models configuration flow, including Fritz's
-provider registry store, native model installer, and local model process owner. Both the Fritz
-app and REL consume the same views. Add `.product(name: "FritzUI", package: "fritz")`
-to the host target and `import FritzUI` where needed.
+The `FritzUI` product provides SwiftUI controls and the Models configuration
+flow. Add `.product(name: "FritzUI", package: "swift-component-catalog")`.
+Import `FritzModelsRuntime` separately for the agent-backed provider store,
+installer and process owner. Other hosts can supply their own observable stores.
 
 - `FritzButtonStyle`, `FritzGlassControlGroup`, `FritzPanelIconControl`, and
   `fritzButtonSize(_:)` preserve native button roles, keyboard activation,
@@ -185,8 +202,8 @@ model store, and `local::generate_with_engine` uses that host-created engine.
 
 ## Tabs and split panes
 
-The root package also exports `Bonsplit`, the self-contained MIT-licensed package
-in `Packages/Bonsplit`. It includes the REL tab customization: rounded selected
+Swift Component Catalog exports [Bonsplit](https://github.com/gabriel/swift-component-catalog/tree/6dbe242eda7e560cb25ee59d97514129e4232489/Packages/Bonsplit),
+a self-contained MIT-licensed package. It includes the REL tab customization: rounded selected
 tab shoulders, adaptive strip/content/hover colors, reserved close targets,
 passive AppKit hover tracking, compact tabs with tail-truncated titles and reduced
 padding, selected-tab-preserving overflow,
@@ -716,7 +733,7 @@ conversation and its draft alive until completion or cancellation.
 
 `ModelsConfigurationScreen(store:runtime:)` remains a combined configuration
 surface for library hosts; Fritz no longer places it in Settings.
-`ModelsDownloadSheet(store:modelID:category:)` provides the filtered download
+`ModelsDownloadSheet(store:hardware:modelID:category:)` provides the filtered download
 catalog and cancellable installer. Its destination is a path-valued footer
 button rather than a separate location row.
 
@@ -730,9 +747,11 @@ runtime uses the bundled `fritz` executable and the app's `FritzDataDirectory`,
 `FritzModelsDirectory`, and
 `FritzKeychainService` bundle configuration; keep each Debug checkout isolated.
 
-The lower-level `ModelsConfigurationView`, `ModelsProviderStore`, and
-`ModelsRuntimeStore` contracts let native hosts route presentation through their
-own scene owners. They do not require a fork of the editor or download UI.
+`ModelsConfigurationView` accepts a `ModelsProviderStore` and a
+`ModelsRuntimeStore`. The standalone model windows extend those contracts with
+`ModelsCatalogStore` and `ModelsCatalogRuntime` for discovery, manual catalog
+refresh, inventory, import, and installation. The host retains ownership of
+requests and cancellation.
 
 For a one-time import, call `ModelsStore.migrate(_:)` with a `ProviderMigration`
 and nonsecret `ProviderMigrationItem.CredentialSource` references. Rust performs

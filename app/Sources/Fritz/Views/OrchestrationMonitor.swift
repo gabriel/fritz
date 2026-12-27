@@ -22,7 +22,7 @@ struct OrchestrationMonitor<ActivityDetails: View>: View {
     @State private var arrowTarget: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var width: CGFloat { measuredWidth ?? ChatVisualStyle.contentMaxWidth - 2 * ChatVisualStyle.horizontalPadding }
+    private var width: CGFloat { measuredWidth ?? ChatLayout.contentMaxWidth - 2 * ChatLayout.horizontalPadding }
     private var animates: Bool { isVisible && !reduceMotion }
 
     var body: some View {
@@ -62,8 +62,8 @@ struct OrchestrationMonitor<ActivityDetails: View>: View {
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .frame(height: geometry.height, alignment: .top)
-        .background(ChatVisualStyle.quieterFill, in: .rect(cornerRadius: 18, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(ChatVisualStyle.hairline) }
+        .background(Color.primary.opacity(0.035), in: .rect(cornerRadius: 18, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color(nsColor: .separatorColor).opacity(0.72)) }
         .clipShape(.rect(cornerRadius: 18, style: .continuous))
         .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.45, bounce: 0.18), value: geometry.arrangement)
         .animation(reduceMotion ? .easeInOut(duration: 0.2) : .snappy, value: steps.map(\.status))

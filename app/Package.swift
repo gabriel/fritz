@@ -7,6 +7,7 @@ let package = Package(
     products: [.executable(name: "FritzApp", targets: ["FritzApp"])],
     dependencies: [
         .package(name: "Fritz", path: ".."),
+        .package(url: "https://github.com/gabriel/swift-component-catalog.git", revision: "d8dd27878a449f5b3a48ced6c576db6aa23792d4"),
         .package(url: "https://github.com/gabriel/swift-forms-ui.git", revision: "5e31d464141e9e1037fb8adc91d1a4c541dd707a"),
         .package(url: "https://github.com/gabriel/swift-settings-ui.git", exact: "0.1.8"),
         .package(url: "https://github.com/gabriel/swift-toast.git", exact: "0.1.1"),
@@ -16,22 +17,24 @@ let package = Package(
     ],
     targets: [
         .executableTarget(name: "FritzApp", dependencies: [
-            .product(name: "Bonsplit", package: "Fritz"),
+            .product(name: "Bonsplit", package: "swift-component-catalog"),
             .product(name: "FritzState", package: "Fritz"),
             .product(name: "Fritz", package: "Fritz"),
-            .product(name: "FritzUI", package: "Fritz"),
+            .product(name: "FritzUI", package: "swift-component-catalog"),
+            .product(name: "FritzModelsRuntime", package: "Fritz"),
             .product(name: "FritzUpdates", package: "Fritz"),
+            .product(name: "FritzUpdateUI", package: "swift-component-catalog"),
             .product(name: "FormsUI", package: "swift-forms-ui"),
             .product(name: "SettingsUI", package: "swift-settings-ui"),
             .product(name: "ToastUI", package: "swift-toast"),
-            .product(name: "FritzChatMarkdown", package: "Fritz"),
+            .product(name: "FritzChatMarkdown", package: "swift-component-catalog"),
             .product(name: "OpenUI", package: "swift-openui"),
             .product(name: "Inferno", package: "Inferno"),
         ], path: "Sources/Fritz", resources: [.copy("Skills")]),
         .testTarget(name: "FritzTests", dependencies: ["FritzApp"]),
         .testTarget(name: "FritzDialogSnapshotTests", dependencies: [
             "FritzApp",
-            .product(name: "FritzChatUI", package: "Fritz"),
+            .product(name: "FritzChatUI", package: "swift-component-catalog"),
             .product(name: "SnapshotTesting", package: "swift-snapshot-testing"),
         ], exclude: ["__Snapshots__"]),
     ]

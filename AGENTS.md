@@ -4,7 +4,9 @@ Fritz is a native macOS personal assistant. Keep the current product focused on 
 
 ## Product and architecture
 
-- Shared Swift APIs live in `Sources/Fritz`, `Sources/FritzUI`, `Sources/FritzState`, and `Sources/FritzUpdates`; the app module
+- Shared SwiftUI components, their presentation types, and the example app live in
+  [Swift Component Catalog](https://github.com/gabriel/swift-component-catalog). Fritz hosts
+  `Sources/Fritz`, `Sources/FritzModelsRuntime`, `Sources/FritzState`, and `Sources/FritzUpdates`. The app module
   `FritzApp` lives in `app/Sources/Fritz`. Rust owns provider networking, model discovery, saved credentials, and the `fritz` CLI in `src`.
   Reusable Rust SQLite infrastructure lives in `crates/fritz-state`.
 - The main sidebar shows one row per project. Each project opens its current chat in the same window. Keep New Chat, Previous Chats and Models in the window toolbar. Preserve each project’s selected chat, transcripts, drafts and model settings across launches.

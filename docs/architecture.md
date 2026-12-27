@@ -10,7 +10,8 @@ policy. Folder tools resolve paths relative to the attached folder, with `.`
 identifying its root. The process running a resident local model starts a
 fresh FritzClaw turn with the selected chat's history and tools.
 
-- `Sources/Fritz/`, `Sources/FritzUI/`, `Sources/FritzState/`, `Sources/FritzUpdates/`: reusable Swift libraries and the shared model catalog.
+- `Sources/Fritz/`, `Sources/FritzModelsRuntime/`, `Sources/FritzState/` and `Sources/FritzUpdates/` contain the host Swift libraries.
+- [Swift Component Catalog](https://github.com/gabriel/swift-component-catalog) provides the shared native UI and its data types.
 - `app/`: `FritzApp` SwiftUI/AppKit executable with Textual for native Markdown rendering.
 - `crates/fritz-state/`: independent Rust SQLite state library, also re-exported by `fritz::state`.
 - `src/`: Rust provider adapters, catalog discovery, credential storage, registry, and CLI. The app supervises `fritz --agent` over private stdin/stdout pipes using request IDs and newline-delimited JSON.
@@ -37,11 +38,13 @@ actions.
 
 ## Shared libraries
 
-The repository root is a Swift package exposing **Fritz** (provider/model metadata,
-private-pipe transport, appearance and CLI installation), **FritzUI** (shared
-model/provider pickers and native button styles), **Bonsplit** (reusable tab strips and
-split panes with REL’s customization), and **FritzUpdates** (Sparkle lifecycle and
-update policy). The **fritz** Rust library exposes provider networking, host-scoped
+The root Swift package provides **Fritz** (agent transport, catalog refresh and
+CLI installation), **FritzModelsRuntime** (the agent-backed Models stores),
+**FritzState** (SQLite) and **FritzUpdates** (Sparkle lifecycle and update policy).
+The [component package](https://github.com/gabriel/swift-component-catalog)
+owns the shared chat, model and update views, Markdown rendering, and Bonsplit
+tabs and split panes. It can run the catalog app with sample data independently
+of either product. The **fritz** Rust library exposes provider networking, host-scoped
 registry/Keychain/model storage, native inference and the current folder actions. The
 app's executable module is **FritzApp**; the product remains **Fritz.app**. The shared
 chat composer supports host-registered `@` references to plugins, artifacts, and
