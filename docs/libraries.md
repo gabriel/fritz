@@ -541,9 +541,15 @@ Place it in `ChatComposer`'s accessory builder when a provider needs configurati
 the host owns the setup flow and decides when to show the action.
 
 Use `ChatProjectSetup` and `ChatProjectSettings` for project editing.
-`ChatProjectsSplitView`, `ChatWorkspaceToolbar` and `ChatHistoryPopover` share
-navigation, search, archiving and deletion. For an inline thread list like
-Hancho’s, put `ProjectChatThreads` in the sidebar of a `NavigationSplitView`.
+Use `ChatProjectsSidebar` for the SwiftUI project list inside an AppKit split,
+or `ChatProjectsSplitView` for a complete SwiftUI split. Pass `showWorkspace`
+to `ChatWorkspaceCommands` when an app owns its main window directly. SwiftUI
+hosts can keep the default `main` window identifier.
+`ChatWorkspaceToolbar` and `ChatHistoryPopover` share navigation, search,
+archiving and deletion.
+
+For an inline thread list like Hancho’s, put `ProjectChatThreads` in the sidebar
+of a `NavigationSplitView`.
 Conform the host’s projects to `ChatThreadProject` and chats to `ChatThreadItem`
 or use `ChatHistoryItem`. Supply stable chat IDs across projects, pass the
 current project and chat IDs, and handle selection, edits and delete

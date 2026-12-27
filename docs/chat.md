@@ -62,7 +62,7 @@ Chat requires a project. When you launch Fritz without any projects, **Get Start
 opens in the main window. Keep the suggested name **First Project** or enter
 another. If you cancel, choose **New Project** to reopen setup.
 
-Choose **File → New Project** (⇧⌘N) or the folder-plus button in the sidebar
+Choose **File → New Project** (⇧⌘N) or the folder-plus button in the toolbar
 to open the same guided setup for another project.
 The **Directory** menu shows the current path. **Default Directory** follows
 the name you type. For example, “Spring Trip” creates `~/Documents/Fritz/Spring-Trip`
@@ -83,7 +83,8 @@ If you already have a project, **Cancel** returns to its current chat.
 Changes apply only to this project. If there is no default model, **Create Without Model** lets you connect
 one later in the composer. Provider connections are shared across projects.
 
-Each sidebar row opens one current chat. The toolbar shows the selected project’s
+Each sidebar row opens one current chat. Use **Toggle Sidebar** (⌃⌘S) to
+hide or show the project list. The toolbar shows the selected project’s
 name in the center and **Model Status** on the right. Fritz remembers where you
 left off in each project across launches. If an older version last opened Global
 Chat, Fritz opens the first sidebar project instead. Earlier Global Chat data

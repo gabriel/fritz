@@ -1,8 +1,9 @@
 # Split views and inspectors
 
-Preserve the affected workspace's layout owner and stable selection. Fritz uses a
-project/thread sidebar and chat detail; do not replace one with NavigationSplitView
-solely because it is the generic SwiftUI option.
+Preserve the affected workspace's layout owner and stable selection. In Fritz,
+`ProjectsSplitView` wraps an `NSSplitViewController` with separate SwiftUI hosts
+for the project list and chat. Keep toolbar items in the root SwiftUI view
+so they reach the main window even when the sidebar is collapsed.
 
 Keep rows lightweight, using native selection and materials where applicable.
 Put richer content in the detail or inspector surface. Avoid replacing the root

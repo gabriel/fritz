@@ -79,6 +79,14 @@ public extension Scene {
     }
 }
 
+public extension NSWindow {
+    func fritzWindowStyle() {
+        if toolbarStyle != .unified { toolbarStyle = .unified }
+        if titleVisibility != .hidden { titleVisibility = .hidden }
+        if titlebarSeparatorStyle != .none { titlebarSeparatorStyle = .none }
+    }
+}
+
 public extension View {
     func fritzWindowBackground(resizable: Bool = false) -> some View {
         background { FritzWorkspaceBackground().ignoresSafeArea() }
@@ -117,9 +125,7 @@ private struct FritzWindowChrome: NSViewRepresentable {
 
         func applyStyle() {
             guard let window else { return }
-            if window.toolbarStyle != .unified { window.toolbarStyle = .unified }
-            if window.titleVisibility != .hidden { window.titleVisibility = .hidden }
-            if window.titlebarSeparatorStyle != .none { window.titlebarSeparatorStyle = .none }
+            window.fritzWindowStyle()
             if resizable {
                 // The Settings scene finalizes its window style after attaching the root view.
                 DispatchQueue.main.async { [weak self, weak window] in

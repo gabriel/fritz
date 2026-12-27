@@ -9,6 +9,8 @@ import ToastUI
 @MainActor @Observable final class FritzState {
     static let shared = FritzState(profile: LegacyProfiles.shared.current, root: FritzPaths.root,
                                    configurationRoot: FritzPaths.configurationRoot)
+    let preferences: UserDefaults
+    let sidebarAutosaveName: String
     let agent: AgentClient
     let providers: ProviderStore
     let workspace: WorkspaceStore
@@ -33,6 +35,8 @@ import ToastUI
     }
 
     init(profile: DataProfile, root: URL, configurationRoot: URL? = nil) {
+        preferences = profile.preferencesSuite.flatMap(UserDefaults.init(suiteName:)) ?? .standard
+        sidebarAutosaveName = "Fritz.Projects.\(profile.id)"
         let environment = profile.environment(in: root, configurationRoot: configurationRoot)
         let executable = Bundle.main.resourceURL?.appendingPathComponent("fritz")
         let agent = AgentClient(executableURL: executable, environment: environment)
@@ -96,6 +100,9 @@ import ToastUI
 }
 
 @MainActor final class FritzAppDelegate: NSObject, NSApplicationDelegate {
+    let workspaceActions = WorkspaceWindowActions()
+    private var workspaceWindow: WorkspaceWindowController?
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         let state = FritzState.shared
         let agent = state.agent
@@ -109,7 +116,48 @@ import ToastUI
         }
 
         FritzSheetTermination.install()
+        showWorkspace()
     }
+
+    func showWorkspace() {
+        guard termination == .idle else { return }
+        if workspaceWindow == nil {
+            let state = FritzState.shared
+            let controller = WorkspaceWindowController(preferences: state.preferences,
+                                                       browser: state.browserTabs.sidebar,
+                                                       actions: workspaceActions) {
+                FritzWorkspaceView(state: state, actions: workspaceActions)
+                    .task {
+                        state.localModels.startService()
+                        await state.providers.refresh()
+                        guard !Task.isCancelled else { return }
+                        await state.localModels.refresh()
+                        while !Task.isCancelled {
+                            do { try await Task.sleep(for: .seconds(6 * 60 * 60)) }
+                            catch { return }
+                            await state.workspace.modelCatalog.refresh()
+                        }
+                    }
+                    .onChange(of: state.workspace.modelCatalog.catalogVersion) {
+                        Task {
+                            await state.providers.refreshConnections()
+                            await state.localModels.refresh()
+                        }
+                    }
+            }
+            controller.onClose = { [weak self] in self?.workspaceWindow = nil }
+            workspaceWindow = controller
+        }
+        if let window = workspaceWindow?.window, window.isMiniaturized { window.deminiaturize(nil) }
+        workspaceWindow?.showWindow(nil)
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showWorkspace()
+        return false
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
     private enum Termination {
         case idle, shuttingDown, ready
@@ -155,6 +203,7 @@ import ToastUI
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        workspaceWindow?.saveFrame()
         FritzState.shared.localModels.stopAll()
         FritzState.shared.agent.stop()
         LegacyProfiles.shared.reopenIfNeeded()
@@ -226,8 +275,7 @@ struct FritzApp: App {
         return image
     }()
 
-    private let preferences = LegacyProfiles.shared.current.preferencesSuite
-        .flatMap(UserDefaults.init(suiteName:)) ?? .standard
+    private var preferences: UserDefaults { state.preferences }
     @NSApplicationDelegateAdaptor(FritzAppDelegate.self) private var delegate
     @State private var state = FritzState.shared
     @StateObject private var updater = AppUpdater(updateChannel: AppUpdateChannel(rawValue: FritzState.shared.settings.updateChannel) ?? .release)
@@ -239,69 +287,6 @@ struct FritzApp: App {
 
     var body: some Scene {
         @Bindable var settings = state.settings
-
-        Window("Fritz", id: "main") {
-            FritzWorkspaceView(state: state)
-                .task {
-                    // The first SwiftUI task can run before the app delegate's launch callback.
-                    state.agent.start()
-                    state.localModels.startService()
-                    await state.providers.refresh()
-                    await state.localModels.refresh()
-                    while !Task.isCancelled {
-                        do { try await Task.sleep(for: .seconds(6 * 60 * 60)) }
-                        catch { return }
-                        await state.workspace.modelCatalog.refresh()
-                    }
-                }
-                .onChange(of: state.workspace.modelCatalog.catalogVersion) {
-                    Task {
-                        await state.providers.refreshConnections()
-                        await state.localModels.refresh()
-                    }
-                }
-        }
-        .defaultAppStorage(preferences)
-        .defaultSize(width: 960, height: 760)
-        .fritzWindowStyle()
-        .commands {
-            CommandGroup(replacing: .appInfo) {
-                let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Fritz"
-                Button("About \(appName)") {
-                    guard let icon = NSApp.applicationIconImage.copy() as? NSImage else { return }
-                    icon.isTemplate = true
-                    NSApp.orderFrontStandardAboutPanel(options: [.applicationIcon: icon])
-                }
-                CheckForUpdatesCommand(updater: updater)
-            }
-            ChatWorkspaceCommands(
-                canStartChat: state.workspace.canStartChat && state.projectEditor == nil,
-                canCreateProject: state.workspace.canEditProjects && state.projectEditor == nil,
-                canStop: state.workspace.selectedChat?.isResponding == true,
-                newChat: { Task { await state.workspace.switchChat() } },
-                newProject: { state.projectEditor = ProjectEditorRequest(newProjectWith: state.settings) },
-                stop: { state.workspace.selectedChat?.stopByUser() }
-            ) {
-                if LegacyProfiles.shared.all.count > 1 {
-                    Menu("Open Legacy Data") {
-                        ForEach(LegacyProfiles.shared.all) { profile in
-                            Button(profile.name) {
-                                let profiles = LegacyProfiles.shared
-                                profiles.perform { try profiles.select(profile.id) }
-                            }
-                            .disabled(profile == LegacyProfiles.shared.current)
-                        }
-                    }
-                }
-            } fileActions: {
-                Button("New Remote Model") { openWindow(id: "remote-models") }
-            } modelActions: {
-                Button("Remote Models…") { openWindow(id: "remote-models") }
-            }
-        }
-        .commands {
-            BrowserCommands(sidebar: state.browserTabs.sidebar, showBrowser: showBrowser)
-        }
 
         Window("Chat Context", id: "chat-context") {
             Group {
@@ -325,6 +310,55 @@ struct FritzApp: App {
         .defaultLaunchBehavior(.suppressed)
         .windowResizability(.contentMinSize)
         .fritzWindowStyle()
+        .commands {
+            CommandGroup(replacing: .appInfo) {
+                let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Fritz"
+                Button("About \(appName)") {
+                    guard let icon = NSApp.applicationIconImage.copy() as? NSImage else { return }
+                    icon.isTemplate = true
+                    NSApp.orderFrontStandardAboutPanel(options: [.applicationIcon: icon])
+                }
+                CheckForUpdatesCommand(updater: updater)
+            }
+            ChatWorkspaceCommands(
+                canStartChat: state.workspace.canStartChat && state.projectEditor == nil,
+                canCreateProject: state.workspace.canEditProjects && state.projectEditor == nil,
+                canStop: state.workspace.selectedChat?.isResponding == true,
+                newChat: { Task { await state.workspace.switchChat() } },
+                newProject: { state.projectEditor = ProjectEditorRequest(newProjectWith: state.settings) },
+                stop: { state.workspace.selectedChat?.stopByUser() },
+                showWorkspace: delegate.showWorkspace
+            ) {
+                if LegacyProfiles.shared.all.count > 1 {
+                    Menu("Open Legacy Data") {
+                        ForEach(LegacyProfiles.shared.all) { profile in
+                            Button(profile.name) {
+                                let profiles = LegacyProfiles.shared
+                                profiles.perform { try profiles.select(profile.id) }
+                            }
+                            .disabled(profile == LegacyProfiles.shared.current)
+                        }
+                    }
+                }
+            } fileActions: {
+                Button("New Remote Model") { openWindow(id: "remote-models") }
+            } modelActions: {
+                Button("Remote Models…") { openWindow(id: "remote-models") }
+            }
+        }
+        .commands {
+            CommandGroup(after: .sidebar) {
+                Button("Toggle Sidebar", action: delegate.workspaceActions.toggleSidebar)
+                    .keyboardShortcut("s", modifiers: [.control, .command])
+                    .disabled(!delegate.workspaceActions.isKey || state.projectEditor?.creating == true)
+            }
+            CommandGroup(before: .singleWindowList) {
+                if !delegate.workspaceActions.isOpen {
+                    Button("Fritz", action: delegate.showWorkspace)
+                }
+            }
+            BrowserCommands(sidebar: state.browserTabs.sidebar, showBrowser: showBrowser, actions: delegate.workspaceActions)
+        }
 
         Window("Web Research", id: "research") {
             ResearchWindow(workspace: state.workspace)
@@ -372,7 +406,7 @@ struct FritzApp: App {
         .fritzWindowStyle()
 
         MenuBarExtra(isInserted: $settings.showsMenuBarExtra) {
-            Button("Show Fritz") { showWindow("main") }
+            Button("Show Fritz", action: showWorkspace)
             Button("Show Browser", action: showBrowser)
 
             Divider()
@@ -398,7 +432,12 @@ struct FritzApp: App {
 
     private func showBrowser() {
         state.browserTabs.sidebar.show()
-        showWindow("main")
+        showWorkspace()
+    }
+
+    private func showWorkspace() {
+        NSApp.activate()
+        delegate.showWorkspace()
     }
 
     private func showWindow(_ id: String) {
@@ -407,8 +446,9 @@ struct FritzApp: App {
     }
 }
 
-private struct FritzWorkspaceView: View {
+struct FritzWorkspaceView: View {
     @Bindable var state: FritzState
+    let actions: WorkspaceWindowActions
     @Environment(\.openWindow) private var openWindow
     private var browserTabs: BrowserTabs { state.browserTabs }
     @State private var showsHistory = false
@@ -418,8 +458,7 @@ private struct FritzWorkspaceView: View {
     @State private var evaluatingDecisionID: String?
 
     var body: some View {
-        BrowserWorkspace(tabs: browserTabs) { content.toastHost(state.workspace.errorToasts) }
-            .fritzWindowBackground()
+        BrowserWorkspace(tabs: browserTabs, actions: actions) { content.toastHost(state.workspace.errorToasts) }
             .task {
                 await state.workspace.restoreConversation()
                 state.offerFirstProject()
@@ -452,10 +491,16 @@ private struct FritzWorkspaceView: View {
         if let request = state.projectEditor, request.creating {
             ProjectEditor(state: state, request: request)
         } else {
-            ProjectsSplitView(workspace: state.workspace, editor: $state.projectEditor) { workspace }
-                .sheet(item: $state.projectEditor) { request in
-                    ProjectEditor(state: state, request: request)
-                }
+            ProjectsSplitView(actions: actions, autosaveName: state.sidebarAutosaveName) {
+                ProjectsSidebar(workspace: state.workspace, editor: $state.projectEditor)
+                    .defaultAppStorage(state.preferences)
+            } detail: {
+                workspace.defaultAppStorage(state.preferences)
+            }
+            .toolbar { workspaceToolbar }
+            .sheet(item: $state.projectEditor) { request in
+                ProjectEditor(state: state, request: request)
+            }
         }
     }
 
@@ -492,37 +537,49 @@ private struct FritzWorkspaceView: View {
             }
         }
         .chatDetailSurface()
-        .toolbar {
-            ChatWorkspaceToolbar(
-                projectName: state.workspace.selectedChat?.project?.name, folder: state.workspace.selectedChat?.contextFolder,
-                canStart: state.workspace.canStartChat, canSwitch: state.workspace.canSwitchChat,
-                newChat: { Task { await state.workspace.switchChat() } }, showsHistory: $showsHistory
-            ) {
-                ChatHistory(workspace: state.workspace)
-            } navigation: {
-                let usage = state.workspace.selectedChat?.contextUsage?.tokenDescription
-                Button("Context", systemImage: "brain") { openWindow(id: "chat-context") }
-                    .help(usage.map { "Context · " + $0 } ?? "Context")
-                    .accessibilityValue(usage ?? "")
-                    .disabled(state.workspace.selectedChat?.isReady != true || state.workspace.isEditing)
-                let browserTitle = browserTabs.sidebar.isPresented ? "Hide Browser" : "Show Browser"
-                Button(browserTitle, systemImage: "safari") { browserTabs.sidebar.toggle() }
-                    .help(browserTitle + " (⌘2)")
-            } actions: {
-                Button("Tasks and Artifacts", systemImage: "checklist") { showsWork.toggle() }
-                    .help(showsWork ? "Hide Tasks and Artifacts" : "Show Tasks and Artifacts")
-                    .disabled(state.workspace.selectedChat?.isReady != true || state.workspace.isEditing)
-                    .popover(isPresented: $showsWork, arrowEdge: .bottom) {
-                        if let chat = state.workspace.selectedChat {
-                            ChatWorkPopover(store: chat).id(chat.threadID)
-                        }
+    }
+
+    // Publish all items from the window's root hosting controller. A child
+    // hosting controller inside an AppKit split has no SwiftUI toolbar parent.
+    @ToolbarContentBuilder private var workspaceToolbar: some ToolbarContent {
+        ToolbarItemGroup(placement: .navigation) {
+            Button("Toggle Sidebar", systemImage: "sidebar.left", action: actions.toggleSidebar)
+                .help("Toggle Sidebar (⌃⌘S)")
+            Button("New Project", systemImage: "folder.badge.plus") {
+                state.projectEditor = ProjectEditorRequest(newProjectWith: state.settings)
+            }
+            .help("New Project (⇧⌘N)")
+            .disabled(!state.workspace.canEditProjects)
+        }
+        ChatWorkspaceToolbar(
+            projectName: state.workspace.selectedChat?.project?.name, folder: state.workspace.selectedChat?.contextFolder,
+            canStart: state.workspace.canStartChat, canSwitch: state.workspace.canSwitchChat,
+            newChat: { Task { await state.workspace.switchChat() } }, showsHistory: $showsHistory
+        ) {
+            ChatHistory(workspace: state.workspace)
+        } navigation: {
+            let usage = state.workspace.selectedChat?.contextUsage?.tokenDescription
+            Button("Context", systemImage: "brain") { openWindow(id: "chat-context") }
+                .help(usage.map { "Context · " + $0 } ?? "Context")
+                .accessibilityValue(usage ?? "")
+                .disabled(state.workspace.selectedChat?.isReady != true || state.workspace.isEditing)
+            let browserTitle = browserTabs.sidebar.isPresented ? "Hide Browser" : "Show Browser"
+            Button(browserTitle, systemImage: "safari") { browserTabs.sidebar.toggle() }
+                .help(browserTitle + " (⌘2)")
+        } actions: {
+            Button("Tasks and Artifacts", systemImage: "checklist") { showsWork.toggle() }
+                .help(showsWork ? "Hide Tasks and Artifacts" : "Show Tasks and Artifacts")
+                .disabled(state.workspace.selectedChat?.isReady != true || state.workspace.isEditing)
+                .popover(isPresented: $showsWork, arrowEdge: .bottom) {
+                    if let chat = state.workspace.selectedChat {
+                        ChatWorkPopover(store: chat).id(chat.threadID)
                     }
-                let instances = localModelInstances
-                ModelStatusButton(models: activeLocalModels(instances), chatModel: state.localChat.current?.status,
-                                  modelWeights: modelWeightBytes(instances), statusName: \.statusName,
-                                  openLocalModels: { openModels(.local) }, additionalActions: modelActions) {
-                    selectedModelStatus = $0
                 }
+            let instances = localModelInstances
+            ModelStatusButton(models: activeLocalModels(instances), chatModel: state.localChat.current?.status,
+                              modelWeights: modelWeightBytes(instances), statusName: \.statusName,
+                              openLocalModels: { openModels(.local) }, additionalActions: modelActions) {
+                selectedModelStatus = $0
             }
         }
     }

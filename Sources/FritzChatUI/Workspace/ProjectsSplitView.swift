@@ -2,6 +2,11 @@ import SwiftUI
 
 public enum ChatLayout {
     public static let minimumWindowWidth: CGFloat = 540
+    public static let minimumWindowHeight: CGFloat = 440
+    public static let minimumSidebarWidth: CGFloat = 180
+    public static let idealSidebarWidth: CGFloat = 240
+    public static let maximumSidebarWidth: CGFloat = 360
+    public static let minimumDetailWidth: CGFloat = 320
     public static let contentMaxWidth: CGFloat = 720
     public static let horizontalPadding: CGFloat = 24
     public static let transcriptSpacing: CGFloat = 28
@@ -19,40 +24,57 @@ public struct ChatProjectItem<ID: Hashable>: Identifiable {
     }
 }
 
-/// Navigation, row selection and column sizing stay identical across hosts.
+/// Hosts using SwiftUI navigation get the same project list as the AppKit workspace.
 public struct ChatProjectsSplitView<ID: Hashable, Detail: View>: View {
-    private let projects: [ChatProjectItem<ID>]
-    @Binding private var selection: ID?
-    private let canSwitch: Bool
+    private let sidebar: ChatProjectsSidebar<ID>
     private let canCreate: Bool
     private let create: () -> Void
-    private let edit: (ID) -> Void
     private let detail: () -> Detail
 
     public init(projects: [ChatProjectItem<ID>], selection: Binding<ID?>,
                 canSwitch: Bool = true, canCreate: Bool = true,
                 create: @escaping () -> Void, edit: @escaping (ID) -> Void,
                 @ViewBuilder detail: @escaping () -> Detail) {
-        self.projects = projects
-        self._selection = selection
-        self.canSwitch = canSwitch
+        sidebar = ChatProjectsSidebar(projects: projects, selection: selection, canSwitch: canSwitch, edit: edit)
         self.canCreate = canCreate
         self.create = create
-        self.edit = edit
         self.detail = detail
     }
 
     public var body: some View {
         NavigationSplitView {
-            sidebar.navigationSplitViewColumnWidth(min: 180, ideal: 240, max: 360)
+            sidebar
+                .navigationSplitViewColumnWidth(min: ChatLayout.minimumSidebarWidth, ideal: ChatLayout.idealSidebarWidth,
+                                                max: ChatLayout.maximumSidebarWidth)
+                .toolbar {
+                    Button("New Project", systemImage: "folder.badge.plus", action: create)
+                        .help("New Project (⇧⌘N)")
+                        .disabled(!canCreate)
+                }
         } detail: {
-            detail().navigationSplitViewColumnWidth(min: 320, ideal: ChatLayout.contentMaxWidth)
+            detail().navigationSplitViewColumnWidth(min: ChatLayout.minimumDetailWidth, ideal: ChatLayout.contentMaxWidth)
         }
         .navigationSplitViewStyle(.balanced)
-        .frame(minWidth: ChatLayout.minimumWindowWidth, minHeight: 440)
+        .frame(minWidth: ChatLayout.minimumWindowWidth, minHeight: ChatLayout.minimumWindowHeight)
+    }
+}
+
+/// Shared SwiftUI list for a host-provided sidebar or a SwiftUI split view.
+public struct ChatProjectsSidebar<ID: Hashable>: View {
+    private let projects: [ChatProjectItem<ID>]
+    @Binding private var selection: ID?
+    private let canSwitch: Bool
+    private let edit: (ID) -> Void
+
+    public init(projects: [ChatProjectItem<ID>], selection: Binding<ID?>,
+                canSwitch: Bool = true, edit: @escaping (ID) -> Void) {
+        self.projects = projects
+        self._selection = selection
+        self.canSwitch = canSwitch
+        self.edit = edit
     }
 
-    private var sidebar: some View {
+    public var body: some View {
         ScrollViewReader { proxy in
             List(selection: $selection) {
                 if !projects.isEmpty {
@@ -68,11 +90,6 @@ public struct ChatProjectsSplitView<ID: Hashable, Detail: View>: View {
             .onChange(of: selection, initial: true) { _, id in
                 if let id { proxy.scrollTo(id) }
             }
-        }
-        .toolbar {
-            Button("New Project", systemImage: "folder.badge.plus", action: create)
-                .help("New Project (⇧⌘N)")
-                .disabled(!canCreate)
         }
     }
 

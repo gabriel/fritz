@@ -4,6 +4,7 @@ import SwiftUI
 /// operations its runtime supports.
 public struct ChatWorkspaceCommands<Projects: View, Files: View, Chats: View, Models: View>: Commands {
     @Environment(\.openWindow) private var openWindow
+    private let showWorkspace: (() -> Void)?
     private let canStartChat: Bool
     private let canCreateProject: Bool
     private let canStop: Bool
@@ -17,10 +18,12 @@ public struct ChatWorkspaceCommands<Projects: View, Files: View, Chats: View, Mo
 
     public init(canStartChat: Bool, canCreateProject: Bool, canStop: Bool,
                 newChat: @escaping () -> Void, newProject: @escaping () -> Void, stop: @escaping () -> Void,
+                showWorkspace: (() -> Void)? = nil,
                 @ViewBuilder projectActions: @escaping () -> Projects = { EmptyView() },
                 @ViewBuilder fileActions: @escaping () -> Files = { EmptyView() },
                 @ViewBuilder chatActions: @escaping () -> Chats = { EmptyView() },
                 @ViewBuilder modelActions: @escaping () -> Models = { EmptyView() }) {
+        self.showWorkspace = showWorkspace
         self.canStartChat = canStartChat
         self.canCreateProject = canCreateProject
         self.canStop = canStop
@@ -33,16 +36,21 @@ public struct ChatWorkspaceCommands<Projects: View, Files: View, Chats: View, Mo
         self.modelActions = modelActions
     }
 
+    private func showChat() {
+        if let showWorkspace { showWorkspace() }
+        else { openWindow(id: "main") }
+    }
+
     public var body: some Commands {
         CommandGroup(replacing: .newItem) {
             Button("New Chat") {
-                openWindow(id: "main")
+                showChat()
                 newChat()
             }
             .keyboardShortcut("n")
             .disabled(!canStartChat)
             Button("New Project…") {
-                openWindow(id: "main")
+                showChat()
                 newProject()
             }
             .keyboardShortcut("n", modifiers: [.command, .shift])
@@ -53,7 +61,7 @@ public struct ChatWorkspaceCommands<Projects: View, Files: View, Chats: View, Mo
             fileActions()
         }
         CommandMenu("Chat") {
-            Button("Show Chat") { openWindow(id: "main") }.keyboardShortcut("1")
+            Button("Show Chat") { showChat() }.keyboardShortcut("1")
             Button("Stop Response", action: stop).keyboardShortcut(".").disabled(!canStop)
             chatActions()
         }
