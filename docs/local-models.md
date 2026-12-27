@@ -49,6 +49,12 @@ scores come first. Hover over a score or expand a download to see the
 evidence. Language models have a capability score out of 100. Other model
 types have separate tasks and show a dash.
 
+**Popularity** shows the all-time [Hugging Face download count](https://huggingface.co/docs/hub/models-download-stats)
+for a repository. Hover to see its name and the date the catalog collected
+the count. Files from one repository share a total. Ollama listings and
+other sources without a published count show a dash. Click **Popularity**
+to see the most downloaded repositories first. It has no effect on Score.
+
 An unmarked score is the median quality for that GGUF across selected
 [Kingy Local AI Scoreboard](https://kingy.ai/local-ai-scoreboard/) runs.
 Kingy AI tests nine tasks three times each. Fritz compares the full file

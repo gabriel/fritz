@@ -25,7 +25,8 @@ Compare [local models](https://getfritz.app/catalog#local) by download size,
 estimated RAM and context window, or check [remote models](https://getfritz.app/catalog#remote)
 for provider pricing and limits. Filter by capabilities such as reasoning and
 tool use. **Models → Local Models…** opens with the highest capability
-[**Score**](docs/local-models.md#compare-models) first. Choose **Families**
+[**Score**](docs/local-models.md#compare-models) first. Sort by **Popularity**
+for all-time Hugging Face downloads across each repository. Choose **Families**
 to collapse groups or **Show Only** to compare one family by version, size
 and quantization. **≈** marks estimates. Select a model for the tested
 files, hardware and download controls. Choose

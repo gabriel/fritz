@@ -428,6 +428,10 @@ the following surfaces, include these behaviors:
   Clear Local, quit and relaunch, and verify both sources appear. Check
   searching by family and model name. Click each sortable column header twice
   and verify the sort direction changes. Restore For This Mac from the menu.
+  Check that Score and Popularity stay visible at minimum width. Click
+  Popularity and verify that the largest all-time download count comes first.
+  Hover for the repository and date. Check that sibling variants share a
+  count and that missing counts sort last in both directions.
   Check numeric ordering for Score, Version, Size, Active, Download, Est. RAM
   and Context, including mixed units and unavailable values. Compare Quant
   and Variant independently for IQ1_M and IQ3_XXS. Check that the Context sort uses the first

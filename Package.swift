@@ -11,8 +11,8 @@ let package = Package(
         .library(name: "FritzUpdates", targets: ["FritzUpdates"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/gabriel/swift-component-catalog.git", revision: "8167c1abacb0bf090c79c5f4b8a9490ed7e31f72"),
-        .package(url: "https://github.com/gabriel/model-catalog.git", revision: "cea7ca531b058168b22dab65d3dc612165f2af7f"),
+        .package(url: "https://github.com/gabriel/swift-component-catalog.git", revision: "9b071960a01a19c5657f54ee1af7eaa25ec8b895"),
+        .package(url: "https://github.com/gabriel/model-catalog.git", revision: "4606abdc2339e4f5ea878f4ebbc3f0406401259e"),
         .package(url: "https://github.com/pointfreeco/swift-snapshot-testing", exact: "1.19.7"),
         .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.1"),
     ],
