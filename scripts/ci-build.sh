@@ -40,6 +40,7 @@ for app in "$webkit_app" "$chromium_app"; do
   test -f "$app/Contents/Resources/Licenses/swift-component-catalog.txt"
   test -f "$app/Contents/Resources/Licenses/Bonsplit.txt"
   test -f "$app/Contents/Resources/Licenses/Epoch-AI.txt"
+  test -f "$app/Contents/Resources/Licenses/Kingy-AI.txt"
   service=$(plutil -extract FritzKeychainService raw "$plist")
   [[ "$service" == dev.fritz.provider-credentials.* ]]
   test "$service" = "$(plutil -extract FritzSessionKeychainService raw "$plist")"

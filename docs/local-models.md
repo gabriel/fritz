@@ -46,19 +46,28 @@ download running. Reopen it to check progress or stop the download.
 
 Local Models opens with **Local**, **List** and **Score** selected. Higher
 scores come first. Hover over a score or expand a download to see the
-evidence. Scores estimate general chat capability out of 100. Other model
+evidence. Language models have a capability score out of 100. Other model
 types have separate tasks and show a dash.
 
-A matching [Epoch AI ECI](https://epoch.ai/eci) describes the base model
-before quantization. Fritz subtracts 60 and limits that baseline to 0–100.
-The ≈ mark indicates an estimate without a matching ECI. It starts at 50
-for 4B parameters and changes by five points per doubling or halving, within
-25–70. Unknown size starts at 50. When [chat checks](../evals/results/2026-12-14-local-models.md)
-exist for this exact file, they contribute 30% and the baseline contributes
-70%. Otherwise the baseline stands alone. The three checks cover retaining
-details, revising an answer and doing time arithmetic. The two file tasks
-have no effect on the order. Scores are estimates and a single run gives
-limited evidence about your own tasks.
+An unmarked score is the median quality for that GGUF across selected
+[Kingy Local AI Scoreboard](https://kingy.ai/local-ai-scoreboard/) runs.
+Kingy AI tests nine tasks three times each. Fritz compares the full file
+hash and uses Mac results when available, then other consumer hardware.
+The details show the tested files, machines and tokens per second. Speed
+and hardware fit have no effect on this score.
+
+**≈** marks an estimate. Fritz first looks for measured results on other
+builds of the same model release, then the [Epoch AI ECI](https://epoch.ai/eci)
+for the upstream model, subtracting 60 and limiting it to 0–100. The last
+fallback starts at 50 for 4B parameters and changes by five points per
+doubling or halving, within 25–70. Unknown size starts at 50.
+
+When [chat checks](../evals/results/2026-12-14-local-models.md) exist for
+this exact file, they contribute 30% of an estimate and its baseline
+contributes 70%. Otherwise the baseline stands alone. The three checks cover
+retaining details, revising an answer and doing time arithmetic. The two
+file tasks have no effect on the order. These estimates are for browsing.
+Small differences across builds or tests may not carry over to your tasks.
 
 Choose **For This Mac** for up to three picks from different families. Each
 meets the Mac’s memory and Metal requirements and passed all three chat

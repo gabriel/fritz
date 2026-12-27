@@ -404,12 +404,14 @@ the following surfaces, include these behaviors:
   errors, linear progress, memory warnings, and navigation to Model Storage in
   Settings. Check Command-Q with setup open.
   With fresh preferences, Local Models selects Local, List and Score.
-  Check highest scores first, the ≈ mark on estimates without a matching
-  Epoch AI score and the evidence in a model’s details. Choose For This Mac
+  Check highest scores first. Qwen3.8 27B shows a measured score with the
+  tested files, machines and throughput in its details. Qwen4 IQ3_XXS
+  shows ≈ and identifies the other builds used for comparison. Choose For This Mac
   and check that eligible picks represent distinct families, other results
   include untested and larger models, and standalone Ollama listings are hidden.
   In Families, collapse a group during a transfer and verify the selection clears
-  and the transfer continues. Focus the closed group with Show Only, check
+  and the transfer continues. Reopen the group and check the details stay
+  closed. Collapse it again. Focus the closed group with Show Only, check
   search and shuffle stay in that family, then return to All Families and
   verify the group is still closed. Relaunch and use Expand All Families.
   Switch between List and Families with a selection. Verify the same results,

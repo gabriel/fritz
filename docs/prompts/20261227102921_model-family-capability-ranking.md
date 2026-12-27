@@ -16,3 +16,13 @@
 ## Delegated prompt for GPT-6 Luna
 
 > Monitor the ready PR for gabriel/fritz branch codex/model-family-capability-ranking. Work only in /Users/gabe/.codex/worktrees/0185/fritz and follow its AGENTS.md. Verify all automatic jobs on the latest head through completion. If the Mac mini is offline report it and keep monitoring without local tests or app launches. Diagnose failures, coordinate with me before editing, fix failures caused by this change, commit and push any necessary corrections and recheck each updated head until green. No merges, deploys, model downloads, runner changes or unrelated edits. Report the PR, SHA, results, run links and blockers. This prompt is logged in docs/prompts/20261227102921_model-family-capability-ranking.md.
+
+## User follow-up
+
+> are there any good benchmarska and scoring for local models on consumer hardware (like Qwen 4?) find the best one and use that.. maybe check&#x20;
+>
+> - **llm-bench.io**
+
+## Delegated benchmark follow-up for GPT-6 Luna
+
+> Recheck all automatic jobs after the consumer benchmark update on the latest head of gabriel/fritz#418 as GPT-6 Luna, working only in /Users/gabe/.codex/worktrees/0185/fritz. Keep watching through completion, including if runner-ci is offline. Use longer intervals while blocked and report only meaningful status changes. Diagnose failures, coordinate before editing, fix regressions from this change, commit and push corrections, then recheck any updated head. No local tests, launches, downloads of models, runner changes, merges or deployment. Report the SHA and run links. This follow-up is logged in docs/prompts/20261227102921_model-family-capability-ranking.md.
