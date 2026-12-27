@@ -43,3 +43,7 @@
 ## Native mention editor and browser changes
 
 > Monitor the latest head of gabriel/fritz PR #413 with the native mention editor and the gallery capture changes. Check every job including the aggregate until complete and report the SHA and run URL. Alert me to failures. Leave changes to the catalog to me and notify me before editing this checkout.
+
+## Monitor the split-pane preview verification
+
+> Monitor the new head of gabriel/fritz PR #413 with the catalog’s split-pane preview check. Verify every job through completion, report the head SHA, run link, any blockers and preview artifact availability. Keep the original instructions in effect.
