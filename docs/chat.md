@@ -208,10 +208,23 @@ to bring back the original prompt.
 
 ## Skills
 
-A skill gives Fritz reusable instructions for a task. On Mac, choose
-**Context → Skills**, expand **Instructions** under **morning-briefing** and
-enable it. Try “Give me my morning briefing” or “/morning-briefing”. Select
-your [calendars and reminders](connected-apps.md) first to include those sources.
+A skill gives Fritz reusable instructions for a task. On Mac, open
+**Context → Skills**, expand **Instructions** to review a skill and turn it on.
+The following skills are disabled by default and use only the tools you allow.
+
+- **Browser Use** (`browser-use`) can research public pages or work with a
+  [tab you share with @](browser.md#share-a-tab-with-chat). Try “/browser-use
+  Which delivery option is selected?” with the tab mentioned in the same message.
+- **Computer Use** (`computer-use`) works with [connected apps](connected-apps.md)
+  and [attached folders](folder-actions.md). Try “/computer-use Find the meeting
+  invitation in Mail, check my calendar and draft a reply.” You review and
+  send the draft. Fritz has no general screen, mouse or keyboard control.
+- **Morning Briefing** (`morning-briefing`) summarizes your day. Select your
+  [calendars and reminders](connected-apps.md) first, then try “/morning-briefing”.
+
+When you upgrade, Fritz adds Browser Use and Computer Use once, keeping any
+existing skills with those names. If your list is full, make space and restart
+Fritz. Removing a skill keeps it out of the list on later launches.
 
 The selected chat model sees the names and descriptions of enabled skills for
 this chat. It can request instructions with `load_skill` when you name a

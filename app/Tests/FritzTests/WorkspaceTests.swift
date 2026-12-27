@@ -531,7 +531,6 @@ private extension WorkspaceStore {
         }
         let request = #"{"name":"orchestration"}"#
         let skill = try ChatSkill.orchestration.get()
-        XCTAssertEqual(settings.skills, [.morningBriefing])
         XCTAssertThrowsError(try settings.setSkills([skill]))
         let initial = try parameters()
         XCTAssertEqual(initial["skills"] as? [String: String], ["orchestration": skill.description])
@@ -811,7 +810,7 @@ private extension WorkspaceStore {
                                                           with: "\(path) → Model Roles and Worker Agents"), enabled: true)
             try database.set([previous], for: "skills")
             let migrated = AppSettings(database: database)
-            XCTAssertTrue(migrated.skills.isEmpty)
+            XCTAssertFalse(migrated.hasOrchestrationConflict)
             XCTAssertEqual(migrated.activeSkills(for: migrated.legacyOrchestration), [bundled])
             XCTAssertTrue(AppSettings(database: database).legacyOrchestration.skill)
         }
@@ -821,9 +820,47 @@ private extension WorkspaceStore {
         try other.set([custom], for: "skills")
         let existing = AppSettings(database: other)
         XCTAssertTrue(existing.hasOrchestrationConflict)
-        XCTAssertEqual(existing.skills, [custom])
+        XCTAssertTrue(existing.skills.contains(custom))
         XCTAssertFalse(ProjectEditorRequest(newProjectWith: existing).draft.configuration.orchestration.enabled)
         XCTAssertTrue(existing.activeSkills(for: existing.legacyOrchestration).isEmpty)
+    }
+
+    func testBundledSkillsStartDisabledAndLoadOnRequestAfterEnabling() async throws {
+        let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: try directory())
+        try await workspace.openTestProject()
+        let chat = try XCTUnwrap(workspace.selectedChat)
+        let settings = workspace.appSettings
+        let initial = chat.contextOptions
+        XCTAssertTrue(settings.skills.contains(.morningBriefing))
+        var skills = settings.skills
+        for name in ["browser-use", "computer-use"] {
+            let index = try XCTUnwrap(skills.firstIndex { $0.name == name })
+            let request = #"{"name":"\#(name)"}"#
+            XCTAssertNotNil(initial.loadSkill(request)["error"])
+            skills[index].enabled = true
+            try settings.setSkills(skills)
+            XCTAssertEqual(chat.contextOptions.loadSkill(request)["instructions"] as? String, skills[index].instructions)
+        }
+        await workspace.shutdown()
+    }
+
+    func testBundledSkillUpgradePreservesImportsCapacityAndRemovals() throws {
+        let database = AppDatabase(directory: try directory())
+        let custom = ChatSkill(name: "browser-use", description: "Custom", instructions: "Read only.", enabled: true)
+        let imports = [custom] + (1..<ChatSkill.maximumCount).map {
+            ChatSkill(name: "custom-\($0)", description: "Example", instructions: "Summarize.")
+        }
+        try database.set(imports, for: "skills")
+        let full = AppSettings(database: database)
+        XCTAssertEqual(full.skills, imports)
+        try full.setSkills(Array(imports.dropLast()))
+
+        let upgraded = AppSettings(database: database)
+        XCTAssertEqual(upgraded.activeSkills(for: nil), [custom])
+        XCTAssertEqual(upgraded.skills.count, ChatSkill.maximumCount)
+        XCTAssertTrue(upgraded.skills.contains { $0.name == "computer-use" && !$0.enabled })
+        try upgraded.setSkills([])
+        XCTAssertTrue(AppSettings(database: database).skills.isEmpty)
     }
 
     func testWorkspaceSkillsAdvertiseMetadataAndServeOnlyEnabledCopiesForThisTurn() async throws {

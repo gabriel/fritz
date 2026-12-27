@@ -74,7 +74,7 @@ follow-up questions, time calculations, file actions and reminder intent.
 4. Ask a question. Fritz saves the reply and your next draft. Open
    [**Context**](docs/chat.md#context-and-browsing) with the brain in the toolbar
    and choose a section in the sidebar to edit prompts, manage memories,
-   [import skills](docs/chat.md#skills) or configure tools. **Overview** shows
+   [enable or import skills](docs/chat.md#skills) or configure tools. **Overview** shows
    the assembled prompt and token estimate. Click the free-memory indicator
    at the top right to open **Local Models** or **Remote Models**. In a project,
    choose **Orchestration** there to open **Project Settings**.
