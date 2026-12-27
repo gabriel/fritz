@@ -278,7 +278,8 @@ private extension WorkspaceStore {
             try await layoutUntil({
                 guard sidebarItem.isCollapsed == expectedCollapsed else { return false }
                 if expectedCollapsed {
-                    return sidebar.isHiddenOrHasHiddenAncestor || sidebar.superview == nil
+                    return chatPane.frame.width >= split.bounds.width - 1 &&
+                        (sidebar.isHiddenOrHasHiddenAncestor || sidebar.window == nil)
                 }
                 return sidebar.window === window && !sidebar.isHiddenOrHasHiddenAncestor &&
                     abs(chatPane.frame.width - originalWidth) <= 1

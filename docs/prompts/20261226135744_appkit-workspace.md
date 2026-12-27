@@ -25,3 +25,7 @@
 ## Delegated sidebar transition verification
 
 > Please fix the #411 sidebar test race. The size and isCollapsed can reach their target while the native animation is still running. Await AppKit animation completion around each real actions.toggleSidebar() (NSAnimationContext.runAnimationGroup with completion), and verify the sidebar has actually hidden or detached before reopening and is visible again after the second toggle. Retain the frame, width, draft and browser assertions. Avoid fixed delays, retries and production workarounds. Use the test-audit skill. Run mise build and git diff --check, include the updated workspace prompt log I am writing in the commit, push, and monitor every check on the new head to completion. Coordinate if the failure persists.
+
+## Collapsed chat width check
+
+> Please restore the original collapsed chat width guard in toggleSidebarAndWait. When collapsed require both chatPane.frame.width >= split.bounds.width - 1 and (sidebar.isHiddenOrHasHiddenAncestor || sidebar.window == nil). Keep the new animation completion and expanded-width checks intact. Include the prompt log update I’m writing. Commit, push and monitor the new head.
