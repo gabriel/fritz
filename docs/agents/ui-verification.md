@@ -232,6 +232,8 @@ the following surfaces, include these behaviors:
   Check that **Free and cached** plus **Pageable app memory** matches **Available memory**
   within rounding. Compare the toolbar percentage, help and VoiceOver value with
   the available and total GiB. Allow for the two-second refresh interval.
+  Review the idle button and popover in `model-status-*.png` and the running
+  model in `sessions-*.png` in the light and dark catalog previews.
   Verify Local Models and Remote Models are available in both cases. In a project,
   verify Orchestration opens that project’s settings. Check keyboard navigation
   and confirm each action dismisses the popover before opening its destination.
