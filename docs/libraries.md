@@ -202,7 +202,7 @@ model store, and `local::generate_with_engine` uses that host-created engine.
 
 ## Tabs and split panes
 
-Swift Component Catalog exports [Bonsplit](https://github.com/gabriel/swift-component-catalog/tree/037262907657771e5f12de5c42c496bf96563b13/Packages/Bonsplit),
+Swift Component Catalog exports [Bonsplit](https://github.com/gabriel/swift-component-catalog/tree/965476cdf46cd9c8b00298e61c7c24646f277999/Packages/Bonsplit),
 a self-contained MIT-licensed package. It includes the REL tab customization: rounded selected
 tab shoulders, adaptive strip/content/hover colors, reserved close targets,
 passive AppKit hover tracking, compact tabs with tail-truncated titles and reduced
@@ -558,9 +558,15 @@ Place it in `ChatComposer`'s accessory builder when a provider needs configurati
 the host owns the setup flow and decides when to show the action.
 
 Use `ChatProjectSetup` and `ChatProjectSettings` for project editing.
-`ChatProjectsSplitView`, `ChatWorkspaceToolbar` and `ChatHistoryPopover` share
-navigation, search, archiving and deletion. For an inline thread list like
-Hancho’s, put `ProjectChatThreads` in the sidebar of a `NavigationSplitView`.
+Use `ChatProjectsSidebar` for the SwiftUI project list inside an AppKit split,
+or `ChatProjectsSplitView` for a complete SwiftUI split. Pass `showWorkspace`
+to `ChatWorkspaceCommands` when an app owns its main window directly. SwiftUI
+hosts can keep the default `main` window identifier.
+`ChatWorkspaceToolbar` and `ChatHistoryPopover` share navigation, search,
+archiving and deletion.
+
+For an inline thread list like Hancho’s, put `ProjectChatThreads` in the sidebar
+of a `NavigationSplitView`.
 Conform the host’s projects to `ChatThreadProject` and chats to `ChatThreadItem`
 or use `ChatHistoryItem`. Supply stable chat IDs across projects, pass the
 current project and chat IDs, and handle selection, edits and delete

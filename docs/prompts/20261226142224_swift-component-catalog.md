@@ -47,3 +47,7 @@
 ## Monitor the split-pane preview verification
 
 > Monitor the new head of gabriel/fritz PR #413 with the catalog’s split-pane preview check. Verify every job through completion, report the head SHA, run link, any blockers and preview artifact availability. Keep the original instructions in effect.
+
+## Integrate the AppKit workspace from Fritz #411
+
+> Monitor the latest head of gabriel/fritz PR #413 after integrating merged PR #411 and the shared project sidebar. Verify all jobs and preview artifact availability through completion. Report the head SHA, CI link and blockers. Keep the original instructions in effect.

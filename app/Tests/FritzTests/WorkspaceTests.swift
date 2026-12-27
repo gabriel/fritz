@@ -4,6 +4,7 @@ import SwiftUI
 import XCTest
 import Fritz
 import FritzState
+import FritzUI
 import FritzUpdates
 @testable import FritzApp
 
@@ -195,67 +196,103 @@ private extension WorkspaceStore {
     }
 
     func testResizingKeepsBothProjectColumnsInsideTheWindow() async throws {
-        let agent = AgentClient()
-        let workspace = WorkspaceStore(agent: agent, dataDirectory: try directory())
-        try await workspace.openTestProject()
-        let chat = try XCTUnwrap(workspace.selectedChat)
-        chat.select(ChatModelOption(id: "test", displayName: "Qwen4 35B-A3B (IQ3_XXS)", provider: .fritz, modelID: "test"))
-        let database = workspace.database
-        let tabs = BrowserTabs(database: database)
-        let detail = ChatView(store: chat, providers: ProviderStore(agent: agent, database: database),
-                              localModels: LocalModelRuntimeStore(agent: agent), openModels: { _ in },
-                              configureOrchestration: nil, browserTabs: tabs,
-                              calendar: CalendarAccess(database: database),
-                              integrations: DesktopIntegrations(database: database, agent: agent), showMemories: { _ in })
-        let host = NSHostingView(rootView: BrowserWorkspace(tabs: tabs) {
-            ProjectsSplitView(workspace: workspace, editor: .constant(nil)) { detail }
-        }.fritzWindowBackground())
-        host.sizingOptions = []
-        let window = NSWindow(contentRect: NSRect(x: -10_000, y: -10_000, width: 960, height: 680),
-                              styleMask: [.titled, .resizable], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        window.contentView = host
-        window.orderBack(nil)
-        defer { window.close() }
-
-        func findSplit(in view: NSView) -> NSSplitView? {
-            if let split = view as? NSSplitView { return split }
-            for child in view.subviews {
-                if let split = findSplit(in: child) { return split }
+        let profile = DataProfile(id: UUID(), name: "Window fixture")
+        let state = FritzState(profile: profile, root: try directory())
+        let suite = try XCTUnwrap(profile.preferencesSuite)
+        let tabs = state.browserTabs
+        defer {
+            tabs.shutDown()
+            state.preferences.removePersistentDomain(forName: suite)
+            for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasSuffix(state.sidebarAutosaveName) {
+                UserDefaults.standard.removeObject(forKey: key)
             }
-            return nil
         }
-        host.layoutSubtreeIfNeeded()
-        let split = try XCTUnwrap(findSplit(in: host))
+        try await state.workspace.openTestProject()
+        let chat = try XCTUnwrap(state.workspace.selectedChat)
+        chat.select(ChatModelOption(id: "test", displayName: "Qwen4 35B-A3B (IQ3_XXS)", provider: .fritz, modelID: "test"))
+        chat.draft = "Keep this draft"
+
+        let actions = WorkspaceWindowActions()
+        let controller = WorkspaceWindowController(preferences: state.preferences, browser: tabs.sidebar, actions: actions) {
+            FritzWorkspaceView(state: state, actions: actions)
+        }
+        let window = try XCTUnwrap(controller.window)
+        let host = try XCTUnwrap(window.contentView)
+        window.setFrameOrigin(NSPoint(x: -10_000, y: -10_000))
+        window.orderBack(nil)
+        defer { controller.close() }
+
+        func layoutUntil(_ condition: () -> Bool, diagnostic: () -> String = { "" },
+                         file: StaticString = #filePath, line: UInt = #line) async throws {
+            let deadline = ContinuousClock.now + .seconds(3)
+            repeat {
+                host.layoutSubtreeIfNeeded()
+                if condition() { return }
+                try await Task.sleep(for: .milliseconds(10))
+            } while ContinuousClock.now < deadline
+            XCTFail("Workspace did not finish updating: \(diagnostic())", file: file, line: line)
+        }
+
+        try await layoutUntil { window.toolbar?.items.isEmpty == false && actions.split != nil }
+        XCTAssertEqual(window.toolbarStyle, .unified)
+        XCTAssertEqual(window.titleVisibility, .hidden)
+        let columns = try XCTUnwrap(actions.split)
+        XCTAssertEqual(columns.splitViewItems.count, 2)
+        let sidebarItem = try XCTUnwrap(columns.splitViewItems.first)
+        let split = columns.splitView
         split.setPosition(316, ofDividerAt: 0)
         let sidebar = try XCTUnwrap(split.arrangedSubviews.first)
         let chatPane = try XCTUnwrap(split.arrangedSubviews.last)
         for width: CGFloat in [792, 540, 960] {
+            window.appearance = NSAppearance(named: width == 540 ? .darkAqua : .aqua)
             window.setContentSize(NSSize(width: width, height: 680))
             host.layoutSubtreeIfNeeded()
             let left = sidebar.convert(sidebar.bounds, to: host)
             let right = chatPane.convert(chatPane.bounds, to: host)
-            XCTAssertGreaterThan(left.width, 0)
+            XCTAssertGreaterThanOrEqual(left.width, ChatLayout.minimumSidebarWidth)
+            XCTAssertLessThanOrEqual(left.width, ChatLayout.maximumSidebarWidth)
             XCTAssertGreaterThanOrEqual(left.minX, 0, "Sidebar clipped at \(width)")
             XCTAssertLessThanOrEqual(right.maxX, width, "Chat clipped at \(width)")
             // The native detail background can extend under the sidebar.
             let visibleChatWidth = min(width, right.maxX) - max(left.maxX, right.minX)
-            XCTAssertGreaterThanOrEqual(visibleChatWidth, 320, "Composer squeezed at \(width)")
+            XCTAssertGreaterThanOrEqual(visibleChatWidth, ChatLayout.minimumDetailWidth, "Composer squeezed at \(width)")
         }
+
+        window.setContentSize(NSSize(width: 960, height: 680))
+        host.layoutSubtreeIfNeeded()
+        split.setPosition(316, ofDividerAt: 0)
+        host.layoutSubtreeIfNeeded()
+        let originalWidth = chatPane.frame.width
+        let frameDiagnostics = {
+            "window=\(host.bounds), split=\(split.bounds), sidebar=\(sidebar.frame), " +
+                "chat=\(chatPane.frame), sidebarCollapsed=\(sidebarItem.isCollapsed)"
+        }
+        func toggleSidebarAndWait(isCollapsed expectedCollapsed: Bool) async throws {
+            await withCheckedContinuation { continuation in
+                NSAnimationContext.runAnimationGroup { _ in
+                    actions.toggleSidebar()
+                } completionHandler: {
+                    continuation.resume()
+                }
+            }
+            try await layoutUntil({
+                guard sidebarItem.isCollapsed == expectedCollapsed else { return false }
+                if expectedCollapsed {
+                    return chatPane.frame.width >= split.bounds.width - 1 &&
+                        (sidebar.isHiddenOrHasHiddenAncestor || sidebar.window == nil)
+                }
+                return sidebar.window === window && !sidebar.isHiddenOrHasHiddenAncestor &&
+                    abs(chatPane.frame.width - originalWidth) <= 1
+            }, diagnostic: frameDiagnostics)
+        }
+        try await toggleSidebarAndWait(isCollapsed: true)
+        try await toggleSidebarAndWait(isCollapsed: false)
+        XCTAssertTrue(actions.split === columns)
+        XCTAssertTrue(state.workspace.selectedChat === chat)
+        XCTAssertEqual(chat.draft, "Keep this draft")
 
         tabs.newTab()
-        defer { tabs.shutDown() }
         let page = try XCTUnwrap(tabs.selectedTab?.page)
-        func layoutUntilTabVisible(_ visible: Bool) async throws {
-            let deadline = ContinuousClock.now + .seconds(2)
-            repeat {
-                host.layoutSubtreeIfNeeded()
-                if (page.view.window != nil) == visible { return }
-                try await Task.sleep(for: .milliseconds(10))
-            } while ContinuousClock.now < deadline
-            XCTFail("Browser tab visibility did not change to \(visible)")
-        }
-
         for width: CGFloat in [960, 720] {
             window.setContentSize(NSSize(width: width, height: 680))
             host.layoutSubtreeIfNeeded()
@@ -264,7 +301,7 @@ private extension WorkspaceStore {
             let conversation = chatPane.convert(chatPane.bounds, to: host)
 
             tabs.sidebar.show()
-            try await layoutUntilTabVisible(true)
+            try await layoutUntil { page.view.window === window && actions.browser != nil }
             let expanded = window.frame
             XCTAssertGreaterThan(expanded.width, original.width)
             XCTAssertEqual(expanded.origin, original.origin)
@@ -276,7 +313,7 @@ private extension WorkspaceStore {
             XCTAssertEqual(window.frame, expanded, "Opening a preview must not grow the window twice")
 
             tabs.sidebar.toggle()
-            try await layoutUntilTabVisible(false)
+            try await layoutUntil { page.view.window == nil && actions.browser == nil }
             XCTAssertEqual(window.frame, original)
             XCTAssertEqual(sidebar.convert(sidebar.bounds, to: host), projects)
             XCTAssertEqual(chatPane.convert(chatPane.bounds, to: host), conversation)
@@ -284,36 +321,53 @@ private extension WorkspaceStore {
         }
     }
 
-    func testBrowserMeasuresEachWorkspaceWindowWhenAlreadyPresented() async throws {
+    func testBrowserMeasuresEachWorkspaceWindowWhenAlreadyPresented() throws {
         let tabs = BrowserTabs(database: AppDatabase(directory: try directory()))
         defer { tabs.shutDown() }
-        // The menu can ask for the browser before a workspace exists.
-        tabs.sidebar.show()
-        let host = NSHostingView(rootView: BrowserWorkspace(tabs: tabs) { Color.clear })
-        host.sizingOptions = []
+        let actions = WorkspaceWindowActions()
+        let suite = "dev.fritz.tests.\(UUID())"
+        let preferences = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { preferences.removePersistentDomain(forName: suite) }
+
+        func makeController() -> WorkspaceWindowController {
+            WorkspaceWindowController(preferences: preferences, browser: tabs.sidebar, actions: actions) {
+                BrowserWorkspace(tabs: tabs, actions: actions) { Color.clear }
+            }
+        }
+
         for width: CGFloat in [720, 960] {
-            let window = NSWindow(contentRect: NSRect(x: -10_000, y: -10_000, width: width, height: 680),
-                                  styleMask: [.titled, .resizable], backing: .buffered, defer: false)
-            window.isReleasedWhenClosed = false
-            defer { window.close() }
+            let original = makeController()
+            let window = try XCTUnwrap(original.window)
             window.orderBack(nil)
             window.setContentSize(NSSize(width: width, height: 680))
-            window.contentView = host
-            host.layoutSubtreeIfNeeded()
+            window.setFrameOrigin(try XCTUnwrap(window.screen).visibleFrame.origin)
             let baseline = window.frame
-            let deadline = ContinuousClock.now + .seconds(2)
-            while window.frame.width == baseline.width, ContinuousClock.now < deadline {
-                try await Task.sleep(for: .milliseconds(10))
-            }
-            XCTAssertGreaterThan(window.frame.width, baseline.width)
-            XCTAssertEqual(tabs.sidebar.reservedWidth, window.frame.width - baseline.width)
-            if width == 960 {
-                let expanded = window.frame
-                tabs.sidebar.toggle()
-                XCTAssertEqual(window.frame.size, baseline.size)
-                XCTAssertEqual(window.frame.origin, expanded.origin)
-            }
-            window.contentView = nil
+            original.close()
+            XCTAssertFalse(actions.isOpen)
+
+            // The menu can ask for the browser before a workspace exists.
+            tabs.sidebar.show()
+            let presented = makeController()
+            let expandedWindow = try XCTUnwrap(presented.window)
+            expandedWindow.orderBack(nil)
+            let expanded = expandedWindow.frame
+            XCTAssertGreaterThan(expanded.width, baseline.width)
+            XCTAssertEqual(tabs.sidebar.reservedWidth, expanded.width - baseline.width)
+            presented.close()
+            XCTAssertEqual(tabs.sidebar.reservedWidth, 0)
+            XCTAssertNil(tabs.sidebar.windowController)
+            XCTAssertNil(actions.browser)
+
+            let reopened = makeController()
+            defer { reopened.close() }
+            let restored = try XCTUnwrap(reopened.window)
+            restored.orderBack(nil)
+            XCTAssertTrue(actions.isOpen)
+            XCTAssertEqual(restored.frame.width, expanded.width, "Restoring must not expand the window twice")
+            let origin = restored.frame.origin
+            tabs.sidebar.toggle()
+            XCTAssertEqual(restored.frame.size, baseline.size)
+            XCTAssertEqual(restored.frame.origin, origin)
         }
     }
 

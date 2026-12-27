@@ -175,14 +175,14 @@ final class BrowserTabs: @preconcurrency BonsplitDelegate {
 @MainActor @Observable
 final class BrowserSidebar {
     private(set) var isPresented = false
-    fileprivate(set) var reservedWidth: CGFloat = 0
-    @ObservationIgnored fileprivate weak var host: BrowserWindowHost?
+    var reservedWidth: CGFloat = 0
+    @ObservationIgnored weak var windowController: WorkspaceWindowController?
 
     var panelWidth: CGFloat { max(320, reservedWidth) }
 
     func toggle() {
         isPresented.toggle()
-        host?.resizeWindow()
+        windowController?.resizeForBrowser()
     }
 
     func show() {
@@ -192,6 +192,7 @@ final class BrowserSidebar {
 
 struct BrowserWorkspace<Content: View>: View {
     let tabs: BrowserTabs
+    let actions: WorkspaceWindowActions
     @ViewBuilder let content: () -> Content
     private var sidebar: BrowserSidebar { tabs.sidebar }
 
@@ -203,7 +204,7 @@ struct BrowserWorkspace<Content: View>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .overlay(alignment: .trailing) {
                     if sidebar.isPresented {
-                        BrowserPanel(tabs: tabs)
+                        BrowserPanel(tabs: tabs, actions: actions)
                             .clipShape(.rect(cornerRadius: FritzWindowStyle.cornerRadius))
                             .padding([.horizontal, .bottom], 8)
                             .frame(width: sidebar.panelWidth)
@@ -212,98 +213,14 @@ struct BrowserWorkspace<Content: View>: View {
                     }
                 }
         }
-        .frame(minWidth: ChatLayout.minimumWindowWidth, minHeight: 440)
-        .background(BrowserWindowAnchor(sidebar: sidebar))
+        .frame(minWidth: ChatLayout.minimumWindowWidth, minHeight: ChatLayout.minimumWindowHeight)
         .onChange(of: tabs.session) { tabs.saveSession() }
-    }
-}
-
-private struct BrowserWindowAnchor: NSViewRepresentable {
-    let sidebar: BrowserSidebar
-
-    func makeNSView(context: Context) -> BrowserWindowHost { BrowserWindowHost() }
-
-    func updateNSView(_ view: BrowserWindowHost, context: Context) {
-        view.sidebar = sidebar
-    }
-
-    static func dismantleNSView(_ view: BrowserWindowHost, coordinator: ()) {
-        view.sidebar = nil
-    }
-}
-
-/// Window expansion belongs to the attached window, even when the same tabs
-/// outlive a closed workspace or Show Browser runs before the window opens.
-private final class BrowserWindowHost: NSView {
-    private weak var attachedWindow: NSWindow?
-    private var expansion: CGFloat = 0
-    weak var sidebar: BrowserSidebar? {
-        didSet {
-            guard oldValue !== sidebar else { return }
-            if oldValue?.host === self { oldValue?.host = nil }
-            attach()
-        }
-    }
-
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-    override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
-        attach()
-    }
-
-    private func attach() {
-        NotificationCenter.default.removeObserver(self)
-        guard let sidebar, let window else {
-            if sidebar?.host === self { sidebar?.host = nil }
-            return
-        }
-        if attachedWindow !== window {
-            expansion = 0
-            attachedWindow = window
-        }
-        sidebar.host = self
-        for name in [NSWindow.didEnterFullScreenNotification, NSWindow.didExitFullScreenNotification] {
-            NotificationCenter.default.addObserver(self, selector: #selector(fullScreenChanged),
-                                                   name: name, object: window)
-        }
-        // Wait for the scene to finish installing its initial frame.
-        DispatchQueue.main.async { [weak self, weak window] in
-            guard let self, self.window === window else { return }
-            self.resizeWindow()
-        }
-    }
-
-    @objc private func fullScreenChanged(_ notification: Notification) {
-        resizeWindow()
-    }
-
-    func resizeWindow() {
-        guard let sidebar, sidebar.host === self, let window else { return }
-        // Preserve the windowed expansion until AppKit restores its frame on exit.
-        if window.styleMask.contains(.fullScreen) {
-            sidebar.reservedWidth = 0
-            return
-        }
-        let frame = window.frame
-        var target = frame
-        if sidebar.isPresented {
-            if expansion == 0, let screen = window.screen ?? NSScreen.main {
-                target.size.width += min(520, max(0, screen.visibleFrame.maxX - frame.maxX))
-                if target != frame { window.setFrame(target, display: false) }
-                expansion = max(0, window.frame.width - frame.width)
-            }
-        } else if expansion > 0 {
-            target.size.width = max(ChatLayout.minimumWindowWidth, frame.width - expansion)
-            if target != frame { window.setFrame(target, display: false) }
-            expansion = 0
-        }
-        sidebar.reservedWidth = expansion
     }
 }
 
 struct BrowserPanel: View {
     let tabs: BrowserTabs
+    let actions: WorkspaceWindowActions
     @State private var dataActions = BrowserDataActions()
     @State private var importing = false
     @State private var filling = false
@@ -335,7 +252,26 @@ struct BrowserPanel: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .focusedSceneValue(\.browserActions, BrowserActions(
+        .onAppear { actions.browser = panelActions }
+        .sheet(isPresented: $importing) { BrowserImportSheet(actions: dataActions) }
+        .sheet(isPresented: $filling) {
+            if let fillPage { BrowserPasswordSheet(actions: dataActions, page: fillPage) }
+        }
+        .onChange(of: tabs.titles, initial: true) { tabs.updateTitles() }
+        .onChange(of: selectedTab?.id) {
+            addressFocused = selectedTab?.sessionEntry.url == nil
+        }
+        .onDisappear {
+            actions.browser = nil
+            dataActions.cancel()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .closeFritzBrowser)) { _ in
+            dataActions.cancel()
+        }
+    }
+
+    private var panelActions: BrowserActions {
+        BrowserActions(
             newTab: newTab, closeTab: closeSelectedTab, focusAddress: { addressFocused = true },
             reload: { selectedTab?.page?.reload() },
             previousTab: tabs.controller.selectPreviousTab,
@@ -353,19 +289,7 @@ struct BrowserPanel: View {
                     filling = true
                 }
             }
-        ))
-        .sheet(isPresented: $importing) { BrowserImportSheet(actions: dataActions) }
-        .sheet(isPresented: $filling) {
-            if let fillPage { BrowserPasswordSheet(actions: dataActions, page: fillPage) }
-        }
-        .onChange(of: tabs.titles, initial: true) { tabs.updateTitles() }
-        .onChange(of: selectedTab?.id) {
-            addressFocused = selectedTab?.sessionEntry.url == nil
-        }
-        .onDisappear { dataActions.cancel() }
-        .onReceive(NotificationCenter.default.publisher(for: .closeFritzBrowser)) { _ in
-            dataActions.cancel()
-        }
+        )
     }
 
     private func pageContent(_ tab: BrowserTab, page: BrowserPage) -> some View {
@@ -556,14 +480,11 @@ struct BrowserActions {
     let fillPassword: () -> Void
 }
 
-extension FocusedValues {
-    @Entry var browserActions: BrowserActions?
-}
-
 struct BrowserCommands: Commands {
     let sidebar: BrowserSidebar
     let showBrowser: () -> Void
-    @FocusedValue(\.browserActions) private var browser
+    let actions: WorkspaceWindowActions
+    private var browser: BrowserActions? { actions.isKey && sidebar.isPresented ? actions.browser : nil }
 
     var body: some Commands {
         CommandMenu("Browser") {

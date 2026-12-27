@@ -6,6 +6,10 @@ project and Local Models views in `FritzChatUI` from
 the host. Exercise the local-only presentation when changing those views.
 Hancho owns its app tests and screenshots in its repository.
 
+Check the project list in the catalog’s **Projects & History** example and
+the sample workspace. Fritz embeds the same `ChatProjectsSidebar` in an
+AppKit split. The [workspace tests](../../app/Tests/FritzTests/WorkspaceTests.swift)
+cover native window resizing, sidebar collapse and browser expansion.
 
 Use `mise build` for incremental Debug builds of the complete staged app during
 UI development and verification. Use the mock-provider setup in
@@ -23,7 +27,7 @@ the following surfaces, include these behaviors:
   stays closed until the next launch. Verify the composer is absent, New Chat,
   Previous Chats and Context are disabled, and the New Project button opens setup.
   Create a project and relaunch into chat.
-  Open New Project from the sidebar, File menu and ⇧⌘N. Each should start with
+  Open New Project from the toolbar, File menu and ⇧⌘N. Each should start with
   name and optional folder in the main window. Verify Continue checks the name
   before showing model and orchestration controls. Go Back and check that all
   choices survive another Continue. Confirm Project Settings stays a single sheet.
@@ -72,7 +76,12 @@ the following surfaces, include these behaviors:
   and Settings opening with Command-comma. Verify one chat detail and a collapsible sidebar.
   Widen the sidebar, then narrow the window to its minimum and expand it again.
   Check that the project folder icon and the full Send button stay visible with a long
-  model name. Collapse and reopen the sidebar at the narrow width and repeat after relaunch.
+  model name. At the narrow width, hide and show the sidebar from the toolbar
+  and with ⌃⌘S. Repeat after relaunch. Verify that opening another window or
+  sheet stops the shortcut and browser commands from acting on the workspace.
+  Close the workspace and reopen it using ⌘1, the Dock and Show Fritz in the
+  menu bar. Check for a single window with the saved frame, divider, draft
+  and one working toolbar. Repeat with the workspace minimized.
   Start a new chat with ⌘N, switch models, then reopen the first chat from
   Previous Chats. Check each draft and transcript after relaunch. Verify title
   search, archive, restore, delete cancellation and confirmed deletion. Check

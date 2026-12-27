@@ -1,5 +1,5 @@
 {
-  "originHash" : "f6e3c828a82428e68c095df4089b65286fdda22e83e8cd484ab90551fc4748b6",
+  "originHash" : "600136a0ebfadbc804611bdb2517f8b78f9897df84282f0d8a3af3e93106647f",
   "pins" : [
     {
       "identity" : "model-catalog",
@@ -23,7 +23,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/gabriel/swift-component-catalog.git",
       "state" : {
-        "revision" : "037262907657771e5f12de5c42c496bf96563b13"
+        "revision" : "965476cdf46cd9c8b00298e61c7c24646f277999"
       }
     },
     {
