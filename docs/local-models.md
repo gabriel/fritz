@@ -89,10 +89,11 @@ on the same chip and RAM breaks ties before release date.
   layout. **Filters → Expand All Families** reopens collapsed groups.
   **Pick a Random Model** expands another visible result. Selection alone
   never downloads weights or changes the active model.
-- Click **Version**, **Size** (total parameters), **Active** (parameters
-  used per token), **Quant** (method) or **Variant** (grade) to compare
-  models. **Download** sorts by bytes. Use the sort menu for columns that
-  don’t fit the window. Click the same column again to reverse it. Missing
+- Click **Size** (total parameters), **Active** (parameters used per
+  token), **Quant** (method) or **Variant** (grade) to compare models.
+  **Download** sorts by bytes. Versions stay in model names. Use the sort
+  menu for **Version** and for columns that don’t fit the window.
+  Choose the same sort again to reverse it. Missing
   values appear last. Fritz remembers the view, collapsed groups, sort order
   and source across launches.
 - **Local** shows Fritz-managed downloads. Select a model to see its source.

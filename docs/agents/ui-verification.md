@@ -432,8 +432,9 @@ the following surfaces, include these behaviors:
   Popularity and verify that the largest all-time download count comes first.
   Hover for the repository and date. Check that sibling variants share a
   count and that missing counts sort last in both directions.
-  Check numeric ordering for Score, Version, Size, Active, Download, Est. RAM
-  and Context, including mixed units and unavailable values. Compare Quant
+  Verify that Version is available in the sort menu and has no separate
+  column. Check numeric ordering for Score, Version, Size, Active, Download,
+  Est. RAM and Context, including mixed units and unavailable values. Compare Quant
   and Variant independently for IQ1_M and IQ3_XXS. Check that the Context sort uses the first
   displayed value when Automatic and maximum differ. Check each model type filter, clearing it
   by clicking again, and combining it with a source filter and search.
