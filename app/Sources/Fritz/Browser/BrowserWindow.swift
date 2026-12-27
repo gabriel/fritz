@@ -175,39 +175,18 @@ final class BrowserTabs: @preconcurrency BonsplitDelegate {
 @MainActor @Observable
 final class BrowserSidebar {
     private(set) var isPresented = false
-    private var expansion: CGFloat = 0
-    private var isFullScreen = false
-    @ObservationIgnored weak var window: NSWindow?
+    fileprivate(set) var reservedWidth: CGFloat = 0
+    @ObservationIgnored fileprivate weak var host: BrowserWindowHost?
 
-    var reservedWidth: CGFloat { isPresented && !isFullScreen ? expansion : 0 }
     var panelWidth: CGFloat { max(320, reservedWidth) }
 
     func toggle() {
         isPresented.toggle()
-        resizeWindow()
+        host?.resizeWindow()
     }
 
     func show() {
         if !isPresented { toggle() }
-    }
-
-    func resizeWindow() {
-        guard let window else { return }
-        // Keep the windowed expansion until AppKit restores that frame on exit.
-        isFullScreen = window.styleMask.contains(.fullScreen)
-        guard !isFullScreen else { return }
-
-        let frame = window.frame
-        var target = frame
-        if isPresented {
-            guard expansion == 0, let screen = window.screen ?? NSScreen.main else { return }
-            target.size.width += min(520, max(0, screen.visibleFrame.maxX - frame.maxX))
-        } else {
-            guard expansion > 0 else { return }
-            target.size.width = max(ChatLayout.minimumWindowWidth, frame.width - expansion)
-        }
-        if target != frame { window.setFrame(target, display: false) }
-        expansion = isPresented ? max(0, window.frame.width - frame.width) : 0
     }
 }
 
@@ -236,40 +215,90 @@ struct BrowserWorkspace<Content: View>: View {
         .frame(minWidth: ChatLayout.minimumWindowWidth, minHeight: 440)
         .background(BrowserWindowAnchor(sidebar: sidebar))
         .onChange(of: tabs.session) { tabs.saveSession() }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)) { event in
-            if event.object as? NSWindow === sidebar.window { sidebar.resizeWindow() }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) { event in
-            if event.object as? NSWindow === sidebar.window { sidebar.resizeWindow() }
-        }
     }
 }
 
 private struct BrowserWindowAnchor: NSViewRepresentable {
     let sidebar: BrowserSidebar
 
-    func makeNSView(context: Context) -> Anchor {
-        let view = Anchor()
+    func makeNSView(context: Context) -> BrowserWindowHost { BrowserWindowHost() }
+
+    func updateNSView(_ view: BrowserWindowHost, context: Context) {
         view.sidebar = sidebar
-        return view
     }
 
-    func updateNSView(_ view: Anchor, context: Context) {}
+    static func dismantleNSView(_ view: BrowserWindowHost, coordinator: ()) {
+        view.sidebar = nil
+    }
+}
 
-    final class Anchor: NSView {
-        weak var sidebar: BrowserSidebar?
-
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            guard let sidebar else { return }
-            sidebar.window = window
-            guard window != nil else { return }
-            // A menu command can request the panel before the window exists.
-            DispatchQueue.main.async { [weak self] in
-                guard let self, self.window != nil else { return }
-                self.sidebar?.resizeWindow()
-            }
+/// Window expansion belongs to the attached window, even when the same tabs
+/// outlive a closed workspace or Show Browser runs before the window opens.
+private final class BrowserWindowHost: NSView {
+    private weak var attachedWindow: NSWindow?
+    private var expansion: CGFloat = 0
+    weak var sidebar: BrowserSidebar? {
+        didSet {
+            guard oldValue !== sidebar else { return }
+            if oldValue?.host === self { oldValue?.host = nil }
+            attach()
         }
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        attach()
+    }
+
+    private func attach() {
+        NotificationCenter.default.removeObserver(self)
+        guard let sidebar, let window else {
+            if sidebar?.host === self { sidebar?.host = nil }
+            return
+        }
+        if attachedWindow !== window {
+            expansion = 0
+            attachedWindow = window
+        }
+        sidebar.host = self
+        for name in [NSWindow.didEnterFullScreenNotification, NSWindow.didExitFullScreenNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(fullScreenChanged),
+                                                   name: name, object: window)
+        }
+        // Wait for the scene to finish installing its initial frame.
+        DispatchQueue.main.async { [weak self, weak window] in
+            guard let self, self.window === window else { return }
+            self.resizeWindow()
+        }
+    }
+
+    @objc private func fullScreenChanged(_ notification: Notification) {
+        resizeWindow()
+    }
+
+    func resizeWindow() {
+        guard let sidebar, sidebar.host === self, let window else { return }
+        // Preserve the windowed expansion until AppKit restores its frame on exit.
+        if window.styleMask.contains(.fullScreen) {
+            sidebar.reservedWidth = 0
+            return
+        }
+        let frame = window.frame
+        var target = frame
+        if sidebar.isPresented {
+            if expansion == 0, let screen = window.screen ?? NSScreen.main {
+                target.size.width += min(520, max(0, screen.visibleFrame.maxX - frame.maxX))
+                if target != frame { window.setFrame(target, display: false) }
+                expansion = max(0, window.frame.width - frame.width)
+            }
+        } else if expansion > 0 {
+            target.size.width = max(ChatLayout.minimumWindowWidth, frame.width - expansion)
+            if target != frame { window.setFrame(target, display: false) }
+            expansion = 0
+        }
+        sidebar.reservedWidth = expansion
     }
 }
 

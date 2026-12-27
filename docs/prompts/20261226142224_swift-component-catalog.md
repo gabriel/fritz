@@ -39,3 +39,7 @@
 ## Check the upstream model changes and native gallery
 
 > Monitor gabriel/fritz PR #413 on the updated head incorporating the shared local model memory checks and gallery changes. Verify every automatic check through completion, including the aggregate. Send the latest SHA, run URL and results. Leave catalog fixes to me and notify me before editing this checkout.
+
+## Native mention editor and browser changes
+
+> Monitor the latest head of gabriel/fritz PR #413 with the native mention editor and the gallery capture changes. Check every job including the aggregate until complete and report the SHA and run URL. Alert me to failures. Leave changes to the catalog to me and notify me before editing this checkout.
