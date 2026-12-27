@@ -25,3 +25,11 @@ Inspect the checkout, latest GitHub runs, annotations and job logs first. Pass `
 > Monitor Fritz #416 after the CI repair. Use gh with --repo github.com/gabriel/fritz to check every job on the latest head, including the two previously failing outline tests. Report the preview artifact when ready. Diagnose and fix failures in coordination with me before editing or pushing. Recheck updated heads. Do not merge, launch apps or run tests locally.
 
 > Recheck Fritz #416 after the resize update using gh with --repo github.com/gabriel/fritz. Monitor all jobs, including both outline tests. Report the gallery and final outcome and coordinate fixes before editing or pushing. Do not merge or run local tests.
+
+## Merge follow-up
+
+> merge both PRs
+
+### Delegated monitoring
+
+> Monitor Fritz #416 on the new prompt-log commit through all automatic checks using gh with --repo github.com/gabriel/fritz. Report the head SHA, check results and run link. Coordinate any failure fixes with me before editing or pushing. Do not merge or run tests locally.
