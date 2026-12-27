@@ -1,5 +1,6 @@
 import Fritz
 import Foundation
+import FritzModelsRuntime
 import FritzUI
 
 typealias ProviderStore = ModelsStore

@@ -199,7 +199,7 @@ struct BrowserWorkspace<Content: View>: View {
     var body: some View {
         GeometryReader { geometry in
             content()
-                .frame(width: max(ChatVisualStyle.minimumWindowWidth, geometry.size.width - sidebar.reservedWidth),
+                .frame(width: max(ChatLayout.minimumWindowWidth, geometry.size.width - sidebar.reservedWidth),
                        height: geometry.size.height)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .overlay(alignment: .trailing) {
@@ -213,7 +213,7 @@ struct BrowserWorkspace<Content: View>: View {
                     }
                 }
         }
-        .frame(minWidth: ChatVisualStyle.minimumWindowWidth, minHeight: ChatLayout.minimumWindowHeight)
+        .frame(minWidth: ChatLayout.minimumWindowWidth, minHeight: ChatLayout.minimumWindowHeight)
         .onChange(of: tabs.session) { tabs.saveSession() }
     }
 }

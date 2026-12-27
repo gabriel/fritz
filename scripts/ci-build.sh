@@ -37,6 +37,8 @@ chromium_app=$(cat dist/.last-built-app)
 test -d "$chromium_app/Contents/Frameworks/Chromium Embedded Framework.framework"
 for app in "$webkit_app" "$chromium_app"; do
   plist="$app/Contents/Info.plist"
+  test -f "$app/Contents/Resources/Licenses/swift-component-catalog.txt"
+  test -f "$app/Contents/Resources/Licenses/Bonsplit.txt"
   service=$(plutil -extract FritzKeychainService raw "$plist")
   [[ "$service" == dev.fritz.provider-credentials.* ]]
   test "$service" = "$(plutil -extract FritzSessionKeychainService raw "$plist")"

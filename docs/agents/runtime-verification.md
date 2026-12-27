@@ -212,17 +212,20 @@ reading or changing any Keychain preferences and refuses every other account.
 
 Before taking the session lock, `mise ci-build` selects the pinned Xcode
 with a SwiftPM Metal probe, sets up the runner caches, builds both Debug
-editions and checks their framework contents, service names and signing
+editions and checks their framework contents, licenses, service names and signing
 identifiers. It finishes with `mise ci-prepare`.
 This compiles Rust test executables and runtime binaries, runs Rust formatting
-and Clippy checks, and builds both Swift test packages, with Rust and Swift
+and Clippy checks, and builds all three Swift test packages, with Rust and Swift
 preparation concurrent. It uses the normal build-cache locks without touching
 Keychain preferences or running UI tests.
 The shared workflow runs `mise ci-test` under the session lock. It invokes
 `SWIFT_TEST_FLAGS=--skip-build python3 scripts/with-test-keychain.py mise test-local`
 with `FRITZ_SNAPSHOT_MODE=compare` and `SNAPSHOT_ARTIFACTS` pointing to
 `dist/snapshot-failures`. On failure CI uploads diagnostics from that directory
-as `fritz-ui-snapshot-failures`. Rust/runtime and Swift test groups run concurrently.
+as `fritz-ui-snapshot-failures`. The shared workflow also uploads gallery PNGs
+from `dist/component-catalog-previews` as `component-catalog-previews` for
+seven days. A successful GUI run must produce previews. Rust/runtime and
+Swift test groups run concurrently.
 Visual comparisons execute in the root Swift suite instead of a separate
 SwiftPM invocation. Ordinary `mise test-local` still builds as needed and skips
 visual comparisons. Use `--skip-build` only after preparation for that checkout.
@@ -468,11 +471,13 @@ task with **Insufficient evidence** and its dependent task **Not started**.
 
 ## Shared libraries
 
-The root `Package.swift` publishes `Fritz`, `FritzState` and `FritzUpdates`; the app package
-and Xcode target consume them. Use `mise test` for public-library and application tests on the Mac mini. The model catalog lives
+The root `Package.swift` publishes `Fritz`, `FritzModelsRuntime`, `FritzState` and
+`FritzUpdates`. The app package and Xcode target consume them and pin the same
+[Swift Component Catalog](https://github.com/gabriel/swift-component-catalog) revision.
+Use `mise test` for library, catalog and application tests on the Mac mini. The model catalog lives
 in [ModelCatalog.json](https://github.com/gabriel/model-catalog/blob/main/Sources/ModelCatalog/ModelCatalog.json) and is consumed by both Swift and Rust.
-The staged Xcode app must include the Fritz resource bundle as well as Sparkle
-and Textual resources. See [the library guide](../libraries.md).
+The staged Xcode app must include the model catalog, Sparkle and Textual
+resources, plus the component catalog and Bonsplit notices. See [the library guide](../libraries.md).
 
 ## Browser import and password filling
 

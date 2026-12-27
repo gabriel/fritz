@@ -1,4 +1,5 @@
 import Fritz
+import FritzModelsRuntime
 import FritzUI
 import Foundation
 import Observation

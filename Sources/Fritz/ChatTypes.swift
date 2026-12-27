@@ -1,4 +1,5 @@
 @_exported import FritzChatCore
+@_exported import FritzModelCore
 
 // Preserve the existing Fritz API for hosts that also use provider support.
 public typealias ChatMentionDraft = FritzChatCore.ChatMentionDraft

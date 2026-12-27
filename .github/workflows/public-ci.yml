@@ -27,7 +27,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24.22.2'
-      - name: Check native and website catalog revisions
+      - name: Check model and component catalog revisions
         run: python3 scripts/check-catalog-pin.py
       - run: npm --prefix website ci --ignore-scripts
       - run: npm --prefix website test
@@ -45,6 +45,7 @@ jobs:
       app: Fritz
       timeout-minutes: 300
       snapshot-failures: fritz-ui-snapshot-failures
+      snapshots: component-catalog-previews
 
   # Preserve the original required-check name and propagate failure/cancellation.
   complete:

@@ -1,6 +1,8 @@
 import AppKit
 import Combine
+import FritzModelsRuntime
 import FritzUI
+import FritzUpdateUI
 import FritzUpdates
 import Fritz
 import SwiftUI

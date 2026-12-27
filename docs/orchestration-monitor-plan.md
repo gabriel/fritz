@@ -13,7 +13,8 @@
 The image shows the built monitor rendered with sample data. Reviews during the
 build corrected some of the code below: pinned details, Escape, Reduce Motion,
 state labels and loading the saved record when a reply ends. The merged code is
-the reference.
+the reference. The `Sources/FritzUI` paths in this plan now live in the
+[Swift Component Catalog](https://github.com/gabriel/swift-component-catalog).
 
 ## Global Constraints
 

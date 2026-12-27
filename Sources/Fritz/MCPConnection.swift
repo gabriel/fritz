@@ -1,7 +1,7 @@
 import Foundation
 
 @MainActor
-public struct MCPConnection {
+public struct MCPConnection: MCPSettingsConnection {
   public let executableURL: URL
   private let serverName: String
   private let environment: [String: String]
