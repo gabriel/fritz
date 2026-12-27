@@ -10,3 +10,7 @@ controls and the sidebar actions grouped with chat actions above the detail pane
 ## Delegated PR monitoring
 
 > Monitor the ready PR for gabriel/fritz branch codex/workspace-header through all checks, including the Mac mini. Diagnose failures and coordinate with me before editing. Fix change-related failures, commit and push agreed fixes, and recheck every changed head until green. Follow AGENTS.md, keep tests on runner-ci, and do not merge. Report the final SHA, checks and blockers.
+
+## Delegated capture fix
+
+> Please apply both ScreenCaptureKit safeguards to the workspace preview, keeping the window and capture objects alive and allowing up to three attempts on that same window, like the pinned catalog. Keep layout assertions intact. Include the prompt log I’m updating in your commit, run git diff --check and mise build, push and monitor all checks on the new head. Report failures to me before further edits.

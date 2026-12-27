@@ -346,10 +346,36 @@ private extension WorkspaceStore {
     // cacheDisplay omits native glass. Capture only this process's fixture window.
     private func saveHeaderPreview(_ window: NSWindow, directory: String) async throws {
         window.displayIfNeeded()
+        let (image, scale) = try await captureWorkspace(window)
+        let header = try XCTUnwrap(image.cropping(to: CGRect(x: 0, y: 0, width: CGFloat(image.width), height: 150 * scale)))
+        let data = try XCTUnwrap(NSBitmapImageRep(cgImage: header).representation(using: .png, properties: [:]))
+        try data.write(to: URL(filePath: directory).appending(path: "fritz-header-\(Int(window.frame.width)).png"))
+    }
+
+    // ScreenCaptureKit can tear down a session before the first frame arrives.
+    // Retry only the capture of the same live window, never the layout checks.
+    private func captureWorkspace(_ window: NSWindow) async throws -> (CGImage, CGFloat) {
+        let id = CGWindowID(window.windowNumber)
+        for attempt in 1...2 {
+            do {
+                return try await captureWindow(id)
+            } catch {
+                try Task.checkCancellation()
+                guard window.windowNumber == Int(id), window.isVisible else { throw error }
+                print("Workspace capture \(attempt) failed (\(error)). Retrying the same window.")
+                try await Task.sleep(for: .milliseconds(250))
+            }
+        }
+        return try await captureWindow(id)
+    }
+
+    private enum CaptureError: Error { case missingWindow(CGWindowID) }
+
+    private func captureWindow(_ id: CGWindowID) async throws -> (CGImage, CGFloat) {
         let content = try await SCShareableContent.currentProcess
-        let fixture = try XCTUnwrap(content.windows.first {
-            $0.windowID == window.windowNumber && $0.owningApplication?.processID == ProcessInfo.processInfo.processIdentifier
-        })
+        guard let fixture = content.windows.first(where: {
+            $0.windowID == id && $0.owningApplication?.processID == ProcessInfo.processInfo.processIdentifier
+        }) else { throw CaptureError.missingWindow(id) }
         let filter = SCContentFilter(desktopIndependentWindow: fixture)
         let config = SCStreamConfiguration()
         let scale = CGFloat(filter.pointPixelScale)
@@ -358,10 +384,9 @@ private extension WorkspaceStore {
         config.showsCursor = false
         config.ignoreShadowsSingleWindow = true
         config.includeChildWindows = false
+        defer { withExtendedLifetime((content, fixture, filter, config)) {} }
         let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
-        let header = try XCTUnwrap(image.cropping(to: CGRect(x: 0, y: 0, width: CGFloat(image.width), height: 150 * scale)))
-        let data = try XCTUnwrap(NSBitmapImageRep(cgImage: header).representation(using: .png, properties: [:]))
-        try data.write(to: URL(filePath: directory).appending(path: "fritz-header-\(Int(window.frame.width)).png"))
+        return (image, scale)
     }
 
     func testBrowserMeasuresEachWorkspaceWindowWhenAlreadyPresented() throws {
