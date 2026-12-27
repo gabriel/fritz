@@ -1,4 +1,5 @@
 import FormsUI
+import FritzUpdateUI
 import FritzUpdates
 import Fritz
 import FritzUI

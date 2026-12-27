@@ -2,7 +2,7 @@ import Combine
 import Foundation
 import OSLog
 import Sparkle
-import SwiftUI
+@_exported import FritzUpdateUI
 
 public struct AppUpdateConfiguration: Equatable {
     public let feedURL: URL?
@@ -39,7 +39,7 @@ public struct AppUpdateConfiguration: Equatable {
 }
 
 @MainActor
-public final class AppUpdater: NSObject, ObservableObject, SPUUpdaterDelegate {
+public final class AppUpdater: NSObject, AppUpdateControlling, SPUUpdaterDelegate {
     @Published public private(set) var canCheckForUpdates = false
     @Published public private(set) var automaticallyChecksForUpdates = false
     @Published public private(set) var startupState: AppUpdateStartupState
@@ -107,7 +107,7 @@ public final class AppUpdater: NSObject, ObservableObject, SPUUpdaterDelegate {
         controller?.checkForUpdates(nil)
     }
 
-    var canConfigureAutomaticChecks: Bool { controller != nil }
+    public var canConfigureAutomaticChecks: Bool { controller != nil }
 
     /// Sparkle owns storage and reschedules checks when this preference changes.
     public func setAutomaticallyChecksForUpdates(_ enabled: Bool) {
@@ -149,22 +149,5 @@ public final class AppUpdater: NSObject, ObservableObject, SPUUpdaterDelegate {
             return
         }
         startupState = error == nil ? .current : .failed
-    }
-}
-
-public struct CheckForUpdatesCommand: View {
-    @ObservedObject private var updater: AppUpdater
-
-    public init(updater: AppUpdater) {
-        self.updater = updater
-    }
-
-    public var body: some View {
-        if updater.isConfigured {
-            Button("Check for Updates") {
-                updater.checkForUpdates()
-            }
-            .disabled(!updater.canCheckForUpdates)
-        }
     }
 }

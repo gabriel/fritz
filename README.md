@@ -171,6 +171,8 @@ The [CLI guide](docs/cli.md) covers provider setup, local models, stdin and fold
 ## Development
 
 [Build and run Fritz](docs/agents/building.md) with Xcode and mise.
+Explore the shared native controls in the [Swift Component Catalog](https://github.com/gabriel/swift-component-catalog)
+app. Fritz and Hancho use the same Swift package. A sibling checkout is optional.
 `mise test` runs [CI on the Mac mini](docs/agents/runtime-verification.md#checks-and-staged-artifact)
 for a clean, pushed branch. Use `mise test-local` for local testing.
 See [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) for project conventions.

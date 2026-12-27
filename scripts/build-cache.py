@@ -64,6 +64,7 @@ def main():
     paths = {
         "CARGO_TARGET_DIR": BUILD_ROOT / "cargo",
         "FRITZ_SWIFT_BUILD": CHECKOUT / "swift",
+        "FRITZ_COMPONENT_SWIFT_BUILD": CHECKOUT / "swift-components",
         "FRITZ_APP_SWIFT_BUILD": app_scratch,
         "FRITZ_DERIVED_DATA": CHECKOUT / "DerivedData",
         "FRITZ_SWIFT_CACHE": CACHE_ROOT / "swift-packages",

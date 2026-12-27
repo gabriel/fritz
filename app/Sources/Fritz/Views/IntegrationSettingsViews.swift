@@ -1,3 +1,4 @@
+import Fritz
 import FritzUI
 import SettingsUI
 import SwiftUI
@@ -38,61 +39,8 @@ struct IntegrationApprovalView: View {
             }
         }
         .padding(12)
-        .background(ChatVisualStyle.pageBackground, in: RoundedRectangle(cornerRadius: ChatVisualStyle.composerCornerRadius))
-        .overlay(RoundedRectangle(cornerRadius: ChatVisualStyle.composerCornerRadius).strokeBorder(.quaternary))
-    }
-}
-
-struct ConnectionFeedback: View {
-    let issue: ConnectedAppIssue
-
-    private var details: String {
-        switch issue {
-        case .denied(let pane):
-            "Access denied. Allow Fritz in System Settings → Privacy & Security → \(pane)."
-        case .failure(let message):
-            message
-        }
-    }
-
-    var body: some View {
-        ViewThatFits(in: .horizontal) {
-            if case .denied = issue {
-                Text(details).fixedSize()
-                Text("Access denied. Allow Fritz in Privacy & Security.").fixedSize()
-            }
-            Text(details).lineLimit(1)
-        }
-        .font(.footnote)
-        .foregroundStyle(.red)
-        .textSelection(.enabled)
-        .accessibilityLabel(details)
-        .help(details)
-    }
-}
-
-struct ConnectedAppRow<Accessory: View>: View {
-    let title: String
-    @Binding var isOn: Bool
-    let issue: ConnectedAppIssue?
-    let accessory: Accessory
-
-    init(_ title: String, isOn: Binding<Bool>, issue: ConnectedAppIssue?,
-         @ViewBuilder accessory: () -> Accessory = { EmptyView() }) {
-        self.title = title
-        _isOn = isOn
-        self.issue = issue
-        self.accessory = accessory()
-    }
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Text(title).fixedSize().accessibilityHidden(true)
-            Spacer(minLength: 0)
-            if let issue { ConnectionFeedback(issue: issue) }
-            accessory
-            Toggle(title, isOn: $isOn).labelsHidden().fixedSize()
-        }
+        .background(FritzWindowStyle.workspaceBackground, in: RoundedRectangle(cornerRadius: FritzWindowStyle.cornerRadius))
+        .overlay(RoundedRectangle(cornerRadius: FritzWindowStyle.cornerRadius).strokeBorder(.quaternary))
     }
 }
 
@@ -117,14 +65,14 @@ struct PersonalIntegrationsSettingsView: View {
     var body: some View {
         SettingsForm {
             Section {
-                ConnectedAppRow("Calendar", isOn: calendarAccess, issue: calendar.issue) {
+                ConnectedAppRow("Calendar", appName: "Fritz", isOn: calendarAccess, issue: calendar.issue) {
                     if calendar.connected && calendar.authorized && !calendar.isConnecting {
                         CalendarSelectionMenu(calendar: calendar)
                     }
                 }
                 .disabled(operation != nil || calendar.isConnecting)
                 ForEach(DesktopIntegrations.Access.allCases) { access in
-                    ConnectedAppRow(access.title, isOn: appleAccess(access), issue: integrations.issues[access])
+                    ConnectedAppRow(access.title, appName: "Fritz", isOn: appleAccess(access), issue: integrations.issues[access])
                         .disabled(operation != nil)
                 }
             } header: {
@@ -132,7 +80,7 @@ struct PersonalIntegrationsSettingsView: View {
                     Text("Apple")
                         .settingsInfo("Your model receives results from connected apps. Fritz reads only selected calendars. Messages History shares text and sender details from this Mac. Fritz asks before creating reminders or opening drafts. You decide when to send.")
                     if let error = integrations.loadError {
-                        ConnectionFeedback(issue: .failure(error))
+                        ConnectionFeedback(appName: "Fritz", issue: .failure(error))
                     }
                 }
             }
@@ -140,11 +88,11 @@ struct PersonalIntegrationsSettingsView: View {
                 if let email = google.email {
                     LabeledContent("Account") { Text(email).textSelection(.enabled) }
                 } else if let error = google.error {
-                    LabeledContent("Account") { ConnectionFeedback(issue: .failure(error)) }
+                    LabeledContent("Account") { ConnectionFeedback(appName: "Fritz", issue: .failure(error)) }
                 }
                 ForEach(GoogleWorkspace.Service.allCases) { service in
                     if google.error == nil && (google.email == nil || google.granted.contains(service)) {
-                        ConnectedAppRow(service.title, isOn: googleAccess(service),
+                        ConnectedAppRow(service.title, appName: "Fritz", isOn: googleAccess(service),
                                         issue: serviceErrors[service].map(ConnectedAppIssue.failure))
                             .disabled(signIn != nil)
                     }
@@ -155,7 +103,7 @@ struct PersonalIntegrationsSettingsView: View {
             } footer: {
                 HStack(spacing: 12) {
                     if let error = googleError {
-                        ConnectionFeedback(issue: .failure(error))
+                        ConnectionFeedback(appName: "Fritz", issue: .failure(error))
                     } else if google.email == nil && google.error == nil {
                         Text("Select apps, then choose a desktop OAuth client JSON file. [Setup guide](https://github.com/gabriel/fritz/blob/main/docs/connected-apps.md#google)")
                     }
@@ -199,7 +147,7 @@ struct PersonalIntegrationsSettingsView: View {
         return Section {
             if let subdomain = sites.subdomain {
                 LabeledContent("Subdomain") { Text("\(subdomain).workers.dev").textSelection(.enabled) }
-                ConnectedAppRow("Publish Sites", isOn: Binding(get: { sites.enabled }, set: { enabled in
+                ConnectedAppRow("Publish Sites", appName: "Fritz", isOn: Binding(get: { sites.enabled }, set: { enabled in
                     performCloudflare { try sites.set(enabled: enabled) }
                 }), issue: nil)
             } else if sites.loadError == nil {
@@ -216,7 +164,7 @@ struct PersonalIntegrationsSettingsView: View {
             HStack {
                 Text("Cloudflare")
                     .settingsInfo("Fritz stores your token in Keychain and asks before publishing a public static site. Disconnecting leaves published sites online.")
-                if let issue = sites.loadError ?? cloudflareError { ConnectionFeedback(issue: .failure(issue)) }
+                if let issue = sites.loadError ?? cloudflareError { ConnectionFeedback(appName: "Fritz", issue: .failure(issue)) }
             }
         } footer: {
             FritzFormActions {
@@ -361,7 +309,7 @@ struct TelegramSettingsView: View {
                 }
                 HStack {
                     if let error = channel.error {
-                        ConnectionFeedback(issue: .failure(error))
+                        ConnectionFeedback(appName: "Fritz", issue: .failure(error))
                     } else if let feedback {
                         Text(feedback).font(.footnote).lineLimit(1).help(feedback)
                     }
@@ -440,7 +388,7 @@ struct SlackSettingsView: View {
                         .settingsInfo("Fritz stores your bot token in Keychain and asks before sending chat messages to this channel. It doesn’t read Slack history.")
                     Spacer(minLength: 0)
                     if let issue = channel.loadError ?? error {
-                        ConnectionFeedback(issue: .failure(issue))
+                        ConnectionFeedback(appName: "Fritz", issue: .failure(issue))
                     } else if let feedback {
                         Text(feedback).font(.footnote).foregroundStyle(.secondary)
                     }

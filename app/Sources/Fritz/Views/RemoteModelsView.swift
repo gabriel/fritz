@@ -129,7 +129,7 @@ private struct ToolModelEditor: View {
                                 .labelsHidden()
                             }
                         } else if let error = model.loadError {
-                            LabeledContent("Keychain") { ConnectionFeedback(issue: .failure(error)) }
+                            LabeledContent("Keychain") { ConnectionFeedback(appName: "Fritz", issue: .failure(error)) }
                         } else {
                             FormRow(model.connected ? "Replacement Key" : "API Key") {
                                 SecureField("API Key", text: $key).frame(maxWidth: 260)
@@ -191,7 +191,7 @@ private struct ToolModelEditor: View {
                     FritzButton("Refresh Voices") { loadVoices() }
                 }
                 if let message = error {
-                    ConnectionFeedback(issue: .failure(message))
+                    ConnectionFeedback(appName: "Fritz", issue: .failure(message))
                 }
                 Spacer()
                 if (model.connected && !hasKey) || model.loadError != nil {

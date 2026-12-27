@@ -1,3 +1,4 @@
+import FritzUI
 import SwiftUI
 import WebKit
 
