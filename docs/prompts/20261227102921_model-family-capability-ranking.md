@@ -30,3 +30,7 @@
 ## Delegated compact layout recheck for GPT-6 Luna
 
 > Recheck all automatic jobs after the compact benchmark layout change on the latest head of gabriel/fritz#418 as GPT-6 Luna, working only in /Users/gabe/.codex/worktrees/0185/fritz. Keep watching through completion, including if runner-ci is offline. Use longer intervals while blocked and report only meaningful status changes. Diagnose failures, coordinate before editing, fix regressions from this change, commit and push corrections, then recheck any updated head. No local tests, launches, downloads of models, runner changes, merges or deployment. Report the SHA and run links. This follow-up is logged in docs/prompts/20261227102921_model-family-capability-ranking.md.
+
+## Delegated family menu recheck for GPT-6 Luna
+
+> Recheck all automatic jobs after the reviewed family menu snapshot update on the latest head of gabriel/fritz#418 as GPT-6 Luna, working only in /Users/gabe/.codex/worktrees/0185/fritz. Keep watching through completion, including if runner-ci is offline. Use longer intervals while blocked and report only meaningful status changes. Diagnose failures, coordinate before editing, fix regressions from this change, commit and push corrections, then recheck any updated head. No local tests, launches, downloads of models, runner changes, merges or deployment. Report the SHA and run links. This follow-up is logged in docs/prompts/20261227102921_model-family-capability-ranking.md.
