@@ -1,5 +1,5 @@
 {
-  "originHash" : "4acf61f362cbb9cc8596ce10d440697db938b20144a0b99ca48efdce52bc56db",
+  "originHash" : "4a56228d8aac20c0af1f8f46223fbd99e363cf4eb48703ef13e3d3530cf84d69",
   "pins" : [
     {
       "identity" : "inferno",
@@ -31,7 +31,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/gabriel/swift-component-catalog.git",
       "state" : {
-        "revision" : "c47d5a669f948e449452a98e1cb90232864e63bf"
+        "revision" : "b472f870f7949ae5f5dac13a2ec53216a29f11e1"
       }
     },
     {

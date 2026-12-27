@@ -21,3 +21,7 @@
 > Recheck Swift Component Catalog #2 after the disclosure spacing and gallery changes. Monitor all automatic jobs on the new head, coordinate any necessary fixes with me before editing or pushing, and report the final SHA and results. Do not merge, run local tests, or launch the app.
 
 > Recheck Fritz #415 after the shared catalog pin update for disclosure spacing. Monitor every automatic job, including the Mac mini tests and both browser builds. Coordinate any fixes with me before editing or pushing, and report the final SHA and checks. Do not merge, run local tests, or launch the app.
+
+> Monitor Swift Component Catalog #2 again after the expanded-row verification update. Check every automatic job on the latest head and coordinate any fixes with me before editing or pushing. Report the final commit and results. Do not merge, launch the app or run tests locally.
+
+> Monitor Fritz #415 again after pinning the expanded-row verification update. Check all jobs including the Mac mini tests, previews and both browser builds. Coordinate any fixes with me before editing or pushing. Report the final head and checks. Do not merge, launch the app or run tests locally.
