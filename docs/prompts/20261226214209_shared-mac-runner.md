@@ -23,3 +23,11 @@ I have added a real WebKit Debug smoke launch with fresh data under the shared s
 ## Delegated follow-up (GPT-6 Luna)
 
 Please recheck gabriel/fritz PR #414 as GPT-6 Luna after I repin it to the shared monitor change at 3995cf9. Verify the final commit passes both macOS builds, the actual smoke launch, Swift, Rust and snapshot tests, gallery previews and the required gate. Follow Fritz AGENTS.md and run tests only on the Mac mini as runner-ci. Fix any newly introduced Fritz failures, commit and push fixes and recheck. Do not merge, publish, change the host or launch a local GUI. Prefer the GitHub connector and allow at least a minute between polls. This prompt is logged.
+
+## User follow-up
+
+> Go ahead and merge all four in the order you recommended and make sure CI stays green.
+
+## Delegated follow-up (GPT-6 Luna)
+
+As GPT-6 Luna, monitor gabriel/fritz #414 after I push the final prompt-log update. Verify the new PR head and then the exact main commit after I merge, including both Debug builds, the smoke launch, Swift and Rust checks, previews and required gate. Report each completed stage or failure promptly, diagnose and fix any failure on the open PR branch and recheck. Leave merging and post-merge changes to me. Follow Fritz instructions, use only runner-ci for tests, and do not launch apps locally, change the host or publish. Allow at least a minute between polls. This prompt is logged.
