@@ -237,6 +237,9 @@ if [[ -n "${session_service:-}" ]]; then
   fi
 fi
 if [[ "$configuration" == debug ]]; then
+  # The Mac mini launch helper checks bundle ownership before replacing a running app.
+  data_id=$("$MACOS_RELEASE_ROOT/macos-release" debug-app --bundle-id "$bundle_id" data-id)
+  plutil -insert FritzDataIdentifier -string "$data_id" "$plist"
   # Retain the existing checkout-scoped preference domains for each edition.
   preferences="dev.fritz.FrizDebug.$path_hash"
   if [[ "$browser_engine" == chromium ]]; then preferences+=.chromium; fi

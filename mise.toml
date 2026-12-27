@@ -105,7 +105,10 @@ run = '''
 export SWIFT_TEST_FLAGS=--skip-build FRITZ_SNAPSHOT_MODE=compare
 export CATALOG_PREVIEW_DIRECTORY="$GITHUB_WORKSPACE/dist/component-catalog-previews"
 export SNAPSHOT_ARTIFACTS="$GITHUB_WORKSPACE/dist/snapshot-failures"
-exec python3 scripts/with-test-keychain.py mise test-local
+exec python3 scripts/with-test-keychain.py /bin/bash -eu -c '
+    "$MACOS_RELEASE_ROOT/macos-release" debug-app --bundle-id dev.fritz.FritzDebug smoke --ready-file workspace.sqlite
+    exec mise test-local
+'
 '''
 
 # CI invokes this directly under the runner's session lock.

@@ -15,3 +15,7 @@ Fritz main changed during the migration. I cancelled my obsolete queued dispatch
 ## Delegated follow-up (GPT-6 Luna)
 
 I updated Fritz PR #414 to the shared queued-run fix. I am dropping the superseded queued job if it is still waiting. Monitor the latest PR head through completion and ignore obsolete runs, including the aggregate check on a cancelled run. Follow the same scope and test rules. This message is logged.
+
+## Delegated follow-up (GPT-6 Luna)
+
+I have added a real WebKit Debug smoke launch with fresh data under the shared session and disposable Keychain in Fritz PR #414. Please monitor the new head and verify launch, shutdown, component previews and the full check suite. Follow the original monitoring and runner-only instructions. If the new launch fails, send me the relevant logs before making any code change. This follow-up is logged.

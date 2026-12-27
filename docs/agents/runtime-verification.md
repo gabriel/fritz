@@ -218,9 +218,15 @@ This compiles Rust test executables and runtime binaries, runs Rust formatting
 and Clippy checks, and builds all three Swift test packages, with Rust and Swift
 preparation concurrent. It uses the normal build-cache locks without touching
 Keychain preferences or running UI tests.
-The shared workflow runs `mise ci-test` under the session lock. It invokes
-`SWIFT_TEST_FLAGS=--skip-build python3 scripts/with-test-keychain.py mise test-local`
-with `FRITZ_SNAPSHOT_MODE=compare` and `SNAPSHOT_ARTIFACTS` pointing to
+The shared workflow runs `mise ci-test` under the session lock. Inside the
+temporary Keychain, `macos-release debug-app` stages the WebKit Debug app at
+`~/Library/Developer/Fritz/Debug/Fritz.app`, launches it with fresh data and
+model directories, waits for `workspace.sqlite` and quits that process.
+The bundle carries `FritzDataIdentifier` so the helper can check ownership.
+Manual launches retain their normal checkout paths.
+
+The same Keychain wraps `mise test-local` with `SWIFT_TEST_FLAGS=--skip-build`,
+`FRITZ_SNAPSHOT_MODE=compare` and `SNAPSHOT_ARTIFACTS` pointing to
 `dist/snapshot-failures`. On failure CI uploads diagnostics from that directory
 as `fritz-ui-snapshot-failures`. The shared workflow also uploads gallery PNGs
 from `dist/component-catalog-previews` as `component-catalog-previews` for

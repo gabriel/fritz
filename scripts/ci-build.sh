@@ -48,4 +48,9 @@ done
 test "$(plutil -extract CFBundleIdentifier raw "$webkit_app/Contents/Info.plist")" = dev.fritz.FritzDebug
 test "$(plutil -extract CFBundleIdentifier raw "$chromium_app/Contents/Info.plist")" = dev.fritz.FritzCrDebug
 
+# The shared smoke launcher takes its signed input from dist/<name>.app.
+# Only move this job's WebKit Debug bundle in the clean CI checkout.
+test ! -e dist/Fritz.app
+test ! -L dist/Fritz.app
+mv "$webkit_app" dist/Fritz.app
 mise ci-prepare
