@@ -1,5 +1,6 @@
 import AppKit
 import Observation
+import ScreenCaptureKit
 import SwiftUI
 import XCTest
 import Fritz
@@ -218,7 +219,9 @@ private extension WorkspaceStore {
         }
         let window = try XCTUnwrap(controller.window)
         let host = try XCTUnwrap(window.contentView)
-        window.setFrameOrigin(NSPoint(x: -10_000, y: -10_000))
+        let previews = ProcessInfo.processInfo.environment["CATALOG_PREVIEW_DIRECTORY"]
+        let offscreen = NSPoint(x: -10_000, y: -10_000)
+        if previews == nil { window.setFrameOrigin(offscreen) }
         window.orderBack(nil)
         defer { controller.close() }
 
@@ -243,28 +246,24 @@ private extension WorkspaceStore {
         split.setPosition(316, ofDividerAt: 0)
         let sidebar = try XCTUnwrap(split.arrangedSubviews.first)
         let chatPane = try XCTUnwrap(split.arrangedSubviews.last)
-        let close = try XCTUnwrap(window.standardWindowButton(.closeButton))
-        for width: CGFloat in [792, 540, 960] {
-            window.appearance = NSAppearance(named: width == 540 ? .darkAqua : .aqua)
-            window.setContentSize(NSSize(width: width, height: 680))
-            host.layoutSubtreeIfNeeded()
-            window.layoutIfNeeded()
+        func checkHeader() throws {
+            let close = try XCTUnwrap(window.standardWindowButton(.closeButton))
             let trafficLight = close.convert(close.bounds, to: nil)
             let sidebarFrame = sidebar.convert(sidebar.bounds, to: nil)
             XCTAssertTrue(sidebarFrame.contains(trafficLight),
-                          "Sidebar \(sidebarFrame) must extend behind window controls \(trafficLight) at \(width)")
-            for item in window.toolbar?.items ?? [] {
-                let frame = item.view.map { $0.convert($0.bounds, to: nil) }
-                print("Workspace \(width) \(item.itemIdentifier) \(item.label) \(String(describing: frame))")
-            }
-            if let path = ProcessInfo.processInfo.environment["CATALOG_PREVIEW_DIRECTORY"],
-               let frame = host.superview {
-                let area = frame.convert(NSRect(x: 0, y: host.bounds.height - 150, width: width, height: 150), from: nil)
-                let image = try XCTUnwrap(frame.bitmapImageRepForCachingDisplay(in: area))
-                frame.cacheDisplay(in: area, to: image)
-                let png = try XCTUnwrap(image.representation(using: .png, properties: [:]))
-                try png.write(to: URL(filePath: path).appending(path: "workspace-header-\(Int(width)).png"))
-            }
+                          "Sidebar \(sidebarFrame) must extend behind window controls \(trafficLight) at \(window.frame.width)")
+            let projects = sidebarItem.viewController.view
+            let safeArea = projects.convert(projects.safeAreaRect, to: nil)
+            XCTAssertLessThanOrEqual(safeArea.maxY, window.contentLayoutRect.maxY + 1,
+                                     "Project rows must stay below the toolbar")
+        }
+
+        for width: CGFloat in [792, 540, 960] {
+            window.appearance = NSAppearance(named: width == 792 ? .aqua : .darkAqua)
+            window.setContentSize(NSSize(width: width, height: 680))
+            host.layoutSubtreeIfNeeded()
+            window.layoutIfNeeded()
+            try checkHeader()
             let left = sidebar.convert(sidebar.bounds, to: host)
             let right = chatPane.convert(chatPane.bounds, to: host)
             XCTAssertGreaterThanOrEqual(left.width, ChatLayout.minimumSidebarWidth)
@@ -274,8 +273,12 @@ private extension WorkspaceStore {
             // The native detail background can extend under the sidebar.
             let visibleChatWidth = min(width, right.maxX) - max(left.maxX, right.minX)
             XCTAssertGreaterThanOrEqual(visibleChatWidth, ChatLayout.minimumDetailWidth, "Composer squeezed at \(width)")
+            if let previews {
+                try await saveHeaderPreview(window, directory: previews)
+            }
         }
 
+        window.setFrameOrigin(offscreen)
         window.setContentSize(NSSize(width: 960, height: 680))
         host.layoutSubtreeIfNeeded()
         split.setPosition(316, ofDividerAt: 0)
@@ -305,6 +308,7 @@ private extension WorkspaceStore {
         }
         try await toggleSidebarAndWait(isCollapsed: true)
         try await toggleSidebarAndWait(isCollapsed: false)
+        try checkHeader()
         XCTAssertTrue(actions.split === columns)
         XCTAssertTrue(state.workspace.selectedChat === chat)
         XCTAssertEqual(chat.draft, "Keep this draft")
@@ -337,6 +341,27 @@ private extension WorkspaceStore {
             XCTAssertEqual(chatPane.convert(chatPane.bounds, to: host), conversation)
             XCTAssertNil(page.view.window)
         }
+    }
+
+    // cacheDisplay omits native glass. Capture only this process's fixture window.
+    private func saveHeaderPreview(_ window: NSWindow, directory: String) async throws {
+        window.displayIfNeeded()
+        let content = try await SCShareableContent.currentProcess
+        let fixture = try XCTUnwrap(content.windows.first {
+            $0.windowID == window.windowNumber && $0.owningApplication?.processID == ProcessInfo.processInfo.processIdentifier
+        })
+        let filter = SCContentFilter(desktopIndependentWindow: fixture)
+        let config = SCStreamConfiguration()
+        let scale = CGFloat(filter.pointPixelScale)
+        config.width = Int(fixture.frame.width * scale)
+        config.height = Int(fixture.frame.height * scale)
+        config.showsCursor = false
+        config.ignoreShadowsSingleWindow = true
+        config.includeChildWindows = false
+        let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
+        let header = try XCTUnwrap(image.cropping(to: CGRect(x: 0, y: 0, width: CGFloat(image.width), height: 150 * scale)))
+        let data = try XCTUnwrap(NSBitmapImageRep(cgImage: header).representation(using: .png, properties: [:]))
+        try data.write(to: URL(filePath: directory).appending(path: "fritz-header-\(Int(window.frame.width)).png"))
     }
 
     func testBrowserMeasuresEachWorkspaceWindowWhenAlreadyPresented() throws {

@@ -6,3 +6,7 @@
 
 The attached dark-mode screenshot shows the sidebar stopping below the window
 controls and the sidebar actions grouped with chat actions above the detail pane.
+
+## Delegated PR monitoring
+
+> Monitor the ready PR for gabriel/fritz branch codex/workspace-header through all checks, including the Mac mini. Diagnose failures and coordinate with me before editing. Fix change-related failures, commit and push agreed fixes, and recheck every changed head until green. Follow AGENTS.md, keep tests on runner-ci, and do not merge. Report the final SHA, checks and blockers.

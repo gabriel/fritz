@@ -499,6 +499,9 @@ struct FritzWorkspaceView: View {
             } detail: {
                 workspace.defaultAppStorage(state.preferences)
             }
+            // The split supplies the full-height sidebar material. Its child
+            // hosting controllers keep their own safe areas for rows and chat.
+            .ignoresSafeArea(.container, edges: .top)
             .toolbar { workspaceToolbar }
             .sheet(item: $state.projectEditor) { request in
                 ProjectEditor(state: state, request: request)
@@ -552,6 +555,9 @@ struct FritzWorkspaceView: View {
             }
             .help("New Project (⇧⌘N)")
             .disabled(!state.workspace.canEditProjects)
+        }
+        if #available(macOS 26.0, *) {
+            ToolbarSpacer(.fixed, placement: .navigation)
         }
         ChatWorkspaceToolbar(
             projectName: state.workspace.selectedChat?.project?.name, folder: state.workspace.selectedChat?.contextFolder,
