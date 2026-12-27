@@ -246,12 +246,21 @@ private extension WorkspaceStore {
         split.setPosition(316, ofDividerAt: 0)
         let sidebar = try XCTUnwrap(split.arrangedSubviews.first)
         let chatPane = try XCTUnwrap(split.arrangedSubviews.last)
+        let frameDiagnostics = {
+            "window=\(host.bounds), split=\(split.bounds), sidebar=\(sidebar.frame), " +
+                "chat=\(chatPane.frame), sidebarCollapsed=\(sidebarItem.isCollapsed)"
+        }
         func checkHeader() throws {
             let close = try XCTUnwrap(window.standardWindowButton(.closeButton))
             let trafficLight = close.convert(close.bounds, to: nil)
             let sidebarFrame = sidebar.convert(sidebar.bounds, to: nil)
             XCTAssertTrue(sidebarFrame.contains(trafficLight),
                           "Sidebar \(sidebarFrame) must extend behind window controls \(trafficLight) at \(window.frame.width)")
+            let controls = try XCTUnwrap(window.titlebarAccessoryViewControllers.first { $0.layoutAttribute == .leading }?.view)
+            let buttons = controls.convert(controls.bounds, to: nil)
+            XCTAssertGreaterThan(buttons.width, 0)
+            XCTAssertTrue(sidebarFrame.contains(NSPoint(x: buttons.midX, y: buttons.midY)),
+                          "Project controls \(buttons) must stay over the sidebar \(sidebarFrame)")
             let projects = sidebarItem.viewController.view
             let safeArea = projects.convert(projects.safeAreaRect, to: nil)
             XCTAssertLessThanOrEqual(safeArea.maxY, window.contentLayoutRect.maxY + 1,
@@ -261,8 +270,10 @@ private extension WorkspaceStore {
         for width: CGFloat in [792, 540, 960] {
             window.appearance = NSAppearance(named: width == 792 ? .aqua : .darkAqua)
             window.setContentSize(NSSize(width: width, height: 680))
-            host.layoutSubtreeIfNeeded()
-            window.layoutIfNeeded()
+            try await layoutUntil({
+                window.layoutIfNeeded()
+                return host.bounds.width == width && split.bounds.width == width
+            }, diagnostic: frameDiagnostics)
             try checkHeader()
             let left = sidebar.convert(sidebar.bounds, to: host)
             let right = chatPane.convert(chatPane.bounds, to: host)
@@ -284,10 +295,6 @@ private extension WorkspaceStore {
         split.setPosition(316, ofDividerAt: 0)
         host.layoutSubtreeIfNeeded()
         let originalWidth = chatPane.frame.width
-        let frameDiagnostics = {
-            "window=\(host.bounds), split=\(split.bounds), sidebar=\(sidebar.frame), " +
-                "chat=\(chatPane.frame), sidebarCollapsed=\(sidebarItem.isCollapsed)"
-        }
         func toggleSidebarAndWait(isCollapsed expectedCollapsed: Bool) async throws {
             await withCheckedContinuation { continuation in
                 NSAnimationContext.runAnimationGroup { _ in
@@ -345,7 +352,9 @@ private extension WorkspaceStore {
 
     // cacheDisplay omits native glass. Capture only this process's fixture window.
     private func saveHeaderPreview(_ window: NSWindow, directory: String) async throws {
+        // Wait for the resized frame and appearance to reach WindowServer.
         window.displayIfNeeded()
+        try await Task.sleep(for: .milliseconds(200))
         let (image, scale) = try await captureWorkspace(window)
         let header = try XCTUnwrap(image.cropping(to: CGRect(x: 0, y: 0, width: CGFloat(image.width), height: 150 * scale)))
         let data = try XCTUnwrap(NSBitmapImageRep(cgImage: header).representation(using: .png, properties: [:]))
@@ -358,7 +367,7 @@ private extension WorkspaceStore {
         let id = CGWindowID(window.windowNumber)
         for attempt in 1...2 {
             do {
-                return try await captureWindow(id)
+                return try await captureWindow(id, size: window.frame.size)
             } catch {
                 try Task.checkCancellation()
                 guard window.windowNumber == Int(id), window.isVisible else { throw error }
@@ -366,15 +375,16 @@ private extension WorkspaceStore {
                 try await Task.sleep(for: .milliseconds(250))
             }
         }
-        return try await captureWindow(id)
+        return try await captureWindow(id, size: window.frame.size)
     }
 
     private enum CaptureError: Error { case missingWindow(CGWindowID) }
 
-    private func captureWindow(_ id: CGWindowID) async throws -> (CGImage, CGFloat) {
+    private func captureWindow(_ id: CGWindowID, size: NSSize) async throws -> (CGImage, CGFloat) {
         let content = try await SCShareableContent.currentProcess
         guard let fixture = content.windows.first(where: {
-            $0.windowID == id && $0.owningApplication?.processID == ProcessInfo.processInfo.processIdentifier
+            $0.windowID == id && $0.frame.size == size &&
+                $0.owningApplication?.processID == ProcessInfo.processInfo.processIdentifier
         }) else { throw CaptureError.missingWindow(id) }
         let filter = SCContentFilter(desktopIndependentWindow: fixture)
         let config = SCStreamConfiguration()
