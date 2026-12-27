@@ -55,3 +55,11 @@
 ## Verify the catalog’s initial split layout
 
 > Monitor the newest head of gabriel/fritz PR #413 after the initial split layout fix in the catalog. Verify all jobs through completion, including the preview artifact, and report the head SHA and CI URL. Keep the original instructions in effect.
+
+## User follow-up
+
+> merge all
+
+## Merge verification with GPT-6 Luna
+
+> Monitor the updated head of gabriel/fritz PR #413 to completion after the merge request log update. Also verify the automatic main-branch checks for the merge commits of gabriel/swift-component-catalog #1, gabriel/fritz #413 and gabriel/hancho #22 as they land. Report PR readiness to me promptly so I can merge, then continue through the main checks. Investigate failures and fix any caused by the change, coordinating with me before editing. Keep the original testing and repository constraints in effect. Do not merge, deploy, release or run local tests. Report each result, run URL and any blockers.
