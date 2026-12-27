@@ -243,10 +243,28 @@ private extension WorkspaceStore {
         split.setPosition(316, ofDividerAt: 0)
         let sidebar = try XCTUnwrap(split.arrangedSubviews.first)
         let chatPane = try XCTUnwrap(split.arrangedSubviews.last)
+        let close = try XCTUnwrap(window.standardWindowButton(.closeButton))
         for width: CGFloat in [792, 540, 960] {
             window.appearance = NSAppearance(named: width == 540 ? .darkAqua : .aqua)
             window.setContentSize(NSSize(width: width, height: 680))
             host.layoutSubtreeIfNeeded()
+            window.layoutIfNeeded()
+            let trafficLight = close.convert(close.bounds, to: nil)
+            let sidebarFrame = sidebar.convert(sidebar.bounds, to: nil)
+            XCTAssertTrue(sidebarFrame.contains(trafficLight),
+                          "Sidebar \(sidebarFrame) must extend behind window controls \(trafficLight) at \(width)")
+            for item in window.toolbar?.items ?? [] {
+                let frame = item.view.map { $0.convert($0.bounds, to: nil) }
+                print("Workspace \(width) \(item.itemIdentifier) \(item.label) \(String(describing: frame))")
+            }
+            if let path = ProcessInfo.processInfo.environment["CATALOG_PREVIEW_DIRECTORY"],
+               let frame = host.superview {
+                let area = frame.convert(NSRect(x: 0, y: host.bounds.height - 150, width: width, height: 150), from: nil)
+                let image = try XCTUnwrap(frame.bitmapImageRepForCachingDisplay(in: area))
+                frame.cacheDisplay(in: area, to: image)
+                let png = try XCTUnwrap(image.representation(using: .png, properties: [:]))
+                try png.write(to: URL(filePath: path).appending(path: "workspace-header-\(Int(width)).png"))
+            }
             let left = sidebar.convert(sidebar.bounds, to: host)
             let right = chatPane.convert(chatPane.bounds, to: host)
             XCTAssertGreaterThanOrEqual(left.width, ChatLayout.minimumSidebarWidth)
