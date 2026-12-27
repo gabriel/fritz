@@ -1,0 +1,18 @@
+# Local model families and capability ranking
+
+## User request
+
+> Allow model families to be collapsed (e.g. hide all Qwen).
+> Also allow us to go into a model family and view only that model.
+> Also can we break out size and version and make that sortable.
+>
+> E.g.
+>
+> Qwen4 35B-A3B .. would be Family "Qwen", Version "4", Size "35B", Active "3B"  and whatever IQ_1 vs IQ_3 and XXS vs M.
+>
+> Also lets score EVERY model with how capable it is. Use semi-analysis metrics if possible.
+> Add a score column and make it sortable, it should be default so we show best models first.
+
+## Delegated prompt for GPT-6 Luna
+
+> Monitor the ready PR for gabriel/fritz branch codex/model-family-capability-ranking. Work only in /Users/gabe/.codex/worktrees/0185/fritz and follow its AGENTS.md. Verify all automatic jobs on the latest head through completion. If the Mac mini is offline report it and keep monitoring without local tests or app launches. Diagnose failures, coordinate with me before editing, fix failures caused by this change, commit and push any necessary corrections and recheck each updated head until green. No merges, deploys, model downloads, runner changes or unrelated edits. Report the PR, SHA, results, run links and blockers. This prompt is logged in docs/prompts/20261227102921_model-family-capability-ranking.md.

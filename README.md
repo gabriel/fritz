@@ -24,11 +24,12 @@ uses the latest verified catalog or the copy shipped with the app.
 Compare [local models](https://getfritz.app/catalog#local) by download size,
 estimated RAM and context window, or check [remote models](https://getfritz.app/catalog#remote)
 for provider pricing and limits. Filter by capabilities such as reasoning and
-tool use. In **Models → Local Models…**, [**For This Mac**](docs/local-models.md#compare-models)
-highlights compatible downloads that passed three chat checks. Compare variants
-under **Families** or pick a random result with the shuffle button. Select a
-model for details and download controls. **Runnable** limits the list to
-your Mac’s memory and Metal support.
+tool use. **Models → Local Models…** opens with the highest estimated chat
+[**Score**](docs/local-models.md#compare-models) first. Choose **Families**
+to collapse groups or **Show Only** to compare one family by version, size
+and quantization. Select a model for evidence and download controls. Choose
+**For This Mac** for compatible picks that passed three chat checks, or
+**Runnable** to filter by your Mac’s memory and Metal support.
 
 With **Context Budget** set to
 **Automatic**, Fritz [fits the chat window](docs/local-models.md#context-and-memory)

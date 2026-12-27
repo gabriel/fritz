@@ -403,9 +403,15 @@ the following surfaces, include these behaviors:
   setup controls expand inline and respond to clicks. Verify long names, wrapped
   errors, linear progress, memory warnings, and navigation to Model Storage in
   Settings. Check Command-Q with setup open.
-  With fresh preferences, Local Models selects Local, List and For This Mac.
-  Check that eligible picks represent distinct families, the remaining results
+  With fresh preferences, Local Models selects Local, List and Score.
+  Check highest scores first, the ≈ mark on estimates without a matching
+  Epoch AI score and the evidence in a model’s details. Choose For This Mac
+  and check that eligible picks represent distinct families, other results
   include untested and larger models, and standalone Ollama listings are hidden.
+  In Families, collapse a group during a transfer and verify the selection clears
+  and the transfer continues. Focus the closed group with Show Only, check
+  search and shuffle stay in that family, then return to All Families and
+  verify the group is still closed. Relaunch and use Expand All Families.
   Switch between List and Families with a selection. Verify the same results,
   one expanded row, and no change of chat or download. Check that shuffle stays
   within search and filters, opens a different row when possible and scrolls
@@ -420,8 +426,9 @@ the following surfaces, include these behaviors:
   Clear Local, quit and relaunch, and verify both sources appear. Check
   searching by family and model name. Click each sortable column header twice
   and verify the sort direction changes. Restore For This Mac from the menu.
-  Check numeric ordering for Download, Est. RAM, and Context, including mixed
-  units and unavailable values. Check that the Context sort uses the first
+  Check numeric ordering for Score, Version, Size, Active, Download, Est. RAM
+  and Context, including mixed units and unavailable values. Compare Quant
+  and Variant independently for IQ1_M and IQ3_XXS. Check that the Context sort uses the first
   displayed value when Automatic and maximum differ. Check each model type filter, clearing it
   by clicking again, and combining it with a source filter and search.
   Quit and relaunch with a different column sort and active source, model type,

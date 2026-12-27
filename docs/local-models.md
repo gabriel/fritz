@@ -44,27 +44,41 @@ download running. Reopen it to check progress or stop the download.
 
 ## Compare models
 
-Local Models opens with **Local**, **List** and **For This Mac** selected.
-The list starts with up to three picks from different families. Each meets
-the Mac’s memory and Metal requirements and passed all three conversation
-checks in [one Fritz evaluation](../evals/results/2026-12-14-local-models.md).
-Those checks cover keeping details, revising an answer and doing time
-arithmetic. The two file tasks have no effect on the order.
+Local Models opens with **Local**, **List** and **Score** selected. Higher
+scores come first. Hover over a score or expand a download to see the
+evidence. Scores estimate general chat capability out of 100. Other model
+types have separate tasks and show a dash.
 
-The rest of the list includes other variants, untested downloads and models
-above this Mac’s recommended memory. Within each fit category, three passes
-come first, then two, unknown, one and zero. A completed chat on the same
-chip and RAM breaks ties before release date. A single run gives a starting
-point. Speed, writing style and performance on your own tasks can differ.
+A matching [Epoch AI ECI](https://epoch.ai/eci) describes the base model
+before quantization. Fritz subtracts 60 and limits that baseline to 0–100.
+The ≈ mark indicates an estimate without a matching ECI. It starts at 50
+for 4B parameters and changes by five points per doubling or halving, within
+25–70. Unknown size starts at 50. When [chat checks](../evals/results/2026-12-14-local-models.md)
+exist for this exact file, they contribute 30% and the baseline contributes
+70%. Otherwise the baseline stands alone. The three checks cover retaining
+details, revising an answer and doing time arithmetic. The two file tasks
+have no effect on the order. Scores are estimates and a single run gives
+limited evidence about your own tasks.
 
-- Switch to **Families** to compare variants together. Groups follow the
-  order of their first match. **Pick a Random Model** expands another matching
-  row. Selection alone never downloads weights or changes the active model.
-- Search by name, family, capability, tested chip or ID. Choose **Released**
-  for newest first. Click a sortable column again to reverse its order.
-  Missing values appear last. Download ranges sort by their lower bound.
-  Return to **For This Mac** from the sort menu. Fritz remembers the view,
-  sort order and source across launches.
+Choose **For This Mac** for up to three picks from different families. Each
+meets the Mac’s memory and Metal requirements and passed all three chat
+checks. The rest of the list includes other variants, untested downloads
+and models above this Mac’s recommended memory. Within each fit category,
+three passes come first, then two, unknown, one and zero. A completed chat
+on the same chip and RAM breaks ties before release date.
+
+- Switch to **Families** to collapse groups using their disclosure arrows.
+  Groups follow the order of their first match. **Show Only** and the
+  family menu focus one family. **All Families** returns to the previous
+  layout. **Filters → Expand All Families** reopens collapsed groups.
+  **Pick a Random Model** expands another visible result. Selection alone
+  never downloads weights or changes the active model.
+- Click **Version**, **Size** (total parameters), **Active** (parameters
+  used per token), **Quant** (method) or **Variant** (grade) to compare
+  models. **Download** sorts by bytes. Use the sort menu for columns that
+  don’t fit the window. Click the same column again to reverse it. Missing
+  values appear last. Fritz remembers the view, collapsed groups, sort order
+  and source across launches.
 - **Local** shows Fritz-managed downloads. Select a model to see its source.
   Fritz runs GGUFs from Ollama and Hugging Face directly on your Mac.
 - **Ollama** shows Ollama-sourced builds and Library listings. A matching Fritz
