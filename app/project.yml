@@ -7,7 +7,7 @@ options:
 packages:
   SwiftComponentCatalog:
     url: https://github.com/gabriel/swift-component-catalog.git
-    revision: 2a9c77b7f21e35ced8c25348da3c7c78c5b7e7f4
+    revision: a7b50f5c6a89b7159e21842bb23226e26d125821
   Fritz:
     path: ..
   SwiftFormsUI:
