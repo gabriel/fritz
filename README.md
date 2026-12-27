@@ -75,7 +75,7 @@ follow-up questions, time calculations, file actions and reminder intent.
    [**Context**](docs/chat.md#context-and-browsing) with the brain in the toolbar
    and choose a section in the sidebar to edit prompts, manage memories,
    [import skills](docs/chat.md#skills) or configure tools. **Overview** shows
-   the assembled prompt and token estimate. Click the free-memory indicator
+   the assembled prompt and token estimate. Click the memory percentage
    at the top right to open **Local Models** or **Remote Models**. In a project,
    choose **Orchestration** there to open **Project Settings**.
    In **Preset**, choose **OpenAI**, **Anthropic**, **Google** (Gemini) or
@@ -112,11 +112,12 @@ follow-up questions, time calculations, file actions and reminder intent.
    Open **Project Settings** beside a project to update its default model,
    folder or Orchestration. The toolbar shows the selected project in the center
    and [**Tasks and Artifacts**](docs/chat.md#tasks-and-artifacts) beside **Model Status** on the right.
-   Open **Model Status** to see free system memory and the loaded chat model’s
-   weights, KV cache and state, and compute buffers. Disk-backed weights appear
-   separately. After a call, check how much context it used and how many prompt
-   tokens it reused. Select the model for the active cache mode, time to first
-   visible text and output tokens per second.
+   Open **Model Status** to see how much [available memory](docs/local-models.md#model-status)
+   is free or cached and how much macOS may need to page out. For a loaded chat
+   model, check its weights, KV cache and state, and compute buffers.
+   Disk-backed weights appear separately. After a call, check how much context
+   it used and how many prompt tokens it reused. Select the model for the active
+   cache mode, time to first visible text and output tokens per second.
    Find earlier conversations in **Previous Chats** in the toolbar. Choosing a
    chat or Plan model sets that project’s default for new chats. With
    Orchestration enabled, the composer shows short names such as **Astra / Sol / Luna**.
