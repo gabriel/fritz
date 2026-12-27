@@ -53,8 +53,9 @@ An unmarked score is the median quality for that GGUF across selected
 [Kingy Local AI Scoreboard](https://kingy.ai/local-ai-scoreboard/) runs.
 Kingy AI tests nine tasks three times each. Fritz compares the full file
 hash and uses Mac results when available, then other consumer hardware.
-The details show the tested files, machines and tokens per second. Speed
-and hardware fit have no effect on this score.
+The details show the tested files, machines and tokens per second. In short
+windows, choose **Benchmarks** to see those results. Speed and hardware fit
+have no effect on this score.
 
 **≈** marks an estimate. Fritz first looks for measured results on other
 builds of the same model release, then the [Epoch AI ECI](https://epoch.ai/eci)
