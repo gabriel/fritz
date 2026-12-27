@@ -3,12 +3,13 @@
 Fritz keeps its development skills under `.agents/skills/`, tracked with the code.
 They require no global skill installation or plugin. Codex discovers this folder
 from the repository and its subdirectories. Claude Code reads the same
-files through the `.claude/skills` symlink, and `CLAUDE.md` imports `AGENTS.md`,
-so edit skills only in `.agents/skills/`. Keep entry points short and load
-only references needed for a task; preserve project safeguards in AGENTS.md.
+files through the `.claude/skills` symlink, and `CLAUDE.md` imports `AGENTS.md`.
+Keep project-specific guidance here or in `AGENTS.md`. Load only the skill
+references needed for the task.
 
 - [`apple-ui-frameworks`](../../.agents/skills/apple-ui-frameworks/SKILL.md) helps choose
   which behaviors belong in SwiftUI, AppKit, or UIKit and how to verify a conversion.
+  Fritz installs the [Swift Skills version](https://github.com/gabriel/swift-skills/tree/ae912e5b91920b60a09c5e8599401ca9af73eaef/skills/apple-ui-frameworks).
 - `swift-concurrency`: diagnose isolation, Sendable, task lifetime, and async code.
 - `build-macos-apps`: build/debug Fritz, triage tests and signing, and bridge AppKit.
 - `swiftui-patterns`: implement desktop UI.
@@ -28,6 +29,21 @@ remove a personal duplicate or disable its absolute SKILL.md path with a
 Keep machine-specific paths/configuration outside this repository. Restart
 Codex after changing user configuration. See the
 [official skill documentation](https://learn.chatgpt.com/docs/build-skills).
+
+## Apple UI frameworks in Fritz
+
+Maintain `apple-ui-frameworks` in [Swift Skills](https://github.com/gabriel/swift-skills).
+To update Fritz, copy the entire `skills/apple-ui-frameworks/` directory from
+the merged revision into `.agents/skills/apple-ui-frameworks/`, including
+`agents/openai.yaml`. Update the pinned link above and verify the directories
+match.
+
+In the Mac app, `WorkspaceWindowController` owns the main window and browser
+expansion. `ProjectsSplitView` uses `NSSplitViewController` for the divider,
+column limits and sidebar collapse. SwiftUI renders the project list, toolbar
+and chat. The root hosting controller publishes the toolbar. Each pane gets
+the active profile’s preferences. Follow [UI verification](ui-verification.md)
+when changing this boundary.
 
 ## Adaptation provenance
 
