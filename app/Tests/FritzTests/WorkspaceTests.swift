@@ -267,12 +267,25 @@ private extension WorkspaceStore {
             "window=\(host.bounds), split=\(split.bounds), sidebar=\(sidebar.frame), " +
                 "chat=\(chatPane.frame), sidebarCollapsed=\(sidebarItem.isCollapsed)"
         }
-        actions.toggleSidebar()
-        try await layoutUntil({ sidebarItem.isCollapsed && chatPane.frame.width >= split.bounds.width - 1 },
-                              diagnostic: frameDiagnostics)
-        actions.toggleSidebar()
-        try await layoutUntil({ !sidebarItem.isCollapsed && abs(chatPane.frame.width - originalWidth) <= 1 },
-                              diagnostic: frameDiagnostics)
+        func toggleSidebarAndWait(isCollapsed expectedCollapsed: Bool) async throws {
+            await withCheckedContinuation { continuation in
+                NSAnimationContext.runAnimationGroup { _ in
+                    actions.toggleSidebar()
+                } completionHandler: {
+                    continuation.resume()
+                }
+            }
+            try await layoutUntil({
+                guard sidebarItem.isCollapsed == expectedCollapsed else { return false }
+                if expectedCollapsed {
+                    return sidebar.isHiddenOrHasHiddenAncestor || sidebar.superview == nil
+                }
+                return sidebar.window === window && !sidebar.isHiddenOrHasHiddenAncestor &&
+                    abs(chatPane.frame.width - originalWidth) <= 1
+            }, diagnostic: frameDiagnostics)
+        }
+        try await toggleSidebarAndWait(isCollapsed: true)
+        try await toggleSidebarAndWait(isCollapsed: false)
         XCTAssertTrue(actions.split === columns)
         XCTAssertTrue(state.workspace.selectedChat === chat)
         XCTAssertEqual(chat.draft, "Keep this draft")

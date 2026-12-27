@@ -21,3 +21,7 @@
 ## Delegated CI verification after retargeting to main
 
 > Monitor gabriel/fritz PR #411 on the refreshed codex/appkit-workspace branch after the move to main. Check all automatic jobs, including the Mac mini. Diagnose and fix any change-related failures, coordinating with me before editing or pushing. Recheck each changed head. Report the final SHA and checks. Do not merge or launch the app.
+
+## Delegated sidebar transition verification
+
+> Please fix the #411 sidebar test race. The size and isCollapsed can reach their target while the native animation is still running. Await AppKit animation completion around each real actions.toggleSidebar() (NSAnimationContext.runAnimationGroup with completion), and verify the sidebar has actually hidden or detached before reopening and is visible again after the second toggle. Retain the frame, width, draft and browser assertions. Avoid fixed delays, retries and production workarounds. Use the test-audit skill. Run mise build and git diff --check, include the updated workspace prompt log I am writing in the commit, push, and monitor every check on the new head to completion. Coordinate if the failure persists.
