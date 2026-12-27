@@ -388,22 +388,26 @@ the following surfaces, include these behaviors:
 - **Model windows and picker:** New Local Model/New Remote Model commands and
   toolbar routes open the separate lists, including unconfigured catalog choices.
   Local Models and Remote Models use visible native window titles, toolbar search
-  and actions, and standard Table appearance without duplicate content headings
-  or custom footers. Local Models has no add/import/export controls; Remote Models
-  owns these actions and includes API services such as Ollama. Model licenses are
-  under Settings → General → Licenses, with no license links in setup/download sheets.
-  A selected local model opens a content-sized native sheet with a leading-aligned
-  details grid, consistent row spacing and outer margins. Saving to belongs in
-  the grid with the other model details. Verify Change Folder appears in the
-  action area with Close and the current download action until installation. Check long names, wrapped errors, linear progress, memory
-  warnings, Settings navigation, Escape, and Command-Q after presentation updates.
+  and actions, and standard table appearance without duplicate content headings
+  or custom footers. Check Hugging Face import in Local Models and connection
+  management in Remote Models, including API services such as Ollama. Model
+  licenses are under Settings → General → Licenses, with no license links in setup/download sheets.
+  For standalone setup sheets, check the leading-aligned grid, Saving to,
+  Change Folder, Close and the current download action.
+  Select a local model or click its disclosure triangle. Check that the SwiftUI
+  setup controls expand inline and respond to clicks. Verify long names, wrapped
+  errors, linear progress, memory warnings, and navigation to Model Storage in
+  Settings. Check Command-Q with setup open.
   With fresh preferences, Local Models selects Local, List and For This Mac.
   Check that eligible picks represent distinct families, the remaining results
   include untested and larger models, and standalone Ollama listings are hidden.
   Switch between List and Families with a selection. Verify the same results,
   one expanded row, and no change of chat or download. Check that shuffle stays
   within search and filters, opens a different row when possible and scrolls
-  it into view. Navigate with the arrow keys and collapse with Escape.
+  it into view. Use Up and Down to skip section headings and setup controls.
+  Check that Left, Escape and the disclosure triangle collapse the selected
+  model and leave section headings open. Control-click a model to show or
+  collapse its details and use the host's actions.
   Use a controlled transfer. Verify the full progress, stop and retry actions,
   then collapse or select a different model and check the live one-line bar.
   Check that successful download waits for Use Model, and that hiding a row
@@ -426,8 +430,9 @@ the following surfaces, include these behaviors:
   relaunch with Runnable selected, then switch to Ollama and verify it clears
   and is disabled.
   At the Local Models window's minimum width, verify the model columns fit
-  without horizontal scrolling. Check that Model shows the name and type,
-  Download shows the rounded file size, and Est. RAM shows approximate weight
+  without horizontal scrolling. Check column alignment with scroll bars
+  set to Always and Automatically, including after a resize. Check that Model
+  shows the name and type, Download shows the rounded file size, and Est. RAM shows approximate weight
   and KV cache memory where available. Check whole and half GiB totals, the
   `≅` prefix when 8-bit is selected, and a weights-only estimate when cache data
   is unavailable. Check the reference context and cache modes in the estimate's help.

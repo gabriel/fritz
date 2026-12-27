@@ -41,7 +41,7 @@ public struct LocalModelsCatalog<Sources: View, Kinds: View, Actions: View, Deta
     @State private var query = ""
     @State private var catalogCurrent = false
     @State private var refreshError: String?
-    @State private var lineWidth: CGFloat?
+    @State private var lineInsets = EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16)
     @State private var showingArchive = false
     @State private var requiredCapabilities: Set<String> = []
     @AppStorage("localModels.layout") private var layout: LocalModelLayout = .list
@@ -101,8 +101,7 @@ public struct LocalModelsCatalog<Sources: View, Kinds: View, Actions: View, Deta
         VStack(spacing: 0) {
             modelFilters
             LocalModelLine(hardware: hardware, sortedBy: sort.first, sort: self.sort)
-                .frame(width: ids.isEmpty ? nil : lineWidth)
-                .padding(.leading, 16).padding(.vertical, 6)
+                .padding(lineInsets).padding(.vertical, 6)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Divider()
             list(results, sort: sort.first)
@@ -193,63 +192,37 @@ public struct LocalModelsCatalog<Sources: View, Kinds: View, Actions: View, Deta
         }
     }
 
-    private struct DetailID: Hashable { let model: String }
-
     private func list(_ results: LocalModelResults, sort: LocalModelSort?) -> some View {
-        ScrollViewReader { proxy in
-            List(selection: $selection) {
-                ForEach(results.groups) { group in
-                    Section {
-                        ForEach(group.rows) { row in
-                            modelRow(row, sort: sort)
-                        }
-                    } header: {
-                        if let title = group.title {
-                            HStack(spacing: 6) {
-                                Text(title)
-                                if group.id == .picks {
-                                    Text("· Passed all 3 chat checks").fontWeight(.regular).foregroundStyle(.secondary)
-                                } else {
-                                    Text(group.rows.count, format: .number).foregroundStyle(.secondary)
-                                }
-                            }
-                        }
+        LocalModelOutline(groups: results.groups, selection: $selection, lineInsets: $lineInsets) { item in
+            switch item {
+            case let .heading(id, title, count):
+                HStack(spacing: 6) {
+                    Text(title)
+                    if id == .picks {
+                        Text("· Passed all 3 chat checks").fontWeight(.regular).foregroundStyle(.secondary)
+                    } else {
+                        Text(count, format: .number).foregroundStyle(.secondary)
                     }
                 }
+                .font(.callout.weight(.semibold))
+                .frame(maxWidth: .infinity, minHeight: 26, alignment: .leading)
+                .accessibilityAddTraits(.isHeader)
+            case .model(let row):
+                modelRow(row, sort: sort).id(row.id)
+            case .details(let id):
+                details(id)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.trailing, 6).padding(.vertical, 8)
+                    .id(id)
             }
-            .listStyle(.inset(alternatesRowBackgrounds: !results.groups.isEmpty))
-            .accessibilityLabel("Local Models")
-            .onKeyPress(keys: [.escape, .leftArrow]) { _ in
-                guard selection != nil else { return .ignored }
-                selection = nil
-                return .handled
-            }
-            .task(id: selection) {
-                guard let selection else { return }
-                // Wait for AppKit to finish changing selection and inserting the
-                // detail before scrolling. A later selection cancels this reveal.
-                await Task.yield()
-                guard !Task.isCancelled else { return }
-                // When moving up the list, keep the summary above the detail
-                // visible below the pinned section header.
-                proxy.scrollTo(DetailID(model: selection), anchor: .bottom)
-            }
-            // Give each section structure its own outline. Rebuilding the
-            // list also reveals the current selection in the new layout.
-            .id(layout)
         }
     }
 
-    @ViewBuilder private func modelRow(_ row: LocalModelRow, sort: LocalModelSort?) -> some View {
+    private func modelRow(_ row: LocalModelRow, sort: LocalModelSort?) -> some View {
         let expanded = selection == row.id
-        LocalModelLine(row: row, hardware: hardware, sortedBy: sort, expanded: expanded,
-                       toggle: { selection = expanded ? nil : row.id })
-            // The list may reserve a gutter for a persistent scrollbar.
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
-                if width > 0, lineWidth != width { lineWidth = width }
-            }
-            .id(row.id)
-            .tag(row.id)
+        return LocalModelLine(row: row, hardware: hardware, sortedBy: sort, expanded: expanded)
+            .frame(minHeight: 26)
             .contextMenu {
                 Button(expanded ? "Collapse Details" : "Show Details") {
                     selection = expanded ? nil : row.id
@@ -258,13 +231,6 @@ public struct LocalModelsCatalog<Sources: View, Kinds: View, Actions: View, Deta
                 Divider()
                 Menu("Filter Models") { localFilterOptions }
             }
-        if expanded {
-            details(row.id)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.leading, 22).padding(.trailing, 6).padding(.vertical, 8)
-                .selectionDisabled()
-                .id(DetailID(model: row.id))
-        }
     }
 
     private var modelFilters: some View {

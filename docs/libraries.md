@@ -560,7 +560,9 @@ Hosts provide rows, history loading and actions.
 Use `ChatMarkdown(text, allowsAttachments: false)` for offline replies.
 
 `LocalModelsWindow` and `LocalModelsCatalog` present the same titled, searchable
-list in each host. Supply `LocalModelRow` snapshots including transfer state,
+list in each host. An AppKit `NSOutlineView` handles selection, disclosure and
+scrolling in both layouts. SwiftUI renders the window, toolbar, section headings,
+summaries and inline controls. Supply `LocalModelRow` snapshots including transfer state,
 a selection binding and a `details` builder keyed by the row ID. Capture the
 target conversation on selection. Keep transfers in the host so collapsing
 the row leaves the download running. `LocalModelSetupDialog(inline: true)`

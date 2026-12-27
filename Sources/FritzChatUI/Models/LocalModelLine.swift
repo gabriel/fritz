@@ -16,21 +16,11 @@ struct LocalModelLine: View {
     let sortedBy: LocalModelSort?
     var sort: ((LocalModelSort.Column) -> Void)?
     var expanded = false
-    var toggle: (() -> Void)?
 
     var body: some View {
         HStack(spacing: 10) {
             column(.name) { row in
                 HStack(spacing: 6) {
-                    Button {
-                        toggle?()
-                    } label: {
-                        Image(systemName: expanded ? "chevron.down" : "chevron.right")
-                            .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                            .frame(width: 16, height: 20).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(expanded ? "Collapse \(row.name)" : "Expand \(row.name)")
                     Text(row.name).help([row.name, row.help].joined(separator: "\n"))
                     if !row.isChat { Text(row.kind).font(.caption).foregroundStyle(.secondary) }
                     if row.descriptor?.runtimeVerified == false {
