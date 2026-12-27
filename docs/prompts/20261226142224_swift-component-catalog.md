@@ -51,3 +51,7 @@
 ## Integrate the AppKit workspace from Fritz #411
 
 > Monitor the latest head of gabriel/fritz PR #413 after integrating merged PR #411 and the shared project sidebar. Verify all jobs and preview artifact availability through completion. Report the head SHA, CI link and blockers. Keep the original instructions in effect.
+
+## Verify the catalog’s initial split layout
+
+> Monitor the newest head of gabriel/fritz PR #413 after the initial split layout fix in the catalog. Verify all jobs through completion, including the preview artifact, and report the head SHA and CI URL. Keep the original instructions in effect.

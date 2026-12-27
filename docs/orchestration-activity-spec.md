@@ -88,7 +88,7 @@ The header shows the current activity, such as “Running ferry-times” or
 Omit unknown values. Below 600 points, show only elapsed time.
 
 Hover opens a preview and a click pins it, matching the response usage button
-in [ChatResponseUsageFooter](https://github.com/gabriel/swift-component-catalog/blob/965476cdf46cd9c8b00298e61c7c24646f277999/Sources/FritzUI/ChatResponseUsageFooter.swift).
+in [ChatResponseUsageFooter](https://github.com/gabriel/swift-component-catalog/blob/6dbe242eda7e560cb25ee59d97514129e4232489/Sources/FritzUI/ChatResponseUsageFooter.swift).
 The context menu includes **Copy Timeline**, which replaces the current text
 timeline as a diagnostic.
 
