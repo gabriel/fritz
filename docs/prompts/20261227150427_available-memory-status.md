@@ -13,3 +13,7 @@ The screenshot shows the toolbar percentage, tooltip and Model Status popover on
 ## Idle popover coverage
 
 > Monitor the latest head of Fritz PR #421 with the new native Model Status gallery coverage. Verify all automatic jobs through the aggregate result. Report the final SHA, run URL, memory test results and preview availability. Let me handle edits to the shared catalog and check with me before any changes. Do not merge, deploy, launch apps or run tests locally.
+
+## Verification with the current Local Models layout
+
+> Monitor Fritz PR #421 after updating to the catalog revision that also includes main’s Local Models layout fix. Follow every automatic check to completion. Verify the memory tests, native gallery and preview artifact, and report the final SHA, run URL and any failures. Coordinate with me before edits, leaving catalog changes to me. Do not merge, launch apps or run tests locally.

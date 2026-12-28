@@ -408,6 +408,9 @@ the following surfaces, include these behaviors:
   setup controls expand inline and respond to clicks. Verify long names, wrapped
   errors, linear progress, memory warnings, and navigation to Model Storage in
   Settings. Check Command-Q with setup open.
+  Resize the expanded row. Check that source, memory, chat checks, reasoning
+  and capabilities share lines when they fit. Verify long labels wrap without
+  clipping or overlapping hardware results or the download controls.
   With fresh preferences, Local Models selects Local, List and For This Mac.
   Check that eligible picks represent distinct families, the remaining results
   include untested and larger models, and standalone Ollama listings are hidden.
