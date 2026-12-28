@@ -423,9 +423,17 @@ the following surfaces, include these behaviors:
   Resize the expanded row. Check that source, memory, chat checks, reasoning
   and capabilities share lines when they fit. Verify long labels wrap without
   clipping or overlapping hardware results or the download controls.
-  With fresh preferences, Local Models selects Local, List and For This Mac.
-  Check that eligible picks represent distinct families, the remaining results
+  With fresh preferences, Local Models selects Local, List and Score.
+  Check highest scores first. Qwen3.8 27B shows a measured score with the
+  tested files, machines and throughput in its details. Qwen4 IQ3_XXS
+  shows ≈ and identifies the other builds used for comparison. Choose For This Mac
+  and check that eligible picks represent distinct families, other results
   include untested and larger models, and standalone Ollama listings are hidden.
+  In Families, collapse a group during a transfer and verify the selection clears
+  and the transfer continues. Reopen the group and check the details stay
+  closed. Collapse it again. Focus the closed group with Show Only, check
+  search and shuffle stay in that family, then return to All Families and
+  verify the group is still closed. Relaunch and use Expand All Families.
   Switch between List and Families with a selection. Verify the same results,
   one expanded row, and no change of chat or download. Check that shuffle stays
   within search and filters, opens a different row when possible and scrolls
@@ -440,8 +448,14 @@ the following surfaces, include these behaviors:
   Clear Local, quit and relaunch, and verify both sources appear. Check
   searching by family and model name. Click each sortable column header twice
   and verify the sort direction changes. Restore For This Mac from the menu.
-  Check numeric ordering for Download, Est. RAM, and Context, including mixed
-  units and unavailable values. Check that the Context sort uses the first
+  Check that Score and Popularity stay visible at minimum width. Click
+  Popularity and verify that the largest all-time download count comes first.
+  Hover for the repository and date. Check that sibling variants share a
+  count and that missing counts sort last in both directions.
+  Verify that Version is available in the sort menu and has no separate
+  column. Check numeric ordering for Score, Version, Size, Active, Download,
+  Est. RAM and Context, including mixed units and unavailable values. Compare Quant
+  and Variant independently for IQ1_M and IQ3_XXS. Check that the Context sort uses the first
   displayed value when Automatic and maximum differ. Check each model type filter, clearing it
   by clicking again, and combining it with a source filter and search.
   Quit and relaunch with a different column sort and active source, model type,

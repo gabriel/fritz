@@ -44,27 +44,58 @@ download running. Reopen it to check progress or stop the download.
 
 ## Compare models
 
-Local Models opens with **Local**, **List** and **For This Mac** selected.
-The list starts with up to three picks from different families. Each meets
-the Mac’s memory and Metal requirements and passed all three conversation
-checks in [one Fritz evaluation](../evals/results/2026-12-14-local-models.md).
-Those checks cover keeping details, revising an answer and doing time
-arithmetic. The two file tasks have no effect on the order.
+Local Models opens with **Local**, **List** and **Score** selected. Higher
+scores come first. Hover over a score or expand a download to see the
+evidence. Language models have a capability score out of 100. Other model
+types have separate tasks and show a dash.
 
-The rest of the list includes other variants, untested downloads and models
-above this Mac’s recommended memory. Within each fit category, three passes
-come first, then two, unknown, one and zero. A completed chat on the same
-chip and RAM breaks ties before release date. A single run gives a starting
-point. Speed, writing style and performance on your own tasks can differ.
+**Popularity** shows the all-time [Hugging Face download count](https://huggingface.co/docs/hub/models-download-stats)
+for a repository. Hover to see its name and the date the catalog collected
+the count. Files from one repository share a total. Ollama listings and
+other sources without a published count show a dash. Click **Popularity**
+to see the most downloaded repositories first. It has no effect on Score.
 
-- Switch to **Families** to compare variants together. Groups follow the
-  order of their first match. **Pick a Random Model** expands another matching
-  row. Selection alone never downloads weights or changes the active model.
-- Search by name, family, capability, tested chip or ID. Choose **Released**
-  for newest first. Click a sortable column again to reverse its order.
-  Missing values appear last. Download ranges sort by their lower bound.
-  Return to **For This Mac** from the sort menu. Fritz remembers the view,
-  sort order and source across launches.
+An unmarked score is the median quality for that GGUF across selected
+[Kingy Local AI Scoreboard](https://kingy.ai/local-ai-scoreboard/) runs.
+Kingy AI tests nine tasks three times each. Fritz compares the full file
+hash and uses Mac results when available, then other consumer hardware.
+The details show the tested files, machines and tokens per second. In short
+windows, choose **Benchmarks** to see those results. Speed and hardware fit
+have no effect on this score.
+
+**≈** marks an estimate. Fritz first looks for measured results on other
+builds of the same model release, then the [Epoch AI ECI](https://epoch.ai/eci)
+for the upstream model, subtracting 60 and limiting it to 0–100. The last
+fallback starts at 50 for 4B parameters and changes by five points per
+doubling or halving, within 25–70. Unknown size starts at 50.
+
+When [chat checks](../evals/results/2026-12-14-local-models.md) exist for
+this exact file, they contribute 30% of an estimate and its baseline
+contributes 70%. Otherwise the baseline stands alone. The three checks cover
+retaining details, revising an answer and doing time arithmetic. The two
+file tasks have no effect on the order. These estimates are for browsing.
+Small differences across builds or tests may not carry over to your tasks.
+
+Choose **For This Mac** for up to three picks from different families. Each
+meets the Mac’s memory and Metal requirements and passed all three chat
+checks. The rest of the list includes other variants, untested downloads
+and models above this Mac’s recommended memory. Within each fit category,
+three passes come first, then two, unknown, one and zero. A completed chat
+on the same chip and RAM breaks ties before release date.
+
+- Switch to **Families** to collapse groups using their disclosure arrows.
+  Groups follow the order of their first match. **Show Only** and the
+  family menu focus one family. **All Families** returns to the previous
+  layout. **Filters → Expand All Families** reopens collapsed groups.
+  **Pick a Random Model** expands another visible result. Selection alone
+  never downloads weights or changes the active model.
+- Click **Size** (total parameters), **Active** (parameters used per
+  token), **Quant** (method) or **Variant** (grade) to compare models.
+  **Download** sorts by bytes. Versions stay in model names. Use the sort
+  menu for **Version** and for columns that don’t fit the window.
+  Choose the same sort again to reverse it. Missing
+  values appear last. Fritz remembers the view, collapsed groups, sort order
+  and source across launches.
 - **Local** shows Fritz-managed downloads. Select a model to see its source.
   Fritz runs GGUFs from Ollama and Hugging Face directly on your Mac.
 - **Ollama** shows Ollama-sourced builds and Library listings. A matching Fritz
