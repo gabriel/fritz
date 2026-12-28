@@ -5,7 +5,15 @@
 #include <optional>
 
 // Shared with ContextFit in native.rs.
-enum class ContextFit : int32_t { fixed, automatic, adaptive };
+enum class ContextFit : int32_t { fixed, automatic, adaptive, pageable };
+
+// A foreground retry may reclaim some private app pages. Never count more
+// than the toolbar's free + active + inactive total or borrow over 1/4 of RAM.
+constexpr uint64_t pageable_chat_available(uint64_t physical, uint64_t immediate,
+                                           uint64_t available, bool normal_pressure) {
+    if (!normal_pressure) return 0;
+    return std::min({physical, available, immediate + physical / 4});
+}
 
 struct ChatBudget {
     uint64_t system_available;
@@ -39,7 +47,19 @@ struct ChatAllocation {
 // At equal context, prefer standard precision, then a faster physical batch.
 template<class Probe>
 constexpr std::optional<ChatAllocation> fit_chat_context(uint32_t target, uint32_t minimum, bool quantized,
-                                                       bool adaptive, bool inkling_loop, Probe fits) {
+                                                       ContextFit fit, bool inkling_loop, Probe fits) {
+    // Spend pageable memory only on the minimum window and smallest batch.
+    // Prefer the lighter cache, but some architectures cannot use it.
+    if (fit == ContextFit::pageable) {
+        ChatAllocation compact{minimum, 128, true};
+        if (fits(compact)) return compact;
+        if (!quantized) {
+            compact.quantized = false;
+            if (fits(compact)) return compact;
+        }
+        return std::nullopt;
+    }
+    const bool adaptive = fit == ContextFit::adaptive;
     const ChatAllocation preferred{target, 512, quantized};
     if (adaptive && !inkling_loop && fits(preferred)) return preferred;
 

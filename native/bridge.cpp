@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstring>
+#include <dispatch/dispatch.h>
 #include <mach/mach.h>
 #include <memory>
 #include <mutex>
@@ -154,7 +155,7 @@ struct CallbackScope {
     ~CallbackScope() { llama_set_abort_callback(model.context.get(), nullptr, nullptr); }
 };
 
-static size_t available_system_memory() {
+static size_t available_system_memory(ContextFit fit) {
     vm_statistics64_data_t stats{};
     mach_msg_type_number_t count = HOST_VM_INFO64_COUNT;
     auto host = mach_host_self();
@@ -165,12 +166,20 @@ static size_t available_system_memory() {
     require(status == KERN_SUCCESS && sysctlbyname("hw.memsize", &physical, &length, nullptr, 0) == 0,
             "Could not measure available memory. Close other apps and try again.");
 
-    // Match the model catalog's budget. File-backed pages and purgeable memory
-    // can be reclaimed. Keep pageable app memory out of the loading budget.
+    // The ordinary fit, like the catalog, counts file cache and purgeable pages.
     const int64_t occupied_pages = int64_t(stats.internal_page_count) + stats.wire_count
                                   + stats.compressor_page_count - stats.purgeable_count;
     const uint64_t occupied = std::max<int64_t>(0, occupied_pages) * uint64_t(vm_kernel_page_size);
-    return physical - std::min(physical, occupied);
+    const uint64_t immediate = physical - std::min(physical, occupied);
+    if (fit != ContextFit::pageable) return immediate;
+
+    int pressure = 0;
+    length = sizeof(pressure);
+    const bool normal = sysctlbyname("kern.memorystatus_vm_pressure_level", &pressure, &length, nullptr, 0) == 0
+                        && length == sizeof(pressure) && pressure == DISPATCH_MEMORYPRESSURE_NORMAL;
+    // Match Model Status. Speculative pages are already included in free_count.
+    const uint64_t pages = uint64_t(stats.free_count) + stats.active_count + stats.inactive_count;
+    return pageable_chat_available(physical, immediate, pages * vm_kernel_page_size, normal);
 }
 
 static size_t qwen4_lazy_table_bytes(const char * path, ggml_backend_dev_t gpu) {
@@ -197,7 +206,7 @@ static bool fits_context(const char * path, const llama_model_params & model,
     const auto rows = common_fit_measure({path}, &model, &context, nullptr, nullptr, GGML_LOG_LEVEL_ERROR);
     size_t available = 0, total = 0;
     ggml_backend_dev_memory(gpu, &available, &total);
-    const ChatBudget budget{automatic ? available_system_memory() : 0, available, total};
+    const ChatBudget budget{automatic ? available_system_memory(fit) : 0, available, total};
     size_t bytes = 0;
     size_t device_bytes = 0;
     for (const auto & row : rows) {
@@ -358,7 +367,7 @@ extern "C" Model * fl_model_load(const char * path, int context, int minimum_con
                 }
             };
             auto choice = fit_chat_context(selected.context, minimum, quantize_kv_cache,
-                                           fit == ContextFit::adaptive, inkling_loop, fits);
+                                           fit, inkling_loop, fits);
             control.check();
             if (choice) {
                 selected = *choice;
@@ -367,7 +376,7 @@ extern "C" Model * fl_model_load(const char * path, int context, int minimum_con
                     ? "The local context does not fit available Metal memory. Choose a smaller Context Budget, a smaller model, or close other models."
                     : "The model and its minimum context do not fit available Metal memory. Close other models or choose a smaller model.");
                 selected = {minimum, inkling_loop ? 128u : 512u, quantize_kv_cache};
-                if (!allow_memory_overcommit || fit == ContextFit::adaptive) {
+                if (!allow_memory_overcommit || fit != ContextFit::automatic) {
                     *memory_warning = over_budget;
                     if (fit == ContextFit::automatic && !quantize_kv_cache) {
                         selected.quantized = true;

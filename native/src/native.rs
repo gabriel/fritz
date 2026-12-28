@@ -52,6 +52,9 @@ pub enum ContextFit {
     /// Keep the largest safe chat window. Permit smaller microbatches and,
     /// when needed, Q8_0 KV. An explicit 8-bit request stays 8-bit.
     Adaptive,
+    /// A foreground chat retry at the minimum context and a small batch.
+    /// Allow bounded paging under normal pressure, retaining both reserves.
+    Pageable,
 }
 
 impl From<bool> for ContextFit {
@@ -282,7 +285,7 @@ impl Model {
         let fit = fit.into();
         let chat = chat_architecture.is_some();
         anyhow::ensure!(
-            fit != ContextFit::Adaptive
+            !matches!(fit, ContextFit::Adaptive | ContextFit::Pageable)
                 || (chat && minimum_context > 0 && !allow_memory_overcommit),
             "Adaptive fitting requires a chat model, a positive minimum context and no memory overcommit."
         );
