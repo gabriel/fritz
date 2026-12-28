@@ -43,7 +43,9 @@ targets:
     platform: macOS
     sources:
       - path: Sources/Fritz
-        excludes: [Skills]
+        excludes: [Skills, Browser/BrowserTools.js]
+      - path: Sources/Fritz/Browser/BrowserTools.js
+        buildPhase: resources
       - path: Sources/Fritz/Skills
         type: folder
         buildPhase: resources

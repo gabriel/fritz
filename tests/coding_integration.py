@@ -491,17 +491,29 @@ def main():
                                          "states": {"checked": {"value": True, "source": "accessibility"}}}],
                               "truncated": False}
                 elif name == "inspect_page":
-                    result = {"text": receipt, "elements": [
-                        {"id": "note", "label": "Note"}, {"id": "apply", "label": "Apply note"},
+                    capture = str(uuid.uuid4())
+                    result = {"snapshot_id": capture, "url": tab["url"], "title": tab["title"],
+                              "truncated": len(host_actions) == 1, "handoff": False, "nodes": [
+                        {"role": {"value": "text", "source": "html"}, "text": receipt},
+                        {"role": {"value": "group", "source": "html"},
+                         "name": {"value": "Delivery", "source": "visible_text"}, "children": [
+                            {"role": {"value": "textbox", "source": "html"},
+                             "name": {"value": "Note", "source": "html"}, "ref": capture + ":0",
+                             "states": {"editable": {"value": True, "source": "html"}}},
+                            {"role": {"value": "button", "source": "html"},
+                             "name": {"value": "Apply note", "source": "visible_text"}, "ref": capture + ":1"},
+                        ]},
                     ]}
+                    if result["truncated"]:
+                        result["next_cursor"] = capture
                 elif name == "fill_field":
-                    assert args["element"] == "note"
+                    assert args["element"] == capture + ":0"
                     value = args["value"]
-                    result = {"performed": True}
+                    result = {"performed": True, "status": "verified", "accepted": True}
                 else:
-                    assert name == "click_element" and args["element"] == "apply"
+                    assert name == "click_element" and args["element"] == capture + ":1"
                     receipt = "Applied " + value
-                    result = {"performed": True}
+                    result = {"performed": True, "status": "dispatched"}
                 service.send({"id": str(uuid.uuid4()), "method": "chat.toolResult", "params": {
                     "requestId": "browser", "toolCallId": event["toolCallId"], "result": result,
                 }})

@@ -237,6 +237,14 @@ launcher as `mise dev-open`. It opens WebKit and Chromium in turn from their
 stable Debug paths. For each edition it uses fresh data and model directories,
 waits for `workspace.sqlite` and quits the process.
 
+CI runs `BrowserToolScenarios` in both engines. The WebKit test uses
+`BrowserPage` in the app’s Swift test suite. For Chromium, `mise ci-prepare`
+also compiles a test executable against the staged bridge. After the smoke
+launches, `tests/chromium_browser.py` runs that executable in a temporary
+bundle using the staged resources and helpers, a fresh browser profile and
+the local mock provider’s page. Both fixtures check the resulting DOM,
+including the absence of unintended clicks and fills.
+
 The same Keychain wraps `mise test-local` with `SWIFT_TEST_FLAGS=--skip-build`,
 `FRITZ_SNAPSHOT_MODE=compare` and `SNAPSHOT_ARTIFACTS` pointing to
 `dist/snapshot-failures`. On failure CI uploads diagnostics from that directory

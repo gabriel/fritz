@@ -1,5 +1,6 @@
 """Provider-native tool streams for deterministic harness verification."""
 import json
+import re
 import time
 import threading
 from mock_provider import Provider
@@ -225,16 +226,19 @@ class CodingProvider(Provider):
                 assert "referenced tab ID" in decoded[-1]["error"]
                 call = ("inspect_page", {"tab": tab})
             elif n == 2:
-                field = next(element for element in decoded[-1]["elements"] if element["label"] == "Note")
-                call = ("fill_field", {"tab": tab, "element": field["id"], "value": "live input"})
+                inspection = decoded[-1]
+                assert inspection["truncated"] and inspection["next_cursor"]
+                assert 'group "Delivery"' in inspection["text"]
+                field = re.search(r'textbox "Note" \[ref="([^"]+)"\] \[state.editable=true\]', inspection["text"])
+                call = ("fill_field", {"tab": tab, "element": field[1], "value": "live input"})
             elif n == 3:
-                assert decoded[-1]["performed"]
+                assert decoded[-1]["status"] == "verified" and decoded[-1]["accepted"]
                 call = ("inspect_page", {"tab": tab})
             elif n == 4:
-                button = next(element for element in decoded[-1]["elements"] if element["label"] == "Apply note")
-                call = ("click_element", {"tab": tab, "element": button["id"]})
+                button = re.search(r'button "Apply note" \[ref="([^"]+)"\]', decoded[-1]["text"])
+                call = ("click_element", {"tab": tab, "element": button[1]})
             elif n == 5:
-                assert decoded[-1]["performed"]
+                assert decoded[-1]["status"] == "dispatched" and decoded[-1]["performed"]
                 call = ("inspect_page", {"tab": tab})
             elif n == 6:
                 assert "Applied live input" in decoded[-1]["text"]

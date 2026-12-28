@@ -33,7 +33,7 @@ let package = Package(
             .product(name: "FritzChatMarkdown", package: "swift-component-catalog"),
             .product(name: "OpenUI", package: "swift-openui"),
             .product(name: "Inferno", package: "Inferno"),
-        ], path: "Sources/Fritz", resources: [.copy("Skills")]),
+        ], path: "Sources/Fritz", resources: [.copy("Skills"), .copy("Browser/BrowserTools.js")]),
         .testTarget(name: "FritzTests", dependencies: ["FritzApp"]),
         .testTarget(name: "FritzDialogSnapshotTests", dependencies: [
             "FritzApp",

@@ -189,7 +189,7 @@ and project context.
 | [FritzClaw](docs/fritzclaw.md) | Fritz adapts the ZeroClaw loop to preserve each provider’s native tool history. It checks the whole batch against this request’s allowed tools before running calls in order. The harness limits a request to 64 tool calls and 10 minutes. |
 | [Orchestration](app/Sources/Fritz/Skills/orchestration/SKILL.md) | [Orca’s orchestration skill](https://github.com/stablyai/orca/blob/main/skills/orchestration/SKILL.md) inspired Fritz’s approach. The Plan Model can assign up to four read-only tasks with dependencies. Each worker has a separate history. The Plan Model reviews the reports and writes the answer. |
 | [Computer Use](docs/chat.md#computer-use) | [Freefall 0.3.2](https://github.com/walidboulanouar/freefall/releases/tag/v0.3.2) supplies `FreefallCore` and `FreefallClient` for macOS Accessibility. You share one window for one message and approve each press or text replacement. |
-| [Browser Use](docs/browser.md#share-a-tab-with-chat) | [page-observation 0.2.0](https://github.com/gabriel/page-observation/tree/v0.2.0) renders a compact tree of text, controls and states from the browser’s accessibility data. Fritz inspects the WebKit or Chromium tabs you share separately to identify targets for clicks and text entry. |
+| [Browser Use](docs/browser.md#share-a-tab-with-chat) | [page-observation 0.2.0](https://github.com/gabriel/page-observation/tree/v0.2.0) renders both native accessibility reads and separate interactive inspections. WebKit and Chromium share a fixed script that groups controls by record, checks the live target before acting and verifies field edits and toggle changes. |
 
 ## Development
 

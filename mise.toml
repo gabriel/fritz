@@ -117,6 +117,7 @@ export SNAPSHOT_ARTIFACTS="$GITHUB_WORKSPACE/dist/snapshot-failures"
 exec python3 scripts/with-test-keychain.py /bin/bash -eu -c '
     BROWSER_ENGINE=webkit ./scripts/dev-runtime.sh --smoke
     BROWSER_ENGINE=chromium ./scripts/dev-runtime.sh --smoke
+    python3 tests/chromium_browser.py
     exec mise test-local
 '
 '''
@@ -152,6 +153,10 @@ swift build --build-tests --scratch-path "$FRITZ_SWIFT_BUILD" --cache-path "$FRI
 swift build --build-tests --package-path "$FRITZ_SWIFT_BUILD/checkouts/swift-component-catalog" \
   --scratch-path "$FRITZ_COMPONENT_SWIFT_BUILD" --cache-path "$FRITZ_SWIFT_CACHE" --force-resolved-versions
 swift build --build-tests --package-path app --scratch-path "$FRITZ_APP_SWIFT_BUILD" --cache-path "$FRITZ_SWIFT_CACHE"
+xcrun swiftc -swift-version 6 -parse-as-library -import-objc-header app/Chromium/Chromium.h \
+  -L dist/FritzCrDebug.app/Contents/Frameworks -lFritzChromium -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
+  app/Sources/Fritz/Browser/BrowserTools.swift app/Tests/FritzTests/BrowserToolScenarios.swift \
+  tests/ChromiumBrowserTests.swift -o dist/chromium-browser-tests
 '''
 
 [tasks.probe-capabilities]

@@ -554,12 +554,23 @@ struct BrowserToolScope {
         }
         let element = arguments["element"] as? String ?? ""
         let value = arguments["value"] as? String
+        let cursor = arguments["cursor"] as? String
+        let reveal = arguments["reveal"] as? String
+        guard ["cursor", "reveal"].allSatisfy({ key in
+            guard let argument = arguments[key], !(argument is NSNull) else { return true }
+            return action == .inspect && (argument as? String).map { (1...80).contains($0.utf8.count) } == true
+        }), cursor == nil || reveal == nil else {
+            return ["error": "Use either the latest inspection cursor or an element ID to reveal."]
+        }
         guard action == .read || action == .inspect || (!element.isEmpty && element.utf8.count <= 80),
               action != .fill || (value?.utf16.count ?? Int.max) <= 4_000 else {
             return ["error": "Use an element ID from the latest inspection and a text value of up to 4,000 characters."]
         }
         onUse(browser)
-        let result = await browser.runTool(action, origin: tab.url, session: session, element: element, value: value ?? "")
+        let result = await browser.runTool(action, origin: tab.url, session: session, element: element,
+                                           value: value ?? "", cursor: cursor ?? "", reveal: reveal ?? "") {
+            page(id) === browser
+        }
         guard page(id) === browser else { return ["error": "The referenced tab was closed."] }
         return result
     }
