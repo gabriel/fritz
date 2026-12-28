@@ -23,6 +23,20 @@ constexpr uint64_t chat_reclaimable_pages(uint64_t free_count, uint64_t speculat
     return unused + external + purgeable;
 }
 
+struct ChatAllocation {
+    uint32_t context;
+    uint32_t ubatch;
+    bool quantized;
+};
+
+// Shared with FitEstimate in native.rs. These are preflight numbers, not
+// measurements of the allocated buffers returned by llama.cpp.
+struct FitEstimate {
+    uint64_t system_bytes, system_limit_bytes, metal_bytes, metal_limit_bytes, transfer_bytes;
+    uint32_t context_tokens, microbatch_tokens;
+    bool quantized, pageable, expanded_metal;
+};
+
 struct ChatBudget {
     static constexpr uint64_t gib = 1ULL << 30;
     uint64_t system_available;
@@ -51,16 +65,23 @@ struct ChatBudget {
         return std::max(ordinary, std::min(expanded, normal_reclaimable));
     }
 
+    static constexpr uint64_t host_reserve(ContextFit fit, uint64_t transfer) {
+        // Leave room for the app, checkpoints and first touches of mapped
+        // weights, plus another GiB when replacing an active context.
+        return (fit == ContextFit::automatic ? gib : (transfer ? 3 * gib : 2 * gib)) + transfer;
+    }
+
+    constexpr uint64_t system_limit(ContextFit fit, uint64_t transfer) const {
+        return system_available - std::min(system_available, host_reserve(fit, transfer));
+    }
+
     // Device allocations also occupy unified memory. A state transfer keeps
     // the current weights and needs temporary host storage during the copy.
     constexpr LoadWarning check(ContextFit fit, uint64_t buffers, uint64_t device_buffers, uint64_t transfer = 0) const {
         if (transfer && (fit != ContextFit::adaptive || transfer > 3 * gib / 4)) return {0, 0, LoadWarning::over_budget};
         if (fit == ContextFit::pageable && !system_available) return {0, 0, LoadWarning::pressure};
-        // Leave extra headroom for the host app, checkpoints and first touches
-        // of mapped weights, plus another GiB when replacing an active context.
-        const auto reserve = fit == ContextFit::automatic ? gib : (transfer ? 3 * gib : 2 * gib);
-        const auto host = system_available - std::min(system_available, reserve + transfer);
-        if (fit != ContextFit::fixed && (system_available < reserve + transfer || buffers > host)) {
+        const auto host = system_limit(fit, transfer);
+        if (fit != ContextFit::fixed && (system_available < host_reserve(fit, transfer) || buffers > host)) {
             return {buffers, host, LoadWarning::system};
         }
         const auto device = fit == ContextFit::fixed ? buffers : device_buffers;
@@ -77,12 +98,22 @@ struct ChatBudget {
         if (warning && warning->reason == LoadWarning::none) *warning = result;
         return result.reason == LoadWarning::none;
     }
-};
 
-struct ChatAllocation {
-    uint32_t context;
-    uint32_t ubatch;
-    bool quantized;
+    constexpr bool probe(ContextFit fit, ChatAllocation candidate, uint64_t buffers, uint64_t device_buffers,
+                         uint64_t transfer, LoadWarning * warning, FitEstimate & estimate) const {
+        const bool accepted = fits(fit, buffers, device_buffers, transfer, warning);
+        // The search keeps the last successful candidate. Failed larger probes
+        // must not replace it. If no candidate fits, keep the first compact one
+        // alongside the matching LoadWarning.
+        if ((fit == ContextFit::adaptive || fit == ContextFit::pageable) &&
+            (accepted || !estimate.context_tokens)) {
+            const auto limit = metal_limit(fit);
+            estimate = {buffers, system_limit(fit, transfer), device_buffers, limit, transfer,
+                        candidate.context, candidate.ubatch, candidate.quantized,
+                        fit == ContextFit::pageable, limit > metal_limit(ContextFit::adaptive)};
+        }
+        return accepted;
+    }
 };
 
 // A minimum-window retry can land mid-block. Use the remainder that

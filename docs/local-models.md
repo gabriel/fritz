@@ -310,6 +310,13 @@ On a 32 GiB Mac with 11.5 GiB free or cached and 7.75 GiB of pageable app
 memory, the toolbar shows **60% available**. Fritz uses a more conservative
 [budget for loading models](#context-and-memory) that excludes pageable app memory.
 
+While the popover is open, it refreshes pressure, wired and compressed
+memory, swap used and swap traffic about once per second. These figures
+cover the whole Mac. The model section lists its allocated buffers, usable
+context, batch and microbatch sizes, and KV precision. Input includes
+the reused prompt tokens. **Context remaining** subtracts the last input
+and output from the window, before reserving room for the next reply.
+
 When a local model is active, its short name appears first, as in **Inkling 2 · 60% available**.
 A green dot means a local model is loaded or running. An orange clock indicates
 startup or shutdown when no other model is ready. The popover shows each

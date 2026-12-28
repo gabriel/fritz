@@ -15,6 +15,16 @@ use tokio::sync::mpsc;
 #[derive(Debug)]
 pub struct LocalMemoryWarning {
     pub can_use_8_bit_kv_cache: bool,
+    pub failure: Option<MemoryFailure>,
+}
+
+/// Preserve the observation behind the final rejection, even after unloading.
+#[derive(Debug, Clone, Copy, serde::Serialize)]
+#[serde(tag = "reason", content = "fit", rename_all = "camelCase")]
+pub enum MemoryFailure {
+    System(FitEstimate),
+    Metal(FitEstimate),
+    Pressure,
 }
 
 impl std::fmt::Display for LocalMemoryWarning {
@@ -36,9 +46,15 @@ struct LoadWarning {
 }
 
 impl LoadWarning {
-    fn into_error(self) -> anyhow::Error {
+    fn into_error(self, fit: FitEstimate) -> anyhow::Error {
         let warning = anyhow::Error::new(LocalMemoryWarning {
             can_use_8_bit_kv_cache: self.reason == 2,
+            failure: match self.reason {
+                3 => Some(MemoryFailure::System(fit)),
+                4 => Some(MemoryFailure::Metal(fit)),
+                5 => Some(MemoryFailure::Pressure),
+                _ => None,
+            },
         });
         let resource = match self.reason {
             3 => "unified memory",
@@ -98,6 +114,30 @@ impl From<bool> for ContextFit {
     }
 }
 
+/// Matches FitEstimate in chat-fit.h. Metal bytes are included in system bytes.
+/// Both estimates exclude the resident weights during a context transfer.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, Default, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FitEstimate {
+    pub system_bytes: u64,
+    pub system_limit_bytes: u64,
+    pub metal_bytes: u64,
+    pub metal_limit_bytes: u64,
+    pub transfer_bytes: u64,
+    pub context_tokens: u32,
+    pub microbatch_tokens: u32,
+    pub quantized: bool,
+    pub pageable: bool,
+    pub expanded_metal: bool,
+}
+
+impl FitEstimate {
+    fn unmeasured(&self) -> bool {
+        self.context_tokens == 0
+    }
+}
+
 /// Buffer sizes at load time, excluding on-demand mappings from the weight count.
 /// Matches ModelMemory in bridge.cpp.
 #[repr(C)]
@@ -109,7 +149,12 @@ pub struct ModelMemory {
     pub compute_bytes: u64,
     pub mapped_bytes: u64,
     pub context_tokens: u32,
+    pub batch_tokens: u32,
+    pub microbatch_tokens: u32,
+    pub allocated_tokens: u32,
     pub quantized: bool,
+    #[serde(skip_serializing_if = "FitEstimate::unmeasured")]
+    pub fit: FitEstimate,
 }
 
 unsafe extern "C" {
@@ -351,7 +396,7 @@ impl Model {
             };
             let Some(value) = NonNull::new(value) else {
                 if memory_warning.reason != 0 && error.is_null() {
-                    return Err(memory_warning.into_error());
+                    return Err(memory_warning.into_error(memory.fit));
                 }
                 bail!(
                     "{}",
@@ -576,8 +621,20 @@ mod tests {
                 limit: 13 << 30,
                 reason,
             }
-            .into_error();
-            assert!(error.is::<LocalMemoryWarning>());
+            .into_error(FitEstimate {
+                context_tokens: 4096,
+                microbatch_tokens: 128,
+                quantized: true,
+                ..Default::default()
+            });
+            let failure = error.downcast_ref::<LocalMemoryWarning>().unwrap().failure;
+            let event = serde_json::to_value(failure).unwrap();
+            assert_eq!(
+                event["reason"],
+                if reason == 3 { "system" } else { "metal" }
+            );
+            assert_eq!(event["fit"]["microbatchTokens"], 128);
+            assert_eq!(event["fit"]["quantized"], true);
             assert!(
                 error
                     .to_string()
@@ -588,7 +645,7 @@ mod tests {
             reason: 2,
             ..Default::default()
         }
-        .into_error();
+        .into_error(FitEstimate::default());
         assert!(
             q8.downcast_ref::<LocalMemoryWarning>()
                 .unwrap()

@@ -206,7 +206,7 @@ static size_t qwen4_lazy_table_bytes(const char * path, ggml_backend_dev_t gpu) 
 static std::mutex measure_lock;
 static bool fits_context(const char * path, const llama_model_params & model,
                          const llama_context_params & context, ggml_backend_dev_t gpu,
-                         ContextFit fit, size_t lazy_table_bytes, size_t transfer_bytes = 0,
+                         ContextFit fit, FitEstimate & estimate, size_t lazy_table_bytes, size_t transfer_bytes,
                          LoadWarning * warning = nullptr) {
     const auto rows = common_fit_measure({path}, &model, &context, nullptr, nullptr, GGML_LOG_LEVEL_ERROR);
     const auto budget = chat_budget(fit, gpu);
@@ -220,7 +220,8 @@ static bool fits_context(const char * path, const llama_model_params & model,
         bytes += row_bytes;
         if (row.kind != common_memory_breakdown_row::HOST) device_bytes += row_bytes;
     }
-    return budget.fits(fit, bytes, device_bytes, transfer_bytes, warning);
+    const ChatAllocation plan{context.n_ctx, context.n_ubatch, context.type_k == GGML_TYPE_Q8_0};
+    return budget.probe(fit, plan, bytes, device_bytes, transfer_bytes, warning, estimate);
 }
 
 extern "C" void fl_string_free(char * value) { delete[] value; }
@@ -265,8 +266,9 @@ extern "C" char * fl_gguf_metadata(const char * path) {
 // Keep in sync with ModelMemory in native.rs.
 struct ModelMemory {
     uint64_t weight_bytes, context_bytes, compute_bytes, mapped_bytes;
-    uint32_t context_tokens;
+    uint32_t context_tokens, batch_tokens, microbatch_tokens, allocated_tokens;
     bool quantized;
+    FitEstimate fit;
 };
 
 static llama_context_params chat_config(ChatAllocation plan, Control & control) {
@@ -295,7 +297,7 @@ static void init_context(Model & model, llama_context_params config, Control & c
     llama_set_abort_callback(model.context.get(), nullptr, nullptr);
 }
 
-static ModelMemory model_memory(const Model & model, bool quantized) {
+static ModelMemory model_memory(const Model & model, bool quantized, FitEstimate estimate) {
     // Snapshot the final allocation, after automatic fitting and any batch changes.
     // Context buffers include recurrent state on hybrid models.
     ModelMemory memory{};
@@ -308,7 +310,11 @@ static ModelMemory model_memory(const Model & model, bool quantized) {
     memory.mapped_bytes = std::min<uint64_t>(memory.weight_bytes, llama_model_lazy_size(model.weights.get()));
     memory.weight_bytes -= memory.mapped_bytes;
     memory.context_tokens = model.capacity;
+    memory.batch_tokens = llama_n_batch(model.context.get());
+    memory.microbatch_tokens = llama_n_ubatch(model.context.get());
+    memory.allocated_tokens = llama_n_ctx_seq(model.context.get());
     memory.quantized = quantized;
+    memory.fit = estimate;
     return memory;
 }
 
@@ -353,8 +359,8 @@ extern "C" Model * fl_model_load(const char * path, int context, int minimum_con
             auto fits = [&](ChatAllocation candidate) {
                 control.check();
                 try {
-                    return fits_context(path, params, chat_config(candidate, control), gpu, fit, lazy_table_bytes,
-                                        0, fit == ContextFit::pageable ? memory_warning : nullptr);
+                    return fits_context(path, params, chat_config(candidate, control), gpu, fit, memory->fit,
+                                        lazy_table_bytes, 0, fit == ContextFit::pageable ? memory_warning : nullptr);
                 } catch (const std::runtime_error & error) {
                     control.check();
                     if (std::strcmp(error.what(), "failed to create llama_context from model") != 0) throw;
@@ -411,7 +417,7 @@ extern "C" Model * fl_model_load(const char * path, int context, int minimum_con
             result->templates = common_chat_templates_init(result->weights.get(), "");
             result->qwen4 = qwen4;
         }
-        *memory = model_memory(*result, selected.quantized);
+        *memory = model_memory(*result, selected.quantized, memory->fit);
         return result.release();
     } catch (const std::exception & e) {
         *error = copy(e.what());
@@ -539,6 +545,7 @@ extern "C" bool fl_grow_chat(Model * model, const char * path, uint32_t target, 
         // while copying a long sequence. The existing context still counts
         // against both budgets when we decide whether to proceed.
         auto config = chat_config({target, 128, memory->quantized}, control);
+        FitEstimate estimate{};
         {
             auto params = llama_model_default_params();
             ggml_backend_dev_t devices[] = {gpu, nullptr};
@@ -547,7 +554,7 @@ extern "C" bool fl_grow_chat(Model * model, const char * path, uint32_t target, 
             params.progress_callback = check_load_cancelled;
             params.progress_callback_user_data = &control;
             const std::lock_guard<std::mutex> lock(measure_lock);
-            if (!fits_context(path, params, config, gpu, ContextFit::adaptive, 0, size)) return false;
+            if (!fits_context(path, params, config, gpu, ContextFit::adaptive, estimate, 0, size)) return false;
         }
         control.check();
         // Keep the state in an anonymous mapping. Unmap it immediately so the
@@ -569,7 +576,7 @@ extern "C" bool fl_grow_chat(Model * model, const char * path, uint32_t target, 
         control.check();
         if (llama_memory_seq_pos_max(llama_get_memory(model->context.get()), 0) !=
             static_cast<llama_pos>(model->decoded.size()) - 1) return false;
-        *memory = model_memory(*model, memory->quantized);
+        *memory = model_memory(*model, memory->quantized, estimate);
         return true;
     } catch (const std::exception &) {
         return false;
