@@ -126,11 +126,17 @@ private final class FieldFixture: Sendable {
         let window = ComputerWindow(title: "Trip", available: { true }) {
             var scan = ComputerWindow.Scan()
             for index in 0..<90 {
-                let label = index == 0 || index == 89 ? "Duplicate" : "Title \(index)"
+                let label = switch index {
+                case 0, 89: "Duplicate"
+                case 1, 2: "Search"
+                default: "Title \(index)"
+                }
+                let button = index == 1
                 let state = ComputerWindow.State(
-                    snapshot: .init(role: "AXTextField", name: label, frame: [0, Double(index * 20), 100, 18],
-                                    enabled: true, pid: 42),
-                    label: label, value: String(repeating: "\\", count: 4000), action: .set)
+                    snapshot: .init(role: button ? "AXButton" : "AXTextField", name: label,
+                                    frame: [0, Double(index * 20), 100, 18], enabled: true, pid: 42),
+                    label: label, value: button ? nil : String(repeating: "\\", count: 4000),
+                    action: button ? .press : .set)
                 scan.controls.append(.init(state: state, read: { state }, perform: { _ in false }))
             }
             return scan
@@ -141,6 +147,7 @@ private final class FieldFixture: Sendable {
         XCTAssertLessThan(try JSONSerialization.data(withJSONObject: result).count, 65_536)
         XCTAssertEqual(items.first?["label"], "Duplicate")
         XCTAssertNil(items.first?["id"])
+        XCTAssertEqual(items.filter { $0["label"] == "Search" }.compactMap { $0["action"] }, ["press", "set"])
         let reference = try XCTUnwrap(items.compactMap { $0["id"] }.first)
         let revision = try XCTUnwrap(reference.split(separator: ".").first)
         for number in [1, items.count + 1, 81] {

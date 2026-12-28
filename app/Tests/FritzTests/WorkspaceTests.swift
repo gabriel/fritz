@@ -211,7 +211,8 @@ private extension WorkspaceStore {
         }
         try await state.workspace.openTestProject()
         let chat = try XCTUnwrap(state.workspace.selectedChat)
-        chat.select(ChatModelOption(id: "test", displayName: "Qwen4 35B-A3B (IQ3_XXS)", provider: .fritz, modelID: "test"))
+        chat.select(ChatModelOption(id: "test", displayName: "Qwen4 35B-A3B (IQ3_XXS)",
+                                    provider: .fritz, modelID: "test", connectionID: UUID()))
         chat.draft = "Keep this draft"
 
         let actions = WorkspaceWindowActions()
@@ -268,6 +269,9 @@ private extension WorkspaceStore {
                                      "Project rows must stay below the toolbar")
         }
 
+        let shared = ComputerWindow(title: "Notes — Packing list for a weekend trip to the coast",
+                                    available: { false }, scan: { .init() })
+        chat.shareWindow(shared)
         for width: CGFloat in [792, 540, 960] {
             window.appearance = NSAppearance(named: width == 792 ? .aqua : .darkAqua)
             window.setContentSize(NSSize(width: width, height: 680))
@@ -286,9 +290,11 @@ private extension WorkspaceStore {
             let visibleChatWidth = min(width, right.maxX) - max(left.maxX, right.minX)
             XCTAssertGreaterThanOrEqual(visibleChatWidth, ChatLayout.minimumDetailWidth, "Composer squeezed at \(width)")
             if let previews {
-                try await saveHeaderPreview(window, directory: previews)
+                try await saveWorkspacePreviews(window, directory: previews)
             }
+            XCTAssertTrue(chat.computerWindow === shared, "Lost the shared window at \(width)")
         }
+        chat.removeWindow()
 
         window.setFrameOrigin(offscreen)
         window.setContentSize(NSSize(width: 960, height: 680))
@@ -352,14 +358,16 @@ private extension WorkspaceStore {
     }
 
     // cacheDisplay omits native glass. Capture only this process's fixture window.
-    private func saveHeaderPreview(_ window: NSWindow, directory: String) async throws {
+    private func saveWorkspacePreviews(_ window: NSWindow, directory: String) async throws {
         // Wait for the resized frame and appearance to reach WindowServer.
         window.displayIfNeeded()
         try await Task.sleep(for: .milliseconds(200))
         let (image, scale) = try await captureWorkspace(window)
-        let header = try XCTUnwrap(image.cropping(to: CGRect(x: 0, y: 0, width: CGFloat(image.width), height: 150 * scale)))
-        let data = try XCTUnwrap(NSBitmapImageRep(cgImage: header).representation(using: .png, properties: [:]))
-        try data.write(to: URL(filePath: directory).appending(path: "fritz-header-\(Int(window.frame.width)).png"))
+        for (name, y, height) in [("header", 0, 150 * scale), ("composer", CGFloat(image.height) - 210 * scale, 210 * scale)] {
+            let strip = try XCTUnwrap(image.cropping(to: CGRect(x: 0, y: y, width: CGFloat(image.width), height: height)))
+            let data = try XCTUnwrap(NSBitmapImageRep(cgImage: strip).representation(using: .png, properties: [:]))
+            try data.write(to: URL(filePath: directory).appending(path: "fritz-\(name)-\(Int(window.frame.width)).png"))
+        }
     }
 
     // ScreenCaptureKit can tear down a session before the first frame arrives.
@@ -1328,6 +1336,15 @@ private extension WorkspaceStore {
                 })])
             })
         }
+        workspace.appSettings.disabledToolGroups.insert(.computer)
+        share()
+        XCTAssertNil(chat.computerWindow)
+        workspace.appSettings.disabledToolGroups.remove(.computer)
+        share()
+        XCTAssertNotNil(chat.computerWindow)
+        chat.select(ChatModelOption(connection: ProviderConnection(name: "Other",
+                                                                   provider: .openAICompatible, modelID: "other")))
+        XCTAssertNil(chat.computerWindow, "Switching providers should revoke a draft's window grant")
         for prompt in ["Save", "Later", "Cancel"] {
             if prompt != "Later" { share() }
             let done = expectation(description: prompt)
