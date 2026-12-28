@@ -1,6 +1,7 @@
 // Exercise the production search with fixed budgets, without putting the test
 // host under memory pressure. Compile with -fsyntax-only in the runtime suite.
 #include "../native/chat-fit.h"
+#include <utility>
 
 namespace {
 constexpr uint64_t gib = 1ULL << 30;
@@ -68,12 +69,31 @@ static_assert(!ChatBudget{0, 0, 0}.fits(ContextFit::fixed, 0, 0));
 constexpr auto shortage() {
     LoadWarning warning{};
     const auto budget = laptop.pageable(24 * gib, 18 * gib, 15 * gib, warn);
-    budget.fits(ContextFit::pageable, q4, q4_device, 0, &warning);
-    budget.fits(ContextFit::pageable, 17 * gib, 16 * gib, 0, &warning);
-    return warning;
+    FitEstimate estimate{};
+    budget.probe(ContextFit::pageable, {4096, 128, true}, q4, q4_device, 0, &warning, estimate);
+    budget.probe(ContextFit::pageable, {4096, 128, false}, 17 * gib, 16 * gib, 0, &warning, estimate);
+    return std::pair{warning, estimate};
 }
-static_assert(shortage().reason == LoadWarning::metal && shortage().required == q4_device);
-static_assert(shortage().limit == metal - metal / 4);
+static_assert(shortage().first.reason == LoadWarning::metal && shortage().first.required == q4_device);
+static_assert(shortage().first.limit == metal - metal / 4);
+static_assert(shortage().second.quantized && shortage().second.pageable);
+static_assert(shortage().second.metal_bytes == q4_device && shortage().second.metal_limit_bytes == shortage().first.limit);
+static_assert(shortage().second.system_bytes == q4 && shortage().second.system_limit_bytes == 16 * gib);
+
+// The search can reject a larger window after accepting a smaller one.
+constexpr auto fitted() {
+    FitEstimate estimate{};
+    const auto selected = fit_chat_context(32768, 4096, false, ContextFit::adaptive, false,
+        [&](ChatAllocation plan) {
+            const auto bytes = plan.context * (gib / 1024) + (plan.ubatch == 512 ? gib : 0);
+            return laptop.probe(ContextFit::adaptive, plan, bytes, bytes, 0, nullptr, estimate);
+        });
+    return std::pair{*selected, estimate};
+}
+static_assert(fitted().second.context_tokens == fitted().first.context);
+static_assert(fitted().second.microbatch_tokens == fitted().first.ubatch);
+static_assert(fitted().second.system_bytes <= fitted().second.system_limit_bytes);
+static_assert(fitted().second.metal_bytes <= fitted().second.metal_limit_bytes);
 static_assert(raised.check(ContextFit::pageable, 17 * gib, q4_device).reason == LoadWarning::system);
 static_assert(raised.check(ContextFit::pageable, 17 * gib, q4_device).limit == 16 * gib);
 static_assert(laptop.pageable(24 * gib, 18 * gib, 15 * gib, DISPATCH_MEMORYPRESSURE_CRITICAL)

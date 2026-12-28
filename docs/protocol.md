@@ -210,7 +210,13 @@ as llama.cpp loads the model weights. The existing activity event with
 reports `modelMemory` with `weightBytes`, `contextBytes` (KV cache and other
 context state), `computeBytes`, `mappedBytes` (on-demand weights excluded from
 `weightBytes`), `contextTokens` and `quantized` (8-bit KV). These are buffer
-sizes at load time. After a resize, the active chat stream emits another
+sizes at load time. The runtime also reports the actual `batchTokens`,
+`microbatchTokens` and `allocatedTokens`. The usable `contextTokens` can be
+lower than the raw allocation. When available, `fit` describes the selected
+candidate's system and Metal estimates and budgets before allocation.
+Metal is part of the system estimate. A resize with nonzero `transferBytes`
+counts only new buffers and reserves room for the state copy.
+After a resize, the active chat stream emits another
 allocation activity with the new `contextTokens` and `modelMemory`.
 Local usage can include `usage.local_timing` with `elapsed` and optional
 `firstText` in seconds. These timings exclude loading. The managed Local
