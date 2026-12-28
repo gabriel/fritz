@@ -83,7 +83,9 @@ and models above this Mac’s recommended memory. Within each fit category,
 three passes come first, then two, unknown, one and zero. A completed chat
 on the same chip and RAM breaks ties before release date.
 
-- Switch to **Families** to collapse groups using their disclosure arrows.
+- Switch to **Families** and expand a family, then a major version.
+  For example, **Qwen → 4.x** lists the Qwen4 builds. You can collapse
+  a single version or the entire family.
   Groups follow the order of their first match. **Show Only** and the
   family menu focus one family. **All Families** returns to the previous
   layout. **Filters → Expand All Families** reopens collapsed groups.
