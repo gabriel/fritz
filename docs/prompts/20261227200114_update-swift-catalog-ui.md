@@ -13,3 +13,11 @@ Hancho and Fritz must pin the same Swift Component Catalog revision for SwiftPM 
 ## Snapshot verification with GPT-6 Luna
 
 > I am reviewing the 38 snapshot mismatches and will commit the approved references myself. Please monitor the next pushed head of Fritz #422 through all jobs. Check the visual comparison, gallery and aggregate results. Coordinate before any edits. Do not merge or run tests locally.
+
+## Merge request
+
+> Merge both PRs
+
+## Merge verification with GPT-6 Luna
+
+> Monitor Fritz PR #422 after resolving conflicts with #418 in /var/folders/84/7q50__3j4yscqtt4qmrv8rtr0000gn/T/hancho-ui.vBimWb28zD/fritz. Verify every automatic check for the new head, including runner-ci snapshots and the aggregate result. Diagnose any failure and coordinate with me before edits. Fix change-related failures, commit and push fixes, and recheck any new head. Do not merge or run local tests or apps. Report the SHA, results and run link. This prompt is logged.
