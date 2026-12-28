@@ -1,5 +1,6 @@
 import AppKit
 import Observation
+import ScreenCaptureKit
 import SwiftUI
 import XCTest
 import Fritz
@@ -218,7 +219,9 @@ private extension WorkspaceStore {
         }
         let window = try XCTUnwrap(controller.window)
         let host = try XCTUnwrap(window.contentView)
-        window.setFrameOrigin(NSPoint(x: -10_000, y: -10_000))
+        let previews = ProcessInfo.processInfo.environment["CATALOG_PREVIEW_DIRECTORY"]
+        let offscreen = NSPoint(x: -10_000, y: -10_000)
+        if previews == nil { window.setFrameOrigin(offscreen) }
         window.orderBack(nil)
         defer { controller.close() }
 
@@ -243,10 +246,35 @@ private extension WorkspaceStore {
         split.setPosition(316, ofDividerAt: 0)
         let sidebar = try XCTUnwrap(split.arrangedSubviews.first)
         let chatPane = try XCTUnwrap(split.arrangedSubviews.last)
+        let frameDiagnostics = {
+            "window=\(host.bounds), split=\(split.bounds), sidebar=\(sidebar.frame), " +
+                "chat=\(chatPane.frame), sidebarCollapsed=\(sidebarItem.isCollapsed)"
+        }
+        func checkHeader() throws {
+            let close = try XCTUnwrap(window.standardWindowButton(.closeButton))
+            let trafficLight = close.convert(close.bounds, to: nil)
+            let sidebarFrame = sidebar.convert(sidebar.bounds, to: nil)
+            XCTAssertTrue(sidebarFrame.contains(trafficLight),
+                          "Sidebar \(sidebarFrame) must extend behind window controls \(trafficLight) at \(window.frame.width)")
+            let controls = try XCTUnwrap(window.titlebarAccessoryViewControllers.first { $0.layoutAttribute == .leading }?.view)
+            let buttons = controls.convert(controls.bounds, to: nil)
+            XCTAssertGreaterThan(buttons.width, 0)
+            XCTAssertTrue(sidebarFrame.contains(NSPoint(x: buttons.midX, y: buttons.midY)),
+                          "Project controls \(buttons) must stay over the sidebar \(sidebarFrame)")
+            let projects = sidebarItem.viewController.view
+            let safeArea = projects.convert(projects.safeAreaRect, to: nil)
+            XCTAssertLessThanOrEqual(safeArea.maxY, window.contentLayoutRect.maxY + 1,
+                                     "Project rows must stay below the toolbar")
+        }
+
         for width: CGFloat in [792, 540, 960] {
-            window.appearance = NSAppearance(named: width == 540 ? .darkAqua : .aqua)
+            window.appearance = NSAppearance(named: width == 792 ? .aqua : .darkAqua)
             window.setContentSize(NSSize(width: width, height: 680))
-            host.layoutSubtreeIfNeeded()
+            try await layoutUntil({
+                window.layoutIfNeeded()
+                return host.bounds.width == width && split.bounds.width == width
+            }, diagnostic: frameDiagnostics)
+            try checkHeader()
             let left = sidebar.convert(sidebar.bounds, to: host)
             let right = chatPane.convert(chatPane.bounds, to: host)
             XCTAssertGreaterThanOrEqual(left.width, ChatLayout.minimumSidebarWidth)
@@ -256,17 +284,17 @@ private extension WorkspaceStore {
             // The native detail background can extend under the sidebar.
             let visibleChatWidth = min(width, right.maxX) - max(left.maxX, right.minX)
             XCTAssertGreaterThanOrEqual(visibleChatWidth, ChatLayout.minimumDetailWidth, "Composer squeezed at \(width)")
+            if let previews {
+                try await saveHeaderPreview(window, directory: previews)
+            }
         }
 
+        window.setFrameOrigin(offscreen)
         window.setContentSize(NSSize(width: 960, height: 680))
         host.layoutSubtreeIfNeeded()
         split.setPosition(316, ofDividerAt: 0)
         host.layoutSubtreeIfNeeded()
         let originalWidth = chatPane.frame.width
-        let frameDiagnostics = {
-            "window=\(host.bounds), split=\(split.bounds), sidebar=\(sidebar.frame), " +
-                "chat=\(chatPane.frame), sidebarCollapsed=\(sidebarItem.isCollapsed)"
-        }
         func toggleSidebarAndWait(isCollapsed expectedCollapsed: Bool) async throws {
             await withCheckedContinuation { continuation in
                 NSAnimationContext.runAnimationGroup { _ in
@@ -287,6 +315,7 @@ private extension WorkspaceStore {
         }
         try await toggleSidebarAndWait(isCollapsed: true)
         try await toggleSidebarAndWait(isCollapsed: false)
+        try checkHeader()
         XCTAssertTrue(actions.split === columns)
         XCTAssertTrue(state.workspace.selectedChat === chat)
         XCTAssertEqual(chat.draft, "Keep this draft")
@@ -321,6 +350,55 @@ private extension WorkspaceStore {
         }
     }
 
+    // cacheDisplay omits native glass. Capture only this process's fixture window.
+    private func saveHeaderPreview(_ window: NSWindow, directory: String) async throws {
+        // Wait for the resized frame and appearance to reach WindowServer.
+        window.displayIfNeeded()
+        try await Task.sleep(for: .milliseconds(200))
+        let (image, scale) = try await captureWorkspace(window)
+        let header = try XCTUnwrap(image.cropping(to: CGRect(x: 0, y: 0, width: CGFloat(image.width), height: 150 * scale)))
+        let data = try XCTUnwrap(NSBitmapImageRep(cgImage: header).representation(using: .png, properties: [:]))
+        try data.write(to: URL(filePath: directory).appending(path: "fritz-header-\(Int(window.frame.width)).png"))
+    }
+
+    // ScreenCaptureKit can tear down a session before the first frame arrives.
+    // Retry only the capture of the same live window, never the layout checks.
+    private func captureWorkspace(_ window: NSWindow) async throws -> (CGImage, CGFloat) {
+        let id = CGWindowID(window.windowNumber)
+        for attempt in 1...2 {
+            do {
+                return try await captureWindow(id, size: window.frame.size)
+            } catch {
+                try Task.checkCancellation()
+                guard window.windowNumber == Int(id), window.isVisible else { throw error }
+                print("Workspace capture \(attempt) failed (\(error)). Retrying the same window.")
+                try await Task.sleep(for: .milliseconds(250))
+            }
+        }
+        return try await captureWindow(id, size: window.frame.size)
+    }
+
+    private enum CaptureError: Error { case missingWindow(CGWindowID) }
+
+    private func captureWindow(_ id: CGWindowID, size: NSSize) async throws -> (CGImage, CGFloat) {
+        let content = try await SCShareableContent.currentProcess
+        guard let fixture = content.windows.first(where: {
+            $0.windowID == id && $0.frame.size == size &&
+                $0.owningApplication?.processID == ProcessInfo.processInfo.processIdentifier
+        }) else { throw CaptureError.missingWindow(id) }
+        let filter = SCContentFilter(desktopIndependentWindow: fixture)
+        let config = SCStreamConfiguration()
+        let scale = CGFloat(filter.pointPixelScale)
+        config.width = Int(fixture.frame.width * scale)
+        config.height = Int(fixture.frame.height * scale)
+        config.showsCursor = false
+        config.ignoreShadowsSingleWindow = true
+        config.includeChildWindows = false
+        defer { withExtendedLifetime((content, fixture, filter, config)) {} }
+        let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
+        return (image, scale)
+    }
+
     func testBrowserMeasuresEachWorkspaceWindowWhenAlreadyPresented() throws {
         let tabs = BrowserTabs(database: AppDatabase(directory: try directory()))
         defer { tabs.shutDown() }
@@ -331,7 +409,7 @@ private extension WorkspaceStore {
 
         func makeController() -> WorkspaceWindowController {
             WorkspaceWindowController(preferences: preferences, browser: tabs.sidebar, actions: actions) {
-                BrowserWorkspace(tabs: tabs, actions: actions) { Color.clear }
+                BrowserWorkspace(tabs: tabs, actions: actions) { _ in Color.clear }
             }
         }
 

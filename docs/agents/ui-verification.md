@@ -9,7 +9,11 @@ Hancho owns its app tests and screenshots in its repository.
 Check the project list in the catalog’s **Projects & History** example and
 the sample workspace. Fritz embeds the same `ChatProjectsSidebar` in an
 AppKit split. The [workspace tests](../../app/Tests/FritzTests/WorkspaceTests.swift)
-cover native window resizing, sidebar collapse and browser expansion.
+cover native window resizing, sidebar collapse and browser expansion. Review the
+`fritz-header-*.png` images in the `component-catalog-previews` CI artifact for
+the actual Fritz window at 540, 792 and 960 points. Check that the project
+sidebar extends behind the traffic lights, the Projects heading clears the
+toolbar and the project controls are distinct from chat navigation.
 
 Use `mise build` for incremental Debug builds of the complete staged app during
 UI development and verification. Use the mock-provider setup in

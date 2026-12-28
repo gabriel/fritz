@@ -460,7 +460,9 @@ struct FritzWorkspaceView: View {
     @State private var evaluatingDecisionID: String?
 
     var body: some View {
-        BrowserWorkspace(tabs: browserTabs, actions: actions) { content.toastHost(state.workspace.errorToasts) }
+        BrowserWorkspace(tabs: browserTabs, actions: actions) { width in
+            content(width: width).toastHost(state.workspace.errorToasts)
+        }
             .task {
                 await state.workspace.restoreConversation()
                 state.offerFirstProject()
@@ -489,16 +491,19 @@ struct FritzWorkspaceView: View {
             }
     }
 
-    @ViewBuilder private var content: some View {
+    @ViewBuilder private func content(width: CGFloat) -> some View {
         if let request = state.projectEditor, request.creating {
             ProjectEditor(state: state, request: request)
         } else {
-            ProjectsSplitView(actions: actions, autosaveName: state.sidebarAutosaveName) {
+            ProjectsSplitView(state: state, actions: actions, width: width) {
                 ProjectsSidebar(workspace: state.workspace, editor: $state.projectEditor)
                     .defaultAppStorage(state.preferences)
             } detail: {
                 workspace.defaultAppStorage(state.preferences)
             }
+            // The split supplies the full-height sidebar material. Its child
+            // hosting controllers keep their own safe areas for rows and chat.
+            .ignoresSafeArea(.container, edges: .top)
             .toolbar { workspaceToolbar }
             .sheet(item: $state.projectEditor) { request in
                 ProjectEditor(state: state, request: request)
@@ -541,18 +546,9 @@ struct FritzWorkspaceView: View {
         .chatDetailSurface()
     }
 
-    // Publish all items from the window's root hosting controller. A child
+    // Publish chat items from the window's root hosting controller. A child
     // hosting controller inside an AppKit split has no SwiftUI toolbar parent.
     @ToolbarContentBuilder private var workspaceToolbar: some ToolbarContent {
-        ToolbarItemGroup(placement: .navigation) {
-            Button("Toggle Sidebar", systemImage: "sidebar.left", action: actions.toggleSidebar)
-                .help("Toggle Sidebar (⌃⌘S)")
-            Button("New Project", systemImage: "folder.badge.plus") {
-                state.projectEditor = ProjectEditorRequest(newProjectWith: state.settings)
-            }
-            .help("New Project (⇧⌘N)")
-            .disabled(!state.workspace.canEditProjects)
-        }
         ChatWorkspaceToolbar(
             projectName: state.workspace.selectedChat?.project?.name, folder: state.workspace.selectedChat?.contextFolder,
             canStart: state.workspace.canStartChat, canSwitch: state.workspace.canSwitchChat,
