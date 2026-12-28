@@ -566,6 +566,9 @@ the ordinary Metal limit and 3 GiB free or cached beyond the cost of the
 new context and any temporary state. Verify an intermediate fit and a
 pressure change during measurement with the fixed-budget tests.
 The idle path keeps the loaded weights and the current KV precision.
+After growth, verify both a full continuation and a template that
+rewrites the assistant cue. The latter can still reuse the shorter
+checkpoint. Editing the start of the transcript must prevent both.
 
 Chat uses llama.cpp's model Jinja template, tool grammar and response parser.
 Only complete, validated tool calls enter Fritz's existing action executor. Bosun retains its compiler,

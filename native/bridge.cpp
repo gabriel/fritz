@@ -64,7 +64,7 @@ struct Model {
     common_chat_templates_ptr templates;
     bool qwen4 = false;
     int capacity;
-    // Only an exact continuation that overflowed can carry state into a larger window.
+    // Only an exact continuation can request a state transfer on overflow.
     size_t grow_minimum = 0;
     // The live sequence includes decoded reply tokens. The checkpoint is a
     // shorter fallback for templates that rewrite the previous assistant cue.
@@ -669,9 +669,13 @@ extern "C" bool fl_resize_chat(Model * model, const char * path, uint32_t target
         model->batch.swap(next.batch);
         model->context.swap(next.context);
         model->capacity = next.capacity;
-        if (!transfer) model->invalidate_prompt();
-        std::vector<uint8_t>().swap(model->checkpoint);
-        model->cached_prompt.clear();
+        // Idle growth copied the whole live sequence. Keep its shorter
+        // checkpoint too, for templates that rewrite the assistant cue.
+        // prefill_chat still checks the prefix and restored position.
+        if (!transfer) {
+            model->invalidate_prompt();
+            std::vector<uint8_t>().swap(model->checkpoint);
+        }
         auto updated = model_memory(*model, memory->quantized, estimate);
         if (idle) {
             updated.previous_context_tokens = previous;

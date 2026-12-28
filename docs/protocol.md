@@ -230,6 +230,8 @@ Hosts that request idle resizing can also report `previousContextTokens`
 and `previousBufferBytes`. A zero previous window means no idle resize.
 The previous buffer total excludes on-demand weights, just like the current
 total. Idle growth measures the new context while keeping the live one.
+It preserves both the decoded sequence and the shorter prompt checkpoint
+when it transfers state. Reuse still requires a matching token prefix.
 An idle shrink clears the sequence and reports the smaller allocation
 without a new full-model `fit`. The next turn replays the saved messages.
 Local usage can include `usage.local_timing` with `elapsed` and optional
