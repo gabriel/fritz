@@ -8,33 +8,67 @@
 // Shared with ContextFit in native.rs.
 enum class ContextFit : int32_t { fixed, automatic, adaptive, pageable };
 
-// A foreground retry may reclaim some private app pages. Never count more
-// than the toolbar's free + active + inactive total or borrow over 1/4 of RAM.
-constexpr uint64_t pageable_chat_available(uint64_t physical, uint64_t immediate,
-                                           uint64_t available, int pressure) {
-    if (pressure != DISPATCH_MEMORYPRESSURE_NORMAL && pressure != DISPATCH_MEMORYPRESSURE_WARN) return 0;
-    return std::min({physical, available, immediate + physical / 4});
-}
+// Shared with LoadWarning in native.rs. Only the foreground retry reports
+// a specific shortage, after the ordinary fitting options are exhausted.
+struct LoadWarning {
+    uint64_t required = 0;
+    uint64_t limit = 0;
+    enum Reason : int32_t { none = 0, over_budget = 1, try_q8 = 2, system = 3, metal = 4, pressure = 5 } reason = none;
+};
 
 struct ChatBudget {
+    static constexpr uint64_t gib = 1ULL << 30;
     uint64_t system_available;
     uint64_t metal_available;
     uint64_t metal_recommended;
+    uint64_t normal_reclaimable = 0;
+
+    // The host can page out some private memory. Only free, file-backed
+    // and purgeable pages can justify a larger Metal working set.
+    constexpr ChatBudget pageable(uint64_t physical, uint64_t available, uint64_t free_and_cached, int pressure) const {
+        const bool normal = pressure == DISPATCH_MEMORYPRESSURE_NORMAL;
+        const auto host = normal || pressure == DISPATCH_MEMORYPRESSURE_WARN
+            ? std::min({physical, available, system_available + physical / 4}) : 0;
+        return {host, metal_available, metal_recommended,
+                normal ? std::min(system_available, free_and_cached) : 0};
+    }
+
+    constexpr uint64_t metal_limit(ContextFit fit) const {
+        auto remaining = [&](uint64_t reserve) { return metal_available - std::min(metal_available, reserve); };
+        if (fit == ContextFit::fixed) return remaining(gib);
+        const auto ordinary = remaining(std::max(4 * gib, metal_recommended / 4));
+        if (fit != ContextFit::pageable) return ordinary;
+        // Leave room for overlapping Metal views of large mapped tensors
+        // and allocations outside llama.cpp's buffer estimate.
+        const auto expanded = remaining(std::max(2 * gib, metal_recommended * 3 / 20));
+        return std::max(ordinary, std::min(expanded, normal_reclaimable));
+    }
 
     // Device allocations also occupy unified memory. A state transfer keeps
     // the current weights and needs temporary host storage during the copy.
-    constexpr bool fits(ContextFit fit, uint64_t buffers, uint64_t device_buffers, uint64_t transfer = 0) const {
-        constexpr uint64_t gib = 1ULL << 30;
-        if (transfer && (fit != ContextFit::adaptive || transfer > 3 * gib / 4)) return false;
-        const bool fixed = fit == ContextFit::fixed;
-        const uint64_t metal_reserve = fixed ? gib : std::max(4 * gib, metal_recommended / 4);
-        if (metal_available < metal_reserve ||
-            (fixed ? buffers : device_buffers) > metal_available - metal_reserve) return false;
-        if (fixed) return true;
+    constexpr LoadWarning check(ContextFit fit, uint64_t buffers, uint64_t device_buffers, uint64_t transfer = 0) const {
+        if (transfer && (fit != ContextFit::adaptive || transfer > 3 * gib / 4)) return {0, 0, LoadWarning::over_budget};
+        if (fit == ContextFit::pageable && !system_available) return {0, 0, LoadWarning::pressure};
         // Leave extra headroom for the host app, checkpoints and first touches
         // of mapped weights, plus another GiB when replacing an active context.
         const auto reserve = fit == ContextFit::automatic ? gib : (transfer ? 3 * gib : 2 * gib);
-        return system_available >= reserve + transfer && buffers <= system_available - reserve - transfer;
+        const auto host = system_available - std::min(system_available, reserve + transfer);
+        if (fit != ContextFit::fixed && (system_available < reserve + transfer || buffers > host)) {
+            return {buffers, host, LoadWarning::system};
+        }
+        const auto device = fit == ContextFit::fixed ? buffers : device_buffers;
+        const auto limit = metal_limit(fit);
+        if (!metal_available || device > limit) return {device, limit, LoadWarning::metal};
+        return {};
+    }
+
+    constexpr bool fits(ContextFit fit, uint64_t buffers, uint64_t device_buffers,
+                        uint64_t transfer = 0, LoadWarning * warning = nullptr) const {
+        const auto result = check(fit, buffers, device_buffers, transfer);
+        // The retry measures the compact cache first. Preserve its shortage
+        // even if a larger, standard cache is tried afterwards.
+        if (warning && warning->reason == LoadWarning::none) *warning = result;
+        return result.reason == LoadWarning::none;
     }
 };
 

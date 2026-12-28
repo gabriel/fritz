@@ -19,3 +19,15 @@ The screenshot shows Muse Glimmer 1.5 30B (30B-UD-IQ3-XXS) with Low reasoning, 6
 ## Delegated verification
 
 > Recheck Fritz PR #425 at the updated head in /Users/local/projects/fritz-glimmer. Monitor all automatic checks including Mac mini and the aggregate result, diagnose and fix change-related failures, commit and push fixes, and follow any new head. Coordinate with me before edits so I can update Hancho’s pin. Do not merge, deploy, launch apps, or run tests locally. Report the final SHA, checks and blockers. This prompt is logged.
+
+## Memory experiments
+
+> Keep going, testing how much memory is actually critical.. research how to check for actually free memory when using a unified memory situation on macos... can we change the 75% GPU rule etc. Go deep.
+>
+> Feel free to download and try other models that are slightly bigger.
+
+## Delegated memory verification
+
+> Monitor Fritz PR #425 at the new Metal budget head in /Users/local/projects/fritz-glimmer. Follow all checks including the Mac mini and aggregate through completion. Diagnose and fix change-related failures, commit and push fixes and recheck each new head. Coordinate with me before editing so I can update the Hancho pin. Do not merge, deploy, launch apps or run tests locally. Report the final SHA, checks and blockers. This prompt is logged.
+
+> Monitor Hancho PR #30 at the new Metal budget head in /Users/local/projects/hancho-glimmer. Follow all checks including the Mac mini through completion, diagnose and fix change-related failures, commit and push fixes and recheck each new head. Coordinate with me before editing. Do not merge, deploy, launch apps or run GUI tests locally. Report the final SHA, checks and blockers. This prompt is logged.

@@ -25,6 +25,35 @@ impl std::fmt::Display for LocalMemoryWarning {
 
 impl std::error::Error for LocalMemoryWarning {}
 
+// Shared with LoadWarning in chat-fit.h. Keep LocalMemoryWarning as the
+// downcast target for callers that can try another fit.
+#[repr(C)]
+#[derive(Default)]
+struct LoadWarning {
+    required: u64,
+    limit: u64,
+    reason: i32,
+}
+
+impl LoadWarning {
+    fn into_error(self) -> anyhow::Error {
+        let warning = anyhow::Error::new(LocalMemoryWarning {
+            can_use_8_bit_kv_cache: self.reason == 2,
+        });
+        let resource = match self.reason {
+            3 => "unified memory",
+            4 => "Metal",
+            5 => return warning.context("Memory pressure is critical or could not be checked. Try again when memory is available."),
+            _ => return warning,
+        };
+        let budget = self.limit as f64 / 1_073_741_824.0;
+        let extra = self.required.saturating_sub(self.limit).div_ceil(1 << 20);
+        warning.context(format!(
+            "The model and chat exceed the current {budget:.2} GiB {resource} budget by about {extra} MiB. Close other apps or choose a smaller model."
+        ))
+    }
+}
+
 /// The rendered prompt plus requested output would exceed the active window.
 /// This is returned before decoding or streaming any part of the response.
 #[derive(Debug)]
@@ -53,7 +82,8 @@ pub enum ContextFit {
     /// when needed, Q8_0 KV. An explicit 8-bit request stays 8-bit.
     Adaptive,
     /// A foreground chat retry at the minimum context and a small batch.
-    /// Allow bounded paging at normal or warning pressure, retaining both reserves.
+    /// Allow bounded paging at normal or warning pressure. Only normal
+    /// pressure and enough free or cached pages can raise the Metal budget.
     Pageable,
 }
 
@@ -97,7 +127,7 @@ unsafe extern "C" {
         report: extern "C" fn(f32, *mut c_void),
         output: *mut c_void,
         memory: *mut ModelMemory,
-        memory_warning: *mut i32,
+        memory_warning: *mut LoadWarning,
         error: *mut *mut c_char,
     ) -> *mut c_void;
     fn fl_model_free(model: *mut c_void);
@@ -295,7 +325,7 @@ impl Model {
         let load = worker(move |flag| {
             let mut error = std::ptr::null_mut();
             let mut memory = ModelMemory::default();
-            let mut memory_warning = 0;
+            let mut memory_warning = LoadWarning::default();
             let value = unsafe {
                 fl_model_load(
                     path.as_ptr(),
@@ -319,11 +349,8 @@ impl Model {
                 )
             };
             let Some(value) = NonNull::new(value) else {
-                if memory_warning != 0 && error.is_null() {
-                    return Err(LocalMemoryWarning {
-                        can_use_8_bit_kv_cache: memory_warning == 2,
-                    }
-                    .into());
+                if memory_warning.reason != 0 && error.is_null() {
+                    return Err(memory_warning.into_error());
                 }
                 bail!(
                     "{}",
@@ -539,6 +566,34 @@ impl Model {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fit_warnings_preserve_the_retry_signal_and_describe_the_limiting_budget() {
+        for (reason, resource) in [(3, "unified memory"), (4, "Metal")] {
+            let error = LoadWarning {
+                required: (13 << 30) + (80 << 20) + 1,
+                limit: 13 << 30,
+                reason,
+            }
+            .into_error();
+            assert!(error.is::<LocalMemoryWarning>());
+            assert!(
+                error
+                    .to_string()
+                    .contains(&format!("13.00 GiB {resource} budget by about 81 MiB"))
+            );
+        }
+        let q8 = LoadWarning {
+            reason: 2,
+            ..Default::default()
+        }
+        .into_error();
+        assert!(
+            q8.downcast_ref::<LocalMemoryWarning>()
+                .unwrap()
+                .can_use_8_bit_kv_cache
+        );
+    }
 
     #[test]
     fn only_a_measured_context_overflow_reports_the_required_window() {

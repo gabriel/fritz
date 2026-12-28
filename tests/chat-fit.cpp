@@ -21,15 +21,59 @@ static_assert(!ChatBudget{0, 0, 0}.fits(ContextFit::adaptive, 1, 1));
 // microbatch. A 32 GiB Mac can show 61% available with only 11 GiB immediate.
 constexpr uint64_t muse = 13366328320ULL;
 constexpr uint64_t device = 12594124800ULL;
-constexpr auto available = pageable_chat_available(32 * gib, 11 * gib, 39 * gib / 2, DISPATCH_MEMORYPRESSURE_NORMAL);
-static_assert(available == 19 * gib);
+constexpr ChatBudget desktop{11 * gib, 24 * gib, 24 * gib};
+constexpr auto retry_budget = desktop.pageable(32 * gib, 39 * gib / 2, 10 * gib, DISPATCH_MEMORYPRESSURE_NORMAL);
+static_assert(retry_budget.system_available == 19 * gib);
 static_assert(!ChatBudget{11 * gib, 24 * gib, 24 * gib}.fits(ContextFit::adaptive, muse, device));
-static_assert(ChatBudget{available, 24 * gib, 24 * gib}.fits(ContextFit::pageable, muse, device));
-static_assert(!ChatBudget{available, 17 * gib, 24 * gib}.fits(ContextFit::pageable, muse, device));
+static_assert(retry_budget.fits(ContextFit::pageable, muse, device));
+static_assert(!ChatBudget{19 * gib, 17 * gib, 24 * gib}.fits(ContextFit::pageable, muse, device));
 static_assert(!ChatBudget{muse + 2 * gib - 1, 24 * gib, 24 * gib}.fits(ContextFit::pageable, muse, device));
-static_assert(pageable_chat_available(32 * gib, 11 * gib, 14 * gib, DISPATCH_MEMORYPRESSURE_WARN) == 14 * gib);
-static_assert(pageable_chat_available(32 * gib, 11 * gib, 19 * gib, DISPATCH_MEMORYPRESSURE_CRITICAL) == 0);
-static_assert(pageable_chat_available(32 * gib, 11 * gib, 19 * gib, 0) == 0);
+static_assert(desktop.pageable(32 * gib, 14 * gib, 10 * gib, DISPATCH_MEMORYPRESSURE_WARN).system_available == 14 * gib);
+static_assert(desktop.pageable(32 * gib, 19 * gib, 10 * gib, DISPATCH_MEMORYPRESSURE_CRITICAL).system_available == 0);
+static_assert(desktop.pageable(32 * gib, 19 * gib, 10 * gib, 0).system_available == 0);
+
+// On this 24 GiB M4 Pro, Mistral Small Q4_K_M needed 75.44% of the Metal
+// recommendation, Muse INT4 79.48% and Qwen4 IQ3_XXS 81.92% at 4K.
+constexpr auto normal = DISPATCH_MEMORYPRESSURE_NORMAL;
+constexpr auto warn = DISPATCH_MEMORYPRESSURE_WARN;
+constexpr uint64_t metal = 1776 * gib / 100;
+constexpr ChatBudget laptop{16 * gib, metal, metal};
+constexpr auto raised = laptop.pageable(24 * gib, 18 * gib, 15 * gib, normal);
+constexpr uint64_t q4 = 14835 * gib / 1000, q4_device = 14116 * gib / 1000;
+static_assert(!raised.fits(ContextFit::adaptive, q4, q4_device));
+static_assert(!raised.fits(ContextFit::automatic, q4, q4_device));
+static_assert(raised.fits(ContextFit::pageable, q4, q4_device));
+static_assert(raised.fits(ContextFit::pageable, 13762 * gib / 1000, 13399 * gib / 1000));
+static_assert(raised.fits(ContextFit::pageable, 15058 * gib / 1000, 14550 * gib / 1000));
+static_assert(!laptop.pageable(24 * gib, 18 * gib, 15 * gib, warn).fits(ContextFit::pageable, q4, q4_device));
+static_assert(!laptop.pageable(24 * gib, 18 * gib, q4_device - 1, normal).fits(ContextFit::pageable, q4, q4_device));
+static_assert(!laptop.pageable(24 * gib, q4 + 2 * gib - 1, 15 * gib, normal).fits(ContextFit::pageable, q4, q4_device));
+static_assert(laptop.pageable(24 * gib, 18 * gib, 0, warn).fits(ContextFit::pageable, muse, device));
+
+// Include existing device allocations. The higher ceiling still leaves 15%
+// of the recommendation or 2 GiB, whichever is greater.
+constexpr auto busy = ChatBudget{20 * gib, 19 * gib, 20 * gib}.pageable(32 * gib, 22 * gib, 19 * gib, normal);
+static_assert(busy.fits(ContextFit::pageable, 17 * gib, 16 * gib));
+static_assert(!busy.fits(ContextFit::pageable, 17 * gib, 16 * gib + 1));
+constexpr auto small = ChatBudget{13 * gib, 12 * gib, 12 * gib}.pageable(16 * gib, 13 * gib, 11 * gib, normal);
+static_assert(small.fits(ContextFit::pageable, 11 * gib, 10 * gib));
+static_assert(!small.fits(ContextFit::pageable, 11 * gib, 10 * gib + 1));
+static_assert(!ChatBudget{0, 0, 0}.fits(ContextFit::fixed, 0, 0));
+
+// A failed optional cache must not replace the more useful compact estimate.
+constexpr auto shortage() {
+    LoadWarning warning{};
+    const auto budget = laptop.pageable(24 * gib, 18 * gib, 15 * gib, warn);
+    budget.fits(ContextFit::pageable, q4, q4_device, 0, &warning);
+    budget.fits(ContextFit::pageable, 17 * gib, 16 * gib, 0, &warning);
+    return warning;
+}
+static_assert(shortage().reason == LoadWarning::metal && shortage().required == q4_device);
+static_assert(shortage().limit == metal - metal / 4);
+static_assert(raised.check(ContextFit::pageable, 17 * gib, q4_device).reason == LoadWarning::system);
+static_assert(raised.check(ContextFit::pageable, 17 * gib, q4_device).limit == 16 * gib);
+static_assert(laptop.pageable(24 * gib, 18 * gib, 15 * gib, DISPATCH_MEMORYPRESSURE_CRITICAL)
+                  .check(ContextFit::pageable, muse, device).reason == LoadWarning::pressure);
 
 constexpr auto retry = fit_chat_context(32768, 4096, false, ContextFit::pageable, false,
     [](ChatAllocation) { return true; });

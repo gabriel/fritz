@@ -154,7 +154,10 @@ struct CallbackScope {
     ~CallbackScope() { llama_set_abort_callback(model.context.get(), nullptr, nullptr); }
 };
 
-static size_t available_system_memory(ContextFit fit) {
+static ChatBudget chat_budget(ContextFit fit, ggml_backend_dev_t gpu) {
+    size_t metal_available = 0, recommended = 0;
+    ggml_backend_dev_memory(gpu, &metal_available, &recommended);
+    if (fit == ContextFit::fixed) return {0, metal_available, recommended};
     vm_statistics64_data_t stats{};
     mach_msg_type_number_t count = HOST_VM_INFO64_COUNT;
     auto host = mach_host_self();
@@ -170,15 +173,17 @@ static size_t available_system_memory(ContextFit fit) {
                                   + stats.compressor_page_count - stats.purgeable_count;
     const uint64_t occupied = std::max<int64_t>(0, occupied_pages) * uint64_t(vm_kernel_page_size);
     const uint64_t immediate = physical - std::min(physical, occupied);
-    if (fit != ContextFit::pageable) return immediate;
+    const ChatBudget budget{immediate, metal_available, recommended};
+    if (fit != ContextFit::pageable) return budget;
 
     int pressure = 0;
     length = sizeof(pressure);
     if (sysctlbyname("kern.memorystatus_vm_pressure_level", &pressure, &length, nullptr, 0) != 0 ||
-        length != sizeof(pressure)) return 0;
+        length != sizeof(pressure)) return {0, metal_available, recommended};
     // Match Model Status. Speculative pages are already included in free_count.
     const uint64_t pages = uint64_t(stats.free_count) + stats.active_count + stats.inactive_count;
-    return pageable_chat_available(physical, immediate, pages * vm_kernel_page_size, pressure);
+    const uint64_t reclaimable = uint64_t(stats.free_count) + stats.external_page_count + stats.purgeable_count;
+    return budget.pageable(physical, pages * vm_kernel_page_size, reclaimable * vm_kernel_page_size, pressure);
 }
 
 static size_t qwen4_lazy_table_bytes(const char * path, ggml_backend_dev_t gpu) {
@@ -200,12 +205,10 @@ static size_t qwen4_lazy_table_bytes(const char * path, ggml_backend_dev_t gpu) 
 static std::mutex measure_lock;
 static bool fits_context(const char * path, const llama_model_params & model,
                          const llama_context_params & context, ggml_backend_dev_t gpu,
-                         ContextFit fit, size_t lazy_table_bytes, size_t transfer_bytes = 0) {
-    const bool automatic = fit != ContextFit::fixed;
+                         ContextFit fit, size_t lazy_table_bytes, size_t transfer_bytes = 0,
+                         LoadWarning * warning = nullptr) {
     const auto rows = common_fit_measure({path}, &model, &context, nullptr, nullptr, GGML_LOG_LEVEL_ERROR);
-    size_t available = 0, total = 0;
-    ggml_backend_dev_memory(gpu, &available, &total);
-    const ChatBudget budget{automatic ? available_system_memory(fit) : 0, available, total};
+    const auto budget = chat_budget(fit, gpu);
     size_t bytes = 0;
     size_t device_bytes = 0;
     for (const auto & row : rows) {
@@ -216,7 +219,7 @@ static bool fits_context(const char * path, const llama_model_params & model,
         bytes += row_bytes;
         if (row.kind != common_memory_breakdown_row::HOST) device_bytes += row_bytes;
     }
-    return budget.fits(fit, bytes, device_bytes, transfer_bytes);
+    return budget.fits(fit, bytes, device_bytes, transfer_bytes, warning);
 }
 
 extern "C" void fl_string_free(char * value) { delete[] value; }
@@ -307,11 +310,9 @@ static ModelMemory model_memory(const Model & model, bool quantized) {
     return memory;
 }
 
-enum MemoryWarning { over_budget = 1, over_budget_with_8_bit_kv = 2 };
-
 extern "C" Model * fl_model_load(const char * path, int context, int minimum_context, ContextFit fit, bool chat, bool inkling_loop,
                                  bool qwen4, bool quantize_kv_cache, bool allow_memory_overcommit, Cancel cancel, void * data,
-                                 ReportLoadProgress report, void * output, ModelMemory * memory, int * memory_warning, char ** error) {
+                                 ReportLoadProgress report, void * output, ModelMemory * memory, LoadWarning * memory_warning, char ** error) {
     try {
         static std::once_flag initialized;
         std::call_once(initialized, [] {
@@ -350,7 +351,8 @@ extern "C" Model * fl_model_load(const char * path, int context, int minimum_con
             auto fits = [&](ChatAllocation candidate) {
                 control.check();
                 try {
-                    return fits_context(path, params, chat_config(candidate, control), gpu, fit, lazy_table_bytes);
+                    return fits_context(path, params, chat_config(candidate, control), gpu, fit, lazy_table_bytes,
+                                        0, fit == ContextFit::pageable ? memory_warning : nullptr);
                 } catch (const std::runtime_error & error) {
                     control.check();
                     if (std::strcmp(error.what(), "failed to create llama_context from model") != 0) throw;
@@ -376,10 +378,10 @@ extern "C" Model * fl_model_load(const char * path, int context, int minimum_con
                     : "The model and its minimum context do not fit available Metal memory. Close other models or choose a smaller model.");
                 selected = {minimum, inkling_loop ? 128u : 512u, quantize_kv_cache};
                 if (!allow_memory_overcommit || fit != ContextFit::automatic) {
-                    *memory_warning = over_budget;
+                    if (memory_warning->reason == LoadWarning::none) memory_warning->reason = LoadWarning::over_budget;
                     if (fit == ContextFit::automatic && !quantize_kv_cache) {
                         selected.quantized = true;
-                        if (fits(selected)) *memory_warning = over_budget_with_8_bit_kv;
+                        if (fits(selected)) memory_warning->reason = LoadWarning::try_q8;
                     }
                     control.check();
                     return nullptr;
