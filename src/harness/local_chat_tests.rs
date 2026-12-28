@@ -120,10 +120,10 @@ async fn resident_chat_grows_before_compaction_and_keeps_its_effective_window() 
     let connection = uuid::Uuid::new_v4();
     let mut messages = vec![];
     let mut previous = 0;
-    for (prompt, window) in [
-        ("Hello".to_owned(), 32_768),
-        ("z".repeat(31_000), 65_536),
-        ("Follow up".to_owned(), 65_536),
+    for (prompt, window, expanding) in [
+        ("Hello".to_owned(), 32_768, false),
+        ("z".repeat(31_000), 65_536, true),
+        ("Follow up".to_owned(), 65_536, false),
     ] {
         messages.push(json!({"role":"user","content":prompt}));
         let input: Input = serde_json::from_value(json!({
@@ -157,9 +157,7 @@ async fn resident_chat_grows_before_compaction_and_keeps_its_effective_window() 
             .collect();
         assert_eq!(usage.len(), 1);
         let u = usage[0];
-        assert_eq!(u["cached_input_tokens"], previous, "{events:?}");
         assert!(u["local_timing"]["firstText"].is_number());
-        previous = u["input_tokens"].as_u64().unwrap() + u["output_tokens"].as_u64().unwrap();
         let measured = events
             .iter()
             .find(|e| e["type"] == "context_usage" && e["estimated"] == false)
@@ -172,6 +170,23 @@ async fn resident_chat_grows_before_compaction_and_keeps_its_effective_window() 
             .unwrap();
         assert_eq!(allocation["contextTokens"], window);
         assert_eq!(allocation["quantized"], false);
+
+        // Growth may reload the weights if copying the resident state would
+        // exceed the live budget. Either path must reuse the next turn's prefix.
+        let reloaded = expanding
+            && events
+                .iter()
+                .skip_while(|e| e.get("modelMemory").is_none())
+                .any(|e| {
+                    e["type"] == "model_loading" && e["progress"].as_f64().is_some_and(|p| p > 0.0)
+                });
+        if expanding {
+            let transferred = allocation["fit"]["transferBytes"].as_u64().unwrap();
+            assert_eq!(transferred == 0, reloaded, "{events:?}");
+        }
+        let expected = if reloaded { 0 } else { previous };
+        assert_eq!(u["cached_input_tokens"], expected, "{events:?}");
+        previous = u["input_tokens"].as_u64().unwrap() + u["output_tokens"].as_u64().unwrap();
         messages.push(json!({"role":"assistant","content":answer}));
     }
     // An independent API request still has its own hard cap even when the

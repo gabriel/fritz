@@ -18,6 +18,12 @@ static_assert(resize.fits(ContextFit::automatic, 5 * gib, 3 * gib));
 static_assert(resize.fits(ContextFit::fixed, 8 * gib, 8 * gib));
 static_assert(!ChatBudget{0, 0, 0}.fits(ContextFit::adaptive, 1, 1));
 
+// The Mac mini could reload the 64K fixture with 2.99 GiB available, but
+// even a one-byte state transfer would exceed the host budget.
+constexpr ChatBudget tight_host{299 * gib / 100, 7 * gib, 7 * gib};
+static_assert(tight_host.fits(ContextFit::adaptive, 303881472, 17568512));
+static_assert(tight_host.check(ContextFit::adaptive, 1, 1, 1).reason == LoadWarning::system);
+
 // Muse Glimmer 1.5 UD-IQ3_XXS, measured at 4096 tokens and a 128-token
 // microbatch. A 32 GiB Mac can show 61% available with only 11 GiB immediate.
 constexpr uint64_t muse = 13366328320ULL;
