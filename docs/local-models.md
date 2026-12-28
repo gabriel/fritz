@@ -86,13 +86,16 @@ on the same chip and RAM breaks ties before release date.
 - Switch to **Families** and expand a family, then a major version.
   For example, **Qwen → 4.x** lists the Qwen4 builds. You can collapse
   a single version or the entire family.
-  Groups follow the order of their first match. **Show Only** and the
-  family menu focus one family. **All Families** returns to the previous
+  Groups follow the order of their first match. Click the filter icon
+  beside a family or choose it in the family menu to compare all its builds.
+  **All Families** returns to the previous
   layout. **Filters → Expand All Families** reopens collapsed groups.
   **Pick a Random Model** expands another visible result. Selection alone
   never downloads weights or changes the active model.
 - Click **Size** (total parameters), **Active** (parameters used per
-  token), **Quant** (method) or **Variant** (grade) to compare models.
+  token), **Quant** (method) or **Variant** (grade) in **List**. In
+  **Families**, choose one of these fields in the sort menu to show it
+  in place of **Est. RAM**.
   **Download** sorts by bytes. Versions stay in model names. Use the sort
   menu for **Version** and for columns that don’t fit the window.
   Choose the same sort again to reverse it. Missing
