@@ -25,3 +25,11 @@ The screenshot shows the toolbar percentage, tooltip and Model Status popover on
 ## Native popover interaction
 
 > Recheck Fritz PR #421 with the native gallery click scoped to the test window. Monitor all jobs to completion. Verify the memory calculations, the idle popover test and the previews, and report the SHA, results and run URL. Coordinate with me before edits and leave catalog changes to me. Do not merge, launch apps or run tests locally.
+
+## Merge request
+
+> merge both
+
+### Delegated verification
+
+> Monitor Fritz PR #421 after logging the merge request. Report the updated head and all check results as soon as they complete. Once I merge, verify the run on the resulting main commit and send its URL and result. Coordinate with me on any failures before editing. Do not merge, launch apps or run tests locally.
