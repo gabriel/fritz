@@ -158,7 +158,9 @@ final class SharedControlSnapshots: XCTestCase {
     }
 
     func testModelPickerEmpty() throws {
-        try snapshot(modelPicker(models: []), name: "model-empty", size: .init(width: 440, height: 380))
+        // Let the first picker finish focusing its search field before capturing the placeholder.
+        try snapshot(modelPicker(models: []), name: "model-empty",
+                     size: .init(width: 440, height: 380), settleDuration: 0.45)
     }
 
     func testModelPickerNoResults() throws {
