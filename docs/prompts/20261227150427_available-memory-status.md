@@ -21,3 +21,7 @@ The screenshot shows the toolbar percentage, tooltip and Model Status popover on
 ## Accessibility lookup in the idle test
 
 > Recheck Fritz PR #421 with the corrected accessibility lookup in the catalog. Monitor every job to completion and report the SHA, run URL, memory test results and native preview availability. Coordinate with me before edits and leave catalog changes to me. Do not merge, launch apps or run tests locally.
+
+## Native popover interaction
+
+> Recheck Fritz PR #421 with the native gallery click scoped to the test window. Monitor all jobs to completion. Verify the memory calculations, the idle popover test and the previews, and report the SHA, results and run URL. Coordinate with me before edits and leave catalog changes to me. Do not merge, launch apps or run tests locally.
