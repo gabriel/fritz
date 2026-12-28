@@ -236,8 +236,11 @@ Context while preserving individual selections.
 ### Computer Use
 
 1. On Mac, choose a chat model with tool support. Click **Computer Use** next
-   to the paperclip. On first use, allow Fritz in **System Settings → Privacy &
-   Security → Accessibility**, then return to Fritz and refresh.
+   to the paperclip, then **Open Privacy Settings** if prompted. In macOS 27.3
+   or later, click **+** under **System & App Protection Override**, choose
+   Fritz, then [choose only the app you want Fritz to control](https://support.apple.com/en-us/149699).
+   On macOS 27.0–27.2, look for **Device Control & Data Access**. On earlier
+   versions, use **Accessibility**. Return to Fritz and refresh.
 2. Choose the app and window, then click **Share Window**. Check the window
    name above the composer and send a request, such as “Which checkboxes are
    selected?” or “Change the title to Trip notes.”

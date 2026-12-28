@@ -272,7 +272,10 @@ the following surfaces, include these behaviors:
   and Send with a different model. Check that Cancel keeps the existing
   worker and draft, and that confirming releases the previous worker.
 - **Computer Use** — With a tool-capable mock model, check the window button
-  beside the paperclip and the Accessibility instructions before permission.
+  beside the paperclip and the permission instructions before access. On
+  macOS 27.3 or later, check that **Open Privacy Settings** leads to **System
+  & App Protection Override** and that the instructions name the staged app.
+  Check the recovery path for an app outside a limited grant.
   On a machine with existing access, share a disposable test window. Verify
   Refresh, empty and loading states, window selection and the model disclosure.
   Review a proposed field replacement, decline a press, remove the window

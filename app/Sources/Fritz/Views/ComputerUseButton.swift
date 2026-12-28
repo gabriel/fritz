@@ -72,10 +72,12 @@ private struct ComputerWindowPicker: View {
                 Text("Window text and controls will be shared with \(model.displayName) (\(model.connectionName ?? model.displayProvider.displayName)) for one message. Each change requires your approval.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             } else {
-                Text("Allow Fritz in System Settings → Privacy & Security → Accessibility to share a window.")
+                Text(FreefallApplication.permissionHelp)
                     .fixedSize(horizontal: false, vertical: true)
-                FritzButton("Open Accessibility Settings…") {
-                    _ = AXPermission.check(prompt: true)
+            }
+            if !trusted || error != nil {
+                FritzButton("Open Privacy Settings…") {
+                    if !AXPermission.trusted { _ = AXPermission.check(prompt: true) }
                     NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
                 }
             }
@@ -103,7 +105,7 @@ private struct ComputerWindowPicker: View {
                 guard self.app == app else { return }
                 windows = found
                 if found.count == 1 { selection = found.first?.id }
-                if found.isEmpty { error = "No accessible windows. Open a window and refresh." }
+                if found.isEmpty { error = "No accessible windows. Open a window, check app access and refresh." }
             } catch {
                 guard !Task.isCancelled, self.app == app else { return }
                 self.error = error.localizedDescription

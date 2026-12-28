@@ -66,7 +66,14 @@ private final class FieldFixture: Sendable {
                 _ = try await app.windows()
                 XCTFail("Window lookup should require Accessibility access")
             } catch {
-                XCTAssertTrue(error.localizedDescription.contains("Privacy & Security → Accessibility"))
+                XCTAssertTrue(error.localizedDescription.contains("Privacy & Security"))
+                if #available(macOS 27.3, *) {
+                    XCTAssertTrue(error.localizedDescription.contains("System & App Protection Override"))
+                } else if #available(macOS 27, *) {
+                    XCTAssertTrue(error.localizedDescription.contains("Device Control & Data Access"))
+                } else {
+                    XCTAssertTrue(error.localizedDescription.contains("Accessibility"))
+                }
             }
             print("Freefall fixture found. macOS denied Accessibility access without prompting.")
             return

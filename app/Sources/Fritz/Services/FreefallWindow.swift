@@ -11,6 +11,17 @@ struct FreefallApplication: Identifiable, Hashable, Sendable {
     let name: String
     let bundleID: String?
 
+    static var permissionHelp: String {
+        let host = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Fritz"
+        if #available(macOS 27.3, *) {
+            return "In Privacy & Security → System & App Protection Override, click + and select \(host). Choose only the app you want to share."
+        }
+        if #available(macOS 27, *) {
+            return "Allow \(host) in Privacy & Security → Device Control & Data Access, then refresh."
+        }
+        return "Allow \(host) in Privacy & Security → Accessibility, then refresh."
+    }
+
     @MainActor static var running: [Self] {
         NSWorkspace.shared.runningApplications.compactMap { app -> Self? in
             guard app.activationPolicy == .regular, !app.isTerminated,
@@ -23,17 +34,22 @@ struct FreefallApplication: Identifiable, Hashable, Sendable {
 
     @concurrent func windows() async throws -> [ComputerWindow] {
         guard AXPermission.trusted else {
-            throw AgentFailure(message: "Allow Fritz in Privacy & Security → Accessibility, then refresh.")
+            throw AgentFailure(message: Self.permissionHelp)
         }
         guard id.pid != getpid(), ProcessIdentity.stillBound(id, current: .of(id.pid)) else {
             throw AgentFailure(message: "Refresh and choose a running app.")
         }
         let app = AXNode.application(pid: id.pid)
         AXUIElementSetMessagingTimeout(app.element, 0.3)
-        let nodes = app.windows
+        // With access to only some apps, global trust alone doesn't mean this
+        // app will answer. Distinguish a failed lookup from zero open windows.
+        guard let nodes = app.attr(kAXWindowsAttribute) as? [AXUIElement] else {
+            throw AgentFailure(message: "Couldn’t read windows in \(name). Check access to this app in Privacy & Security, then refresh.")
+        }
         var results: [ComputerWindow] = []
-        for (index, node) in nodes.prefix(64).enumerated() {
+        for (index, element) in nodes.prefix(64).enumerated() {
             try Task.checkCancellation()
+            let node = AXNode(element)
             AXUIElementSetMessagingTimeout(node.element, 0.1)
             guard let title = node.optionalAttribute(kAXTitleAttribute, missing: "") else { continue }
             let window = FreefallWindow(app: self, handle: AXContainer(node.element), title: title)
