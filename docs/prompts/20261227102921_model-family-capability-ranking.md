@@ -50,3 +50,11 @@
 ## Delegated column removal verification for GPT-6 Luna
 
 > Recheck all automatic jobs after removing the Version column while retaining menu sorting on the latest head of gabriel/fritz#418 as GPT-6 Luna, working only in /Users/gabe/.codex/worktrees/0185/fritz. Keep watching through completion, including if runner-ci is offline. Use longer intervals while blocked and report only meaningful status changes. Diagnose failures, coordinate before editing, fix regressions from this change, commit and push corrections, then recheck any updated head. No local tests, launches, downloads of models, runner changes, merges or deployment. Report the SHA and run links. This follow-up is logged in docs/prompts/20261227102921_model-family-capability-ranking.md.
+
+## User follow-up
+
+> Lets merge all 4 PRs in dependency order.
+
+## Delegated merge verification for GPT-6 Luna
+
+> As GPT-6 Luna, monitor the latest head of gabriel/fritz#418 for the dependency-order merge. Work only in /Users/gabe/.codex/worktrees/0185/fritz. Watch every automatic check through completion, including any new head, and report the SHA, results and run link. Diagnose failures and coordinate with me before editing. Fix change-related failures in coordination with me, commit and push fixes, and monitor again. No local app launches, GUI tests, model downloads, runner changes, merges or deployments. This prompt is logged in docs/prompts/20261227102921_model-family-capability-ranking.md.
