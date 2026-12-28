@@ -52,3 +52,7 @@ The screenshot shows a reopened detail row clipped to one line under the install
 > I will handle the component fix and the new pins. Please just report any other failures from this run.
 
 > Monitor the model names and numeric scores revision of gabriel/fritz PR #423 through all automatic checks. Diagnose and fix any change-related failures, coordinating with me before edits, then commit, push and recheck any updated head. Do not merge, launch apps or run tests locally. Report the SHA, run link and results. This prompt is logged.
+
+## Delegated snapshot review
+
+> Please compare the actual snapshots with the references. If differences are all intentional and layout is good, update those references, commit and push the Fritz revision and monitor the new head. I will log this follow-up and the delegation on the Fritz branch for you now, include the prompt log in your commit. If there are layout issues, report before edits.
