@@ -214,6 +214,14 @@ sizes at load time. The runtime also reports the actual `batchTokens`,
 `microbatchTokens` and `allocatedTokens`. The usable `contextTokens` can be
 lower than the raw allocation. When available, `fit` describes the selected
 candidate's system and Metal estimates and budgets before allocation.
+The requested bounds are `minimumContextTokens` and `targetContextTokens`.
+A foreground retry (`pageable`) admits the minimum window first. When
+`checkedAfterLoad` is true, `contextSystemLimitBytes` and
+`contextMetalLimitBytes` give the budgets for context and compute with
+weights already loaded. These limits exclude pageable app memory and
+respect both original budgets. A larger `fit.contextTokens` than
+`minimumContextTokens` means the retry expanded before creating the
+context. Any extra capacity from block rounding is separate.
 Metal is part of the system estimate. A resize with nonzero `transferBytes`
 counts only new buffers and reserves room for the state copy.
 After a resize, the active chat stream emits another

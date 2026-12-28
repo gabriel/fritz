@@ -97,10 +97,9 @@ pub enum ContextFit {
     /// Keep the largest safe chat window. Permit smaller microbatches and,
     /// when needed, Q8_0 KV. An explicit 8-bit request stays 8-bit.
     Adaptive,
-    /// A foreground retry with a small batch. Allocate the minimum context,
-    /// using any padding up to the requested target for later turns.
-    /// Allow bounded paging at normal or warning pressure. Only normal
-    /// pressure and enough free or cached pages can raise the Metal budget.
+    /// Admit the minimum window with bounded paging at normal or warning
+    /// pressure, then check free and cached memory for a larger context with
+    /// the weights loaded. Only normal pressure can raise the Metal budget.
     Pageable,
 }
 
@@ -130,6 +129,11 @@ pub struct FitEstimate {
     pub quantized: bool,
     pub pageable: bool,
     pub expanded_metal: bool,
+    pub checked_after_load: bool,
+    pub minimum_context_tokens: u32,
+    pub target_context_tokens: u32,
+    pub context_system_limit_bytes: u64,
+    pub context_metal_limit_bytes: u64,
 }
 
 impl FitEstimate {
@@ -409,7 +413,9 @@ impl Model {
                 memory,
                 inner: Mutex::new(Handle(value)),
                 storage_use,
-                growth_path: (fit == ContextFit::Adaptive && !inkling_loop).then_some(source),
+                growth_path: (matches!(fit, ContextFit::Adaptive | ContextFit::Pageable)
+                    && !inkling_loop)
+                    .then_some(source),
                 force_quantized: quantize_kv_cache,
             }))
         });
@@ -427,7 +433,7 @@ impl Model {
         self.growth_path.as_deref() == Some(path) && self.force_quantized == force_quantized
     }
 
-    /// Consume an adaptive chat model after an exact-prefix overflow. When the
+    /// Consume a fitted chat model after an exact-prefix overflow. When the
     /// state transfer is unsupported or too large, drop it before a normal refit.
     pub async fn try_grow_chat(self: Arc<Self>, target: usize) -> Result<Option<Arc<Self>>> {
         use std::os::unix::fs::MetadataExt;
@@ -623,6 +629,8 @@ mod tests {
             }
             .into_error(FitEstimate {
                 context_tokens: 4096,
+                minimum_context_tokens: 4096,
+                target_context_tokens: 32768,
                 microbatch_tokens: 128,
                 quantized: true,
                 ..Default::default()
@@ -635,6 +643,9 @@ mod tests {
             );
             assert_eq!(event["fit"]["microbatchTokens"], 128);
             assert_eq!(event["fit"]["quantized"], true);
+            assert_eq!(event["fit"]["minimumContextTokens"], 4096);
+            assert_eq!(event["fit"]["targetContextTokens"], 32768);
+            assert_eq!(event["fit"]["checkedAfterLoad"], false);
             assert!(
                 error
                     .to_string()

@@ -35,6 +35,16 @@ struct FitEstimate {
     uint64_t system_bytes, system_limit_bytes, metal_bytes, metal_limit_bytes, transfer_bytes;
     uint32_t context_tokens, microbatch_tokens;
     bool quantized, pageable, expanded_metal;
+    bool checked_after_load = false;
+    uint32_t minimum_context_tokens = 0, target_context_tokens = 0;
+    uint64_t context_system_limit_bytes = 0, context_metal_limit_bytes = 0;
+};
+
+// Metal is a subset of the total. Separate weights so a second measurement
+// with the model resident only charges the new context and compute buffers.
+struct ChatBuffers {
+    uint64_t weights = 0, device_weights = 0;
+    uint64_t context = 0, device_context = 0;
 };
 
 struct ChatBudget {
@@ -42,7 +52,8 @@ struct ChatBudget {
     uint64_t system_available;
     uint64_t metal_available;
     uint64_t metal_recommended;
-    uint64_t normal_reclaimable = 0;
+    uint64_t reclaimable = 0;
+    bool normal_pressure = false;
 
     // The host can page out some private memory. Only free, file-backed
     // and purgeable pages can justify a larger Metal working set.
@@ -51,18 +62,18 @@ struct ChatBudget {
         const auto host = normal || pressure == DISPATCH_MEMORYPRESSURE_WARN
             ? std::min({physical, available, system_available + physical / 4}) : 0;
         return {host, metal_available, metal_recommended,
-                normal ? std::min(system_available, free_and_cached) : 0};
+                std::min({host, system_available, free_and_cached}), normal};
     }
 
     constexpr uint64_t metal_limit(ContextFit fit) const {
         auto remaining = [&](uint64_t reserve) { return metal_available - std::min(metal_available, reserve); };
         if (fit == ContextFit::fixed) return remaining(gib);
         const auto ordinary = remaining(std::max(4 * gib, metal_recommended / 4));
-        if (fit != ContextFit::pageable) return ordinary;
+        if (fit != ContextFit::pageable || !normal_pressure) return ordinary;
         // Leave room for overlapping Metal views of large mapped tensors
         // and allocations outside llama.cpp's buffer estimate.
         const auto expanded = remaining(std::max(2 * gib, metal_recommended * 3 / 20));
-        return std::max(ordinary, std::min(expanded, normal_reclaimable));
+        return std::max(ordinary, std::min(expanded, reclaimable));
     }
 
     static constexpr uint64_t host_reserve(ContextFit fit, uint64_t transfer) {
@@ -114,12 +125,89 @@ struct ChatBudget {
         }
         return accepted;
     }
+
+    // Only the minimum window may rely on paging. Keep the original limits
+    // on the whole load and independently check the remaining cost against
+    // free/cached pages and Metal after llama.cpp has mapped the weights.
+    constexpr bool probe_loaded(ChatAllocation plan, ChatBuffers bytes, FitEstimate & estimate) const {
+        const auto remaining = [](uint64_t total, uint64_t used) { return total - std::min(total, used); };
+        const auto system = std::min(remaining(estimate.system_limit_bytes, bytes.weights),
+                                     remaining(reclaimable, host_reserve(ContextFit::pageable, 0)));
+        const auto metal = std::min(remaining(estimate.metal_limit_bytes, bytes.device_weights),
+                                    metal_limit(ContextFit::pageable));
+        const bool accepted = system && metal && bytes.context <= system && bytes.device_context <= metal;
+        if (accepted || estimate.context_tokens == estimate.minimum_context_tokens) {
+            estimate.checked_after_load = true;
+            estimate.context_system_limit_bytes = system;
+            estimate.context_metal_limit_bytes = metal;
+        }
+        if (accepted) {
+            estimate.system_bytes = bytes.weights + bytes.context;
+            estimate.metal_bytes = bytes.device_weights + bytes.device_context;
+            estimate.context_tokens = plan.context;
+        }
+        return accepted;
+    }
 };
 
 // A minimum-window retry can land mid-block. Use the remainder that
 // llama.cpp actually allocated, bounded by the caller's original target.
 constexpr uint32_t chat_capacity(ContextFit fit, uint32_t target, uint32_t selected, uint32_t allocated) {
     return std::min(allocated, fit == ContextFit::pageable ? target : selected);
+}
+
+// llama.cpp rounds single-sequence contexts up to blocks of 256 tokens.
+// Preserve exact bounds when either the model or the caller sets a limit.
+template<class Choose>
+constexpr std::optional<ChatAllocation> search_chat_context(uint32_t target, uint32_t minimum, Choose choose) {
+    constexpr uint32_t step = 256;
+    uint32_t lower = target;
+    uint32_t upper = target;
+    auto choice = choose(lower);
+    while (!choice) {
+        if (lower == minimum) return std::nullopt;
+        upper = lower;
+        lower = std::max(lower / 2 / step * step, minimum);
+        choice = choose(lower);
+    }
+    while (lower / step < (upper - 1) / step) {
+        const auto mid = lower + (upper - lower) / 2;
+        const auto candidate = std::max(mid / step, lower / step + 1) * step;
+        if (auto larger = choose(candidate)) {
+            choice = larger;
+            lower = candidate;
+        } else {
+            upper = candidate;
+        }
+    }
+    return choice;
+}
+
+// Keep the admitted precision and microbatch. No second weight load or live
+// trial contexts. A failed optional probe leaves the approved floor intact.
+template<class ReadBudget, class Measure>
+constexpr ChatAllocation fit_loaded_context(ChatAllocation floor, ChatBuffers base, FitEstimate & estimate,
+                                            ReadBudget current, Measure measure) {
+    const auto budget = current();
+    if (!budget.probe_loaded(floor, base, estimate)) return floor;
+    const auto admitted = estimate;
+    auto selected = base;
+    auto choose = [&](uint32_t context) -> std::optional<ChatAllocation> {
+        if (context == floor.context) return floor;
+        const ChatAllocation plan{context, floor.ubatch, floor.quantized};
+        const auto bytes = measure(plan);
+        if (!budget.probe_loaded(plan, bytes, estimate)) return std::nullopt;
+        selected = bytes;
+        return plan;
+    };
+    const auto choice = *search_chat_context(estimate.target_context_tokens, floor.context, choose);
+    if (choice.context == floor.context) return floor;
+    // A longer search may overlap a pressure change or another allocation.
+    const auto latest = current();
+    if (latest.probe_loaded(choice, selected, estimate)) return choice;
+    estimate = admitted;
+    latest.probe_loaded(floor, base, estimate);
+    return floor;
 }
 
 // Probe only. Weights are loaded once, after a specific configuration fits.
@@ -155,28 +243,8 @@ constexpr std::optional<ChatAllocation> fit_chat_context(uint32_t target, uint32
         return std::nullopt;
     };
 
-    // llama.cpp rounds single-sequence contexts up to blocks of 256 tokens.
-    // Preserve exact bounds when either the model or the caller sets a limit.
-    constexpr uint32_t step = 256;
-    uint32_t lower = target;
-    uint32_t upper = target;
-    auto choice = choose(lower);
-    while (!choice) {
-        if (lower == minimum) return std::nullopt;
-        upper = lower;
-        lower = std::max(lower / 2 / step * step, minimum);
-        choice = choose(lower);
-    }
-    while (lower / step < (upper - 1) / step) {
-        const auto mid = lower + (upper - lower) / 2;
-        const auto candidate = std::max(mid / step, lower / step + 1) * step;
-        if (auto larger = choose(candidate)) {
-            choice = larger;
-            lower = candidate;
-        } else {
-            upper = candidate;
-        }
-    }
+    auto choice = search_chat_context(target, minimum, choose);
+    if (!choice) return std::nullopt;
     // After unloading a large model, macOS wired-page accounting can lag
     // behind Metal. Recheck the faster batch even if the initial probe failed.
     if (choice->ubatch != preferred.ubatch) {

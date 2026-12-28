@@ -102,6 +102,55 @@ static_assert(laptop.pageable(24 * gib, 18 * gib, 15 * gib, DISPATCH_MEMORYPRESS
 constexpr auto retry = fit_chat_context(32768, 4096, false, ContextFit::pageable, false,
     [](ChatAllocation) { return true; });
 static_assert(retry->context == 4096 && retry->ubatch == 128 && retry->quantized);
+
+// Muse UD-IQ3_XXS with Q8 at a 128-token microbatch. llama.cpp measured
+// these same per-block increments at 4K, 8K, 16K and 32K.
+constexpr ChatBuffers muse_buffers(uint32_t tokens) {
+    const auto blocks = (tokens - 4096) / 256;
+    return {13111281664, 12354813952, 255046656 + blocks * 7503872ULL, 239310848 + blocks * 7372800ULL};
+}
+constexpr auto loaded_budget(uint64_t cached, int pressure = normal,
+                             uint64_t gpu = 24 * gib - muse_buffers(4096).device_weights) {
+    return ChatBudget{cached, gpu, 24 * gib}.pageable(32 * gib, 766 * gib / 100, cached, pressure);
+}
+constexpr auto after_weights(ChatBudget loaded, ChatBudget initial = retry_budget, bool lost_memory = false) {
+    FitEstimate estimate{};
+    initial.probe(ContextFit::pageable, *retry, muse, device, 0, nullptr, estimate);
+    estimate.minimum_context_tokens = 4096;
+    estimate.target_context_tokens = 32768;
+    unsigned reads = 0;
+    const auto choice = fit_loaded_context(*retry, muse_buffers(4096), estimate, [&] {
+        if (reads++ && lost_memory) return loaded_budget(gib);
+        return loaded;
+    }, [](ChatAllocation plan) { return muse_buffers(plan.context); });
+    return std::pair{choice, estimate};
+}
+// 7.66 GiB includes 3.50 GiB of pageable app memory. The remaining
+// 4.16 GiB can fund 32K without paging again or charging for weights twice.
+constexpr auto reported = loaded_budget(416 * gib / 100);
+constexpr auto grown = after_weights(reported);
+static_assert(grown.first.context == 32768 && grown.first.quantized && grown.first.ubatch == 128);
+static_assert(grown.second.checked_after_load && grown.second.context_tokens == grown.first.context);
+static_assert(grown.second.system_bytes == 14206761984 && grown.second.metal_bytes == 13419878400);
+static_assert(grown.second.context_system_limit_bytes == 416 * gib / 100 - 2 * gib);
+static_assert(grown.second.context_metal_limit_bytes == 18 * gib - 12354813952);
+static_assert(after_weights(loaded_budget(416 * gib / 100, warn)).first.context == 32768);
+static_assert(after_weights(loaded_budget(416 * gib / 100, DISPATCH_MEMORYPRESSURE_CRITICAL)).first.context == 4096);
+static_assert(after_weights(loaded_budget(416 * gib / 100, 0)).first.context == 4096);
+static_assert(after_weights(loaded_budget(2 * gib)).first.context == 4096);
+static_assert(after_weights(reported, retry_budget, true).first.context == 4096);
+static_assert(after_weights(reported, retry_budget, true).second.system_bytes == muse);
+static_assert(after_weights(reported, retry_budget, true).second.context_system_limit_bytes == 0);
+
+// Bound the search on both the initial whole-load and the live budgets.
+constexpr auto partial = after_weights(loaded_budget(2 * gib + muse_buffers(16384).context));
+static_assert(partial.first.context == 16384 && partial.second.context_tokens == 16384);
+static_assert(partial.second.system_bytes == 13726514176 && partial.second.metal_bytes == 12948019200);
+static_assert(after_weights(loaded_budget(4 * gib, warn, 6 * gib + muse_buffers(8192).device_context))
+                  .first.context == 8192);
+static_assert(after_weights(reported, {muse + 2 * gib, 24 * gib, 24 * gib}).first.context == 4096);
+static_assert(after_weights(reported, {19 * gib, device + 6 * gib, 24 * gib}).first.context == 4096);
+
 // A real follow-up needed 4,704 tokens after 4,664. They both fit the
 // same 4,864-token allocation. Do not exceed a model or caller limit.
 static_assert(chat_capacity(ContextFit::pageable, 8192, 4664, 4864) == 4864);
