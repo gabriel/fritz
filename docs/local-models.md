@@ -63,7 +63,7 @@ The details show the tested files, machines and tokens per second. In short
 windows, choose **Benchmarks** to see those results. Speed and hardware fit
 have no effect on this score.
 
-**≈** marks an estimate. Fritz first looks for measured results on other
+The expanded row identifies estimated scores. Fritz first looks for measured results on other
 builds of the same model release, then the [Epoch AI ECI](https://epoch.ai/eci)
 for the upstream model, subtracting 60 and limiting it to 0–100. The last
 fallback starts at 50 for 4B parameters and changes by five points per
@@ -83,7 +83,9 @@ and models above this Mac’s recommended memory. Within each fit category,
 three passes come first, then two, unknown, one and zero. A completed chat
 on the same chip and RAM breaks ties before release date.
 
-- Switch to **Families** to collapse groups using their disclosure arrows.
+- Switch to **Families** and expand a family, then a major version.
+  For example, **Qwen → 4.x** lists the Qwen4 builds. You can collapse
+  a single version or the entire family.
   Groups follow the order of their first match. **Show Only** and the
   family menu focus one family. **All Families** returns to the previous
   layout. **Filters → Expand All Families** reopens collapsed groups.
@@ -154,14 +156,17 @@ published requirements and the estimated weights and cache at the reference
 window. The catalog caps the model budget at 75% of physical RAM and leaves
 2 GiB of available system memory in reserve. For Metal it also allows for
 current allocations and reserves at least 4 GiB or a quarter of the recommended
-working set, whichever is larger. The lower budget applies. Hover over the
+working set, whichever is larger. The lower budget applies. This estimate
+counts reclaimable file cache as available and treats private app memory
+as occupied, even when macOS could page it out. Hover over the
 fit label for the estimate. Returning to the window or choosing **Refresh
 Catalog** updates the budget.
 
 **Less context** means the reference window would use up the budget. Chat
-can try a shorter window. **Low memory** means the resident weights alone
-could use up the budget. Close other apps or choose a smaller model. The
-loader measures the full allocation, including compute buffers, at startup.
+can try a shorter window. **May fit** means closing other apps may make
+room for the weights. **Low memory** means there is no budget left after
+reserves or the weights alone would exhaust the Mac’s maximum model budget.
+The loader measures the full allocation, including compute buffers, at startup.
 
 **Context** shows the active context window and cache mode while a model
 is loaded. Before loading it shows the model maximum and the previous
