@@ -7,7 +7,7 @@ options:
 packages:
   SwiftComponentCatalog:
     url: https://github.com/gabriel/swift-component-catalog.git
-    revision: 5f4489be8f09900ff544c5e1840714b078471bcb
+    revision: ae20bcd94eeaf2a39b2b811b59eb4dc6edb1869c
   Fritz:
     path: ..
   Freefall:
