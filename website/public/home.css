@@ -365,6 +365,28 @@
   color: var(--ink-2);
 }
 
+.runtime-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: clamp(28px, 4vw, 48px);
+  margin-top: clamp(32px, 5vw, 60px);
+}
+
+.runtime-grid h3 {
+  border-top: 3px solid var(--ink);
+  padding-top: 12px;
+}
+
+.runtime-grid p {
+  color: var(--ink-2);
+  margin-top: 8px;
+}
+
+.runtime-grid a {
+  color: var(--accent);
+  font-weight: 600;
+}
+
 /* Hancho */
 
 .hancho {
