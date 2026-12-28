@@ -409,7 +409,7 @@ private extension WorkspaceStore {
 
         func makeController() -> WorkspaceWindowController {
             WorkspaceWindowController(preferences: preferences, browser: tabs.sidebar, actions: actions) {
-                BrowserWorkspace(tabs: tabs, actions: actions) { Color.clear }
+                BrowserWorkspace(tabs: tabs, actions: actions) { _ in Color.clear }
             }
         }
 

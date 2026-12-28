@@ -460,7 +460,9 @@ struct FritzWorkspaceView: View {
     @State private var evaluatingDecisionID: String?
 
     var body: some View {
-        BrowserWorkspace(tabs: browserTabs, actions: actions) { content.toastHost(state.workspace.errorToasts) }
+        BrowserWorkspace(tabs: browserTabs, actions: actions) { width in
+            content(width: width).toastHost(state.workspace.errorToasts)
+        }
             .task {
                 await state.workspace.restoreConversation()
                 state.offerFirstProject()
@@ -489,11 +491,11 @@ struct FritzWorkspaceView: View {
             }
     }
 
-    @ViewBuilder private var content: some View {
+    @ViewBuilder private func content(width: CGFloat) -> some View {
         if let request = state.projectEditor, request.creating {
             ProjectEditor(state: state, request: request)
         } else {
-            ProjectsSplitView(state: state, actions: actions) {
+            ProjectsSplitView(state: state, actions: actions, width: width) {
                 ProjectsSidebar(workspace: state.workspace, editor: $state.projectEditor)
                     .defaultAppStorage(state.preferences)
             } detail: {

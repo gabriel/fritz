@@ -18,3 +18,7 @@ controls and the sidebar actions grouped with chat actions above the detail pane
 ## Delegated titlebar verification
 
 > Please monitor all PR #420 checks on the new titlebar accessory commit through completion. Flag any failure before editing and report the run ID and checked SHA. Do not merge.
+
+## Delegated minimum-width verification
+
+> Please monitor all PR #420 checks for the sidebar width fix and report the run ID and full SHA. Flag any failure before editing. Do not merge.

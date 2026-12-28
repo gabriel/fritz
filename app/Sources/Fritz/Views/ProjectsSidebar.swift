@@ -7,8 +7,15 @@ import SwiftUI
 struct ProjectsSplitView<Sidebar: View, Detail: View>: NSViewControllerRepresentable {
     let state: FritzState
     let actions: WorkspaceWindowActions
+    let width: CGFloat
     @ViewBuilder var sidebar: Sidebar
     @ViewBuilder var detail: Detail
+
+    // A hosted split can grow past its proposed size to keep the saved divider
+    // position. Limit the sidebar to the space left after reserving chat.
+    private var sidebarLimit: CGFloat {
+        min(ChatLayout.maximumSidebarWidth, width - ChatLayout.minimumDetailWidth)
+    }
 
     func makeCoordinator() -> Coordinator {
         Coordinator(sidebar: sidebar, detail: detail)
@@ -47,9 +54,9 @@ struct ProjectsSplitView<Sidebar: View, Detail: View>: NSViewControllerRepresent
         controller.splitView.isVertical = true
         let sidebar = NSSplitViewItem(sidebarWithViewController: context.coordinator.sidebar)
         sidebar.minimumThickness = ChatLayout.minimumSidebarWidth
-        sidebar.maximumThickness = ChatLayout.maximumSidebarWidth
+        sidebar.maximumThickness = sidebarLimit
         sidebar.preferredThicknessFraction = ChatLayout.idealSidebarWidth / WorkspaceWindowController.initialSize.width
-        sidebar.holdingPriority = .defaultHigh
+        sidebar.holdingPriority = .defaultLow + 1
         sidebar.canCollapseFromWindowResize = false
         sidebar.collapseBehavior = .preferResizingSiblingsWithFixedSplitView
         let detail = NSSplitViewItem(viewController: context.coordinator.detail)
@@ -62,6 +69,9 @@ struct ProjectsSplitView<Sidebar: View, Detail: View>: NSViewControllerRepresent
     }
 
     func updateNSViewController(_ controller: NSSplitViewController, context: Context) {
+        if let item = controller.splitViewItems.first, item.maximumThickness != sidebarLimit {
+            item.maximumThickness = sidebarLimit
+        }
         context.coordinator.sidebar.rootView = sidebar
         context.coordinator.detail.rootView = detail
     }
