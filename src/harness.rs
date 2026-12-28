@@ -1517,6 +1517,9 @@ impl Host for WorkspaceHost {
                 }
             })
             .unwrap_or(match call.name.as_str() {
+                "inspect_window" => "shared window",
+                "press_control" => "window control",
+                "set_field" => "window field",
                 "read_page" | "inspect_page" => "browser page",
                 "click_element" => "browser element",
                 "fill_field" => "browser field",
@@ -1544,7 +1547,9 @@ impl Host for WorkspaceHost {
             "trash_file" => "Move to Trash",
             "run_command" => "Run",
             "read_page" => "Read",
-            "inspect_page" | "inspect_project" => "Inspect",
+            "inspect_page" | "inspect_project" | "inspect_window" => "Inspect",
+            "press_control" => "Press",
+            "set_field" => "Set",
             "click_element" => "Click",
             "fill_field" => "Fill",
             "read_web_result" => "Read",

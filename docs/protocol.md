@@ -763,6 +763,26 @@ as base64 in `text` per event. The app verifies the terminal byte count and
 rechecks the grant before writing a file. The usual `cancel` method aborts
 the request. Neither the key nor the audio enters `chat.toolResult`.
 
+### Computer Use
+
+Sharing a window for one message adds three names to `desktopTools`. The Mac
+retains the Freefall process identity, window and live controls. The harness
+relays calls over the existing host pipe. Loading a skill cannot confer access.
+
+| Tool | Arguments | Result |
+| --- | --- | --- |
+| `inspect_window` | Empty object | `window`, `items`, `truncated`. Each item has `role`, `label` and optionally `value`. Only actionable controls have an opaque `id` and `action` of `press` or `set`. |
+| `press_control` | `id` | `pressed` acknowledges the Accessibility action. Inspect again to verify its effect. |
+| `set_field` | `id`, `text` (1–4,000 Unicode scalars) | `valueVerified` after the app reads back the exact replacement. |
+
+Each inspection replaces the previous control table. Controls with the same
+name and action are read-only. Changes require individual
+approval and fresh checks of the window, control, state and permissions. A change
+consumes the table. Declining blocks further writes for that turn. Stop cancels
+pending approval. The model receives bounded results during the turn. Activity
+and saved tool history omit control IDs, arguments and window data. The host
+never accepts a PID, coordinates, arbitrary keys or a different window from the model.
+
 ### Desktop integration tools
 
 The macOS app passes `desktopTools` with the permitted tool names for this turn.

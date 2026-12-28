@@ -2,6 +2,7 @@ import AppKit
 import Observation
 import ScreenCaptureKit
 import SwiftUI
+import Synchronization
 import XCTest
 import Fritz
 import FritzState
@@ -1273,6 +1274,84 @@ private extension WorkspaceStore {
         let deadline = ContinuousClock.now + .seconds(3)
         while chat.isResponding && ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
         XCTAssertEqual(chat.messages.last?.content, "Choose a result ID from this turn.")
+    }
+
+    func testSharedWindowExpiresAtTurnEndAndStopCancelsPendingPress() async throws {
+        let script = #"""
+        import json, sys
+        def emit(turn, **event):
+            print(json.dumps(dict(event, id=turn)), flush=True)
+        for line in sys.stdin:
+            req = json.loads(line)
+            params = req["params"]
+            if req["method"] == "chat":
+                turn = req["id"]
+                shared = params["messages"][-1]["content"] != "Later"
+                tools = {"inspect_window", "press_control", "set_field"}
+                assert tools.intersection(params["desktopTools"]) == (tools if shared else set())
+                assert "Notes — Trip" not in json.dumps(params, ensure_ascii=False)
+                emit(turn, type="host_tool_call", toolCallId="read", name="inspect_window", details="{}")
+            elif req["method"] == "chat.toolResult":
+                reply = params["result"]
+                if not shared:
+                    assert "error" in reply and "items" not in reply
+                    answer = "No access"
+                elif params["toolCallId"] == "read":
+                    button, = reply["items"]
+                    assert button["label"] == "Save"
+                    emit(turn, type="host_tool_call", toolCallId="press", name="press_control",
+                         details=json.dumps({"id": button["id"]}))
+                    continue
+                else:
+                    assert reply["pressed"]
+                    answer = "Pressed"
+                emit(turn, type="delta", text=answer)
+                emit(turn, type="result", result={})
+        """#
+        let agent = AgentClient(executableURL: URL(fileURLWithPath: "/usr/bin/python3"),
+                                arguments: ["-u", "-c", script], environment: ["PATH": "/usr/bin:/bin"])
+        agent.start()
+        defer { agent.stop() }
+        let workspace = WorkspaceStore(agent: agent, dataDirectory: try directory())
+        try await workspace.openTestProject()
+        let chat = try XCTUnwrap(workspace.selectedChat)
+        chat.select(ChatModelOption(connection: ProviderConnection(name: "Fixture",
+                                                                   provider: .openAICompatible, modelID: "fixture")))
+        let presses = Mutex(0)
+        func share() {
+            chat.shareWindow(ComputerWindow(title: "Notes — Trip", available: { true }) {
+                let save = ComputerWindow.State(snapshot: .init(role: "AXButton", name: "Save",
+                    frame: [1, 2, 48, 24], enabled: true, pid: 42), label: "Save", value: nil, action: .press)
+                return .init(controls: [.init(state: save, read: { save }, perform: { _ in
+                    presses.withLock { $0 += 1 }
+                    return true
+                })])
+            })
+        }
+        for prompt in ["Save", "Later", "Cancel"] {
+            if prompt != "Later" { share() }
+            let done = expectation(description: prompt)
+            chat.onIdle = { done.fulfill() }
+            chat.draft = prompt
+            chat.send()
+            if prompt != "Later" {
+                let deadline = ContinuousClock.now + .seconds(3)
+                while chat.integrationApproval == nil && chat.isResponding && ContinuousClock.now < deadline {
+                    try await Task.sleep(for: .milliseconds(10))
+                }
+                let approval = try XCTUnwrap(chat.integrationApproval)
+                XCTAssertEqual(approval.destination, "Notes — Trip")
+                XCTAssertTrue(approval.title.contains("Save"))
+                if prompt == "Cancel" { chat.removeWindow() }
+                chat.resolveIntegration(approval.id, approved: true)
+            }
+            await fulfillment(of: [done], timeout: 3)
+            XCTAssertNil(chat.computerWindow)
+            XCTAssertNil(chat.integrationApproval)
+            XCTAssertEqual(presses.withLock { $0 }, 1)
+            if prompt == "Later" { XCTAssertEqual(chat.messages.last?.content, "No access") }
+        }
+        await workspace.shutdown()
     }
 
     func testInlineAnswerResumesOnlyAnActiveTurnOnce() async throws {

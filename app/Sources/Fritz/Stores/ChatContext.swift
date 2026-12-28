@@ -9,12 +9,13 @@ enum ProjectTool: String, CaseIterable, Sendable {
 }
 
 enum ChatToolGroup: String, Codable, CaseIterable {
-    case skills, questions, history, web, browser, calendar, integrations, decision
+    case skills, questions, history, web, browser, computer, calendar, integrations, decision
 
     var unavailableReason: String? {
         switch self {
         case .skills: "No skills enabled"
         case .browser: "No live tab mentioned"
+        case .computer: "No Mac window shared"
         case .decision: "No decision model available"
         case .questions, .history, .web, .calendar, .integrations: nil
         }
@@ -27,6 +28,7 @@ enum ChatToolGroup: String, Codable, CaseIterable {
         case .history: "Search Chat History"
         case .web: "Web Search"
         case .browser: "Browser"
+        case .computer: "Computer Use"
         case .calendar: "Calendar"
         case .integrations: "Connected Apps and Channels"
         case .decision: "Decision Model"
@@ -101,6 +103,7 @@ struct ChatContextOptions: Equatable {
     let openUI: String?
     let decisionModel: String
     let disabled: Set<ChatToolGroup>
+    let computerWindowID: UUID?
     let workerAgentsEnabled: Bool
     let workerRouting: WorkerRouting
     let skills: [ChatSkill]
@@ -165,6 +168,9 @@ struct ChatContextOptions: Equatable {
         if canSearchThisChat(messages) { tools.append("search_this_chat") }
         if canInspectProjects { tools += ProjectTool.allCases.map(\.rawValue) }
         if !disabled.contains(.web) { tools += WebResearch.Tool.allCases.map(\.rawValue) }
+        if !disabled.contains(.computer), computerWindowID != nil {
+            tools += ComputerTool.allCases.map(\.rawValue)
+        }
         if !disabled.contains(.integrations), let integrations {
             tools += integrations.tools.map(\.rawValue)
             if !integrations.apiGrants.isEmpty {
@@ -243,6 +249,7 @@ struct ChatContextPreview: Decodable {
             case "evaluate_decision": .decision
             case _ where WebResearch.Tool(rawValue: name) != nil: .web
             case _ where BrowserPageAction(rawValue: name) != nil: .browser
+            case _ where ComputerTool(rawValue: name) != nil: .computer
             case _ where DesktopIntegrations.Tool(rawValue: name) != nil: .integrations
             default: nil
             }

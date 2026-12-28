@@ -803,7 +803,10 @@ private struct FritzToolsSettingsView: View {
                     if settings.decisionToolEnabled {
                         toolSection("Decision Tool", tools: catalog.decision, availability: "Available to tool-capable project chat models when a decision model is installed or configured.")
                     }
-                    toolSection("Integrations", tools: catalog.integrations, availability: "Chat history and web search are available in desktop chat. Connected apps and channels require setup in Settings.")
+                    toolSection("Integrations", tools: catalog.integrations.filter { ComputerTool(rawValue: $0.name) == nil },
+                                availability: "Chat history and web search are available in desktop chat. Connected apps and channels require setup in Settings.")
+                    toolSection("Computer Use", tools: catalog.integrations.filter { ComputerTool(rawValue: $0.name) != nil },
+                                availability: "Available when you share a Mac window in the composer. Each change requires approval.")
                     toolSection("Browser", tools: catalog.browser, availability: "Available when the sent message references an open tab with @.")
                 }
             } else if let catalogError {

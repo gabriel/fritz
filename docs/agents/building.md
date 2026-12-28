@@ -6,9 +6,10 @@
 
 Requires macOS 15+, full Xcode with Swift 6.3+, and [mise](https://mise.jdx.dev/getting-started.html). `mise.toml` is the
 source of truth for development tasks as well as Rust (including rustfmt and Clippy), Python, CMake, Node/npm,
-XcodeGen, GitHub CLI, sccache, and checksum-verified archives of llama.cpp and [macos-release](https://github.com/gabriel/macos-release).
+XcodeGen, GitHub CLI, sccache, and checksum-verified archives of llama.cpp,
+[Freefall](https://github.com/walidboulanouar/freefall) and [macos-release](https://github.com/gabriel/macos-release).
 On first use or after a pin changes, run `mise install` before `mise setup`
-so mise can resolve the llama.cpp source path when it loads the task environment. Xcode
+so mise can resolve the source paths when it loads the task environment. Xcode
 supplies Swift, Apple SDKs, signing, and packaging tools.
 
 Mise tasks activate the pinned tools, so shell activation is optional. Use
@@ -24,6 +25,12 @@ mise install
 mise setup     # check tools and resolve committed dependency versions
 mise dev-open
 ```
+
+Freefall's Swift package lives in its `app/` subdirectory. The build wrapper
+links the pinned source there to the ignored `vendor/freefall` path during
+setup and builds. Both SwiftPM and Xcode use that local package. Only
+`FreefallCore` and `FreefallClient` are linked. The app stages the upstream
+MIT license alongside its other third-party notices.
 
 ## Staged apps
 

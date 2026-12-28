@@ -236,7 +236,24 @@ private struct CompactionReceipt: Decodable {
         }
         set { displayedError = newValue.map(ChatError.message) }
     }
-    var selectedModel: ChatModelOption?
+    var selectedModel: ChatModelOption? {
+        didSet {
+            if oldValue?.id != selectedModel?.id { computerWindow = nil }
+        }
+    }
+    private(set) var computerWindow: ComputerWindow?
+    var computerUseEnabled: Bool { appSettings?.disabledToolGroups.contains(.computer) != true }
+
+    func shareWindow(_ window: ComputerWindow) {
+        guard computerUseEnabled, selectedModel != nil, !isResponding else { return }
+        computerWindow = window
+    }
+
+    func removeWindow() {
+        guard computerWindow != nil else { return }
+        computerWindow = nil
+        if isResponding { stopByUser() }
+    }
     var effort: ChatReasoningEffort = .medium { didSet { schedulePreferences() } }
     var speed: ChatSpeed = .standard { didSet { schedulePreferences() } }
     var responseTokens: Int?
@@ -304,6 +321,7 @@ private struct CompactionReceipt: Decodable {
                            openUI: isOpenUIEnabled ? appSettings?.openUIInstructions : nil,
                            decisionModel: appSettings?.decisionModel ?? AppSettings.automaticDecisionModel,
                            disabled: appSettings?.disabledToolGroups ?? AppSettings.defaultDisabledToolGroups,
+                           computerWindowID: computerWindow?.id,
                            workerAgentsEnabled: workers, workerRouting: setup?.routing ?? WorkerRouting(),
                            skills: appSettings?.activeSkills(for: setup) ?? [], folder: contextFolder,
                            isProjectFolder: isProjectFolder, folderInstructions: folderInstructions,
@@ -712,6 +730,16 @@ private struct CompactionReceipt: Decodable {
                                     referencedPage = nil
                                     research = webResearch
                                     result = await webResearch.execute(tool, details: event.details)
+                                } else if let name = event.name, let tool = ComputerTool(rawValue: name) {
+                                    if computerUseEnabled, !options.disabled.contains(.computer),
+                                       let window = computerWindow, window.id == options.computerWindowID {
+                                        result = await tool.execute(event.details, in: window) { approval in
+                                            let approved = await self.requestInput(approval, entryID: turn) != nil
+                                            return approved && self.computerUseEnabled && self.computerWindow === window
+                                        }
+                                    } else {
+                                        result = ["error": "No window is shared for this message."]
+                                    }
                                 } else if let name = event.name, let tool = DesktopIntegrations.Tool(rawValue: name),
                                           let integrations, let integrationScope {
                                     result = await integrations.execute(tool, details: event.details, scope: integrationScope) { approval in
@@ -781,6 +809,7 @@ private struct CompactionReceipt: Decodable {
             }
             research = nil
             referencedPage = nil
+            computerWindow = nil
             run?.endTurn(turn)
             responseModel = nil
             isStartingTurn = false
@@ -900,6 +929,7 @@ private struct CompactionReceipt: Decodable {
 
     func finish() async {
         stop()
+        computerWindow = nil
         attachmentTask?.cancel()
         await responseTask?.value
         _ = await savePreferences()

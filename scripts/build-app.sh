@@ -201,6 +201,7 @@ package_checkouts="$FRITZ_DERIVED_DATA/SourcePackages/checkouts"
 mkdir -p "$app_bundle/Contents/Resources/Licenses"
 cp "$package_checkouts/swift-component-catalog/Packages/Bonsplit/LICENSE" "$app_bundle/Contents/Resources/Licenses/Bonsplit.txt"
 cp LICENSE "$app_bundle/Contents/Resources/Licenses/Fritz-AGPL-3.0.txt"
+cp "$FRITZ_FREEFALL_SOURCE/LICENSE" "$app_bundle/Contents/Resources/Licenses/Freefall.txt"
 for dependency in swift-component-catalog model-catalog swift-forms-ui swift-settings-ui textual swiftui-math swift-concurrency-extras Inferno; do
   cp "$package_checkouts/$dependency/LICENSE" "$app_bundle/Contents/Resources/Licenses/$dependency.txt"
 done

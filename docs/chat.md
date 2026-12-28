@@ -215,10 +215,9 @@ The following skills are disabled by default and use only the tools you allow.
 - **Browser Use** (`browser-use`) can research public pages or work with a
   [tab you share with @](browser.md#share-a-tab-with-chat). Try “/browser-use
   Which delivery option is selected?” with the tab mentioned in the same message.
-- **Computer Use** (`computer-use`) works with [connected apps](connected-apps.md)
-  and [attached folders](folder-actions.md). Try “/computer-use Find the meeting
-  invitation in Mail, check my calendar and draft a reply.” You review and
-  send the draft. Fritz has no general screen, mouse or keyboard control.
+- **Computer Use** (`computer-use`) guides Fritz through a [shared Mac window](#computer-use),
+  [connected apps](connected-apps.md) and [attached folders](folder-actions.md).
+  Try “/computer-use Find the meeting invitation in Mail, check my calendar and draft a reply.”
 - **Morning Briefing** (`morning-briefing`) summarizes your day. Select your
   [calendars and reminders](connected-apps.md) first, then try “/morning-briefing”.
 
@@ -233,6 +232,31 @@ reply’s activity to see which skills it actually loaded. Remote models
 receive the same enabled catalog and any instructions they load. Changes
 apply from the next message. Turning off **Skills** pauses the skills listed in
 Context while preserving individual selections.
+
+### Computer Use
+
+1. On Mac, choose a chat model with tool support. Click **Computer Use** next
+   to the paperclip. On first use, allow Fritz in **System Settings → Privacy &
+   Security → Accessibility**, then return to Fritz and refresh.
+2. Choose the app and window, then click **Share Window**. Check the window
+   name above the composer and send a request, such as “Which checkboxes are
+   selected?” or “Change the title to Trip notes.”
+3. Review each proposed press or text replacement. An edit replaces the entire
+   field. A press can have consequences such as sending a message. Choose
+   **Decline** to block changes for the rest of this message.
+
+The selected model can read accessible text, field values and controls from
+that window. With a remote provider, the data goes to that provider. Answers
+can quote window contents and become part of chat history. Only share a window
+whose contents you are willing to send. Fritz skips recognized password managers
+and secure fields. Controls with the same name and action are read-only.
+Computer Use does not take screenshots, type keystrokes or
+move the pointer. Some apps expose little accessible content.
+
+Remove the window before sending to cancel sharing, or stop the response to
+end access. Share again for a later message or after changing models. Turn off
+**Context → Tool Definitions → Computer Use** to hide the picker. The optional
+skill and the `/computer-use` hint never grant window access.
 
 ### Orchestration skill
 

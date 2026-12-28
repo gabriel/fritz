@@ -107,30 +107,34 @@ def orchestration_skill(service, params):
 
 def global_chat(service, params):
     project_id, chat_id = str(uuid.uuid4()), str(uuid.uuid4())
-    exchanges = [
+    desktop_exchanges(service, params, [
         ("list_projects", {"query": "Private trip"}, {"projects": [{"projectId": project_id, "name": "Private trip"}]}),
         ("inspect_project", {"projectId": project_id}, {"currentChatId": chat_id}),
         ("search_project_chats", {"chatId": chat_id}, {"messages": [{"text": "Private ferry ticket"}]}),
-    ]
-    params["desktopTools"] = [name for name, _, _ in exchanges]
-    service.send({"id": "global", "method": "chat", "params": params})
+    ], ("Private", project_id, chat_id))
+    print("PASS: Global Chat project inspection, conversation read and activity redaction")
+
+
+def desktop_exchanges(service, params, exchanges, private):
+    turn = str(uuid.uuid4())
+    params["desktopTools"] = sorted({name for name, _, _ in exchanges})
+    service.send({"id": turn, "method": "chat", "params": params})
     while True:
         event = service.receive()
-        if event["id"] != "global":
+        if event["id"] != turn:
             assert event["type"] == "result", event
             continue
         if event["type"] == "host_tool_call":
             name, args, result = exchanges.pop(0)
             assert event["name"] == name and json.loads(event["details"]) == args, event
-            service.send({"id": "global-reply", "method": "chat.toolResult", "params": {
-                "requestId": "global", "toolCallId": event["toolCallId"], "result": result,
+            service.send({"id": "desktop-reply", "method": "chat.toolResult", "params": {
+                "requestId": turn, "toolCallId": event["toolCallId"], "result": result,
             }})
         elif event["type"] in ("tool_start", "tool_end"):
-            assert not any(value in json.dumps(event) for value in ("Private", project_id, chat_id)), event
+            assert not any(value in json.dumps(event) for value in private), event
         elif event["type"] in ("result", "error"):
             assert event["type"] == "result" and not exchanges, event
             break
-    print("PASS: Global Chat project inspection, conversation read and activity redaction")
 
 
 def main():
@@ -619,6 +623,16 @@ def main():
         global_chat(service, request(model="project-tools", folderPath=None, messages=[
             {"role": "user", "content": "Look up the ferry in our trip project."}
         ]))
+        field, button = str(uuid.uuid4()), str(uuid.uuid4())
+        desktop_exchanges(service, request(model="computer-use", folderPath=None, messages=[
+            {"role": "user", "content": "Edit and save the title in the shared window."}
+        ]), [
+            ("inspect_window", {}, {"items": [{"label": "Private draft", "id": field, "action": "set"}]}),
+            ("set_field", {"id": field, "text": "Private edit"}, {"valueVerified": True}),
+            ("inspect_window", {}, {"items": [{"label": "Private save", "id": button, "action": "press"}]}),
+            ("press_control", {"id": button}, {"error": "Private action declined."}),
+        ], ("Private", field, button))
+        print("PASS: Computer Use control references, edit verification, decline and activity redaction")
         service.finish()
         print("PASS: Calendar read is per-message, with a source link and redacted tool activity")
         for termination in ("cancel", "eof", "sigterm"):

@@ -7,6 +7,7 @@ let package = Package(
     products: [.executable(name: "FritzApp", targets: ["FritzApp"])],
     dependencies: [
         .package(name: "Fritz", path: ".."),
+        .package(name: "Freefall", path: "../vendor/freefall"),
         .package(url: "https://github.com/gabriel/swift-component-catalog.git", revision: "da0619590879748e2789590e879e8541e02d15db"),
         .package(url: "https://github.com/gabriel/swift-forms-ui.git", revision: "5e31d464141e9e1037fb8adc91d1a4c541dd707a"),
         .package(url: "https://github.com/gabriel/swift-settings-ui.git", exact: "0.1.8"),
@@ -20,6 +21,8 @@ let package = Package(
             .product(name: "Bonsplit", package: "swift-component-catalog"),
             .product(name: "FritzState", package: "Fritz"),
             .product(name: "Fritz", package: "Fritz"),
+            .product(name: "FreefallCore", package: "Freefall"),
+            .product(name: "FreefallClient", package: "Freefall"),
             .product(name: "FritzUI", package: "swift-component-catalog"),
             .product(name: "FritzModelsRuntime", package: "Fritz"),
             .product(name: "FritzUpdates", package: "Fritz"),

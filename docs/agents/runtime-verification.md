@@ -5,9 +5,9 @@ in-process chat catalog and model import checks. [Hancho](https://github.com/gab
 runs its own app and runtime tests against pinned public library revisions.
 
 `mise setup` prepares dependencies using the committed Cargo and Swift package
-locks and the pinned llama.cpp source archive. It needs full
+locks and the pinned llama.cpp and Freefall source archives. It needs full
 Xcode with Swift 6.3+ and mise. Run `mise trust mise.toml` before first use.
-Run `mise install` before `mise setup` to install the archive and the pinned
+Run `mise install` before `mise setup` to install the archives and the pinned
 Rust (with rustfmt and Clippy), Python, CMake, Node/npm, XcodeGen, GitHub CLI,
 and sccache. Swift, SDKs, and Apple platform tools
 come from Xcode/macOS. Setup does not change Git branches, copy local credentials,
@@ -58,7 +58,19 @@ the local mock after a keyless overwrite. Local runs need an unlocked Keychain.
 executable and relative harness aliases, including nested child lookup; standalone
 Cargo harness executables cannot mask alias dispatch failures.
 `tests/coding_integration.py` exercises native tool streams for all six adapters,
-real edits and commands, limits, and cancellation of child process groups.
+real edits and commands, limits, cancellation of child process groups and the
+Computer Use relay with synthetic window contents. Check that the control IDs,
+field values and decline text stay out of recorded activity.
+
+The Swift test suite builds the pinned Freefall `FixtureApp` separately from
+Fritz. `ComputerUseTests` launches its own fixture, checks app discovery by
+process ID and exercises the permission denial path on an untrusted runner.
+With existing Accessibility permission it edits the fixture search field,
+presses Search and inspects the result. Never grant access to make CI pass.
+Synthetic controls cover approvals, changed targets, revocation, limits and
+read-back failures regardless of macOS permission. `WorkspaceTests` exercises
+the chat turn boundary and cancellation during approval.
+
 Set `FRITZ_TEST_BIN_DIR` to the staged app’s `Contents/Resources` to repeat the
 folder-action workflow against the bundled binaries.
 For CLI folder-tool checks, `python3 tests/coding_provider.py` provides

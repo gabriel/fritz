@@ -50,6 +50,20 @@ def main():
     # Take the checkout lock first so waiting on setup never holds up other
     # worktrees' builds. Keep descriptors alive through exec and cancellation.
     locks = [acquire_lock(CHECKOUT / ".lock", f"checkout: {ROOT}")]
+    # SwiftPM and Xcode both need a stable local path to Freefall's nested
+    # package. Only update our symlink while holding this checkout's lock.
+    if freefall := os.environ.get("FRITZ_FREEFALL_SOURCE"):
+        source = Path(freefall) / "app"
+        if not (source / "Package.swift").is_file():
+            raise SystemExit("Freefall sources are missing. Run mise install and mise setup.")
+        package = ROOT / "vendor/freefall"
+        if not package.is_symlink() or package.readlink() != source:
+            if package.exists() and not package.is_symlink():
+                raise SystemExit(f"Move the existing {package} before setting up Freefall.")
+            package.parent.mkdir(exist_ok=True)
+            if package.is_symlink():
+                package.unlink()
+            package.symlink_to(source, target_is_directory=True)
     if not setup:
         # Lock only writable outputs, not the independently shared package and
         # compiler caches. Cargo's own lock ends before tests/staging consume outputs.
