@@ -47,3 +47,9 @@ The screenshot shows Muse Glimmer 1.5 30B (30B-UD-IQ3-XXS) with Low reasoning, 6
 > Monitor Fritz #425 again after the speculative page accounting correction in /Users/local/projects/fritz-glimmer. Follow all checks including the Mac mini and aggregate to completion. Diagnose any failures, coordinate with me before any change-related edits, commit and push fixes, and monitor new heads. Do not merge, deploy, launch apps or run tests locally. Report final SHA, checks and blockers. This prompt is logged.
 
 > Monitor Hancho #30 again after the speculative page accounting correction in /Users/local/projects/hancho-glimmer. Follow all checks including the Mac mini to completion. Diagnose any failures, coordinate with me before any change-related edits, commit and push fixes, and monitor new heads. Do not merge, deploy, launch apps or run GUI tests locally. Report final SHA, checks and blockers. This prompt is logged.
+
+## Delegated checks for chat window reuse
+
+> Monitor Fritz #425 after the change to reuse the allocated chat window in /Users/local/projects/fritz-glimmer. Follow all checks including the Mac mini and aggregate to completion. Diagnose failures, coordinate with me before edits, commit and push change-related fixes and recheck new heads. Do not merge, deploy, launch apps or run tests locally. Report the SHA, checks and blockers. This prompt is logged.
+
+> Monitor Hancho #30 after the update to reuse the allocated chat window in /Users/local/projects/hancho-glimmer. Follow all checks including the Mac mini to completion. Diagnose failures, coordinate with me before edits, commit and push change-related fixes and recheck new heads. Do not merge, deploy, launch apps or run GUI tests locally. Report the SHA, checks and blockers. This prompt is logged.

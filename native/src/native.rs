@@ -81,7 +81,8 @@ pub enum ContextFit {
     /// Keep the largest safe chat window. Permit smaller microbatches and,
     /// when needed, Q8_0 KV. An explicit 8-bit request stays 8-bit.
     Adaptive,
-    /// A foreground chat retry at the minimum context and a small batch.
+    /// A foreground retry with a small batch. Allocate the minimum context,
+    /// using any padding up to the requested target for later turns.
     /// Allow bounded paging at normal or warning pressure. Only normal
     /// pressure and enough free or cached pages can raise the Metal budget.
     Pageable,

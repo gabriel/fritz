@@ -85,6 +85,12 @@ struct ChatAllocation {
     bool quantized;
 };
 
+// A minimum-window retry can land mid-block. Use the remainder that
+// llama.cpp actually allocated, bounded by the caller's original target.
+constexpr uint32_t chat_capacity(ContextFit fit, uint32_t target, uint32_t selected, uint32_t allocated) {
+    return std::min(allocated, fit == ContextFit::pageable ? target : selected);
+}
+
 // Probe only. Weights are loaded once, after a specific configuration fits.
 // At equal context, prefer standard precision, then a faster physical batch.
 template<class Probe>

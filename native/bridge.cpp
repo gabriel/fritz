@@ -284,13 +284,14 @@ static llama_context_params chat_config(ChatAllocation plan, Control & control) 
     return config;
 }
 
-static void init_context(Model & model, llama_context_params config, Control & control) {
+static void init_context(Model & model, llama_context_params config, Control & control,
+                         ContextFit fit, uint32_t target) {
     model.context.reset(llama_init_from_model(model.weights.get(), config));
     control.check();
     require(bool(model.context), "llama.cpp could not allocate the local context. Close other models or reduce context size.");
     model.batch.reset(llama_batch_ext_init(model.context.get()));
     require(bool(model.batch), "llama.cpp could not allocate the local batch.");
-    model.capacity = std::min(config.n_ctx, llama_n_ctx_seq(model.context.get()));
+    model.capacity = chat_capacity(fit, target, config.n_ctx, llama_n_ctx_seq(model.context.get()));
     llama_set_abort_callback(model.context.get(), nullptr, nullptr);
 }
 
@@ -403,7 +404,7 @@ extern "C" Model * fl_model_load(const char * path, int context, int minimum_con
             config.n_batch = config.n_ubatch = config.n_ctx;
         }
 #endif
-        init_context(*result, config, control);
+        init_context(*result, config, control, fit, context);
         if (chat) {
             const auto * tmpl = llama_model_chat_template(result->weights.get(), nullptr);
             require(tmpl && *tmpl, "The local GGUF has no chat template");
@@ -561,7 +562,7 @@ extern "C" bool fl_grow_chat(Model * model, const char * path, uint32_t target, 
         control.check();
         model->batch.reset();
         model->context.reset();
-        init_context(*model, config, control);
+        init_context(*model, config, control, ContextFit::adaptive, target);
         if (model->capacity < int64_t(target) ||
             llama_state_seq_set_data(model->context.get(), state.get(), size, 0) != size) return false;
         state.reset();

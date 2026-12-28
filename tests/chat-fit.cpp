@@ -82,6 +82,14 @@ static_assert(laptop.pageable(24 * gib, 18 * gib, 15 * gib, DISPATCH_MEMORYPRESS
 constexpr auto retry = fit_chat_context(32768, 4096, false, ContextFit::pageable, false,
     [](ChatAllocation) { return true; });
 static_assert(retry->context == 4096 && retry->ubatch == 128 && retry->quantized);
+// A real follow-up needed 4,704 tokens after 4,664. They both fit the
+// same 4,864-token allocation. Do not exceed a model or caller limit.
+static_assert(chat_capacity(ContextFit::pageable, 8192, 4664, 4864) == 4864);
+static_assert(chat_capacity(ContextFit::pageable, 4700, 4664, 4864) == 4700);
+static_assert(chat_capacity(ContextFit::pageable, 8192, 4664, 4608) == 4608);
+static_assert(chat_capacity(ContextFit::fixed, 4664, 4664, 4864) == 4664);
+static_assert(chat_capacity(ContextFit::adaptive, 8192, 4664, 4864) == 4664);
+static_assert(chat_capacity(ContextFit::automatic, 8192, 4664, 4864) == 4664);
 constexpr auto without_q8 = fit_chat_context(65536, 35001, false, ContextFit::pageable, false,
     [](ChatAllocation plan) { return !plan.quantized; });
 static_assert(without_q8->context == 35001 && without_q8->ubatch == 128 && !without_q8->quantized);

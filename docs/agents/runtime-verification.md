@@ -549,7 +549,10 @@ Metal allocation. This path reserves 15% of the recommended working set or
 2 GiB, whichever is greater. At warning pressure the usual 25% or 4 GiB
 reserve applies. Critical or unknown pressure blocks the retry. Test both
 budgets in `tests/chat-fit.cpp` and verify the reported shortfall through
-`fritz-gguf`. The Fritz app's ordinary fitting policy is unchanged.
+`fritz-gguf`. The retry requests the minimum and can use the rest of the
+allocated context block up to the original target. Check that a follow-up
+inside this block reuses prompt tokens without another load. The Fritz
+app's ordinary fitting policy is unchanged.
 
 Chat uses llama.cpp's model Jinja template, tool grammar and response parser.
 Only complete, validated tool calls enter Fritz's existing action executor. Bosun retains its compiler,
