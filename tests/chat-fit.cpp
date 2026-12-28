@@ -36,6 +36,10 @@ static_assert(desktop.pageable(32 * gib, 19 * gib, 10 * gib, 0).system_available
 // recommendation, Muse INT4 79.48% and Qwen4 IQ3_XXS 81.92% at 4K.
 constexpr auto normal = DISPATCH_MEMORYPRESSURE_NORMAL;
 constexpr auto warn = DISPATCH_MEMORYPRESSURE_WARN;
+// A cached page moving into the speculative queue must not raise the budget.
+static_assert(chat_reclaimable_pages(10, 0, 100, 5) == 115);
+static_assert(chat_reclaimable_pages(50, 40, 100, 5) == 115);
+static_assert(chat_reclaimable_pages(0, 1, 100, 5) == 105);
 constexpr uint64_t metal = 1776 * gib / 100;
 constexpr ChatBudget laptop{16 * gib, metal, metal};
 constexpr auto raised = laptop.pageable(24 * gib, 18 * gib, 15 * gib, normal);

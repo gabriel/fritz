@@ -182,7 +182,8 @@ static ChatBudget chat_budget(ContextFit fit, ggml_backend_dev_t gpu) {
         length != sizeof(pressure)) return {0, metal_available, recommended};
     // Match Model Status. Speculative pages are already included in free_count.
     const uint64_t pages = uint64_t(stats.free_count) + stats.active_count + stats.inactive_count;
-    const uint64_t reclaimable = uint64_t(stats.free_count) + stats.external_page_count + stats.purgeable_count;
+    const auto reclaimable = chat_reclaimable_pages(stats.free_count, stats.speculative_count,
+                                                     stats.external_page_count, stats.purgeable_count);
     return budget.pageable(physical, pages * vm_kernel_page_size, reclaimable * vm_kernel_page_size, pressure);
 }
 

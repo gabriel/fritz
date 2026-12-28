@@ -41,3 +41,9 @@ The screenshot shows Muse Glimmer 1.5 30B (30B-UD-IQ3-XXS) with Low reasoning, 6
 > Recheck Fritz #425 after integrating main and its catalog pin in /Users/local/projects/fritz-glimmer. Monitor every check on the updated head, including the Mac mini and aggregate, through completion. Coordinate with me before fixing any change-related failure. Commit and push fixes, recheck new heads, and report the SHA, results and any blockers. Do not merge, deploy, launch apps or run tests locally. This prompt is logged.
 
 > Recheck Hancho #30 after integrating main and its catalog pin in /Users/local/projects/hancho-glimmer. Monitor every check on the updated head including the Mac mini through completion. Coordinate with me before fixing any change-related failure. Commit and push fixes, recheck new heads, and report the SHA, results and any blockers. Do not merge, deploy, launch apps or run GUI tests locally. This prompt is logged.
+
+## Delegated checks for speculative page accounting
+
+> Monitor Fritz #425 again after the speculative page accounting correction in /Users/local/projects/fritz-glimmer. Follow all checks including the Mac mini and aggregate to completion. Diagnose any failures, coordinate with me before any change-related edits, commit and push fixes, and monitor new heads. Do not merge, deploy, launch apps or run tests locally. Report final SHA, checks and blockers. This prompt is logged.
+
+> Monitor Hancho #30 again after the speculative page accounting correction in /Users/local/projects/hancho-glimmer. Follow all checks including the Mac mini to completion. Diagnose any failures, coordinate with me before any change-related edits, commit and push fixes, and monitor new heads. Do not merge, deploy, launch apps or run GUI tests locally. Report final SHA, checks and blockers. This prompt is logged.

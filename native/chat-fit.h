@@ -16,6 +16,13 @@ struct LoadWarning {
     enum Reason : int32_t { none = 0, over_budget = 1, try_q8 = 2, system = 3, metal = 4, pressure = 5 } reason = none;
 };
 
+// Mach includes speculative pages in both free_count and external_page_count.
+constexpr uint64_t chat_reclaimable_pages(uint64_t free_count, uint64_t speculative,
+                                          uint64_t external, uint64_t purgeable) {
+    const auto unused = free_count - std::min(free_count, speculative);
+    return unused + external + purgeable;
+}
+
 struct ChatBudget {
     static constexpr uint64_t gib = 1ULL << 30;
     uint64_t system_available;
