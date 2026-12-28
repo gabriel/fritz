@@ -31,3 +31,13 @@ The screenshot shows Muse Glimmer 1.5 30B (30B-UD-IQ3-XXS) with Low reasoning, 6
 > Monitor Fritz PR #425 at the new Metal budget head in /Users/local/projects/fritz-glimmer. Follow all checks including the Mac mini and aggregate through completion. Diagnose and fix change-related failures, commit and push fixes and recheck each new head. Coordinate with me before editing so I can update the Hancho pin. Do not merge, deploy, launch apps or run tests locally. Report the final SHA, checks and blockers. This prompt is logged.
 
 > Monitor Hancho PR #30 at the new Metal budget head in /Users/local/projects/hancho-glimmer. Follow all checks including the Mac mini through completion, diagnose and fix change-related failures, commit and push fixes and recheck each new head. Coordinate with me before editing. Do not merge, deploy, launch apps or run GUI tests locally. Report the final SHA, checks and blockers. This prompt is logged.
+
+## Delegated checks after the catalog update
+
+> Hancho main now requires Fritz #424 and the new catalog. I’ll merge origin/main into the Fritz PR branch, then update the Hancho PR. Please keep watching the current CI run meanwhile, without edits. I'll send a fresh monitoring request for the updated SHA.
+
+> Main changed the dependency pins in #29. I’ll resolve the merge conflict and repin locally. Keep watching the current checks without edits and expect a new monitoring request for the updated SHA.
+
+> Recheck Fritz #425 after integrating main and its catalog pin in /Users/local/projects/fritz-glimmer. Monitor every check on the updated head, including the Mac mini and aggregate, through completion. Coordinate with me before fixing any change-related failure. Commit and push fixes, recheck new heads, and report the SHA, results and any blockers. Do not merge, deploy, launch apps or run tests locally. This prompt is logged.
+
+> Recheck Hancho #30 after integrating main and its catalog pin in /Users/local/projects/hancho-glimmer. Monitor every check on the updated head including the Mac mini through completion. Coordinate with me before fixing any change-related failure. Commit and push fixes, recheck new heads, and report the SHA, results and any blockers. Do not merge, deploy, launch apps or run GUI tests locally. This prompt is logged.
