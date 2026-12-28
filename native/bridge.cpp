@@ -165,8 +165,8 @@ static size_t available_system_memory() {
     require(status == KERN_SUCCESS && sysctlbyname("hw.memsize", &physical, &length, nullptr, 0) == 0,
             "Could not measure available memory. Close other apps and try again.");
 
-    // Match the workspace's memory estimate: file-backed pages and purgeable
-    // memory can be reclaimed. Wired, compressed, and private pages count as used.
+    // Match the model catalog's budget. File-backed pages and purgeable memory
+    // can be reclaimed. Keep pageable app memory out of the loading budget.
     const int64_t occupied_pages = int64_t(stats.internal_page_count) + stats.wire_count
                                   + stats.compressor_page_count - stats.purgeable_count;
     const uint64_t occupied = std::max<int64_t>(0, occupied_pages) * uint64_t(vm_kernel_page_size);

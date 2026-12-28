@@ -231,13 +231,18 @@ the following surfaces, include these behaviors:
   appears in details or the copied timeline.
 - **Local model status:** Check the upper-right toolbar at minimum and normal
   widths. Verify the chat extends to the bottom inset with no status bar or View
-  toggle. Check the free memory percentage with no model loaded and during remote chat.
+  toggle. Check the available memory percentage with no model loaded and during remote chat.
   Open Model Status with no local model running and again with a loaded model.
+  Check that **Free and cached** plus **Pageable app memory** matches **Available memory**
+  within rounding. Compare the toolbar percentage, help and VoiceOver value with
+  the available and total GiB. Allow for the two-second refresh interval.
+  Review the idle button and popover in `model-status-*.png` and the running
+  model in `sessions-*.png` in the light and dark catalog previews.
   Verify Local Models and Remote Models are available in both cases. In a project,
   verify Orchestration opens that project’s settings. Check keyboard navigation
   and confirm each action dismisses the popover before opening its destination.
   Load a local model without sending a message. Check its short name and separator
-  before the percentage, and its full name and free/total GiB in the popover.
+  before the percentage, and its full name and available/total GiB in the popover.
   Check the green indicator for a loaded or running model and the orange clock
   during startup and shutdown.
   Open the popover and verify live phases and model weight estimates. Check
