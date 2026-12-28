@@ -17,8 +17,10 @@ def main():
         # CEF finds helpers relative to the main executable and by its basename.
         contents = Path(directory) / "FritzCrDebug.app" / "Contents"
         (contents / "MacOS").mkdir(parents=True)
-        (contents / "Frameworks").symlink_to(staged / "Frameworks")
-        (contents / "Resources").symlink_to(staged / "Resources")
+        # Sandboxed CEF helpers must load the framework inside this bundle.
+        # Preserve internal framework and harness links when copying the layout.
+        for name in ("Frameworks", "Resources"):
+            shutil.copytree(staged / name, contents / name, symlinks=True)
         info = plistlib.loads((staged / "Info.plist").read_bytes())
         info["CFBundleIdentifier"] += ".BrowserTests"
         (contents / "Info.plist").write_bytes(plistlib.dumps(info))
