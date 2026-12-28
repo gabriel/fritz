@@ -66,6 +66,13 @@ struct FreefallApplication: Identifiable, Hashable, Sendable {
         guard !role.isEmpty, let subrole, protected == false, hidden == false else { return false }
         return !ElementContext.isSecure(role: role, subrole: subrole)
     }
+
+    static func isEnabled(role: String, status: AXError, value: Bool?) -> Bool {
+        // TextEdit's document area omits AXEnabled. The independent AXValue
+        // writability check still has to succeed before offering an edit.
+        if status == .attributeUnsupported { return role == kAXTextAreaRole }
+        return status == .success && value == true
+    }
 }
 
 private extension AXNode {
@@ -180,7 +187,9 @@ private struct FreefallWindow: Sendable {
         let value = node.value.map { String($0.unicodeScalars.prefix(4001)) }
         guard !label.isEmpty || value?.isEmpty == false else { return nil }
         var action: ComputerTool?
-        if !label.isEmpty, node.attr(kAXEnabledAttribute) as? Bool == true {
+        var enabled: CFTypeRef?
+        let status = AXUIElementCopyAttributeValue(node.element, kAXEnabledAttribute as CFString, &enabled)
+        if !label.isEmpty, FreefallApplication.isEnabled(role: role, status: status, value: enabled as? Bool) {
             if press, node.actions.contains(kAXPressAction) {
                 action = .press
             } else if field, let value, value.unicodeScalars.count <= 4000, node.isSettable(kAXValueAttribute) {

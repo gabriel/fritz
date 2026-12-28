@@ -120,6 +120,20 @@ private final class FieldFixture: Sendable {
         XCTAssertFalse(readable(hidden: nil))
     }
 
+    func testTextEditMayOmitEnabledButDisabledAndUnresponsiveControlsStayReadOnly() {
+        func enabled(_ role: String, _ status: AXError, _ value: Bool? = nil) -> Bool {
+            FreefallApplication.isEnabled(role: role, status: status, value: value)
+        }
+        XCTAssertTrue(enabled("AXTextArea", .attributeUnsupported))
+        XCTAssertTrue(enabled("AXButton", .success, true))
+        XCTAssertFalse(enabled("AXTextArea", .success, false))
+        XCTAssertFalse(enabled("AXTextArea", .success))
+        XCTAssertFalse(enabled("AXTextArea", .cannotComplete))
+        XCTAssertFalse(enabled("AXTextArea", .noValue))
+        XCTAssertFalse(enabled("AXTextField", .attributeUnsupported))
+        XCTAssertFalse(enabled("AXButton", .attributeUnsupported))
+    }
+
     private func inspect(_ window: ComputerWindow) async throws -> [String: String] {
         let result = await ComputerTool.inspect.execute("{}", in: window) { _ in
             XCTFail("Inspecting the selected window should not ask for a write")
