@@ -9,7 +9,11 @@ Hancho owns its app tests and screenshots in its repository.
 Check the project list in the catalog’s **Projects & History** example and
 the sample workspace. Fritz embeds the same `ChatProjectsSidebar` in an
 AppKit split. The [workspace tests](../../app/Tests/FritzTests/WorkspaceTests.swift)
-cover native window resizing, sidebar collapse and browser expansion.
+cover native window resizing, sidebar collapse and browser expansion. Review the
+`fritz-header-*.png` images in the `component-catalog-previews` CI artifact for
+the actual Fritz window at 540, 792 and 960 points. Check that the project
+sidebar extends behind the traffic lights, the Projects heading clears the
+toolbar and the project controls are distinct from chat navigation.
 
 Use `mise build` for incremental Debug builds of the complete staged app during
 UI development and verification. Use the mock-provider setup in
@@ -227,13 +231,18 @@ the following surfaces, include these behaviors:
   appears in details or the copied timeline.
 - **Local model status:** Check the upper-right toolbar at minimum and normal
   widths. Verify the chat extends to the bottom inset with no status bar or View
-  toggle. Check the free memory percentage with no model loaded and during remote chat.
+  toggle. Check the available memory percentage with no model loaded and during remote chat.
   Open Model Status with no local model running and again with a loaded model.
+  Check that **Free and cached** plus **Pageable app memory** matches **Available memory**
+  within rounding. Compare the toolbar percentage, help and VoiceOver value with
+  the available and total GiB. Allow for the two-second refresh interval.
+  Review the idle button and popover in `model-status-*.png` and the running
+  model in `sessions-*.png` in the light and dark catalog previews.
   Verify Local Models and Remote Models are available in both cases. In a project,
   verify Orchestration opens that project’s settings. Check keyboard navigation
   and confirm each action dismisses the popover before opening its destination.
   Load a local model without sending a message. Check its short name and separator
-  before the percentage, and its full name and free/total GiB in the popover.
+  before the percentage, and its full name and available/total GiB in the popover.
   Check the green indicator for a loaded or running model and the orange clock
   during startup and shutdown.
   Open the popover and verify live phases and model weight estimates. Check
@@ -403,6 +412,9 @@ the following surfaces, include these behaviors:
   setup controls expand inline and respond to clicks. Verify long names, wrapped
   errors, linear progress, memory warnings, and navigation to Model Storage in
   Settings. Check Command-Q with setup open.
+  Resize the expanded row. Check that source, memory, chat checks, reasoning
+  and capabilities share lines when they fit. Verify long labels wrap without
+  clipping or overlapping hardware results or the download controls.
   With fresh preferences, Local Models selects Local, List and For This Mac.
   Check that eligible picks represent distinct families, the remaining results
   include untested and larger models, and standalone Ollama listings are hidden.

@@ -175,8 +175,8 @@ selectable without extra controls until their capabilities are reviewed and adde
 
 Beside the model search field, the chip icon opens **Local Models** and the cloud
 icon opens **Remote Models**. With Orchestration off, the branching arrow opens
-[**Project Settings**](#projects) for Orchestration. Click the free-memory
-indicator at the top right for the same shortcuts in **Model Status**.
+[**Project Settings**](#projects) for Orchestration. Click the memory percentage
+at the top right for the same shortcuts in **Model Status**.
 Use the **Local** and **Remote** filters to narrow the list.
 Provider filters fill up to two rows, with OpenAI, Anthropic, Google, Ollama, and
 OpenRouter first. The ellipsis shows additional providers. The selected model’s
