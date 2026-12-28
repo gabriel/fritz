@@ -447,7 +447,9 @@ the inspection. After a short wait the host checks the same control again.
 `status: "verified"` confirms only `accepted: true` for a fill or the
 reported toggle `state`. `status: "dispatched"` means the event was sent.
 `accepted: false` reports a field that did not retain the text. No action
-reply echoes the requested text. If a navigation or timeout obscures the
+reply echoes the requested text. The private host call carries the fill
+arguments, while the associated tool activity and saved tool history omit
+them. If a navigation or timeout obscures the
 result, treat it as `unknown`. Inspect the page for evidence before any
 further action. Never automatically retry a possible submission.
 

@@ -161,7 +161,10 @@ struct BrowserToolScenarios {
             <input type="checkbox" aria-label="Pickup"><input type="checkbox" aria-label="Mail" checked>
             <input type="checkbox" aria-label="Mixed" id="mixed">
             <button disabled>Unavailable</button><button role="checkbox">Unknown</button>
-            <div contenteditable>editor-marker</div><iframe srcdoc="<button>frame-marker</button>"></iframe>
+            <input type="submit" value="Save preferences">
+            <div contenteditable>editor-marker</div><div role="textbox">custom-marker</div>
+            <button style="width:0;height:0;padding:0;border:0;overflow:hidden">zero-marker</button>
+            <iframe srcdoc="<button>frame-marker</button>"></iframe>
             <form><input type="password" value="password-marker"><button>Sign in</button></form>
             <input autocomplete="one-time-code" aria-label="SMS"><input autocomplete="cc-number" aria-label="Payment">
             """)
@@ -169,6 +172,7 @@ struct BrowserToolScenarios {
         let tree = try await inspect()
         let serialized = String(decoding: try JSONSerialization.data(withJSONObject: tree), as: UTF8.self)
         try check(!serialized.contains("-marker"), "Exposed a private or hidden value")
+        _ = try ref("Save preferences", in: tree)
         try check(tree["handoff"] as? Bool == true && !serialized.contains("SMS") &&
                   !serialized.contains("Payment") && !serialized.contains("Sign in"), "Offered a protected action")
         try check(named("Unavailable", in: tree)["ref"] == nil, "Disabled control had an action")

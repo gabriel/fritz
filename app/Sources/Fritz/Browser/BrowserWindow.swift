@@ -571,7 +571,12 @@ struct BrowserToolScope {
                                            value: value ?? "", cursor: cursor ?? "", reveal: reveal ?? "") {
             page(id) === browser
         }
-        guard page(id) === browser else { return ["error": "The referenced tab was closed."] }
+        guard page(id) === browser else {
+            if result["performed"] as? Bool == true || result["status"] as? String == "unknown" {
+                return ["status": "unknown", "error": "The tab closed before the outcome could be confirmed. Do not repeat the action."]
+            }
+            return ["error": "The referenced tab was closed."]
+        }
         return result
     }
 }

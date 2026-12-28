@@ -1471,12 +1471,12 @@ impl Host for WorkspaceHost {
             format!("Unknown tool: {}", call.name)
         };
         let value = json!({"error":message});
-        // A stale desktop call still needs redaction. Only the worker pool
+        // A stale private call still needs redaction. Only the worker pool
         // can supply metadata for the orchestration monitor.
         let arguments = if desktop_tool_timeout(&call.name).is_some()
             || matches!(
                 call.name.as_str(),
-                workers::TOOL | workers::READ | routing::ROUTE
+                workers::TOOL | workers::READ | routing::ROUTE | "fill_field"
             ) {
             "{}"
         } else {
@@ -1502,6 +1502,9 @@ impl Host for WorkspaceHost {
         let event_id = uuid::Uuid::new_v4().to_string();
         let args = serde_json::from_str::<Value>(&call.arguments);
         let redacted = desktop_tool_timeout(&call.name).is_some();
+        // The browser needs the requested text over the private tool pipe.
+        // Activity and history only need the outcome of the edit.
+        let private_arguments = redacted || call.name == "fill_field";
         let target = args
             .as_ref()
             .ok()
@@ -1510,7 +1513,7 @@ impl Host for WorkspaceHost {
                     v["name"]
                         .as_str()
                         .filter(|name| self.skill_names.iter().any(|skill| skill == name))
-                } else if redacted {
+                } else if private_arguments {
                     None
                 } else {
                     v["path"].as_str().or_else(|| v["command"].as_str())
@@ -1565,7 +1568,11 @@ impl Host for WorkspaceHost {
             _ => "Call",
         };
         let summary = format!("{action} {target}");
-        let arguments = if redacted { "{}" } else { &call.arguments };
+        let arguments = if private_arguments {
+            "{}"
+        } else {
+            &call.arguments
+        };
         (self.emit)(
             json!({"type":"tool_start","toolCallId":event_id,"name":call.name,"summary":tools::bounded(&summary,200),"details":tools::bounded(arguments,8192),"historyDetails":history_details(arguments)}),
         );

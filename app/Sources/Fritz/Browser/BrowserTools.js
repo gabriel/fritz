@@ -38,7 +38,8 @@ function browserTools(request) {
         '[role=button], [role=link], [role=checkbox], [role=radio], [role=switch], [role=tab]';
     const dialog = 'dialog[open], [role=dialog], [role=alertdialog]';
     const group = dialog + ', form, fieldset, tr, [role=row], li, [role=listitem], article';
-    const privateText = 'script, style, noscript, template, iframe, object, input, textarea, select, [contenteditable]:not([contenteditable=false])';
+    const privateText = 'script, style, noscript, template, iframe, object, input, textarea, select, ' +
+        '[contenteditable]:not([contenteditable=false]), [role=textbox i], [role=searchbox i]';
     const visible = el => el.isConnected && el.getClientRects().length > 0
         && el.checkVisibility({checkOpacity: true, checkVisibilityCSS: true})
         && !el.closest('[inert], [aria-hidden=true i]');
@@ -106,6 +107,12 @@ function browserTools(request) {
         if (label) return fact(label, "html");
         const text = hint(el);
         if (text) return fact(text, "visible_text");
+        // For native input buttons the value attribute is their caption.
+        // Never inspect a text field's current or initial value.
+        if (el.matches("input[type=button], input[type=submit], input[type=reset]")) {
+            const caption = attr(el, "value");
+            if (caption) return fact(caption);
+        }
         const fallback = attr(el, "placeholder") || attr(el, "title") || attr(el, "name");
         return fallback ? fact(fallback) : undefined;
     }
@@ -207,9 +214,11 @@ function browserTools(request) {
         return hit && el.contains(hit) && hit.closest(control) === el;
     }
     function candidate(el) {
-        return el instanceof HTMLElement && el.matches(control) && visible(el)
-            && !el.closest('[contenteditable]:not([contenteditable=false]), a[download]')
-            && (!el.matches("a") || ["http:", "https:"].includes(el.protocol));
+        if (!(el instanceof HTMLElement) || !el.matches(control) || !visible(el)
+            || el.closest('[contenteditable]:not([contenteditable=false]), a[download]')
+            || (el.matches("a") && !["http:", "https:"].includes(el.protocol))) return false;
+        const rect = el.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0;
     }
     function describe(el) {
         const path = contextOf(el);

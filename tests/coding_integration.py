@@ -467,6 +467,7 @@ def main():
         host_actions = []
         receipt = "Waiting for input."
         value = ""
+        fill_started = False
         while True:
             event = service.receive()
             if event["id"] == "mismatch":
@@ -475,7 +476,10 @@ def main():
             if event["id"] != "browser":
                 assert event["type"] == "result", event
                 continue
-            if event["type"] == "host_tool_call":
+            if event["type"] == "tool_start" and event["name"] == "fill_field":
+                assert "live input" not in json.dumps(event), event
+                fill_started = True
+            elif event["type"] == "host_tool_call":
                 name, args = event["name"], json.loads(event["details"])
                 assert args["tab"] == tab["id"], event
                 host_actions.append(name)
@@ -507,7 +511,7 @@ def main():
                     if result["truncated"]:
                         result["next_cursor"] = capture
                 elif name == "fill_field":
-                    assert args["element"] == capture + ":0"
+                    assert fill_started and args["element"] == capture + ":0" and args["value"] == "live input"
                     value = args["value"]
                     result = {"performed": True, "status": "verified", "accepted": True}
                 else:
