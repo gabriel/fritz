@@ -87,6 +87,14 @@ struct ChatBudget {
         return system_available - std::min(system_available, host_reserve(fit, transfer));
     }
 
+    // Optional growth must leave 3 GiB even on the first turn, when there
+    // is no state to transfer. Never use pageable app memory or raised Metal.
+    constexpr ChatBudget idle_growth(uint64_t transfer) const {
+        const auto extra = transfer ? 0 : gib;
+        return {normal_pressure ? reclaimable - std::min(reclaimable, extra) : 0,
+                metal_available, metal_recommended};
+    }
+
     // Device allocations also occupy unified memory. A state transfer keeps
     // the current weights and needs temporary host storage during the copy.
     constexpr LoadWarning check(ContextFit fit, uint64_t buffers, uint64_t device_buffers, uint64_t transfer = 0) const {
@@ -181,6 +189,30 @@ constexpr std::optional<ChatAllocation> search_chat_context(uint32_t target, uin
             upper = candidate;
         }
     }
+    return choice;
+}
+
+// Leave the old context in place while measuring and preparing a larger
+// one. A budget change or failed probe simply defers this optional resize.
+template<class ReadBudget, class Measure>
+constexpr std::optional<ChatAllocation> fit_idle_growth(uint32_t minimum, uint32_t target, bool quantized,
+        uint64_t transfer, FitEstimate & estimate, ReadBudget current, Measure measure) {
+    auto budget = current().idle_growth(transfer);
+    auto choose = [&](uint32_t context) -> std::optional<ChatAllocation> {
+        if (!budget.fits(ContextFit::adaptive, 1, 1, transfer)) return std::nullopt;
+        const ChatAllocation plan{context, 128, quantized};
+        const auto bytes = measure(plan);
+        budget = current().idle_growth(transfer);
+        if (!budget.probe(ContextFit::adaptive, plan, bytes.context, bytes.device_context, transfer, nullptr, estimate)) {
+            return std::nullopt;
+        }
+        return plan;
+    };
+    const auto choice = search_chat_context(target, minimum, choose);
+    if (!choice || !budget.probe(ContextFit::adaptive, *choice, estimate.system_bytes,
+                                 estimate.metal_bytes, transfer, nullptr, estimate)) return std::nullopt;
+    estimate.minimum_context_tokens = minimum;
+    estimate.target_context_tokens = target;
     return choice;
 }
 

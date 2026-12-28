@@ -135,6 +135,29 @@ constexpr auto after_weights(ChatBudget loaded, ChatBudget initial = retry_budge
 // 7.66 GiB includes 3.50 GiB of pageable app memory. The remaining
 // 4.16 GiB can fund 32K without paging again or charging for weights twice.
 constexpr auto reported = loaded_budget(416 * gib / 100);
+// An idle growth has to coexist with the current context. Count the entire
+// replacement, its temporary state, and the reserve against fresh readings.
+constexpr auto idle(ChatBudget first, uint64_t transfer, ChatBudget latest) {
+    FitEstimate estimate{};
+    auto choice = fit_idle_growth(5120, 32768, true, transfer, estimate,
+        [&, reads = 0]() mutable { return reads++ == 0 ? first : latest; },
+        [](ChatAllocation plan) { return muse_buffers(plan.context); });
+    return std::pair{choice, estimate};
+}
+constexpr auto expanded = idle(reported, gib / 16, reported);
+static_assert(expanded.first->context == 32768 && expanded.first->ubatch == 128 && expanded.first->quantized);
+static_assert(expanded.second.system_bytes == muse_buffers(32768).context);
+static_assert(expanded.second.transfer_bytes == gib / 16);
+static_assert(expanded.second.system_limit_bytes == reported.reclaimable - 3 * gib - gib / 16);
+constexpr auto just16 = loaded_budget(3 * gib + muse_buffers(16384).context);
+static_assert(idle(reported, 0, just16).first->context == 16384);
+static_assert(idle(reported, 0, loaded_budget(4 * gib, normal, 6 * gib + muse_buffers(8192).device_context))
+                  .first->context == 8192);
+static_assert(!idle(reported, 0, loaded_budget(3 * gib)).first);
+static_assert(!idle(reported, 0, loaded_budget(6 * gib, warn)).first);
+static_assert(!idle(reported, 0, loaded_budget(6 * gib, DISPATCH_MEMORYPRESSURE_CRITICAL)).first);
+static_assert(!idle(reported, 0, loaded_budget(6 * gib, 0)).first);
+static_assert(!idle(reported, state + 1, reported).first);
 constexpr auto grown = after_weights(reported);
 static_assert(grown.first.context == 32768 && grown.first.quantized && grown.first.ubatch == 128);
 static_assert(grown.second.checked_after_load && grown.second.context_tokens == grown.first.context);

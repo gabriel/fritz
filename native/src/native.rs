@@ -159,6 +159,8 @@ pub struct ModelMemory {
     pub quantized: bool,
     #[serde(skip_serializing_if = "FitEstimate::unmeasured")]
     pub fit: FitEstimate,
+    pub previous_context_tokens: u32,
+    pub previous_buffer_bytes: u64,
 }
 
 unsafe extern "C" {
@@ -181,10 +183,11 @@ unsafe extern "C" {
         error: *mut *mut c_char,
     ) -> *mut c_void;
     fn fl_model_free(model: *mut c_void);
-    fn fl_grow_chat(
+    fn fl_resize_chat(
         model: *mut c_void,
         path: *const c_char,
         target: u32,
+        idle_minimum: u32,
         cancel: extern "C" fn(*mut c_void) -> bool,
         data: *mut c_void,
         memory: *mut ModelMemory,
@@ -436,22 +439,54 @@ impl Model {
     /// Consume a fitted chat model after an exact-prefix overflow. When the
     /// state transfer is unsupported or too large, drop it before a normal refit.
     pub async fn try_grow_chat(self: Arc<Self>, target: usize) -> Result<Option<Arc<Self>>> {
+        self.resize_chat(target, 0).await
+    }
+
+    /// Resize between turns, keeping the same weights and KV precision.
+    /// A declined change returns the original model. None means an allocation
+    /// failed after releasing the old context and the host must clear its status.
+    pub async fn resize_idle_chat(
+        self: Arc<Self>,
+        minimum: usize,
+        target: usize,
+    ) -> Result<Option<Arc<Self>>> {
+        anyhow::ensure!(
+            minimum > 0 && minimum <= target,
+            "Invalid idle context range"
+        );
+        self.resize_chat(target, minimum).await
+    }
+
+    async fn resize_chat(
+        self: Arc<Self>,
+        target: usize,
+        idle_minimum: usize,
+    ) -> Result<Option<Arc<Self>>> {
         use std::os::unix::fs::MetadataExt;
-        let Ok(mut model) = Arc::try_unwrap(self) else {
-            return Ok(None);
+        let idle = idle_minimum > 0;
+        let mut model = match Arc::try_unwrap(self) {
+            Ok(model) => model,
+            Err(shared) => return Ok(idle.then_some(shared)),
         };
         let Some(source) = model.growth_path.as_ref() else {
-            return Ok(None);
+            return Ok(idle.then(|| Arc::new(model)));
         };
         // Probe the very same file that owns these weights. An atomic file
         // replacement must go through the normal load path instead.
-        let locked = model.storage_use.metadata()?;
-        let current = std::fs::metadata(source)?;
-        if (locked.dev(), locked.ino()) != (current.dev(), current.ino()) {
-            return Ok(None);
+        let same_file = || -> std::io::Result<bool> {
+            let locked = model.storage_use.metadata()?;
+            let current = std::fs::metadata(source)?;
+            Ok((locked.dev(), locked.ino()) == (current.dev(), current.ino()))
+        };
+        match same_file() {
+            Ok(true) => {}
+            _ if idle => return Ok(Some(Arc::new(model))),
+            Ok(false) => return Ok(None),
+            Err(error) => return Err(error.into()),
         }
         let source = CString::new(source.as_os_str().as_encoded_bytes())?;
         let target = u32::try_from(target).context("Invalid local context size")?;
+        let idle_minimum = u32::try_from(idle_minimum).context("Invalid context minimum")?;
         worker(move |flag| {
             let handle = model
                 .inner
@@ -459,17 +494,18 @@ impl Model {
                 .map_err(|_| anyhow::anyhow!("Local model lock failed"))?;
             // No other worker can observe a partially replaced context. If the
             // native call fails the only handle is destroyed on this worker.
-            let grown = unsafe {
-                fl_grow_chat(
+            let usable = unsafe {
+                fl_resize_chat(
                     handle.0.as_ptr(),
                     source.as_ptr(),
                     target,
+                    idle_minimum,
                     cancelled,
                     flag_pointer(flag),
                     &mut model.memory,
                 )
             };
-            if !grown {
+            if !usable {
                 return Ok(None);
             }
             model.context_size = model.memory.context_tokens as usize;

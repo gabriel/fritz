@@ -557,6 +557,16 @@ original target. Check that a follow-up inside this block reuses prompt
 tokens without another load and that larger exact-prefix follow-ups can
 transfer state. The Fritz app's ordinary fitting policy is unchanged.
 
+Hancho also asks the shared runtime to resize while idle. Check an
+unchanged file and a replaced file. A shrink releases the old context
+first and clears the cache. Verify that the next send replays the whole
+transcript and that later turns can reuse the new prefix. Growth keeps
+the old window until its replacement works. It requires normal pressure,
+the ordinary Metal limit and 3 GiB free or cached beyond the cost of the
+new context and any temporary state. Verify an intermediate fit and a
+pressure change during measurement with the fixed-budget tests.
+The idle path keeps the loaded weights and the current KV precision.
+
 Chat uses llama.cpp's model Jinja template, tool grammar and response parser.
 Only complete, validated tool calls enter Fritz's existing action executor. Bosun retains its compiler,
 slot mapping, probability normalization and typed answers, reading only the final
