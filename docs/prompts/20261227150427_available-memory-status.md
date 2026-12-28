@@ -17,3 +17,7 @@ The screenshot shows the toolbar percentage, tooltip and Model Status popover on
 ## Verification with the current Local Models layout
 
 > Monitor Fritz PR #421 after updating to the catalog revision that also includes main’s Local Models layout fix. Follow every automatic check to completion. Verify the memory tests, native gallery and preview artifact, and report the final SHA, run URL and any failures. Coordinate with me before edits, leaving catalog changes to me. Do not merge, launch apps or run tests locally.
+
+## Accessibility lookup in the idle test
+
+> Recheck Fritz PR #421 with the corrected accessibility lookup in the catalog. Monitor every job to completion and report the SHA, run URL, memory test results and native preview availability. Coordinate with me before edits and leave catalog changes to me. Do not merge, launch apps or run tests locally.
