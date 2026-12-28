@@ -24,6 +24,7 @@ constexpr uint64_t chat_reclaimable_pages(uint64_t free_count, uint64_t speculat
 }
 
 struct ChatAllocation {
+    static constexpr uint32_t block = 256;
     uint32_t context;
     uint32_t ubatch;
     bool quantized;
@@ -160,7 +161,7 @@ constexpr uint32_t chat_capacity(ContextFit fit, uint32_t target, uint32_t selec
 // Preserve exact bounds when either the model or the caller sets a limit.
 template<class Choose>
 constexpr std::optional<ChatAllocation> search_chat_context(uint32_t target, uint32_t minimum, Choose choose) {
-    constexpr uint32_t step = 256;
+    constexpr uint32_t step = ChatAllocation::block;
     uint32_t lower = target;
     uint32_t upper = target;
     auto choice = choose(lower);
@@ -188,25 +189,33 @@ constexpr std::optional<ChatAllocation> search_chat_context(uint32_t target, uin
 template<class ReadBudget, class Measure>
 constexpr ChatAllocation fit_loaded_context(ChatAllocation floor, ChatBuffers base, FitEstimate & estimate,
                                             ReadBudget current, Measure measure) {
-    const auto budget = current();
-    if (!budget.probe_loaded(floor, base, estimate)) return floor;
-    const auto admitted = estimate;
-    auto selected = base;
-    auto choose = [&](uint32_t context) -> std::optional<ChatAllocation> {
-        if (context == floor.context) return floor;
-        const ChatAllocation plan{context, floor.ubatch, floor.quantized};
-        const auto bytes = measure(plan);
-        if (!budget.probe_loaded(plan, bytes, estimate)) return std::nullopt;
-        selected = bytes;
-        return plan;
-    };
-    const auto choice = *search_chat_context(estimate.target_context_tokens, floor.context, choose);
-    if (choice.context == floor.context) return floor;
-    // A longer search may overlap a pressure change or another allocation.
-    const auto latest = current();
-    if (latest.probe_loaded(choice, selected, estimate)) return choice;
-    estimate = admitted;
-    latest.probe_loaded(floor, base, estimate);
+    const auto preflight = estimate;
+    auto budget = current();
+    auto target = estimate.target_context_tokens;
+    for (int pass = 0; pass < 2 && target > floor.context; ++pass) {
+        estimate = preflight;
+        if (!budget.probe_loaded(floor, base, estimate)) return floor;
+        auto selected = base;
+        auto choose = [&](uint32_t context) -> std::optional<ChatAllocation> {
+            if (context == floor.context) return floor;
+            if (budget.reclaimable <= ChatBudget::host_reserve(ContextFit::pageable, 0)) return std::nullopt;
+            const ChatAllocation plan{context, floor.ubatch, floor.quantized};
+            const auto bytes = measure(plan);
+            // Wiring and cache reclamation can continue during the probe.
+            budget = current();
+            if (!budget.probe_loaded(plan, bytes, estimate)) return std::nullopt;
+            selected = bytes;
+            return plan;
+        };
+        const auto choice = *search_chat_context(target, floor.context, choose);
+        if (choice.context == floor.context) return floor;
+        if (budget.probe_loaded(choice, selected, estimate)) return choice;
+        // A later probe invalidated an earlier success. Search below it once
+        // instead of discarding all the room between that window and the floor.
+        target = (choice.context - 1) / ChatAllocation::block * ChatAllocation::block;
+    }
+    estimate = preflight;
+    budget.probe_loaded(floor, base, estimate);
     return floor;
 }
 

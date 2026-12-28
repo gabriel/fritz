@@ -113,14 +113,15 @@ constexpr auto loaded_budget(uint64_t cached, int pressure = normal,
                              uint64_t gpu = 24 * gib - muse_buffers(4096).device_weights) {
     return ChatBudget{cached, gpu, 24 * gib}.pageable(32 * gib, 766 * gib / 100, cached, pressure);
 }
-constexpr auto after_weights(ChatBudget loaded, ChatBudget initial = retry_budget, bool lost_memory = false) {
+constexpr auto after_weights(ChatBudget loaded, ChatBudget initial = retry_budget,
+                             std::optional<ChatBudget> changed = std::nullopt, unsigned after_reads = 1) {
     FitEstimate estimate{};
     initial.probe(ContextFit::pageable, *retry, muse, device, 0, nullptr, estimate);
     estimate.minimum_context_tokens = 4096;
     estimate.target_context_tokens = 32768;
     unsigned reads = 0;
     const auto choice = fit_loaded_context(*retry, muse_buffers(4096), estimate, [&] {
-        if (reads++ && lost_memory) return loaded_budget(gib);
+        if (changed && ++reads > after_reads) return *changed;
         return loaded;
     }, [](ChatAllocation plan) { return muse_buffers(plan.context); });
     return std::pair{choice, estimate};
@@ -138,14 +139,23 @@ static_assert(after_weights(loaded_budget(416 * gib / 100, warn)).first.context 
 static_assert(after_weights(loaded_budget(416 * gib / 100, DISPATCH_MEMORYPRESSURE_CRITICAL)).first.context == 4096);
 static_assert(after_weights(loaded_budget(416 * gib / 100, 0)).first.context == 4096);
 static_assert(after_weights(loaded_budget(2 * gib)).first.context == 4096);
-static_assert(after_weights(reported, retry_budget, true).first.context == 4096);
-static_assert(after_weights(reported, retry_budget, true).second.system_bytes == muse);
-static_assert(after_weights(reported, retry_budget, true).second.context_system_limit_bytes == 0);
+constexpr auto lost = after_weights(reported, retry_budget, loaded_budget(gib));
+static_assert(lost.first.context == 4096 && lost.second.system_bytes == muse);
+static_assert(lost.second.context_system_limit_bytes == 0);
 
 // Bound the search on both the initial whole-load and the live budgets.
 constexpr auto partial = after_weights(loaded_budget(2 * gib + muse_buffers(16384).context));
 static_assert(partial.first.context == 16384 && partial.second.context_tokens == 16384);
 static_assert(partial.second.system_bytes == 13726514176 && partial.second.metal_bytes == 12948019200);
+// A live Qwen retry lost headroom while probing. Reproduce a drop using
+// the Muse estimates, both at the first measurement and mid-search.
+constexpr auto tighter = loaded_budget(2 * gib + muse_buffers(8192).context);
+constexpr auto changed = after_weights(reported, retry_budget, tighter);
+static_assert(changed.first.context == 8192 && changed.second.context_tokens == 8192);
+static_assert(changed.second.context_system_limit_bytes == muse_buffers(8192).context);
+constexpr auto mid_search = after_weights(loaded_budget(2 * gib + muse_buffers(16384).context),
+                                         retry_budget, tighter, 3);
+static_assert(mid_search.first.context == 8192 && mid_search.second.system_bytes == 13486390272);
 static_assert(after_weights(loaded_budget(4 * gib, warn, 6 * gib + muse_buffers(8192).device_context))
                   .first.context == 8192);
 static_assert(after_weights(reported, {muse + 2 * gib, 24 * gib, 24 * gib}).first.context == 4096);
