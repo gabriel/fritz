@@ -156,14 +156,17 @@ published requirements and the estimated weights and cache at the reference
 window. The catalog caps the model budget at 75% of physical RAM and leaves
 2 GiB of available system memory in reserve. For Metal it also allows for
 current allocations and reserves at least 4 GiB or a quarter of the recommended
-working set, whichever is larger. The lower budget applies. Hover over the
+working set, whichever is larger. The lower budget applies. This estimate
+counts reclaimable file cache as available and treats private app memory
+as occupied, even when macOS could page it out. Hover over the
 fit label for the estimate. Returning to the window or choosing **Refresh
 Catalog** updates the budget.
 
 **Less context** means the reference window would use up the budget. Chat
-can try a shorter window. **Low memory** means the resident weights alone
-could use up the budget. Close other apps or choose a smaller model. The
-loader measures the full allocation, including compute buffers, at startup.
+can try a shorter window. **May fit** means closing other apps may make
+room for the weights. **Low memory** means there is no budget left after
+reserves or the weights alone would exhaust the Mac’s maximum model budget.
+The loader measures the full allocation, including compute buffers, at startup.
 
 **Context** shows the active context window and cache mode while a model
 is loaded. Before loading it shows the model maximum and the previous
