@@ -56,3 +56,9 @@ The screenshot shows a reopened detail row clipped to one line under the install
 ## Delegated snapshot review
 
 > Please compare the actual snapshots with the references. If differences are all intentional and layout is good, update those references, commit and push the Fritz revision and monitor the new head. I will log this follow-up and the delegation on the Fritz branch for you now, include the prompt log in your commit. If there are layout issues, report before edits.
+
+## Delegated checks for the imported model label fix
+
+> Please pause the Fritz push if possible. I’ll update its shared component pin for a Hancho name parsing failure shortly, then push that with your snapshot commit. Keep the reviewed files and commit. Let me know if it was already pushed.
+
+> Monitor the imported model label fix on gabriel/fritz PR #423 again through all checks, including all Mac tests. Coordinate before edits, fix any change-related failures, commit and push and recheck any new head. Do not merge or launch apps or tests locally. Report the final SHA, run link and results. This prompt is logged.
