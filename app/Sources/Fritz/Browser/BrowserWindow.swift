@@ -193,14 +193,14 @@ final class BrowserSidebar {
 struct BrowserWorkspace<Content: View>: View {
     let tabs: BrowserTabs
     let actions: WorkspaceWindowActions
-    @ViewBuilder let content: () -> Content
+    @ViewBuilder let content: (CGFloat) -> Content
     private var sidebar: BrowserSidebar { tabs.sidebar }
 
     var body: some View {
         GeometryReader { geometry in
-            content()
-                .frame(width: max(ChatLayout.minimumWindowWidth, geometry.size.width - sidebar.reservedWidth),
-                       height: geometry.size.height)
+            let width = max(ChatLayout.minimumWindowWidth, geometry.size.width - sidebar.reservedWidth)
+            content(width)
+                .frame(width: width, height: geometry.size.height)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .overlay(alignment: .trailing) {
                     if sidebar.isPresented {

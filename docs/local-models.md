@@ -8,7 +8,7 @@ Ollama service, use [Remote Models](providers.md) even if it runs on this Mac.
 
 ## Download and install
 
-1. Choose **Models → Local Models…** or click the free-memory indicator at the top right and choose **Local Models**.
+1. Choose **Models → Local Models…** or click the memory percentage at the top right and choose **Local Models**.
    **File → New Local Model** opens the same list.
 2. Choose **LLMs** for chat and **Runnable** to check the recommended RAM and
    Metal requirements against this Mac. Available memory and disk space can
@@ -288,12 +288,25 @@ asks for confirmation. Cancelling keeps the running model and your draft.
 you stop during startup, your draft stays in the composer. The next load uses
 the current context budget and KV cache settings.
 
-The upper-right toolbar shows the percentage of system memory free. When a
-local model is active, its short name appears first, as in **Inkling 2 · 10% free**.
+## Model Status
+
+The upper-right toolbar estimates how much of your Mac’s physical memory is
+available. Click the percentage to see the amount in GiB, broken down into
+two categories.
+
+- **Free and cached** includes unused memory and caches macOS can discard.
+- **Pageable app memory** is in use. To reclaim it, macOS may need to
+  compress data or move it to disk, which can slow down other apps.
+
+On a 32 GiB Mac with 11.5 GiB free or cached and 7.75 GiB of pageable app
+memory, the toolbar shows **60% available**. Fritz uses a more conservative
+[budget for loading models](#context-and-memory) that excludes pageable app memory.
+
+When a local model is active, its short name appears first, as in **Inkling 2 · 60% available**.
 A green dot means a local model is loaded or running. An orange clock indicates
-startup or shutdown when no other model is ready. Click the indicator to see
-free and total memory in GiB, each model’s full name and status, and estimated
-model weights when available. You can open **Local Models** and **Remote Models**
+startup or shutdown when no other model is ready. The popover shows each
+model’s full name and status, and estimated model weights when available.
+You can open **Local Models** and **Remote Models**
 from the popover even when no local models are running. In a project, choose
 **Orchestration** to open **Project Settings**. Hover over **Context** in the
 toolbar to see token usage when available. An ≈ marks an estimate.

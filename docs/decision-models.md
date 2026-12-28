@@ -5,7 +5,7 @@
 ## Decisions in chat
 
 Open **Settings → Tools** for the chat decision tool.
-In a project, click the free-memory indicator at the top right and choose
+In a project, click the memory percentage at the top right and choose
 **Orchestration** to open [**Project Settings**](chat.md#projects). When Orchestration is off,
 the branching arrow in the model picker opens the same form.
 [Automatic memories](chat.md#automatic-memories)

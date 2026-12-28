@@ -5,10 +5,17 @@ import SwiftUI
 /// The list and the chat have independent SwiftUI roots. AppKit owns their
 /// relative widths, divider, native sidebar material and collapse behavior.
 struct ProjectsSplitView<Sidebar: View, Detail: View>: NSViewControllerRepresentable {
+    let state: FritzState
     let actions: WorkspaceWindowActions
-    let autosaveName: String
+    let width: CGFloat
     @ViewBuilder var sidebar: Sidebar
     @ViewBuilder var detail: Detail
+
+    // A hosted split can grow past its proposed size to keep the saved divider
+    // position. Limit the sidebar to the space left after reserving chat.
+    private var sidebarLimit: CGFloat {
+        min(ChatLayout.maximumSidebarWidth, width - ChatLayout.minimumDetailWidth)
+    }
 
     func makeCoordinator() -> Coordinator {
         Coordinator(sidebar: sidebar, detail: detail)
@@ -39,27 +46,72 @@ struct ProjectsSplitView<Sidebar: View, Detail: View>: NSViewControllerRepresent
     }
 
     func makeNSViewController(context: Context) -> NSSplitViewController {
-        let controller = NSSplitViewController()
+        let controller = ProjectsSplitController()
+        let controls = NSHostingView(rootView: ProjectControls(state: state, actions: actions))
+        controls.setFrameSize(controls.fittingSize)
+        controller.accessory.layoutAttribute = .leading
+        controller.accessory.view = controls
         controller.splitView.isVertical = true
         let sidebar = NSSplitViewItem(sidebarWithViewController: context.coordinator.sidebar)
         sidebar.minimumThickness = ChatLayout.minimumSidebarWidth
-        sidebar.maximumThickness = ChatLayout.maximumSidebarWidth
+        sidebar.maximumThickness = sidebarLimit
         sidebar.preferredThicknessFraction = ChatLayout.idealSidebarWidth / WorkspaceWindowController.initialSize.width
-        sidebar.holdingPriority = .defaultHigh
+        sidebar.holdingPriority = .defaultLow + 1
         sidebar.canCollapseFromWindowResize = false
         sidebar.collapseBehavior = .preferResizingSiblingsWithFixedSplitView
         let detail = NSSplitViewItem(viewController: context.coordinator.detail)
         detail.minimumThickness = ChatLayout.minimumDetailWidth
         detail.holdingPriority = .defaultLow
         controller.splitViewItems = [sidebar, detail]
-        controller.splitView.autosaveName = autosaveName
+        controller.splitView.autosaveName = state.sidebarAutosaveName
         actions.split = controller
         return controller
     }
 
     func updateNSViewController(_ controller: NSSplitViewController, context: Context) {
+        if let item = controller.splitViewItems.first, item.maximumThickness != sidebarLimit {
+            item.maximumThickness = sidebarLimit
+        }
         context.coordinator.sidebar.rootView = sidebar
         context.coordinator.detail.rootView = detail
+    }
+}
+
+// A SwiftUI navigation group in this window always occupies the chat column.
+// Keep project actions next to the traffic lights, even with the sidebar hidden.
+private final class ProjectsSplitController: NSSplitViewController {
+    let accessory = NSTitlebarAccessoryViewController()
+
+    override func viewDidAppear() {
+        super.viewDidAppear()
+        view.window?.addTitlebarAccessoryViewController(accessory)
+    }
+
+    override func viewWillDisappear() {
+        accessory.removeFromParent()
+        super.viewWillDisappear()
+    }
+}
+
+private struct ProjectControls: View {
+    let state: FritzState
+    let actions: WorkspaceWindowActions
+
+    var body: some View {
+        HStack(spacing: 6) {
+            FritzIconButton("Toggle Sidebar", help: "Toggle Sidebar (⌃⌘S)", action: actions.toggleSidebar) {
+                Image(systemName: "sidebar.left")
+            }
+            FritzIconButton("New Project", help: "New Project (⇧⌘N)") {
+                state.projectEditor = ProjectEditorRequest(newProjectWith: state.settings)
+            } icon: {
+                Image(systemName: "folder.badge.plus")
+            }
+            .disabled(!state.workspace.canEditProjects)
+        }
+        .controlSize(.large)
+        .padding(.horizontal, 6)
+        .fixedSize()
     }
 }
 
