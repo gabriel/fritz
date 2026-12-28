@@ -27,9 +27,9 @@ for provider pricing and limits. Filter by capabilities such as reasoning and
 tool use. **Models → Local Models…** opens with the highest capability
 [**Score**](docs/local-models.md#compare-models) first. Sort by **Popularity**
 for all-time Hugging Face downloads across each repository. Choose **Families**
-to browse by family and major version or **Show Only** to compare one family by size
-and quantization. **≈** marks estimates. Select a model for the tested
-files, hardware and download controls. Choose
+to browse by family and major version or **Show Only** to compare one
+family across versions. Expand a model to see how the score was determined,
+which files and hardware were tested, and the download controls. Choose
 **For This Mac** for compatible picks that passed three chat checks, or
 **Runnable** to filter by your Mac’s memory and Metal support.
 

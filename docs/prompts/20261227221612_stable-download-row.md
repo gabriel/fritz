@@ -29,3 +29,26 @@ The screenshot shows a reopened detail row clipped to one line under the install
 ## Delegated PR monitoring
 
 > Monitor the new Families tree revision of gabriel/fritz PR #423 through all automatic checks. Diagnose and fix any change-related failures, coordinating with me before edits, then commit, push and recheck any updated head. Do not merge, launch apps or run tests locally. Report the SHA, run link and results. This prompt is logged.
+
+## User follow-up
+
+> Normalize all the names and use that name as the primary display name... this is us "correcting" misnamed or names without enough info to disambiguate...
+>
+> Family Name Version Size (Active-Quant-Variant)
+> (Name and Version are optional, Version can be semver)
+>
+> Qwen 4 35B (3B-IQ3-XXS)
+> Muse Glimmer 30B (30B-Q4_K-M)
+> Muse Glimmer 1.5 30B (30B-Q4_K-M)
+>
+> Does this make sense. Fix this in model catalog repo
+
+## User follow-up
+
+> Also remove the approx symbol on score
+
+## Delegated PR monitoring
+
+> I will handle the component fix and the new pins. Please just report any other failures from this run.
+
+> Monitor the model names and numeric scores revision of gabriel/fritz PR #423 through all automatic checks. Diagnose and fix any change-related failures, coordinating with me before edits, then commit, push and recheck any updated head. Do not merge, launch apps or run tests locally. Report the SHA, run link and results. This prompt is logged.

@@ -63,7 +63,7 @@ The details show the tested files, machines and tokens per second. In short
 windows, choose **Benchmarks** to see those results. Speed and hardware fit
 have no effect on this score.
 
-**≈** marks an estimate. Fritz first looks for measured results on other
+The expanded row identifies estimated scores. Fritz first looks for measured results on other
 builds of the same model release, then the [Epoch AI ECI](https://epoch.ai/eci)
 for the upstream model, subtracting 60 and limiting it to 0–100. The last
 fallback starts at 50 for 4B parameters and changes by five points per
