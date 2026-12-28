@@ -88,8 +88,6 @@ elif [[ "$configuration" == debug || -z "${FRITZ_CODE_SIGN_IDENTITY:-}" ]]; then
 else
   signing_identity="$FRITZ_CODE_SIGN_IDENTITY"
 fi
-product_name="$app_name"
-if [[ "$configuration" == debug ]]; then product_name="$debug_name"; fi
 # Ad hoc development bundles have no stable signing identity.
 if [[ "$signing_identity" == - && -n "${session_service:-}" ]]; then
   configuration_directory=""
@@ -104,6 +102,10 @@ quit_staged_app() {
 
 open_staged_app() {
   if [[ "${1:-}" == --open ]]; then
+    if [[ "$configuration" == debug ]]; then
+      fritz_debug_app open "$app_bundle"
+      return
+    fi
     local args=(-n)
     local name
     for name in FRITZ_DATA_DIR FRITZ_MODELS_DIR; do
@@ -113,7 +115,7 @@ open_staged_app() {
   fi
 }
 
-reuse_settings=("configuration=$configuration" "name=$app_name" "executable=$product_name" "bundle=$bundle_id"
+reuse_settings=("configuration=$configuration" "name=$app_name" "executable=$app_name" "bundle=$bundle_id"
   "version=$FRITZ_VERSION" "build_number=$FRITZ_BUILD_NUMBER" "identity=$signing_identity"
   "feed=$feed_url" "public_key=$public_key" "data=${data_directory:-}"
   "models=${models_directory:-}" "keychain=${keychain_service:-}"
@@ -169,7 +171,7 @@ python3 scripts/parallel-build.py "$PWD/dist/build-logs" \
   ${package_authorization[@]+"${package_authorization[@]}"} \
   -destination "platform=macOS,arch=$(uname -m)" \
   -onlyUsePackageVersionsFromResolvedFile \
-  FRITZ_PRODUCT_NAME="$product_name" PRODUCT_BUNDLE_IDENTIFIER="$bundle_id" \
+  FRITZ_PRODUCT_NAME="$app_name" PRODUCT_BUNDLE_IDENTIFIER="$bundle_id" \
   MARKETING_VERSION="$FRITZ_VERSION" \
   CURRENT_PROJECT_VERSION="$FRITZ_BUILD_NUMBER" \
   ${browser_build_settings[@]+"${browser_build_settings[@]}"} \
@@ -182,7 +184,7 @@ if [[ "${FRITZ_DISTRIBUTION:-0}" == 1 ]]; then
   }
 fi
 
-xcode_bundle="$FRITZ_DERIVED_DATA/Build/Products/$xcode_configuration/$product_name.app"
+xcode_bundle="$FRITZ_DERIVED_DATA/Build/Products/$xcode_configuration/$app_name.app"
 test -d "$xcode_bundle" || { echo "error: missing $xcode_bundle" >&2; exit 1; }
 quit_staged_app "$@"
 if [ -d "$app_bundle" ]; then rm -rf "$app_bundle"; fi
@@ -240,8 +242,7 @@ if [[ -n "${session_service:-}" ]]; then
   fi
 fi
 if [[ "$configuration" == debug ]]; then
-  # The Mac mini launch helper checks bundle ownership before replacing a running app.
-  data_id=$("$MACOS_RELEASE_ROOT/macos-release" debug-app --bundle-id "$bundle_id" data-id)
+  # macos-release checks checkout ownership before replacing a running app.
   plutil -insert FritzDataIdentifier -string "$data_id" "$plist"
   # Retain the existing checkout-scoped preference domains for each edition.
   preferences="dev.fritz.FrizDebug.$path_hash"
@@ -265,7 +266,7 @@ if [[ "${FRITZ_DISTRIBUTION:-0}" == 1 ]]; then
   fi
 fi
 if [[ "$browser_engine" == chromium ]]; then
-  stage_chromium "$app_bundle" "$product_name" "$bundle_id" "${sign_options[@]}"
+  stage_chromium "$app_bundle" "$app_name" "$bundle_id" "${sign_options[@]}"
 fi
 # Xcode's debug launcher loads a sibling dylib. Library validation requires
 # these embedded libraries to carry the same team signature as the executable.

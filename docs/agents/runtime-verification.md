@@ -96,12 +96,9 @@ The outer event wait is 125 seconds so the unchanged 120-second child deadline
 can emit its terminal error first. A failure stops the cohort; reruns are separate
 recorded attempts, never replacements for failed measurements.
 
-`mise build` uses `scripts/build-app.sh` to stage and locally sign a
-`dist/FritzDebug.app` bundle on `main` and in the primary checkout when no PR resolves. WebKit
-feature branches use `dist/FritzDebug{PR number}.app` when GitHub CLI resolves a PR. Linked branches
-without a resolvable PR and all detached checkouts use
-`dist/FritzDebug{checkout hash}.app`. Chromium uses the `FritzCrDebug` prefix
-under the same rules.
+`mise build` uses `scripts/build-app.sh` to stage and locally sign
+`dist/FritzDebug.app` for WebKit or `dist/FritzCrDebug.app` for Chromium.
+The names stay the same on every branch and in detached checkouts.
 [Debug signing](building.md#debug-signing) uses stable app and agent identifiers
 and keeps the default development configuration separate from installed apps.
 The checkout path scopes projects, memories, browser data, linked messaging
@@ -135,21 +132,26 @@ the observed process exit status. The banner can also show errors reported by
 the worker. The log records that a worker reported an error without copying
 its message, which may contain paths or other private details.
 
-Inspect that artifact for packaging failures; a raw Swift executable omits
-required resources. `mise dev-open` (also available through `make dev-open`)
-compiles the app and requests a normal quit for running instances of the same app
-edition staged in this checkout. It waits for them to exit before replacing the
-bundle and launching the fresh build. If the staged build can be reused, it waits
-before relaunching it. If an instance doesn't quit within ten seconds, the command
-stops before replacing the bundle.
-Set `FRITZ_DATA_DIR` and `FRITZ_MODELS_DIR` on the command to isolate test data.
-Neither command installs to `/Applications`.
+Inspect the staged artifact for packaging failures. `mise dev-open` (also
+`make dev-open`) launches both fresh and reused Debug builds from the
+[stable path for the edition](building.md#staged-apps). Set `FRITZ_DATA_DIR`
+and `FRITZ_MODELS_DIR` on the command to isolate test data.
+
+`scripts/dev-runtime.sh` obtains the path and checkout ID from
+`macos-release debug-app`. It passes the signed input directly to that
+tool’s pinned `staged-app.swift` launcher because `dist/Fritz.app` is reserved
+for Release. Under its session lock, the launcher checks the bundle ID and
+`FritzDataIdentifier`, waits for the current checkout’s app to quit and swaps
+the bundle atomically. A running copy owned by another checkout blocks launch.
+Compare `mise exec -- ./scripts/dev-runtime.sh --print` with the running path
+and the bundle’s Info.plist before interacting. Use the same `BROWSER_ENGINE`
+for each command.
 
 After testing, run `mise dev-quit` for WebKit or `BROWSER_ENGINE=chromium mise dev-quit`
-for Chromium. This uses the same ten-second quit and wait as `mise dev-open` without
-building or relaunching. It matches the debug bundle ID and this checkout's
-`dist/` directory, even if the PR number changed. It succeeds when the app has
-already exited. Avoid targeting a debug app by name or shared bundle ID alone.
+for Chromium. The launcher only quits the shared app if this checkout owns it.
+Both commands also handle copies opened directly from this checkout’s `dist/`
+and succeed when the app has already exited. Avoid targeting a debug app by
+name or shared bundle ID alone.
 
 For repeated live integration testing, use one Apple Development identity.
 Compare `codesign -dr -` on the staged app and its bundled agent across two
@@ -158,11 +160,10 @@ the installed agent’s `dev.fritz.agent` requirement. The shared debug provider
 service is `dev.fritz.provider-credentials.debug`. A resource or Keychain
 item may still require initial approval. Do not reset privacy permissions.
 
-To check direct Debug startup, launch the staged bundle twice with
-`open -n` and the same isolated data overrides. Verify the earlier instance
-and its bundled helper processes exit before the replacement starts its
-agent. The app scopes replacement to its own bundle identity and staging
-directory, so the other browser edition and other checkouts can stay open.
+For a relaunch check, run `mise dev-open` twice with the same isolated data
+overrides. Verify the first process and its helpers exit, the replacement
+uses the same path and the isolated chat returns. For Computer Use, check
+that a previously authorized disposable TextEdit document remains accessible.
 
 `mise release-build` is the optimized local build at the current Cargo version
 and source build number. It does not select a new release version or invoke
@@ -187,8 +188,8 @@ must reach the Rust request; closing stdin must allow the agent to exit. Check
 restart and stale callbacks when changing process supervision.
 
 For signing failures, inspect the staged app with `codesign -dvvv` and verify
-with `codesign --verify --deep --strict dist/Fritz.app`. Fix the build script
-rather than silently hand-patching the bundle. Local signing does not establish
+with `codesign --verify --deep --strict "$(cat dist/.last-built-app)"`.
+Correct the signing step in the build script. Local signing does not establish
 distribution signing or notarization.
 
 ## CI
@@ -231,11 +232,10 @@ and Clippy checks, and builds all three Swift test packages, with Rust and Swift
 preparation concurrent. It uses the normal build-cache locks without touching
 Keychain preferences or running UI tests.
 The shared workflow runs `mise ci-test` under the session lock. Inside the
-temporary Keychain, `macos-release debug-app` stages the WebKit Debug app at
-`~/Library/Developer/Fritz/Debug/Fritz.app`, launches it with fresh data and
-model directories, waits for `workspace.sqlite` and quits that process.
-The bundle carries `FritzDataIdentifier` so the helper can check ownership.
-Manual launches retain their normal checkout paths.
+temporary Keychain, `scripts/dev-runtime.sh --smoke` uses the same macos-release
+launcher as `mise dev-open`. It opens WebKit and Chromium in turn from their
+stable Debug paths. For each edition it uses fresh data and model directories,
+waits for `workspace.sqlite` and quits the process.
 
 The same Keychain wraps `mise test-local` with `SWIFT_TEST_FLAGS=--skip-build`,
 `FRITZ_SNAPSHOT_MODE=compare` and `SNAPSHOT_ARTIFACTS` pointing to
@@ -406,26 +406,25 @@ port and create an isolated registry:
 
 ```sh
 fritz_test_data="$(mktemp -d "${TMPDIR:-/tmp}/fritz-ui.XXXXXX")"
-FRITZ_DATA_DIR="$fritz_test_data" dist/Fritz.app/Contents/Resources/fritz \
+FRITZ_DATA_DIR="$fritz_test_data" FRITZ_KEYCHAIN_SERVICE="dev.fritz.provider-credentials.$(uuidgen)" \
+  dist/FritzDebug.app/Contents/Resources/fritz \
   add-provider --name Test --provider openai-compatible \
   --base-url "http://127.0.0.1:$fritz_test_port/v1" --model fritz-test --default
-open -n --env "FRITZ_DATA_DIR=$fritz_test_data" "$PWD/dist/Fritz.app"
+FRITZ_DATA_DIR="$fritz_test_data" FRITZ_MODELS_DIR="$fritz_test_data/Models" mise dev-open
 ```
 
-LaunchServices needs the explicit `open --env` value; setting the shell variable
-alone is not sufficient. `-n` starts the test instance rather than reusing an
-already running app. Verify the test provider is present before interacting.
-Keep that app running while checking the affected workflow, then quit only that
-instance and stop the mock server with Ctrl-C in its terminal.
+The launcher forwards the two directory overrides to the app. Verify the test
+provider is present before interacting. After the check, run `mise dev-quit`
+and stop the mock server with Ctrl-C in its terminal.
 
 `FRITZ_DATA_DIR` isolates provider metadata, chat history, and drafts for
 Release and Debug apps. It does **not** change the build’s Keychain service or macOS/Sparkle-managed window and update-engine preferences. Use newly created, keyless mock connections for Release app tests.
 An explicit data override isolates both configuration and workspace files.
 Ad hoc Debug builds use a checkout-specific provider service and configuration.
 For CLI tests set `FRITZ_KEYCHAIN_SERVICE` to a fresh synthetic Fritz service.
-The CLI does not read the containing app’s plist. The macOS Debug CLI defaults to the development profile. For isolated Debug app verification,
-launch with `open -n --env "FRITZ_DATA_DIR=$fritz_test_data" --env "FRITZ_MODELS_DIR=$fritz_test_data/Models"` and use the
-same explicit override for its bundled CLI; this avoids reading shared weights.
+The CLI does not read the containing app’s plist. The macOS Debug CLI defaults
+to the development profile. Set both directory overrides on CLI commands that
+access local models to avoid reading shared weights.
 
 For a large workspace smoke test, launch the staged app against a disposable
 profile once to create its schema and quit it. Seed the profile with

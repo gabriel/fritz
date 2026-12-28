@@ -140,6 +140,8 @@ settings in place. No production keys are copied.
 
 Each checkout and browser edition keeps its own projects, chats, memories,
 browser state and active sessions. The default model folder remains `~/Models`.
+Use `mise dev-open` for a [stable Debug app location](docs/agents/building.md#staged-apps)
+across worktrees so macOS can remember permissions such as Accessibility.
 macOS can ask for access on first use. See [debug signing](docs/agents/building.md#debug-signing)
 for how to keep those approvals across rebuilds.
 

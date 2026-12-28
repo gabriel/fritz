@@ -4,29 +4,38 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 path_hash="$(printf '%s' "$root" | shasum -a 256 | awk '{print substr($1, 1, 8)}')"
 case "${BROWSER_ENGINE:-webkit}" in
-  webkit) debug_name=FritzDebug; bundle_id=dev.fritz.FritzDebug ;;
-  chromium) debug_name=FritzCrDebug; bundle_id=dev.fritz.FritzCrDebug ;;
+  webkit) app_name=FritzDebug ;;
+  chromium) app_name=FritzCrDebug ;;
   *) echo "error: BROWSER_ENGINE must be webkit or chromium" >&2; exit 1 ;;
 esac
-if [[ "${1:-}" == "--quit" ]]; then
-  exec swift "$root/scripts/quit-staged-app.swift" "$bundle_id" "$root/dist"
+bundle_id="dev.fritz.$app_name"
+
+debug_tool=("$MACOS_RELEASE_ROOT/macos-release" debug-app --bundle-id "$bundle_id")
+data_id="$(cd "$root" && "${debug_tool[@]}" data-id)"
+debug_bundle="$(cd "$root" && "${debug_tool[@]}" path)"
+if [[ "${BROWSER_ENGINE:-webkit}" == chromium ]]; then
+  debug_bundle="${debug_bundle%.app} Chromium.app"
 fi
 
-branch="$(git -C "$root" symbolic-ref --short -q HEAD 2>/dev/null || true)"
-app_name="$debug_name"
-git_directory="$(git -C "$root" rev-parse --absolute-git-dir)"
-common_directory="$(git -C "$root" rev-parse --path-format=absolute --git-common-dir)"
-if [[ -z "$branch" || ( "$git_directory" != "$common_directory" && "$branch" != main ) ]]; then
-  app_name="$debug_name$path_hash"
-fi
-if [[ -n "$branch" && "$branch" != main && ( "$debug_name" == FritzDebug || "$git_directory" != "$common_directory" ) ]]; then
-  if command -v gh >/dev/null 2>&1; then
-    pr_number="$(cd "$root" && GH_PROMPT_DISABLED=1 gh pr view --json number --jq .number 2>/dev/null || true)"
-    if [[ "$pr_number" =~ ^[1-9][0-9]*$ ]]; then
-      app_name="$debug_name$pr_number"
-    fi
-  fi
-fi
+# The CLI assumes dist/Fritz.app, which belongs to the release build here.
+# Give the pinned macos-release launcher our signed edition-specific input
+# explicitly. It owns the session lock, checkout check, swap and normal quit.
+fritz_debug_app() {
+  /usr/bin/swift "$MACOS_RELEASE_ROOT/staged-app.swift" "$debug_bundle" "$bundle_id" \
+    FRITZ FritzDataIdentifier "$data_id" "$@"
+}
+
+case "${1:-}" in
+  --quit)
+    # Also handle a bundle opened directly from this checkout's dist/.
+    swift "$root/scripts/quit-staged-app.swift" "$bundle_id" "$root/dist"
+    fritz_debug_app quit
+    exit 0 ;;
+  --smoke)
+    fritz_debug_app smoke "$root/dist/$app_name.app" workspace.sqlite
+    exit 0 ;;
+esac
+
 data_directory="$HOME/Library/Application Support/FritzDebug-$path_hash/Data"
 # The app expands the tilde for the user running the bundle.
 # shellcheck disable=SC2088
@@ -41,6 +50,8 @@ fi
 models_directory="$HOME/Models"
 
 if [[ "${1:-}" == "--print" ]]; then
-  printf 'app_name=%s\nbundle_id=%s\ndata_directory=%s\nconfiguration_directory=%s\nkeychain_service=%s\nsession_service=%s\nmodels_directory=%s\n' \
-    "$app_name" "$bundle_id" "$data_directory" "$configuration_directory" "$keychain_service" "$session_service" "$models_directory"
+  printf 'app_name=%s\nbundle_id=%s\ndebug_bundle=%s\ndata_id=%s\n' \
+    "$app_name" "$bundle_id" "$debug_bundle" "$data_id"
+  printf 'data_directory=%s\nconfiguration_directory=%s\nkeychain_service=%s\nsession_service=%s\nmodels_directory=%s\n' \
+    "$data_directory" "$configuration_directory" "$keychain_service" "$session_service" "$models_directory"
 fi
