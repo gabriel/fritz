@@ -53,7 +53,7 @@ pub enum ContextFit {
     /// when needed, Q8_0 KV. An explicit 8-bit request stays 8-bit.
     Adaptive,
     /// A foreground chat retry at the minimum context and a small batch.
-    /// Allow bounded paging under normal pressure, retaining both reserves.
+    /// Allow bounded paging at normal or warning pressure, retaining both reserves.
     Pageable,
 }
 

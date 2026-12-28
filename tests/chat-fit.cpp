@@ -21,14 +21,15 @@ static_assert(!ChatBudget{0, 0, 0}.fits(ContextFit::adaptive, 1, 1));
 // microbatch. A 32 GiB Mac can show 61% available with only 11 GiB immediate.
 constexpr uint64_t muse = 13366328320ULL;
 constexpr uint64_t device = 12594124800ULL;
-constexpr auto available = pageable_chat_available(32 * gib, 11 * gib, 39 * gib / 2, true);
+constexpr auto available = pageable_chat_available(32 * gib, 11 * gib, 39 * gib / 2, DISPATCH_MEMORYPRESSURE_NORMAL);
 static_assert(available == 19 * gib);
 static_assert(!ChatBudget{11 * gib, 24 * gib, 24 * gib}.fits(ContextFit::adaptive, muse, device));
 static_assert(ChatBudget{available, 24 * gib, 24 * gib}.fits(ContextFit::pageable, muse, device));
 static_assert(!ChatBudget{available, 17 * gib, 24 * gib}.fits(ContextFit::pageable, muse, device));
 static_assert(!ChatBudget{muse + 2 * gib - 1, 24 * gib, 24 * gib}.fits(ContextFit::pageable, muse, device));
-static_assert(pageable_chat_available(32 * gib, 11 * gib, 14 * gib, true) == 14 * gib);
-static_assert(pageable_chat_available(32 * gib, 11 * gib, 19 * gib, false) == 0);
+static_assert(pageable_chat_available(32 * gib, 11 * gib, 14 * gib, DISPATCH_MEMORYPRESSURE_WARN) == 14 * gib);
+static_assert(pageable_chat_available(32 * gib, 11 * gib, 19 * gib, DISPATCH_MEMORYPRESSURE_CRITICAL) == 0);
+static_assert(pageable_chat_available(32 * gib, 11 * gib, 19 * gib, 0) == 0);
 
 constexpr auto retry = fit_chat_context(32768, 4096, false, ContextFit::pageable, false,
     [](ChatAllocation) { return true; });

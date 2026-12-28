@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <dispatch/dispatch.h>
 #include <optional>
 
 // Shared with ContextFit in native.rs.
@@ -10,8 +11,8 @@ enum class ContextFit : int32_t { fixed, automatic, adaptive, pageable };
 // A foreground retry may reclaim some private app pages. Never count more
 // than the toolbar's free + active + inactive total or borrow over 1/4 of RAM.
 constexpr uint64_t pageable_chat_available(uint64_t physical, uint64_t immediate,
-                                           uint64_t available, bool normal_pressure) {
-    if (!normal_pressure) return 0;
+                                           uint64_t available, int pressure) {
+    if (pressure != DISPATCH_MEMORYPRESSURE_NORMAL && pressure != DISPATCH_MEMORYPRESSURE_WARN) return 0;
     return std::min({physical, available, immediate + physical / 4});
 }
 

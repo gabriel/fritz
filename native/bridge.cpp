@@ -13,7 +13,6 @@
 #include <algorithm>
 #include <atomic>
 #include <cstring>
-#include <dispatch/dispatch.h>
 #include <mach/mach.h>
 #include <memory>
 #include <mutex>
@@ -175,11 +174,11 @@ static size_t available_system_memory(ContextFit fit) {
 
     int pressure = 0;
     length = sizeof(pressure);
-    const bool normal = sysctlbyname("kern.memorystatus_vm_pressure_level", &pressure, &length, nullptr, 0) == 0
-                        && length == sizeof(pressure) && pressure == DISPATCH_MEMORYPRESSURE_NORMAL;
+    if (sysctlbyname("kern.memorystatus_vm_pressure_level", &pressure, &length, nullptr, 0) != 0 ||
+        length != sizeof(pressure)) return 0;
     // Match Model Status. Speculative pages are already included in free_count.
     const uint64_t pages = uint64_t(stats.free_count) + stats.active_count + stats.inactive_count;
-    return pageable_chat_available(physical, immediate, pages * vm_kernel_page_size, normal);
+    return pageable_chat_available(physical, immediate, pages * vm_kernel_page_size, pressure);
 }
 
 static size_t qwen4_lazy_table_bytes(const char * path, ggml_backend_dev_t gpu) {
