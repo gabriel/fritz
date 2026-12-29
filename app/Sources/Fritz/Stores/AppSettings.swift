@@ -269,7 +269,26 @@ struct HarnessSettings: Codable, Equatable, Sendable {
         } catch {
             canSave = false
             self.error = "Could not restore settings: \(error.localizedDescription)"
+            return
         }
+        do { try installBundledSkills() }
+        catch { self.error = "Could not install skills: \(error.localizedDescription)" }
+    }
+
+    private func installBundledSkills() throws {
+        // Remember names separately so removing a copy (including a same-name import) sticks.
+        let previous: Set<String> = try database.setting("offeredSkills") ?? []
+        var offered = previous
+        var updated = skills
+        for name in ["browser-use", "computer-use"] where !previous.contains(name) {
+            if !updated.contains(where: { $0.name == name }) {
+                guard updated.count < ChatSkill.maximumCount else { continue }
+                updated.append(try ChatSkill.bundled(named: name))
+            }
+            offered.insert(name)
+        }
+        if updated != skills { try setSkills(updated) }
+        if offered != previous { try database.set(offered, for: "offeredSkills") }
     }
 
     func setSkills(_ updated: [ChatSkill]) throws {

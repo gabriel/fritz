@@ -17,9 +17,10 @@ Use those entry points and declared platform/toolchain settings.
 
 Read [runtime verification](../../../docs/agents/runtime-verification.md).
 `mise setup` resolves locked dependencies; `mise build` stages and signs
-`dist/Fritz.app`, and `mise dev-open` builds and opens it for normal use. For
-verification, launch that artifact with the documented isolated data directory
-and mock provider. Use its bundled `Contents/Resources/fritz` for CLI checks.
+`dist/FritzDebug.app`. Use `mise dev-open` to launch it via macos-release at
+`~/Library/Developer/Fritz/Debug/Fritz.app` with the documented isolated data
+directory and mock provider. Verify the checkout's `FritzDataIdentifier`
+before interacting with the shared app. Use the staged `Contents/Resources/fritz` for CLI checks.
 The app supervises `fritz --agent` through private pipes.
 
 Classify the first actionable failure as compilation, linking, bundle staging,

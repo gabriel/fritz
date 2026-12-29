@@ -7,6 +7,7 @@ let package = Package(
     products: [.executable(name: "FritzApp", targets: ["FritzApp"])],
     dependencies: [
         .package(name: "Fritz", path: ".."),
+        .package(name: "Freefall", path: "../vendor/freefall"),
         .package(url: "https://github.com/gabriel/swift-component-catalog.git", revision: "2c7d8634da324e6f4a2e1e21c9e8fe1069ad8559"),
         .package(url: "https://github.com/gabriel/swift-forms-ui.git", revision: "5e31d464141e9e1037fb8adc91d1a4c541dd707a"),
         .package(url: "https://github.com/gabriel/swift-settings-ui.git", exact: "0.1.8"),
@@ -20,6 +21,8 @@ let package = Package(
             .product(name: "Bonsplit", package: "swift-component-catalog"),
             .product(name: "FritzState", package: "Fritz"),
             .product(name: "Fritz", package: "Fritz"),
+            .product(name: "FreefallCore", package: "Freefall"),
+            .product(name: "FreefallClient", package: "Freefall"),
             .product(name: "FritzUI", package: "swift-component-catalog"),
             .product(name: "FritzModelsRuntime", package: "Fritz"),
             .product(name: "FritzUpdates", package: "Fritz"),
@@ -30,7 +33,7 @@ let package = Package(
             .product(name: "FritzChatMarkdown", package: "swift-component-catalog"),
             .product(name: "OpenUI", package: "swift-openui"),
             .product(name: "Inferno", package: "Inferno"),
-        ], path: "Sources/Fritz", resources: [.copy("Skills")]),
+        ], path: "Sources/Fritz", resources: [.copy("Skills"), .copy("Browser/BrowserTools.js")]),
         .testTarget(name: "FritzTests", dependencies: ["FritzApp"]),
         .testTarget(name: "FritzDialogSnapshotTests", dependencies: [
             "FritzApp",

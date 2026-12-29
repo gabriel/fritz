@@ -34,6 +34,7 @@ struct ChatComposer: View {
     let isImportingAttachments: Bool
     let addAttachments: ([URL]) -> Void
     let removeAttachment: (UUID) -> Void
+    let leadingAccessory: AnyView?
     @State private var attachmentPicker: NSOpenPanel?
 
     var body: some View {
@@ -106,7 +107,8 @@ struct ChatComposer: View {
             background: FritzWindowStyle.chatInputBackground,
             cornerRadius: FritzWindowStyle.cornerRadius,
             send: send, stop: stop, attach: chooseAttachments,
-            canAttach: !isResponding && !isImportingAttachments
+            canAttach: !isResponding && !isImportingAttachments,
+            leadingAccessory: leadingAccessory
         ) {
             HStack(spacing: 6) {
                 if isPreparingModel { ProgressView().controlSize(.small).accessibilityLabel("Setting up model") }

@@ -1,4 +1,4 @@
-"""Exercise Debug app naming with real Git branches and no GitHub setup."""
+"""Verify stable macos-release launch paths and per-checkout Debug data."""
 
 import hashlib
 import os
@@ -9,114 +9,77 @@ import tempfile
 import unittest
 
 
-SCRIPT = Path(__file__).resolve().parents[1] / "scripts/dev-runtime.sh"
+ROOT = Path(__file__).resolve().parents[1]
+EDITIONS = {
+    "webkit": ("FritzDebug", "Fritz.app"),
+    "chromium": ("FritzCrDebug", "Fritz Chromium.app"),
+}
 
 
 class DevRuntimeTests(unittest.TestCase):
     def setUp(self):
-        directory = tempfile.TemporaryDirectory(prefix="fritz debug name ")
+        directory = tempfile.TemporaryDirectory(prefix="fritz debug launch ")
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
-        self.script = self.root / "scripts/dev-runtime.sh"
-        self.script.parent.mkdir()
-        shutil.copyfile(SCRIPT, self.script)
+        (self.root / "scripts").mkdir()
+        for source in ("scripts/dev-runtime.sh", "release.toml"):
+            shutil.copy2(ROOT / source, self.root / source)
         self.git("init", "-b", "main")
-        self.git("add", "scripts/dev-runtime.sh")
+        self.git("add", "scripts/dev-runtime.sh", "release.toml")
         self.git("-c", "user.name=Test", "-c", "user.email=test@example.com",
-                 "commit", "--allow-empty", "-m", "Initial")
+                 "commit", "-m", "Initial")
         self.bin = self.root / "bin"
         self.bin.mkdir()
-        self.environment = dict(os.environ, PATH=f"{self.bin}:/usr/bin:/bin")
+        self.environment = dict(os.environ, PATH=f"{self.bin}:{os.environ['PATH']}")
 
     def git(self, *args):
         subprocess.run(["git", "-C", str(self.root), *args], check=True, capture_output=True)
 
-    def resolve(self):
-        return subprocess.run(["/bin/bash", str(self.script), "--print"],
-                              env=self.environment, capture_output=True, text=True)
+    def runtime(self, engine):
+        result = subprocess.run(["/bin/bash", self.root / "scripts/dev-runtime.sh", "--print"],
+                                env=dict(self.environment, BROWSER_ENGINE=engine),
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return dict(line.split("=", 1) for line in result.stdout.splitlines())
 
-    def use_linked_worktree(self, branch):
-        linked = self.root / "linked checkout"
-        self.git("worktree", "add", str(linked), branch)
-        self.root = linked
-        self.script = self.root / "scripts/dev-runtime.sh"
-
-    def test_primary_checkout_uses_plain_name_without_github_setup(self):
-        for branch in ["main", "feature"]:
-            with self.subTest(branch=branch):
-                self.git("checkout", "-B", branch)
-                result = self.resolve()
-                self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertIn("app_name=FritzDebug\n", result.stdout)
-
-        gh = self.bin / "gh"
-        gh.write_text("#!/bin/sh\necho 51\n")
-        gh.chmod(0o755)
-        self.assertIn("app_name=FritzDebug51\n", self.resolve().stdout)
-
-        self.git("checkout", "--detach")
-        detached = self.resolve()
-        self.assertEqual(detached.returncode, 0, detached.stderr)
-        self.assertRegex(detached.stdout, r"(?m)^app_name=FritzDebug[0-9a-f]{8}$")
-
-    def test_linked_main_shares_configuration_but_owns_its_sessions(self):
-        def runtime(engine):
-            self.environment["BROWSER_ENGINE"] = engine
-            result = self.resolve()
-            self.assertEqual(result.returncode, 0, result.stderr)
-            values = dict(line.split("=", 1) for line in result.stdout.splitlines())
-            checkout = hashlib.sha256(os.fsencode(self.root.resolve())).hexdigest()[:8]
-            suffix = ".chromium" if engine == "chromium" else ""
-            self.assertEqual(values["session_service"], f"dev.fritz.provider-credentials.{checkout}{suffix}")
-            return values
-
-        primary = {engine: runtime(engine) for engine in ("webkit", "chromium")}
+    def test_branch_pr_and_detached_head_keep_the_same_launch_and_data(self):
+        main = {engine: self.runtime(engine) for engine in EDITIONS}
         self.git("switch", "-c", "feature")
-        self.use_linked_worktree("main")
-        for engine, name in (("webkit", "FritzDebug"), ("chromium", "FritzCrDebug")):
-            with self.subTest(engine=engine):
-                linked = runtime(engine)
-                self.assertEqual(linked["app_name"], name)
-                for build in (primary[engine], linked):
-                    self.assertEqual(build["bundle_id"], f"dev.fritz.{name}")
-                    self.assertEqual(build["keychain_service"], "dev.fritz.provider-credentials.debug")
-                    self.assertEqual(Path(build["configuration_directory"]).expanduser(),
-                                     Path.home() / "Library/Application Support/FritzDebug/Data")
-                    self.assertEqual(build["models_directory"], str(Path.home() / "Models"))
-                for key in ("session_service", "data_directory"):
-                    self.assertNotEqual(primary[engine][key], linked[key])
-                    self.assertNotEqual(primary["webkit"][key], primary["chromium"][key])
-
-    def test_feature_and_detached_head_share_checkout_name_without_pr(self):
-        self.git("branch", "feature")
-        self.use_linked_worktree("feature")
-        feature = self.resolve()
-        self.assertEqual(feature.returncode, 0, feature.stderr)
-        self.assertRegex(feature.stdout, r"(?m)^app_name=FritzDebug[0-9a-f]{8}$")
-
-        self.git("checkout", "--detach")
-        detached = self.resolve()
-        self.assertEqual(detached.returncode, 0, detached.stderr)
-        self.assertEqual(detached.stdout, feature.stdout)
-
-    def test_feature_with_pr_uses_number_for_name_and_keeps_checkout_isolation(self):
-        self.git("branch", "feature")
-        self.use_linked_worktree("feature")
         gh = self.bin / "gh"
+        gh.write_text('#!/bin/sh\ntouch "$0.called"\necho 51\n')
+        gh.chmod(0o755)
+        for engine in EDITIONS:
+            self.assertEqual(self.runtime(engine), main[engine])
+        self.assertFalse((self.bin / "gh.called").exists())
+        self.git("checkout", "--detach")
+        for engine in EDITIONS:
+            self.assertEqual(self.runtime(engine), main[engine])
 
-        for engine, name in (("webkit", "FritzDebug51"), ("chromium", "FritzCrDebug51")):
-            with self.subTest(engine=engine):
-                self.environment["BROWSER_ENGINE"] = engine
-                gh.write_text("#!/bin/sh\nexit 1\n")
-                gh.chmod(0o755)
-                without_pr = self.resolve()
-                gh.write_text("#!/bin/sh\necho 51\n")
-                with_pr = self.resolve()
-                self.assertEqual(with_pr.returncode, 0, with_pr.stderr)
-                self.assertIn(f"app_name={name}\n", with_pr.stdout)
-                for prefix in ("bundle_id=", "data_directory=", "keychain_service="):
-                    self.assertEqual(next(line for line in with_pr.stdout.splitlines() if line.startswith(prefix)),
-                                     next(line for line in without_pr.stdout.splitlines() if line.startswith(prefix)))
+    def test_worktrees_share_launch_path_but_keep_separate_ownership_and_sessions(self):
+        primary = self.root
+        linked = self.root / "linked checkout"
+        self.git("worktree", "add", "-b", "feature", str(linked))
+        for checkout in (primary, linked):
+            self.root = checkout
+            suffix = hashlib.sha256(os.fsencode(checkout.resolve())).hexdigest()[:8]
+            for engine, (name, filename) in EDITIONS.items():
+                with self.subTest(checkout=checkout, engine=engine):
+                    values = self.runtime(engine)
+                    self.assertEqual(values["app_name"], name)
+                    self.assertEqual(values["bundle_id"], f"dev.fritz.{name}")
+                    self.assertEqual(Path(values["debug_bundle"]),
+                                     Path.home() / "Library/Developer/Fritz/Debug" / filename)
+                    self.assertEqual(values["data_id"], f"dev.fritz.{name}.{suffix}")
+                    workspace = f"FritzDebug-{suffix}" + ("-Chromium" if engine == "chromium" else "")
+                    self.assertEqual(Path(values["data_directory"]),
+                                     Path.home() / "Library/Application Support" / workspace / "Data")
+                    session = f"dev.fritz.provider-credentials.{suffix}"
+                    self.assertEqual(values["session_service"],
+                                     session + (".chromium" if engine == "chromium" else ""))
+                    self.assertEqual(values["keychain_service"], "dev.fritz.provider-credentials.debug")
+                    self.assertEqual(Path(values["configuration_directory"]).expanduser(),
+                                     Path.home() / "Library/Application Support/FritzDebug/Data")
+                    self.assertEqual(values["models_directory"], str(Path.home() / "Models"))
 
 
 if __name__ == "__main__":

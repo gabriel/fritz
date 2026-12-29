@@ -18,11 +18,13 @@ struct IntegrationApprovalView: View {
             if !approval.destination.isEmpty {
                 Text(approval.destination).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
             }
-            ViewThatFits(in: .vertical) {
-                Text(approval.content).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
-                ScrollView { Text(approval.content).textSelection(.enabled) }.frame(height: 128)
+            if !approval.content.isEmpty {
+                ViewThatFits(in: .vertical) {
+                    Text(approval.content).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+                    ScrollView { Text(approval.content).textSelection(.enabled) }.frame(height: 128)
+                }
+                .frame(maxHeight: 128, alignment: .topLeading)
             }
-            .frame(maxHeight: 128, alignment: .topLeading)
             if approval.isQuestion {
                 TextField("Your answer", text: $response, axis: .vertical).lineLimit(1...4)
             }

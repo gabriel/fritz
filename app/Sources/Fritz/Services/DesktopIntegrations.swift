@@ -22,6 +22,7 @@ struct IntegrationApproval: Identifiable, Codable {
         case "Identify Language": "Review language detection"
         case "Open Draft": "Review mail draft"
         case "Open in Messages": "Review message draft"
+        case "Press", "Replace Text": "Review window action"
         default: "Review message"
         }
     }

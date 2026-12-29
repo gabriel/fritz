@@ -419,10 +419,51 @@ The harness registers only the tools allowed by this setting and requires a
 folder path before enabling any folder tools. Browser references
 remain URLs in message history. The app also sends an optional `browserTabs`
 array of up to four `{id,title,url}` objects for the current message. That
-array enables `inspect_page(tab)`, `click_element(tab, element)`, and
+array enables `inspect_page(tab, cursor?, reveal?)`, `click_element(tab, element)`, and
 `fill_field(tab, element, value)` for those live tab IDs. Element IDs are
 scoped to a current inspection and document. The app rejects actions outside
 the referenced origin and treats page text as untrusted tool output.
+
+For interactive inspection both engines evaluate the same bundled function
+in a private main-frame world. The host returns a page-observation 0.2.0 tree,
+a `handoff` flag and an optional `next_cursor`. The harness validates and renders
+the tree into `{url,text,truncated}` and forwards `next_cursor` and any true
+`handoff`. DOM labels are hints from HTML, ARIA or visible text. Rows, fieldsets
+and dialogs provide context. Only the active modal is in scope when present.
+The inspection excludes editable text and field values. Recognized sensitive
+fields and their forms have no action references and request a user handoff.
+
+An inspection offers up to 36 actionable `ref` values. When a complete scan
+finds more, it keeps the first 30 and last six, with a gap between them.
+Text (6,500 UTF-16 units), label, traversal (1,200 nodes or 150 ms) and
+control limits set `truncated` when they omit content. A scan that stops
+early makes no claim about the end of the page. Pass `next_cursor` as
+`cursor` to continue the scan or inspect omitted controls. A DOM mutation
+invalidates the continuation. Pass an offscreen `ref` as `reveal` to scroll
+to it and capture a fresh view starting there. These options are mutually
+exclusive. Each inspection replaces the previous references for this turn
+and tab. They expire after two minutes or when the document changes.
+
+Use a visible `ref` as `element` to click, or fill if `state.editable=true`.
+For `state.offscreen=true`, reveal and check the new reference first.
+The host rechecks the original DOM node, role, name, enclosing record,
+destination, state, geometry and hit target before a single dispatch.
+An obstruction or changed target returns `status: "blocked"`. Dispatch consumes
+the inspection. After a short wait the host checks the same control again.
+`status: "verified"` confirms only `accepted: true` for a fill or the
+reported toggle `state`. `status: "dispatched"` means the event was sent.
+`accepted: false` reports a field that did not retain the text. No action
+reply echoes the requested text. The private host call carries the fill
+arguments, while the associated tool activity and saved tool history omit
+them. If a navigation or timeout obscures the
+result, treat it as `unknown`. Inspect the page for evidence before any
+further action. Never automatically retry a possible submission.
+
+Design references include [agent-browser’s row context](https://github.com/vercel-labs/agent-browser/blob/e461e8e92fc8b90d1952259f52b0351045ee6594/cli/src/native/snapshot.rs#L183-L389),
+[Playwright’s actionability checks](https://playwright.dev/docs/actionability),
+[Browser Use’s long-page strategy](https://github.com/browser-use/browser-use/blob/fb2d8d0d31b2ad1203c291c9f304a53e833d360f/browser_use/ax.py#L679-L708)
+and [Gepetto’s viewport handling](https://github.com/haplollc/Gepetto/blob/2dae8a55b0a695647523cf2c3c3b53a5deda560f/Sources/Gepetto/Observation/PageObserver.swift#L13-L34).
+Fritz implements these ideas in its own browser adapters.
 
 The desktop app omits disabled tool groups from the request, including the
 corresponding tab, channel, calendar and decision options. By default it
@@ -768,6 +809,26 @@ emits ordered `integration_audio` events with up to 48 KiB of bytes encoded
 as base64 in `text` per event. The app verifies the terminal byte count and
 rechecks the grant before writing a file. The usual `cancel` method aborts
 the request. Neither the key nor the audio enters `chat.toolResult`.
+
+### Computer Use
+
+Sharing a window for one message adds three names to `desktopTools`. The Mac
+retains the Freefall process identity, window and live controls. The harness
+relays calls over the existing host pipe. Loading a skill cannot confer access.
+
+| Tool | Arguments | Result |
+| --- | --- | --- |
+| `inspect_window` | Empty object | `window`, `items`, `truncated`. Each item has `role`, `label` and optionally `value`. Only actionable controls have an opaque `id` and `action` of `press` or `set`. |
+| `press_control` | `id` | `pressed` acknowledges the Accessibility action. Inspect again to verify its effect. |
+| `set_field` | `id`, `text` (1–4,000 Unicode scalars) | `valueVerified` after the app reads back the exact replacement. |
+
+Each inspection replaces the previous control table. Controls with the same
+name and action are read-only. Changes require individual
+approval and fresh checks of the window, control, state and permissions. A change
+consumes the table. Declining blocks further writes for that turn. Stop cancels
+pending approval. The model receives bounded results during the turn. Activity
+and saved tool history omit control IDs, arguments and window data. The host
+never accepts a PID, coordinates, arbitrary keys or a different window from the model.
 
 ### Desktop integration tools
 

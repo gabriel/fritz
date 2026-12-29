@@ -99,44 +99,84 @@ final class BrowserPageTests: XCTestCase {
         XCTAssertNotNil(denied["error"])
     }
 
-    func testInspectedControlsCanBeFilledAndClickedAcrossEvaluations() async throws {
+    func testInteractiveInspectionsInWebKit() async throws {
         let page = BrowserPage()
         defer { page.close() }
-        let webView = try XCTUnwrap(page.view as? WKWebView)
-        webView.frame = CGRect(x: 0, y: 0, width: 640, height: 480)
-        let url = try XCTUnwrap(URL(string: "https://browser-tools.example"))
-        webView.loadHTMLString("""
-            <title>Browser tools fixture</title>
-            <input aria-label="Note" id="note">
-            <button onclick="document.querySelector('output').textContent = document.querySelector('#note').value">
-                Apply
-            </button>
-            <output></output>
-            """, baseURL: url)
-        let deadline = ContinuousClock.now + .seconds(5)
-        while page.state.title != "Browser tools fixture" || page.state.isLoading {
-            guard ContinuousClock.now < deadline else {
-                return XCTFail("The browser fixture did not finish loading.")
-            }
-            try await Task.sleep(for: .milliseconds(25))
-        }
-
+        let view = try XCTUnwrap(page.view as? WKWebView)
+        view.frame = CGRect(x: 0, y: 0, width: 640, height: 480)
+        let url = try XCTUnwrap(URL(string: "https://browser-tools.example/"))
+        view.loadHTMLString("<title>Browser tools</title><body></body>", baseURL: url)
+        try await waitForPages([page], title: "Browser tools")
         let session = UUID().uuidString
-        func inspect() async -> [String: Any] {
-            await page.runTool(.inspect, origin: url, session: session, element: "", value: "")
+        let suite = BrowserToolScenarios { action, element, value, cursor, reveal in
+            await page.runTool(action, origin: url, session: session, element: element, value: value,
+                               cursor: cursor, reveal: reveal)
+        } evaluate: { script in
+            let result = try await view.evaluateJavaScript(script)
+            return try XCTUnwrap(result as? String)
         }
-        func element(_ label: String, in result: [String: Any]) throws -> String {
-            let elements = try XCTUnwrap(result["elements"] as? [[String: Any]])
-            return try XCTUnwrap(elements.first { $0["label"] as? String == label }?["id"] as? String)
-        }
+        try await suite.run()
+    }
 
-        let field = try await element("Note", in: inspect())
-        let filled = await page.runTool(.fill, origin: url, session: session, element: field, value: "test receipt")
-        XCTAssertEqual(filled["performed"] as? Bool, true, String(describing: filled["error"]))
-        let button = try await element("Apply", in: inspect())
-        let clicked = await page.runTool(.click, origin: url, session: session, element: button, value: "")
-        XCTAssertEqual(clicked["performed"] as? Bool, true, String(describing: clicked["error"]))
-        let receipt = await inspect()
-        XCTAssertTrue((receipt["text"] as? String)?.contains("test receipt") == true)
+    func testActionRequiresTheOriginalDocumentAndTurnAndALiveGrant() async throws {
+        let page = BrowserPage()
+        defer { page.close() }
+        let view = try XCTUnwrap(page.view as? WKWebView)
+        view.frame = CGRect(x: 0, y: 0, width: 640, height: 480)
+        let url = try XCTUnwrap(URL(string: "https://browser-tools.example/"))
+        let html = "<button onclick=\"document.body.dataset.hit = 'yes'\">Update</button>"
+        view.loadHTMLString("<title>First</title>" + html, baseURL: url)
+        try await waitForPages([page], title: "First")
+        var open = true
+        func makeScope() -> BrowserToolScope {
+            BrowserToolScope(prompt: "", tabs: [.init(id: "tab", title: "First", url: url)]) { _ in open ? page : nil }
+        }
+        let scope = makeScope()
+        func event(_ name: String, _ extra: [String: String] = [:]) throws -> AgentEvent {
+            let details = try JSONEncoder().encode(extra.merging(["tab": "tab"]) { _, tab in tab })
+            return try JSONDecoder().decode(AgentEvent.self, from: JSONSerialization.data(withJSONObject: [
+                "type": "host_tool_call", "id": "request", "name": name, "details": String(decoding: details, as: UTF8.self)
+            ]))
+        }
+        let inspect = try event("inspect_page")
+        var readOnly = scope
+        readOnly.observationOnly = true
+        let denied = await readOnly.execute(inspect)
+        XCTAssertNotNil(denied["error"])
+        let wrongOrigin = await page.runTool(.inspect, origin: URL(string: "https://other.example/")!,
+                                             session: "other", element: "", value: "")
+        XCTAssertNotNil(wrongOrigin["error"])
+        let tree = await scope.execute(inspect)
+        let id = try XCTUnwrap((tree["nodes"] as? [[String: Any]])?.first?["ref"] as? String)
+        let click = try event("click_element", ["element": id])
+        let other = await makeScope().execute(click)
+        XCTAssertNotNil(other["error"])
+        let conflicting = try await scope.execute(event("inspect_page", ["reveal": id, "cursor": "other"]))
+        XCTAssertNotNil(conflicting["error"])
+        let revoked = Task { @MainActor in
+            let reply = await scope.execute(click)
+            return reply["performed"] as? Bool
+        }
+        await Task.yield()
+        open = false
+        let performed = await revoked.value
+        XCTAssertNotEqual(performed, true)
+        open = true
+        let cancelled = Task { @MainActor in
+            let reply = await scope.execute(click)
+            return reply["performed"] as? Bool
+        }
+        await Task.yield()
+        cancelled.cancel()
+        let performedAfterCancel = await cancelled.value
+        XCTAssertNotEqual(performedAfterCancel, true)
+        let hit = try await view.evaluateJavaScript("document.body.dataset.hit || 'none'")
+        XCTAssertEqual(hit as? String, "none")
+        view.loadHTMLString("<title>Second</title>" + html, baseURL: url)
+        try await waitForPages([page], title: "Second")
+        let stale = await scope.execute(click)
+        XCTAssertNotNil(stale["error"])
+        let after = try await view.evaluateJavaScript("document.body.dataset.hit || 'none'")
+        XCTAssertEqual(after as? String, "none")
     }
 }

@@ -6,9 +6,10 @@
 
 Requires macOS 15+, full Xcode with Swift 6.3+, and [mise](https://mise.jdx.dev/getting-started.html). `mise.toml` is the
 source of truth for development tasks as well as Rust (including rustfmt and Clippy), Python, CMake, Node/npm,
-XcodeGen, GitHub CLI, sccache, and checksum-verified archives of llama.cpp and [macos-release](https://github.com/gabriel/macos-release).
+XcodeGen, GitHub CLI, sccache, and checksum-verified archives of llama.cpp,
+[Freefall](https://github.com/walidboulanouar/freefall) and [macos-release](https://github.com/gabriel/macos-release).
 On first use or after a pin changes, run `mise install` before `mise setup`
-so mise can resolve the llama.cpp source path when it loads the task environment. Xcode
+so mise can resolve the source paths when it loads the task environment. Xcode
 supplies Swift, Apple SDKs, signing, and packaging tools.
 
 Mise tasks activate the pinned tools, so shell activation is optional. Use
@@ -25,23 +26,38 @@ mise setup     # check tools and resolve committed dependency versions
 mise dev-open
 ```
 
+Freefall's Swift package lives in its `app/` subdirectory. The build wrapper
+links the pinned source there to the ignored `vendor/freefall` path during
+setup and builds. Both SwiftPM and Xcode use that local package. Only
+`FreefallCore` and `FreefallClient` are linked. The app stages the upstream
+MIT license alongside its other third-party notices.
+
 ## Staged apps
 
-`mise dev-open` builds and opens `dist/FritzDebug.app` in the primary repository
-checkout on any branch, or on `main` in a linked worktree, without a PR lookup. Other
-linked branches use `dist/FritzDebug{PR number}.app` when GitHub CLI can resolve a PR;
-linked branches without a resolvable PR and all detached checkouts use
-`dist/FritzDebug{checkout hash}.app`. Chromium uses the same naming rules with
-the `FritzCrDebug` prefix. Each checkout has its own workspace and UserDefaults domain. Certificate-signed Debug builds share
-a development-only provider registry, Keychain service and general settings.
+`mise build` stages a signed bundle in the checkout. `mise dev-open` (also
+**Run Fritz** in Codex) builds or reuses that bundle, then uses macos-release
+to open a copy at the same path across branches, PRs and worktrees.
+
+| Edition | Build output | Running Debug app |
+| --- | --- | --- |
+| WebKit | `dist/FritzDebug.app` | `~/Library/Developer/Fritz/Debug/Fritz.app` |
+| Chromium | `dist/FritzCrDebug.app` | `~/Library/Developer/Fritz/Debug/Fritz Chromium.app` |
+
+For permissions such as Accessibility, use the running app and keep the same
+[signing identity](#debug-signing) across builds. Each edition can run from
+one checkout at a time. If another checkout owns the running edition, quit
+it from that checkout before switching. The launcher waits for this checkout’s
+own session to quit normally before swapping in a new copy.
+
+Each checkout keeps its own workspace and window preferences. Certificate-signed
+Debug builds share a development-only provider registry, Keychain service and
+general settings. Debug builds have no update feed.
+
 `mise beta-build` stages `dist/Fritz Beta.app` with ID `dev.fritz.app.beta` for
 side-by-side use. This local build does not publish an update.
-Debug builds have no update feed.
-When a new Debug instance starts, it waits for earlier
-instances of the same bundle identity in its staging directory to quit normally
-before opening its data. `CONFIGURATION=release mise build` stages the optimized
-`dist/Fritz.app`; neither command installs to `/Applications`. Both bundles include the
-Rust agent and Markdown resources and are locally signed by default.
+`CONFIGURATION=release mise build` stages the optimized `dist/Fritz.app`.
+Both bundles include the Rust agent and Markdown resources, are locally
+signed by default and stay out of `/Applications`.
 
 Use `mise dev-quit` to quit this checkout's running debug app and wait for
 shutdown. Use `BROWSER_ENGINE=chromium mise dev-quit` for the Chromium edition.

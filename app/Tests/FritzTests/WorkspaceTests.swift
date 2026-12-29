@@ -2,6 +2,7 @@ import AppKit
 import Observation
 import ScreenCaptureKit
 import SwiftUI
+import Synchronization
 import XCTest
 import Fritz
 import FritzState
@@ -210,7 +211,8 @@ private extension WorkspaceStore {
         }
         try await state.workspace.openTestProject()
         let chat = try XCTUnwrap(state.workspace.selectedChat)
-        chat.select(ChatModelOption(id: "test", displayName: "Qwen4 35B-A3B (IQ3_XXS)", provider: .fritz, modelID: "test"))
+        chat.select(ChatModelOption(id: "test", displayName: "Qwen4 35B-A3B (IQ3_XXS)",
+                                    provider: .fritz, modelID: "test", connectionID: UUID()))
         chat.draft = "Keep this draft"
 
         let actions = WorkspaceWindowActions()
@@ -267,6 +269,9 @@ private extension WorkspaceStore {
                                      "Project rows must stay below the toolbar")
         }
 
+        let shared = ComputerWindow(title: "Notes — Packing list for a weekend trip to the coast",
+                                    available: { false }, scan: { .init() })
+        chat.shareWindow(shared)
         for width: CGFloat in [792, 540, 960] {
             window.appearance = NSAppearance(named: width == 792 ? .aqua : .darkAqua)
             window.setContentSize(NSSize(width: width, height: 680))
@@ -285,9 +290,11 @@ private extension WorkspaceStore {
             let visibleChatWidth = min(width, right.maxX) - max(left.maxX, right.minX)
             XCTAssertGreaterThanOrEqual(visibleChatWidth, ChatLayout.minimumDetailWidth, "Composer squeezed at \(width)")
             if let previews {
-                try await saveHeaderPreview(window, directory: previews)
+                try await saveWorkspacePreviews(window, directory: previews)
             }
+            XCTAssertTrue(chat.computerWindow === shared, "Lost the shared window at \(width)")
         }
+        chat.removeWindow()
 
         window.setFrameOrigin(offscreen)
         window.setContentSize(NSSize(width: 960, height: 680))
@@ -351,14 +358,16 @@ private extension WorkspaceStore {
     }
 
     // cacheDisplay omits native glass. Capture only this process's fixture window.
-    private func saveHeaderPreview(_ window: NSWindow, directory: String) async throws {
+    private func saveWorkspacePreviews(_ window: NSWindow, directory: String) async throws {
         // Wait for the resized frame and appearance to reach WindowServer.
         window.displayIfNeeded()
         try await Task.sleep(for: .milliseconds(200))
         let (image, scale) = try await captureWorkspace(window)
-        let header = try XCTUnwrap(image.cropping(to: CGRect(x: 0, y: 0, width: CGFloat(image.width), height: 150 * scale)))
-        let data = try XCTUnwrap(NSBitmapImageRep(cgImage: header).representation(using: .png, properties: [:]))
-        try data.write(to: URL(filePath: directory).appending(path: "fritz-header-\(Int(window.frame.width)).png"))
+        for (name, y, height) in [("header", 0, 150 * scale), ("composer", CGFloat(image.height) - 210 * scale, 210 * scale)] {
+            let strip = try XCTUnwrap(image.cropping(to: CGRect(x: 0, y: y, width: CGFloat(image.width), height: height)))
+            let data = try XCTUnwrap(NSBitmapImageRep(cgImage: strip).representation(using: .png, properties: [:]))
+            try data.write(to: URL(filePath: directory).appending(path: "fritz-\(name)-\(Int(window.frame.width)).png"))
+        }
     }
 
     // ScreenCaptureKit can tear down a session before the first frame arrives.
@@ -609,7 +618,6 @@ private extension WorkspaceStore {
         }
         let request = #"{"name":"orchestration"}"#
         let skill = try ChatSkill.orchestration.get()
-        XCTAssertEqual(settings.skills, [.morningBriefing])
         XCTAssertThrowsError(try settings.setSkills([skill]))
         let initial = try parameters()
         XCTAssertEqual(initial["skills"] as? [String: String], ["orchestration": skill.description])
@@ -889,7 +897,7 @@ private extension WorkspaceStore {
                                                           with: "\(path) → Model Roles and Worker Agents"), enabled: true)
             try database.set([previous], for: "skills")
             let migrated = AppSettings(database: database)
-            XCTAssertTrue(migrated.skills.isEmpty)
+            XCTAssertFalse(migrated.hasOrchestrationConflict)
             XCTAssertEqual(migrated.activeSkills(for: migrated.legacyOrchestration), [bundled])
             XCTAssertTrue(AppSettings(database: database).legacyOrchestration.skill)
         }
@@ -899,9 +907,47 @@ private extension WorkspaceStore {
         try other.set([custom], for: "skills")
         let existing = AppSettings(database: other)
         XCTAssertTrue(existing.hasOrchestrationConflict)
-        XCTAssertEqual(existing.skills, [custom])
+        XCTAssertTrue(existing.skills.contains(custom))
         XCTAssertFalse(ProjectEditorRequest(newProjectWith: existing).draft.configuration.orchestration.enabled)
         XCTAssertTrue(existing.activeSkills(for: existing.legacyOrchestration).isEmpty)
+    }
+
+    func testBundledSkillsStartDisabledAndLoadOnRequestAfterEnabling() async throws {
+        let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: try directory())
+        try await workspace.openTestProject()
+        let chat = try XCTUnwrap(workspace.selectedChat)
+        let settings = workspace.appSettings
+        let initial = chat.contextOptions
+        XCTAssertTrue(settings.skills.contains(.morningBriefing))
+        var skills = settings.skills
+        for name in ["browser-use", "computer-use"] {
+            let index = try XCTUnwrap(skills.firstIndex { $0.name == name })
+            let request = #"{"name":"\#(name)"}"#
+            XCTAssertNotNil(initial.loadSkill(request)["error"])
+            skills[index].enabled = true
+            try settings.setSkills(skills)
+            XCTAssertEqual(chat.contextOptions.loadSkill(request)["instructions"] as? String, skills[index].instructions)
+        }
+        await workspace.shutdown()
+    }
+
+    func testBundledSkillUpgradePreservesImportsCapacityAndRemovals() throws {
+        let database = AppDatabase(directory: try directory())
+        let custom = ChatSkill(name: "browser-use", description: "Custom", instructions: "Read only.", enabled: true)
+        let imports = [custom] + (1..<ChatSkill.maximumCount).map {
+            ChatSkill(name: "custom-\($0)", description: "Example", instructions: "Summarize.")
+        }
+        try database.set(imports, for: "skills")
+        let full = AppSettings(database: database)
+        XCTAssertEqual(full.skills, imports)
+        try full.setSkills(Array(imports.dropLast()))
+
+        let upgraded = AppSettings(database: database)
+        XCTAssertEqual(upgraded.activeSkills(for: nil), [custom])
+        XCTAssertEqual(upgraded.skills.count, ChatSkill.maximumCount)
+        XCTAssertTrue(upgraded.skills.contains { $0.name == "computer-use" && !$0.enabled })
+        try upgraded.setSkills([])
+        XCTAssertTrue(AppSettings(database: database).skills.isEmpty)
     }
 
     func testWorkspaceSkillsAdvertiseMetadataAndServeOnlyEnabledCopiesForThisTurn() async throws {
@@ -1236,6 +1282,93 @@ private extension WorkspaceStore {
         let deadline = ContinuousClock.now + .seconds(3)
         while chat.isResponding && ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
         XCTAssertEqual(chat.messages.last?.content, "Choose a result ID from this turn.")
+    }
+
+    func testSharedWindowExpiresAtTurnEndAndStopCancelsPendingPress() async throws {
+        let script = #"""
+        import json, sys
+        def emit(turn, **event):
+            print(json.dumps(dict(event, id=turn)), flush=True)
+        for line in sys.stdin:
+            req = json.loads(line)
+            params = req["params"]
+            if req["method"] == "chat":
+                turn = req["id"]
+                shared = params["messages"][-1]["content"] != "Later"
+                tools = {"inspect_window", "press_control", "set_field"}
+                assert tools.intersection(params["desktopTools"]) == (tools if shared else set())
+                assert "Notes — Trip" not in json.dumps(params, ensure_ascii=False)
+                emit(turn, type="host_tool_call", toolCallId="read", name="inspect_window", details="{}")
+            elif req["method"] == "chat.toolResult":
+                reply = params["result"]
+                if not shared:
+                    assert "error" in reply and "items" not in reply
+                    answer = "No access"
+                elif params["toolCallId"] == "read":
+                    button, = reply["items"]
+                    assert button["label"] == "Save"
+                    emit(turn, type="host_tool_call", toolCallId="press", name="press_control",
+                         details=json.dumps({"id": button["id"]}))
+                    continue
+                else:
+                    assert reply["pressed"]
+                    answer = "Pressed"
+                emit(turn, type="delta", text=answer)
+                emit(turn, type="result", result={})
+        """#
+        let agent = AgentClient(executableURL: URL(fileURLWithPath: "/usr/bin/python3"),
+                                arguments: ["-u", "-c", script], environment: ["PATH": "/usr/bin:/bin"])
+        agent.start()
+        defer { agent.stop() }
+        let workspace = WorkspaceStore(agent: agent, dataDirectory: try directory())
+        try await workspace.openTestProject()
+        let chat = try XCTUnwrap(workspace.selectedChat)
+        chat.select(ChatModelOption(connection: ProviderConnection(name: "Fixture",
+                                                                   provider: .openAICompatible, modelID: "fixture")))
+        let presses = Mutex(0)
+        func share() {
+            chat.shareWindow(ComputerWindow(title: "Notes — Trip", available: { true }) {
+                let save = ComputerWindow.State(snapshot: .init(role: "AXButton", name: "Save",
+                    frame: [1, 2, 48, 24], enabled: true, pid: 42), label: "Save", value: nil, action: .press)
+                return .init(controls: [.init(state: save, read: { save }, perform: { _ in
+                    presses.withLock { $0 += 1 }
+                    return true
+                })])
+            })
+        }
+        workspace.appSettings.disabledToolGroups.insert(.computer)
+        share()
+        XCTAssertNil(chat.computerWindow)
+        workspace.appSettings.disabledToolGroups.remove(.computer)
+        share()
+        XCTAssertNotNil(chat.computerWindow)
+        chat.select(ChatModelOption(connection: ProviderConnection(name: "Other",
+                                                                   provider: .openAICompatible, modelID: "other")))
+        XCTAssertNil(chat.computerWindow, "Switching providers should revoke a draft's window grant")
+        for prompt in ["Save", "Later", "Cancel"] {
+            if prompt != "Later" { share() }
+            let done = expectation(description: prompt)
+            chat.onIdle = { done.fulfill() }
+            chat.draft = prompt
+            chat.send()
+            if prompt != "Later" {
+                let deadline = ContinuousClock.now + .seconds(3)
+                while chat.integrationApproval == nil && chat.isResponding && ContinuousClock.now < deadline {
+                    try await Task.sleep(for: .milliseconds(10))
+                }
+                let approval = try XCTUnwrap(chat.integrationApproval)
+                XCTAssertEqual(approval.destination, "Notes — Trip")
+                XCTAssertTrue(approval.title.contains("Save"))
+                if prompt == "Cancel" { chat.removeWindow() }
+                chat.resolveIntegration(approval.id, approved: true)
+            }
+            await fulfillment(of: [done], timeout: 3)
+            XCTAssertNil(chat.computerWindow)
+            XCTAssertNil(chat.integrationApproval)
+            XCTAssertEqual(presses.withLock { $0 }, 1)
+            if prompt == "Later" { XCTAssertEqual(chat.messages.last?.content, "No access") }
+        }
+        await workspace.shutdown()
     }
 
     func testInlineAnswerResumesOnlyAnActiveTurnOnce() async throws {
