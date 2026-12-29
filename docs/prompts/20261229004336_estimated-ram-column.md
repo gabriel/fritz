@@ -25,3 +25,7 @@ The attached screenshot shows Hancho’s Local Models list with This Mac and Dow
 ## Delegated checks before merging
 
 > Monitor gabriel/fritz PR #435 after the merge-request update. Use GitHub CLI and work only in /Users/local/projects/fritz-estimated-ram. Verify all checks on the new head through completion. Investigate failures, coordinate before edits, fix related failures and push and recheck if needed. Do not merge, change runners, deploy or launch apps locally. Clean up any processes and report the verified SHA and run link.
+
+### Runnable integration
+
+> Recheck gabriel/fritz #435 after integrating the merged Runnable change. Monitor all checks on the latest head until completion with the same scope, failure handling and cleanup. Report the verified head and run link.

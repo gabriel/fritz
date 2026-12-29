@@ -148,9 +148,13 @@ macOS can change how much room a new chat has.
 
 ## Context and memory
 
-**Likely fits**, **Runnable** and the picks for this Mac check both the
-published requirements and the estimated weights and cache at the reference
-window. The catalog caps the model budget at 75% of physical RAM and leaves
+**Runnable** checks the recommended RAM, Metal support and current model
+budget. For chat, it includes models estimated to fit with a shorter window
+or 8-bit cache. It uses the automatic minimum of 4,096 tokens or the model
+limit, whichever is lower. A larger fixed Context Budget can still fail.
+
+**Likely fits** and the picks for this Mac use the reference window.
+The catalog caps the model budget at 75% of physical RAM and leaves
 2 GiB of available system memory in reserve. For Metal it also allows for
 current allocations and reserves at least 4 GiB or a quarter of the recommended
 working set, whichever is larger. The lower budget applies. This estimate
