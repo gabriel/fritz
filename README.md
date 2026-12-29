@@ -118,7 +118,7 @@ follow-up questions, time calculations, file actions and reminder intent.
    folder or Orchestration. The toolbar shows the selected project in the center
    and [**Tasks and Artifacts**](docs/chat.md#tasks-and-artifacts) beside **Model Status** on the right.
    Open [**Model Status**](docs/local-models.md#model-status) to check memory
-   pressure and how much RAM is free or cached. **Show details** explains
+   pressure and how much RAM is free or cached. **Details** explains
    pressure and shows where a loaded model uses memory. Select the model
    for the active cache mode, time to first visible text and output tokens
    per second.

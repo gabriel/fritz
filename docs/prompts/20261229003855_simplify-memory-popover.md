@@ -47,3 +47,13 @@ The attached screenshot shows the idle toolbar popover with memory pressure, RAM
 ## Delegated verification of the pageable estimate
 
 > Monitor the new head of gabriel/fritz #433 with the pageable memory estimate. Follow all checks through completion. Coordinate before editing, fix any related failures, commit, push and recheck as needed. No merging, deployments, app launches or local GUI tests. Clean up monitoring processes and report the tested SHA and run links. This prompt is logged.
+
+## User follow-up
+
+> The menu bar UI is awesome.. why not use similar UI?
+
+The screenshot shows the menu bar’s All Usage tab, with compact gauges, icon headers, and grouped rows.
+
+## Delegated checks for the menu bar styling
+
+> Monitor gabriel/fritz #433 after the menu bar styling update. Use GitHub CLI for all automatic checks, and follow each updated head. Coordinate before edits, fix related failures, commit, push and recheck. No merging, deployments, app launches or local GUI tests. Clean up your processes and return the tested SHA and run links. This prompt is logged.

@@ -237,10 +237,10 @@ the following surfaces, include these behaviors:
   toggle. Check the available memory percentage with no model loaded and during remote chat.
   Open Model Status with no local model running and again with a loaded model.
   Compare the toolbar percentage, help and VoiceOver value with the free or
-  cached share of installed RAM. Choose **Show details** and verify the
+  cached share of installed RAM. Choose **Details** and verify the
   pageable memory estimate, swap and the pressure explanation. With a
   loaded model, check weights, conversation cache and working space. Verify
-  **Hide details** returns to the compact summary.
+  **Summary** returns to the compact summary.
   Review the idle button and popover in `model-status-*.png` and the running
   model in `sessions-*.png` in the light and dark catalog previews.
   Verify Local Models and Remote Models are available in both cases. In a project,

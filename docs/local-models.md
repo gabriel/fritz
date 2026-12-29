@@ -295,13 +295,13 @@ the current context budget and KV cache settings.
 ## Model Status
 
 The toolbar percentage includes unused RAM and caches macOS can discard.
-Click it to check current memory pressure. **Show details** estimates
+Click it to see pressure on the **Summary** tab. **Details** estimates
 the app memory macOS could compress or move to disk, and shows how much
 disk space macOS uses for swap. Apps may still need the pageable memory.
 Swap can stay in use after memory pressure returns to normal.
 
 For a loaded model, **Model buffers** shows how much memory is allocated
-to the model. **Show details** breaks this down into model weights,
+to the model. **Details** breaks this down into model weights,
 conversation cache and working space. **Context used** includes both the
 input and the reply from the last call, including any reused input.
 
