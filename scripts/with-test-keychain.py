@@ -5,6 +5,7 @@ This temporarily changes the runner user's default Keychain and search list.
 Requires the dedicated runner-ci account; never use a desktop login account.
 The empty password is for synthetic test fixtures only, never user credentials.
 """
+from contextlib import suppress
 import os
 from pathlib import Path
 import pwd
@@ -21,6 +22,26 @@ def security(*args):
 
 def interrupted(signum, _frame):
     raise SystemExit(128 + signum)
+
+
+def run_tests(command):
+    # Start the deadline after acquiring the shared desktop. Keep this
+    # wrapper alive to stop the test group and restore both preferences.
+    process = subprocess.Popen(command, start_new_session=True)
+    try:
+        return process.wait(timeout=15 * 60)
+    except subprocess.TimeoutExpired:
+        raise SystemExit("Fritz tests exceeded 15 minutes in the shared GUI session.") from None
+    finally:
+        if process.poll() is None:
+            with suppress(ProcessLookupError):
+                os.killpg(process.pid, signal.SIGTERM)
+            try:
+                process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                with suppress(ProcessLookupError):
+                    os.killpg(process.pid, signal.SIGKILL)
+                process.wait()
 
 
 def main():
@@ -43,28 +64,14 @@ def main():
     signal.signal(signal.SIGINT, interrupted)
     with tempfile.TemporaryDirectory(prefix="fritz-test-keychain-", dir=os.environ.get("RUNNER_TEMP")) as directory:
         keychain = str(Path(directory) / "fixtures.keychain-db")
-        process = None
         try:
             security("create-keychain", "-p", "", keychain)
             security("set-keychain-settings", keychain)
             security("unlock-keychain", "-p", "", keychain)
             security("list-keychains", "-d", "user", "-s", keychain)
             security("default-keychain", "-d", "user", "-s", keychain)
-            process = subprocess.Popen(sys.argv[1:], start_new_session=True)
-            # Start the deadline after acquiring the shared desktop. Keep this
-            # wrapper alive to stop the test group and restore both preferences.
-            try:
-                return process.wait(timeout=15 * 60)
-            except subprocess.TimeoutExpired:
-                raise SystemExit("Fritz tests exceeded 15 minutes in the shared GUI session.") from None
+            return run_tests(sys.argv[1:])
         finally:
-            if process is not None and process.poll() is None:
-                os.killpg(process.pid, signal.SIGTERM)
-                try:
-                    process.wait(timeout=10)
-                except subprocess.TimeoutExpired:
-                    os.killpg(process.pid, signal.SIGKILL)
-                    process.wait()
             # Restore both preferences even if one restoration command fails.
             try:
                 security("default-keychain", "-d", "user", "-s", *original_default)
