@@ -14,7 +14,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/gabriel/model-catalog.git",
       "state" : {
-        "revision" : "2f26ea69dea730cff111d7cecf44aa9dc707bdbc"
+        "revision" : "e240d2d3f32718d00ecd7e8305d065b8f6a0c522"
       }
     },
     {
@@ -31,7 +31,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/gabriel/swift-component-catalog.git",
       "state" : {
-        "revision" : "2b869022270e3c7a2b4414a84b51775438eb9b54"
+        "revision" : "d7a52df8784ec2737fe27d7ec6513742fcfaccd2"
       }
     },
     {
