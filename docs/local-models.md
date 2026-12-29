@@ -57,8 +57,9 @@ builds **24** at Xhigh. Unsloth downloads include both the main GGUF and its
 disk-backed lookup table. Keep both files in the same directory.
 
 **Popularity** shows the all-time [Hugging Face download count](https://huggingface.co/docs/hub/models-download-stats)
-for a repository. Hover to see its name and the date the catalog collected
-the count. Files from one repository share a total. Ollama listings and
+for a repository. Counts of 1,000 or more appear in compact form, such as
+**10.3K** or **3.7M**. Hover for the exact total, repository and
+snapshot date. Files from one repository share a total. Ollama listings and
 other sources without a published count show a dash. Click **Popularity**
 to see the most downloaded repositories first. It has no effect on Score.
 
@@ -88,8 +89,8 @@ on the same chip and RAM breaks ties before release date.
   token), **Quant** (method) or **Variant** (grade) in **List**. In
   **Families**, choose one of these fields in the sort menu to show it
   in place of **Est. RAM**.
-  **Download** sorts by bytes. Versions stay in model names. Use the sort
-  menu for **Version** and for columns that don’t fit the window.
+  **Download** sorts by bytes. Use the sort menu for **Family**, **Version**
+  and columns that don’t fit the window.
   Choose the same sort again to reverse it. Missing
   values appear last. Fritz remembers the view, collapsed groups, sort order
   and source across launches.
