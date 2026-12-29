@@ -15,6 +15,16 @@ use tokio::sync::mpsc;
 #[derive(Debug)]
 pub struct LocalMemoryWarning {
     pub can_use_8_bit_kv_cache: bool,
+    pub failure: Option<MemoryFailure>,
+}
+
+/// Preserve the observation behind the final rejection, even after unloading.
+#[derive(Debug, Clone, Copy, serde::Serialize)]
+#[serde(tag = "reason", content = "fit", rename_all = "camelCase")]
+pub enum MemoryFailure {
+    System(FitEstimate),
+    Metal(FitEstimate),
+    Pressure,
 }
 
 impl std::fmt::Display for LocalMemoryWarning {
@@ -24,6 +34,41 @@ impl std::fmt::Display for LocalMemoryWarning {
 }
 
 impl std::error::Error for LocalMemoryWarning {}
+
+// Shared with LoadWarning in chat-fit.h. Keep LocalMemoryWarning as the
+// downcast target for callers that can try another fit.
+#[repr(C)]
+#[derive(Default)]
+struct LoadWarning {
+    required: u64,
+    limit: u64,
+    reason: i32,
+}
+
+impl LoadWarning {
+    fn into_error(self, fit: FitEstimate) -> anyhow::Error {
+        let warning = anyhow::Error::new(LocalMemoryWarning {
+            can_use_8_bit_kv_cache: self.reason == 2,
+            failure: match self.reason {
+                3 => Some(MemoryFailure::System(fit)),
+                4 => Some(MemoryFailure::Metal(fit)),
+                5 => Some(MemoryFailure::Pressure),
+                _ => None,
+            },
+        });
+        let resource = match self.reason {
+            3 => "unified memory",
+            4 => "Metal",
+            5 => return warning.context("Memory pressure is critical or could not be checked. Try again when memory is available."),
+            _ => return warning,
+        };
+        let budget = self.limit as f64 / 1_073_741_824.0;
+        let extra = self.required.saturating_sub(self.limit).div_ceil(1 << 20);
+        warning.context(format!(
+            "The model and chat exceed the current {budget:.2} GiB {resource} budget by about {extra} MiB. Close other apps or choose a smaller model."
+        ))
+    }
+}
 
 /// The rendered prompt plus requested output would exceed the active window.
 /// This is returned before decoding or streaming any part of the response.
@@ -52,6 +97,11 @@ pub enum ContextFit {
     /// Keep the largest safe chat window. Permit smaller microbatches and,
     /// when needed, Q8_0 KV. An explicit 8-bit request stays 8-bit.
     Adaptive,
+    /// A foreground retry with a small batch. Allocate the minimum context,
+    /// using any padding up to the requested target for later turns.
+    /// Allow bounded paging at normal or warning pressure. Only normal
+    /// pressure and enough free or cached pages can raise the Metal budget.
+    Pageable,
 }
 
 impl From<bool> for ContextFit {
@@ -61,6 +111,30 @@ impl From<bool> for ContextFit {
         } else {
             Self::Fixed
         }
+    }
+}
+
+/// Matches FitEstimate in chat-fit.h. Metal bytes are included in system bytes.
+/// Both estimates exclude the resident weights during a context transfer.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, Default, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FitEstimate {
+    pub system_bytes: u64,
+    pub system_limit_bytes: u64,
+    pub metal_bytes: u64,
+    pub metal_limit_bytes: u64,
+    pub transfer_bytes: u64,
+    pub context_tokens: u32,
+    pub microbatch_tokens: u32,
+    pub quantized: bool,
+    pub pageable: bool,
+    pub expanded_metal: bool,
+}
+
+impl FitEstimate {
+    fn unmeasured(&self) -> bool {
+        self.context_tokens == 0
     }
 }
 
@@ -75,7 +149,12 @@ pub struct ModelMemory {
     pub compute_bytes: u64,
     pub mapped_bytes: u64,
     pub context_tokens: u32,
+    pub batch_tokens: u32,
+    pub microbatch_tokens: u32,
+    pub allocated_tokens: u32,
     pub quantized: bool,
+    #[serde(skip_serializing_if = "FitEstimate::unmeasured")]
+    pub fit: FitEstimate,
 }
 
 unsafe extern "C" {
@@ -94,7 +173,7 @@ unsafe extern "C" {
         report: extern "C" fn(f32, *mut c_void),
         output: *mut c_void,
         memory: *mut ModelMemory,
-        memory_warning: *mut i32,
+        memory_warning: *mut LoadWarning,
         error: *mut *mut c_char,
     ) -> *mut c_void;
     fn fl_model_free(model: *mut c_void);
@@ -282,7 +361,7 @@ impl Model {
         let fit = fit.into();
         let chat = chat_architecture.is_some();
         anyhow::ensure!(
-            fit != ContextFit::Adaptive
+            !matches!(fit, ContextFit::Adaptive | ContextFit::Pageable)
                 || (chat && minimum_context > 0 && !allow_memory_overcommit),
             "Adaptive fitting requires a chat model, a positive minimum context and no memory overcommit."
         );
@@ -292,7 +371,7 @@ impl Model {
         let load = worker(move |flag| {
             let mut error = std::ptr::null_mut();
             let mut memory = ModelMemory::default();
-            let mut memory_warning = 0;
+            let mut memory_warning = LoadWarning::default();
             let value = unsafe {
                 fl_model_load(
                     path.as_ptr(),
@@ -316,11 +395,8 @@ impl Model {
                 )
             };
             let Some(value) = NonNull::new(value) else {
-                if memory_warning != 0 && error.is_null() {
-                    return Err(LocalMemoryWarning {
-                        can_use_8_bit_kv_cache: memory_warning == 2,
-                    }
-                    .into());
+                if memory_warning.reason != 0 && error.is_null() {
+                    return Err(memory_warning.into_error(memory.fit));
                 }
                 bail!(
                     "{}",
@@ -536,6 +612,46 @@ impl Model {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fit_warnings_preserve_the_retry_signal_and_describe_the_limiting_budget() {
+        for (reason, resource) in [(3, "unified memory"), (4, "Metal")] {
+            let error = LoadWarning {
+                required: (13 << 30) + (80 << 20) + 1,
+                limit: 13 << 30,
+                reason,
+            }
+            .into_error(FitEstimate {
+                context_tokens: 4096,
+                microbatch_tokens: 128,
+                quantized: true,
+                ..Default::default()
+            });
+            let failure = error.downcast_ref::<LocalMemoryWarning>().unwrap().failure;
+            let event = serde_json::to_value(failure).unwrap();
+            assert_eq!(
+                event["reason"],
+                if reason == 3 { "system" } else { "metal" }
+            );
+            assert_eq!(event["fit"]["microbatchTokens"], 128);
+            assert_eq!(event["fit"]["quantized"], true);
+            assert!(
+                error
+                    .to_string()
+                    .contains(&format!("13.00 GiB {resource} budget by about 81 MiB"))
+            );
+        }
+        let q8 = LoadWarning {
+            reason: 2,
+            ..Default::default()
+        }
+        .into_error(FitEstimate::default());
+        assert!(
+            q8.downcast_ref::<LocalMemoryWarning>()
+                .unwrap()
+                .can_use_8_bit_kv_cache
+        );
+    }
 
     #[test]
     fn only_a_measured_context_overflow_reports_the_required_window() {

@@ -559,6 +559,20 @@ checks device buffers against the Metal working-set budget and checks the
 combined resident host and device buffers against available system memory.
 The fit check excludes Qwen 4's large embedding table when the runtime can
 memory-map it and read it on demand.
+
+Hancho can request a separate `ContextFit::Pageable` retry at the minimum
+window with a 128-token microbatch. It keeps a 2 GiB system reserve and
+counts at most a quarter of physical RAM in additional pageable memory.
+At normal pressure, free, file-backed and purgeable pages can cover a larger
+Metal allocation. This path reserves 15% of the recommended working set or
+2 GiB, whichever is greater. At warning pressure the usual 25% or 4 GiB
+reserve applies. Critical or unknown pressure blocks the retry. Test both
+budgets in `tests/chat-fit.cpp` and verify the reported shortfall through
+`fritz-gguf`. The retry requests the minimum and can use the rest of the
+allocated context block up to the original target. Check that a follow-up
+inside this block reuses prompt tokens without another load. The Fritz
+app's ordinary fitting policy is unchanged.
+
 Chat uses llama.cpp's model Jinja template, tool grammar and response parser.
 Only complete, validated tool calls enter Fritz's existing action executor. Bosun retains its compiler,
 slot mapping, probability normalization and typed answers, reading only the final
