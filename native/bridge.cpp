@@ -64,7 +64,7 @@ struct Model {
     common_chat_templates_ptr templates;
     bool qwen4 = false;
     int capacity;
-    // Only an exact continuation that overflowed can carry state into a larger window.
+    // Only an exact continuation can request a state transfer on overflow.
     size_t grow_minimum = 0;
     // The live sequence includes decoded reply tokens. The checkpoint is a
     // shorter fallback for templates that rewrite the previous assistant cue.
@@ -204,24 +204,20 @@ static size_t qwen4_lazy_table_bytes(const char * path, ggml_backend_dev_t gpu) 
 
 // llama.cpp's measurement temporarily installs a process-wide logger.
 static std::mutex measure_lock;
-static bool fits_context(const char * path, const llama_model_params & model,
-                         const llama_context_params & context, ggml_backend_dev_t gpu,
-                         ContextFit fit, FitEstimate & estimate, size_t lazy_table_bytes, size_t transfer_bytes,
-                         LoadWarning * warning = nullptr) {
+static ChatBuffers measure_context(const char * path, const llama_model_params & model,
+                                   const llama_context_params & context, size_t lazy_table_bytes) {
     const auto rows = common_fit_measure({path}, &model, &context, nullptr, nullptr, GGML_LOG_LEVEL_ERROR);
-    const auto budget = chat_budget(fit, gpu);
-    size_t bytes = 0;
-    size_t device_bytes = 0;
+    ChatBuffers bytes{};
     for (const auto & row : rows) {
-        // Already-resident weights are included in the system and Metal readings.
-        size_t weights = transfer_bytes ? 0 : row.model;
-        if (row.kind == common_memory_breakdown_row::HOST) weights -= std::min(weights, lazy_table_bytes);
-        const size_t row_bytes = weights + row.context + row.compute;
-        bytes += row_bytes;
-        if (row.kind != common_memory_breakdown_row::HOST) device_bytes += row_bytes;
+        const bool host = row.kind == common_memory_breakdown_row::HOST;
+        bytes.weights += host ? row.model - std::min(row.model, lazy_table_bytes) : row.model;
+        bytes.context += row.context + row.compute;
+        if (!host) {
+            bytes.device_weights += row.model;
+            bytes.device_context += row.context + row.compute;
+        }
     }
-    const ChatAllocation plan{context.n_ctx, context.n_ubatch, context.type_k == GGML_TYPE_Q8_0};
-    return budget.probe(fit, plan, bytes, device_bytes, transfer_bytes, warning, estimate);
+    return bytes;
 }
 
 extern "C" void fl_string_free(char * value) { delete[] value; }
@@ -269,6 +265,8 @@ struct ModelMemory {
     uint32_t context_tokens, batch_tokens, microbatch_tokens, allocated_tokens;
     bool quantized;
     FitEstimate fit;
+    uint32_t previous_context_tokens;
+    uint64_t previous_buffer_bytes;
 };
 
 static llama_context_params chat_config(ChatAllocation plan, Control & control) {
@@ -287,8 +285,8 @@ static llama_context_params chat_config(ChatAllocation plan, Control & control) 
 }
 
 static void init_context(Model & model, llama_context_params config, Control & control,
-                         ContextFit fit, uint32_t target) {
-    model.context.reset(llama_init_from_model(model.weights.get(), config));
+                         ContextFit fit, uint32_t target, llama_model * resident = nullptr) {
+    model.context.reset(llama_init_from_model(resident ? resident : model.weights.get(), config));
     control.check();
     require(bool(model.context), "llama.cpp could not allocate the local context. Close other models or reduce context size.");
     model.batch.reset(llama_batch_ext_init(model.context.get()));
@@ -352,15 +350,19 @@ extern "C" Model * fl_model_load(const char * path, int context, int minimum_con
         params.progress_callback = check_load_cancelled;
         params.progress_callback_user_data = &control;
         ChatAllocation selected{static_cast<uint32_t>(context), 512, quantize_kv_cache};
+        ChatBuffers base{};
+        const size_t lazy_table_bytes = minimum_context > 0 && qwen4 ? qwen4_lazy_table_bytes(path, gpu) : 0;
         if (minimum_context > 0) {
             const std::lock_guard<std::mutex> lock(measure_lock);
             const auto minimum = static_cast<uint32_t>(minimum_context);
-            const size_t lazy_table_bytes = qwen4 ? qwen4_lazy_table_bytes(path, gpu) : 0;
             auto fits = [&](ChatAllocation candidate) {
                 control.check();
                 try {
-                    return fits_context(path, params, chat_config(candidate, control), gpu, fit, memory->fit,
-                                        lazy_table_bytes, 0, fit == ContextFit::pageable ? memory_warning : nullptr);
+                    const auto bytes = measure_context(path, params, chat_config(candidate, control), lazy_table_bytes);
+                    if (fit == ContextFit::pageable) base = bytes;
+                    return chat_budget(fit, gpu).probe(fit, candidate, bytes.weights + bytes.context,
+                        bytes.device_weights + bytes.device_context, 0,
+                        fit == ContextFit::pageable ? memory_warning : nullptr, memory->fit);
                 } catch (const std::runtime_error & error) {
                     control.check();
                     if (std::strcmp(error.what(), "failed to create llama_context from model") != 0) throw;
@@ -378,6 +380,8 @@ extern "C" Model * fl_model_load(const char * path, int context, int minimum_con
             auto choice = fit_chat_context(selected.context, minimum, quantize_kv_cache,
                                            fit, inkling_loop, fits);
             control.check();
+            memory->fit.minimum_context_tokens = minimum;
+            memory->fit.target_context_tokens = selected.context;
             if (choice) {
                 selected = *choice;
             } else {
@@ -396,21 +400,64 @@ extern "C" Model * fl_model_load(const char * path, int context, int minimum_con
                 }
             }
         }
-        auto config = chat_config(selected, control);
         auto result = std::make_unique<Model>();
         LoadProgress load{control, report, output};
-        params.progress_callback = report_load_progress;
-        params.progress_callback_user_data = &load;
-        result->weights.reset(llama_model_load_from_file(path, params));
+        auto load_params = params;
+        load_params.progress_callback = report_load_progress;
+        load_params.progress_callback_user_data = &load;
+        result->weights.reset(llama_model_load_from_file(path, load_params));
         control.check();
         require(bool(result->weights), "llama.cpp could not load the local GGUF. Check model integrity and available memory.");
+        const auto admitted = selected;
+        const auto preflight = memory->fit;
+        if (fit == ContextFit::pageable && selected.context < memory->fit.target_context_tokens) {
+            const std::lock_guard<std::mutex> lock(measure_lock);
+            auto estimate = preflight;
+            try {
+                selected = fit_loaded_context(selected, base, estimate,
+                    [&] {
+                        const auto budget = chat_budget(fit, gpu);
+                        if (!budget.system_available) memory_warning->reason = LoadWarning::pressure;
+                        return budget;
+                    },
+                    [&](ChatAllocation plan) {
+                        control.check();
+                        return measure_context(path, params, chat_config(plan, control), lazy_table_bytes);
+                    });
+                memory->fit = estimate;
+            } catch (const std::runtime_error &) {
+                // A larger optional context can be unsupported. Keep the preflight
+                // allocation and estimate together. Cancellation still propagates.
+            }
+            control.check();
+            if (memory_warning->reason == LoadWarning::pressure) return nullptr;
+        }
+        auto config = chat_config(selected, control);
 #ifdef FRITZ_DECISION
         if (!chat && llama_model_meta_val_str(result->weights.get(), "pplx_decider.protocol_version", nullptr, 0) > 0) {
             // Decider Flash uses noncausal attention, so its prompt must fit in one microbatch.
             config.n_batch = config.n_ubatch = config.n_ctx;
         }
 #endif
-        init_context(*result, config, control, fit, context);
+        try {
+            init_context(*result, config, control, fit, context);
+        } catch (const std::runtime_error &) {
+            control.check();
+            if (selected.context == admitted.context) throw;
+            // An estimate isn't an allocation guarantee. Release any partial
+            // context and retry the admitted window once with the same weights.
+            result->batch.reset();
+            result->context.reset();
+            selected = admitted;
+            memory->fit = preflight;
+            const auto budget = chat_budget(fit, gpu);
+            if (!budget.system_available) {
+                memory_warning->reason = LoadWarning::pressure;
+                return nullptr;
+            }
+            budget.probe_loaded(selected, base, memory->fit);
+            init_context(*result, chat_config(selected, control), control, fit, context);
+        }
         if (chat) {
             const auto * tmpl = llama_model_chat_template(result->weights.get(), nullptr);
             require(tmpl && *tmpl, "The local GGUF has no chat template");
@@ -526,26 +573,32 @@ extern "C" char * fl_decision_readouts(Model * model, const uint32_t * ids, size
 }
 #endif
 
-// Rust gives this operation sole ownership. On any failure it discards this
-// handle before attempting an ordinary adaptive load from the full transcript.
-extern "C" bool fl_grow_chat(Model * model, const char * path, uint32_t target, Cancel cancel, void * data,
-                              ModelMemory * memory) {
+// Rust gives this operation sole ownership. An idle request supplies its own
+// minimum. Overflow growth requires the exact-prefix proof from fl_chat.
+// False tells Rust to drop the handle. An optional miss keeps it unchanged.
+extern "C" bool fl_resize_chat(Model * model, const char * path, uint32_t target, uint32_t idle_minimum,
+                                Cancel cancel, void * data, ModelMemory * memory) {
+    const bool idle = idle_minimum != 0;
+    bool keep_on_failure = idle;
     try {
         Control control{cancel, data};
         control.check();
-        if (!model->grow_minimum || model->grow_minimum > target ||
-            int64_t(target) > llama_model_n_ctx_train(model->weights.get())) return false;
+        const auto minimum = idle ? idle_minimum : model->grow_minimum;
         model->grow_minimum = 0;
-        const auto size = llama_state_seq_get_size(model->context.get(), 0);
-        if (!size) return false;
+        const auto previous = memory->context_tokens;
+        const bool shrink = target < previous;
+        if (!minimum || minimum > target || target == previous || (!idle && shrink) ||
+            (shrink && target < model->decoded.size()) || (idle && !shrink && minimum <= previous) ||
+            int64_t(target) > llama_model_n_ctx_train(model->weights.get())) return idle;
+        const bool transfer = !shrink && !model->decoded.empty();
+        const auto size = transfer ? llama_state_seq_get_size(model->context.get(), 0) : 0;
+        if ((transfer && !size) || (!idle && !transfer)) return idle;
         auto gpu = ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_GPU);
-        if (!gpu) return false;
+        if (!gpu) return idle;
 
-        // Keep the KV types identical. A smaller microbatch limits the peak
-        // while copying a long sequence. The existing context still counts
-        // against both budgets when we decide whether to proceed.
-        auto config = chat_config({target, 128, memory->quantized}, control);
+        ChatAllocation plan{target, 128, memory->quantized};
         FitEstimate estimate{};
+        auto current = [&] { return chat_budget(ContextFit::pageable, gpu); };
         {
             auto params = llama_model_default_params();
             ggml_backend_dev_t devices[] = {gpu, nullptr};
@@ -554,32 +607,84 @@ extern "C" bool fl_grow_chat(Model * model, const char * path, uint32_t target, 
             params.progress_callback = check_load_cancelled;
             params.progress_callback_user_data = &control;
             const std::lock_guard<std::mutex> lock(measure_lock);
-            if (!fits_context(path, params, config, gpu, ContextFit::adaptive, estimate, 0, size)) return false;
+            auto measure = [&](ChatAllocation candidate) {
+                control.check();
+                return measure_context(path, params, chat_config(candidate, control), 0);
+            };
+            if (shrink) {
+                // Release first, so returning memory never requires a second
+                // live cache or a potentially large copy of the sequence.
+                if (measure(plan).context >= memory->context_bytes + memory->compute_bytes ||
+                    !current().system_available) return true;
+            } else if (idle) {
+                const auto choice = fit_idle_growth(idle_minimum, target, memory->quantized,
+                                                    size, estimate, current, measure);
+                if (!choice) return true;
+                plan = *choice;
+            } else {
+                const auto bytes = measure(plan);
+                // The resident weights and old context already count against both budgets.
+                if (!chat_budget(ContextFit::adaptive, gpu).probe(ContextFit::adaptive, plan, bytes.context,
+                        bytes.device_context, size, nullptr, estimate)) return false;
+                estimate.minimum_context_tokens = minimum;
+                estimate.target_context_tokens = target;
+            }
         }
         control.check();
-        // Keep the state in an anonymous mapping. Unmap it immediately so the
-        // allocator cannot retain hundreds of MiB between messages.
-        std::vector<uint8_t>().swap(model->checkpoint);
-        model->cached_prompt.clear();
-        auto * buffer = mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
-        if (buffer == MAP_FAILED) return false;
         auto release = [size](uint8_t * p) { munmap(p, size); };
-        std::unique_ptr<uint8_t, decltype(release)> state{static_cast<uint8_t *>(buffer), release};
-        if (llama_state_seq_get_data(model->context.get(), state.get(), size, 0) != size) return false;
+        std::unique_ptr<uint8_t, decltype(release)> state{nullptr, release};
+        if (transfer) {
+            auto * buffer = mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
+            if (buffer == MAP_FAILED) return idle;
+            state.reset(static_cast<uint8_t *>(buffer));
+            if (llama_state_seq_get_data(model->context.get(), state.get(), size, 0) != size) return idle;
+        }
         control.check();
-        model->batch.reset();
-        model->context.reset();
-        init_context(*model, config, control, ContextFit::adaptive, target);
-        if (model->capacity < int64_t(target) ||
-            llama_state_seq_set_data(model->context.get(), state.get(), size, 0) != size) return false;
-        state.reset();
+        if (shrink || !idle) {
+            keep_on_failure = false;
+            std::vector<uint8_t>().swap(model->checkpoint);
+            model->cached_prompt.clear();
+            model->batch.reset();
+            model->context.reset();
+        } else {
+            // Optional growth never sacrifices a working window. Account for
+            // both contexts and recheck pressure after copying the live state.
+            // The temporary state is now in use and already reflected in free pages.
+            if (!current().idle_growth(0).fits(ContextFit::adaptive, estimate.system_bytes,
+                                                estimate.metal_bytes)) return true;
+        }
+
+        Model next{};
+        init_context(next, chat_config(plan, control), control, ContextFit::adaptive, plan.context, model->weights.get());
+        if (next.capacity < int64_t(plan.context)) return keep_on_failure;
+        if (transfer) {
+            if (llama_state_seq_set_data(next.context.get(), state.get(), size, 0) != size ||
+                llama_memory_seq_pos_max(llama_get_memory(next.context.get()), 0) !=
+                    static_cast<llama_pos>(model->decoded.size()) - 1) return keep_on_failure;
+            state.reset();
+        }
         control.check();
-        if (llama_memory_seq_pos_max(llama_get_memory(model->context.get()), 0) !=
-            static_cast<llama_pos>(model->decoded.size()) - 1) return false;
-        *memory = model_memory(*model, memory->quantized, estimate);
+        if (idle && !shrink && !current().normal_pressure) return true;
+        keep_on_failure = false;
+        model->batch.swap(next.batch);
+        model->context.swap(next.context);
+        model->capacity = next.capacity;
+        // Idle growth copied the whole live sequence. Keep its shorter
+        // checkpoint too, for templates that rewrite the assistant cue.
+        // prefill_chat still checks the prefix and restored position.
+        if (!transfer) {
+            model->invalidate_prompt();
+            std::vector<uint8_t>().swap(model->checkpoint);
+        }
+        auto updated = model_memory(*model, memory->quantized, estimate);
+        if (idle) {
+            updated.previous_context_tokens = previous;
+            updated.previous_buffer_bytes = memory->weight_bytes + memory->context_bytes + memory->compute_bytes;
+        }
+        *memory = updated;
         return true;
     } catch (const std::exception &) {
-        return false;
+        return keep_on_failure;
     }
 }
 

@@ -18,6 +18,12 @@ static_assert(resize.fits(ContextFit::automatic, 5 * gib, 3 * gib));
 static_assert(resize.fits(ContextFit::fixed, 8 * gib, 8 * gib));
 static_assert(!ChatBudget{0, 0, 0}.fits(ContextFit::adaptive, 1, 1));
 
+// The Mac mini could reload the 64K fixture with 2.99 GiB available, but
+// even a one-byte state transfer would exceed the host budget.
+constexpr ChatBudget tight_host{299 * gib / 100, 7 * gib, 7 * gib};
+static_assert(tight_host.fits(ContextFit::adaptive, 303881472, 17568512));
+static_assert(tight_host.check(ContextFit::adaptive, 1, 1, 1).reason == LoadWarning::system);
+
 // Muse Glimmer 1.5 UD-IQ3_XXS, measured at 4096 tokens and a 128-token
 // microbatch. A 32 GiB Mac can show 61% available with only 11 GiB immediate.
 constexpr uint64_t muse = 13366328320ULL;
@@ -102,6 +108,88 @@ static_assert(laptop.pageable(24 * gib, 18 * gib, 15 * gib, DISPATCH_MEMORYPRESS
 constexpr auto retry = fit_chat_context(32768, 4096, false, ContextFit::pageable, false,
     [](ChatAllocation) { return true; });
 static_assert(retry->context == 4096 && retry->ubatch == 128 && retry->quantized);
+
+// Muse UD-IQ3_XXS with Q8 at a 128-token microbatch. llama.cpp measured
+// these same per-block increments at 4K, 8K, 16K and 32K.
+constexpr ChatBuffers muse_buffers(uint32_t tokens) {
+    const auto blocks = (tokens - 4096) / 256;
+    return {13111281664, 12354813952, 255046656 + blocks * 7503872ULL, 239310848 + blocks * 7372800ULL};
+}
+constexpr auto loaded_budget(uint64_t cached, int pressure = normal,
+                             uint64_t gpu = 24 * gib - muse_buffers(4096).device_weights) {
+    return ChatBudget{cached, gpu, 24 * gib}.pageable(32 * gib, 766 * gib / 100, cached, pressure);
+}
+constexpr auto after_weights(ChatBudget loaded, ChatBudget initial = retry_budget,
+                             std::optional<ChatBudget> changed = std::nullopt, unsigned after_reads = 1) {
+    FitEstimate estimate{};
+    initial.probe(ContextFit::pageable, *retry, muse, device, 0, nullptr, estimate);
+    estimate.minimum_context_tokens = 4096;
+    estimate.target_context_tokens = 32768;
+    unsigned reads = 0;
+    const auto choice = fit_loaded_context(*retry, muse_buffers(4096), estimate, [&] {
+        if (changed && ++reads > after_reads) return *changed;
+        return loaded;
+    }, [](ChatAllocation plan) { return muse_buffers(plan.context); });
+    return std::pair{choice, estimate};
+}
+// 7.66 GiB includes 3.50 GiB of pageable app memory. The remaining
+// 4.16 GiB can fund 32K without paging again or charging for weights twice.
+constexpr auto reported = loaded_budget(416 * gib / 100);
+// An idle growth has to coexist with the current context. Count the entire
+// replacement, its temporary state, and the reserve against fresh readings.
+constexpr auto idle(ChatBudget first, uint64_t transfer, ChatBudget latest) {
+    FitEstimate estimate{};
+    auto choice = fit_idle_growth(5120, 32768, true, transfer, estimate,
+        [&, reads = 0]() mutable { return reads++ == 0 ? first : latest; },
+        [](ChatAllocation plan) { return muse_buffers(plan.context); });
+    return std::pair{choice, estimate};
+}
+constexpr auto expanded = idle(reported, gib / 16, reported);
+static_assert(expanded.first->context == 32768 && expanded.first->ubatch == 128 && expanded.first->quantized);
+static_assert(expanded.second.system_bytes == muse_buffers(32768).context);
+static_assert(expanded.second.transfer_bytes == gib / 16);
+static_assert(expanded.second.system_limit_bytes == reported.reclaimable - 3 * gib - gib / 16);
+constexpr auto just16 = loaded_budget(3 * gib + muse_buffers(16384).context);
+static_assert(idle(reported, 0, just16).first->context == 16384);
+static_assert(idle(reported, 0, loaded_budget(4 * gib, normal, 6 * gib + muse_buffers(8192).device_context))
+                  .first->context == 8192);
+static_assert(!idle(reported, 0, loaded_budget(3 * gib)).first);
+static_assert(!idle(reported, 0, loaded_budget(6 * gib, warn)).first);
+static_assert(!idle(reported, 0, loaded_budget(6 * gib, DISPATCH_MEMORYPRESSURE_CRITICAL)).first);
+static_assert(!idle(reported, 0, loaded_budget(6 * gib, 0)).first);
+static_assert(!idle(reported, state + 1, reported).first);
+constexpr auto grown = after_weights(reported);
+static_assert(grown.first.context == 32768 && grown.first.quantized && grown.first.ubatch == 128);
+static_assert(grown.second.checked_after_load && grown.second.context_tokens == grown.first.context);
+static_assert(grown.second.system_bytes == 14206761984 && grown.second.metal_bytes == 13419878400);
+static_assert(grown.second.context_system_limit_bytes == 416 * gib / 100 - 2 * gib);
+static_assert(grown.second.context_metal_limit_bytes == 18 * gib - 12354813952);
+static_assert(after_weights(loaded_budget(416 * gib / 100, warn)).first.context == 32768);
+static_assert(after_weights(loaded_budget(416 * gib / 100, DISPATCH_MEMORYPRESSURE_CRITICAL)).first.context == 4096);
+static_assert(after_weights(loaded_budget(416 * gib / 100, 0)).first.context == 4096);
+static_assert(after_weights(loaded_budget(2 * gib)).first.context == 4096);
+constexpr auto lost = after_weights(reported, retry_budget, loaded_budget(gib));
+static_assert(lost.first.context == 4096 && lost.second.system_bytes == muse);
+static_assert(lost.second.context_system_limit_bytes == 0);
+
+// Bound the search on both the initial whole-load and the live budgets.
+constexpr auto partial = after_weights(loaded_budget(2 * gib + muse_buffers(16384).context));
+static_assert(partial.first.context == 16384 && partial.second.context_tokens == 16384);
+static_assert(partial.second.system_bytes == 13726514176 && partial.second.metal_bytes == 12948019200);
+// A live Qwen retry lost headroom while probing. Reproduce a drop using
+// the Muse estimates, both at the first measurement and mid-search.
+constexpr auto tighter = loaded_budget(2 * gib + muse_buffers(8192).context);
+constexpr auto changed = after_weights(reported, retry_budget, tighter);
+static_assert(changed.first.context == 8192 && changed.second.context_tokens == 8192);
+static_assert(changed.second.context_system_limit_bytes == muse_buffers(8192).context);
+constexpr auto mid_search = after_weights(loaded_budget(2 * gib + muse_buffers(16384).context),
+                                         retry_budget, tighter, 3);
+static_assert(mid_search.first.context == 8192 && mid_search.second.system_bytes == 13486390272);
+static_assert(after_weights(loaded_budget(4 * gib, warn, 6 * gib + muse_buffers(8192).device_context))
+                  .first.context == 8192);
+static_assert(after_weights(reported, {muse + 2 * gib, 24 * gib, 24 * gib}).first.context == 4096);
+static_assert(after_weights(reported, {19 * gib, device + 6 * gib, 24 * gib}).first.context == 4096);
+
 // A real follow-up needed 4,704 tokens after 4,664. They both fit the
 // same 4,864-token allocation. Do not exceed a model or caller limit.
 static_assert(chat_capacity(ContextFit::pageable, 8192, 4664, 4864) == 4864);
