@@ -214,10 +214,26 @@ sizes at load time. The runtime also reports the actual `batchTokens`,
 `microbatchTokens` and `allocatedTokens`. The usable `contextTokens` can be
 lower than the raw allocation. When available, `fit` describes the selected
 candidate's system and Metal estimates and budgets before allocation.
+The requested bounds are `minimumContextTokens` and `targetContextTokens`.
+A foreground retry (`pageable`) admits the minimum window first. When
+`checkedAfterLoad` is true, `contextSystemLimitBytes` and
+`contextMetalLimitBytes` give the budgets for context and compute with
+weights already loaded. These limits exclude pageable app memory and
+respect both original budgets. A larger `fit.contextTokens` than
+`minimumContextTokens` means the retry expanded before creating the
+context. Any extra capacity from block rounding is separate.
 Metal is part of the system estimate. A resize with nonzero `transferBytes`
 counts only new buffers and reserves room for the state copy.
 After a resize, the active chat stream emits another
 allocation activity with the new `contextTokens` and `modelMemory`.
+Hosts that request idle resizing can also report `previousContextTokens`
+and `previousBufferBytes`. A zero previous window means no idle resize.
+The previous buffer total excludes on-demand weights, just like the current
+total. Idle growth measures the new context while keeping the live one.
+It preserves both the decoded sequence and the shorter prompt checkpoint
+when it transfers state. Reuse still requires a matching token prefix.
+An idle shrink clears the sequence and reports the smaller allocation
+without a new full-model `fit`. The next turn replays the saved messages.
 Local usage can include `usage.local_timing` with `elapsed` and optional
 `firstText` in seconds. These timings exclude loading. The managed Local
 API includes `progress` on `model` events with `status: "starting"`.
