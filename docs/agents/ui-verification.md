@@ -430,9 +430,11 @@ the following surfaces, include these behaviors:
   and capabilities share lines when they fit. Verify long labels wrap without
   clipping or overlapping hardware results or the download controls.
   With fresh preferences, Local Models selects Local, List and Score.
-  Check highest scores first. Qwen3.8 27B shows a measured score with the
-  tested files, machines and throughput in its details. Qwen4 IQ3_XXS
-  shows ≈ and identifies the other builds used for comparison. Choose For This Mac
+  Check highest scores first and missing scores last in both directions.
+  Compare Qwen4 IQ3_XXS with the same catalog release on the website.
+  Check the score attribution and separate throughput on other builds.
+  Qwen3.8 27B can show throughput for the exact file with a dash for Score.
+  Choose For This Mac
   and check that eligible picks represent distinct families, other results
   include untested and larger models, and standalone Ollama listings are hidden.
   In Families, collapse a group during a transfer and verify the selection clears

@@ -1,0 +1,15 @@
+# Publish one catalog score for both websites and apps
+
+## User requests
+
+> when a PR is merged does it update everywhere, website, apps, etc?
+
+> Yeah let's centralize scoring in the catalog so the websites and apps all use the same score. Fix the publishing issue too and make sure future merges update everything automatically.
+
+## Follow-up on automatic publishing
+
+> i want it to be as automatic as possible
+
+## Delegated PR monitoring
+
+> Monitor every automatic check on the open gabriel/fritz PR for codex/catalog-scores until completion using GitHub CLI. Work only in /Users/local/projects/fritz-catalog-scores. Diagnose failures and coordinate with me before editing. Fix change-related failures, commit and push any necessary fixes and recheck each updated head until green. Preserve access controls, CI coverage and unrelated work. Do not merge, deploy, publish, change runners, launch apps or run GUI tests locally. Clean up any processes you start. Report the verified head, checks and run links. This prompt is logged in docs/prompts/20261228221129_publish-catalog-scores.md.

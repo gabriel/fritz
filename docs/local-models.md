@@ -44,15 +44,17 @@ download running. Reopen it to check progress or stop the download.
 
 ## Compare models
 
-Local Models opens with **Local**, **List** and **Score** selected. Higher
-scores come first. Hover over a score or expand a download to see the
-evidence. Other model types have separate tasks and show a dash.
+Local Models opens with **Local**, **List** and **Score** selected. The
+signed catalog supplies the same Artificial Analysis Intelligence Index
+shown in Hancho and on both catalog websites. Higher scores come first.
+A dash means there is no published result. Missing scores stay at the end
+in either direction. Score changes arrive with catalog refreshes.
 
-Qwen4 35B A3B uses the [Artificial Analysis Intelligence Index](https://artificialanalysis.ai/models/qwen4-35b-a3b)
-of 24 at Xhigh for every build. The index describes the base model and uses
-a different scale from the local scores below. Unsloth downloads include
-both the main GGUF and its disk-backed lookup table. Keep both files in
-the same directory.
+Hover over a score or expand the download to see its source, configuration
+and date. The index describes the base model before quantization. For example,
+the December 29, 2026 snapshot gives all [Qwen4 35B A3B](https://artificialanalysis.ai/models/qwen4-35b-a3b)
+builds **24** at Xhigh. Unsloth downloads include both the main GGUF and its
+disk-backed lookup table. Keep both files in the same directory.
 
 **Popularity** shows the all-time [Hugging Face download count](https://huggingface.co/docs/hub/models-download-stats)
 for a repository. Hover to see its name and the date the catalog collected
@@ -60,26 +62,11 @@ the count. Files from one repository share a total. Ollama listings and
 other sources without a published count show a dash. Click **Popularity**
 to see the most downloaded repositories first. It has no effect on Score.
 
-A direct local score is the median quality for that GGUF across selected
-[Kingy Local AI Scoreboard](https://kingy.ai/local-ai-scoreboard/) runs.
-Kingy AI tests nine tasks three times each. Fritz compares the full file
-hash and uses Mac results when available, then other consumer hardware.
-The details show the tested files, machines and tokens per second. In short
-windows, choose **Benchmarks** to see those results. Speed and hardware fit
-have no effect on this score.
-
-The expanded row identifies estimated scores. Fritz first looks for measured results on other
-builds of the same model release, then the [Epoch AI ECI](https://epoch.ai/eci)
-for the upstream model, subtracting 60 and limiting it to 0–100. The last
-fallback starts at 50 for 4B parameters and changes by five points per
-doubling or halving, within 25–70. Unknown size starts at 50.
-
-When [chat checks](../evals/results/2026-12-14-local-models.md) exist for
-this exact file, they contribute 30% of an estimate and its baseline
-contributes 70%. Otherwise the baseline stands alone. The three checks cover
-retaining details, revising an answer and doing time arithmetic. The two
-file tasks have no effect on the order. These estimates are for browsing.
-Small differences across builds or tests may not carry over to your tasks.
+[Kingy AI](https://kingy.ai/local-ai-scoreboard/) reports throughput
+in tokens per second for specific files and hardware. Expand a model to
+see whether the measurements apply to this file or other builds. In short
+windows, choose **Throughput**. The [chat checks](../evals/results/2026-12-14-local-models.md)
+inform hardware recommendations separately. Neither changes Score.
 
 Choose **For This Mac** for up to three picks from different families. Each
 meets the Mac’s memory and Metal requirements and passed all three chat

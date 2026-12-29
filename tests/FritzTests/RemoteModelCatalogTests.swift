@@ -64,17 +64,31 @@ final class RemoteModelCatalogTests: XCTestCase {
         added["file"] = "new-gguf.gguf"
         added["description"] = "A new local model"
         models.append(added)
+        // A score-only update must replace the comparison on an existing pin.
+        let scored = try XCTUnwrap(initial.native.chat.first { $0.comparison.score != nil })
+        let index = try XCTUnwrap(models.firstIndex { $0["id"] as? String == scored.id })
+        var specs = try XCTUnwrap(models[index]["model_specs"] as? [String: Any])
+        var score = try XCTUnwrap(specs["catalog_score"] as? [String: Any])
+        score["points"] = 12.5
+        specs["catalog_score"] = score
+        models[index]["model_specs"] = specs
         inventory["models"] = models
         root["local_chat"] = inventory
         let data = try JSONSerialization.data(withJSONObject: root)
         let candidate = try JSONDecoder().decode(ModelCatalogSnapshot.self, from: data)
         XCTAssertFalse(changed.withLock { $0 })
         XCTAssertNil(active.snapshot.guidance["fritz"]?["new-gguf"])
+        func currentScore() -> Double? {
+            active.snapshot.native.chat.first { $0.id == scored.id }?.comparison.score?.points
+        }
+        XCTAssertEqual(currentScore(), scored.comparison.score?.points)
         active.install(candidate)
+        XCTAssertEqual(currentScore(), 12.5)
         XCTAssertTrue(changed.withLock { $0 })
         XCTAssertEqual(active.snapshot.native.chat.last?.id, "new-gguf")
         XCTAssertEqual(active.snapshot.guidance["fritz"]?["new-gguf"]?.description, "A new local model")
         active.install(initial)
+        XCTAssertEqual(currentScore(), 12.5)
         XCTAssertEqual(active.snapshot.pricing.version, initial.pricing.version + 1)
 
         for key in ["remote_decision", "reviewed_openai", "model_info", "local_chat"] {
