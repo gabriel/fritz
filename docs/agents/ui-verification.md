@@ -240,7 +240,7 @@ the following surfaces, include these behaviors:
   cached share of installed RAM. Choose **Details** and verify the
   pageable memory estimate, swap and the pressure explanation. With a
   loaded model, check weights, conversation cache and working space. Verify
-  **Summary** returns to the compact summary.
+  **Overview** returns to the compact summary.
   Review the idle button and popover in `model-status-*.png` and the running
   model in `sessions-*.png` in the light and dark catalog previews.
   Verify Local Models and Remote Models are available in both cases. In a project,
