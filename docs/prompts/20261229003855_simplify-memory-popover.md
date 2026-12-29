@@ -23,3 +23,5 @@ The attached screenshot shows the idle toolbar popover with memory pressure, RAM
 ## Delegated checks for simpler details
 
 > Monitor gabriel/fritz #433 on the updated head for simpler memory details via GitHub CLI. Work in /Users/local/projects/hancho-popover-fritz. Follow all automatic checks, diagnose failures, coordinate with me before editing, fix related failures, commit, push, and recheck any changed head. Do not merge, deploy, launch apps, or run GUI tests locally. Clean up your processes and report the tested SHA and run links. This prompt is logged.
+
+> I’m integrating the latest main into this branch to preserve model grouping. Monitor the updated head of gabriel/fritz #433 after I push it. Same monitoring and repair instructions as before. I’ll handle pin updates. This prompt is logged.
