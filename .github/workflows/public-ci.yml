@@ -10,9 +10,9 @@ on:
 permissions:
   contents: read
 
+# Let new pushes reach the Linux wait immediately. Keep PRs serialized per ref.
 concurrency:
-  group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.ref }}
-  # Allow an active job to restore the disposable Keychain before exiting.
+  group: ci-${{ github.event_name == 'push' && github.run_id || github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -32,9 +32,42 @@ jobs:
       - run: npm --prefix website ci --ignore-scripts
       - run: npm --prefix website test
 
+  main-queue:
+    name: Give pull requests priority on the Mac mini
+    if: github.event_name == 'push' && github.actor == 'gabriel'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      actions: read
+    # Only replace the Linux wait. Never interrupt a Mac job or a manual rerun.
+    concurrency:
+      group: fritz-main-queue-${{ github.run_attempt > 1 && github.run_id || 'latest' }}
+      cancel-in-progress: true
+    steps:
+      - name: Batch main pushes and yield to active PR checks for up to 15 minutes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          runs="repos/$GITHUB_REPOSITORY/actions/workflows/public-ci.yml/runs?event=pull_request&actor=gabriel&per_page=100&exclude_pull_requests=true"
+          while ((SECONDS < 900)); do
+            sleep 30
+            if ! active=$(timeout 15s gh api "$runs" | jq --arg repo "$GITHUB_REPOSITORY" '
+              [.workflow_runs[] | select(.head_repository.full_name == $repo and .status != "completed")] | length
+            '); then
+              echo "::warning::Cannot read the PR queue. Proceeding with the main build."
+              break
+            fi
+            echo "$active active PR runs"
+            if ((active == 0)); then break; fi
+          done
+
   macos:
+    needs: main-queue
     # Keep fork and outside-contributor code off the mini, including reruns.
     if: >-
+      !cancelled() &&
+      (github.event_name != 'push' || needs.main-queue.result == 'success') &&
       github.actor == 'gabriel' &&
       (github.event_name != 'pull_request' ||
        (github.event.pull_request.user.login == 'gabriel' &&
@@ -50,8 +83,10 @@ jobs:
   # Preserve the original required-check name and propagate failure/cancellation.
   complete:
     name: Libraries, app, and runtime
-    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'gabriel')
-    needs: [macos, catalog]
+    if: >-
+      always() && needs.main-queue.result != 'cancelled' &&
+      (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'gabriel')
+    needs: [macos, catalog, main-queue]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

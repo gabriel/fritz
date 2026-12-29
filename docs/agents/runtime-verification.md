@@ -197,8 +197,18 @@ distribution signing or notarization.
 [Fritz CI](../../.github/workflows/public-ci.yml) runs catalog and website
 checks for every PR, main push and manual dispatch. Trusted macOS jobs run for
 `gabriel` on same-repository PRs by `gabriel`, pushes to `main` and branch
-dispatches. A rerun cannot make a fork eligible. New pushes replace pending
-runs and allow the active job to finish restoring the Keychain.
+dispatches. A rerun cannot make a fork eligible. A new commit on a PR replaces
+its pending run and lets the active run finish restoring the Keychain.
+
+PRs and branch dispatches go straight to the Mac queue. For a trusted push
+to `main`, a Linux job waits 30 seconds, then checks every 30 seconds for
+unfinished Fritz PR runs by `gabriel` from this repository. It yields for up
+to 15 minutes. A newer push replaces only the waiting job. If GitHub cannot
+report the queue, the Mac build proceeds.
+
+When updating related model and component catalog pins, resolve the final
+revisions together and push the manifests and lockfiles in one update. This
+keeps the mini from building intermediate combinations.
 
 Pin the [shared workflow and CLI](https://github.com/gabriel/macos-release/blob/3995cf910e8ea736017498cb14e0385cd09bafa0/docs/runner-ci.md)
 to the same full commit in the caller workflow and `mise.toml`. Update the
