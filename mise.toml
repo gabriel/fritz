@@ -18,6 +18,14 @@ checksum = "sha256:f0bb988e0bb224aa906e5e6da08833757d25ad67a019f2b34b0029efd8827
 format = "tar.gz"
 strip_components = 1
 
+# Freefall v0.3.2 publishes its Swift package under app/ in the source archive.
+[tools."http:freefall"]
+version = "23c2f77a6c980ef8a0a006e224c8325723bce5bb"
+url = "https://codeload.github.com/walidboulanouar/freefall/tar.gz/{{ version }}"
+checksum = "sha256:f4cef24298cacde18321501d13596df90553b62a127cf913dbd61c0ee6bb4bae"
+format = "tar.gz"
+strip_components = 1
+
 [tools."http:macos-release"]
 version = "3995cf910e8ea736017498cb14e0385cd09bafa0"
 url = "https://codeload.github.com/gabriel/macos-release/tar.gz/{{ version }}"
@@ -31,6 +39,7 @@ MACOS_RELEASE_ROOT = { value = "{{ tools['macos-release'].path }}", tools = true
 FRITZ_CI_XCODE_VERSION = "27.2"
 FRITZ_CI_XCODE_BUILD = "27B52"
 FRITZ_LLAMA_SOURCE = { value = "{{ tools['llama-cpp'].path }}", tools = true }
+FRITZ_FREEFALL_SOURCE = { value = "{{ tools['freefall'].path }}", tools = true }
 
 [vars]
 locked_shell = "python3 scripts/build-cache.py /bin/bash -e -o pipefail -c"
@@ -106,7 +115,9 @@ export SWIFT_TEST_FLAGS=--skip-build FRITZ_SNAPSHOT_MODE=compare
 export CATALOG_PREVIEW_DIRECTORY="$GITHUB_WORKSPACE/dist/component-catalog-previews"
 export SNAPSHOT_ARTIFACTS="$GITHUB_WORKSPACE/dist/snapshot-failures"
 exec python3 scripts/with-test-keychain.py /bin/bash -eu -c '
-    "$MACOS_RELEASE_ROOT/macos-release" debug-app --bundle-id dev.fritz.FritzDebug smoke --ready-file workspace.sqlite
+    BROWSER_ENGINE=webkit ./scripts/dev-runtime.sh --smoke
+    BROWSER_ENGINE=chromium ./scripts/dev-runtime.sh --smoke
+    python3 tests/chromium_browser.py
     exec mise test-local
 '
 '''
@@ -137,10 +148,15 @@ mise check
 description = "Compile the Swift test packages"
 shell = "{{ vars.locked_shell }}"
 run = '''
+swift build --package-path vendor/freefall --product FixtureApp --scratch-path "$FRITZ_APP_SWIFT_BUILD-freefall"
 swift build --build-tests --scratch-path "$FRITZ_SWIFT_BUILD" --cache-path "$FRITZ_SWIFT_CACHE"
 swift build --build-tests --package-path "$FRITZ_SWIFT_BUILD/checkouts/swift-component-catalog" \
   --scratch-path "$FRITZ_COMPONENT_SWIFT_BUILD" --cache-path "$FRITZ_SWIFT_CACHE" --force-resolved-versions
 swift build --build-tests --package-path app --scratch-path "$FRITZ_APP_SWIFT_BUILD" --cache-path "$FRITZ_SWIFT_CACHE"
+xcrun swiftc -swift-version 6 -parse-as-library -import-objc-header app/Chromium/Chromium.h \
+  -L dist/FritzCrDebug.app/Contents/Frameworks -lFritzChromium -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
+  app/Sources/Fritz/Browser/BrowserTools.swift app/Tests/FritzTests/BrowserToolScenarios.swift \
+  tests/ChromiumBrowserTests.swift -o dist/chromium-browser-tests
 '''
 
 [tasks.probe-capabilities]
@@ -179,6 +195,9 @@ shell = "{{ vars.locked_shell }}"
 run = '''
 set -f
 set -- ${SWIFT_TEST_FLAGS:-}
+if [[ " $* " != *" --skip-build "* ]]; then
+  swift build --package-path vendor/freefall --product FixtureApp --scratch-path "$FRITZ_APP_SWIFT_BUILD-freefall"
+fi
 swift test "$@" --scratch-path "$FRITZ_SWIFT_BUILD" --cache-path "$FRITZ_SWIFT_CACHE"
 echo "Running the pinned Swift Component Catalog tests and gallery renders"
 NSUnbufferedIO=YES swift test "$@" --package-path "$FRITZ_SWIFT_BUILD/checkouts/swift-component-catalog" \

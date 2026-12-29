@@ -1,5 +1,6 @@
 """Provider-native tool streams for deterministic harness verification."""
 import json
+import re
 import time
 import threading
 from mock_provider import Provider
@@ -225,16 +226,19 @@ class CodingProvider(Provider):
                 assert "referenced tab ID" in decoded[-1]["error"]
                 call = ("inspect_page", {"tab": tab})
             elif n == 2:
-                field = next(element for element in decoded[-1]["elements"] if element["label"] == "Note")
-                call = ("fill_field", {"tab": tab, "element": field["id"], "value": "live input"})
+                inspection = decoded[-1]
+                assert inspection["truncated"] and inspection["next_cursor"]
+                assert 'group "Delivery"' in inspection["text"]
+                field = re.search(r'textbox "Note" \[ref="([^"]+)"\] \[state.editable=true\]', inspection["text"])
+                call = ("fill_field", {"tab": tab, "element": field[1], "value": "live input"})
             elif n == 3:
-                assert decoded[-1]["performed"]
+                assert decoded[-1]["status"] == "verified" and decoded[-1]["accepted"]
                 call = ("inspect_page", {"tab": tab})
             elif n == 4:
-                button = next(element for element in decoded[-1]["elements"] if element["label"] == "Apply note")
-                call = ("click_element", {"tab": tab, "element": button["id"]})
+                button = re.search(r'button "Apply note" \[ref="([^"]+)"\]', decoded[-1]["text"])
+                call = ("click_element", {"tab": tab, "element": button[1]})
             elif n == 5:
-                assert decoded[-1]["performed"]
+                assert decoded[-1]["status"] == "dispatched" and decoded[-1]["performed"]
                 call = ("inspect_page", {"tab": tab})
             elif n == 6:
                 assert "Applied live input" in decoded[-1]["text"]
@@ -271,6 +275,23 @@ class CodingProvider(Provider):
                 event, = json.loads(results[-1]["content"])["events"]
                 assert event["title"] == "Fritz Calendar Verification"
                 assert event["sourceURL"].startswith("fritz://calendar-event/")
+        elif model == "computer-use":
+            assert kind == "compatible"
+            advertised = {tool["function"]["name"] for tool in payload["tools"]}
+            assert advertised == {"inspect_window", "press_control", "set_field"}, advertised
+            if n == 0:
+                call = ("inspect_window", {})
+            elif n == 1:
+                field, = json.loads(results[-1]["content"])["items"]
+                call = ("set_field", {"id": field["id"], "text": "Private edit"})
+            elif n == 2:
+                assert json.loads(results[-1]["content"])["valueVerified"]
+                call = ("inspect_window", {})
+            elif n == 3:
+                button, = json.loads(results[-1]["content"])["items"]
+                call = ("press_control", {"id": button["id"]})
+            else:
+                assert "declined" in json.loads(results[-1]["content"])["error"]
         elif model == "project-tools":
             advertised = {tool["function"]["name"] for tool in payload["tools"]}
             assert advertised == {"list_projects", "inspect_project", "search_project_chats"}, advertised

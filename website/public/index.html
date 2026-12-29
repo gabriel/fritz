@@ -165,6 +165,7 @@
           <p>Fritz connects a SwiftUI and AppKit app to a Rust agent over private pipes. The app and its shared Swift components are open source under AGPL-3.0.</p>
           <ul class="dev-links">
             <li><a href="https://github.com/gabriel/fritz">Source</a></li>
+            <li><a href="#runtime">Model runtime and harness</a></li>
             <li><a href="https://github.com/gabriel/fritz/blob/main/docs/libraries.md">Library guide</a></li>
             <li><a href="/architecture/">Architecture</a></li>
             <li><a href="https://github.com/gabriel/fritz/blob/main/docs/protocol.md">Agent protocol</a></li>
@@ -203,6 +204,7 @@
             </dl>
             <h4>From the community</h4>
             <dl>
+              <div><dt><a href="https://github.com/walidboulanouar/freefall">FreefallCore, FreefallClient</a></dt><dd>Computer Use through macOS Accessibility</dd></div>
               <div><dt><a href="https://github.com/sparkle-project/Sparkle">Sparkle</a></dt><dd>App updates</dd></div>
               <div><dt><a href="https://github.com/gonzalezreal/textual">Textual</a></dt><dd>Rich text rendering</dd></div>
               <div><dt><a href="https://github.com/twostraws/Inferno">Inferno</a></dt><dd>Metal shaders for SwiftUI</dd></div>
@@ -280,6 +282,38 @@
               <a href="https://crates.io/crates/url">url</a> and
               <a href="https://crates.io/crates/uuid">uuid</a>.</p>
           </section>
+        </div>
+      </div>
+    </section>
+
+    <section class="dev" id="runtime" aria-labelledby="runtime-title">
+      <div class="wrap">
+        <h2 id="runtime-title">How Fritz runs a request</h2>
+        <div class="runtime-grid">
+          <div>
+            <h3>Local inference</h3>
+            <p><a href="https://github.com/ggml-org/llama.cpp/releases/tag/b13559">llama.cpp b13559</a> (December 20, 2026) runs GGUF models with CPU support and embedded Metal shaders. Fritz can keep the model loaded between chats while giving each chat its own history.</p>
+          </div>
+          <div>
+            <h3>Memory and speed</h3>
+            <p><a href="https://github.com/gabriel/fritz/tree/main/native">fritz-gguf</a> reuses cached work for matching prompt and reply tokens. To fit longer chats in memory, it can shrink batches or use an 8-bit key/value cache with Flash Attention.</p>
+          </div>
+          <div>
+            <h3>Agent harness</h3>
+            <p><a href="https://docs.rs/crate/rig-core/0.47.0">Rig 0.47.0</a> supplies message types, a tool registry and token budgeting. <a href="https://github.com/gabriel/fritz/blob/main/docs/fritzclaw.md">FritzClaw</a> checks each batch against the tools allowed for the request, runs calls in order and preserves the provider’s tool history.</p>
+          </div>
+          <div>
+            <h3>Orchestration</h3>
+            <p>Fritz’s skill draws on <a href="https://github.com/stablyai/orca/blob/main/skills/orchestration/SKILL.md">Orca’s orchestration skill</a>. The Plan Model can assign up to four read-only tasks, pass reports between dependent tasks and check the evidence before answering.</p>
+          </div>
+          <div>
+            <h3>Computer Use</h3>
+            <p>Fritz uses <a href="https://github.com/walidboulanouar/freefall/releases/tag/v0.3.2">Freefall 0.3.2</a> to read one shared window through macOS Accessibility for one message. You approve each button press or text replacement. Fritz never needs a screenshot for this.</p>
+          </div>
+          <div>
+            <h3>Browser Use</h3>
+            <p>Share a tab with <strong>@</strong>. The Rust library <a href="https://github.com/gabriel/page-observation/tree/v0.2.0">page-observation 0.2.0</a> renders a tree of controls grouped by row, form or dialog. In WebKit and Chromium, Fritz checks the target before clicking and can verify field edits and toggle changes.</p>
+          </div>
         </div>
       </div>
     </section>

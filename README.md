@@ -77,7 +77,7 @@ follow-up questions, time calculations, file actions and reminder intent.
 4. Ask a question. Fritz saves the reply and your next draft. Open
    [**Context**](docs/chat.md#context-and-browsing) with the brain in the toolbar
    and choose a section in the sidebar to edit prompts, manage memories,
-   [import skills](docs/chat.md#skills) or configure tools. **Overview** shows
+   [enable or import skills](docs/chat.md#skills) or configure tools. **Overview** shows
    the assembled prompt and token estimate. Click the memory percentage
    at the top right to open **Local Models** or **Remote Models**. In a project,
    choose **Orchestration** there to open **Project Settings**.
@@ -140,6 +140,8 @@ settings in place. No production keys are copied.
 
 Each checkout and browser edition keeps its own projects, chats, memories,
 browser state and active sessions. The default model folder remains `~/Models`.
+Use `mise dev-open` for a [stable Debug app location](docs/agents/building.md#staged-apps)
+across worktrees so macOS can remember permissions such as Accessibility.
 macOS can ask for access on first use. See [debug signing](docs/agents/building.md#debug-signing)
 for how to keep those approvals across rebuilds.
 
@@ -155,6 +157,7 @@ app continue to update that app in place.
 | Manage models | [Local downloads and storage](docs/local-models.md) · [Hugging Face import](docs/local-models.md#import-from-hugging-face) · [Remote providers](docs/providers.md) · [Decision models](docs/decision-models.md) |
 | Generate audio or translate text | [Speech, sound effects, translation and language detection in Remote Models](docs/providers.md#speech-and-language-tools) |
 | Publish a static site | [Connect Cloudflare and publish from chat](docs/connected-apps.md#cloudflare) |
+| Share a Mac window | [Computer Use](docs/chat.md#computer-use) beside the attachment button shares one window for one message. Each change requires approval. |
 | Work with other apps | [Connected apps and messaging](docs/connected-apps.md) · [Slack](docs/connected-apps.md#slack) · [Calendar](docs/connected-apps.md#calendar) · [Apple Messages](docs/connected-apps.md#apple-messages) · [Gmail, Drive, Docs, Sheets and Slides](docs/connected-apps.md#google) · [Web search and browsing](docs/browser.md) |
 | Use Fritz on iPhone | [iPhone setup and sharing Mac models](docs/iphone.md) · [Privacy](docs/ios-privacy.md) |
 | Update Fritz | [Mac updates and release channels](docs/updates.md) |
@@ -171,6 +174,22 @@ fritz chat "Help me plan a quiet weekend"
 ```
 
 The [CLI guide](docs/cli.md) covers provider setup, local models, stdin and folder access.
+
+## How Fritz runs a request on Mac
+
+The Mac app talks to its Rust agent over [private pipes](docs/protocol.md).
+Each remote request gets a fresh harness process. Local chats can keep a
+model loaded across requests while Fritz supplies each chat’s own history
+and project context.
+
+| Component | What Fritz does |
+| --- | --- |
+| [llama.cpp b13559](https://github.com/ggml-org/llama.cpp/releases/tag/b13559) · December 20, 2026 | [fritz-gguf](native/) runs GGUF models with CPU support and embedded Metal shaders. It [fits the context to available memory](docs/local-models.md) by adjusting batch size and, when needed, using an 8-bit key/value cache with Flash Attention. Matching prompt and reply tokens can reuse cached work. |
+| [Rig 0.47.0](https://docs.rs/crate/rig-core/0.47.0) | Fritz uses `rig-core` for message types, `rig-agent` for the tool registry and `rig-memory` to budget tokens and choose where to compact history. |
+| [FritzClaw](docs/fritzclaw.md) | Fritz adapts the ZeroClaw loop to preserve each provider’s native tool history. It checks the whole batch against this request’s allowed tools before running calls in order. The harness limits a request to 64 tool calls and 10 minutes. |
+| [Orchestration](app/Sources/Fritz/Skills/orchestration/SKILL.md) | [Orca’s orchestration skill](https://github.com/stablyai/orca/blob/main/skills/orchestration/SKILL.md) inspired Fritz’s approach. The Plan Model can assign up to four read-only tasks with dependencies. Each worker has a separate history. The Plan Model reviews the reports and writes the answer. |
+| [Computer Use](docs/chat.md#computer-use) | [Freefall 0.3.2](https://github.com/walidboulanouar/freefall/releases/tag/v0.3.2) supplies `FreefallCore` and `FreefallClient` for macOS Accessibility. You share one window for one message and approve each press or text replacement. |
+| [Browser Use](docs/browser.md#share-a-tab-with-chat) | [page-observation 0.2.0](https://github.com/gabriel/page-observation/tree/v0.2.0) renders both native accessibility reads and separate interactive inspections. WebKit and Chromium share a fixed script that groups controls by record, checks the live target before acting and verifies field edits and toggle changes. |
 
 ## Development
 

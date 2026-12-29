@@ -39,6 +39,7 @@ for app in "$webkit_app" "$chromium_app"; do
   plist="$app/Contents/Info.plist"
   test -f "$app/Contents/Resources/Licenses/swift-component-catalog.txt"
   test -f "$app/Contents/Resources/Licenses/Bonsplit.txt"
+  cmp "$FRITZ_FREEFALL_SOURCE/LICENSE" "$app/Contents/Resources/Licenses/Freefall.txt"
   test -f "$app/Contents/Resources/Licenses/Epoch-AI.txt"
   test -f "$app/Contents/Resources/Licenses/Kingy-AI.txt"
   service=$(plutil -extract FritzKeychainService raw "$plist")
@@ -50,9 +51,4 @@ done
 test "$(plutil -extract CFBundleIdentifier raw "$webkit_app/Contents/Info.plist")" = dev.fritz.FritzDebug
 test "$(plutil -extract CFBundleIdentifier raw "$chromium_app/Contents/Info.plist")" = dev.fritz.FritzCrDebug
 
-# The shared smoke launcher takes its signed input from dist/<name>.app.
-# Only move this job's WebKit Debug bundle in the clean CI checkout.
-test ! -e dist/Fritz.app
-test ! -L dist/Fritz.app
-mv "$webkit_app" dist/Fritz.app
 mise ci-prepare

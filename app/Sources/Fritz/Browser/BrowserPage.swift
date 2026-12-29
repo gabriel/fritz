@@ -79,88 +79,12 @@ func isBrowserURL(_ url: URL) -> Bool {
     return url.host?.isEmpty == false
 }
 
-enum BrowserPageAction: String {
-    case read = "read_page"
-    case inspect = "inspect_page"
-    case click = "click_element"
-    case fill = "fill_field"
-}
-
-// Both engines run this fixed script in an isolated world in the main frame.
-// Snapshot IDs resolve to the original nodes, so replaced elements require
-// another inspection even if their selectors or labels would still match.
-private let browserToolBody = #"""
-    const fail = error => JSON.stringify({error});
-    if (location.protocol !== new URL(origin).protocol || location.origin !== new URL(origin).origin)
-        return fail("The tab left the referenced website. Mention it again to grant access.");
-    const visible = element => element.isConnected && element.getClientRects().length > 0
-        && element.checkVisibility({checkOpacity: true, checkVisibilityCSS: true})
-        && !element.closest('[inert], [aria-hidden="true"]');
-    const enabled = element => !element.matches(':disabled, [aria-disabled="true"]');
-    const fillable = element => !element.readOnly && (
-        element instanceof HTMLTextAreaElement ||
-        (element instanceof HTMLInputElement &&
-            ['text', 'search', 'email', 'tel', 'url', 'number'].includes(element.type))
-    );
-    const clickable = element => !element.matches('input[type="password"], input[type="file"], a[download]');
-    const clean = (value, size) => value.replace(/[\u0000-\u001f]+/g, ' ').trim().slice(0, size)
-        .replace(/[\uD800-\uDBFF]$/, '');
-    const snapshots = globalThis.fritzBrowserSnapshots ??= new Map();
-    if (action === 'inspect_page') {
-        const selector = 'a[href], button, input:not([type="hidden"]), textarea, select, summary, [role="button"], [role="link"]';
-        const nodes = new Map();
-        const elements = [];
-        for (const element of document.querySelectorAll(selector)) {
-            if (!visible(element) || !enabled(element) || !clickable(element)) continue;
-            const id = snapshot + ':' + elements.length;
-            const label = clean(element.getAttribute('aria-label') ||
-                Array.from(element.labels ?? [], label => label.innerText).join(' ') ||
-                element.innerText || element.getAttribute('placeholder') ||
-                element.getAttribute('title') || element.getAttribute('name') || '', 120);
-            nodes.set(id, element);
-            elements.push({id, label, kind: clean(element.getAttribute('role') || element.localName, 32),
-                actions: fillable(element) ? ['click', 'fill'] : ['click']});
-            if (elements.length === 36) break;
-        }
-        snapshots.delete(session);
-        if (snapshots.size >= 16) snapshots.delete(snapshots.keys().next().value);
-        snapshots.set(session, nodes);
-        setTimeout(() => {
-            if (snapshots.get(session) === nodes) snapshots.delete(session);
-        }, 120_000);
-        return JSON.stringify({
-            title: clean(document.title, 200), url: location.href.slice(0, 2000),
-            text: (document.body?.innerText ?? '').trim().slice(0, 6500).replace(/[\uD800-\uDBFF]$/, ''),
-            elements,
-        });
-    }
-    const element = snapshots.get(session)?.get(elementID);
-    if (!element || !visible(element) || !enabled(element) || !clickable(element))
-        return fail('The element is unavailable. Inspect the page again.');
-    if (action === 'click_element') {
-        element.click();
-    } else {
-        if (!fillable(element)) return fail('Choose an editable text field from the inspection.');
-        const prototype = element instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-        const setValue = Object.getOwnPropertyDescriptor(prototype, 'value').set;
-        const previous = element.value;
-        setValue.call(element, value);
-        if (element.value !== value) {
-            setValue.call(element, previous);
-            return fail('The field rejected the requested value.');
-        }
-        element.dispatchEvent(new Event('input', {bubbles: true, composed: true}));
-        element.dispatchEvent(new Event('change', {bubbles: true}));
-    }
-    snapshots.delete(session);
-    return JSON.stringify({performed: true});
-    """#
-
 @MainActor
 extension BrowserPage {
     func runTool(_ action: BrowserPageAction, origin: URL, session: String,
-                 element: String, value: String) async -> [String: Any] {
-        guard !Task.isCancelled, !state.isLoading, state.error == nil else {
+                 element: String, value: String, cursor: String = "", reveal: String = "",
+                 isCurrent: () -> Bool = { true }) async -> [String: Any] {
+        guard !Task.isCancelled, isCurrent(), !state.isLoading, state.error == nil else {
             return ["error": "The tab is loading or unavailable. Inspect it again when it is ready."]
         }
         if action == .read {
@@ -181,18 +105,10 @@ extension BrowserPage {
             }
             #endif
         }
-        let arguments = [action.rawValue, origin.absoluteString, session, UUID().uuidString, element, value]
-        guard let encoded = try? JSONEncoder().encode(arguments),
-              let json = String(data: encoded, encoding: .utf8) else {
-            return ["error": "The browser tool arguments could not be encoded."]
-        }
-        let script = "(function(action, origin, session, snapshot, elementID, value) {\n"
-            + browserToolBody + "\n})(..." + json + ")"
-        guard let result = await evaluateToolScript(script),
-              let object = (try? JSONSerialization.jsonObject(with: Data(result.utf8))) as? [String: Any] else {
-            return ["error": "The browser tool could not complete. Inspect the live page before retrying."]
-        }
-        return object
+        return await BrowserTools.run(action, origin: origin, session: session, element: element, value: value,
+                                      cursor: cursor, reveal: reveal, isCurrent: {
+            isCurrent() && !self.state.isLoading && self.state.error == nil
+        }, evaluate: evaluateToolScript)
     }
 }
 
