@@ -119,7 +119,8 @@ individual downloads handled reminders, follow-ups and file actions on one Mac.
 
 ### Download size and memory
 
-**Download** shows the file size. **Est. RAM** shows approximate weights plus
+**List** keeps **Est. RAM** visible beside **Download** even in a narrow
+window. **Download** shows the file size. **Est. RAM** shows approximate weights plus
 KV cache for the selected cache mode, rounded to the nearest half GiB. An
 8-bit estimate has a `≅` prefix. Hover to see the reference token count used for
 each estimate. The chat window can be larger or smaller, so actual cache memory
