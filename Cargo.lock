@@ -2200,7 +2200,7 @@ dependencies = [
 [[package]]
 name = "model-catalog"
 version = "0.2.0"
-source = "git+https://github.com/gabriel/model-catalog.git?rev=7f32ed59f258a198535b57643de0691d8cb2b727#7f32ed59f258a198535b57643de0691d8cb2b727"
+source = "git+https://github.com/gabriel/model-catalog.git?rev=47fb4c3ef0d6fed82a1e302c0b4ac33fd081be86#47fb4c3ef0d6fed82a1e302c0b4ac33fd081be86"
 dependencies = [
  "ring",
  "rusqlite",

@@ -21,3 +21,7 @@
 ### Delegated checks before merging
 
 > Monitor the updated PR gabriel/fritz #432 with GitHub CLI until all automatic checks on the updated head finish. Report the exact SHA and run link. Diagnose any failures and coordinate with me before editing. Fix related failures in /Users/local/projects/fritz-catalog-scores, commit, push and recheck any changed heads. Do not merge, deploy, change runners or launch apps. Clean up your processes.
+
+### Delegated checks for merged dependencies
+
+> Recheck gabriel/fritz #432 after pinning the merged catalog and shared component. Monitor the new head with GitHub CLI until all PR checks finish. Diagnose failures and coordinate with me before editing. Fix related failures in /Users/local/projects/fritz-catalog-scores, commit, push and recheck as needed. Do not merge, deploy, change runners or launch apps. Clean up your processes and report the head and run link.

@@ -1,12 +1,12 @@
 {
-  "originHash" : "9a3342f2fdb8f563ca6ce79d6de61a9ac5aa8223899eb50dddcbad20edac0756",
+  "originHash" : "2e7f311126bd3d00e13dfb187b5d9586f91f9f5ee81518799422f94e3ffcfb8c",
   "pins" : [
     {
       "identity" : "model-catalog",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/gabriel/model-catalog.git",
       "state" : {
-        "revision" : "7f32ed59f258a198535b57643de0691d8cb2b727"
+        "revision" : "47fb4c3ef0d6fed82a1e302c0b4ac33fd081be86"
       }
     },
     {
@@ -23,7 +23,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/gabriel/swift-component-catalog.git",
       "state" : {
-        "revision" : "fb2bd7810d52b0fd8985297004a606172c79609f"
+        "revision" : "01cc1994055efe3970e3376281cd2e38209bfb7a"
       }
     },
     {
