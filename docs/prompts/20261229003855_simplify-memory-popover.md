@@ -41,3 +41,9 @@ The attached screenshot shows the idle toolbar popover with memory pressure, RAM
 > is there a metric for "memory used but can be released.. like not necessarily cached but can be paged out"
 >
 > and then maybe apps in use memory (memory we could regain by closing apps)
+
+> whatever is best
+
+## Delegated verification of the pageable estimate
+
+> Monitor the new head of gabriel/fritz #433 with the pageable memory estimate. Follow all checks through completion. Coordinate before editing, fix any related failures, commit, push and recheck as needed. No merging, deployments, app launches or local GUI tests. Clean up monitoring processes and report the tested SHA and run links. This prompt is logged.

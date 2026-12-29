@@ -295,8 +295,9 @@ the current context budget and KV cache settings.
 ## Model Status
 
 The toolbar percentage includes unused RAM and caches macOS can discard.
-Click it to check current memory pressure. **Show details** explains the
-pressure reading and shows RAM in use and swap on disk across your Mac.
+Click it to check current memory pressure. **Show details** estimates
+the app memory macOS could compress or move to disk, and shows how much
+disk space macOS uses for swap. Apps may still need the pageable memory.
 Swap can stay in use after memory pressure returns to normal.
 
 For a loaded model, **Model buffers** shows how much memory is allocated
