@@ -520,9 +520,11 @@ the following surfaces, include these behaviors:
   Check compact Context values, exact token counts in help, and the selected
   cache mode alongside the count. Check that automatic mode has no idle badge
   and shows Standard or 8-bit during chat. The live window takes precedence
-  over a saved estimate. Check that an estimate near installed RAM shows
-  Less context or Low memory and stays out of picks and Runnable. Return to
-  the window after freeing memory and verify that the budget refreshes.
+  over a saved estimate. Check that a Less context chat model appears in
+  Runnable if the minimum automatic window fits with standard or 8-bit cache.
+  Check that Low memory models stay out of Runnable and that neither warning
+  qualifies for picks. Return to the window after freeing memory and verify
+  that the budget refreshes.
   Before the first Automatic load, check that Context shows the model maximum
   and help explains startup fitting. Afterward, check that Context uses the
   latest measured Automatic fit for the active KV mode. It shows
