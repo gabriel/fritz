@@ -13,7 +13,7 @@ from http.server import ThreadingHTTPServer
 import urllib.request
 import urllib.error
 from mock_provider import Provider
-from pinned_catalog import pinned_catalog
+from pinned_catalog import catalog_snapshot, pinned_catalog
 
 ROOT = Path(__file__).resolve().parents[1]
 EXECUTABLE = Path(os.environ.get("FRITZ_TEST_BIN_DIR", ROOT / "target/debug")) / "fritz"
@@ -684,7 +684,7 @@ def main():
         assert not (Path(directory) / "Models").exists()
         # The custom-folder fixture below creates a single placeholder GGUF.
         # Split downloads require all shards at their pinned sizes.
-        catalog = json.loads(pinned_catalog().read_text())
+        catalog = catalog_snapshot(pinned_catalog().read_bytes())
         available_ids = {model["id"] for model in local_models}
         llm_pin = next(pin for pin in catalog["local_chat"]["models"]
                        if pin["id"] in available_ids and not pin.get("shards"))
@@ -740,8 +740,8 @@ def main():
         # same unsigned data remains harmless on restart in a separate CLI.
         workspace = Path(env["FRITZ_WORKSPACE_DIR"])
         workspace.mkdir(exist_ok=True)
-        pending = workspace / "model-catalog-v1.signed.pending"
-        current = workspace / "model-catalog-v1.signed"
+        pending = workspace / "model-catalog-v2.signed.pending"
+        current = workspace / "model-catalog-v2.signed"
         pending.write_bytes(pinned_catalog().read_bytes())
         invalid = send("catalog.activate", {"version": 999999})
         event = receive()

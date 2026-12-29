@@ -1,6 +1,7 @@
 import Foundation
 import ModelCatalog
 import Observation
+import SQLite3
 import Synchronization
 import XCTest
 import Fritz
@@ -8,11 +9,36 @@ import Fritz
 
 @MainActor
 final class RemoteModelCatalogTests: XCTestCase {
+    func testOfflineInventoryMatchesSQLiteDownloads() throws {
+        var db: OpaquePointer?
+        defer { sqlite3_close(db) }
+        let path = try PinnedCatalog.databaseURL().path
+        XCTAssertEqual(sqlite3_open_v2(path, &db, SQLITE_OPEN_READONLY, nil), SQLITE_OK)
+        func ids(_ sql: String) throws -> [String] {
+            var statement: OpaquePointer?
+            defer { sqlite3_finalize(statement) }
+            XCTAssertEqual(sqlite3_prepare_v2(db, sql, -1, &statement, nil), SQLITE_OK)
+            var result: [String] = []
+            var status = sqlite3_step(statement)
+            while status == SQLITE_ROW {
+                result.append(String(cString: try XCTUnwrap(sqlite3_column_text(statement, 0))))
+                status = sqlite3_step(statement)
+            }
+            XCTAssertEqual(status, SQLITE_DONE)
+            return result.sorted()
+        }
+        let snapshot = ModelCatalogSnapshot.bundled.native
+        let chat = try ids("SELECT id FROM local_models WHERE task='chat' AND status IS NOT 'unavailable'")
+        let decisions = try ids("SELECT id FROM local_models WHERE task='decision'")
+        XCTAssertEqual(snapshot.chat.map(\.id).sorted(), chat)
+        XCTAssertEqual(snapshot.decisions.map(\.id).sorted(), decisions)
+    }
+
     func testDesktopRejectsUnsignedCacheWithoutLosingOfflineModels() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
-        try PinnedCatalog.data().write(to: directory.appendingPathComponent("model-catalog-v1.signed"))
+        try Data(contentsOf: PinnedCatalog.databaseURL()).write(to: directory.appendingPathComponent("model-catalog-v2.signed"))
         let desktop = RemoteModelCatalog(workspace: directory, agent: AgentClient(executableURL: nil))
         XCTAssertNotNil(desktop.error)
         XCTAssertEqual(desktop.catalogVersion, ModelCatalogSnapshot.bundled.pricing.version)

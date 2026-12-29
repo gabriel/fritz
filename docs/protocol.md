@@ -16,10 +16,10 @@ so removing an imported provider does not repeat the import on restart.
 
 `catalog.activate` accepts `{"version":45}` and returns the installed version
 in the same shape. The Mac app stages the Ed25519 signature (64 bytes) followed
-by the original UTF-8 JSON in `model-catalog-v1.signed.pending` under
+by the original SQLite database in `model-catalog-v2.signed.pending` under
 `FRITZ_WORKSPACE_DIR`. The agent accepts no path or download URL. It checks
-the signature, version, audience, format, artifact pins and typed projections
-before atomically saving `model-catalog-v1.signed` and switching its in-memory
+the signature before opening SQLite, then checks the version, schema, artifact pins and typed projections
+before atomically saving `model-catalog-v2.signed` and switching its in-memory
 catalog. Swift updates the UI only after the matching acknowledgement.
 
 The CLI and private harnesses recheck this file at startup. The Local API also

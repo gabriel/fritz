@@ -37,6 +37,11 @@ chromium_app=$(cat dist/.last-built-app)
 test -d "$chromium_app/Contents/Frameworks/Chromium Embedded Framework.framework"
 for app in "$webkit_app" "$chromium_app"; do
   plist="$app/Contents/Info.plist"
+  test -f "$app/Contents/Resources/ModelCatalog_ModelCatalog.bundle/Contents/Resources/catalog-v2.sqlite"
+  queries="$app/Contents/Resources/ModelCatalog_ModelCatalogUpdates.bundle/Contents/Resources"
+  for resource in v1.sql native.sql chat-fields.json catalog-key.bin; do
+    test -f "$queries/$resource"
+  done
   test -f "$app/Contents/Resources/Licenses/swift-component-catalog.txt"
   test -f "$app/Contents/Resources/Licenses/Bonsplit.txt"
   cmp "$FRITZ_FREEFALL_SOURCE/LICENSE" "$app/Contents/Resources/Licenses/Freefall.txt"

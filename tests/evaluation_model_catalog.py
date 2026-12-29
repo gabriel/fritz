@@ -3,7 +3,8 @@
 from pathlib import Path, PurePosixPath
 import re
 
-from local_browser_pairing import MAX_CORPUS_BYTES, digest, encoded, file_hash, pin, require, strict_json
+from local_browser_pairing import MAX_CORPUS_BYTES, digest, encoded, file_hash, pin, require
+from pinned_catalog import catalog_snapshot
 
 
 def inspect_model(catalog, model, directory, *, decision=False):
@@ -13,7 +14,7 @@ def inspect_model(catalog, model, directory, *, decision=False):
     require(catalog_pin['bytes'] <= MAX_CORPUS_BYTES, 'Catalog exceeds bound')
     data = Path(catalog).read_bytes()
     require(digest(data) == catalog_pin['sha256'], 'Catalog changed during inspection')
-    inventory = strict_json(data)['local_decision' if decision else 'local_chat']['models']
+    inventory = catalog_snapshot(data)['local_decision' if decision else 'local_chat']['models']
     matches = [entry for entry in inventory if entry.get('id') == model]
     require(len(matches) == 1, 'Model must have one catalog manifest')
     manifest = matches[0]

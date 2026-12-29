@@ -20,13 +20,13 @@ from run_tools import ROOT, digest, grade, load_cases
 
 sys.path.insert(0, str(ROOT / "tests"))
 from evaluation_model_catalog import inspect_model
-from pinned_catalog import pinned_catalog
+from pinned_catalog import catalog_snapshot, pinned_catalog
 from local_browser_pairing import ConfigurationError
 from local_decision_inference import request as decision_request
 
 CASES = Path(__file__).with_name("local_cases.json")
 BIN = ROOT / "dist/Fritz.app/Contents/Resources"
-CATALOG = BIN / "ModelCatalog_ModelCatalog.bundle/Contents/Resources/ModelCatalog.json"
+CATALOG = BIN / "ModelCatalog_ModelCatalog.bundle/Contents/Resources/catalog-v2.sqlite"
 CONTEXT = {"contextTokens": 4096, "reserveTokens": 1024, "automaticCompaction": False}
 MAX_TURNS = 6
 DEADLINE = 180
@@ -140,7 +140,7 @@ def decide(send, connection, case):
 
 
 def evaluate(model, models, cases, output, *, context_suite):
-    decision = any(m["id"] == model for m in json.loads(CATALOG.read_text())["local_decision"]["models"])
+    decision = any(m["id"] == model for m in catalog_snapshot(CATALOG.read_bytes())["local_decision"]["models"])
     if context_suite:
         target = "decision" if decision else "chat"
         cases = [case for case in cases if case["target"] == target]

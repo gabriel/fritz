@@ -1,6 +1,6 @@
 # Fritz model catalog
 
-[ModelCatalog.json](https://github.com/gabriel/model-catalog/blob/main/Sources/ModelCatalog/ModelCatalog.json) is the source for Fritz's local download
+[catalog-v2.sqlite](https://github.com/gabriel/model-catalog/blob/main/Sources/ModelCatalog/catalog-v2.sqlite) is the source for Fritz's local download
 manifests (`local_chat` and `local_decision`), fixed remote decision model IDs
 (`remote_decision`), reviewed OpenAI chat capabilities, and supplemental remote
 metadata and pricing. Swift loads the package resource and Rust embeds the
@@ -12,8 +12,8 @@ The importer does both. Use the [refresh instructions](../local-models.md#refres
 to select Fritz's llama.cpp revision. Merging data publishes both web views and
 signed native feeds independently of an application release. Existing model IDs
 keep their artifact identity. Archive old entries and assign new IDs to new
-weights. Set `minimum_native_runtime` above 1 for models that need a newer
-engine, template or protocol, even if their GGUF architecture already exists.
+weights. Review new runtime requirements against the [compatibility policy](https://github.com/gabriel/model-catalog/blob/main/native-v1.json)
+before publishing a model that needs a newer engine, template or protocol.
 
 ## Upgrade the bundled fallback or the runtime
 
@@ -130,15 +130,15 @@ controls use the same reviewed release. Provider APIs still determine which
 models an account can use.
 
 The Mac app uses `RemoteModelCatalog(workspace:agent:)`. It revalidates
-`https://getfritz.app/catalog/native-v1.json` at launch, when Models loads
+`https://getfritz.app/catalog/v2.sqlite` at launch, when Models loads
 and every six hours while the main window is open. The shared updater coalesces
 requests, reuses verified ETags and throttles repeated checks for 15 minutes
 after success or five minutes after a network failure. **Refresh Catalog** (⌘R)
 in Local Models skips both delays and uses the same signed update path. Requests contain no
 chat content, local file inventory or account credentials.
 
-Swift validates the Ed25519 signature, audience, schema, increasing version and
-typed projections. The Rust agent independently validates the staged release
+Swift verifies the Ed25519 signature before opening SQLite read-only, then checks
+the schema, increasing version and typed projections. The Rust agent independently validates the staged release
 before committing it. Both processes keep the last accepted release on failure.
 See [the agent protocol](../protocol.md#catalog-updates). The standalone
 `RemoteModelCatalog(cacheURL:session:)` API remains available to pricing clients.

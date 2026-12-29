@@ -39,7 +39,7 @@ and `ModelCatalogUpdates`.
 Hosts using `fritz-gguf` with `chat-catalog` get the chat selection from the same
 revision without linking provider metadata or the full resource.
 
-OpenAI chat capabilities come from the shared `ModelCatalog.json` resource,
+OpenAI chat capabilities come from the shared `catalog-v2.sqlite` resource,
 also embedded by Rust. See [catalog maintenance](agents/model-capabilities.md)
 for adding verified model IDs and the getfritz.app distribution format.
 
@@ -797,7 +797,7 @@ retain their original text.
 
 ## Response usage and supplemental model metadata
 
-The shared [ModelCatalog.json](https://github.com/gabriel/model-catalog/blob/main/Sources/ModelCatalog/ModelCatalog.json) combines reviewed request capabilities
+The shared [catalog-v2.sqlite](https://github.com/gabriel/model-catalog/blob/main/Sources/ModelCatalog/catalog-v2.sqlite) combines reviewed request capabilities
 with provider metadata and pricing. Models.dev is an import source used by the
 repository maintenance script; apps fetch only the getfritz.app representation. Provider
 APIs always remain the authority for account-visible models.

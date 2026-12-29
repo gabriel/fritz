@@ -46,7 +46,7 @@ public final class RemoteModelCatalog {
 
     public convenience init(workspace: URL, agent: AgentClient) {
         self.init()
-        let url = workspace.appendingPathComponent("model-catalog-v1.signed")
+        let url = workspace.appendingPathComponent("model-catalog-v2.signed")
         let updater = NativeCatalogUpdates(app: .fritz, cacheURL: url)
         desktop = (updater, agent)
         do {
