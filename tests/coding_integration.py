@@ -107,30 +107,34 @@ def orchestration_skill(service, params):
 
 def global_chat(service, params):
     project_id, chat_id = str(uuid.uuid4()), str(uuid.uuid4())
-    exchanges = [
+    desktop_exchanges(service, params, [
         ("list_projects", {"query": "Private trip"}, {"projects": [{"projectId": project_id, "name": "Private trip"}]}),
         ("inspect_project", {"projectId": project_id}, {"currentChatId": chat_id}),
         ("search_project_chats", {"chatId": chat_id}, {"messages": [{"text": "Private ferry ticket"}]}),
-    ]
-    params["desktopTools"] = [name for name, _, _ in exchanges]
-    service.send({"id": "global", "method": "chat", "params": params})
+    ], ("Private", project_id, chat_id))
+    print("PASS: Global Chat project inspection, conversation read and activity redaction")
+
+
+def desktop_exchanges(service, params, exchanges, private):
+    turn = str(uuid.uuid4())
+    params["desktopTools"] = sorted({name for name, _, _ in exchanges})
+    service.send({"id": turn, "method": "chat", "params": params})
     while True:
         event = service.receive()
-        if event["id"] != "global":
+        if event["id"] != turn:
             assert event["type"] == "result", event
             continue
         if event["type"] == "host_tool_call":
             name, args, result = exchanges.pop(0)
             assert event["name"] == name and json.loads(event["details"]) == args, event
-            service.send({"id": "global-reply", "method": "chat.toolResult", "params": {
-                "requestId": "global", "toolCallId": event["toolCallId"], "result": result,
+            service.send({"id": "desktop-reply", "method": "chat.toolResult", "params": {
+                "requestId": turn, "toolCallId": event["toolCallId"], "result": result,
             }})
         elif event["type"] in ("tool_start", "tool_end"):
-            assert not any(value in json.dumps(event) for value in ("Private", project_id, chat_id)), event
+            assert not any(value in json.dumps(event) for value in private), event
         elif event["type"] in ("result", "error"):
             assert event["type"] == "result" and not exchanges, event
             break
-    print("PASS: Global Chat project inspection, conversation read and activity redaction")
 
 
 def main():
@@ -463,6 +467,7 @@ def main():
         host_actions = []
         receipt = "Waiting for input."
         value = ""
+        fill_started = False
         while True:
             event = service.receive()
             if event["id"] == "mismatch":
@@ -471,7 +476,10 @@ def main():
             if event["id"] != "browser":
                 assert event["type"] == "result", event
                 continue
-            if event["type"] == "host_tool_call":
+            if event["type"] == "tool_start" and event["name"] == "fill_field":
+                assert "live input" not in json.dumps(event), event
+                fill_started = True
+            elif event["type"] == "host_tool_call":
                 name, args = event["name"], json.loads(event["details"])
                 assert args["tab"] == tab["id"], event
                 host_actions.append(name)
@@ -487,17 +495,29 @@ def main():
                                          "states": {"checked": {"value": True, "source": "accessibility"}}}],
                               "truncated": False}
                 elif name == "inspect_page":
-                    result = {"text": receipt, "elements": [
-                        {"id": "note", "label": "Note"}, {"id": "apply", "label": "Apply note"},
+                    capture = str(uuid.uuid4())
+                    result = {"snapshot_id": capture, "url": tab["url"], "title": tab["title"],
+                              "truncated": len(host_actions) == 1, "handoff": False, "nodes": [
+                        {"role": {"value": "text", "source": "html"}, "text": receipt},
+                        {"role": {"value": "group", "source": "html"},
+                         "name": {"value": "Delivery", "source": "visible_text"}, "children": [
+                            {"role": {"value": "textbox", "source": "html"},
+                             "name": {"value": "Note", "source": "html"}, "ref": capture + ":0",
+                             "states": {"editable": {"value": True, "source": "html"}}},
+                            {"role": {"value": "button", "source": "html"},
+                             "name": {"value": "Apply note", "source": "visible_text"}, "ref": capture + ":1"},
+                        ]},
                     ]}
+                    if result["truncated"]:
+                        result["next_cursor"] = capture
                 elif name == "fill_field":
-                    assert args["element"] == "note"
+                    assert fill_started and args["element"] == capture + ":0" and args["value"] == "live input"
                     value = args["value"]
-                    result = {"performed": True}
+                    result = {"performed": True, "status": "verified", "accepted": True}
                 else:
-                    assert name == "click_element" and args["element"] == "apply"
+                    assert name == "click_element" and args["element"] == capture + ":1"
                     receipt = "Applied " + value
-                    result = {"performed": True}
+                    result = {"performed": True, "status": "dispatched"}
                 service.send({"id": str(uuid.uuid4()), "method": "chat.toolResult", "params": {
                     "requestId": "browser", "toolCallId": event["toolCallId"], "result": result,
                 }})
@@ -619,6 +639,16 @@ def main():
         global_chat(service, request(model="project-tools", folderPath=None, messages=[
             {"role": "user", "content": "Look up the ferry in our trip project."}
         ]))
+        field, button = str(uuid.uuid4()), str(uuid.uuid4())
+        desktop_exchanges(service, request(model="computer-use", folderPath=None, messages=[
+            {"role": "user", "content": "Edit and save the title in the shared window."}
+        ]), [
+            ("inspect_window", {}, {"items": [{"label": "Private draft", "id": field, "action": "set"}]}),
+            ("set_field", {"id": field, "text": "Private edit"}, {"valueVerified": True}),
+            ("inspect_window", {}, {"items": [{"label": "Private save", "id": button, "action": "press"}]}),
+            ("press_control", {"id": button}, {"error": "Private action declined."}),
+        ], ("Private", field, button))
+        print("PASS: Computer Use control references, edit verification, decline and activity redaction")
         service.finish()
         print("PASS: Calendar read is per-message, with a source link and redacted tool activity")
         for termination in ("cancel", "eof", "sigterm"):

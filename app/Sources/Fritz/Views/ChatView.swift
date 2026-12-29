@@ -66,6 +66,16 @@ struct ChatView: View {
             transcriptContent
         } composer: {
             WebPreview(chat: store, tabs: browserTabs)
+            if let window = store.computerWindow {
+                HStack {
+                    Label(window.title, systemImage: "macwindow")
+                        .lineLimit(1).truncationMode(.middle).help(window.title)
+                    Spacer()
+                    FritzIconButton(store.isResponding ? "Stop Sharing and Response" : "Remove Window",
+                                    systemImage: "xmark", action: store.removeWindow)
+                }
+                .font(.callout)
+            }
             if let approval = store.integrationApproval {
                 IntegrationApprovalView(approval: approval, answer: {
                     store.resolveIntegration(approval.id, approved: true, answer: $0)
@@ -121,7 +131,13 @@ struct ChatView: View {
             }
         }
         .onAppear(perform: synchronizeModel)
-        .onDisappear { selectionTask?.cancel() }
+        .onDisappear {
+            selectionTask?.cancel()
+            if !store.isResponding { store.removeWindow() }
+        }
+        .onChange(of: store.computerUseEnabled) { _, enabled in
+            if !enabled { store.removeWindow() }
+        }
         .task(id: store.workSource) {
             guard let source = store.workSource else { return }
             let previous = transcript.scroll
@@ -193,7 +209,8 @@ struct ChatView: View {
             attachments: store.attachments,
             isImportingAttachments: store.isImportingAttachments,
             addAttachments: store.addAttachments,
-            removeAttachment: store.removeAttachment
+            removeAttachment: store.removeAttachment,
+            leadingAccessory: store.computerUseEnabled ? AnyView(ComputerUseButton(chat: store)) : nil
         )
     }
 

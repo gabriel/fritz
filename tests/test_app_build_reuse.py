@@ -47,8 +47,13 @@ class AppReuseTests(unittest.TestCase):
         self.llama_source = self.root / 'dist' / 'mise' / 'llama-cpp'
         self.llama_source.mkdir(parents=True)
         (self.llama_source / 'CMakeLists.txt').touch()
+        self.freefall = self.root / 'dist' / 'mise' / 'freefall'
+        (self.freefall / 'app/Sources').mkdir(parents=True)
+        (self.freefall / 'LICENSE').touch()
+        (self.freefall / 'app/Package.swift').touch()
         self.environment = dict(os.environ, FRITZ_BUILD_CACHE_ACTIVE=str(self.root),
-                                FRITZ_DISTRIBUTION='0', FRITZ_LLAMA_SOURCE=str(self.llama_source))
+                                FRITZ_DISTRIBUTION='0', FRITZ_LLAMA_SOURCE=str(self.llama_source),
+                                FRITZ_FREEFALL_SOURCE=str(self.freefall))
         self.args = ['configuration=release', 'name=FritzDebug42', 'executable=Fritz', 'bundle=dev.fritz.fixture',
                      'version=0.1.1', 'build_number=2', 'identity=-', 'feed=', 'public_key=']
 
@@ -82,6 +87,10 @@ class AppReuseTests(unittest.TestCase):
         self.invoke('record')
         self.invoke('check')
         kernel.write_text('edited')
+        self.invoke('check', 10)
+        kernel.write_text('before')
+        self.invoke('check')
+        (self.freefall / 'app/Sources/AX.swift').write_text('edited')
         self.invoke('check', 10)
 
     def test_rejects_mutated_bundle_and_distribution_reuse(self):

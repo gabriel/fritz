@@ -38,6 +38,24 @@ class BuildCacheTests(unittest.TestCase):
     def command(self, index, *args):
         return [sys.executable, str(self.scripts[index]), *args]
 
+    def test_freefall_tracks_the_pin_without_replacing_a_checkout(self):
+        package = self.scripts[0].parent.parent / "vendor/freefall"
+        command = self.command(0, "--setup", sys.executable, "-c", "pass")
+        for pin in ("first", "updated"):
+            source = self.root / pin
+            (source / "app").mkdir(parents=True)
+            (source / "app/Package.swift").touch()
+            environment = dict(self.environment, FRITZ_FREEFALL_SOURCE=str(source))
+            subprocess.run(command, check=True, env=environment)
+            self.assertEqual(package.readlink(), source / "app")
+        package.unlink()
+        package.mkdir()
+        (package / "local").touch()
+        failure = subprocess.run(command, capture_output=True, text=True, env=environment)
+        self.assertNotEqual(failure.returncode, 0)
+        self.assertIn("Move the existing", failure.stderr)
+        self.assertTrue((package / "local").is_file())
+
     def test_build_outputs_and_package_caches_follow_their_selected_roots(self):
         for runner_isolated in (False, True):
             with self.subTest(runner_isolated=runner_isolated):

@@ -208,10 +208,22 @@ to bring back the original prompt.
 
 ## Skills
 
-A skill gives Fritz reusable instructions for a task. On Mac, choose
-**Context → Skills**, expand **Instructions** under **morning-briefing** and
-enable it. Try “Give me my morning briefing” or “/morning-briefing”. Select
-your [calendars and reminders](connected-apps.md) first to include those sources.
+A skill gives Fritz reusable instructions for a task. On Mac, open
+**Context → Skills**, expand **Instructions** to review a skill and turn it on.
+The following skills are disabled by default and use only the tools you allow.
+
+- **Browser Use** (`browser-use`) can research public pages or work with a
+  [tab you share with @](browser.md#share-a-tab-with-chat). Try “/browser-use
+  Which delivery option is selected?” with the tab mentioned in the same message.
+- **Computer Use** (`computer-use`) guides Fritz through a [shared Mac window](#computer-use),
+  [connected apps](connected-apps.md) and [attached folders](folder-actions.md).
+  Try “/computer-use Find the meeting invitation in Mail, check my calendar and draft a reply.”
+- **Morning Briefing** (`morning-briefing`) summarizes your day. Select your
+  [calendars and reminders](connected-apps.md) first, then try “/morning-briefing”.
+
+When you upgrade, Fritz adds Browser Use and Computer Use once, keeping any
+existing skills with those names. If your list is full, make space and restart
+Fritz. Removing a skill keeps it out of the list on later launches.
 
 The selected chat model sees the names and descriptions of enabled skills for
 this chat. It can request instructions with `load_skill` when you name a
@@ -220,6 +232,34 @@ reply’s activity to see which skills it actually loaded. Remote models
 receive the same enabled catalog and any instructions they load. Changes
 apply from the next message. Turning off **Skills** pauses the skills listed in
 Context while preserving individual selections.
+
+### Computer Use
+
+1. On Mac, choose a chat model with tool support. Click **Computer Use** next
+   to the paperclip, then **Open Privacy Settings** if prompted. In macOS 27.3
+   or later, click **+** under **System & App Protection Override**, choose
+   Fritz, then [choose only the app you want Fritz to control](https://support.apple.com/en-us/149699).
+   On macOS 27.0–27.2, look for **Device Control & Data Access**. On earlier
+   versions, use **Accessibility**. Return to Fritz and refresh.
+2. Choose the app and window, then click **Share Window**. Check the window
+   name above the composer and send a request, such as “Which checkboxes are
+   selected?” or “Change the title to Trip notes.”
+3. Review each proposed press or text replacement. An edit replaces the entire
+   field. A press can have consequences such as sending a message. Choose
+   **Decline** to block changes for the rest of this message.
+
+The selected model can read accessible text, field values and controls from
+that window. With a remote provider, the data goes to that provider. Answers
+can quote window contents and become part of chat history. Only share a window
+whose contents you are willing to send. Fritz skips recognized password managers
+and secure fields. Controls with the same name and action are read-only.
+Computer Use does not take screenshots, type keystrokes or
+move the pointer. Some apps expose little accessible content.
+
+Remove the window before sending to cancel sharing, or stop the response to
+end access. Share again for a later message or after changing models. Turn off
+**Context → Tool Definitions → Computer Use** to hide the picker. The optional
+skill and the `/computer-use` hint never grant window access.
 
 ### Orchestration skill
 

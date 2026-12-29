@@ -1,6 +1,7 @@
 use super::host_tools::ToolRelay;
 use anyhow::{Context, ensure};
 use fritz_harness::tools::{DynamicTool, ToolExecutionError, ToolOutput, ToolSet};
+use page_observation::PageObservation;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -25,13 +26,49 @@ pub struct BrowserTab {
 pub fn browser_tool_definitions() -> Vec<Value> {
     let tab =
         json!({"type":"string","description":"ID of a browser tab referenced in this message."});
-    let element = json!({"type":"string","description":"Element ID returned by the latest inspect_page call for this tab."});
+    let element = json!({"type":"string","maxLength":80,"description":"Full ref from the latest inspection of this tab."});
+    let cursor = json!({"type":"string","maxLength":80,"description":"The latest next_cursor for omitted content. Omit when using reveal."});
+    let reveal = json!({"type":"string","maxLength":80,"description":"Scroll this offscreen ref into view and inspect again without clicking. Omit when using cursor."});
     [
         ("read_page", "Read the main document using native browser accessibility. Use this for page text, labeled controls, and their current state. For action target IDs use inspect_page.", json!({"tab":tab}), json!(["tab"])),
-        ("inspect_page", "Find element IDs for clicking or filling controls. For read-only questions use read_page when available.", json!({"tab":tab}), json!(["tab"])),
-        ("click_element", "Click a control returned by inspect_page. Inspect again after changes to the page.", json!({"tab":tab,"element":element}), json!(["tab","element"])),
-        ("fill_field", "Fill a text field returned by inspect_page. The tool does not submit the form.", json!({"tab":tab,"element":element,"value":{"type":"string","maxLength":4000}}), json!(["tab","element","value"])),
+        ("inspect_page", "Find controls by group, name and state. Use ref to click, state.editable=true to fill. Reveal offscreen refs first. Every inspection replaces the previous refs. Leave protected steps (handoff) to the user.", json!({"tab":tab,"cursor":cursor,"reveal":reveal}), json!(["tab"])),
+        ("click_element", "Click a visible control by ref once. Inspect the result. A dispatched click alone cannot confirm success.", json!({"tab":tab,"element":element}), json!(["tab","element"])),
+        ("fill_field", "Fill one visible editable field by ref. Check accepted and inspect again. Submission is separate. Never provide passwords, verification codes or payment details.", json!({"tab":tab,"element":element,"value":{"type":"string","maxLength":4000}}), json!(["tab","element","value"])),
     ].into_iter().map(|(name, description, properties, required)| json!({"name":name,"description":description,"parameters":{"type":"object","properties":properties,"required":required,"additionalProperties":false}})).collect()
+}
+
+#[derive(Deserialize)]
+struct Inspection {
+    #[serde(flatten)]
+    page: PageObservation,
+    next_cursor: Option<String>,
+    handoff: bool,
+}
+
+// Use one renderer for both kinds of observations. Only the interactive
+// inspection can offer a continuation or request a human handoff.
+fn render_observation(name: &str, reply: Value) -> anyhow::Result<Value> {
+    let (page, cursor, handoff) = if name == "inspect_page" {
+        let inspection: Inspection =
+            serde_json::from_value(reply).context("Invalid interactive page inspection")?;
+        (inspection.page, inspection.next_cursor, inspection.handoff)
+    } else {
+        let page = serde_json::from_value(reply).context("Invalid native page observation")?;
+        (page, None, false)
+    };
+    let text = page.render_tree().map_err(anyhow::Error::msg)?;
+    let mut result = json!({"url":page.url, "text":text, "truncated":page.truncated});
+    if let Some(cursor) = cursor {
+        ensure!(
+            page.truncated && cursor == page.snapshot_id,
+            "Invalid inspection continuation"
+        );
+        result["next_cursor"] = Value::String(cursor);
+    }
+    if handoff {
+        result["handoff"] = Value::Bool(true);
+    }
+    Ok(result)
 }
 
 pub(super) fn register(
@@ -78,11 +115,8 @@ pub(super) fn register(
                         let reply = relay
                             .request(json!({"type":"host_tool_call","name":name,"details":args.to_string()}), Duration::from_secs(15), emit)
                             .await?;
-                        if name == "read_page" && reply.get("error").is_none() {
-                            let page: page_observation::PageObservation = serde_json::from_value(reply)
-                                .context("Invalid native page observation")?;
-                            let text = page.render_tree().map_err(anyhow::Error::msg)?;
-                            return Ok(json!({"url":page.url, "text":text, "truncated":page.truncated}));
+                        if matches!(name.as_str(), "read_page" | "inspect_page") && reply.get("error").is_none() {
+                            return render_observation(&name, reply);
                         }
                         Ok::<_, anyhow::Error>(reply)
                     }.await.unwrap_or_else(|error| json!({"error":error.to_string()}));

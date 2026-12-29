@@ -75,6 +75,9 @@ def fingerprint(root, settings):
     llama_source = Path(os.environ.get('FRITZ_LLAMA_SOURCE', ''))
     if not llama_source.is_absolute() or not (llama_source / 'CMakeLists.txt').is_file():
         raise ValueError('llama.cpp sources are missing. Run mise setup and build with mise build.')
+    freefall = Path(os.environ.get('FRITZ_FREEFALL_SOURCE', ''))
+    if not freefall.is_absolute() or not (freefall / 'app/Package.swift').is_file():
+        raise ValueError('Freefall sources are missing. Run mise install and mise setup.')
     cargo_home = Path(os.environ.get('CARGO_HOME', str(Path.home() / '.cargo')))
     configs = [cargo_home / name for name in ('config', 'config.toml')]
     for parent in (root, *root.parents):
@@ -97,6 +100,8 @@ def fingerprint(root, settings):
                     'C_INCLUDE_PATH', 'CPLUS_INCLUDE_PATH', 'SOURCE_DATE_EPOCH')}
     inputs = {'format': 1, 'root': str(root), 'sources': sources, 'settings': settings,
               'llama_source': inventory(llama_source),
+              'freefall': [digest(freefall / 'LICENSE'), digest(freefall / 'app/Package.swift'),
+                           inventory(freefall / 'app/Sources')],
               'tools': tools, 'os': list(os.uname()), 'environment': environment,
               'codesign': digest(Path('/usr/bin/codesign')),
               'cargo_configuration': {str(p): digest(p) if p.exists() else None for p in configs},

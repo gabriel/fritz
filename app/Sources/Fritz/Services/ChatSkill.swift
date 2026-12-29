@@ -20,20 +20,22 @@ struct ChatSkill: Codable, Equatable, Identifiable, Sendable {
 
     static let orchestrationName = "orchestration"
 
-    /// Use the same format, review flow and limits as an imported skill.
-    static let orchestration = Result<ChatSkill, Error> {
+    static let orchestration = Result { try bundled(named: orchestrationName) }
+
+    /// Use the same format and limits as an imported skill.
+    static func bundled(named name: String) throws -> Self {
         #if SWIFT_PACKAGE
         let bundle = Bundle.module
         #else
         let bundle = Bundle.main
         #endif
         guard let url = bundle.url(forResource: "SKILL", withExtension: "md",
-                                   subdirectory: "Skills/\(orchestrationName)") else {
-            throw AgentFailure(message: "The orchestration skill is missing from Fritz. Reinstall the app.")
+                                   subdirectory: "Skills/\(name)") else {
+            throw AgentFailure(message: "The \(name) skill is missing from Fritz. Reinstall the app.")
         }
         let skill = try read(url)
-        guard skill.name == orchestrationName else {
-            throw AgentFailure(message: "The bundled orchestration skill has the wrong name.")
+        guard skill.name == name else {
+            throw AgentFailure(message: "The bundled \(name) skill has the wrong name.")
         }
         return skill
     }

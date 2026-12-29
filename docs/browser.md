@@ -45,6 +45,19 @@ For example, ask a question such as “Which delivery options are selected?”
 The agent can read main-document text, control labels, and accessibility states
 through the browser’s accessibility tree without executing a script on the page.
 For the WebKit edition, allow the Fritz app you use in **System Settings → Privacy & Security → Accessibility**.
+
+For an action, Fritz inspects the main document separately. It uses nearby
+row labels, fieldset legends and dialogs to distinguish controls with the same
+name. On long pages it can inspect omitted controls and scroll a particular
+control into view before acting. Fritz checks that the control still belongs
+to the same record, stays in place and can receive input. If the page has
+changed or something covers the control, Fritz stops so it can inspect again.
+
+Fritz can check whether a field kept the text or a checkbox changed. A site
+can ignore a programmatic click, so check the page for a receipt before
+assuming a submission succeeded. Handle passwords, verification codes and
+payment details yourself. Fritz withholds controls it recognizes as sensitive.
+
 Closing a tab ends access. If it moves to a different site, mention it again.
 The model receives the reference and any content it reads through a tool call,
 including when you use a remote model.

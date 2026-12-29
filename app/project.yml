@@ -10,6 +10,8 @@ packages:
     revision: fe555ac0d014fdcb27ac9bd35f7af3596d422953
   Fritz:
     path: ..
+  Freefall:
+    path: ../vendor/freefall
   SwiftFormsUI:
     url: https://github.com/gabriel/swift-forms-ui.git
     revision: 5e31d464141e9e1037fb8adc91d1a4c541dd707a
@@ -41,7 +43,9 @@ targets:
     platform: macOS
     sources:
       - path: Sources/Fritz
-        excludes: [Skills]
+        excludes: [Skills, Browser/BrowserTools.js]
+      - path: Sources/Fritz/Browser/BrowserTools.js
+        buildPhase: resources
       - path: Sources/Fritz/Skills
         type: folder
         buildPhase: resources
@@ -75,6 +79,10 @@ targets:
         product: ToastUI
       - package: SwiftFormsUI
         product: FormsUI
+      - package: Freefall
+        product: FreefallCore
+      - package: Freefall
+        product: FreefallClient
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.fritz.app
