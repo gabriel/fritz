@@ -13,3 +13,11 @@ It hides models that can run with a shorter context or 8-bit cache
 ## Updated component tests
 
 > I pushed the corrected component pin. Continue monitoring Fritz #434 at the new head. If run 52484508927 is superseded and its Mac mini job is still queued, cancel that old run only. Leave any active Mac mini job alone. This prompt is logged.
+
+## Merge request
+
+> Merge all three PRs
+
+## Pre-merge checks
+
+> Recheck gabriel/fritz #434 after the merge request log update in /Users/local/projects/fritz-runnable. Monitor all automatic checks on the new head through completion and report the SHA and results. Coordinate with me before any edits, fix change-related failures, commit, push and recheck. No merges, app launches or local tests. This prompt is logged.
