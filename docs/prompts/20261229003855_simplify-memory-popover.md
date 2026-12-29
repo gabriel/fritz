@@ -13,3 +13,13 @@ The attached screenshot shows the idle toolbar popover with memory pressure, RAM
 ## Delegated sizing verification
 
 > Monitor gabriel/fritz #433 again after the popover sizing fix. Follow all checks on the new head with GitHub CLI. Work in /Users/local/projects/hancho-popover-fritz. Coordinate before edits, fix related failures, commit and push fixes, and recheck. Do not merge, deploy, launch apps, or run GUI tests locally. Clean up processes you start and report the SHA, results and links. This prompt is logged.
+
+## User follow-ups
+
+> what do details say show me
+
+> can you make the details a little less detailed.. even I as technical person can't really understandf from all the numbers
+
+## Delegated checks for simpler details
+
+> Monitor gabriel/fritz #433 on the updated head for simpler memory details via GitHub CLI. Work in /Users/local/projects/hancho-popover-fritz. Follow all automatic checks, diagnose failures, coordinate with me before editing, fix related failures, commit, push, and recheck any changed head. Do not merge, deploy, launch apps, or run GUI tests locally. Clean up your processes and report the tested SHA and run links. This prompt is logged.
