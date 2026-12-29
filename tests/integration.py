@@ -682,10 +682,16 @@ def main():
         assert "incompatible" in cli("local-models", "list", incompatible, success=False).stderr
         assert "incompatible" in cli("local-models", "install", incompatible, success=False).stderr
         assert not (Path(directory) / "Models").exists()
-        native_id = local_models[-1]["id"]
+        # The custom-folder fixture below creates a single placeholder GGUF.
+        # Split downloads require all shards at their pinned sizes.
+        catalog = json.loads(pinned_catalog().read_text())
+        available_ids = {model["id"] for model in local_models}
+        llm_pin = next(pin for pin in catalog["local_chat"]["models"]
+                       if pin["id"] in available_ids and not pin.get("shards"))
+        native_id = llm_pin["id"]
         cli("add-provider", "--name", "Fritz", "--provider", "fritz", "--model", native_id)
         assert "already exists" in cli("add-provider", "--name", "Same local model", "--provider", "fritz", "--model", native_id, success=False).stderr
-        other_native_id = local_models[-2]["id"]
+        other_native_id = next(model["id"] for model in local_models if model["id"] != native_id)
         cli("add-provider", "--name", "Other local model", "--provider", "fritz", "--model", other_native_id)
         cli("remove-provider", "Other local model")
         assert json.loads(cli("models", "--connection", "Fritz").stdout) == []
@@ -844,8 +850,6 @@ def main():
         assert receive()["type"] == "error"
         # Model-specific folders travel through the real pipe and survive a fresh
         # process. Existing file-presence installations avoid network/weight downloads.
-        catalog = json.loads(pinned_catalog().read_text())
-        llm_pin = next(pin for pin in catalog["local_chat"]["models"] if pin["id"] == native_id)
         decision_pin = catalog["local_decision"]["models"][0]
         for prefix, command, kind, pin, filenames in [
             ("localModels", "local-models", "fritz", llm_pin, [llm_pin["file"]]),

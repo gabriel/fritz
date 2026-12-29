@@ -24,6 +24,79 @@ fn progress(emit: &(impl Fn(Value) + Sync), downloaded: u64, total: u64, status:
     emit(json!({"type":"progress","downloaded":downloaded,"total":total,"status":status}));
 }
 
+/// One file in a catalog-pinned split GGUF. llama.cpp discovers the other
+/// files from the entry shard's numbered basename.
+#[derive(Clone, Debug, serde::Deserialize, serde::Serialize)]
+pub struct Shard {
+    pub file: String,
+    pub source_file: String,
+    pub size: u64,
+    pub sha256: String,
+}
+
+pub fn shards_present(directory: &Path, shards: &[Shard]) -> bool {
+    shards.iter().all(|part| {
+        directory
+            .join(&part.file)
+            .symlink_metadata()
+            .is_ok_and(|m| m.is_file() && m.len() == part.size)
+    })
+}
+
+pub async fn download_shards(
+    directory: &Path,
+    repository: &str,
+    revision: &str,
+    shards: &[Shard],
+    emit: &(impl Fn(Value) + Sync),
+) -> Result<()> {
+    let repo = crate::hugging_face::Repository::parse(repository)?;
+    let _storage_use = crate::storage::use_directory(directory)?;
+    let total: u64 = shards.iter().map(|part| part.size).sum();
+    let mut complete = 0;
+    // Publish the entry last. If interrupted, verify completed companions
+    // on retry and resume the partial file using the normal range downloader.
+    for part in shards.iter().rev() {
+        let path = directory.join(&part.file);
+        if path.try_exists()? {
+            progress(emit, complete, total, "checking");
+            anyhow::ensure!(
+                shards_present(directory, std::slice::from_ref(part)),
+                "Check the size of {} in model storage before retrying.",
+                part.file
+            );
+            let mut hash = Sha256::new();
+            hash_prefix(&File::open(path)?, part.size, &mut hash).await?;
+            anyhow::ensure!(
+                hex::encode(hash.finalize()) == part.sha256,
+                "{} failed checksum verification. Check the model storage folder.",
+                part.file
+            );
+        } else {
+            let url = repo.download_url(revision, &part.source_file);
+            download_file(
+                directory,
+                url.as_str(),
+                &part.file,
+                part.size,
+                &part.sha256,
+                &|mut event| {
+                    if event["status"] != "ready" {
+                        event["total"] = total.into();
+                        event["downloaded"] =
+                            (complete + event["downloaded"].as_u64().unwrap()).into();
+                        emit(event);
+                    }
+                },
+            )
+            .await?;
+        }
+        complete += part.size;
+    }
+    progress(emit, complete, total, "ready");
+    Ok(())
+}
+
 pub async fn download_file(
     directory: &Path,
     url: &str,
@@ -244,6 +317,42 @@ mod tests {
         emit: &(impl Fn(Value) + Sync),
     ) -> Result<()> {
         download_file(directory, url, &pin.file, pin.size, &pin.sha256, emit).await
+    }
+
+    #[tokio::test]
+    async fn split_install_resumes_verified_parts_and_reports_one_total() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let directory = temp.path();
+        let parts = ["first", "second"].map(|name| Shard {
+            file: format!("{name}.gguf"),
+            source_file: format!("folder/{name}.gguf"),
+            size: name.len() as u64,
+            sha256: hex::encode(Sha256::digest(name.as_bytes())),
+        });
+        let events = Mutex::new(Vec::new());
+        let emit = |event| events.lock().unwrap().push(event);
+        let install = || download_shards(directory, "org/repo", "revision", &parts, &emit);
+        let companion = directory.join(&parts[1].file);
+        fs::write(&companion, b"broken")?;
+        assert!(
+            install()
+                .await
+                .unwrap_err()
+                .to_string()
+                .contains("checksum")
+        );
+        assert!(!shards_present(directory, &parts));
+        fs::write(&companion, b"second")?;
+        fs::write(directory.join(".first.gguf.partial"), b"first")?;
+        install().await?;
+        assert!(shards_present(directory, &parts));
+        let events = events.into_inner().unwrap();
+        assert!(events.iter().all(|e| e["total"] == 11));
+        assert_eq!(events.iter().filter(|e| e["status"] == "ready").count(), 1);
+        assert_eq!(events.last().unwrap()["downloaded"], 11);
+        fs::write(companion, b"short")?;
+        assert!(!shards_present(directory, &parts));
+        Ok(())
     }
 
     #[tokio::test]

@@ -192,10 +192,22 @@ static size_t qwen4_lazy_table_bytes(const char * path, ggml_backend_dev_t gpu) 
     ggml_backend_dev_props props{};
     ggml_backend_dev_get_props(gpu, &props);
     if (!props.caps.mmap_support) return 0;
-    const std::unique_ptr<gguf_context, decltype(&gguf_free)> metadata{
+    std::unique_ptr<gguf_context, decltype(&gguf_free)> metadata{
         gguf_init_from_file(path, {true, nullptr}), gguf_free
     };
     if (!metadata) return 0;
+    // Unsloth puts the lazy lookup tensor alone in the second GGUF.
+    // Only follow the numbered companion of a declared two-part model.
+    const auto split = gguf_find_key(metadata.get(), "split.count");
+    if (split >= 0 && gguf_get_kv_type(metadata.get(), split) == GGUF_TYPE_UINT16 &&
+        gguf_get_val_u16(metadata.get(), split) == 2) {
+        std::string prefix(std::strlen(path) + 1, '\0');
+        std::string second(prefix.size(), '\0');
+        if (!llama_split_prefix(prefix.data(), prefix.size(), path, 0, 2)) return 0;
+        llama_split_path(second.data(), second.size(), prefix.c_str(), 1, 2);
+        metadata.reset(gguf_init_from_file(second.c_str(), {true, nullptr}));
+        if (!metadata) return 0;
+    }
     const auto tensor = gguf_find_tensor(metadata.get(), "per_layer_token_embd.weight");
     const size_t bytes = tensor < 0 ? 0 : gguf_get_tensor_size(metadata.get(), tensor);
     // llama.cpp's default lazy mode maps this table on demand above 4 GiB.

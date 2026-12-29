@@ -28,6 +28,8 @@ pub struct Manifest {
     status: Option<String>,
     #[serde(default)]
     source_file: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) shards: Vec<fritz_gguf::download::Shard>,
     pub size: u64,
     pub sha256: String,
 }
@@ -38,6 +40,11 @@ pub(crate) struct ContextLimit {
 }
 
 impl Manifest {
+    fn installed(&self, directory: &Path) -> bool {
+        directory.join(&self.file).is_file()
+            && fritz_gguf::download::shards_present(directory, &self.shards)
+    }
+
     pub(crate) fn is_supported(&self) -> bool {
         self.status.as_deref() != Some("unavailable")
     }
@@ -143,7 +150,7 @@ impl ModelStore {
         let pin = manifest(model_id)?;
         pin.ensure_available()?;
         let path = self.directory_for(model_id).join(&pin.file);
-        if path.is_file() {
+        if pin.installed(self.directory_for(model_id)) {
             Ok(path)
         } else {
             Err(anyhow!(format!(
@@ -162,6 +169,16 @@ impl ModelStore {
     pub async fn download(&self, model_id: &str, emit: &(impl Fn(Value) + Sync)) -> Result<()> {
         let pin = manifest(model_id)?;
         pin.ensure_available()?;
+        if !pin.shards.is_empty() {
+            return fritz_gguf::download::download_shards(
+                self.directory_for(model_id),
+                &pin.repository,
+                &pin.revision,
+                &pin.shards,
+                emit,
+            )
+            .await;
+        }
         let url = pin.download_url()?;
         download_file(
             self.directory_for(model_id),
@@ -210,7 +227,7 @@ impl ModelStore {
         for pin in pins {
             let directory = self.directory_for(&pin.id);
             let path = directory.join(&pin.file);
-            let installed = path.is_file();
+            let installed = pin.installed(directory);
             models.push(
                 json!({"id":pin.id,"name":pin.name,"size":pin.size,"installed":installed,
                     "path":installed.then_some(path), "directory":directory}),
