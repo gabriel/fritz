@@ -117,12 +117,11 @@ follow-up questions, time calculations, file actions and reminder intent.
    Open **Project Settings** beside a project to update its default model,
    folder or Orchestration. The toolbar shows the selected project in the center
    and [**Tasks and Artifacts**](docs/chat.md#tasks-and-artifacts) beside **Model Status** on the right.
-   Open **Model Status** to see how much [available memory](docs/local-models.md#model-status)
-   is free or cached and how much macOS may need to page out. For a loaded chat
-   model, check its buffers, context window, batch and microbatch sizes,
-   and KV cache precision. Disk-backed weights appear separately. After a call,
-   check the remaining context and how many prompt tokens it reused. Select the model for the active
-   cache mode, time to first visible text and output tokens per second.
+   Open [**Model Status**](docs/local-models.md#model-status) to check memory
+   pressure and how much RAM is free or cached. **Details** explains
+   pressure and shows where a loaded model uses memory. Select the model
+   for the active cache mode, time to first visible text and output tokens
+   per second.
    Find earlier conversations in **Previous Chats** in the toolbar. Choosing a
    chat or Plan model sets that project’s default for new chats. With
    Orchestration enabled, the composer shows short names such as **Astra / Sol / Luna**.

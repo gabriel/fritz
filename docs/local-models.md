@@ -296,24 +296,16 @@ the current context budget and KV cache settings.
 
 ## Model Status
 
-The upper-right toolbar shows the share of physical memory that is free
-or cached. Click the percentage to compare two categories in GiB.
+The toolbar percentage includes unused RAM and caches macOS can discard.
+Click it to see pressure on the **Overview** tab. **Details** estimates
+the app memory macOS could compress or move to disk, and shows how much
+disk space macOS uses for swap. Apps may still need the pageable memory.
+Swap can stay in use after memory pressure returns to normal.
 
-- **Free and cached** includes unused memory and caches macOS can discard.
-- **Pageable app memory** is in use. To reclaim it, macOS may need to
-  compress data or move it to disk, which can slow down other apps.
-
-On a 32 GiB Mac with 11.5 GiB free or cached and 7.75 GiB of pageable app
-memory, the toolbar shows **36% free + cached**. The popover also shows
-**60%** including pageable memory. Fritz's [budget for loading models](#context-and-memory)
-excludes pageable app memory and keeps a reserve for other work.
-
-While the popover is open, it refreshes pressure, wired and compressed
-memory, swap used and swap traffic about once per second. These figures
-cover the whole Mac. The model section lists its allocated buffers, usable
-context, batch and microbatch sizes, and KV precision. Input includes
-the reused prompt tokens. **Context remaining** subtracts the last input
-and output from the window, before reserving room for the next reply.
+For a loaded model, **Model buffers** shows how much memory is allocated
+to the model. **Details** breaks this down into model weights,
+conversation cache and working space. **Context used** includes both the
+input and the reply from the last call, including any reused input.
 
 When a local model is active, its short name appears first, as in **Inkling 2 · 36% free + cached**.
 A green dot means a local model is loaded or running. An orange clock indicates
