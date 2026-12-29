@@ -23,7 +23,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/gabriel/swift-component-catalog.git",
       "state" : {
-        "revision" : "4da30692e951749fe6622363420226a14384e42e"
+        "revision" : "a5e52d514562438c8c8c66e2155cd40255527b17"
       }
     },
     {
