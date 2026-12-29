@@ -792,6 +792,32 @@ private extension WorkspaceStore {
         XCTAssertFalse(settings.decisionToolEnabled)
     }
 
+    func testNamedLocalPresetsRunEveryRoleOnThatFamily() throws {
+        func installed(_ id: String) -> ChatModelOption {
+            ChatModelOption(connection: ProviderConnection(name: id, provider: .fritz, modelID: id))
+        }
+        let remote = ChatModelOption(connection: ProviderConnection(name: "Remote", provider: .openAI, modelID: "gpt-6.3-astra"))
+        let glimmer = installed("muse-glimmer-30b-q4_k_m")
+        let qwen4 = installed("qwen4-35b-a3b-iq3_xxs")
+        let olderQwen = installed("qwen2.5-1.5b-instruct-q4_k_m")
+        let abliteratedQwen4 = installed("gguf-39261ddf8bc20ca7")
+        func presets(_ models: [ChatModelOption]) -> OrchestrationPresets {
+            OrchestrationPresets(plan: remote, workerID: nil, models: [remote] + models,
+                                 catalog: NativeModelDescriptor.catalog, inventory: nil)
+        }
+        let both = presets([olderQwen, abliteratedQwen4, qwen4, glimmer])
+        for (family, model) in [(OrchestrationPresets.LocalFamily.museGlimmer, glimmer), (.qwen4, qwen4)] {
+            let preset = try XCTUnwrap(both.families[family])
+            XCTAssertEqual(preset.plan.id, model.id)
+            XCTAssertEqual(preset.worker.id, model.id)
+            XCTAssertNil(preset.fast)
+            XCTAssertNil(preset.decision)
+        }
+        XCTAssertEqual(both.hybrid?.worker.id, glimmer.id, "Prefer Muse Glimmer over a larger download")
+        XCTAssertEqual(presets([olderQwen, abliteratedQwen4, qwen4]).hybrid?.worker.id, qwen4.id)
+        XCTAssertTrue(presets([olderQwen, abliteratedQwen4]).families.isEmpty)
+    }
+
     func testHybridWithoutLocalRouterUsesFixedWorkersEvenWithRemoteDecisions() throws {
         let remote = ChatModelOption(connection: ProviderConnection(name: "Remote", provider: .anthropic, modelID: "custom"))
         let local = ChatModelOption(connection: ProviderConnection(name: "Local", provider: .fritz, modelID: "installed"))

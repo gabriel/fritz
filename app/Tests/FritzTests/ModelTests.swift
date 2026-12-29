@@ -26,9 +26,9 @@ final class ModelTests: XCTestCase {
         let models = catalog.chatModels
         let previews: [(AIProviderKind, String)] = [
             (.openAI, "Astra / Sol / Luna"),
-            (.anthropic, "Opus / Sonnet / Haiku"),
-            (.openRouter, "Opus / Sonnet / Haiku"),
-            (.gemini, "Carbon / Hydrogen / Flash"),
+            (.anthropic, "Opus / Sonnet"),
+            (.openRouter, "Opus / Sonnet"),
+            (.gemini, "Carbon / Helium / Flash"),
         ]
         for (provider, title) in previews {
             let plan = try XCTUnwrap(OrchestrationPresets.providerPlan(for: .adapter(provider), current: nil, in: models))
@@ -40,6 +40,20 @@ final class ModelTests: XCTestCase {
                 XCTAssertEqual(catalog.metadata(provider: provider, modelID: model.modelID)?["tool_call"], .bool(true))
             }
         }
+    }
+
+    @MainActor func testAnthropicRolesUseTheNewestModelsTheConnectionOffers() throws {
+        let connection = ProviderConnection(name: "Work", provider: .anthropic, modelID: "claude-haiku-5-5")
+        func roles(_ ids: [String]) throws -> [String?] {
+            let models = ids.map { ChatModelOption(connection: connection, model: .init(id: $0, displayName: $0)) }
+            let plan = try XCTUnwrap(OrchestrationPresets.providerPlan(for: .adapter(.anthropic), current: nil, in: models))
+            let workers = ProjectModelRecommendations.workers(for: plan, in: models, catalog: RemoteModelCatalog())
+            return [plan.modelID, workers.worker.modelID, workers.fast?.modelID]
+        }
+        let older = ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"]
+        XCTAssertEqual(try roles(older), ["claude-opus-5-5", "claude-sonnet-5-5", "claude-sonnet-5-5"])
+        XCTAssertEqual(try roles(older + ["claude-sonnet-5-6", "claude-opus-5-6"]),
+                       ["claude-opus-5-6", "claude-sonnet-5-6", "claude-sonnet-5-6"])
     }
 
     @MainActor func testNewProjectMatchesDecisionSetupToProviderAndHardware() throws {

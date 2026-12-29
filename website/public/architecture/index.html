@@ -249,7 +249,7 @@
       </header>
       <div>
         <h3>Filter candidates before classification</h3>
-        <p>The agent resolves the user’s explicit Default, Fast and Reasoning targets. Local presets share the resident Plan model with Default. With Remote Plan + Local Workers, the remote model plans and writes the answer from local reports. Fast can use a separate local model. Complex assignments stay with Default in these presets. A local chat requires <code>includeLocalChats</code> to use routing or remote workers.</p>
+        <p>The agent resolves the user’s explicit Default, Fast and Reasoning targets. Local presets, including Muse Glimmer and Qwen4, share the resident Plan model with Default. With Remote Plan + Local Workers, the remote model plans and writes the answer from local reports. Fast can use a separate local model. Complex assignments stay with Default in these presets. A local chat requires <code>includeLocalChats</code> to use routing or remote workers.</p>
         <p>The harness builds a <code>Capabilities</code> snapshot per role. <code>Candidates::resolve</code> checks residency, text output, tool support for a named source and estimated input size. The harness accepts supported tool emulation. Custom endpoints with unknown capabilities can still fail at runtime.</p>
         <p>The estimate includes the worker system prompt, source tool schemas and assignment with empty reports. The reservation for output reduces the input budget. Execution checks the actual context again with dependency reports. A worker reuses the chat’s reported limits only when its connection and model both match.</p>
         <h3>Classify the remaining choices</h3>

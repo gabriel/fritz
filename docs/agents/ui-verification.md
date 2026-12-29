@@ -54,8 +54,8 @@ the following surfaces, include these behaviors:
   without changing the draft. Save and verify the
   choices after relaunch.
   Verify Astra / Sol / Luna appears when collapsed, with full model names
-  in the pickers. Check Opus / Sonnet / Haiku for Anthropic and OpenRouter
-  and Carbon / Hydrogen / Flash for Gemini. Check duplicate connection names,
+  in the pickers. Check Opus / Sonnet for Anthropic and OpenRouter
+  and Carbon / Helium / Flash for Gemini. Check duplicate connection names,
   missing models and keyboard disclosure. Verify there is no Optimization
   picker in setup or Advanced. Verify that Advanced shows Instructions
   and worker access only. Check decision setup and cancellation. Verify the
@@ -69,8 +69,9 @@ the following surfaces, include these behaviors:
   Custom and confirm the roles stay editable, including Provider in setup
   and Project Settings. Save, reopen and check Custom even when the roles
   match a preset. Change Fast alone and verify the preset reads Custom.
-  In setup, Project Settings and the composer, apply Local, Local with
-  Routing and Remote Plan + Local Workers. Check missing downloads and
+  In setup, Project Settings and the composer, apply Muse Glimmer, Qwen4,
+  Local, Local with Routing and Remote Plan + Local Workers. Check that
+  each named preset is disabled until that model is installed. Check missing downloads and
   connections, a shared or separate Fast model, switching remote providers,
   Cancel and Save. Verify local-only source restrictions survive each preset.
   Reopen the project and compare the saved roles. With a remote planner,
