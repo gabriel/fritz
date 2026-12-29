@@ -39,6 +39,7 @@ pub(crate) async fn import(
         ollama_tag: None,
         status: None,
         source_file: Some(download.source_file.clone()),
+        shards: vec![],
         size: download.size,
         sha256: download.sha256.clone(),
     };

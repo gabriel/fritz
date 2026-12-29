@@ -7,7 +7,7 @@
     "deploy": "wrangler deploy --keep-vars"
   },
   "devDependencies": {
-    "@gabriel/model-catalog": "https://codeload.github.com/gabriel/model-catalog/tar.gz/ecb0289f6ca92340bdb1a8503141a75b6737d34e",
+    "@gabriel/model-catalog": "https://codeload.github.com/gabriel/model-catalog/tar.gz/2f26ea69dea730cff111d7cecf44aa9dc707bdbc",
     "marked": "18.4.2",
     "wrangler": "4.166.0"
   }

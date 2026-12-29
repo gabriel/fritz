@@ -46,11 +46,21 @@ fn artifacts() -> Result<Vec<Artifact>> {
     Ok(crate::local::models::all_pins()
         .iter()
         .chain(imports.iter())
-        .map(|p| Artifact {
-            id: p.id.clone(),
-            file: p.file.clone(),
-            size: p.size,
-            hash: p.sha256.clone(),
+        .flat_map(|p| {
+            let single = p.shards.is_empty().then(|| Artifact {
+                id: p.id.clone(),
+                file: p.file.clone(),
+                size: p.size,
+                hash: p.sha256.clone(),
+            });
+            single
+                .into_iter()
+                .chain(p.shards.iter().map(|part| Artifact {
+                    id: p.id.clone(),
+                    file: part.file.clone(),
+                    size: part.size,
+                    hash: part.sha256.clone(),
+                }))
         })
         .chain(crate::decision::local::catalog().iter().flat_map(|p| {
             p.files.iter().map(|f| Artifact {

@@ -18,7 +18,7 @@ def inspect_model(catalog, model, directory, *, decision=False):
     require(len(matches) == 1, 'Model must have one catalog manifest')
     manifest = matches[0]
     require(isinstance(manifest.get('revision'), str) and manifest['revision'], 'Manifest revision missing')
-    files = manifest.get('files') if decision else [manifest]
+    files = manifest.get('files') if decision else manifest.get('shards', [manifest])
     require(isinstance(files, list) and files, 'Manifest files missing')
 
     root, artifacts, names = directory.resolve(), [], set()

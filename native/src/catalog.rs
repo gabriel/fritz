@@ -21,6 +21,8 @@ pub struct ChatModel {
     repository: String,
     revision: String,
     source_file: Option<String>,
+    #[serde(default)]
+    shards: Vec<crate::download::Shard>,
     sha256: String,
 }
 
@@ -79,7 +81,22 @@ impl ChatModel {
         crate::thinking::settings(option, effort, self.disable_thinking)
     }
 
+    pub fn installed(&self, directory: &Path) -> bool {
+        directory.join(&self.file).is_file()
+            && crate::download::shards_present(directory, &self.shards)
+    }
+
     pub async fn download(&self, directory: &Path, emit: &(impl Fn(Value) + Sync)) -> Result<()> {
+        if !self.shards.is_empty() {
+            return crate::download::download_shards(
+                directory,
+                &self.repository,
+                &self.revision,
+                &self.shards,
+                emit,
+            )
+            .await;
+        }
         let url = Repository::parse(&self.repository)?.download_url(
             &self.revision,
             self.source_file.as_deref().unwrap_or(&self.file),
@@ -104,6 +121,9 @@ mod tests {
     fn replacement_is_typed_transactional_and_session_local() {
         let mut catalog = ChatCatalog::default();
         let mut models: Vec<Value> = serde_json::from_slice(CHAT_MODELS.to_bytes()).unwrap();
+        // Exercise a legacy single-file update. Split models arrive in a
+        // separate array on the wire and are merged by updates::verify.
+        models.retain(|m| m.get("shards").is_none());
         let mut extra = models[0].clone();
         extra["id"] = "additional-gguf".into();
         extra["file"] = "additional.gguf".into();

@@ -46,8 +46,13 @@ download running. Reopen it to check progress or stop the download.
 
 Local Models opens with **Local**, **List** and **Score** selected. Higher
 scores come first. Hover over a score or expand a download to see the
-evidence. Language models have a capability score out of 100. Other model
-types have separate tasks and show a dash.
+evidence. Other model types have separate tasks and show a dash.
+
+Qwen4 35B A3B uses the [Artificial Analysis Intelligence Index](https://artificialanalysis.ai/models/qwen4-35b-a3b)
+of 24 at Xhigh for every build. The index describes the base model and uses
+a different scale from the local scores below. Unsloth downloads include
+both the main GGUF and its disk-backed lookup table. Keep both files in
+the same directory.
 
 **Popularity** shows the all-time [Hugging Face download count](https://huggingface.co/docs/hub/models-download-stats)
 for a repository. Hover to see its name and the date the catalog collected
@@ -55,7 +60,7 @@ the count. Files from one repository share a total. Ollama listings and
 other sources without a published count show a dash. Click **Popularity**
 to see the most downloaded repositories first. It has no effect on Score.
 
-An unmarked score is the median quality for that GGUF across selected
+A direct local score is the median quality for that GGUF across selected
 [Kingy Local AI Scoreboard](https://kingy.ai/local-ai-scoreboard/) runs.
 Kingy AI tests nine tasks three times each. Fritz compares the full file
 hash and uses Mac results when available, then other consumer hardware.
