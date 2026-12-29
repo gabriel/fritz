@@ -24,8 +24,10 @@ uses the latest verified catalog or the copy shipped with the app.
 Compare [local models](https://getfritz.app/catalog#local) by download size,
 estimated RAM and context window, or check [remote models](https://getfritz.app/catalog#remote)
 for provider pricing and limits. Filter by capabilities such as reasoning and
-tool use. **Models → Local Models…** opens with the highest capability
-[**Score**](docs/local-models.md#compare-models) first. Sort by **Popularity**
+tool use. **Models → Local Models…** opens with the highest
+[**Score**](docs/local-models.md#compare-models) first. The shared catalog supplies
+the Artificial Analysis Intelligence Index. A dash means no published score.
+Sort by **Popularity**
 for all-time Hugging Face downloads across each repository. Choose **Families**
 to browse by family and major version. Click the filter icon on a family
 to compare its versions. Expand a model to see how the score was determined,
