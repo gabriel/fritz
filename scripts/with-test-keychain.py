@@ -51,7 +51,12 @@ def main():
             security("list-keychains", "-d", "user", "-s", keychain)
             security("default-keychain", "-d", "user", "-s", keychain)
             process = subprocess.Popen(sys.argv[1:], start_new_session=True)
-            return process.wait()
+            # Start the deadline after acquiring the shared desktop. Keep this
+            # wrapper alive to stop the test group and restore both preferences.
+            try:
+                return process.wait(timeout=15 * 60)
+            except subprocess.TimeoutExpired:
+                raise SystemExit("Fritz tests exceeded 15 minutes in the shared GUI session.") from None
         finally:
             if process is not None and process.poll() is None:
                 os.killpg(process.pid, signal.SIGTERM)

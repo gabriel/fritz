@@ -9,3 +9,9 @@ The Tart CI seems very slow and stuff is queued for long waits
 ## Delegated CI monitoring
 
 Monitor the open PR on codex/prioritize-tart-prs in gabriel/fritz from ~/projects/fritz-tart-ci until all CI checks on the latest head finish. Check the job routing and report results with links and queue and execution times. If CI fails, investigate and fix failures caused by this change in this worktree, commit, push and monitor again. Preserve unrelated changes and services. Do not merge, cancel active jobs, rerun unrelated builds, or launch local app tests. If there is a blocker, report the evidence. Follow AGENTS.md and use a 60 second polling interval.
+
+## Follow-up requests
+
+Should we add more CPU and memory to the VM? Can we have the VM share CPU amd memory with system instead of partitioning and taking it?
+
+Also "They’re still waiting behind earlier builds." Why is this... I think we need to fix the serial blocking.

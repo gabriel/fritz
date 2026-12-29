@@ -280,8 +280,10 @@ preparation releases its build-cache locks before waiting for the session.
 When the prepared artifacts remain fresh, compilation and Clippy no longer
 occupy the login-session lock. This reduces contention with REL and other Fritz runs,
 but does not eliminate runner scheduling or cache-lock waits.
-The job's 300-minute timeout includes waiting
-for other jobs in the dedicated CI account as well as its own checks. The wrapper gives the
+The job's 300-minute timeout includes the wait for other jobs in the dedicated
+CI account. Once Fritz holds the session, the Keychain wrapper limits its
+test command to 15 minutes. On timeout it stops the test process group and
+restores the original preferences before releasing the session. The wrapper gives the
 job a temporary Keychain for synthetic credentials and attempts to restore its
 original default and search list on success, failure, SIGINT, or SIGTERM. Forced
 termination or a machine failure can bypass cleanup; using a dedicated account
