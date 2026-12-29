@@ -13,3 +13,11 @@
 ## Delegated PR monitoring
 
 > Monitor every automatic check on the open gabriel/fritz PR for codex/catalog-scores until completion using GitHub CLI. Work only in /Users/local/projects/fritz-catalog-scores. Diagnose failures and coordinate with me before editing. Fix change-related failures, commit and push any necessary fixes and recheck each updated head until green. Preserve access controls, CI coverage and unrelated work. Do not merge, deploy, publish, change runners, launch apps or run GUI tests locally. Clean up any processes you start. Report the verified head, checks and run links. This prompt is logged in docs/prompts/20261228221129_publish-catalog-scores.md.
+
+## Merge request
+
+> merge all
+
+### Delegated checks before merging
+
+> Monitor the updated PR gabriel/fritz #432 with GitHub CLI until all automatic checks on the updated head finish. Report the exact SHA and run link. Diagnose any failures and coordinate with me before editing. Fix related failures in /Users/local/projects/fritz-catalog-scores, commit, push and recheck any changed heads. Do not merge, deploy, change runners or launch apps. Clean up your processes.
