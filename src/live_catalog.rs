@@ -15,7 +15,7 @@ use std::{
     sync::{Arc, LazyLock, Mutex, OnceLock, RwLock},
 };
 
-const FILENAME: &str = "model-catalog-v1.signed";
+const FILENAME: &str = "model-catalog-v2.signed";
 
 pub(crate) struct Catalog {
     version: u64,
@@ -63,7 +63,8 @@ impl Catalog {
 }
 
 static ACTIVE: LazyLock<RwLock<Arc<Catalog>>> = LazyLock::new(|| {
-    let data = serde_json::from_str(crate::MODEL_CATALOG_JSON).expect("checked-in catalog");
+    // model-catalog builds this typed input from the pinned SQLite database.
+    let data = serde_json::from_str(model_catalog::JSON).expect("checked-in catalog");
     RwLock::new(Arc::new(
         Catalog::parse(data).expect("checked-in catalog sections"),
     ))

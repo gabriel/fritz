@@ -825,7 +825,7 @@ mod tests {
                 "bosun":hex::encode(Sha256::digest(include_bytes!("bosun.rs"))),
                 "local":hex::encode(Sha256::digest(include_bytes!("../local.rs"))),
                 "harness":hex::encode(Sha256::digest(include_bytes!("../harness.rs"))),
-                "catalog":hex::encode(Sha256::digest(crate::MODEL_CATALOG_JSON.as_bytes()))
+                "catalog":hex::encode(Sha256::digest(model_catalog::DATABASE))
             },
             "model":pin.id,"revision":pin.revision,"engine_revision":crate::local::native::REVISION,
             "artifacts":artifacts,"rows":[],"cleanup":null
@@ -950,7 +950,7 @@ mod tests {
                 "bosun":hex::encode(Sha256::digest(include_bytes!("bosun.rs"))),
                 "local":hex::encode(Sha256::digest(include_bytes!("../local.rs"))),
                 "harness":hex::encode(Sha256::digest(include_bytes!("../harness.rs"))),
-                "catalog":hex::encode(Sha256::digest(crate::MODEL_CATALOG_JSON.as_bytes()))
+                "catalog":hex::encode(Sha256::digest(model_catalog::DATABASE))
             },
             "cpu_reference_path":cpu_path,"cpu_reference_sha256":null,
             "compiler_reference_sha256":hex::encode(Sha256::digest(include_bytes!("../../../tests/fixtures/bosun-compiler-reference.json"))),

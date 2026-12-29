@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
-import catalog from "@gabriel/model-catalog/catalog.json" with { type: "json" };
+import { catalog } from "@gabriel/model-catalog";
 
 const WORKER_ROUTES = new Set(["/download", "/appcast.xml", "/catalog"]);
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");

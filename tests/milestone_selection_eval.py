@@ -348,7 +348,7 @@ def prepare(options):
     core.require(readiness['sha256']==options.readiness_receipt_sha256,'Frozen readiness receipt SHA mismatch')
     binaries=core.inspect_binaries(options.bin_dir);catalogs=Path(options.bin_dir)/'ModelCatalog_ModelCatalog.bundle/Contents/Resources'
     validate_readiness(receipt,options.resident_ready,binaries['decision']['sha256'])
-    catalog = catalogs / 'ModelCatalog.json'
+    catalog = catalogs / 'catalog-v2.sqlite'
     models = {
         HOST: catalog_inspection.inspect_model(catalog, HOST, options.models_directory),
         DECISION: catalog_inspection.inspect_model(catalog, DECISION, options.decision_models_directory, decision=True),

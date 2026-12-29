@@ -7,8 +7,6 @@
 //! [`harness::run`] accepts explicit connection/credential input; its folder
 //! actions execute with the current user's permissions, not an OS sandbox.
 
-pub(crate) const MODEL_CATALOG_JSON: &str = model_catalog::JSON;
-
 pub mod config;
 pub mod decision;
 pub mod decision_client;

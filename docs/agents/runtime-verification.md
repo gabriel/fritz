@@ -500,7 +500,7 @@ The root `Package.swift` publishes `Fritz`, `FritzModelsRuntime`, `FritzState` a
 `FritzUpdates`. The app package and Xcode target consume them and pin the same
 [Swift Component Catalog](https://github.com/gabriel/swift-component-catalog) revision.
 Use `mise test` for library, catalog and application tests on the Mac mini. The model catalog lives
-in [ModelCatalog.json](https://github.com/gabriel/model-catalog/blob/main/Sources/ModelCatalog/ModelCatalog.json) and is consumed by both Swift and Rust.
+in [catalog-v2.sqlite](https://github.com/gabriel/model-catalog/blob/main/Sources/ModelCatalog/catalog-v2.sqlite) and is consumed by both Swift and Rust.
 The staged Xcode app must include the model catalog, Sparkle and Textual
 resources, plus the component catalog and Bonsplit notices. See [the library guide](../libraries.md).
 
