@@ -21,3 +21,11 @@ The screenshot shows the 22 variants of Qwen 4 35B in Local Models.
 ## Recheck coordination
 
 > Please hold off pushing the pins to Hancho until I tell you my screenshot consistency fix is ready. I will stage it and you can include it with your pin change. Please include this prompt log update too.
+
+## User follow-up
+
+> Merge all three in order and update the pins
+
+## Delegated pre-merge verification
+
+> Recheck gabriel/fritz #445 in /Users/local/projects/hancho-recommended-fritz after the merge request and any pin updates. Follow the latest head through all automatic checks. Coordinate before edits, fix change-related failures, push and recheck every updated head. No merges, releases, local app launches or GUI tests. Clean up your processes and report the tested SHA, run link, results and blockers. This prompt is logged.
