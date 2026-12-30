@@ -7,17 +7,17 @@ options:
 packages:
   SwiftComponentCatalog:
     url: https://github.com/gabriel/swift-component-catalog.git
-    revision: 147c47de5dcf5bd3e450a38a396e3d4f856e075b
+    revision: 02d7fc790c0522fa386e3d15660ef0aa62b133f7
   Fritz:
     path: ..
   Freefall:
     path: ../vendor/freefall
   SwiftFormsUI:
     url: https://github.com/gabriel/swift-forms-ui.git
-    revision: 5e31d464141e9e1037fb8adc91d1a4c541dd707a
+    revision: 5381551fcaeff3134faa511e9536d2283e6c6bd0
   SwiftSettingsUI:
     url: https://github.com/gabriel/swift-settings-ui.git
-    exactVersion: 0.1.8
+    exactVersion: 0.1.9
   SwiftToast:
     url: https://github.com/gabriel/swift-toast.git
     exactVersion: 0.1.1

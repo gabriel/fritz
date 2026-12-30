@@ -8,9 +8,9 @@ let package = Package(
     dependencies: [
         .package(name: "Fritz", path: ".."),
         .package(name: "Freefall", path: "../vendor/freefall"),
-        .package(url: "https://github.com/gabriel/swift-component-catalog.git", revision: "147c47de5dcf5bd3e450a38a396e3d4f856e075b"),
-        .package(url: "https://github.com/gabriel/swift-forms-ui.git", revision: "5e31d464141e9e1037fb8adc91d1a4c541dd707a"),
-        .package(url: "https://github.com/gabriel/swift-settings-ui.git", exact: "0.1.8"),
+        .package(url: "https://github.com/gabriel/swift-component-catalog.git", revision: "02d7fc790c0522fa386e3d15660ef0aa62b133f7"),
+        .package(url: "https://github.com/gabriel/swift-forms-ui.git", revision: "5381551fcaeff3134faa511e9536d2283e6c6bd0"),
+        .package(url: "https://github.com/gabriel/swift-settings-ui.git", exact: "0.1.9"),
         .package(url: "https://github.com/gabriel/swift-toast.git", exact: "0.1.1"),
         .package(url: "https://github.com/rel-me/swift-openui.git", exact: "0.1.0"),
         .package(url: "https://github.com/pointfreeco/swift-snapshot-testing", exact: "1.19.7"),

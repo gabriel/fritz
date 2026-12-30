@@ -15,3 +15,11 @@ The screenshot shows “Hancho GPU memory (Metal) 7 MiB” in the toolbar’s Mo
 ## Delegated monitoring after dependency resolution failed
 
 > I found Fritz pins the prior catalog revision. I will handle updating the dependency pins. Continue monitoring catalog and wait for the new Hancho and Fritz heads, then monitor both too. No edits.
+
+## User follow-up
+
+> merge all
+
+## Delegated verification before merging
+
+> Monitor the updated PRs gabriel/swift-component-catalog#23, gabriel/fritz#439 and gabriel/hancho#64 for the merge request. Check each new head with GitHub CLI through completion, including successive dependency updates. Report each result promptly with SHA and check links. Coordinate before editing, fix related failures, commit, push and recheck. No merging, deployments, app launches or local GUI tests. Clean up monitoring processes. This prompt is logged.
