@@ -8,7 +8,7 @@ let package = Package(
     dependencies: [
         .package(name: "Fritz", path: ".."),
         .package(name: "Freefall", path: "../vendor/freefall"),
-        .package(url: "https://github.com/gabriel/swift-component-catalog.git", revision: "562ccdc91d222fb533731b8c4232c1fc46daa612"),
+        .package(url: "https://github.com/gabriel/swift-component-catalog.git", revision: "02d7fc790c0522fa386e3d15660ef0aa62b133f7"),
         .package(url: "https://github.com/gabriel/swift-forms-ui.git", revision: "5381551fcaeff3134faa511e9536d2283e6c6bd0"),
         .package(url: "https://github.com/gabriel/swift-settings-ui.git", exact: "0.1.9"),
         .package(url: "https://github.com/gabriel/swift-toast.git", exact: "0.1.1"),
