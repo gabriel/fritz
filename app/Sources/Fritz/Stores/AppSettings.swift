@@ -157,6 +157,7 @@ struct HarnessSettings: Codable, Equatable, Sendable {
         try workspace.set(ChatPreferences.defaults(for: model), for: "projectModel.\(id.uuidString)")
     }
 
+    var hanchoModel: () -> (id: String, supportsTools: Bool)? = { nil }
     var workerModels: () -> [ChatModelOption] = { [] }
     // Used only to upgrade projects saved before each project owned its setup.
     private(set) var legacyOrchestration = OrchestrationSetup()

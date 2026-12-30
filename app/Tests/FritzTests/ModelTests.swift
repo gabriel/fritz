@@ -251,6 +251,76 @@ final class ModelTests: XCTestCase {
         XCTAssertEqual(restored.recentIDs, [ready.id])
     }
 
+    @MainActor func testHanchoPickerFollowsTheRunningModelWithoutSwitchingChat() async throws {
+        let script = #"""
+        import json, sys
+        connections = []
+        running = 'imported-alpha'
+        for line in sys.stdin:
+            r = json.loads(line)
+            method, params = r['method'], r['params']
+            if method == 'providers.save':
+                connections = [params['connection']]
+            if method in ('providers.list', 'providers.save'):
+                result = {'version':1, 'connections':connections}
+            elif method == 'models.list' and params.get('hancho'):
+                result = {'models':[{'id':running, 'supportsTools':running == 'imported-beta',
+                                     'context':{'source':'provider','effectiveWindowTokens':4096}}] if running else []}
+                if connections:
+                    running = 'imported-beta' if running == 'imported-alpha' else None
+            else:
+                result = {'models':[]}
+            print(json.dumps({'id':r['id'],'type':'result','result':result}), flush=True)
+        """#
+        let agent = AgentClient(executableURL: URL(fileURLWithPath: "/usr/bin/python3"),
+                                arguments: ["-u", "-c", script], environment: ["PATH": "/usr/bin:/bin"])
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [OfflineCatalogProtocol.self]
+        let session = URLSession(configuration: configuration)
+        defer { agent.stop(); session.invalidateAndCancel(); try? FileManager.default.removeItem(at: directory) }
+        let workspace = WorkspaceStore(agent: agent, dataDirectory: directory)
+        let store = ProviderStore(agent: agent, database: workspace.database, modelCatalog: RemoteModelCatalog(session: session))
+        workspace.appSettings.hanchoModel = { store.hanchoModel.map { ($0.id, store.hanchoSupportsTools) } }
+        agent.start()
+        await workspace.restoreConversation()
+        try await workspace.saveProject(FritzProject(name: "Test", folder: directory), creatingFolder: false)
+        let chat = try XCTUnwrap(workspace.selectedChat)
+        let first = try await store.connectHancho(port: 11439, key: "hch_synthetic")
+        let connection = try XCTUnwrap(store.connections.first)
+        XCTAssertEqual(connection.baseURL, "http://127.0.0.1:11439/v1")
+        XCTAssertEqual(first.provider, .openAICompatible)
+        XCTAssertEqual(first.modelID, "imported-alpha")
+        XCTAssertEqual(first.context?.effectiveWindowTokens, 4096)
+        chat.select(first)
+        store.record(first)
+        func parameters() throws -> [String: Any] {
+            try chat.contextOptions.parameters(model: chat.selectedModel, messages: [], browser: nil,
+                                               calendar: nil, integrations: nil)
+        }
+        let textOnly = try parameters()
+        XCTAssertNil(textOnly["desktopTools"])
+        XCTAssertNil(textOnly["folderPath"])
+        chat.draft = "Keep this draft"
+
+        await store.refreshHancho()
+        chat.synchronizeModel(models: store.models)
+        XCTAssertNil(chat.selectedModel)
+        XCTAssertEqual(chat.draft, "Keep this draft")
+        XCTAssertTrue(store.recentModels.isEmpty)
+        let choices = store.pickerModels.filter { $0.connectionID == connection.id }
+        XCTAssertEqual(choices.map(\.modelID), ["imported-beta"])
+        chat.select(try XCTUnwrap(choices.first))
+        let tools = try parameters()
+        XCTAssertNotNil(tools["desktopTools"])
+        XCTAssertNotNil(tools["folderPath"])
+
+        await store.refreshConnections()
+        XCTAssertFalse(store.pickerModels.contains { $0.connectionID == connection.id })
+        XCTAssertNil(store.hanchoModel)
+        await workspace.shutdown()
+    }
+
     @MainActor func testChangingModelsKeepsOnlySupportedReasoningAndSpeedSettings() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

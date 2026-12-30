@@ -1,3 +1,4 @@
+import FormsUI
 import FritzUI
 import Fritz
 // Adapted from REL’s native composer and model picker.
@@ -126,9 +127,12 @@ struct ChatComposer: View {
 
     @ViewBuilder private var modelPicker: some View {
         if orchestration?.enabled == true, let configureOrchestration {
-            let summary = ComposerOrchestration(plan: selectedModel, setup: orchestration, models: providers.models)
+            let hancho = selectedModel != nil && selectedModel?.id == providers.hanchoModel?.id
+            let textOnly = hancho && !providers.hanchoSupportsTools
+            let summary = ComposerOrchestration(plan: selectedModel, setup: orchestration, models: textOnly ? [] : providers.models)
             Button(action: configureOrchestration) {
-                ModelPickerLabel(title: summary?.title ?? "Choose Models…")
+                ModelPickerLabel(title: summary?.title ?? "Choose Models…",
+                                 details: hancho ? [textOnly ? "Hancho · Text only" : "Hancho"] : [])
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Orchestration Models")
@@ -228,14 +232,56 @@ struct ChatModelPicker: View {
     let configureLocalModels: () -> Void
     let configureOrchestration: (() -> Void)?
     @State private var isChoosingModel = false
+    @State private var connectingHancho = false
+    @State private var refresh = UUID()
+
+    private var modelDetails: [String] {
+        if let selectedModel, selectedModel.id == providers.hanchoModel?.id {
+            return [providers.hanchoSupportsTools ? "Hancho" : "Hancho · Text only"]
+        }
+        return (selectedModel?.capabilities.supportsReasoningEffort == true
+            ? [selectedEffort.displayName] : []) + (speedTitle.map { [$0] } ?? [])
+    }
 
     var body: some View {
         ChatModelPickerButton(
             title: selectedModel?.displayName,
-            details: (selectedModel?.capabilities.supportsReasoningEffort == true
-                ? [selectedEffort.displayName] : []) + (speedTitle.map { [$0] } ?? []),
+            details: modelDetails,
             isPresented: $isChoosingModel
         ) { configurationPopover }
+        .sheet(isPresented: $connectingHancho) {
+            HanchoSetup(providers: providers, selectModel: selectModel)
+        }
+    }
+
+    private func setupHancho() {
+        isChoosingModel = false
+        connectingHancho = true
+    }
+
+    @ViewBuilder private var hanchoStatus: some View {
+        if let connection = providers.hanchoConnection {
+            if providers.isRefreshingHancho {
+                ProgressView("Checking Hancho…").controlSize(.small).padding(10)
+            } else if providers.hanchoModel == nil {
+                HStack {
+                    if let error = providers.discoveryErrors[connection.id] {
+                        Text("Hancho unavailable").help(error)
+                        Spacer()
+                        FritzButton("Reconnect…", action: setupHancho)
+                    } else {
+                        Text("No model loaded in Hancho")
+                        Spacer()
+                    }
+                    FritzButton("Refresh") { refresh = UUID() }
+                }
+                .padding(10)
+            }
+        } else if ["dev.fritz.Hancho", "dev.fritz.Hancho.debug"].contains(where: {
+            !NSRunningApplication.runningApplications(withBundleIdentifier: $0).isEmpty
+        }) {
+            FritzButton("Connect to Hancho…", action: setupHancho).padding(10)
+        }
     }
 
     private var speedTitle: String? {
@@ -261,15 +307,18 @@ struct ChatModelPicker: View {
     }
 
     private var configurationPopover: some View {
-        ChatModelConfiguration(
+        let checkingID = providers.isRefreshingHancho ? providers.hanchoModel?.id : nil
+        return ChatModelConfiguration(
             efforts: selectedModel?.capabilities.reasoningEfforts ?? [],
             defaultEffort: selectedModel?.defaultReasoning,
             selectedEffort: Binding(get: { selectedEffort }, set: { selectEffort($0) }),
             hasExtraOptions: selectedModel?.capabilities.supportsSpeed == true
         ) {
             ChatModelPickerPopover(
-                models: providers.pickerModels,
+                models: providers.pickerModels.filter { $0.id != checkingID },
                 recentModels: providers.recentModels,
+                hanchoModel: providers.isRefreshingHancho ? nil : providers.hanchoModel,
+                hanchoSupportsTools: providers.hanchoSupportsTools,
                 runningLocalModelID: runningLocalModelID,
                 installedLocalIDs: providers.installedLocalModelIDs,
                 modelProviders: providers.providerOrder,
@@ -288,8 +337,72 @@ struct ChatModelPicker: View {
                     }
                 }
             )
+            hanchoStatus
         } extra: {
             speedOptions
+        }
+        .task(id: refresh) { await providers.refreshHancho() }
+    }
+}
+
+private struct HanchoSetup: View {
+    let providers: ProviderStore
+    let selectModel: (ChatModelOption) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var key = ""
+    @State private var port = ""
+    @State private var connecting = false
+    @State private var error: String?
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 12) {
+                GroupedForm {
+                    Section {
+                        FormRow("Local API Key") {
+                            SecureField("Local API Key", text: $key).labelsHidden().frame(maxWidth: 260)
+                        }
+                        FormRow("Port") {
+                            TextField("Port", text: $port).labelsHidden().frame(width: 80)
+                        }
+                    } footer: {
+                        Text("In Hancho → Settings → Local API, turn on Enable on this Mac, load a model and create a key for Fritz.")
+                    }
+                }
+                .disabled(connecting)
+                if let error {
+                    Text(error).font(.callout).foregroundStyle(.red)
+                        .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 20)
+                }
+                HStack {
+                    if connecting { ProgressView().controlSize(.small) }
+                    Spacer()
+                    FritzButton("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                    FritzButton("Connect and Use Model", isPrimary: true) {
+                        error = nil
+                        connecting = true
+                    }
+                    .disabled(connecting || key.isEmpty || (UInt16(port) ?? 0) < 1024)
+                    .keyboardShortcut(.defaultAction)
+                }
+                .padding([.horizontal, .bottom], 20)
+            }
+            .navigationTitle("Connect to Hancho")
+        }
+        .frame(width: 500, height: 300)
+        .onAppear { port = String(providers.hanchoConnection?.hanchoPort ?? ProviderConnection.hanchoDefaultPort) }
+        .onDisappear { key = "" }
+        .task(id: connecting) {
+            guard connecting, let port = UInt16(port) else { return }
+            defer { connecting = false }
+            do {
+                let model = try await providers.connectHancho(port: port, key: key)
+                try Task.checkCancellation()
+                selectModel(model)
+                dismiss()
+            } catch {
+                if !Task.isCancelled { self.error = error.localizedDescription }
+            }
         }
     }
 }
@@ -297,6 +410,8 @@ struct ChatModelPicker: View {
 struct ChatModelPickerPopover: View {
     let models: [ChatModelOption]
     let recentModels: [ChatModelOption]
+    let hanchoModel: ChatModelOption?
+    let hanchoSupportsTools: Bool
     let runningLocalModelID: String?
     let installedLocalIDs: Set<String>
     let modelProviders: [AIProviderKind]
@@ -310,6 +425,8 @@ struct ChatModelPickerPopover: View {
     init(
         models: [ChatModelOption],
         recentModels: [ChatModelOption],
+        hanchoModel: ChatModelOption? = nil,
+        hanchoSupportsTools: Bool = false,
         runningLocalModelID: String?,
         installedLocalIDs: Set<String>,
         modelProviders: [AIProviderKind],
@@ -322,6 +439,8 @@ struct ChatModelPickerPopover: View {
     ) {
         self.models = models
         self.recentModels = recentModels
+        self.hanchoModel = hanchoModel
+        self.hanchoSupportsTools = hanchoSupportsTools
         self.runningLocalModelID = runningLocalModelID
         self.installedLocalIDs = installedLocalIDs
         self.modelProviders = modelProviders
@@ -333,10 +452,24 @@ struct ChatModelPickerPopover: View {
         self.initialSearchText = initialSearchText
     }
 
+    private func pickerItem(_ model: ChatModelOption) -> ModelPickerItem<ChatModelOption> {
+        guard model.id == hanchoModel?.id else {
+            return Self.item(model, installedLocalIDs: installedLocalIDs)
+        }
+        let status = hanchoSupportsTools ? "Running in Hancho" : "Running in Hancho · Text only"
+        return .init(id: model.id, value: model, displayName: model.displayName, modelID: model.modelID,
+                     provider: .init(id: "hancho", displayName: "Hancho", groupID: model.provider.rawValue),
+                     sourceName: "Hancho", badge: .init(systemImage: "play.circle", help: status,
+                                                       accessibilityLabel: status), details: status)
+    }
+
     var body: some View {
-        FritzUI.ModelPickerPopover(
-            models: models.map { Self.item($0, installedLocalIDs: installedLocalIDs) },
-            recentModels: recentModels.map { Self.item($0, installedLocalIDs: installedLocalIDs) },
+        let recent = hanchoModel.map { running in
+            [running] + recentModels.filter { $0.id != running.id }
+        } ?? recentModels
+        return FritzUI.ModelPickerPopover(
+            models: models.map(pickerItem),
+            recentModels: recent.map(pickerItem),
             modelProviders: (modelProviders + AIProviderKind.allCases).map(\.rawValue),
             selectedModelID: selectedModelID,
             runningModelID: models.first { $0.provider == .fritz && $0.modelID == runningLocalModelID }?.id,

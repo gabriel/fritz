@@ -10,6 +10,13 @@ import Security
     public private(set) var catalog: [UUID: [DiscoveredAIModel]] = [:]
     public private(set) var discoveryErrors: [UUID: String] = [:]
     public private(set) var isLoading = false
+    public private(set) var hanchoSupportsTools = false
+    public private(set) var isRefreshingHancho = false
+    @ObservationIgnored private var hanchoRefreshID = UUID()
+    public var hanchoModel: ChatModelOption? {
+        guard let connection = hanchoConnection else { return nil }
+        return models.first { $0.connectionID == connection.id }
+    }
     public private(set) var hasLoadedModels = false
     public var error: String?
     public var recentIDs: [String] = []
@@ -100,9 +107,10 @@ import Security
     public var pickerModels: [ChatModelOption] {
         let archived = archivedLocalIDs
         let knownChat = Set(modelCatalog.chatModels.map(\.usageKey))
+        let runningID = hanchoModel?.id
         let choices = availableModels.filter {
             $0.category == .llm && ($0.provider != .fritz || !archived.contains($0.modelID))
-                && ($0.provider == .fritz || knownChat.contains($0.usageKey)
+                && ($0.provider == .fritz || $0.id == runningID || knownChat.contains($0.usageKey)
                 || $0.capabilities.isRecommendedInChatPicker || $0.status == .deprecated)
         }
         let installedIDs = installedLocalModelIDs
@@ -174,6 +182,32 @@ import Security
         await catalogRefresh
     }
 
+    /// Recheck just this listener on picker open. Never offer the connection's
+    /// saved default as a substitute for a stopped or different resident model.
+    public func refreshHancho() async {
+        guard let connection = hanchoConnection else { return }
+        let revision = UUID()
+        hanchoRefreshID = revision
+        isRefreshingHancho = true
+        defer { if hanchoRefreshID == revision { isRefreshingHancho = false } }
+        let running: HanchoListing.Model?
+        var failure: String?
+        do { running = try await discoverHancho(connection) }
+        catch { running = nil; failure = error.localizedDescription }
+        guard !Task.isCancelled, hanchoRefreshID == revision, hanchoConnection == connection else { return }
+
+        let discovered = running.map { model in
+            let name = nativeModelCatalog.first { $0.id == model.id }?.name ?? model.id
+            return DiscoveredAIModel(id: model.id, displayName: name, context: model.context)
+        }
+        hanchoSupportsTools = running?.supportsTools == true
+        discoveryErrors[connection.id] = failure
+        catalog[connection.id] = discovered.map { [$0] } ?? []
+        var updated = models.filter { $0.connectionID != connection.id }
+        if let discovered { updated.append(ChatModelOption(connection: connection, model: discovered)) }
+        models = updated
+    }
+
     public func refreshConnections() async {
         async let localRefresh: Void = refreshLocalInventory()
         let revision = UUID()
@@ -184,10 +218,11 @@ import Security
             let registry: ProviderRegistry = try await agent.request("providers.list")
             guard refreshID == revision else { return }
             self.registry = registry
+            async let hanchoRefresh: Void = refreshHancho()
             var nextModels: [ChatModelOption] = []
             var nextCatalog: [UUID: [DiscoveredAIModel]] = [:]
             var nextErrors: [UUID: String] = [:]
-            for connection in registry.connections {
+            for connection in registry.connections where connection.hanchoPort == nil {
                 do {
                     let response: ModelCatalog = try await agent.request("models.list", params: ["connectionId": connection.id.uuidString])
                     guard refreshID == revision else { return }
@@ -210,7 +245,13 @@ import Security
                     if model.status != .retired { nextModels.append(model) }
                 }
             }
+            await hanchoRefresh
             guard refreshID == revision else { return }
+            if let id = hanchoConnection?.id {
+                nextCatalog[id] = catalog[id]
+                nextErrors[id] = discoveryErrors[id]
+                if let hanchoModel { nextModels.append(hanchoModel) }
+            }
             models = nextModels; catalog = nextCatalog; discoveryErrors = nextErrors
             hasLoadedModels = true
             await localRefresh
@@ -224,6 +265,10 @@ import Security
         var params: [String: Any] = ["connection": try connection.jsonObject()]
         if !key.isEmpty { params["apiKey"] = key }
         registry = try await agent.request("providers.save", params: params)
+        if connection.hanchoPort != nil, hasLoadedModels, !isLoading {
+            await refreshHancho()
+            return
+        }
         await refresh()
         if isNewLocalSetup { record(ChatModelOption(connection: connection)) }
     }

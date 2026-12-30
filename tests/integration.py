@@ -277,6 +277,84 @@ def context_probes(send, receive, connection_id):
     print("PASS: Context probe checkpoints, profile isolation and rejection of wrong answers")
 
 
+def hancho_chat(send, receive):
+    """Exercise Hancho's authenticated metadata and chat routes through a saved Fritz connection."""
+    key = "hch_synthetic"
+    model = "imported-973bef"
+
+    class Hancho(Provider):
+        requests = []
+
+        def authorized(self):
+            if self.headers.get("Authorization") == f"Bearer {key}":
+                return True
+            self.send_error(401)
+            return False
+
+        def metadata(self, data):
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(json.dumps(data).encode())
+
+        def do_GET(self):
+            if not self.authorized():
+                return
+            if self.path != "/api/ps":
+                self.send_error(404)
+                return
+            self.metadata({"models": [{"model": model, "context_length": 6144}]})
+
+        def do_POST(self):
+            if not self.authorized():
+                return
+            if self.path == "/api/show":
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                if body != {"model": model}:
+                    self.send_error(404)
+                    return
+                self.metadata({"capabilities": ["completion", "tools"]})
+                return
+            super().do_POST()
+
+    def request(method, params, success=True):
+        request_id = send(method, params)
+        text = ""
+        while True:
+            event = receive()
+            assert event["id"] == request_id and key not in json.dumps(event)
+            if event["type"] == "delta":
+                text += event["text"]
+            if event["type"] in ("result", "error"):
+                assert (event["type"] == "result") == success, event
+                return text if method == "chat" else event.get("result", event.get("message"))
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Hancho) as server:
+        thread = threading.Thread(target=server.serve_forever)
+        thread.start()
+        connection = dict(id=str(uuid.uuid4()), name="Hancho", provider="openai-compatible",
+                          baseUrl=f"http://127.0.0.1:{server.server_port}/v1", modelId=model)
+        try:
+            draft = dict(connection=connection, hancho=True)
+            assert "HTTP 401" in request("models.list", dict(draft, apiKey="invalid"), False)
+            wrong = dict(connection, baseUrl="https://example.org/v1")
+            assert "Hancho" in request("models.list", dict(draft, connection=wrong, apiKey=key), False)
+            request("providers.save", dict(connection=connection, apiKey=key))
+            result = request("models.list", dict(connectionId=connection["id"], hancho=True))
+            running, = result["models"]
+            assert running["id"] == model and running["supportsTools"]
+            assert running["context"]["effectiveWindowTokens"] == 6144
+            text = request("chat", dict(connectionId=connection["id"], model=running["id"],
+                                       messages=[dict(role="user", content="Hello")], desktopTools=["ask_user"]))
+            assert "Hello from Fritz" in text
+            payload, = Hancho.requests
+            assert payload["model"] == model and payload["stream"] and payload["tools"]
+        finally:
+            server.shutdown()
+            thread.join()
+            request("providers.remove", {"id": connection["id"]})
+
+
 def context_discovery(send, receive, endpoint):
     fixtures = {
         "anthropic": {"inputTokens": 200000, "outputTokens": 64000},
@@ -794,6 +872,7 @@ def main():
                 {"role": "system", "content": "You are Fritz, a helpful assistant."},
                 {"role": "user", "content": "WhatsApp fixture"},
             ], request
+        hancho_chat(send, receive)
         context_discovery(send, receive, endpoint)
         context_management(send, receive, connection["id"])
         personal_memory(send, receive, connection["id"])

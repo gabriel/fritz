@@ -1,3 +1,4 @@
+pub(crate) mod hancho;
 pub(crate) mod model_context;
 pub use fritz_provider::{ContextOverflow, ContextSource, ModelContext};
 

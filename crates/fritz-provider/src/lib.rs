@@ -120,7 +120,19 @@ pub fn chat_completions_payload(model: &str, system: &str, messages: &[Value]) -
 }
 
 pub fn client() -> Result<Client> {
-    let client = Client::builder();
+    build_client(Client::builder())
+}
+
+/// Keep local provider credentials and conversation data on this machine,
+/// even when a system proxy has no loopback exclusion.
+pub fn client_for(url: &reqwest::Url) -> Result<Client> {
+    if matches!(url.host_str(), Some("127.0.0.1" | "[::1]" | "localhost")) {
+        return build_client(Client::builder().no_proxy());
+    }
+    client()
+}
+
+fn build_client(client: reqwest::ClientBuilder) -> Result<Client> {
     // iPhone uses Apple's TLS implementation. Desktop keeps its existing rustls backend.
     #[cfg(target_os = "ios")]
     let client = client
@@ -191,7 +203,7 @@ pub async fn discover_with_catalog(
     key: Option<&str>,
     catalog: &OpenAIModelCatalog,
 ) -> Result<Vec<Model>> {
-    let client = client()?;
+    let client = client_for(&reqwest::Url::parse(base_url)?)?;
     let suffix = if kind == ProviderApi::Ollama {
         "api/tags"
     } else {
@@ -271,7 +283,7 @@ pub async fn discover_with_catalog(
         if next_page.is_none() {
             let models: Vec<_> = models.into_values().collect();
             return if kind == ProviderApi::Ollama {
-                Ok(ollama_contexts(base_url, key, models).await)
+                Ok(ollama_contexts(&client, base_url, key, models).await)
             } else {
                 Ok(models)
             };
@@ -290,10 +302,12 @@ async fn ollama_metadata(request: RequestBuilder, key: Option<&str>) -> Result<V
     Ok(response.json().await?)
 }
 
-async fn ollama_contexts(base_url: &str, key: Option<&str>, mut models: Vec<Model>) -> Vec<Model> {
-    let Ok(client) = client() else {
-        return models;
-    };
+async fn ollama_contexts(
+    client: &Client,
+    base_url: &str,
+    key: Option<&str>,
+    mut models: Vec<Model>,
+) -> Vec<Model> {
     let endpoint = format!("{}/api/show", base_url);
     let active_endpoint = format!("{}/api/ps", base_url);
     let requests: Vec<_> = models
@@ -774,7 +788,8 @@ pub async fn stream_body(
     emit: impl Fn(Value),
     observe: impl Fn(&Value) -> Result<()>,
 ) -> Result<()> {
-    let response = stream_response(authenticate(client()?.post(url).json(body), kind, key)).await?;
+    let request = client_for(&url)?.post(url).json(body);
+    let response = stream_response(authenticate(request, kind, key)).await?;
     let mut stream = response.bytes_stream();
     let mut decoder = StreamDecoder::default();
     let mut complete = false;

@@ -36,6 +36,32 @@ capability to remove it or **Clear** to reset the filters without changing the s
 provide separate judgments. Choose one in **Settings → Tools** or leave
 the selection on **Automatic**.
 
+## Use the model running in Hancho
+
+1. Keep Hancho open. In **Hancho → Settings → Local API**, turn on
+   **Enable on this Mac** and choose **Load Model…**. If a model is already
+   running, leave it loaded. Choose **Create Key…** and copy a key for Fritz.
+2. In Fritz, click the model name in the composer. If Orchestration is on,
+   open **Plan Model**. Choose **Connect to Hancho…**, paste the key and
+   click **Connect and Use Model**. Change the port only if you changed it
+   in Hancho. Fritz saves the key in Keychain.
+3. To change models, load one in Hancho and reopen the Fritz picker. The
+   running model appears near the top. Search for **Hancho** to find it.
+   Select it to switch the chat. If Hancho unloads the selected model,
+   load it again or choose a different model.
+
+Hancho handles generation on this Mac. Fritz keeps its own chat history and
+doesn't download or start another copy. The Local API accepts text, including
+text attachments. **Text only** means the loaded model cannot use tools,
+including folder actions and workers. With tool calling available, your
+usual Fritz tool permissions apply.
+
+Manage the connection in **Remote Models**. The picker recognizes the
+OpenAI-compatible connection named **Hancho** using the Local API address
+(`http://127.0.0.1:11437/v1` by default). Keep that name for automatic
+refresh. If you already added that endpoint manually, name it **Hancho**.
+For a revoked key or changed port, open the picker and choose **Reconnect…**.
+
 ## Speech and language tools
 
 Choose **Models → Remote Models…** and search for a provider or select

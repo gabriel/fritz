@@ -198,6 +198,7 @@ impl ModelsService {
         &self,
         connection: &Connection,
         supplied: Option<&str>,
+        hancho: bool,
     ) -> Result<Vec<provider::Model>> {
         connection.validate()?;
         if connection.provider.is_native() {
@@ -246,6 +247,9 @@ impl ModelsService {
         };
         if connection.requires_key() && key.is_none() {
             bail!("Add an API key for {} in Providers.", connection.name);
+        }
+        if hancho {
+            return provider::hancho::discover(connection, key.as_deref()).await;
         }
         provider::discover_with_key(connection, key.as_deref()).await
     }
@@ -397,7 +401,11 @@ impl ModelsService {
                     self.registry.find(params["connectionId"].as_str())?
                 };
                 let models = self
-                    .discover(&connection, params["apiKey"].as_str())
+                    .discover(
+                        &connection,
+                        params["apiKey"].as_str(),
+                        params["hancho"] == true,
+                    )
                     .await?;
                 Ok(json!({"models":models}))
             }
