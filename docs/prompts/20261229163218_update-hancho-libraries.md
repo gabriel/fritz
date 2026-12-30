@@ -24,3 +24,11 @@ Cargo (crates.io)  anyhow 1.0.105, futures-util 0.3.34, getrandom 0.2.17, getran
 ## Delegated PR checks
 
 > Monitor all automatic checks on gabriel/fritz branch codex/update-forms-settings in /Users/local/projects/hancho-libs-fritz with GitHub CLI. Diagnose failures, coordinate before edits, fix related failures, commit, push and recheck any updated head. Do not merge, deploy, launch apps or run GUI tests locally. Clean up monitoring processes and report the tested SHA and run links. This prompt is logged.
+
+## User follow-up
+
+> Merge all three PRs in order and update the pins to the merged commits.
+
+## Delegated verification before merge
+
+> Monitor the updated head of gabriel/fritz #438 in /Users/local/projects/hancho-libs-fritz using GitHub CLI. Follow all automatic PR checks to completion before merge. Diagnose failures, coordinate before edits, fix related failures, commit, push and recheck any updated head. Do not merge, deploy, launch apps or run GUI tests locally. Clean up monitors and report the tested SHA and run link. This prompt is logged.
