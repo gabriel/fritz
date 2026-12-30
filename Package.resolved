@@ -1,5 +1,5 @@
 {
-  "originHash" : "b0eae9859e14e6f75f1c1147e5fd4057eb86797e40b22dcace659567a48a5a52",
+  "originHash" : "96d646ccb863fc2241f207b7a2fce425d275b62c65b0e90d8a4219c2e0bd8f56",
   "pins" : [
     {
       "identity" : "model-catalog",
@@ -23,7 +23,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/gabriel/swift-component-catalog.git",
       "state" : {
-        "revision" : "8cdc8ab6e4424490c2a44bfd688fdc3bfc16ed5f"
+        "revision" : "3a69fd990d5f17b543cc9cfeca1ec59472e9e7db"
       }
     },
     {
@@ -49,7 +49,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/gabriel/swift-forms-ui.git",
       "state" : {
-        "revision" : "5e31d464141e9e1037fb8adc91d1a4c541dd707a"
+        "revision" : "5381551fcaeff3134faa511e9536d2283e6c6bd0"
       }
     },
     {
@@ -57,8 +57,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/gabriel/swift-settings-ui.git",
       "state" : {
-        "revision" : "a5306765dc110b362e088cb9c5733ac359f8035b",
-        "version" : "0.1.8"
+        "revision" : "37cb1524d730b230f6c2158f4cc2307782e25004",
+        "version" : "0.1.9"
       }
     },
     {

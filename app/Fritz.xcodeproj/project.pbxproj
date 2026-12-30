@@ -1097,7 +1097,7 @@
 			repositoryURL = "https://github.com/gabriel/swift-component-catalog.git";
 			requirement = {
 				kind = revision;
-				revision = 8cdc8ab6e4424490c2a44bfd688fdc3bfc16ed5f;
+				revision = 3a69fd990d5f17b543cc9cfeca1ec59472e9e7db;
 			};
 		};
 		60473107D7B104B18104C286 /* XCRemoteSwiftPackageReference "swift-settings-ui" */ = {
@@ -1105,7 +1105,7 @@
 			repositoryURL = "https://github.com/gabriel/swift-settings-ui.git";
 			requirement = {
 				kind = exactVersion;
-				version = 0.1.8;
+				version = 0.1.9;
 			};
 		};
 		7B1FC3347CE9B6665A97E18D /* XCRemoteSwiftPackageReference "textual" */ = {
@@ -1121,7 +1121,7 @@
 			repositoryURL = "https://github.com/gabriel/swift-forms-ui.git";
 			requirement = {
 				kind = revision;
-				revision = 5e31d464141e9e1037fb8adc91d1a4c541dd707a;
+				revision = 5381551fcaeff3134faa511e9536d2283e6c6bd0;
 			};
 		};
 		95774701E0DAEBF5DE3569E8 /* XCRemoteSwiftPackageReference "Inferno" */ = {
