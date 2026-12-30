@@ -50,10 +50,13 @@ shown in Hancho and on both catalog websites. Higher scores come first.
 A dash means there is no published result. Missing scores stay at the end
 in either direction. Score changes arrive with catalog refreshes.
 
-Hover over a score or expand the download to see its source, configuration
-and date. The index describes the base model before quantization. For example,
-the December 29, 2026 snapshot gives all [Qwen4 35B A3B](https://artificialanalysis.ai/models/qwen4-35b-a3b)
-builds **24** at Xhigh. Unsloth downloads include both the main GGUF and its
+Hover over a base model’s score for the source, configuration and date.
+For example, the December 29, 2026 snapshot gives
+[Qwen4 35B A3B](https://artificialanalysis.ai/models/qwen4-35b-a3b) **24** at Xhigh.
+Individual downloads leave Score blank, even when only one file matches a
+filter. Sorting still uses the base model result.
+
+Unsloth downloads include both the main GGUF and its
 disk-backed lookup table. Keep both files in the same directory.
 
 **Popularity** shows the all-time [Hugging Face download count](https://huggingface.co/docs/hub/models-download-stats)

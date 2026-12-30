@@ -26,12 +26,13 @@ estimated RAM and context window, or check [remote models](https://getfritz.app/
 for provider pricing and limits. Filter by capabilities such as reasoning and
 tool use. **Models → Local Models…** opens with the highest
 [**Score**](docs/local-models.md#compare-models) first. The shared catalog supplies
-the Artificial Analysis Intelligence Index. A dash means no published score.
+the Artificial Analysis Intelligence Index for each base model. Individual
+quantizations leave the score blank.
 Sort by **Popularity**
 for all-time Hugging Face downloads across each repository. Choose **Families**
 to browse by family and major version. Click the filter icon on a family
-to compare its versions. Expand a model to see how the score was determined,
-which files and hardware were tested, and the download controls. Choose
+to compare its versions. Hover over the base score for the source. Expand a
+file for hardware measurements and download controls. Choose
 **For This Mac** for compatible picks that passed three chat checks, or
 **Runnable** to filter by your Mac’s memory and Metal support.
 
