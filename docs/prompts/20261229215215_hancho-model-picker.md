@@ -33,3 +33,13 @@
 > Monitor the prompt-log-only update to gabriel/fritz #443 in /Users/local/.codex/worktrees/b4e0/fritz using GitHub CLI until all applicable checks complete. Coordinate before editing, fix related failures and monitor any updated head. Follow AGENTS.md. No local testing, merge or deployment. Reap your monitoring processes and report the final SHA, checks and link. This prompt is logged.
 
 > Monitor the prompt-log-only update to gabriel/hancho #74 in /Users/local/projects/hancho-fritz-picker using GitHub CLI until all applicable checks complete. Coordinate before editing, fix related failures and monitor any updated head. Follow AGENTS.md. No local testing, merge or deployment. Reap your monitoring processes and report the final SHA, checks and link. This prompt is logged.
+
+## User merge request
+
+> Merge both PRs.
+
+## Delegated checks before merging
+
+> Monitor gabriel/hancho #74 after the README conflict resolution in /Users/local/projects/hancho-fritz-picker. Use GitHub CLI to follow the latest PR checks through completion, coordinate before edits, fix related failures and recheck any new head. No local testing, merge or deployment. Reap monitoring processes and report the checked SHA, status and run URL. This prompt is logged.
+
+> Monitor gabriel/fritz #443 after the merge request log update in /Users/local/.codex/worktrees/b4e0/fritz. Use GitHub CLI to follow the latest PR checks through completion, coordinate before edits, fix related failures and recheck any new head. No local testing, merge or deployment. Reap monitoring processes and report the checked SHA, status and run URL. This prompt is logged.
