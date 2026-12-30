@@ -1,4 +1,3 @@
-import FormsUI
 import FritzUI
 import Fritz
 // Adapted from REL’s native composer and model picker.
@@ -232,8 +231,6 @@ struct ChatModelPicker: View {
     let configureLocalModels: () -> Void
     let configureOrchestration: (() -> Void)?
     @State private var isChoosingModel = false
-    @State private var connectingHancho = false
-    @State private var refresh = UUID()
 
     private var modelDetails: [String] {
         if let selectedModel, selectedModel.id == providers.hanchoModel?.id {
@@ -249,39 +246,6 @@ struct ChatModelPicker: View {
             details: modelDetails,
             isPresented: $isChoosingModel
         ) { configurationPopover }
-        .sheet(isPresented: $connectingHancho) {
-            HanchoSetup(providers: providers, selectModel: selectModel)
-        }
-    }
-
-    private func setupHancho() {
-        isChoosingModel = false
-        connectingHancho = true
-    }
-
-    @ViewBuilder private var hanchoStatus: some View {
-        if let connection = providers.hanchoConnection {
-            if providers.isRefreshingHancho {
-                ProgressView("Checking Hancho…").controlSize(.small).padding(10)
-            } else if providers.hanchoModel == nil {
-                HStack {
-                    if let error = providers.discoveryErrors[connection.id] {
-                        Text("Hancho unavailable").help(error)
-                        Spacer()
-                        FritzButton("Reconnect…", action: setupHancho)
-                    } else {
-                        Text("No model loaded in Hancho")
-                        Spacer()
-                    }
-                    FritzButton("Refresh") { refresh = UUID() }
-                }
-                .padding(10)
-            }
-        } else if ["dev.fritz.Hancho", "dev.fritz.Hancho.debug"].contains(where: {
-            !NSRunningApplication.runningApplications(withBundleIdentifier: $0).isEmpty
-        }) {
-            FritzButton("Connect to Hancho…", action: setupHancho).padding(10)
-        }
     }
 
     private var speedTitle: String? {
@@ -307,17 +271,16 @@ struct ChatModelPicker: View {
     }
 
     private var configurationPopover: some View {
-        let checkingID = providers.isRefreshingHancho ? providers.hanchoModel?.id : nil
-        return ChatModelConfiguration(
+        ChatModelConfiguration(
             efforts: selectedModel?.capabilities.reasoningEfforts ?? [],
             defaultEffort: selectedModel?.defaultReasoning,
             selectedEffort: Binding(get: { selectedEffort }, set: { selectEffort($0) }),
             hasExtraOptions: selectedModel?.capabilities.supportsSpeed == true
         ) {
             ChatModelPickerPopover(
-                models: providers.pickerModels.filter { $0.id != checkingID },
+                models: providers.pickerModels,
                 recentModels: providers.recentModels,
-                hanchoModel: providers.isRefreshingHancho ? nil : providers.hanchoModel,
+                hanchoModel: providers.hanchoModel,
                 hanchoSupportsTools: providers.hanchoSupportsTools,
                 runningLocalModelID: runningLocalModelID,
                 installedLocalIDs: providers.installedLocalModelIDs,
@@ -337,71 +300,16 @@ struct ChatModelPicker: View {
                     }
                 }
             )
-            hanchoStatus
+            if let error = providers.hanchoError {
+                Text(error).font(.callout).foregroundStyle(.secondary).padding(10)
+            }
         } extra: {
             speedOptions
         }
-        .task(id: refresh) { await providers.refreshHancho() }
-    }
-}
-
-private struct HanchoSetup: View {
-    let providers: ProviderStore
-    let selectModel: (ChatModelOption) -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var key = ""
-    @State private var port = ""
-    @State private var connecting = false
-    @State private var error: String?
-
-    var body: some View {
-        NavigationStack {
-            VStack(spacing: 12) {
-                GroupedForm {
-                    Section {
-                        FormRow("Local API Key") {
-                            SecureField("Local API Key", text: $key).labelsHidden().frame(maxWidth: 260)
-                        }
-                        FormRow("Port") {
-                            TextField("Port", text: $port).labelsHidden().frame(width: 80)
-                        }
-                    } footer: {
-                        Text("In Hancho → Settings → Local API, turn on Enable on this Mac, load a model and create a key for Fritz.")
-                    }
-                }
-                .disabled(connecting)
-                if let error {
-                    Text(error).font(.callout).foregroundStyle(.red)
-                        .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 20)
-                }
-                HStack {
-                    if connecting { ProgressView().controlSize(.small) }
-                    Spacer()
-                    FritzButton("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                    FritzButton("Connect and Use Model", isPrimary: true) {
-                        error = nil
-                        connecting = true
-                    }
-                    .disabled(connecting || key.isEmpty || (UInt16(port) ?? 0) < 1024)
-                    .keyboardShortcut(.defaultAction)
-                }
-                .padding([.horizontal, .bottom], 20)
-            }
-            .navigationTitle("Connect to Hancho")
-        }
-        .frame(width: 500, height: 300)
-        .onAppear { port = String(providers.hanchoConnection?.hanchoPort ?? ProviderConnection.hanchoDefaultPort) }
-        .onDisappear { key = "" }
-        .task(id: connecting) {
-            guard connecting, let port = UInt16(port) else { return }
-            defer { connecting = false }
-            do {
-                let model = try await providers.connectHancho(port: port, key: key)
-                try Task.checkCancellation()
-                selectModel(model)
-                dismiss()
-            } catch {
-                if !Task.isCancelled { self.error = error.localizedDescription }
+        .task {
+            while !Task.isCancelled {
+                await providers.refreshHancho()
+                try? await Task.sleep(for: .seconds(2))
             }
         }
     }

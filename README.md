@@ -76,9 +76,9 @@ follow-up questions, time calculations, file actions and reminder intent.
    [download a model](docs/local-models.md) without an API key, or **Remote**
    to [connect a provider](docs/providers.md) such as OpenAI, Anthropic,
    Gemini, OpenRouter or Ollama. Fritz stores keys in macOS Keychain.
-   Already running a model in [Hancho](https://hancho.app)? Enable its Local
-   API and choose [**Connect to Hancho…**](docs/providers.md#use-the-model-running-in-hancho)
-   in the chat or Plan Model picker. Fritz shares the loaded model on this Mac.
+   If [Hancho](https://hancho.app) has a model loaded, select it directly in
+   the [Fritz model picker](docs/providers.md#use-the-model-running-in-hancho).
+   No API key or provider setup is needed.
 4. Ask a question. Fritz saves the reply and your next draft. Open
    [**Context**](docs/chat.md#context-and-browsing) with the brain in the toolbar
    and choose a section in the sidebar to edit prompts, manage memories,

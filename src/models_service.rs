@@ -198,7 +198,6 @@ impl ModelsService {
         &self,
         connection: &Connection,
         supplied: Option<&str>,
-        hancho: bool,
     ) -> Result<Vec<provider::Model>> {
         connection.validate()?;
         if connection.provider.is_native() {
@@ -247,9 +246,6 @@ impl ModelsService {
         };
         if connection.requires_key() && key.is_none() {
             bail!("Add an API key for {} in Providers.", connection.name);
-        }
-        if hancho {
-            return provider::hancho::discover(connection, key.as_deref()).await;
         }
         provider::discover_with_key(connection, key.as_deref()).await
     }
@@ -394,6 +390,7 @@ impl ModelsService {
                     Ok(())
                 })?)?)
             }
+            "hancho.model" => provider::hancho::discover().await,
             "models.list" => {
                 let connection = if params["connection"].is_object() {
                     serde_json::from_value(params["connection"].clone())?
@@ -401,11 +398,7 @@ impl ModelsService {
                     self.registry.find(params["connectionId"].as_str())?
                 };
                 let models = self
-                    .discover(
-                        &connection,
-                        params["apiKey"].as_str(),
-                        params["hancho"] == true,
-                    )
+                    .discover(&connection, params["apiKey"].as_str())
                     .await?;
                 Ok(json!({"models":models}))
             }

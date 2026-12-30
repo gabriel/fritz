@@ -254,20 +254,18 @@ final class ModelTests: XCTestCase {
     @MainActor func testHanchoPickerFollowsTheRunningModelWithoutSwitchingChat() async throws {
         let script = #"""
         import json, sys
-        connections = []
         running = 'imported-alpha'
         for line in sys.stdin:
             r = json.loads(line)
             method, params = r['method'], r['params']
-            if method == 'providers.save':
-                connections = [params['connection']]
-            if method in ('providers.list', 'providers.save'):
-                result = {'version':1, 'connections':connections}
-            elif method == 'models.list' and params.get('hancho'):
-                result = {'models':[{'id':running, 'supportsTools':running == 'imported-beta',
-                                     'context':{'source':'provider','effectiveWindowTokens':4096}}] if running else []}
-                if connections:
-                    running = 'imported-beta' if running == 'imported-alpha' else None
+            if method == 'providers.list':
+                result = {'version':1, 'connections':[]}
+            elif method == 'hancho.model':
+                assert not params
+                result = {'model':{'connectionId':'45b70386-9691-40f7-b88f-397b01ae34d1',
+                                   'id':running, 'supportsTools':running == 'imported-beta',
+                                   'context':{'source':'provider','effectiveWindowTokens':4096}} if running else None}
+                running = 'imported-beta' if running == 'imported-alpha' else None
             else:
                 result = {'models':[]}
             print(json.dumps({'id':r['id'],'type':'result','result':result}), flush=True)
@@ -286,9 +284,11 @@ final class ModelTests: XCTestCase {
         await workspace.restoreConversation()
         try await workspace.saveProject(FritzProject(name: "Test", folder: directory), creatingFolder: false)
         let chat = try XCTUnwrap(workspace.selectedChat)
-        let first = try await store.connectHancho(port: 11439, key: "hch_synthetic")
-        let connection = try XCTUnwrap(store.connections.first)
-        XCTAssertEqual(connection.baseURL, "http://127.0.0.1:11439/v1")
+        await store.refreshConnections()
+        XCTAssertTrue(store.connections.isEmpty)
+        let first = try XCTUnwrap(store.hanchoModel)
+        let connectionID = try XCTUnwrap(first.connectionID)
+        XCTAssertTrue(store.pickerModels.contains(first))
         XCTAssertEqual(first.provider, .openAICompatible)
         XCTAssertEqual(first.modelID, "imported-alpha")
         XCTAssertEqual(first.context?.effectiveWindowTokens, 4096)
@@ -308,7 +308,7 @@ final class ModelTests: XCTestCase {
         XCTAssertNil(chat.selectedModel)
         XCTAssertEqual(chat.draft, "Keep this draft")
         XCTAssertTrue(store.recentModels.isEmpty)
-        let choices = store.pickerModels.filter { $0.connectionID == connection.id }
+        let choices = store.pickerModels.filter { $0.connectionID == connectionID }
         XCTAssertEqual(choices.map(\.modelID), ["imported-beta"])
         chat.select(try XCTUnwrap(choices.first))
         let tools = try parameters()
@@ -316,7 +316,7 @@ final class ModelTests: XCTestCase {
         XCTAssertNotNil(tools["folderPath"])
 
         await store.refreshConnections()
-        XCTAssertFalse(store.pickerModels.contains { $0.connectionID == connection.id })
+        XCTAssertFalse(store.pickerModels.contains { $0.connectionID == connectionID })
         XCTAssertNil(store.hanchoModel)
         await workspace.shutdown()
     }

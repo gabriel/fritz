@@ -120,19 +120,7 @@ pub fn chat_completions_payload(model: &str, system: &str, messages: &[Value]) -
 }
 
 pub fn client() -> Result<Client> {
-    build_client(Client::builder())
-}
-
-/// Keep local provider credentials and conversation data on this machine,
-/// even when a system proxy has no loopback exclusion.
-pub fn client_for(url: &reqwest::Url) -> Result<Client> {
-    if matches!(url.host_str(), Some("127.0.0.1" | "[::1]" | "localhost")) {
-        return build_client(Client::builder().no_proxy());
-    }
-    client()
-}
-
-fn build_client(client: reqwest::ClientBuilder) -> Result<Client> {
+    let client = Client::builder();
     // iPhone uses Apple's TLS implementation. Desktop keeps its existing rustls backend.
     #[cfg(target_os = "ios")]
     let client = client
@@ -203,7 +191,7 @@ pub async fn discover_with_catalog(
     key: Option<&str>,
     catalog: &OpenAIModelCatalog,
 ) -> Result<Vec<Model>> {
-    let client = client_for(&reqwest::Url::parse(base_url)?)?;
+    let client = client()?;
     let suffix = if kind == ProviderApi::Ollama {
         "api/tags"
     } else {
@@ -283,7 +271,7 @@ pub async fn discover_with_catalog(
         if next_page.is_none() {
             let models: Vec<_> = models.into_values().collect();
             return if kind == ProviderApi::Ollama {
-                Ok(ollama_contexts(&client, base_url, key, models).await)
+                Ok(ollama_contexts(base_url, key, models).await)
             } else {
                 Ok(models)
             };
@@ -302,12 +290,10 @@ async fn ollama_metadata(request: RequestBuilder, key: Option<&str>) -> Result<V
     Ok(response.json().await?)
 }
 
-async fn ollama_contexts(
-    client: &Client,
-    base_url: &str,
-    key: Option<&str>,
-    mut models: Vec<Model>,
-) -> Vec<Model> {
+async fn ollama_contexts(base_url: &str, key: Option<&str>, mut models: Vec<Model>) -> Vec<Model> {
+    let Ok(client) = client() else {
+        return models;
+    };
     let endpoint = format!("{}/api/show", base_url);
     let active_endpoint = format!("{}/api/ps", base_url);
     let requests: Vec<_> = models
@@ -607,17 +593,7 @@ fn decode_event(kind: ProviderApi, value: &Value, emit: &impl Fn(Value)) -> Resu
     Ok(complete)
 }
 
-/// Retry only the initial connection, once and for at most 15 seconds. No
-/// streamed text or tool calls are replayed. Error-body hints are bounded and
-/// never returned to the host or logged.
-async fn stream_response(request: RequestBuilder) -> Result<reqwest::Response> {
-    let retry = request
-        .try_clone()
-        .context("Provider request cannot be replayed.")?;
-    let response = request
-        .send()
-        .await
-        .context("Could not connect to the provider.")?;
+pub async fn check_stream_status(response: reqwest::Response) -> Result<reqwest::Response> {
     let status = response.status().as_u16();
     if matches!(status, 400 | 413 | 422) {
         let error = check_response_status(response.status()).unwrap_err();
@@ -634,8 +610,23 @@ async fn stream_response(request: RequestBuilder) -> Result<reqwest::Response> {
         }
         return Err(error);
     }
+    check_response(response)
+}
+
+/// Retry only the initial connection, once and for at most 15 seconds. No
+/// streamed text or tool calls are replayed. Error-body hints are bounded and
+/// never returned to the host or logged.
+async fn stream_response(request: RequestBuilder) -> Result<reqwest::Response> {
+    let retry = request
+        .try_clone()
+        .context("Provider request cannot be replayed.")?;
+    let response = request
+        .send()
+        .await
+        .context("Could not connect to the provider.")?;
+    let status = response.status().as_u16();
     if status != 429 {
-        return check_response(response);
+        return check_stream_status(response).await;
     }
     let header_delay = response
         .headers()
@@ -788,8 +779,16 @@ pub async fn stream_body(
     emit: impl Fn(Value),
     observe: impl Fn(&Value) -> Result<()>,
 ) -> Result<()> {
-    let request = client_for(&url)?.post(url).json(body);
-    let response = stream_response(authenticate(request, kind, key)).await?;
+    let response = stream_response(authenticate(client()?.post(url).json(body), kind, key)).await?;
+    decode_stream(kind, response, emit, observe).await
+}
+
+pub async fn decode_stream(
+    kind: ProviderApi,
+    response: reqwest::Response,
+    emit: impl Fn(Value),
+    observe: impl Fn(&Value) -> Result<()>,
+) -> Result<()> {
     let mut stream = response.bytes_stream();
     let mut decoder = StreamDecoder::default();
     let mut complete = false;

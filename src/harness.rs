@@ -610,7 +610,7 @@ async fn run_with_policy(
     host: &impl Host,
     emit: &(impl Fn(Value) + Sync),
 ) -> Result<String> {
-    input.connection.validate()?;
+    provider::hancho::validate_chat_connection(&input.connection)?;
     if input.connection.provider.category() != crate::config::ModelCategory::Llm {
         bail!("Choose an LLM provider for chat.");
     }
@@ -756,7 +756,7 @@ impl Session {
         context: Option<ContextSettings>,
         engine: Option<Arc<Engine>>,
     ) -> Result<Self> {
-        input.connection.validate()?;
+        provider::hancho::validate_chat_connection(&input.connection)?;
         if input.connection.provider.category() != crate::config::ModelCategory::Llm {
             bail!("Choose an LLM provider for chat.");
         }

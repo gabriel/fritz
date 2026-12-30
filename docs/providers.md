@@ -38,29 +38,20 @@ the selection on **Automatic**.
 
 ## Use the model running in Hancho
 
-1. Keep Hancho open. In **Hancho → Settings → Local API**, turn on
-   **Enable on this Mac** and choose **Load Model…**. If a model is already
-   running, leave it loaded. Choose **Create Key…** and copy a key for Fritz.
-2. In Fritz, click the model name in the composer. If Orchestration is on,
-   open **Plan Model**. Choose **Connect to Hancho…**, paste the key and
-   click **Connect and Use Model**. Change the port only if you changed it
-   in Hancho. Fritz saves the key in Keychain.
-3. To change models, load one in Hancho and reopen the Fritz picker. The
-   running model appears near the top. Search for **Hancho** to find it.
-   Select it to switch the chat. If Hancho unloads the selected model,
-   load it again or choose a different model.
+Load a model in Hancho and open the chat or **Plan Model** picker in Fritz
+on the same Mac. The running model appears near the top. Search for
+**Hancho** to find it. Choose it to use it for this chat. You can leave
+Hancho’s Local API off. Fritz needs no API key or entry in **Remote Models**.
 
-Hancho handles generation on this Mac. Fritz keeps its own chat history and
-doesn't download or start another copy. The Local API accepts text, including
-text attachments. **Text only** means the loaded model cannot use tools,
-including folder actions and workers. With tool calling available, your
-usual Fritz tool permissions apply.
+The picker refreshes while open. When you change models in Hancho, choose
+the new model in Fritz. If you unload a selected model, reload it or choose
+another model. Fritz keeps your chat history and draft.
 
-Manage the connection in **Remote Models**. The picker recognizes the
-OpenAI-compatible connection named **Hancho** using the Local API address
-(`http://127.0.0.1:11437/v1` by default). Keep that name for automatic
-refresh. If you already added that endpoint manually, name it **Hancho**.
-For a revoked key or changed port, open the picker and choose **Reconnect…**.
+Use signed versions of both apps that support automatic discovery. Each
+checks the other’s identity on a private connection for your macOS user.
+Hancho runs the model on this Mac. Fritz sends text and text attachments.
+**Text only** means the loaded model cannot use tools, including folder
+actions and workers. Otherwise your usual Fritz tool permissions apply.
 
 ## Speech and language tools
 

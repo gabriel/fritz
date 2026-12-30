@@ -41,7 +41,8 @@ starts inference or changes provider credentials.
 | `providers.migrationStatus` | `migrationId` | `migration`: committed UUID map or null if incomplete |
 | `providers.remove` | `id` | Updated registry |
 | `providers.default` | `id` | Updated registry |
-| `models.list` | `connectionId`, or draft `connection` and optional `apiKey`. Optional `hancho: true` for resident model discovery | `models` array |
+| `models.list` | `connectionId`, or draft `connection` and optional `apiKey` | `models` array |
+| `hancho.model` | none | `model` or null |
 | `ollamaModels.status` | `modelId` including the Ollama tag | Checks that variant in Ollama on this Mac and returns `modelId` and `installed` |
 | `ollamaModels.install` | `modelId` including the Ollama tag | Pulls to Ollama at `http://localhost:11434`; emits progress with `message` and optional per-layer `progress`, then `modelId` and `installed: true` |
 | `modelStorage.info` | `{}` | `directory`, `modelCount`, `bytes`, optional `warning` for the current default folder |
@@ -83,12 +84,19 @@ A worker disconnect includes the exit code or signal when available. Switching
 the selected chat model leaves the runtime available. Standalone CLI and one-shot
 private clients use `chat` without a session ID.
 
-With `hancho: true`, the OpenAI-compatible connection must use
-`http://127.0.0.1:<port>/v1` and a Local API key. Fritz reads `/api/ps`
-and, for a loaded model, `/api/show` on that port with bearer authentication.
-The list is empty while unloaded. The single running model includes
-`context.effectiveWindowTokens` and `supportsTools`. Chat uses the same
-connection and exact model ID at `/v1/chat/completions`.
+`hancho.model` reports the resident model’s `connectionId`, `id`,
+`context.effectiveWindowTokens` and `supportsTools`. The agent checks
+Hancho, then Hancho Debug, using a separate stable connection UUID for
+each. These transient targets never enter the registry or Keychain.
+Chat uses the returned connection UUID and exact model ID without a local
+session. An unavailable or changed model fails the turn.
+
+Each request opens the edition’s Unix socket in the macOS user temporary
+directory (`<bundle-id>.sock`). Hancho verifies the Fritz agent and writes
+protocol byte 1. Fritz verifies Hancho before sending HTTP/1.1 with Host
+`hancho`. Only `GET /v1/models` and `POST /v1/chat/completions` are used.
+Both checks use the connected peer’s user and signed code identity.
+Cancelling the turn closes the stream.
 
 A connection contains `id` (UUID), `name`, `provider`, `baseUrl` (optional), and `modelId`. A chat message contains `role` (`user` or `assistant`) and `content`. The
 chat harness accepts up to 1,000,000 encoded message bytes. Prior assistant
