@@ -42,6 +42,7 @@ starts inference or changes provider credentials.
 | `providers.remove` | `id` | Updated registry |
 | `providers.default` | `id` | Updated registry |
 | `models.list` | `connectionId`, or draft `connection` and optional `apiKey` | `models` array |
+| `hancho.model` | none | `model` or null |
 | `ollamaModels.status` | `modelId` including the Ollama tag | Checks that variant in Ollama on this Mac and returns `modelId` and `installed` |
 | `ollamaModels.install` | `modelId` including the Ollama tag | Pulls to Ollama at `http://localhost:11434`; emits progress with `message` and optional per-layer `progress`, then `modelId` and `installed: true` |
 | `modelStorage.info` | `{}` | `directory`, `modelCount`, `bytes`, optional `warning` for the current default folder |
@@ -82,6 +83,20 @@ turns receive an error with the session's stop reason after any streamed text.
 A worker disconnect includes the exit code or signal when available. Switching
 the selected chat model leaves the runtime available. Standalone CLI and one-shot
 private clients use `chat` without a session ID.
+
+`hancho.model` reports the resident model’s `connectionId`, `id`,
+`context.effectiveWindowTokens` and `supportsTools`. The agent checks
+Hancho, then Hancho Debug, using a separate stable connection UUID for
+each. These transient targets never enter the registry or Keychain.
+Chat uses the returned connection UUID and exact model ID without a local
+session. An unavailable or changed model fails the turn.
+
+Each request opens the edition’s Unix socket in the macOS user temporary
+directory (`<bundle-id>.sock`). Hancho verifies the Fritz agent and writes
+protocol byte 1. Fritz verifies Hancho before sending HTTP/1.1 with Host
+`hancho`. Only `GET /v1/models` and `POST /v1/chat/completions` are used.
+Both checks use the connected peer’s user and signed code identity.
+Cancelling the turn closes the stream.
 
 A connection contains `id` (UUID), `name`, `provider`, `baseUrl` (optional), and `modelId`. A chat message contains `role` (`user` or `assistant`) and `content`. The
 chat harness accepts up to 1,000,000 encoded message bytes. Prior assistant

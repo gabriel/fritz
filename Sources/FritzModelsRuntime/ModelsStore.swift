@@ -6,10 +6,18 @@ import Security
 
 @MainActor @Observable public final class ModelsStore: ModelsCatalogStore {
     public private(set) var registry = ProviderRegistry()
-    public private(set) var models: [ChatModelOption] = []
+    private var configuredModels: [ChatModelOption] = []
+    public var models: [ChatModelOption] {
+        guard let hanchoModel else { return configuredModels }
+        return configuredModels + [hanchoModel]
+    }
     public private(set) var catalog: [UUID: [DiscoveredAIModel]] = [:]
     public private(set) var discoveryErrors: [UUID: String] = [:]
     public private(set) var isLoading = false
+    public private(set) var hanchoSupportsTools = false
+    public private(set) var hanchoModel: ChatModelOption?
+    public private(set) var hanchoError: String?
+    @ObservationIgnored private var hanchoRefreshID = UUID()
     public private(set) var hasLoadedModels = false
     public var error: String?
     public var recentIDs: [String] = []
@@ -100,9 +108,10 @@ import Security
     public var pickerModels: [ChatModelOption] {
         let archived = archivedLocalIDs
         let knownChat = Set(modelCatalog.chatModels.map(\.usageKey))
+        let runningID = hanchoModel?.id
         let choices = availableModels.filter {
             $0.category == .llm && ($0.provider != .fritz || !archived.contains($0.modelID))
-                && ($0.provider == .fritz || knownChat.contains($0.usageKey)
+                && ($0.provider == .fritz || $0.id == runningID || knownChat.contains($0.usageKey)
                 || $0.capabilities.isRecommendedInChatPicker || $0.status == .deprecated)
         }
         let installedIDs = installedLocalModelIDs
@@ -174,6 +183,42 @@ import Security
         await catalogRefresh
     }
 
+    /// Keep the running model separate from saved providers and their defaults.
+    public func refreshHancho() async {
+        struct Listing: Decodable {
+            struct Model: Decodable {
+                let connectionId: UUID
+                let id: String
+                let context: ModelContext
+                let supportsTools: Bool
+            }
+            let model: Model?
+        }
+
+        let revision = UUID()
+        hanchoRefreshID = revision
+        let running: Listing.Model?
+        var failure: String?
+        do {
+            let listing: Listing = try await agent.request("hancho.model")
+            running = listing.model
+        } catch {
+            running = nil
+            failure = error.localizedDescription
+        }
+        guard !Task.isCancelled, hanchoRefreshID == revision else { return }
+        let option = running.map { model in
+            let connection = ProviderConnection(id: model.connectionId, name: "Hancho", provider: .openAICompatible,
+                                                modelID: model.id)
+            let name = nativeModelCatalog.first { $0.id == model.id }?.name ?? model.id
+            return ChatModelOption(connection: connection,
+                                   model: .init(id: model.id, displayName: name, context: model.context))
+        }
+        if hanchoModel != option { hanchoModel = option }
+        hanchoSupportsTools = running?.supportsTools == true
+        hanchoError = failure
+    }
+
     public func refreshConnections() async {
         async let localRefresh: Void = refreshLocalInventory()
         let revision = UUID()
@@ -184,6 +229,7 @@ import Security
             let registry: ProviderRegistry = try await agent.request("providers.list")
             guard refreshID == revision else { return }
             self.registry = registry
+            async let hanchoRefresh: Void = refreshHancho()
             var nextModels: [ChatModelOption] = []
             var nextCatalog: [UUID: [DiscoveredAIModel]] = [:]
             var nextErrors: [UUID: String] = [:]
@@ -210,8 +256,9 @@ import Security
                     if model.status != .retired { nextModels.append(model) }
                 }
             }
+            await hanchoRefresh
             guard refreshID == revision else { return }
-            models = nextModels; catalog = nextCatalog; discoveryErrors = nextErrors
+            configuredModels = nextModels; catalog = nextCatalog; discoveryErrors = nextErrors
             hasLoadedModels = true
             await localRefresh
         } catch { if refreshID == revision { self.error = error.localizedDescription } }

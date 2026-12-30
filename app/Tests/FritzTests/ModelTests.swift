@@ -251,6 +251,76 @@ final class ModelTests: XCTestCase {
         XCTAssertEqual(restored.recentIDs, [ready.id])
     }
 
+    @MainActor func testHanchoPickerFollowsTheRunningModelWithoutSwitchingChat() async throws {
+        let script = #"""
+        import json, sys
+        running = 'imported-alpha'
+        for line in sys.stdin:
+            r = json.loads(line)
+            method, params = r['method'], r['params']
+            if method == 'providers.list':
+                result = {'version':1, 'connections':[]}
+            elif method == 'hancho.model':
+                assert not params
+                result = {'model':{'connectionId':'45b70386-9691-40f7-b88f-397b01ae34d1',
+                                   'id':running, 'supportsTools':running == 'imported-beta',
+                                   'context':{'source':'provider','effectiveWindowTokens':4096}} if running else None}
+                running = 'imported-beta' if running == 'imported-alpha' else None
+            else:
+                result = {'models':[]}
+            print(json.dumps({'id':r['id'],'type':'result','result':result}), flush=True)
+        """#
+        let agent = AgentClient(executableURL: URL(fileURLWithPath: "/usr/bin/python3"),
+                                arguments: ["-u", "-c", script], environment: ["PATH": "/usr/bin:/bin"])
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [OfflineCatalogProtocol.self]
+        let session = URLSession(configuration: configuration)
+        defer { agent.stop(); session.invalidateAndCancel(); try? FileManager.default.removeItem(at: directory) }
+        let workspace = WorkspaceStore(agent: agent, dataDirectory: directory)
+        let store = ProviderStore(agent: agent, database: workspace.database, modelCatalog: RemoteModelCatalog(session: session))
+        workspace.appSettings.hanchoModel = { store.hanchoModel.map { ($0.id, store.hanchoSupportsTools) } }
+        agent.start()
+        await workspace.restoreConversation()
+        try await workspace.saveProject(FritzProject(name: "Test", folder: directory), creatingFolder: false)
+        let chat = try XCTUnwrap(workspace.selectedChat)
+        await store.refreshConnections()
+        XCTAssertTrue(store.connections.isEmpty)
+        let first = try XCTUnwrap(store.hanchoModel)
+        let connectionID = try XCTUnwrap(first.connectionID)
+        XCTAssertTrue(store.pickerModels.contains(first))
+        XCTAssertEqual(first.provider, .openAICompatible)
+        XCTAssertEqual(first.modelID, "imported-alpha")
+        XCTAssertEqual(first.context?.effectiveWindowTokens, 4096)
+        chat.select(first)
+        store.record(first)
+        func parameters() throws -> [String: Any] {
+            try chat.contextOptions.parameters(model: chat.selectedModel, messages: [], browser: nil,
+                                               calendar: nil, integrations: nil)
+        }
+        let textOnly = try parameters()
+        XCTAssertNil(textOnly["desktopTools"])
+        XCTAssertNil(textOnly["folderPath"])
+        chat.draft = "Keep this draft"
+
+        await store.refreshHancho()
+        chat.synchronizeModel(models: store.models)
+        XCTAssertNil(chat.selectedModel)
+        XCTAssertEqual(chat.draft, "Keep this draft")
+        XCTAssertTrue(store.recentModels.isEmpty)
+        let choices = store.pickerModels.filter { $0.connectionID == connectionID }
+        XCTAssertEqual(choices.map(\.modelID), ["imported-beta"])
+        chat.select(try XCTUnwrap(choices.first))
+        let tools = try parameters()
+        XCTAssertNotNil(tools["desktopTools"])
+        XCTAssertNotNil(tools["folderPath"])
+
+        await store.refreshConnections()
+        XCTAssertFalse(store.pickerModels.contains { $0.connectionID == connectionID })
+        XCTAssertNil(store.hanchoModel)
+        await workspace.shutdown()
+    }
+
     @MainActor func testChangingModelsKeepsOnlySupportedReasoningAndSpeedSettings() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

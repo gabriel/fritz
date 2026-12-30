@@ -36,6 +36,23 @@ capability to remove it or **Clear** to reset the filters without changing the s
 provide separate judgments. Choose one in **Settings → Tools** or leave
 the selection on **Automatic**.
 
+## Use the model running in Hancho
+
+Load a model in Hancho and open the chat or **Plan Model** picker in Fritz
+on the same Mac. The running model appears near the top. Search for
+**Hancho** to find it. Choose it to use it for this chat. You can leave
+Hancho’s Local API off. Fritz needs no API key or entry in **Remote Models**.
+
+The picker refreshes while open. When you change models in Hancho, choose
+the new model in Fritz. If you unload a selected model, reload it or choose
+another model. Fritz keeps your chat history and draft.
+
+Use signed versions of both apps that support automatic discovery. Each
+checks the other’s identity on a private connection for your macOS user.
+Hancho runs the model on this Mac. Fritz sends text and text attachments.
+**Text only** means the loaded model cannot use tools, including folder
+actions and workers. Otherwise your usual Fritz tool permissions apply.
+
 ## Speech and language tools
 
 Choose **Models → Remote Models…** and search for a provider or select

@@ -390,6 +390,7 @@ impl ModelsService {
                     Ok(())
                 })?)?)
             }
+            "hancho.model" => provider::hancho::discover().await,
             "models.list" => {
                 let connection = if params["connection"].is_object() {
                     serde_json::from_value(params["connection"].clone())?
