@@ -197,8 +197,18 @@ distribution signing or notarization.
 [Fritz CI](../../.github/workflows/public-ci.yml) runs catalog and website
 checks for every PR, main push and manual dispatch. Trusted macOS jobs run for
 `gabriel` on same-repository PRs by `gabriel`, pushes to `main` and branch
-dispatches. A rerun cannot make a fork eligible. New pushes replace pending
-runs and allow the active job to finish restoring the Keychain.
+dispatches. A rerun cannot make a fork eligible. A new commit on a PR replaces
+its pending run and lets the active run finish restoring the Keychain.
+
+PRs and branch dispatches go straight to the Mac queue. For a trusted push
+to `main`, a Linux job waits 30 seconds, then checks every 30 seconds for
+unfinished Fritz PR runs by `gabriel` from this repository. It yields for up
+to 15 minutes. A newer push replaces only the waiting job. If GitHub cannot
+report the queue, the Mac build proceeds.
+
+When updating related model and component catalog pins, resolve the final
+revisions together and push the manifests and lockfiles in one update. This
+keeps the mini from building intermediate combinations.
 
 Pin the [shared workflow and CLI](https://github.com/gabriel/macos-release/blob/3995cf910e8ea736017498cb14e0385cd09bafa0/docs/runner-ci.md)
 to the same full commit in the caller workflow and `mise.toml`. Update the
@@ -270,8 +280,10 @@ preparation releases its build-cache locks before waiting for the session.
 When the prepared artifacts remain fresh, compilation and Clippy no longer
 occupy the login-session lock. This reduces contention with REL and other Fritz runs,
 but does not eliminate runner scheduling or cache-lock waits.
-The job's 300-minute timeout includes waiting
-for other jobs in the dedicated CI account as well as its own checks. The wrapper gives the
+The job's 300-minute timeout includes the wait for other jobs in the dedicated
+CI account. Once Fritz holds the session, the Keychain wrapper limits its
+test command to 15 minutes. On timeout it stops the test process group and
+restores the original preferences before releasing the session. The wrapper gives the
 job a temporary Keychain for synthetic credentials and attempts to restore its
 original default and search list on success, failure, SIGINT, or SIGTERM. Forced
 termination or a machine failure can bypass cleanup; using a dedicated account
