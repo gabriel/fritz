@@ -58,10 +58,15 @@ import ToastUI
         let settings = settings
         let providers = providers
         workspace.defaultChatModel = { providers.defaultChatModel }
+        settings.hanchoModel = {
+            providers.hanchoModel.map { ($0.id, providers.hanchoSupportsTools) }
+        }
         settings.workerModels = {
             let installed = providers.installedLocalModelIDs
+            let hanchoID = providers.hanchoModel?.id
             return providers.pickerModels.filter {
                 $0.connectionID != nil && $0.status != .retired
+                    && $0.id != hanchoID
                     && (!$0.provider.isNative || installed.contains($0.modelID))
             }
         }

@@ -118,11 +118,15 @@ fn chat_input(
     request: ChatRequest,
     options: harness::ChatOptions,
 ) -> Result<harness::ContextInput> {
-    let connection = config::find(Some(&request.connection_id))?;
+    let hancho = provider::hancho::connection(&request.connection_id, &request.model);
+    let connection = match hancho {
+        Some(connection) => connection,
+        None => config::find(Some(&request.connection_id))?,
+    };
     if connection.provider.category() != config::ModelCategory::Llm {
         bail!("Choose an LLM provider for chat.");
     }
-    let api_key = if connection.provider.is_native() {
+    let api_key = if connection.provider.is_native() || provider::hancho::is_private(&connection) {
         None
     } else {
         provider::credential(&connection, None)?

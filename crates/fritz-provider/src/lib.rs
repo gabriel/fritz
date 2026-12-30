@@ -593,17 +593,7 @@ fn decode_event(kind: ProviderApi, value: &Value, emit: &impl Fn(Value)) -> Resu
     Ok(complete)
 }
 
-/// Retry only the initial connection, once and for at most 15 seconds. No
-/// streamed text or tool calls are replayed. Error-body hints are bounded and
-/// never returned to the host or logged.
-async fn stream_response(request: RequestBuilder) -> Result<reqwest::Response> {
-    let retry = request
-        .try_clone()
-        .context("Provider request cannot be replayed.")?;
-    let response = request
-        .send()
-        .await
-        .context("Could not connect to the provider.")?;
+pub async fn check_stream_status(response: reqwest::Response) -> Result<reqwest::Response> {
     let status = response.status().as_u16();
     if matches!(status, 400 | 413 | 422) {
         let error = check_response_status(response.status()).unwrap_err();
@@ -620,8 +610,23 @@ async fn stream_response(request: RequestBuilder) -> Result<reqwest::Response> {
         }
         return Err(error);
     }
+    check_response(response)
+}
+
+/// Retry only the initial connection, once and for at most 15 seconds. No
+/// streamed text or tool calls are replayed. Error-body hints are bounded and
+/// never returned to the host or logged.
+async fn stream_response(request: RequestBuilder) -> Result<reqwest::Response> {
+    let retry = request
+        .try_clone()
+        .context("Provider request cannot be replayed.")?;
+    let response = request
+        .send()
+        .await
+        .context("Could not connect to the provider.")?;
+    let status = response.status().as_u16();
     if status != 429 {
-        return check_response(response);
+        return check_stream_status(response).await;
     }
     let header_delay = response
         .headers()
@@ -775,6 +780,15 @@ pub async fn stream_body(
     observe: impl Fn(&Value) -> Result<()>,
 ) -> Result<()> {
     let response = stream_response(authenticate(client()?.post(url).json(body), kind, key)).await?;
+    decode_stream(kind, response, emit, observe).await
+}
+
+pub async fn decode_stream(
+    kind: ProviderApi,
+    response: reqwest::Response,
+    emit: impl Fn(Value),
+    observe: impl Fn(&Value) -> Result<()>,
+) -> Result<()> {
     let mut stream = response.bytes_stream();
     let mut decoder = StreamDecoder::default();
     let mut complete = false;

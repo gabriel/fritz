@@ -126,9 +126,12 @@ struct ChatComposer: View {
 
     @ViewBuilder private var modelPicker: some View {
         if orchestration?.enabled == true, let configureOrchestration {
-            let summary = ComposerOrchestration(plan: selectedModel, setup: orchestration, models: providers.models)
+            let hancho = selectedModel != nil && selectedModel?.id == providers.hanchoModel?.id
+            let textOnly = hancho && !providers.hanchoSupportsTools
+            let summary = ComposerOrchestration(plan: selectedModel, setup: orchestration, models: textOnly ? [] : providers.models)
             Button(action: configureOrchestration) {
-                ModelPickerLabel(title: summary?.title ?? "Choose Models…")
+                ModelPickerLabel(title: summary?.title ?? "Choose Models…",
+                                 details: hancho ? [textOnly ? "Hancho · Text only" : "Hancho"] : [])
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Orchestration Models")
@@ -229,11 +232,18 @@ struct ChatModelPicker: View {
     let configureOrchestration: (() -> Void)?
     @State private var isChoosingModel = false
 
+    private var modelDetails: [String] {
+        if let selectedModel, selectedModel.id == providers.hanchoModel?.id {
+            return [providers.hanchoSupportsTools ? "Hancho" : "Hancho · Text only"]
+        }
+        return (selectedModel?.capabilities.supportsReasoningEffort == true
+            ? [selectedEffort.displayName] : []) + (speedTitle.map { [$0] } ?? [])
+    }
+
     var body: some View {
         ChatModelPickerButton(
             title: selectedModel?.displayName,
-            details: (selectedModel?.capabilities.supportsReasoningEffort == true
-                ? [selectedEffort.displayName] : []) + (speedTitle.map { [$0] } ?? []),
+            details: modelDetails,
             isPresented: $isChoosingModel
         ) { configurationPopover }
     }
@@ -270,6 +280,8 @@ struct ChatModelPicker: View {
             ChatModelPickerPopover(
                 models: providers.pickerModels,
                 recentModels: providers.recentModels,
+                hanchoModel: providers.hanchoModel,
+                hanchoSupportsTools: providers.hanchoSupportsTools,
                 runningLocalModelID: runningLocalModelID,
                 installedLocalIDs: providers.installedLocalModelIDs,
                 modelProviders: providers.providerOrder,
@@ -288,8 +300,17 @@ struct ChatModelPicker: View {
                     }
                 }
             )
+            if let error = providers.hanchoError {
+                Text(error).font(.callout).foregroundStyle(.secondary).padding(10)
+            }
         } extra: {
             speedOptions
+        }
+        .task {
+            while !Task.isCancelled {
+                await providers.refreshHancho()
+                try? await Task.sleep(for: .seconds(2))
+            }
         }
     }
 }
@@ -297,6 +318,8 @@ struct ChatModelPicker: View {
 struct ChatModelPickerPopover: View {
     let models: [ChatModelOption]
     let recentModels: [ChatModelOption]
+    let hanchoModel: ChatModelOption?
+    let hanchoSupportsTools: Bool
     let runningLocalModelID: String?
     let installedLocalIDs: Set<String>
     let modelProviders: [AIProviderKind]
@@ -310,6 +333,8 @@ struct ChatModelPickerPopover: View {
     init(
         models: [ChatModelOption],
         recentModels: [ChatModelOption],
+        hanchoModel: ChatModelOption? = nil,
+        hanchoSupportsTools: Bool = false,
         runningLocalModelID: String?,
         installedLocalIDs: Set<String>,
         modelProviders: [AIProviderKind],
@@ -322,6 +347,8 @@ struct ChatModelPickerPopover: View {
     ) {
         self.models = models
         self.recentModels = recentModels
+        self.hanchoModel = hanchoModel
+        self.hanchoSupportsTools = hanchoSupportsTools
         self.runningLocalModelID = runningLocalModelID
         self.installedLocalIDs = installedLocalIDs
         self.modelProviders = modelProviders
@@ -333,10 +360,24 @@ struct ChatModelPickerPopover: View {
         self.initialSearchText = initialSearchText
     }
 
+    private func pickerItem(_ model: ChatModelOption) -> ModelPickerItem<ChatModelOption> {
+        guard model.id == hanchoModel?.id else {
+            return Self.item(model, installedLocalIDs: installedLocalIDs)
+        }
+        let status = hanchoSupportsTools ? "Running in Hancho" : "Running in Hancho · Text only"
+        return .init(id: model.id, value: model, displayName: model.displayName, modelID: model.modelID,
+                     provider: .init(id: "hancho", displayName: "Hancho", groupID: model.provider.rawValue),
+                     sourceName: "Hancho", badge: .init(systemImage: "play.circle", help: status,
+                                                       accessibilityLabel: status), details: status)
+    }
+
     var body: some View {
-        FritzUI.ModelPickerPopover(
-            models: models.map { Self.item($0, installedLocalIDs: installedLocalIDs) },
-            recentModels: recentModels.map { Self.item($0, installedLocalIDs: installedLocalIDs) },
+        let recent = hanchoModel.map { running in
+            [running] + recentModels.filter { $0.id != running.id }
+        } ?? recentModels
+        return FritzUI.ModelPickerPopover(
+            models: models.map(pickerItem),
+            recentModels: recent.map(pickerItem),
             modelProviders: (modelProviders + AIProviderKind.allCases).map(\.rawValue),
             selectedModelID: selectedModelID,
             runningModelID: models.first { $0.provider == .fritz && $0.modelID == runningLocalModelID }?.id,

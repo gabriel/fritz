@@ -1,3 +1,4 @@
+pub(crate) mod hancho;
 pub(crate) mod model_context;
 pub use fritz_provider::{ContextOverflow, ContextSource, ModelContext};
 
@@ -430,6 +431,9 @@ pub(crate) fn payload(
             fritz_provider::chat_completions_payload(&request.model, SYSTEM, &plain_messages),
         ),
     };
+    if hancho::is_private(connection) {
+        body["stream_options"] = json!({"include_usage":true});
+    }
     // Omitted remote options leave provider defaults intact for API and CLI callers.
     if let Some(requested) = request.effort.as_deref()
         && !matches!(
@@ -474,6 +478,9 @@ pub(crate) async fn stream_body(
     emit: impl Fn(Value),
     observe: impl Fn(&Value) -> Result<()>,
 ) -> Result<()> {
+    if hancho::is_private(connection) {
+        return hancho::chat(connection, body, emit, observe).await;
+    }
     let kind = connection.provider.into();
     let url = fritz_provider::chat_endpoint(kind, connection.base_url(), model, suffix)?;
     fritz_provider::stream_body(kind, url, key, body, emit, observe).await

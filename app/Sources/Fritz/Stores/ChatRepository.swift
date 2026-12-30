@@ -381,9 +381,14 @@ actor ChatRepository {
         }
     }
 
+    enum HistoryFormat: Sendable {
+        case standard, textAndTools, textOnly
+    }
+
     func beginTurn(thread: UUID, turn: UUID, prompt: String, preferences: ChatPreferences,
                    model: ChatModelOption, contextKey: String? = nil,
-                   attachments: [ChatAttachment] = [], historyEdits: ContextHistoryEdits = .init()) throws -> PreparedTurn {
+                   attachments: [ChatAttachment] = [], historyEdits: ContextHistoryEdits = .init(),
+                   historyFormat: HistoryFormat = .standard) throws -> PreparedTurn {
         let database = try db()
         return try database.transaction {
             guard let row = try database.query("""
@@ -393,7 +398,7 @@ actor ChatRepository {
             }
             let sequence = try row.number("next_sequence")
             let (context, hasSummary) = try context(thread: thread, nextSequence: sequence, prompt: prompt,
-                attachments: attachments, model: model, contextKey: contextKey, historyEdits: historyEdits)
+                attachments: attachments, model: model, contextKey: contextKey, historyFormat: historyFormat, historyEdits: historyEdits)
             let user = UUID()
             let provenance = try encode(TurnMetadata(complete: false, provider: model.provider, modelID: model.modelID))
             let userMetadata: SQLValue = attachments.isEmpty ? .null : .text(try encode(SentChatAttachments(attachments)))
@@ -483,20 +488,21 @@ actor ChatRepository {
             """, [.id(thread), .text(key), .integer(through), .text(summary)])
     }
 
-    func previewContext(thread: UUID, prompt: String, attachments: [ChatAttachment], model: ChatModelOption, contextKey: String?) throws -> [ContextMessage] {
+    func previewContext(thread: UUID, prompt: String, attachments: [ChatAttachment], model: ChatModelOption,
+                        contextKey: String?, historyFormat: HistoryFormat = .standard) throws -> [ContextMessage] {
         guard let row = try db().query("SELECT next_sequence FROM threads WHERE id = ?", [.id(thread)]).first else {
             throw AgentFailure(message: "Conversation unavailable.")
         }
         var messages = try context(thread: thread, nextSequence: row.number("next_sequence"), prompt: prompt,
                                    attachments: attachments, model: model,
-                                   contextKey: contextKey, preview: true).0
+                                   contextKey: contextKey, historyFormat: historyFormat, preview: true).0
         if prompt.isEmpty && attachments.isEmpty { messages.removeLast() }
         return messages
     }
 
     private func context(thread: UUID, nextSequence: Int64, prompt: String, attachments: [ChatAttachment],
                          model: ChatModelOption, contextKey: String?,
-                         preview: Bool = false, historyEdits: ContextHistoryEdits = .init()) throws -> ([ContextMessage], Bool) {
+                         historyFormat: HistoryFormat, preview: Bool = false, historyEdits: ContextHistoryEdits = .init()) throws -> ([ContextMessage], Bool) {
         // Bound IPC and database reads. The harness applies the model's token budget.
         let budget = Self.contextByteLimit
         guard prompt.utf8.count + 256 <= budget else {
@@ -548,12 +554,13 @@ actor ChatRepository {
             let replyID = try reply.id("id")
             let sequence = try user.number("sequence")
             var messages = [try ContextMessage.user(prompt, attachments: files,
-                sequence: sequence, includeImages: model.provider != .fritz)]
+                sequence: sequence, includeImages: model.provider != .fritz && historyFormat == .standard)]
             var answer = complete ? try fullBody(replyID) : ""
             var exchanges: [ContextToolExchange] = []
             if count > 0 {
                 let meta = try reply["metadata"]?.string.map { try JSONDecoder().decode(TurnMetadata.self, from: Data($0.utf8)) }
-                let native = meta?.provider == model.provider && meta?.modelID == model.modelID && model.provider != .gemini
+                let native = historyFormat != .textOnly && meta?.provider == model.provider
+                    && meta?.modelID == model.modelID && model.provider != .gemini
                 let toolRows = try db().query("""
                     SELECT call_id, name, summary, length(CAST(arguments AS BLOB)) AS args_bytes,
                     length(CAST(result AS BLOB)) AS result_bytes FROM tools

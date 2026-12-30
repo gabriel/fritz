@@ -230,7 +230,7 @@ private struct CompactionReceipt: Decodable {
             case .message(let message): return message
             case .unavailableProjectFolder: return "Project folder unavailable. Choose another folder in Project Settings."
             case .unsupportedPhotos where hasUnsupportedPhotos:
-                return "This Fritz model accepts text. Choose a model that supports images or remove the photos."
+                return "This model accepts text. Choose a model that supports images or remove the photos."
             default: return nil
             }
         }
@@ -242,7 +242,17 @@ private struct CompactionReceipt: Decodable {
         }
     }
     private(set) var computerWindow: ComputerWindow?
-    var computerUseEnabled: Bool { appSettings?.disabledToolGroups.contains(.computer) != true }
+    private var hanchoSupportsTools: Bool? {
+        guard let running = appSettings?.hanchoModel(), running.id == selectedModel?.id else { return nil }
+        return running.supportsTools
+    }
+
+    private var historyFormat: ChatRepository.HistoryFormat {
+        guard let hanchoSupportsTools else { return .standard }
+        return hanchoSupportsTools ? .textAndTools : .textOnly
+    }
+
+    var computerUseEnabled: Bool { hanchoSupportsTools != false && appSettings?.disabledToolGroups.contains(.computer) != true }
 
     func shareWindow(_ window: ComputerWindow) {
         guard computerUseEnabled, selectedModel != nil, !isResponding else { return }
@@ -313,18 +323,19 @@ private struct CompactionReceipt: Decodable {
     }
 
     var contextOptions: ChatContextOptions {
+        let textOnly = hanchoSupportsTools == false
         let setup = orchestrationSetup
-        let workers = setup.map { $0.workers && $0.routing.available(in: appSettings?.workerModels() ?? []) } ?? false
+        let workers = !textOnly && (setup.map { $0.workers && $0.routing.available(in: appSettings?.workerModels() ?? []) } ?? false)
         return ChatContextOptions(globalChat: project == nil, instructions: chatInstructions, compactionInstructions: appSettings?.compactionInstructions,
                            harness: appSettings?.harness ?? HarnessSettings(),
                            includeMemories: appSettings?.includeMemories ?? true,
                            openUI: isOpenUIEnabled ? appSettings?.openUIInstructions : nil,
                            decisionModel: appSettings?.decisionModel ?? AppSettings.automaticDecisionModel,
-                           disabled: appSettings?.disabledToolGroups ?? AppSettings.defaultDisabledToolGroups,
+                           disabled: textOnly ? Set(ChatToolGroup.allCases) : appSettings?.disabledToolGroups ?? AppSettings.defaultDisabledToolGroups,
                            computerWindowID: computerWindow?.id,
                            workerAgentsEnabled: workers, workerRouting: setup?.routing ?? WorkerRouting(),
-                           skills: appSettings?.activeSkills(for: setup) ?? [], folder: contextFolder,
-                           isProjectFolder: isProjectFolder, folderInstructions: folderInstructions,
+                           skills: textOnly ? [] : appSettings?.activeSkills(for: setup) ?? [], folder: textOnly ? nil : contextFolder,
+                           isProjectFolder: !textOnly && isProjectFolder, folderInstructions: textOnly ? nil : folderInstructions,
                            promptSections: appSettings?.promptSections ?? [:],
                            toolDescriptions: appSettings?.toolDescriptions ?? [:], historyEdits: historyEdits)
     }
@@ -338,7 +349,7 @@ private struct CompactionReceipt: Decodable {
         guard let model = selectedModel else { return [] }
         let key = contextKey(model, harness: appSettings?.harness ?? HarnessSettings())
         return try await repository.previewContext(thread: threadID, prompt: prompt, attachments: attachments,
-                                                   model: model, contextKey: key)
+                                                   model: model, contextKey: key, historyFormat: historyFormat)
     }
     let agent: AgentClient
     let repository: ChatRepository
@@ -430,7 +441,7 @@ private struct CompactionReceipt: Decodable {
     }
 
     private var hasUnsupportedPhotos: Bool {
-        selectedModel?.provider == .fritz && attachments.contains { $0.image != nil }
+        (selectedModel?.provider == .fritz || hanchoSupportsTools != nil) && attachments.contains { $0.image != nil }
     }
 
     func addAttachments(_ urls: [URL]) {
@@ -610,6 +621,7 @@ private struct CompactionReceipt: Decodable {
         let memorySession = appSettings?.automaticMemories == true ? memoryGeneration?.session : nil
         let originalDraft = mentionDraft
         let originalAttachments = attachments
+        let format = historyFormat
         let browserScope = resolveMentions?(originalDraft)
         let webResearch = WebResearch(engine: appSettings?.webSearchEngine ?? .duckDuckGo)
         var committedPreferences = preferences
@@ -649,7 +661,7 @@ private struct CompactionReceipt: Decodable {
                 let contextKey = contextKey(model, harness: harness)
                 let prepared = try await repository.beginTurn(thread: threadID, turn: turn, prompt: prompt,
                     preferences: committedPreferences, model: model, contextKey: contextKey,
-                    attachments: originalAttachments, historyEdits: options.historyEdits)
+                    attachments: originalAttachments, historyEdits: options.historyEdits, historyFormat: format)
                 persisted = true
                 workRevision += 1
                 savedPreferences = committedPreferences
