@@ -21,3 +21,15 @@
 ## Delegated website check fix
 
 > Proceed with your proposed fix, check for any additional failures, commit and push, and monitor the new run as originally requested. No overlapping edits.
+
+## User follow-up on signed app verification
+
+> Can you test this end to end with both signed apps running and make sure Fritz can actually chat with the model loaded in Hancho?
+
+> Yes, test locally with the signed Debug apps
+
+## Delegated checks after verification
+
+> Monitor the prompt-log-only update to gabriel/fritz #443 in /Users/local/.codex/worktrees/b4e0/fritz using GitHub CLI until all applicable checks complete. Coordinate before editing, fix related failures and monitor any updated head. Follow AGENTS.md. No local testing, merge or deployment. Reap your monitoring processes and report the final SHA, checks and link. This prompt is logged.
+
+> Monitor the prompt-log-only update to gabriel/hancho #74 in /Users/local/projects/hancho-fritz-picker using GitHub CLI until all applicable checks complete. Coordinate before editing, fix related failures and monitor any updated head. Follow AGENTS.md. No local testing, merge or deployment. Reap your monitoring processes and report the final SHA, checks and link. This prompt is logged.
