@@ -17,3 +17,7 @@
 > Monitor the new keyless implementation on gabriel/fritz PR #443 in /Users/local/.codex/worktrees/b4e0/fritz through completion using GitHub CLI. Follow AGENTS.md, including Mac mini runner-ci for tests. Diagnose any failure and coordinate with me before edits. Fix change-related failures, commit and push fixes, and monitor each updated head. Do not merge, deploy, open apps or run local tests. Reap any processes you start. Report the final SHA, results, blockers and run links. This prompt is logged.
 
 > Monitor the automatic checks for gabriel/hancho on branch codex/hancho-model-picker in /Users/local/projects/hancho-fritz-picker through completion using GitHub CLI. Follow AGENTS.md and use the Mac mini for tests. Diagnose any failure and coordinate with me before edits. Fix change-related failures, commit and push fixes, then monitor each updated head. Do not merge, deploy, open apps or run local tests. Reap any processes you start. Report the final SHA, results, blockers and run links. This prompt is logged.
+
+## Delegated website check fix
+
+> Proceed with your proposed fix, check for any additional failures, commit and push, and monitor the new run as originally requested. No overlapping edits.
