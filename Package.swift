@@ -12,7 +12,7 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/gabriel/swift-component-catalog.git", revision: "8ff7992f504624cdbf9082f91e2dad023aa89445"),
-        .package(url: "https://github.com/gabriel/model-catalog.git", revision: "47fb4c3ef0d6fed82a1e302c0b4ac33fd081be86"),
+        .package(url: "https://github.com/gabriel/model-catalog.git", revision: "58447381e6d089b5513fd72d5e25349333aeb74a"),
         .package(url: "https://github.com/pointfreeco/swift-snapshot-testing", exact: "1.19.7"),
         .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.1"),
     ],

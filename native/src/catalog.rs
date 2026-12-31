@@ -52,9 +52,21 @@ impl ChatCatalog {
     }
 
     pub fn apply(&mut self, signed: &[u8]) -> Result<u64> {
+        self.apply_with(signed, |_| Ok(()))
+            .map(|(version, ())| version)
+    }
+
+    /// Decode host-specific inventories from the same authenticated snapshot.
+    /// Any decoding error leaves the current version and GGUF pins untouched.
+    pub fn apply_with<T>(
+        &mut self,
+        signed: &[u8],
+        decode: impl FnOnce(&Value) -> Result<T>,
+    ) -> Result<(u64, T)> {
         let update =
             updates::verify(signed, Feed::Hancho, self.version).map_err(anyhow::Error::msg)?;
-        self.replace(update)
+        let extra = decode(&update.data)?;
+        Ok((self.replace(update)?, extra))
     }
 
     fn replace(&mut self, mut update: updates::Update) -> Result<u64> {
@@ -132,6 +144,13 @@ mod tests {
         let data = serde_json::json!({"models":models, "native_schema":1, "native_feed":"hancho", "catalog_version":version});
         updates::validate(&data, Feed::Hancho).unwrap();
         assert!(catalog.apply(data.to_string().as_bytes()).is_err());
+        assert!(
+            catalog
+                .apply_with::<()>(data.to_string().as_bytes(), |_| {
+                    panic!("unsigned inventory reached the host decoder")
+                })
+                .is_err()
+        );
         assert!(catalog.find("additional-gguf").is_err());
         assert_eq!(
             catalog.replace(updates::Update { version, data }).unwrap(),
