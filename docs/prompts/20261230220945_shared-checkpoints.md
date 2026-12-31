@@ -13,3 +13,11 @@ I found that swift-component-catalog also pins model-catalog. I am updating the 
 ## Follow-up for GPT-6 Luna
 
 I am regenerating lockfiles after fixing a SQLite compatibility issue upstream and updating the pins again. Please wait for my next push before making any edits. Monitor the new run.
+
+## Follow-up request
+
+merge all 4 PRs in order and update the dependency pins as you go, making sure CI passes
+
+## Delegated prompt for GPT-6 Luna
+
+Monitor gabriel/fritz PR #447 in /tmp/hancho-fritz-84 after pinning the merged catalog and components. Follow AGENTS.md, use runner-ci for tests, fix failures, commit and push necessary changes and monitor again. Report the green head or blockers. Do not merge.
