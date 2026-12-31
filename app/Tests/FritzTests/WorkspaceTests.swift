@@ -211,8 +211,9 @@ private extension WorkspaceStore {
         }
         try await state.workspace.openTestProject()
         let chat = try XCTUnwrap(state.workspace.selectedChat)
-        chat.select(ChatModelOption(id: "test", displayName: "Qwen4 35B-A3B (IQ3_XXS)",
-                                    provider: .fritz, modelID: "test", connectionID: UUID()))
+        let model = ChatModelOption(id: "test", displayName: "Qwen4 35B-A3B (IQ3_XXS)",
+                                    provider: .fritz, modelID: "test", connectionID: UUID())
+        chat.select(model)
         chat.draft = "Keep this draft"
 
         let actions = WorkspaceWindowActions()
@@ -295,6 +296,9 @@ private extension WorkspaceStore {
             XCTAssertTrue(chat.computerWindow === shared, "Lost the shared window at \(width)")
         }
         chat.removeWindow()
+        if let previews {
+            try await saveScrolledPreviews(window, pane: chatPane, chat: chat, model: model, directory: previews)
+        }
 
         window.setFrameOrigin(offscreen)
         window.setContentSize(NSSize(width: 960, height: 680))
@@ -357,6 +361,75 @@ private extension WorkspaceStore {
         }
     }
 
+    private func saveScrolledPreviews(_ window: NSWindow, pane: NSView, chat: ChatStore,
+                                      model: ChatModelOption, directory: String) async throws {
+        let exchanges = [
+            ("What should I pack for a weekend on the coast?", """
+            ## Packing for the coast
+
+            Pack for wind and a little rain, even if the forecast looks clear.
+
+            - A light rain shell and a warm sweater
+            - Walking shoes with good grip
+            - Water, sunscreen and a small daypack
+            """),
+            ("Any ideas for a picnic lunch?", """
+            Try a hummus wrap with cucumber and carrots. Bring an apple and a few crackers.
+
+            Keep the dressing in a separate jar so the wrap stays crisp.
+            """),
+            ("What should we do before the ferry?", """
+            ## Sunday morning
+
+            Start with a walk along the harbor. Stop at the bakery for coffee and take a bench by the pier.
+
+            Leave time to pick up your bags and check in at the terminal.
+            """),
+            ("Can you suggest a rainy day option?", "Visit the maritime museum and have lunch by the waterfront.")
+        ]
+        for (prompt, reply) in exchanges {
+            let turn = UUID()
+            _ = try await chat.repository.beginTurn(thread: chat.threadID, turn: turn, prompt: prompt,
+                                                     preferences: .init(), model: model)
+            try await chat.repository.checkpoint(turn: turn, text: reply, terminal: .init(
+                complete: true, provider: model.provider, modelID: model.modelID))
+        }
+        await chat.latest()
+        try await Task.sleep(for: .milliseconds(250))
+        func transcript(in view: NSView) -> NSScrollView? {
+            if let scroll = view as? NSScrollView, scroll.bounds.height > pane.bounds.height / 2 { return scroll }
+            for child in view.subviews {
+                if let scroll = transcript(in: child) { return scroll }
+            }
+            return nil
+        }
+        let scroll = try XCTUnwrap(transcript(in: pane))
+        let clip = scroll.contentView
+        clip.scroll(to: NSPoint(x: clip.bounds.minX, y: 115))
+        scroll.reflectScrolledClipView(clip)
+        let offset = clip.bounds.origin
+        XCTAssertGreaterThan(offset.y, 0)
+
+        // Move only our fixture under the stationary pointer in the locked runner session.
+        let header = window.frame.height - window.contentLayoutRect.maxY
+        let detail = pane.convert(pane.bounds, to: nil)
+        window.orderFrontRegardless()
+        defer { window.orderBack(nil) }
+        for (name, depth) in [("chat", header + 110), ("toolbar", header / 2)] {
+            let pointer = NSEvent.mouseLocation
+            window.setFrameTopLeftPoint(NSPoint(x: pointer.x - detail.midX, y: pointer.y + depth))
+            try await Task.sleep(for: .milliseconds(300))
+            let location = window.mouseLocationOutsideOfEventStream
+            XCTAssertEqual(location.y > window.contentLayoutRect.maxY, name == "toolbar")
+            XCTAssertEqual(clip.bounds.origin, offset)
+            let (image, scale) = try await captureWorkspace(window, showsCursor: true)
+            let region = CGRect(x: 0, y: 0, width: CGFloat(image.width), height: 400 * scale)
+            let crop = try XCTUnwrap(image.cropping(to: region))
+            let data = try XCTUnwrap(NSBitmapImageRep(cgImage: crop).representation(using: .png, properties: [:]))
+            try data.write(to: URL(filePath: directory).appending(path: "fritz-scrolled-\(name).png"))
+        }
+    }
+
     // cacheDisplay omits native glass. Capture only this process's fixture window.
     private func saveWorkspacePreviews(_ window: NSWindow, directory: String) async throws {
         // Wait for the resized frame and appearance to reach WindowServer.
@@ -372,11 +445,11 @@ private extension WorkspaceStore {
 
     // ScreenCaptureKit can tear down a session before the first frame arrives.
     // Retry only the capture of the same live window, never the layout checks.
-    private func captureWorkspace(_ window: NSWindow) async throws -> (CGImage, CGFloat) {
+    private func captureWorkspace(_ window: NSWindow, showsCursor: Bool = false) async throws -> (CGImage, CGFloat) {
         let id = CGWindowID(window.windowNumber)
         for attempt in 1...2 {
             do {
-                return try await captureWindow(id, size: window.frame.size)
+                return try await captureWindow(id, size: window.frame.size, showsCursor: showsCursor)
             } catch {
                 try Task.checkCancellation()
                 guard window.windowNumber == Int(id), window.isVisible else { throw error }
@@ -384,12 +457,12 @@ private extension WorkspaceStore {
                 try await Task.sleep(for: .milliseconds(250))
             }
         }
-        return try await captureWindow(id, size: window.frame.size)
+        return try await captureWindow(id, size: window.frame.size, showsCursor: showsCursor)
     }
 
     private enum CaptureError: Error { case missingWindow(CGWindowID) }
 
-    private func captureWindow(_ id: CGWindowID, size: NSSize) async throws -> (CGImage, CGFloat) {
+    private func captureWindow(_ id: CGWindowID, size: NSSize, showsCursor: Bool) async throws -> (CGImage, CGFloat) {
         let content = try await SCShareableContent.currentProcess
         guard let fixture = content.windows.first(where: {
             $0.windowID == id && $0.frame.size == size &&
@@ -400,7 +473,7 @@ private extension WorkspaceStore {
         let scale = CGFloat(filter.pointPixelScale)
         config.width = Int(fixture.frame.width * scale)
         config.height = Int(fixture.frame.height * scale)
-        config.showsCursor = false
+        config.showsCursor = showsCursor
         config.ignoreShadowsSingleWindow = true
         config.includeChildWindows = false
         defer { withExtendedLifetime((content, fixture, filter, config)) {} }
