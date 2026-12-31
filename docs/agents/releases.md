@@ -338,13 +338,22 @@ The DMG is Developer ID signed before notarization.
 `v0.1.23-beta.2`. `mise promote` publishes a separate stable tag such as
 `v0.1.23` and marks it latest. Legacy numeric Betas keep their existing tag
 when promoted. GitHub publication follows verification of the live Fritz
-appcast. If GitHub returns HTTP 500, 502, 503, or 504, the helper retries
+appcast. On timeouts, connection resets or HTTP
+408, 500, 502, 503 or 504, the helper retries
 after 1, 2, and 4 seconds. It retries individual inventory reads and access
 checks. During publication it rechecks the tag, draft, and uploaded assets
 before writing again. Authentication errors and conflicting assets stop
 publication immediately.
 
-If the service remains unavailable, keep `dist/` intact. Check the
+On the [signing host](https://github.com/gabriel/macos-release/blob/7b20a23b48137dcc1a704c0652236e52a52511d8/docs/host-beta.md#recovery)
+with `recover_beta` enabled, a newer main during notarization leaves the
+rolling feed unchanged and reserves the build. The next green push can
+publish. The host retries GitHub timeouts and carries unfinished uploads
+forward to the next authorized request. Once the feed is live, recovery
+verifies it against the staged appcast and finishes only the matching
+GitHub release. Keep the checkout and `dist/` intact between requests.
+
+For manual publication, if the service remains unavailable, keep `dist/` intact. Check the
 [live appcast](https://getfritz.app/appcast.xml) before retrying. If no
 newer update has gone live, run `make publish-beta` or `make publish-release`
 in the checkout that prepared the update. These targets check the live feed before writing and reject a newer or conflicting build.
