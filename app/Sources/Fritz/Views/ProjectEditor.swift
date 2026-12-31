@@ -2,6 +2,7 @@ import FormsUI
 import Fritz
 import FritzUI
 import SwiftUI
+import ToastUI
 import UniformTypeIdentifiers
 
 /// Prefer general-purpose, tool-capable models for everyday conversations.
@@ -130,8 +131,20 @@ struct OrchestrationPresets {
     let creating: Bool
     var draft: FritzProject
     private var suggestedName: String?
-    var folderChoice: FolderChoice
-    var error: String?
+    var folderChoice: FolderChoice {
+        didSet { clearError() }
+    }
+    let errors = ToastCenter()
+
+    func clearError() {
+        if let toast = errors.pending.first { errors.dismiss(toast.id) }
+    }
+
+    func report(_ error: any Error) {
+        clearError()
+        errors.report(error)
+    }
+
     private(set) var choosingModel = false
 
     init(newProjectWith settings: AppSettings, suggestedName: String = "") {
@@ -218,7 +231,12 @@ struct OrchestrationPresets {
             // Saving a different role must not promote a historical chat's Plan to the project default.
             selection = composerPlan.model?.id == chat.selectedModel?.id ? nil : composerPlan.model
         }
-        try await workspace.saveProject(project, creatingFolder: folderChoice == .suggested, model: selection)
+        do {
+            try await workspace.saveProject(project, creatingFolder: folderChoice == .suggested, model: selection)
+        } catch let error as FritzProject.FolderError {
+            if creating { back() }
+            throw error
+        }
         if let composerPlan, let chat = workspace.selectedChat, chat.threadID == composerPlan.threadID {
             if chat.effort != composerPlan.effort { chat.effort = composerPlan.effort }
             if chat.speed != composerPlan.speed { chat.speed = composerPlan.speed }
@@ -242,7 +260,6 @@ struct OrchestrationPresets {
         if name.isEmpty || name == suggestedName {
             useFolderName()
         }
-        error = nil
     }
 
     var folderName: String? {
@@ -254,19 +271,23 @@ struct OrchestrationPresets {
         guard let folderName else { return }
         draft.name = folderName
         suggestedName = folderName
-        error = nil
+        clearError()
     }
 
-    func continueToModel(among projects: [FritzProject]) {
+    func continueToModel(among projects: [FritzProject]) async {
+        clearError()
+        var project = draft
+        project.folder = selectedFolder
         do {
-            draft.name = try draft.validatedName(among: projects)
-            error = nil
+            let checked = try await project.checkedForSetup(among: projects, suggested: folderChoice == .suggested)
+            try Task.checkCancellation()
+            draft.name = checked.name
             choosingModel = true
-        } catch { self.error = error.localizedDescription }
+        } catch { report(error) }
     }
 
     func back() {
-        error = nil
+        clearError()
         choosingModel = false
     }
 }
@@ -315,6 +336,7 @@ struct ProjectEditor: View {
     @Environment(\.openWindow) private var openWindow
     @State private var preparingPlan: ChatModelOption?
     @State private var choosingFolder = false
+    @State private var checkingDetails = false
     @State private var saving = false
     @State private var modelLoaded = false
     @State private var modelLoadError: String?
@@ -386,7 +408,7 @@ struct ProjectEditor: View {
             } else {
                 ChatProjectSettings(pickingRoles ? "Orchestration Models" : "Project Settings",
                                     height: pickingRoles ? 440 : (orchestration.enabled ? 660 : 460),
-                                    error: request.error) {
+                                    error: nil) {
                     if !pickingRoles { details }
                     modelSection(choices, model: model, controls: controls, proposal: proposal)
                 } actions: {
@@ -401,6 +423,13 @@ struct ProjectEditor: View {
             }
         }
         .disabled(saving || preparingPlan != nil)
+        .toastHost(request.errors)
+        .onChange(of: request.draft.name) { request.clearError() }
+        .task(id: checkingDetails) {
+            guard checkingDetails else { return }
+            defer { checkingDetails = false }
+            await request.continueToModel(among: state.workspace.projects)
+        }
         .task(id: preparingPlan?.id) {
             guard let model = preparingPlan else { return }
             defer { preparingPlan = nil }
@@ -410,12 +439,12 @@ struct ProjectEditor: View {
                 if let ready { selectPlan(ready) }
                 else { setup = model }
             } catch {
-                if !Task.isCancelled { request.error = error.localizedDescription }
+                if !Task.isCancelled { request.report(error) }
             }
         }
         .fileImporter(isPresented: $choosingFolder, allowedContentTypes: [.folder]) { result in
             do { request.chooseFolder(try result.get()) }
-            catch { request.error = error.localizedDescription }
+            catch { request.report(error) }
         }
         .task(id: providers.hasLoadedModels) {
             guard providers.hasLoadedModels, !modelLoaded else { return }
@@ -474,13 +503,13 @@ struct ProjectEditor: View {
             name: request.draft.name, firstProject: state.workspace.projects.isEmpty, choosingModel: request.choosingModel,
             modelTitle: orchestration.enabled ? "Set Up Orchestration" : "Choose a Chat Model",
             modelSymbol: orchestration.enabled ? OrchestrationButton.systemImage : "bubble.left.and.bubble.right.fill",
-            canContinue: canSave, error: request.error,
-            next: { request.continueToModel(among: state.workspace.projects) }, back: request.back
+            canContinue: canSave && !checkingDetails, error: nil,
+            next: { checkingDetails = true }, back: request.back
         ) {
             if request.choosingModel {
                 modelSection(choices, model: model, controls: controls, proposal: proposal)
             } else {
-                details
+                details.disabled(checkingDetails)
             }
         } advanced: {
             if modelLoaded && orchestration.enabled { advancedButton }
@@ -624,7 +653,7 @@ struct ProjectEditor: View {
         provider = plan.displayProvider
         selectPlan(plan)
         modelsExpanded = true
-        request.error = nil
+        request.clearError()
     }
 
     private var details: some View {
@@ -727,7 +756,7 @@ struct ProjectEditor: View {
                 selectedEffort: plan.effort,
                 selectedSpeed: plan.speed,
                 selectModel: { choice in
-                    request.error = nil
+                    request.clearError()
                     if choice.provider == .fritz {
                         preparingPlan = choice
                     } else if choice.connectionID == nil {
@@ -929,7 +958,7 @@ struct ProjectEditor: View {
                     state.providers.record(saved)
                 }
                 state.projectEditor = nil
-            } catch { request.error = error.localizedDescription }
+            } catch { request.report(error) }
         }
     }
 }

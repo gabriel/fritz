@@ -114,7 +114,9 @@ follow-up questions, time calculations, file actions and reminder intent.
    Manage both lookups in **Context → Tool Definitions → Search Chat History**.
 6. Choose [**New Project**](docs/chat.md#projects) (⇧⌘N) to add a project to the sidebar.
    In **Directory**, keep the suggested path, choose an existing folder or select **No Directory**.
-   Fritz suggests the folder’s name unless you’ve entered your own.
+   Fritz reuses the suggested folder if it exists. When you choose a folder,
+   Fritz suggests its name unless you’ve entered your own. **Continue** checks
+   the name and folder before model setup.
    Chat can read, create and edit files in the [project directory](docs/folder-actions.md)
    and move them to the Trash. Fritz includes its root
    [`AGENTS.md`](docs/folder-actions.md#folder-instructions) in the chat prompt. Review it in **Context → System Instructions**.
