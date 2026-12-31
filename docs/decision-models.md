@@ -68,8 +68,11 @@ Provider presets suggest these models.
 | Provider | Plan | Worker | Fast |
 | --- | --- | --- | --- |
 | OpenAI | GPT-6.3 Astra | GPT-6.2 Sol | GPT-6 Luna |
-| Anthropic or OpenRouter | Claude Opus 5.5 | Claude Sonnet 5.5 | Claude Haiku 5.5 |
-| Google (Gemini) | Gemini 4 Carbon | Gemini 4 Hydrogen | Gemini 3.8 Flash |
+| Anthropic or OpenRouter | Claude Opus 5.6 | Claude Sonnet 5.6 | Claude Sonnet 5.6 |
+| Google (Gemini) | Gemini 4 Carbon | Gemini Helium | Gemini 3.8 Flash |
+
+If a connection or the bundled catalog doesn't list Claude Opus 5.6 or Sonnet 5.6,
+Fritz suggests the 5.5 version.
 
 Fritz previews these defaults before setup. Once connected, Worker and Fast
 suggestions use the same connection as Plan. If a suggested Worker is
@@ -86,12 +89,16 @@ For the following presets, install a chat model in **Local Models** first.
 
 | Preset | Plan | Worker | Fast | Decision |
 | --- | --- | --- | --- | --- |
+| Muse Glimmer | Installed Muse Glimmer | Same as Plan | Off | Off |
+| Qwen4 | Installed Qwen4 | Same as Plan | Off | Off |
 | Local | Local chat model | Same as Plan | Off | Off |
 | Local with Routing | Local chat model | Same as Plan | Smallest installed chat model | Installed local router |
 | Remote Plan + Local Workers | Connected remote model | Local chat model | Local when routing | Local when installed |
 
-Fritz keeps the selected local Plan or Worker when available. Otherwise it
-suggests the largest installed chat model for Worker. For a remote Plan, Fritz prefers the current connection and its recommended planning
+Fritz keeps the selected local Plan or Worker when it fits the preset. Otherwise it
+suggests an installed Muse Glimmer for Worker, then Qwen4, then the largest
+installed chat model. With several versions of one installed, it suggests the
+largest and skips abliterated versions. For a remote Plan, Fritz prefers the current connection and its recommended planning
 model. The remote provider receives your messages, shared context and worker
 reports and writes the final answer. Complex delegated tasks stay with the
 local Worker. Local-only sources still require a local Plan.

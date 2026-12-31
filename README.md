@@ -89,8 +89,9 @@ follow-up questions, time calculations, file actions and reminder intent.
    choose **Orchestration** there to open **Project Settings**.
    In **Preset**, choose **OpenAI**, **Anthropic**, **Google** (Gemini) or
    **OpenRouter** for recommended models. Choose **Custom** to pick a provider
-   and edit each role. You can also start with **Local**, **Local with Routing**
-   or **Remote Plan + Local Workers**. A remote planner receives your messages
+   and edit each role. To run everything on your Mac, choose **Muse Glimmer**,
+   **Qwen4**, **Local** or **Local with Routing**. **Remote Plan + Local Workers**
+   combines both. A remote planner receives your messages
    and worker reports and writes the final answer. Review the
    [preset requirements](docs/decision-models.md#worker-routing) and expand
    **Models** to edit Plan, Worker, Fast and Decision. Saving enables

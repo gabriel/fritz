@@ -11,30 +11,38 @@ enum ProjectModelRecommendations {
     static let orchestrationProviders = AIProviderPreset.allCases.filter { roles(for: $0) != nil }
 
     static func chat(for provider: AIProviderPreset, in models: [ChatModelOption]) -> ChatModelOption? {
-        let id: String
+        let ids: [String]
         if let roles = roles(for: provider) {
-            id = provider == .adapter(.openAI) ? roles.plan : roles.worker
+            ids = provider == .adapter(.openAI) ? roles.plan : roles.worker
         } else if provider == .amazonBedrockRuntime {
-            id = provider.defaultModelID
+            ids = [provider.defaultModelID]
         } else {
             return nil
         }
-        return models.first { $0.displayProvider == provider && $0.modelID == id }
+        return first(ids, in: models.filter { $0.displayProvider == provider })
     }
 
-    private static func roles(for provider: AIProviderPreset) -> (plan: String, worker: String, fast: String)? {
+    /// List model IDs newest first. Each role uses the first one the provider offers.
+    private static func roles(for provider: AIProviderPreset) -> (plan: [String], worker: [String], fast: [String])? {
         switch provider {
-        case .adapter(.openAI): ("gpt-6.3-astra", "gpt-6.2-sol", "gpt-6-luna")
-        case .adapter(.anthropic): ("claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5")
-        case .adapter(.openRouter): ("anthropic/claude-opus-5.5", "anthropic/claude-sonnet-5.5", "anthropic/claude-haiku-5.5")
-        case .adapter(.gemini): ("gemini-4-carbon", "gemini-4-hydrogen", "gemini-3.8-flash")
-        default: nil
+        case .adapter(.openAI): return (["gpt-6.3-astra"], ["gpt-6.2-sol"], ["gpt-6-luna"])
+        case .adapter(.anthropic):
+            let sonnet = ["claude-sonnet-5-6", "claude-sonnet-5-5"]
+            return (["claude-opus-5-6", "claude-opus-5-5"], sonnet, sonnet)
+        case .adapter(.openRouter):
+            let sonnet = ["anthropic/claude-sonnet-5.6", "anthropic/claude-sonnet-5.5"]
+            return (["anthropic/claude-opus-5.6", "anthropic/claude-opus-5.5"], sonnet, sonnet)
+        case .adapter(.gemini): return (["gemini-4-carbon"], ["gemini-helium"], ["gemini-3.8-flash"])
+        default: return nil
         }
     }
 
+    private static func first(_ ids: [String], in models: [ChatModelOption]) -> ChatModelOption? {
+        ids.lazy.compactMap { id in models.first { $0.modelID == id } }.first
+    }
+
     static func plan(for provider: AIProviderPreset, in models: [ChatModelOption]) -> ChatModelOption? {
-        let id = roles(for: provider)?.plan
-        return models.first { $0.displayProvider == provider && $0.modelID == id }
+        first(roles(for: provider)?.plan ?? [], in: models.filter { $0.displayProvider == provider })
             ?? chat(for: provider, in: models)
     }
 
@@ -46,8 +54,7 @@ enum ProjectModelRecommendations {
                 && $0.category == .llm && $0.status != .deprecated && $0.status != .retired
         }
         if let roles = roles(for: plan.displayProvider) {
-            let worker = choices.first { $0.modelID == roles.worker } ?? plan
-            return (worker, choices.first { $0.modelID == roles.fast })
+            return (first(roles.worker, in: choices) ?? plan, first(roles.fast, in: choices))
         }
         guard !plan.provider.isNative else { return (plan, nil) }
         let priced = choices.compactMap { model -> (model: ChatModelOption, rate: Double)? in
@@ -92,6 +99,32 @@ struct OrchestrationPresets {
         var decision: String?
     }
 
+    /// Presets that run every role on one named local model.
+    enum LocalFamily: CaseIterable {
+        case museGlimmer, qwen4
+
+        var title: LocalizedStringKey {
+            switch self {
+            case .museGlimmer: "Muse Glimmer"
+            case .qwen4: "Qwen4"
+            }
+        }
+
+        func contains(_ model: NativeModelDescriptor) -> Bool {
+            guard !model.isAbliterated else { return false }
+            return switch self {
+            case .museGlimmer: model.family == "Muse Glimmer"
+            case .qwen4: model.family == "Qwen" && model.modelSpecs?.version == "4"
+            }
+        }
+
+        static func matching(_ model: ChatModelOption, in catalog: [NativeModelDescriptor]) -> Self? {
+            guard model.provider == .fritz, let entry = catalog.first(where: { $0.id == model.modelID }) else { return nil }
+            return allCases.first { $0.contains(entry) }
+        }
+    }
+
+    let families: [LocalFamily: Selection]
     let local: Selection?
     let routed: Selection?
     let hybrid: Selection?
@@ -103,8 +136,17 @@ struct OrchestrationPresets {
         }
         let locals = connected.filter { $0.provider == .fritz }
         let sizes = Dictionary(catalog.map { ($0.id, $0.size) }, uniquingKeysWith: min)
+        // Keep the current local model if it qualifies. Otherwise prefer the largest download.
+        func preferred(in choices: [ChatModelOption]) -> ChatModelOption? {
+            choices.first { $0.id == plan?.id } ?? choices.first { $0.id == workerID }
+                ?? choices.max { (sizes[$0.modelID] ?? 0) < (sizes[$1.modelID] ?? 0) }
+        }
+        let members = Dictionary(grouping: locals) { LocalFamily.matching($0, in: catalog) }
+        let named = LocalFamily.allCases.compactMap { family in
+            preferred(in: members[family] ?? []).map { (family, $0) }
+        }
         let worker = locals.first { $0.id == plan?.id } ?? locals.first { $0.id == workerID }
-            ?? locals.max { (sizes[$0.modelID] ?? 0) < (sizes[$1.modelID] ?? 0) }
+            ?? named.first?.1 ?? preferred(in: locals)
         let smallest = locals.min { (sizes[$0.modelID] ?? .max) < (sizes[$1.modelID] ?? .max) }
         let routers = inventory?.routingItems.filter { $0.id.hasPrefix("local:") } ?? []
         let decision = (routers.first { $0.modelID == "pplx-decider-flash-v1.2-q8_0" } ?? routers.first)?.id
@@ -114,6 +156,7 @@ struct OrchestrationPresets {
             Self.providerPlan(for: selected.displayProvider, current: selected, in: remote)
         }
 
+        families = Dictionary(uniqueKeysWithValues: named.map { ($0.0, Selection(plan: $0.1, worker: $0.1)) })
         local = worker.map { Selection(plan: $0, worker: $0) }
         routed = worker.flatMap { worker in
             decision.map { Selection(plan: worker, worker: worker, fast: smallest, decision: $0) }
@@ -588,7 +631,8 @@ struct ProjectEditor: View {
             return "Custom"
         }
         if !plan.provider.isNative { return "Remote Plan + Local Workers" }
-        return routing.enabled ? "Local with Routing" : "Local"
+        if routing.enabled { return "Local with Routing" }
+        return OrchestrationPresets.LocalFamily.matching(plan, in: providers.nativeModelCatalog)?.title ?? "Local"
     }
 
     private func presetMenu(plan: ChatModelOption?, routing: WorkerRouting, namedProvider: AIProviderPreset?) -> some View {
@@ -614,6 +658,9 @@ struct ProjectEditor: View {
                     .disabled(choice == nil)
                 }
                 Divider()
+                ForEach(OrchestrationPresets.LocalFamily.allCases, id: \.self) { family in
+                    presetButton(family.title, presets.families[family])
+                }
                 presetButton("Local", presets.local)
                 presetButton("Local with Routing", presets.routed)
                 presetButton("Remote Plan + Local Workers", presets.hybrid)
@@ -623,9 +670,10 @@ struct ProjectEditor: View {
                     orchestration.customPreset = true
                     modelsExpanded = true
                 }
-                if presets.routed == nil || presets.hybrid == nil {
+                let needsLocal = presets.routed == nil || presets.families.count < OrchestrationPresets.LocalFamily.allCases.count
+                if needsLocal || presets.hybrid == nil {
                     Divider()
-                    if presets.routed == nil { Button("Local Models…") { openWindow(id: "local-models") } }
+                    if needsLocal { Button("Local Models…") { openWindow(id: "local-models") } }
                     if presets.hybrid == nil { Button("Remote Models…") { openWindow(id: "remote-models") } }
                 }
             } label: {

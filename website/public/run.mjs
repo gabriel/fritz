@@ -6,19 +6,31 @@ const PRESETS = {
     worker: ["Sol", "GPT-6.2 Sol"], fast: ["Luna", "GPT-6 Luna"],
   },
   anthropic: {
-    plan: ["Opus", "Claude Opus 5.5"], decision: ["Router", "Connected decision model"],
-    worker: ["Sonnet", "Claude Sonnet 5.5"], fast: ["Haiku", "Claude Haiku 5.5"],
+    plan: ["Opus", "Claude Opus 5.6"], decision: ["Router", "Connected decision model"],
+    worker: ["Sonnet", "Claude Sonnet 5.6"], fast: ["Sonnet", "Claude Sonnet 5.6"],
   },
   google: {
     plan: ["Carbon", "Gemini 4 Carbon"], decision: ["Router", "Connected decision model"],
-    worker: ["Hydrogen", "Gemini 4 Hydrogen"], fast: ["Flash", "Gemini 3.8 Flash"],
+    worker: ["Helium", "Gemini Helium"], fast: ["Flash", "Gemini 3.8 Flash"],
   },
   mixed: {
-    plan: ["Remote", "Remote chat model"], decision: ["Local", "An installed decision model"],
-    worker: ["Local", "An installed chat model"], fast: ["Local", "An installed chat model"],
+    plan: ["Astra", "GPT-6.3 Astra"], decision: ["Decider", "PPLX Decider Flash on this Mac"],
+    worker: ["Glimmer", "Muse Glimmer 30B on this Mac"], fast: ["Glimmer", "Muse Glimmer 30B on this Mac"],
     complex: "worker", local: true,
   },
+  muse: onOneModel("Glimmer", "Muse Glimmer 30B"),
+  qwen: onOneModel("Qwen4", "Qwen4 35B-A3B"),
 };
+
+// The named local presets use one model for every role and skip the decision model.
+function onOneModel(label, name) {
+  const model = [label, `${name} on this Mac`];
+  return {
+    plan: model, decision: ["Not needed", "No decision model"], worker: model, fast: model,
+    complex: "worker", local: true,
+    route: { task: "Give every task to the same model.", finding: `${name} handles each task in turn.` },
+  };
+}
 
 const STEPS = {
   plan: { name: "Plan", needs: [], ms: 1000, role: "plan",
@@ -80,7 +92,7 @@ function render() {
 }
 
 function describe() {
-  const step = STEPS[selected];
+  const step = { ...STEPS[selected], ...(selected === "route" && preset.route) };
   const role = roleFor(selected);
   const heading = detail.querySelector("h3");
   if (heading.textContent !== step.name) heading.textContent = step.name;

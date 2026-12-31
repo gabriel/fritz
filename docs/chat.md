@@ -347,8 +347,8 @@ one of its dependencies fails. The original chat combines the findings.
 - The Plan Model follows the chat selection and can also perform complex
   tasks as an isolated worker. Switching chats leaves the approved
   Worker, Fast and Decision models unchanged.
-- **Local** and **Local with Routing** use the same local model for Plan
-  and Worker. **Remote Plan + Local Workers** sends the conversation and
+- **Muse Glimmer**, **Qwen4**, **Local** and **Local with Routing** use the
+  same local model for Plan and Worker. **Remote Plan + Local Workers** sends the conversation and
   reports to a remote planner. Its workers and any routing stay on this Mac.
   The remote planner also writes the answer. In a local chat, remote workers
   or automatic routing require **Advanced → Include Local Chats**.
