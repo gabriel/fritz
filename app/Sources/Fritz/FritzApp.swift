@@ -504,7 +504,26 @@ struct FritzWorkspaceView: View {
                 ProjectsSidebar(workspace: state.workspace, editor: $state.projectEditor)
                     .defaultAppStorage(state.preferences)
             } detail: {
-                workspace.defaultAppStorage(state.preferences)
+                GeometryReader { geometry in
+                    // Inset the first row, but extend the scroll view and its rounded
+                    // surface all the way behind the unified toolbar.
+                    let top = geometry.safeAreaInsets.top
+                    workspace
+                        .defaultAppStorage(state.preferences)
+                        .safeAreaPadding(.top, top)
+                        .overlay(alignment: .top) {
+                            if top > 0 {
+                                Rectangle()
+                                    .fill(.ultraThinMaterial)
+                                    .mask(LinearGradient(colors: [.black, .black, .clear],
+                                                         startPoint: .top, endPoint: .bottom))
+                                    .frame(height: top + 12)
+                                    .allowsHitTesting(false)
+                            }
+                        }
+                        .chatDetailSurface()
+                        .ignoresSafeArea(.container, edges: .top)
+                }
             }
             // The split supplies the full-height sidebar material. Its child
             // hosting controllers keep their own safe areas for rows and chat.
@@ -548,7 +567,6 @@ struct FritzWorkspaceView: View {
                                        description: Text(state.workspace.error ?? "Could not open the conversation."))
             }
         }
-        .chatDetailSurface()
     }
 
     // Publish chat items from the window's root hosting controller. A child

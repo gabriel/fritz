@@ -404,6 +404,8 @@ private extension WorkspaceStore {
             return nil
         }
         let scroll = try XCTUnwrap(transcript(in: pane))
+        XCTAssertEqual(scroll.convert(scroll.bounds, to: nil).maxY, window.frame.height, accuracy: 1,
+                       "The transcript should extend behind the toolbar")
         let clip = scroll.contentView
         clip.scroll(to: NSPoint(x: clip.bounds.minX, y: 115))
         scroll.reflectScrolledClipView(clip)

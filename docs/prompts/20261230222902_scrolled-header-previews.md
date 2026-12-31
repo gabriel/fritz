@@ -15,3 +15,15 @@ The Hancho change uses a transparent toolbar background without custom mouse tra
 ## Delegated preview recheck
 
 > Recheck Fritz PR #448 on the new head with scoped pointer positioning in the locked CI session. Monitor all checks including the Mac mini. Report the SHA, results and artifact links. Coordinate before editing, fix any related failures, push and recheck updates. No merging, running apps or local GUI tests. Reap monitoring processes. This is logged.
+
+## Follow-up on the screenshots
+
+> we dont want clipped
+
+Should the conversation scroll behind a softly blurred toolbar in both apps?
+
+> Yes, update Fritz and Hancho
+
+## Delegated verification of scrolling under the toolbar
+
+> Monitor the new head of gabriel/fritz PR #448 in /Users/local/.codex/worktrees/5fc0/fritz. Follow all automatic checks, including the Mac mini workspace test and component-catalog-previews. Coordinate before edits, fix related failures, commit and push necessary fixes, and recheck updates. No merging, app launches or local GUI. Reap monitors and report the SHA, run and artifacts. This is logged.
