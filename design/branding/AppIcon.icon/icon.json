@@ -1,0 +1,37 @@
+{
+  "fill" : {
+    "automatic-gradient" : "extended-srgb:0.957,0.937,0.902,1.000"
+  },
+  "groups" : [
+    {
+      "layers" : [
+        {
+          "fill-specializations" : [
+            {
+              "appearance" : "dark",
+              "value" : { "solid" : "extended-srgb:0.957,0.937,0.902,1.000" }
+            },
+            {
+              "appearance" : "tinted",
+              "value" : { "solid" : "extended-srgb:1.000,1.000,1.000,1.000" }
+            }
+          ],
+          "glass" : false,
+          "image-name" : "FritzRaven.svg",
+          "name" : "Raven",
+          "position" : {
+            "scale" : 0.46,
+            "translation-in-points" : [ -10, 0 ]
+          }
+        }
+      ],
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.3
+      }
+    }
+  ],
+  "supported-platforms" : {
+    "squares" : "shared"
+  }
+}

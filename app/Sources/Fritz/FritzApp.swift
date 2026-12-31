@@ -115,12 +115,6 @@ import ToastUI
         let agent = state.agent
         agent.start()
         state.integrations.start(agent: agent)
-        // Use the original silhouette where AppKit lets the running app set its own icon.
-        if #available(macOS 26.0, *),
-           let iconURL = Bundle.main.url(forResource: "FritzRaven", withExtension: "icns"),
-           let icon = NSImage(contentsOf: iconURL) {
-            NSApp.applicationIconImage = icon
-        }
 
         FritzSheetTermination.install()
         showWorkspace()
@@ -318,13 +312,7 @@ struct FritzApp: App {
         .windowResizability(.contentMinSize)
         .fritzWindowStyle()
         .commands {
-            CommandGroup(replacing: .appInfo) {
-                let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Fritz"
-                Button("About \(appName)") {
-                    guard let icon = NSApp.applicationIconImage.copy() as? NSImage else { return }
-                    icon.isTemplate = true
-                    NSApp.orderFrontStandardAboutPanel(options: [.applicationIcon: icon])
-                }
+            CommandGroup(after: .appInfo) {
                 CheckForUpdatesCommand(updater: updater)
             }
             ChatWorkspaceCommands(

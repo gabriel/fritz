@@ -51,7 +51,7 @@ targets:
         buildPhase: resources
       - path: ../design/branding/FritzMark.svg
         buildPhase: resources
-      - path: Resources/FritzRaven.icns
+      - path: ../design/branding/AppIcon.icon
         buildPhase: resources
     dependencies:
       - package: SwiftComponentCatalog
@@ -102,7 +102,6 @@ targets:
       properties:
         CFBundleName: Fritz
         CFBundleDisplayName: Fritz
-        CFBundleIconFile: FritzRaven.icns
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         NSHighResolutionCapable: true
@@ -117,6 +116,8 @@ targets:
     sources:
       - path: Sources/FritzIOS
       - path: Resources/iOS/Assets.xcassets
+      - path: ../design/branding/AppIcon.icon
+        buildPhase: resources
       - path: Resources/iOS/PrivacyInfo.xcprivacy
       - path: ../docs/ios-privacy.md
         buildPhase: resources
