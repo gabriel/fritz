@@ -31,3 +31,13 @@ Should the conversation scroll behind a softly blurred toolbar in both apps?
 ## Delegated verification of the clear resting state
 
 > Recheck gabriel/fritz PR #448 after limiting the toolbar material to scrolled content. Follow all jobs on the updated head with gh, coordinate before edits, fix related failures, push and recheck each update. Report the SHA, results, run and artifact links. No merge, app launches or local GUI. Reap monitors. This is logged.
+
+## Native split view follow-up
+
+> why are they different.. are they both using native split view (where hancho has the split hidden permanently) with native header nothing custom?
+
+> Yes do that.. use the same native split view in both, with the sidebar permanently hidden in Hancho. No custom header, blur or mouse tracking. Show screenshots of both with content scrolled behind the header.
+
+## Delegated native split verification
+
+> Recheck gabriel/fritz PR #448 after switching to the native split controller and standard window title and toolbar. Monitor all automatic checks including the Mac mini with gh, verify the workspace test and report SHA, results, run and screenshot links. Coordinate before edits, fix change-related failures, push and recheck each update. No merge, app launches or local GUI tests. Reap monitors. This is logged.

@@ -87,8 +87,8 @@ Changes apply only to this project. If there is no default model, **Create Witho
 one later in the composer. Provider connections are shared across projects.
 
 Each sidebar row opens one current chat. Use **Toggle Sidebar** (⌃⌘S) to
-hide or show the project list. The toolbar shows the selected project’s
-name in the center and **Model Status** on the right. Fritz remembers where you
+hide or show the project list. The window title follows the selected project.
+The toolbar shows **Model Status** on the right. Fritz remembers where you
 left off in each project across launches. If an older version last opened Global
 Chat, Fritz opens the first sidebar project instead. Earlier Global Chat data
 stays on disk and is unavailable in the project interface.
@@ -103,8 +103,8 @@ without switching to it.
 Renaming a project leaves its folder in place. A saved [folder](folder-actions.md) gives
 each chat read and write access when opened, including moving regular files to
 the Trash. Its path, instructions and requested
-files can reach the model. Hover over the project name in the toolbar to see
-the attached folder’s path. Turn off **Context → Filesystem** to end access until
+files can reach the model. Command-click the window title to see the attached
+folder’s path. Turn off **Context → Filesystem** to end access until
 you reopen the chat. To detach it permanently, choose **No Directory** under
 **Project Settings → Directory** and save.
 If a folder goes missing you can still read the transcript and edit the project.

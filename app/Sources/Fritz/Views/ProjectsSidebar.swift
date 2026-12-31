@@ -46,11 +46,7 @@ struct ProjectsSplitView<Sidebar: View, Detail: View>: NSViewControllerRepresent
     }
 
     func makeNSViewController(context: Context) -> NSSplitViewController {
-        let controller = ProjectsSplitController()
-        let controls = NSHostingView(rootView: ProjectControls(state: state, actions: actions))
-        controls.setFrameSize(controls.fittingSize)
-        controller.accessory.layoutAttribute = .leading
-        controller.accessory.view = controls
+        let controller = NSSplitViewController()
         controller.splitView.isVertical = true
         let sidebar = NSSplitViewItem(sidebarWithViewController: context.coordinator.sidebar)
         sidebar.minimumThickness = ChatLayout.minimumSidebarWidth
@@ -74,44 +70,6 @@ struct ProjectsSplitView<Sidebar: View, Detail: View>: NSViewControllerRepresent
         }
         context.coordinator.sidebar.rootView = sidebar
         context.coordinator.detail.rootView = detail
-    }
-}
-
-// A SwiftUI navigation group in this window always occupies the chat column.
-// Keep project actions next to the traffic lights, even with the sidebar hidden.
-private final class ProjectsSplitController: NSSplitViewController {
-    let accessory = NSTitlebarAccessoryViewController()
-
-    override func viewDidAppear() {
-        super.viewDidAppear()
-        view.window?.addTitlebarAccessoryViewController(accessory)
-    }
-
-    override func viewWillDisappear() {
-        accessory.removeFromParent()
-        super.viewWillDisappear()
-    }
-}
-
-private struct ProjectControls: View {
-    let state: FritzState
-    let actions: WorkspaceWindowActions
-
-    var body: some View {
-        HStack(spacing: 6) {
-            FritzIconButton("Toggle Sidebar", help: "Toggle Sidebar (⌃⌘S)", action: actions.toggleSidebar) {
-                Image(systemName: "sidebar.left")
-            }
-            FritzIconButton("New Project", help: "New Project (⇧⌘N)") {
-                state.projectEditor = ProjectEditorRequest(newProjectWith: state.settings)
-            } icon: {
-                Image(systemName: "folder.badge.plus")
-            }
-            .disabled(!state.workspace.canEditProjects)
-        }
-        .controlSize(.large)
-        .padding(.horizontal, 6)
-        .fixedSize()
     }
 }
 

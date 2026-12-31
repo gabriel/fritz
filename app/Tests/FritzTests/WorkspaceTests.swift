@@ -298,7 +298,7 @@ private extension WorkspaceStore {
 
         try await layoutUntil { window.toolbar?.items.isEmpty == false && actions.split != nil }
         XCTAssertEqual(window.toolbarStyle, .unified)
-        XCTAssertEqual(window.titleVisibility, .hidden)
+        XCTAssertEqual(window.titleVisibility, .visible)
         let columns = try XCTUnwrap(actions.split)
         XCTAssertEqual(columns.splitViewItems.count, 2)
         let sidebarItem = try XCTUnwrap(columns.splitViewItems.first)
@@ -316,11 +316,11 @@ private extension WorkspaceStore {
             let sidebarFrame = sidebar.convert(sidebar.bounds, to: nil)
             XCTAssertTrue(sidebarFrame.contains(trafficLight),
                           "Sidebar \(sidebarFrame) must extend behind window controls \(trafficLight) at \(window.frame.width)")
-            let controls = try XCTUnwrap(window.titlebarAccessoryViewControllers.first { $0.layoutAttribute == .leading }?.view)
-            let buttons = controls.convert(controls.bounds, to: nil)
-            XCTAssertGreaterThan(buttons.width, 0)
-            XCTAssertTrue(sidebarFrame.contains(NSPoint(x: buttons.midX, y: buttons.midY)),
-                          "Project controls \(buttons) must stay over the sidebar \(sidebarFrame)")
+            XCTAssertEqual(window.title, "Fixture")
+            let toolbar = try XCTUnwrap(window.toolbar)
+            for label in ["Toggle Sidebar", "New Project", "New Chat", "Previous Chats"] {
+                XCTAssertTrue(toolbar.items.contains { $0.label == label }, "Missing toolbar item: \(label)")
+            }
             let projects = sidebarItem.viewController.view
             let safeArea = projects.convert(projects.safeAreaRect, to: nil)
             XCTAssertLessThanOrEqual(safeArea.maxY, window.contentLayoutRect.maxY + 1,
@@ -464,7 +464,7 @@ private extension WorkspaceStore {
         XCTAssertEqual(scroll.convert(scroll.bounds, to: nil).maxY, window.frame.height, accuracy: 1,
                        "The transcript should extend behind the toolbar")
         let clip = scroll.contentView
-        clip.scroll(to: NSPoint(x: clip.bounds.minX, y: 115))
+        clip.scroll(to: NSPoint(x: clip.bounds.minX, y: 100))
         scroll.reflectScrolledClipView(clip)
         let offset = clip.bounds.origin
         XCTAssertGreaterThan(offset.y, 0)

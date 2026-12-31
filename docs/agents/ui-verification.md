@@ -82,7 +82,7 @@ the following surfaces, include these behaviors:
 - **Window and toolbar:** traffic lights, drag regions, resize/minimum width,
   and Settings opening with Command-comma. Verify one chat detail and a collapsible sidebar.
   Widen the sidebar, then narrow the window to its minimum and expand it again.
-  Check that the project folder icon and the full Send button stay visible with a long
+  Check that the full Send button stays visible with a long
   model name. At the narrow width, hide and show the sidebar from the toolbar
   and with ⌃⌘S. Repeat after relaunch. Verify that opening another window or
   sheet stops the shortcut and browser commands from acting on the workspace.
@@ -93,9 +93,9 @@ the following surfaces, include these behaviors:
   Previous Chats. Check each draft and transcript after relaunch. Verify title
   search, archive, restore, delete cancellation and confirmed deletion. Check
   that a mock history lookup excludes archived and deleted messages.
-  Confirm New Chat, Previous Chats, Context and Browser are grouped on the left,
-  the selected project name is centered and the checklist is immediately left
-  of Model Status on the right. Open and dismiss Tasks and Artifacts with the
+  Check Toggle Sidebar, New Project, New Chat, Previous Chats, Context and
+  Browser in the native toolbar or its overflow menu. Verify the checklist
+  and Model Status on the right. Scroll the conversation under the toolbar. Open and dismiss Tasks and Artifacts with the
   button and Escape. In both appearances check an empty chat, then send an
   attachment and a request with a worker plan, checkboxes and a fenced code
   block in the reply. Check live and stopped states, jumps from each section,
@@ -103,7 +103,7 @@ the following surfaces, include these behaviors:
   Verify a failed tool produces no artifact. Check
   a long project name, rename the project and verify the title follows the
   selection even with the sidebar collapsed. Check that the name appears without
-  a directory too. Hover for the attached folder path and check that there is no
+  a directory too. Command-click the title for the attached folder path and check that there is no
   removable folder above the composer. Open Chat Context with the brain button.
   Confirm the composer no longer shows a separate info button.
   Check the resizable Settings sidebar and keyboard selection in both
