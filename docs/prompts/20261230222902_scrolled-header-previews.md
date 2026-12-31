@@ -27,3 +27,7 @@ Should the conversation scroll behind a softly blurred toolbar in both apps?
 ## Delegated verification of scrolling under the toolbar
 
 > Monitor the new head of gabriel/fritz PR #448 in /Users/local/.codex/worktrees/5fc0/fritz. Follow all automatic checks, including the Mac mini workspace test and component-catalog-previews. Coordinate before edits, fix related failures, commit and push necessary fixes, and recheck updates. No merging, app launches or local GUI. Reap monitors and report the SHA, run and artifacts. This is logged.
+
+## Delegated verification of the clear resting state
+
+> Recheck gabriel/fritz PR #448 after limiting the toolbar material to scrolled content. Follow all jobs on the updated head with gh, coordinate before edits, fix related failures, push and recheck each update. Report the SHA, results, run and artifact links. No merge, app launches or local GUI. Reap monitors. This is logged.

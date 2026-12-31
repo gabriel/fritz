@@ -453,6 +453,34 @@ struct FritzApp: App {
     }
 }
 
+private struct ChatScrollEdge: ViewModifier {
+    @State private var scrolled = false
+
+    func body(content: Content) -> some View {
+        GeometryReader { geometry in
+            // Inset the first row, but let the rounded surface extend behind the toolbar.
+            let top = geometry.safeAreaInsets.top
+            content
+                .onScrollGeometryChange(for: Bool.self) {
+                    $0.contentOffset.y + $0.contentInsets.top > 0
+                } action: { _, value in scrolled = value }
+                .safeAreaPadding(.top, top)
+                .chatDetailSurface()
+                .overlay(alignment: .top) {
+                    if scrolled && top > 0 {
+                        Rectangle()
+                            .fill(.ultraThinMaterial)
+                            .mask(LinearGradient(colors: [.black, .black, .clear],
+                                                 startPoint: .top, endPoint: .bottom))
+                            .frame(height: top + 12)
+                            .allowsHitTesting(false)
+                    }
+                }
+                .ignoresSafeArea(.container, edges: .top)
+        }
+    }
+}
+
 struct FritzWorkspaceView: View {
     @Bindable var state: FritzState
     let actions: WorkspaceWindowActions
@@ -504,26 +532,8 @@ struct FritzWorkspaceView: View {
                 ProjectsSidebar(workspace: state.workspace, editor: $state.projectEditor)
                     .defaultAppStorage(state.preferences)
             } detail: {
-                GeometryReader { geometry in
-                    // Inset the first row, but extend the scroll view and its rounded
-                    // surface all the way behind the unified toolbar.
-                    let top = geometry.safeAreaInsets.top
-                    workspace
-                        .defaultAppStorage(state.preferences)
-                        .safeAreaPadding(.top, top)
-                        .overlay(alignment: .top) {
-                            if top > 0 {
-                                Rectangle()
-                                    .fill(.ultraThinMaterial)
-                                    .mask(LinearGradient(colors: [.black, .black, .clear],
-                                                         startPoint: .top, endPoint: .bottom))
-                                    .frame(height: top + 12)
-                                    .allowsHitTesting(false)
-                            }
-                        }
-                        .chatDetailSurface()
-                        .ignoresSafeArea(.container, edges: .top)
-                }
+                workspace.defaultAppStorage(state.preferences)
+                    .modifier(ChatScrollEdge())
             }
             // The split supplies the full-height sidebar material. Its child
             // hosting controllers keep their own safe areas for rows and chat.
