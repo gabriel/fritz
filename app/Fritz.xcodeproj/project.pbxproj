@@ -1097,7 +1097,7 @@
 			repositoryURL = "https://github.com/gabriel/swift-component-catalog.git";
 			requirement = {
 				kind = revision;
-				revision = f87ad1bb76171cf9e9839a6418b1c30155bb25ca;
+				revision = 72f2ef087f5fd5d52ed37a65951649bff6ca5bb3;
 			};
 		};
 		60473107D7B104B18104C286 /* XCRemoteSwiftPackageReference "swift-settings-ui" */ = {

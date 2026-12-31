@@ -23,7 +23,7 @@ members = [
 resolver = "3"
 
 [workspace.dependencies]
-model-catalog = { git = "https://github.com/gabriel/model-catalog.git", rev = "58447381e6d089b5513fd72d5e25349333aeb74a", default-features = false }
+model-catalog = { git = "https://github.com/gabriel/model-catalog.git", rev = "e66d4b818d2c8e19b419b3e50a707805dfac8b27", default-features = false }
 
 [package]
 name = "fritz"

@@ -9,3 +9,7 @@ Monitor the PR for branch codex/hancho-catalog-checkpoints in gabriel/fritz from
 ## Follow-up for GPT-6 Luna
 
 I found that swift-component-catalog also pins model-catalog. I am updating the component pin in Fritz directly. Please monitor the new push as well, no changes needed on your side for dependency resolution.
+
+## Follow-up for GPT-6 Luna
+
+I am regenerating lockfiles after fixing a SQLite compatibility issue upstream and updating the pins again. Please wait for my next push before making any edits. Monitor the new run.
