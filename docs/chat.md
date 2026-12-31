@@ -65,15 +65,18 @@ another. If you cancel, choose **New Project** to reopen setup.
 Choose **File → New Project** (⇧⌘N) or the folder-plus button in the toolbar
 to open the same guided setup for another project.
 The **Directory** menu shows the current path. **Default Directory** follows
-the name you type. For example, “Spring Trip” creates `~/Documents/Fritz/Spring-Trip`
-when you save. Select **No Directory** to work without a folder.
+the name you type. For example, “Spring Trip” uses `~/Documents/Fritz/Spring-Trip`.
+Fritz keeps the contents of an existing folder and creates a missing default
+folder when you save. Each folder can belong to one project.
+Select **No Directory** to work without a folder.
 
 To start from an existing folder, select **Directory → Choose Directory…**.
 Fritz fills in **Name** with the folder’s name, replacing **First Project** on
 first launch. The suggestion follows your folder selection until you enter a
 custom name. Choose **Directory → Use Folder Name** to switch back.
 
-Click **Continue** to choose a provider and **Plan Model**. New projects
+Click **Continue** to check the name and directory before choosing a provider
+and **Plan Model**. New projects
 start with Orchestration enabled when the built-in skill is available.
 Review the models before clicking **Create Project**. Fritz can delegate
 tasks to the selected providers, which may charge for additional requests.

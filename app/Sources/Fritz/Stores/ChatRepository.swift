@@ -177,10 +177,7 @@ actor ChatRepository {
                   existing.contains(where: { $0.id == input.id }) == (firstChat == nil) else {
                 throw AgentFailure(message: "This project is unavailable.")
             }
-            let project = try input.validated(among: existing, creatingFolder: creatingFolder)
-            if let folder = project.folder, existing.contains(where: { $0.id != project.id && $0.folder == folder }) {
-                throw AgentFailure(message: "Another project uses this folder. Choose a different folder.")
-            }
+            let project = try input.validated(among: existing, folderMode: creatingFolder ? .createDefault : .existing)
             let values: [SQLValue] = [.text(project.name), project.folder.map { .text($0.path) } ?? .null,
                 .text(project.instructions), .text(try encode(project.configuration)), .id(project.id)]
             if let firstChat {

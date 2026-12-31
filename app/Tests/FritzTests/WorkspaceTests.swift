@@ -101,9 +101,9 @@ private extension WorkspaceStore {
 
         let existing = [FritzProject(name: "Work")]
         request.draft.name = " work "
-        request.continueToModel(among: existing)
+        await request.continueToModel(among: existing)
         XCTAssertFalse(request.choosingModel)
-        XCTAssertNotNil(request.error)
+        XCTAssertFalse(request.errors.pending.isEmpty)
 
         request.draft.name = "  Trips  "
         let directoryMenu = ProjectDirectoryMenu(request: request) { XCTFail("Unexpected directory chooser") }
@@ -112,9 +112,9 @@ private extension WorkspaceStore {
         let noDirectory = try XCTUnwrap(menu.item(withTitle: "No Directory"))
         XCTAssertTrue(noDirectory.isEnabled)
         menu.performActionForItem(at: menu.index(of: noDirectory))
-        request.continueToModel(among: existing)
+        await request.continueToModel(among: existing)
         XCTAssertTrue(request.choosingModel)
-        XCTAssertNil(request.error)
+        XCTAssertTrue(request.errors.pending.isEmpty)
         XCTAssertTrue(request.draft.configuration.orchestration.enabled)
         XCTAssertFalse(request.draft.configuration.orchestration.workers)
         request.draft.configuration.orchestration.enabled = false
@@ -122,7 +122,7 @@ private extension WorkspaceStore {
         XCTAssertFalse(request.choosingModel)
         XCTAssertEqual(request.draft.name, "Trips")
         XCTAssertNil(request.selectedFolder)
-        request.continueToModel(among: existing)
+        await request.continueToModel(among: existing)
         XCTAssertTrue(request.choosingModel)
         XCTAssertFalse(request.draft.configuration.orchestration.enabled)
 
@@ -154,9 +154,9 @@ private extension WorkspaceStore {
         XCTAssertEqual(request.draft.name, "Trips 2.0")
         request.chooseFolder(work)
         XCTAssertEqual(request.draft.name, "Work")
-        request.continueToModel(among: [FritzProject(name: "Work")])
+        await request.continueToModel(among: [FritzProject(name: "Work")])
         XCTAssertFalse(request.choosingModel)
-        XCTAssertNotNil(request.error)
+        XCTAssertFalse(request.errors.pending.isEmpty)
 
         request.draft.name = "Travel"
         request.chooseFolder(trips)
@@ -166,13 +166,70 @@ private extension WorkspaceStore {
         menu.update()
         let useFolderName = try XCTUnwrap(menu.item(withTitle: "Use Folder Name"))
         menu.performActionForItem(at: menu.index(of: useFolderName))
-        request.continueToModel(among: state.workspace.projects)
+        await request.continueToModel(among: state.workspace.projects)
         XCTAssertTrue(request.choosingModel)
         _ = try await request.save(in: state.workspace, orchestration: request.draft.configuration.orchestration)
         let saved = try XCTUnwrap(state.workspace.selectedChat?.project)
         XCTAssertEqual(saved.name, "Trips 2.0")
         XCTAssertEqual(saved.folder, trips.resolvingSymlinksInPath().standardizedFileURL)
         await state.workspace.shutdown()
+    }
+
+    func testContinueRejectsUnavailableAndAssignedFoldersBeforeModelSetup() async throws {
+        let root = try directory()
+        let workspace = WorkspaceStore(agent: AgentClient(), dataDirectory: root)
+        await workspace.restoreConversation()
+        let request = ProjectEditorRequest(newProjectWith: workspace.appSettings, suggestedName: "Trips")
+        let folder = root.appending(path: "Documents", directoryHint: .isDirectory)
+        let existing = [FritzProject(name: "Work", folder: root.resolvingSymlinksInPath().standardizedFileURL)]
+        let alias = root.appending(path: "Alias")
+        try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: root)
+        let file = root.appending(path: "notes.txt")
+        try Data().write(to: file)
+        request.draft.name = "Travel"
+        for invalid in [folder, file, alias] {
+            request.chooseFolder(invalid)
+            await request.continueToModel(among: existing)
+            XCTAssertFalse(request.choosingModel)
+            XCTAssertEqual(request.errors.pending.count, 1)
+        }
+
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        request.chooseFolder(folder)
+        XCTAssertTrue(request.errors.pending.isEmpty)
+        await request.continueToModel(among: existing)
+        XCTAssertTrue(request.choosingModel)
+        request.draft.configuration.orchestration.enabled = false
+
+        try FileManager.default.removeItem(at: folder)
+        do {
+            _ = try await request.save(in: workspace, orchestration: request.draft.configuration.orchestration)
+            XCTFail("A missing chosen directory must not be recreated.")
+        } catch is FritzProject.FolderError {
+            XCTAssertFalse(request.choosingModel)
+            XCTAssertFalse(request.draft.configuration.orchestration.enabled)
+            XCTAssertEqual(request.draft.name, "Travel")
+            XCTAssertTrue(workspace.projects.isEmpty)
+        }
+        await workspace.shutdown()
+    }
+
+    func testDefaultFolderIsCreatedOnlyOnSaveAndReusedWithItsContents() throws {
+        let root = try directory()
+        let folder = root.appending(path: "Fritz/Trips", directoryHint: .isDirectory)
+        try FritzProject.FolderMode.checkDefault.prepare(folder)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.deletingLastPathComponent().path))
+        try FritzProject.FolderMode.createDefault.prepare(folder)
+        let file = folder.appending(path: "notes.txt")
+        let notes = Data("Packing list".utf8)
+        try notes.write(to: file)
+        try FritzProject.FolderMode.checkDefault.prepare(folder)
+        try FritzProject.FolderMode.createDefault.prepare(folder)
+        XCTAssertEqual(try Data(contentsOf: file), notes)
+        XCTAssertThrowsError(try FritzProject.FolderMode.checkDefault.prepare(file))
+        let broken = root.appending(path: "Broken", directoryHint: .isDirectory)
+        try FileManager.default.createSymbolicLink(atPath: broken.path, withDestinationPath: root.appending(path: "Missing").path)
+        XCTAssertThrowsError(try FritzProject.FolderMode.checkDefault.prepare(broken))
     }
 
     func testProjectFolderChoiceFollowsTheNameOnlyForTheDefault() throws {

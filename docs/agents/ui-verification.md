@@ -118,8 +118,13 @@ the following surfaces, include these behaviors:
   each selection. Type a custom name, change folders and check that the name
   stays put. Select Directory → Use Folder Name and verify the saved name and
   folder. Changing folders in Project Settings should keep the project name.
-  Check duplicate names, collisions with existing directories, Cancel, Escape
-  and Quit. Check that each
+  Verify Continue accepts an existing default directory and Create Project
+  preserves its contents. Cancel after Continue with a missing default folder
+  and verify no directory was created. Check duplicate names, folders assigned
+  to another project, missing chosen folders and files at the suggested path.
+  Each error should appear over the first step without moving the controls.
+  Dismiss the error, correct the choice and retry. Check Cancel, Escape and
+  Quit. Check that each
   project has one selectable row without thread titles or a disclosure arrow.
   Check that the sidebar lists only projects and has no rows after cancelling
   first-project setup. Switch between projects with keyboard and mouse. Use New Chat,
