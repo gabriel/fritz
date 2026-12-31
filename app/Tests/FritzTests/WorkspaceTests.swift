@@ -388,6 +388,13 @@ private extension WorkspaceStore {
         XCTAssertTrue(state.workspace.selectedChat === chat)
         XCTAssertEqual(chat.draft, "Keep this draft")
 
+        let folder = try directory()
+        chat.contextFolder = folder
+        try await layoutUntil { window.representedURL == folder }
+        XCTAssertEqual(window.title, "Fixture")
+        chat.contextFolder = nil
+        try await layoutUntil { window.representedURL == nil }
+
         tabs.newTab()
         let page = try XCTUnwrap(tabs.selectedTab?.page)
         for width: CGFloat in [960, 720] {
@@ -502,10 +509,8 @@ private extension WorkspaceStore {
             XCTAssertEqual(location.x, point.x, accuracy: 1)
             XCTAssertEqual(location.y, point.y, accuracy: 1)
             XCTAssertEqual(clip.bounds.origin, offset)
-            let (image, scale) = try await captureWorkspace(window, showsCursor: true)
-            let region = CGRect(x: 0, y: 0, width: CGFloat(image.width), height: 400 * scale)
-            let crop = try XCTUnwrap(image.cropping(to: region))
-            let data = try XCTUnwrap(NSBitmapImageRep(cgImage: crop).representation(using: .png, properties: [:]))
+            let (image, _) = try await captureWorkspace(window, showsCursor: true)
+            let data = try XCTUnwrap(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
             try data.write(to: URL(filePath: directory).appending(path: "fritz-scrolled-\(name).png"))
         }
     }

@@ -41,3 +41,7 @@ Should the conversation scroll behind a softly blurred toolbar in both apps?
 ## Delegated native split verification
 
 > Recheck gabriel/fritz PR #448 after switching to the native split controller and standard window title and toolbar. Monitor all automatic checks including the Mac mini with gh, verify the workspace test and report SHA, results, run and screenshot links. Coordinate before edits, fix change-related failures, push and recheck each update. No merge, app launches or local GUI tests. Reap monitors. This is logged.
+
+## Delegated verification of the full window
+
+> Recheck gabriel/fritz PR #448 after adding a full-window capture and represented folder check. Follow all checks on the latest head with gh, including Mac mini workspace tests. Coordinate before editing, fix related failures, push and recheck updates. Report SHA, test results, run and artifact. No merge, local GUI or app launches. Reap monitors. This is logged.
