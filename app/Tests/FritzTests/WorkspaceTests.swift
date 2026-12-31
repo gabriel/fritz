@@ -296,7 +296,7 @@ private extension WorkspaceStore {
             XCTAssertTrue(chat.computerWindow === shared, "Lost the shared window at \(width)")
         }
         chat.removeWindow()
-        if let previews {
+        if let previews, ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true" {
             try await saveScrolledPreviews(window, pane: chatPane, chat: chat, model: model, directory: previews)
         }
 
@@ -410,17 +410,38 @@ private extension WorkspaceStore {
         let offset = clip.bounds.origin
         XCTAssertGreaterThan(offset.y, 0)
 
-        // Move only our fixture under the stationary pointer in the locked runner session.
+        // Only CI captures these under the runner's GUI session lock. Warp without
+        // posting any system events and deliver mouse movement to our own window.
+        let screenTop = try XCTUnwrap(NSScreen.screens.first).frame.maxY
+        let original = try XCTUnwrap(CGEvent(source: nil)).location
+        let app = NSApplication.shared
+        let policy = app.activationPolicy()
+        if policy == .prohibited { app.setActivationPolicy(.accessory) }
+        defer {
+            XCTAssertEqual(CGWarpMouseCursorPosition(original), .success)
+            window.orderBack(nil)
+            if policy == .prohibited { app.setActivationPolicy(policy) }
+        }
+        window.center()
+        window.makeKeyAndOrderFront(nil)
+        app.activate()
+        window.orderFrontRegardless()
+        try await Task.sleep(for: .milliseconds(250))
         let header = window.frame.height - window.contentLayoutRect.maxY
         let detail = pane.convert(pane.bounds, to: nil)
-        window.orderFrontRegardless()
-        defer { window.orderBack(nil) }
         for (name, depth) in [("chat", header + 110), ("toolbar", header / 2)] {
-            let pointer = NSEvent.mouseLocation
-            window.setFrameTopLeftPoint(NSPoint(x: pointer.x - detail.midX, y: pointer.y + depth))
-            try await Task.sleep(for: .milliseconds(300))
+            let point = NSPoint(x: detail.midX + 65, y: window.frame.height - depth)
+            let screenPoint = window.convertPoint(toScreen: point)
+            let target = CGPoint(x: screenPoint.x, y: screenTop - screenPoint.y)
+            XCTAssertEqual(CGWarpMouseCursorPosition(target), .success)
+            let move = try XCTUnwrap(NSEvent.mouseEvent(with: .mouseMoved, location: point, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                context: nil, eventNumber: 0, clickCount: 0, pressure: 0))
+            window.sendEvent(move)
+            try await Task.sleep(for: .milliseconds(350))
             let location = window.mouseLocationOutsideOfEventStream
-            XCTAssertEqual(location.y > window.contentLayoutRect.maxY, name == "toolbar")
+            XCTAssertEqual(location.x, point.x, accuracy: 1)
+            XCTAssertEqual(location.y, point.y, accuracy: 1)
             XCTAssertEqual(clip.bounds.origin, offset)
             let (image, scale) = try await captureWorkspace(window, showsCursor: true)
             let region = CGRect(x: 0, y: 0, width: CGFloat(image.width), height: 400 * scale)
