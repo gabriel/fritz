@@ -1,6 +1,6 @@
 # Fritz identity
 
-The macOS and iOS targets share [AppIcon.icon](AppIcon.icon), an Icon Composer document with a charcoal raven on ivory. Xcode generates the app icon sizes and formats for both platforms. macOS uses the bundle icon for Finder, the Dock and the standard About panel. The menu bar uses a separate template mark.
+The macOS and iOS targets share [AppIcon.icon](AppIcon.icon), an Icon Composer document with a charcoal raven on ivory. The same vector takes a light fill for dark and tinted system icon styles. Xcode generates the app icon sizes and formats for both platforms. macOS uses the bundle icon for Finder, the Dock and the standard About panel. The menu bar uses a separate template mark.
 
 [FritzRaven.svg](AppIcon.icon/Assets/FritzRaven.svg) is the hand-traced vector of the original bird reference. It preserves the full silhouette, long tail and angular cutouts. Edit the vector here and adjust its placement and background in Icon Composer.
 
