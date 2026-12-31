@@ -268,8 +268,9 @@ private extension WorkspaceStore {
         }
         try await state.workspace.openTestProject()
         let chat = try XCTUnwrap(state.workspace.selectedChat)
-        chat.select(ChatModelOption(id: "test", displayName: "Qwen4 35B-A3B (IQ3_XXS)",
-                                    provider: .fritz, modelID: "test", connectionID: UUID()))
+        let model = ChatModelOption(id: "test", displayName: "Qwen4 35B-A3B (IQ3_XXS)",
+                                    provider: .fritz, modelID: "test", connectionID: UUID())
+        chat.select(model)
         chat.draft = "Keep this draft"
 
         let actions = WorkspaceWindowActions()
@@ -297,7 +298,7 @@ private extension WorkspaceStore {
 
         try await layoutUntil { window.toolbar?.items.isEmpty == false && actions.split != nil }
         XCTAssertEqual(window.toolbarStyle, .unified)
-        XCTAssertEqual(window.titleVisibility, .hidden)
+        XCTAssertEqual(window.titleVisibility, .visible)
         let columns = try XCTUnwrap(actions.split)
         XCTAssertEqual(columns.splitViewItems.count, 2)
         let sidebarItem = try XCTUnwrap(columns.splitViewItems.first)
@@ -315,11 +316,11 @@ private extension WorkspaceStore {
             let sidebarFrame = sidebar.convert(sidebar.bounds, to: nil)
             XCTAssertTrue(sidebarFrame.contains(trafficLight),
                           "Sidebar \(sidebarFrame) must extend behind window controls \(trafficLight) at \(window.frame.width)")
-            let controls = try XCTUnwrap(window.titlebarAccessoryViewControllers.first { $0.layoutAttribute == .leading }?.view)
-            let buttons = controls.convert(controls.bounds, to: nil)
-            XCTAssertGreaterThan(buttons.width, 0)
-            XCTAssertTrue(sidebarFrame.contains(NSPoint(x: buttons.midX, y: buttons.midY)),
-                          "Project controls \(buttons) must stay over the sidebar \(sidebarFrame)")
+            XCTAssertEqual(window.title, "Fixture")
+            let toolbar = try XCTUnwrap(window.toolbar)
+            for label in ["Toggle Sidebar", "New Project", "New Chat", "Previous Chats"] {
+                XCTAssertTrue(toolbar.items.contains { $0.label == label }, "Missing toolbar item: \(label)")
+            }
             let projects = sidebarItem.viewController.view
             let safeArea = projects.convert(projects.safeAreaRect, to: nil)
             XCTAssertLessThanOrEqual(safeArea.maxY, window.contentLayoutRect.maxY + 1,
@@ -352,6 +353,9 @@ private extension WorkspaceStore {
             XCTAssertTrue(chat.computerWindow === shared, "Lost the shared window at \(width)")
         }
         chat.removeWindow()
+        if let previews, ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true" {
+            try await saveScrolledPreviews(window, pane: chatPane, chat: chat, model: model, directory: previews)
+        }
 
         window.setFrameOrigin(offscreen)
         window.setContentSize(NSSize(width: 960, height: 680))
@@ -384,6 +388,13 @@ private extension WorkspaceStore {
         XCTAssertTrue(state.workspace.selectedChat === chat)
         XCTAssertEqual(chat.draft, "Keep this draft")
 
+        let folder = try directory()
+        chat.contextFolder = folder
+        try await layoutUntil { window.representedURL == folder }
+        XCTAssertEqual(window.title, "Fixture")
+        chat.contextFolder = nil
+        try await layoutUntil { window.representedURL == nil }
+
         tabs.newTab()
         let page = try XCTUnwrap(tabs.selectedTab?.page)
         for width: CGFloat in [960, 720] {
@@ -414,6 +425,96 @@ private extension WorkspaceStore {
         }
     }
 
+    private func saveScrolledPreviews(_ window: NSWindow, pane: NSView, chat: ChatStore,
+                                      model: ChatModelOption, directory: String) async throws {
+        let exchanges = [
+            ("What should I pack for a weekend on the coast?", """
+            ## Packing for the coast
+
+            Pack for wind and a little rain, even if the forecast looks clear.
+
+            - A light rain shell and a warm sweater
+            - Walking shoes with good grip
+            - Water, sunscreen and a small daypack
+            """),
+            ("Any ideas for a picnic lunch?", """
+            Try a hummus wrap with cucumber and carrots. Bring an apple and a few crackers.
+
+            Keep the dressing in a separate jar so the wrap stays crisp.
+            """),
+            ("What should we do before the ferry?", """
+            ## Sunday morning
+
+            Start with a walk along the harbor. Stop at the bakery for coffee and take a bench by the pier.
+
+            Leave time to pick up your bags and check in at the terminal.
+            """),
+            ("Can you suggest a rainy day option?", "Visit the maritime museum and have lunch by the waterfront.")
+        ]
+        for (prompt, reply) in exchanges {
+            let turn = UUID()
+            _ = try await chat.repository.beginTurn(thread: chat.threadID, turn: turn, prompt: prompt,
+                                                     preferences: .init(), model: model)
+            try await chat.repository.checkpoint(turn: turn, text: reply, terminal: .init(
+                complete: true, provider: model.provider, modelID: model.modelID))
+        }
+        await chat.latest()
+        try await Task.sleep(for: .milliseconds(250))
+        func transcript(in view: NSView) -> NSScrollView? {
+            if let scroll = view as? NSScrollView, scroll.bounds.height > pane.bounds.height / 2 { return scroll }
+            for child in view.subviews {
+                if let scroll = transcript(in: child) { return scroll }
+            }
+            return nil
+        }
+        let scroll = try XCTUnwrap(transcript(in: pane))
+        XCTAssertEqual(scroll.convert(scroll.bounds, to: nil).maxY, window.frame.height, accuracy: 1,
+                       "The transcript should extend behind the toolbar")
+        let clip = scroll.contentView
+        clip.scroll(to: NSPoint(x: clip.bounds.minX, y: 100))
+        scroll.reflectScrolledClipView(clip)
+        let offset = clip.bounds.origin
+        XCTAssertGreaterThan(offset.y, 0)
+
+        // Only CI captures these under the runner's GUI session lock. Warp without
+        // posting any system events and deliver mouse movement to our own window.
+        let screenTop = try XCTUnwrap(NSScreen.screens.first).frame.maxY
+        let original = try XCTUnwrap(CGEvent(source: nil)).location
+        let app = NSApplication.shared
+        let policy = app.activationPolicy()
+        if policy == .prohibited { app.setActivationPolicy(.accessory) }
+        defer {
+            XCTAssertEqual(CGWarpMouseCursorPosition(original), .success)
+            window.orderBack(nil)
+            if policy == .prohibited { app.setActivationPolicy(policy) }
+        }
+        window.center()
+        window.makeKeyAndOrderFront(nil)
+        app.activate()
+        window.orderFrontRegardless()
+        try await Task.sleep(for: .milliseconds(250))
+        let header = window.frame.height - window.contentLayoutRect.maxY
+        let detail = pane.convert(pane.bounds, to: nil)
+        for (name, depth) in [("chat", header + 110), ("toolbar", header / 2)] {
+            let point = NSPoint(x: detail.midX + 65, y: window.frame.height - depth)
+            let screenPoint = window.convertPoint(toScreen: point)
+            let target = CGPoint(x: screenPoint.x, y: screenTop - screenPoint.y)
+            XCTAssertEqual(CGWarpMouseCursorPosition(target), .success)
+            let move = try XCTUnwrap(NSEvent.mouseEvent(with: .mouseMoved, location: point, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                context: nil, eventNumber: 0, clickCount: 0, pressure: 0))
+            window.sendEvent(move)
+            try await Task.sleep(for: .milliseconds(350))
+            let location = window.mouseLocationOutsideOfEventStream
+            XCTAssertEqual(location.x, point.x, accuracy: 1)
+            XCTAssertEqual(location.y, point.y, accuracy: 1)
+            XCTAssertEqual(clip.bounds.origin, offset)
+            let (image, _) = try await captureWorkspace(window, showsCursor: true)
+            let data = try XCTUnwrap(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
+            try data.write(to: URL(filePath: directory).appending(path: "fritz-scrolled-\(name).png"))
+        }
+    }
+
     // cacheDisplay omits native glass. Capture only this process's fixture window.
     private func saveWorkspacePreviews(_ window: NSWindow, directory: String) async throws {
         // Wait for the resized frame and appearance to reach WindowServer.
@@ -429,11 +530,11 @@ private extension WorkspaceStore {
 
     // ScreenCaptureKit can tear down a session before the first frame arrives.
     // Retry only the capture of the same live window, never the layout checks.
-    private func captureWorkspace(_ window: NSWindow) async throws -> (CGImage, CGFloat) {
+    private func captureWorkspace(_ window: NSWindow, showsCursor: Bool = false) async throws -> (CGImage, CGFloat) {
         let id = CGWindowID(window.windowNumber)
         for attempt in 1...2 {
             do {
-                return try await captureWindow(id, size: window.frame.size)
+                return try await captureWindow(id, size: window.frame.size, showsCursor: showsCursor)
             } catch {
                 try Task.checkCancellation()
                 guard window.windowNumber == Int(id), window.isVisible else { throw error }
@@ -441,12 +542,12 @@ private extension WorkspaceStore {
                 try await Task.sleep(for: .milliseconds(250))
             }
         }
-        return try await captureWindow(id, size: window.frame.size)
+        return try await captureWindow(id, size: window.frame.size, showsCursor: showsCursor)
     }
 
     private enum CaptureError: Error { case missingWindow(CGWindowID) }
 
-    private func captureWindow(_ id: CGWindowID, size: NSSize) async throws -> (CGImage, CGFloat) {
+    private func captureWindow(_ id: CGWindowID, size: NSSize, showsCursor: Bool) async throws -> (CGImage, CGFloat) {
         let content = try await SCShareableContent.currentProcess
         guard let fixture = content.windows.first(where: {
             $0.windowID == id && $0.frame.size == size &&
@@ -457,7 +558,7 @@ private extension WorkspaceStore {
         let scale = CGFloat(filter.pointPixelScale)
         config.width = Int(fixture.frame.width * scale)
         config.height = Int(fixture.frame.height * scale)
-        config.showsCursor = false
+        config.showsCursor = showsCursor
         config.ignoreShadowsSingleWindow = true
         config.includeChildWindows = false
         defer { withExtendedLifetime((content, fixture, filter, config)) {} }

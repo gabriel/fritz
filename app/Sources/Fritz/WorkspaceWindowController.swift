@@ -9,6 +9,7 @@ final class WorkspaceWindowActions {
     var isOpen = false
     var isKey = false
     var browser: BrowserActions?
+    @ObservationIgnored weak var window: NSWindow?
     @ObservationIgnored weak var split: NSSplitViewController?
 
     func toggleSidebar() {
@@ -39,14 +40,13 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
         super.init(window: window)
         shouldCascadeWindows = false
         window.identifier = .init("main")
+        actions.window = window
         window.title = "Fritz"
         window.tabbingMode = .disallowed
         window.isRestorable = false
-        window.fritzWindowStyle()
-        window.titlebarAppearsTransparent = true
-        window.backgroundColor = FritzWindowStyle.workspaceBackgroundNSColor
+        window.toolbarStyle = .unified
 
-        let host = NSHostingController(rootView: content().defaultAppStorage(preferences).fritzWindowBackground())
+        let host = NSHostingController(rootView: content().defaultAppStorage(preferences))
         host.sceneBridgingOptions = .toolbars
         host.sizingOptions = []
         window.contentViewController = host
@@ -79,6 +79,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
         window?.contentViewController = nil
         actions.isKey = false
         actions.isOpen = false
+        actions.window = nil
         actions.split = nil
         actions.browser = nil
         browser.windowController = nil
