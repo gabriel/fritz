@@ -165,7 +165,7 @@ def prepare(self, channel):
 RollingRelease.archive = archive
 RollingRelease.notarize = lambda *args: None
 RollingRelease.prepare = prepare
-RollingRelease.publish = lambda self, channel: Path('published').write_text(channel)
+RollingRelease.publish = lambda self, channel, **_kwargs: Path('published').write_text(channel)
 runpy.run_path({str(TOOL / "macos-release")!r}, run_name='__main__')
 """)
 
