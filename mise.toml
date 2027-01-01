@@ -27,9 +27,9 @@ format = "tar.gz"
 strip_components = 1
 
 [tools."http:macos-release"]
-version = "7b20a23b48137dcc1a704c0652236e52a52511d8"
+version = "77ef60a9a707f2a3d120d5f1338cf196af82ec23"
 url = "https://codeload.github.com/gabriel/macos-release/tar.gz/{{ version }}"
-checksum = "sha256:18c50bea804851808aa5aadea1f358fc335e4d8049bc7929042a479e0e282c3f"
+checksum = "sha256:f3536b8d6adff6cb5b3f20e61b36cfaf2e47ebcb0d5ff77e2772b299034daee9"
 format = "tar.gz"
 strip_components = 1
 

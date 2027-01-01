@@ -210,7 +210,7 @@ When updating related model and component catalog pins, resolve the final
 revisions together and push the manifests and lockfiles in one update. This
 keeps the mini from building intermediate combinations.
 
-Pin the [shared workflow and CLI](https://github.com/gabriel/macos-release/blob/7b20a23b48137dcc1a704c0652236e52a52511d8/docs/runner-ci.md)
+Pin the [shared workflow and CLI](https://github.com/gabriel/macos-release/blob/77ef60a9a707f2a3d120d5f1338cf196af82ec23/docs/runner-ci.md)
 to the same full commit in the caller workflow and `mise.toml`. Update the
 archive checksum with the pin. The shared `macos-release test --workflow
 public-ci.yml` command checks that the real GUI step passed on the dedicated

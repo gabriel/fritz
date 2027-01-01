@@ -345,7 +345,7 @@ checks. During publication it rechecks the tag, draft, and uploaded assets
 before writing again. Authentication errors and conflicting assets stop
 publication immediately.
 
-On the [signing host](https://github.com/gabriel/macos-release/blob/7b20a23b48137dcc1a704c0652236e52a52511d8/docs/host-beta.md#recovery)
+On the [signing host](https://github.com/gabriel/macos-release/blob/77ef60a9a707f2a3d120d5f1338cf196af82ec23/docs/host-beta.md#recovery)
 with `recover_beta` enabled, a newer main during notarization leaves the
 rolling feed unchanged and reserves the build. The next green push can
 publish. The host retries GitHub timeouts and carries unfinished uploads
