@@ -115,12 +115,6 @@ import ToastUI
         let agent = state.agent
         agent.start()
         state.integrations.start(agent: agent)
-        // Use the original silhouette where AppKit lets the running app set its own icon.
-        if #available(macOS 26.0, *),
-           let iconURL = Bundle.main.url(forResource: "FritzRaven", withExtension: "icns"),
-           let icon = NSImage(contentsOf: iconURL) {
-            NSApp.applicationIconImage = icon
-        }
 
         FritzSheetTermination.install()
         showWorkspace()
@@ -318,13 +312,7 @@ struct FritzApp: App {
         .windowResizability(.contentMinSize)
         .fritzWindowStyle()
         .commands {
-            CommandGroup(replacing: .appInfo) {
-                let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Fritz"
-                Button("About \(appName)") {
-                    guard let icon = NSApp.applicationIconImage.copy() as? NSImage else { return }
-                    icon.isTemplate = true
-                    NSApp.orderFrontStandardAboutPanel(options: [.applicationIcon: icon])
-                }
+            CommandGroup(after: .appInfo) {
                 CheckForUpdatesCommand(updater: updater)
             }
             ChatWorkspaceCommands(
@@ -509,6 +497,12 @@ struct FritzWorkspaceView: View {
             // The split supplies the full-height sidebar material. Its child
             // hosting controllers keep their own safe areas for rows and chat.
             .ignoresSafeArea(.container, edges: .top)
+            .onChange(of: state.workspace.selectedChat?.project?.name, initial: true) { _, name in
+                actions.window?.title = name ?? "Fritz"
+            }
+            .onChange(of: state.workspace.selectedChat?.contextFolder, initial: true) { _, folder in
+                actions.window?.representedURL = folder
+            }
             .toolbar { workspaceToolbar }
             .sheet(item: $state.projectEditor) { request in
                 ProjectEditor(state: state, request: request)
@@ -548,19 +542,33 @@ struct FritzWorkspaceView: View {
                                        description: Text(state.workspace.error ?? "Could not open the conversation."))
             }
         }
-        .chatDetailSurface()
     }
 
     // Publish chat items from the window's root hosting controller. A child
     // hosting controller inside an AppKit split has no SwiftUI toolbar parent.
     @ToolbarContentBuilder private var workspaceToolbar: some ToolbarContent {
-        ChatWorkspaceToolbar(
-            projectName: state.workspace.selectedChat?.project?.name, folder: state.workspace.selectedChat?.contextFolder,
-            canStart: state.workspace.canStartChat, canSwitch: state.workspace.canSwitchChat,
-            newChat: { Task { await state.workspace.switchChat() } }, showsHistory: $showsHistory
-        ) {
-            ChatHistory(workspace: state.workspace)
-        } navigation: {
+        ToolbarItemGroup(placement: .navigation) {
+            Button("Toggle Sidebar", systemImage: "sidebar.left", action: actions.toggleSidebar)
+                .help("Toggle Sidebar (⌃⌘S)")
+            Button("New Project", systemImage: "folder.badge.plus") {
+                state.projectEditor = ProjectEditorRequest(newProjectWith: state.settings)
+            }
+            .help("New Project (⇧⌘N)")
+            .disabled(!state.workspace.canEditProjects)
+        }
+        if #available(macOS 26, *) {
+            ToolbarSpacer(.fixed, placement: .navigation)
+        }
+        ToolbarItemGroup(placement: .navigation) {
+            Button("New Chat", systemImage: "square.and.pencil") {
+                Task { await state.workspace.switchChat() }
+            }
+            .help("New Chat (⌘N)")
+            .disabled(!state.workspace.canStartChat)
+            Button("Previous Chats", systemImage: "clock.arrow.circlepath") { showsHistory.toggle() }
+                .help("Previous Chats")
+                .disabled(!state.workspace.canSwitchChat)
+                .popover(isPresented: $showsHistory) { ChatHistory(workspace: state.workspace) }
             let usage = state.workspace.selectedChat?.contextUsage?.tokenDescription
             Button("Context", systemImage: "brain") { openWindow(id: "chat-context") }
                 .help(usage.map { "Context · " + $0 } ?? "Context")
@@ -569,7 +577,8 @@ struct FritzWorkspaceView: View {
             let browserTitle = browserTabs.sidebar.isPresented ? "Hide Browser" : "Show Browser"
             Button(browserTitle, systemImage: "safari") { browserTabs.sidebar.toggle() }
                 .help(browserTitle + " (⌘2)")
-        } actions: {
+        }
+        ToolbarItemGroup(placement: .primaryAction) {
             Button("Tasks and Artifacts", systemImage: "checklist") { showsWork.toggle() }
                 .help(showsWork ? "Hide Tasks and Artifacts" : "Show Tasks and Artifacts")
                 .disabled(state.workspace.selectedChat?.isReady != true || state.workspace.isEditing)

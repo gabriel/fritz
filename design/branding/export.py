@@ -1,23 +1,22 @@
 #!/usr/bin/env python3
-"""Export the supplied raven trace. Requires librsvg and macOS iconutil."""
+"""Export the supplied raven trace. Requires librsvg."""
 
 from pathlib import Path
 import shutil
 import subprocess
-from tempfile import TemporaryDirectory
 import xml.etree.ElementTree as ET
 
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-ICON = ROOT / "app/Resources/FritzRaven.icns"
+RAVEN = HERE / "AppIcon.icon/Assets/FritzRaven.svg"
 WEBSITE = ROOT / "website/public"
 SVG = "http://www.w3.org/2000/svg"
 ET.register_namespace("", SVG)
 
 
 def artwork(color="#231F20"):
-    group = ET.parse(HERE / "FritzRaven.svg").getroot().find(f"{{{SVG}}}g")
+    group = ET.parse(RAVEN).getroot().find(f"{{{SVG}}}g")
     group.set("fill", color)
     return group
 
@@ -52,30 +51,6 @@ def text(parent, content, x, y, size, color, weight):
     }).text = content
 
 
-def raven_icon(color, outline=None):
-    icon = document(1024, 1024, "0 0 1024 1024", "Fritz raven app icon")
-    placement = ET.SubElement(icon, f"{{{SVG}}}g", {
-        "transform": "translate(108 189) scale(.47)",
-    })
-    if outline is not None:
-        edge = artwork(outline)
-        edge.set("stroke", outline)
-        edge.set("stroke-width", "44")
-        edge.set("stroke-linejoin", "round")
-        placement.append(edge)
-    placement.append(artwork(color))
-    return icon
-
-
-icon = raven_icon("#FFFFFF", outline="#231F20")
-with TemporaryDirectory() as temporary:
-    iconset = Path(temporary) / "FritzRaven.iconset"
-    iconset.mkdir()
-    for size in (16, 32, 128, 256, 512):
-        render_png(icon, iconset / f"icon_{size}x{size}.png", size, size)
-        render_png(icon, iconset / f"icon_{size}x{size}@2x.png", size * 2, size * 2)
-    subprocess.run(["iconutil", "-c", "icns", str(iconset), "-o", str(ICON)], check=True)
-
 for suffix, color in (("", "#231F20"), ("Dark", "#FFFFFF")):
     mark = document(1718, 1376, "0 0 1718 1376", "Fritz raven")
     mark.append(artwork(color))
@@ -99,7 +74,11 @@ ET.SubElement(favicon, f"{{{SVG}}}style").text = (
 favicon.append(artwork())
 save(favicon, WEBSITE / "favicon.svg")
 
-render_png(raven_icon("#231F20"), WEBSITE / "apple-touch-icon.png", 180, 180)
+touch_icon = document(1024, 1024, "0 0 1024 1024", "Fritz raven")
+ET.SubElement(touch_icon, f"{{{SVG}}}g", {
+    "transform": "translate(108 189) scale(.47)",
+}).append(artwork())
+render_png(touch_icon, WEBSITE / "apple-touch-icon.png", 180, 180)
 
 card = document(1200, 630, "0 0 1200 630", "Fritz")
 ET.SubElement(card, f"{{{SVG}}}rect", {"width": "1200", "height": "630", "fill": "#D9D5EE"})
