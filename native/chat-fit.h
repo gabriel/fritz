@@ -6,7 +6,11 @@
 #include <optional>
 
 // Shared with ContextFit in native.rs.
-enum class ContextFit : int32_t { fixed, automatic, adaptive, pageable };
+enum class ContextFit : int32_t { fixed, automatic, adaptive, pageable, exact_128, exact_512 };
+
+constexpr uint32_t exact_microbatch(ContextFit fit) {
+    return fit == ContextFit::exact_128 ? 128 : fit == ContextFit::exact_512 ? 512 : 0;
+}
 
 // Shared with LoadWarning in native.rs. Only the foreground retry reports
 // a specific shortage, after the ordinary fitting options are exhausted.
@@ -256,6 +260,11 @@ constexpr ChatAllocation fit_loaded_context(ChatAllocation floor, ChatBuffers ba
 template<class Probe>
 constexpr std::optional<ChatAllocation> fit_chat_context(uint32_t target, uint32_t minimum, bool quantized,
                                                        ContextFit fit, bool inkling_loop, Probe fits) {
+    if (const auto batch = exact_microbatch(fit)) {
+        const ChatAllocation requested{target, batch, quantized};
+        if (fits(requested)) return requested;
+        return std::nullopt;
+    }
     // Spend pageable memory only on the minimum window and smallest batch.
     // Prefer the lighter cache, but some architectures cannot use it.
     if (fit == ContextFit::pageable) {

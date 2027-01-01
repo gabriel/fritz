@@ -226,6 +226,19 @@ static_assert(select(70000, true)->quantized);
 static_assert(!select(70000, true, false));
 static_assert(select(5120)->context == 4096 && !select(5119));
 
+// A rejected benchmark allocation must not turn into a different benchmark.
+constexpr bool exact(ContextFit fit, uint32_t batch, bool q8) {
+    auto matches = [=](ChatAllocation plan) {
+        return plan.context == 73728 && plan.ubatch == batch && plan.quantized == q8;
+    };
+    const auto selected = fit_chat_context(73728, 73728, q8, fit, false, [](ChatAllocation) { return true; });
+    const auto fallback = fit_chat_context(73728, 73728, q8, fit, false,
+        [&](ChatAllocation plan) { return !matches(plan); });
+    return selected && matches(*selected) && !fallback;
+}
+static_assert(exact(ContextFit::exact_128, 128, false) && exact(ContextFit::exact_128, 128, true));
+static_assert(exact(ContextFit::exact_512, 512, false) && exact(ContextFit::exact_512, 512, true));
+
 // Existing fixed-cache hosts must not silently change cache precision.
 constexpr auto legacy = select(40000, false, true, false);
 static_assert(legacy->context == 17920 && !legacy->quantized && legacy->ubatch == 512);
