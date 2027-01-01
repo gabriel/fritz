@@ -313,6 +313,15 @@ which keeps 2 GiB of host headroom and at least a quarter of Metal’s
 recommended working set or 4 GiB. Explicit 8-bit requests stay 8-bit.
 Read the selected mode and window from `Model.memory`.
 
+For controlled comparisons, call `Model::load_with_context_fit` with
+`ContextFit::Exact128` or `ContextFit::Exact512`, identical target and
+minimum windows of at least 512 tokens, a chat architecture and memory
+overcommit disabled.
+These modes pin the physical microbatch and the requested KV precision
+(standard or Q8_0). Both use the bounded pageable memory checks and
+return an error if the allocation cannot be honored. They disable idle
+growth and state transfers. The logical batch stays at 512.
+
 `Model::timed_chat` returns the response and `ChatTiming` in seconds.
 `LocalModelStatus` takes the decoded memory, usage and timing. Pass it to
 `ModelStatusDialog` to show the active cache, first text and output rate.

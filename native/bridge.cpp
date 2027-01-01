@@ -367,16 +367,20 @@ extern "C" Model * fl_model_load(const char * path, int context, int minimum_con
         if (minimum_context > 0) {
             const std::lock_guard<std::mutex> lock(measure_lock);
             const auto minimum = static_cast<uint32_t>(minimum_context);
+            // An exact window is also the minimum. Keep the same pressure,
+            // host and Metal checks as the minimum-window retry.
+            const auto budget = exact_microbatch(fit) ? ContextFit::pageable : fit;
             auto fits = [&](ChatAllocation candidate) {
                 control.check();
                 try {
                     const auto bytes = measure_context(path, params, chat_config(candidate, control), lazy_table_bytes);
                     if (fit == ContextFit::pageable) base = bytes;
-                    return chat_budget(fit, gpu).probe(fit, candidate, bytes.weights + bytes.context,
+                    return chat_budget(budget, gpu).probe(budget, candidate, bytes.weights + bytes.context,
                         bytes.device_weights + bytes.device_context, 0,
-                        fit == ContextFit::pageable ? memory_warning : nullptr, memory->fit);
+                        budget == ContextFit::pageable ? memory_warning : nullptr, memory->fit);
                 } catch (const std::runtime_error & error) {
                     control.check();
+                    if (exact_microbatch(fit)) throw;
                     if (std::strcmp(error.what(), "failed to create llama_context from model") != 0) throw;
                     // Optional Q8 and larger microbatches can be unsupported.
                     if (candidate.context == minimum && candidate.quantized == quantize_kv_cache &&
@@ -477,6 +481,11 @@ extern "C" Model * fl_model_load(const char * path, int context, int minimum_con
             result->qwen4 = qwen4;
         }
         *memory = model_memory(*result, selected.quantized, memory->fit);
+        if (exact_microbatch(fit)) {
+            require(memory->context_tokens == selected.context && memory->batch_tokens == 512 &&
+                    memory->microbatch_tokens == selected.ubatch,
+                    "llama.cpp could not honor the requested context and microbatch.");
+        }
         return result.release();
     } catch (const std::exception & e) {
         *error = copy(e.what());

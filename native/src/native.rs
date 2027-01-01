@@ -101,6 +101,11 @@ pub enum ContextFit {
     /// pressure, then check free and cached memory for a larger context with
     /// the weights loaded. Only normal pressure can raise the Metal budget.
     Pageable,
+    /// Require the requested window and cache with a 128-token physical
+    /// batch. Apply the bounded pageable budget without searching for a fit.
+    Exact128,
+    /// Like Exact128 with a 512-token physical batch.
+    Exact512,
 }
 
 impl From<bool> for ContextFit {
@@ -367,6 +372,12 @@ impl Model {
         );
         let fit = fit.into();
         let chat = chat_architecture.is_some();
+        if matches!(fit, ContextFit::Exact128 | ContextFit::Exact512) {
+            anyhow::ensure!(
+                chat && minimum_context == context && context >= 512 && !allow_memory_overcommit,
+                "An exact chat allocation requires equal context bounds of at least 512 tokens and no memory overcommit."
+            );
+        }
         anyhow::ensure!(
             !matches!(fit, ContextFit::Adaptive | ContextFit::Pageable)
                 || (chat && minimum_context > 0 && !allow_memory_overcommit),
