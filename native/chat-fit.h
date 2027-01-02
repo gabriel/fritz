@@ -60,8 +60,8 @@ struct ChatBudget {
     uint64_t reclaimable = 0;
     bool normal_pressure = false;
 
-    // The host can page out some private memory. Only free, file-backed
-    // and purgeable pages can justify a larger Metal working set.
+    // The initial load can page out some private memory. Optional context
+    // growth still needs free, file-backed or purgeable pages.
     constexpr ChatBudget pageable(uint64_t physical, uint64_t available, uint64_t free_and_cached, int pressure) const {
         const bool normal = pressure == DISPATCH_MEMORYPRESSURE_NORMAL;
         const auto host = normal || pressure == DISPATCH_MEMORYPRESSURE_WARN
@@ -73,12 +73,10 @@ struct ChatBudget {
     constexpr uint64_t metal_limit(ContextFit fit) const {
         auto remaining = [&](uint64_t reserve) { return metal_available - std::min(metal_available, reserve); };
         if (fit == ContextFit::fixed) return remaining(gib);
-        const auto ordinary = remaining(std::max(4 * gib, metal_recommended / 4));
-        if (fit != ContextFit::pageable || !normal_pressure) return ordinary;
-        // Leave room for overlapping Metal views of large mapped tensors
-        // and allocations outside llama.cpp's buffer estimate.
-        const auto expanded = remaining(std::max(2 * gib, metal_recommended * 3 / 20));
-        return std::max(ordinary, std::min(expanded, reclaimable));
+        // The backend already subtracts current allocations from the
+        // recommendation. Only explicit retries and exact evals can use it all.
+        if (fit == ContextFit::pageable && normal_pressure) return metal_available;
+        return remaining(std::max(4 * gib, metal_recommended / 4));
     }
 
     static constexpr uint64_t host_reserve(ContextFit fit, uint64_t transfer) {
