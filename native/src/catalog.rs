@@ -1,5 +1,8 @@
 //! Optional, pinned chat downloads. Only the GGUF subset is linked into the host.
-use crate::{download::download_file, hugging_face::Repository};
+use crate::{
+    download::{Verification, download_file_with_verification},
+    hugging_face::Repository,
+};
 use anyhow::{Context, Result};
 use serde::Deserialize;
 use serde_json::Value;
@@ -99,12 +102,23 @@ impl ChatModel {
     }
 
     pub async fn download(&self, directory: &Path, emit: &(impl Fn(Value) + Sync)) -> Result<()> {
+        self.download_with_verification(directory, Verification::Sha256, emit)
+            .await
+    }
+
+    pub async fn download_with_verification(
+        &self,
+        directory: &Path,
+        verification: Verification,
+        emit: &(impl Fn(Value) + Sync),
+    ) -> Result<()> {
         if !self.shards.is_empty() {
-            return crate::download::download_shards(
+            return crate::download::download_shards_with_verification(
                 directory,
                 &self.repository,
                 &self.revision,
                 &self.shards,
+                verification,
                 emit,
             )
             .await;
@@ -113,12 +127,13 @@ impl ChatModel {
             &self.revision,
             self.source_file.as_deref().unwrap_or(&self.file),
         );
-        download_file(
+        download_file_with_verification(
             directory,
             url.as_str(),
             &self.file,
             self.size,
             &self.sha256,
+            verification,
             emit,
         )
         .await

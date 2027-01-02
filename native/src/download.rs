@@ -1,4 +1,4 @@
-//! Resumable downloads verified against an immutable size and SHA-256 before publication.
+//! Resumable downloads with SHA-256 verification by default.
 use anyhow::{Context, Result, anyhow};
 use fs2::FileExt;
 use futures_util::StreamExt;
@@ -43,11 +43,37 @@ pub fn shards_present(directory: &Path, shards: &[Shard]) -> bool {
     })
 }
 
+/// SizeOnly retains transfer and publication checks but cannot detect same-size corruption.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Verification {
+    Sha256,
+    SizeOnly,
+}
+
 pub async fn download_shards(
     directory: &Path,
     repository: &str,
     revision: &str,
     shards: &[Shard],
+    emit: &(impl Fn(Value) + Sync),
+) -> Result<()> {
+    download_shards_with_verification(
+        directory,
+        repository,
+        revision,
+        shards,
+        Verification::Sha256,
+        emit,
+    )
+    .await
+}
+
+pub async fn download_shards_with_verification(
+    directory: &Path,
+    repository: &str,
+    revision: &str,
+    shards: &[Shard],
+    verification: Verification,
     emit: &(impl Fn(Value) + Sync),
 ) -> Result<()> {
     let repo = crate::hugging_face::Repository::parse(repository)?;
@@ -65,21 +91,24 @@ pub async fn download_shards(
                 "Check the size of {} in model storage before retrying.",
                 part.file
             );
-            let mut hash = Sha256::new();
-            hash_prefix(&File::open(path)?, part.size, &mut hash).await?;
-            anyhow::ensure!(
-                hex::encode(hash.finalize()) == part.sha256,
-                "{} failed checksum verification. Check the model storage folder.",
-                part.file
-            );
+            if verification == Verification::Sha256 {
+                let mut hash = Sha256::new();
+                hash_prefix(&File::open(path)?, part.size, &mut hash).await?;
+                anyhow::ensure!(
+                    hex::encode(hash.finalize()) == part.sha256,
+                    "{} failed checksum verification. Check the model storage folder.",
+                    part.file
+                );
+            }
         } else {
             let url = repo.download_url(revision, &part.source_file);
-            download_file(
+            download_file_with_verification(
                 directory,
                 url.as_str(),
                 &part.file,
                 part.size,
                 &part.sha256,
+                verification,
                 &|mut event| {
                     if event["status"] != "ready" {
                         event["total"] = total.into();
@@ -103,6 +132,27 @@ pub async fn download_file(
     filename: &str,
     size: u64,
     sha256: &str,
+    emit: &(impl Fn(Value) + Sync),
+) -> Result<()> {
+    download_file_with_verification(
+        directory,
+        url,
+        filename,
+        size,
+        sha256,
+        Verification::Sha256,
+        emit,
+    )
+    .await
+}
+
+pub(crate) async fn download_file_with_verification(
+    directory: &Path,
+    url: &str,
+    filename: &str,
+    size: u64,
+    sha256: &str,
+    verification: Verification,
     emit: &(impl Fn(Value) + Sync),
 ) -> Result<()> {
     anyhow::ensure!(
@@ -161,9 +211,11 @@ pub async fn download_file(
         received = 0;
     }
 
-    let mut hash = Sha256::new();
-    if received > 0 {
-        hash_prefix(&file, received, &mut hash).await?;
+    let mut hash = (verification == Verification::Sha256).then(Sha256::new);
+    if let Some(hash) = &mut hash
+        && received > 0
+    {
+        hash_prefix(&file, received, hash).await?;
     }
     if received < size {
         let client = reqwest::Client::builder()
@@ -214,7 +266,9 @@ pub async fn download_file(
         if received == 0 {
             // A server may ignore Range. Validate its full response before replacing the prefix.
             file.set_len(0)?;
-            hash = Sha256::new();
+            if let Some(hash) = &mut hash {
+                *hash = Sha256::new();
+            }
         }
         file.seek(SeekFrom::Start(received))?;
         progress(emit, received, size, "downloading");
@@ -238,7 +292,7 @@ pub async fn download_file(
                         return Err(anyhow!("Model download exceeded its expected size. Retry to download a fresh copy."));
                     }
                     file.write_all(&chunk)?;
-                    hash.update(&chunk);
+                    if let Some(hash) = &mut hash { hash.update(&chunk); }
                 }
                 _ = samples.tick() => {
                     let now = Instant::now();
@@ -257,7 +311,7 @@ pub async fn download_file(
         return Err(anyhow!("Model download was interrupted. Retry to resume."));
     }
     progress(emit, received, size, "checking");
-    if hex::encode(hash.finalize()) != sha256 {
+    if hash.is_some_and(|hash| hex::encode(hash.finalize()) != sha256) {
         drop(file);
         fs::remove_file(&partial)?;
         return Err(anyhow!(
@@ -352,6 +406,36 @@ mod tests {
         assert_eq!(events.last().unwrap()["downloaded"], 11);
         fs::write(companion, b"short")?;
         assert!(!shards_present(directory, &parts));
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn size_only_accepts_unhashed_shards_and_resumes_without_a_checksum() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let dir = temp.path();
+        let parts = ["entry", "companion"].map(|name| Shard {
+            file: format!("{name}.gguf"),
+            source_file: format!("{name}.gguf"),
+            size: 3,
+            sha256: "0".repeat(64),
+        });
+        fs::write(dir.join(".entry.gguf.partial"), b"abc")?;
+        fs::write(dir.join("companion.gguf"), b"xyz")?;
+        download_shards_with_verification(
+            dir,
+            "org/repo",
+            "revision",
+            &parts,
+            Verification::SizeOnly,
+            &|_| {},
+        )
+        .await?;
+        assert_eq!(fs::read(dir.join("entry.gguf"))?, b"abc");
+        assert!(
+            download_shards(dir, "org/repo", "revision", &parts, &|_| {})
+                .await
+                .is_err()
+        );
         Ok(())
     }
 
