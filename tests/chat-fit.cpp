@@ -57,18 +57,23 @@ static_assert(raised.fits(ContextFit::pageable, q4, q4_device));
 static_assert(raised.fits(ContextFit::pageable, 13762 * gib / 1000, 13399 * gib / 1000));
 static_assert(raised.fits(ContextFit::pageable, 15058 * gib / 1000, 14550 * gib / 1000));
 static_assert(!laptop.pageable(24 * gib, 18 * gib, 15 * gib, warn).fits(ContextFit::pageable, q4, q4_device));
-static_assert(!laptop.pageable(24 * gib, 18 * gib, q4_device - 1, normal).fits(ContextFit::pageable, q4, q4_device));
+static_assert(laptop.pageable(24 * gib, 18 * gib, q4_device - 1, normal).fits(ContextFit::pageable, q4, q4_device));
 static_assert(!laptop.pageable(24 * gib, q4 + 2 * gib - 1, 15 * gib, normal).fits(ContextFit::pageable, q4, q4_device));
 static_assert(laptop.pageable(24 * gib, 18 * gib, 0, warn).fits(ContextFit::pageable, muse, device));
 
-// Include existing device allocations. The higher ceiling still leaves 15%
-// of the recommendation or 2 GiB, whichever is greater.
+// Simulate a 24 GiB Mac with a 14.08 GiB immediate estimate and 14.65 GiB
+// free + cached. A 66 MiB shortfall here used to block the foreground retry.
+constexpr auto immediate = 1408 * gib / 100;
+constexpr auto mini = ChatBudget{immediate, metal, metal}.pageable(24 * gib, 20 * gib, 1465 * gib / 100, normal);
+static_assert(mini.fits(ContextFit::pageable, 15 * gib, immediate + 66 * (1ULL << 20)));
+static_assert(mini.fits(ContextFit::pageable, 18 * gib, metal));
+static_assert(mini.check(ContextFit::pageable, 18 * gib, metal + 1).reason == LoadWarning::metal);
+static_assert(mini.check(ContextFit::pageable, 18 * gib + 1, metal).reason == LoadWarning::system);
+
+// The backend has already deducted 1 GiB of existing device allocations.
 constexpr auto busy = ChatBudget{20 * gib, 19 * gib, 20 * gib}.pageable(32 * gib, 22 * gib, 19 * gib, normal);
-static_assert(busy.fits(ContextFit::pageable, 17 * gib, 16 * gib));
-static_assert(!busy.fits(ContextFit::pageable, 17 * gib, 16 * gib + 1));
-constexpr auto small = ChatBudget{13 * gib, 12 * gib, 12 * gib}.pageable(16 * gib, 13 * gib, 11 * gib, normal);
-static_assert(small.fits(ContextFit::pageable, 11 * gib, 10 * gib));
-static_assert(!small.fits(ContextFit::pageable, 11 * gib, 10 * gib + 1));
+static_assert(busy.fits(ContextFit::pageable, 20 * gib, 19 * gib));
+static_assert(!busy.fits(ContextFit::pageable, 20 * gib, 19 * gib + 1));
 static_assert(!ChatBudget{0, 0, 0}.fits(ContextFit::fixed, 0, 0));
 
 // A failed optional cache must not replace the more useful compact estimate.
@@ -163,7 +168,7 @@ static_assert(grown.first.context == 32768 && grown.first.quantized && grown.fir
 static_assert(grown.second.checked_after_load && grown.second.context_tokens == grown.first.context);
 static_assert(grown.second.system_bytes == 14206761984 && grown.second.metal_bytes == 13419878400);
 static_assert(grown.second.context_system_limit_bytes == 416 * gib / 100 - 2 * gib);
-static_assert(grown.second.context_metal_limit_bytes == 18 * gib - 12354813952);
+static_assert(grown.second.context_metal_limit_bytes == 24 * gib - 12354813952);
 static_assert(after_weights(loaded_budget(416 * gib / 100, warn)).first.context == 32768);
 static_assert(after_weights(loaded_budget(416 * gib / 100, DISPATCH_MEMORYPRESSURE_CRITICAL)).first.context == 4096);
 static_assert(after_weights(loaded_budget(416 * gib / 100, 0)).first.context == 4096);

@@ -575,9 +575,9 @@ memory-map it and read it on demand.
 Hancho can request a separate `ContextFit::Pageable` retry at the minimum
 window with a 128-token microbatch. It keeps a 2 GiB system reserve and
 counts at most a quarter of physical RAM in additional pageable memory.
-At normal pressure, free, file-backed and purgeable pages can cover a larger
-Metal allocation. This path reserves 15% of the recommended working set or
-2 GiB, whichever is greater. At warning pressure the usual 25% or 4 GiB
+At normal pressure the retry and exact evaluations can use the full
+recommended Metal working set less current allocations, even when the
+estimate exceeds free and cached pages. At warning pressure the usual 25% or 4 GiB
 reserve applies. Critical or unknown pressure blocks the retry. Test both
 budgets in `tests/chat-fit.cpp` and verify the reported shortfall through
 `fritz-gguf`. With weights loaded, the retry can use free and cached pages
