@@ -1,5 +1,5 @@
 //! Resolve and verify immutable, public, single-file GGUF imports.
-use crate::download::{download_file, hash_prefix};
+use crate::download::{Verification, download_file_with_verification, hash_prefix};
 use anyhow::{Context, Result, bail, ensure};
 use reqwest::{StatusCode, Url};
 use serde::{Deserialize, Serialize};
@@ -259,6 +259,16 @@ impl Import {
         directory: &Path,
         emit: &(impl Fn(Value) + Sync),
     ) -> Result<(String, u32)> {
+        self.install_with_verification(directory, Verification::Sha256, emit)
+            .await
+    }
+
+    pub async fn install_with_verification(
+        &self,
+        directory: &Path,
+        verification: Verification,
+        emit: &(impl Fn(Value) + Sync),
+    ) -> Result<(String, u32)> {
         ensure!(
             is_hex(&self.sha256, 64)
                 && self.id == id_for(&self.sha256)
@@ -272,24 +282,27 @@ impl Import {
         let path = directory.join(&filename);
         let existing = path.is_file();
         if existing {
-            let mut hash = Sha256::new();
             let file = File::open(&path)?;
             ensure!(
                 file.metadata()?.len() == self.size,
                 "The existing GGUF has a different size. Check the model storage folder."
             );
-            hash_prefix(&file, self.size, &mut hash).await?;
-            ensure!(
-                hex::encode(hash.finalize()) == self.sha256,
-                "The existing GGUF failed checksum verification. Check the model storage folder."
-            );
+            if verification == Verification::Sha256 {
+                let mut hash = Sha256::new();
+                hash_prefix(&file, self.size, &mut hash).await?;
+                ensure!(
+                    hex::encode(hash.finalize()) == self.sha256,
+                    "The existing GGUF failed checksum verification. Check the model storage folder."
+                );
+            }
         }
-        download_file(
+        download_file_with_verification(
             directory,
             url.as_str(),
             &filename,
             self.size,
             &self.sha256,
+            verification,
             emit,
         )
         .await?;
